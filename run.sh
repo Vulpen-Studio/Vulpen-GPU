@@ -24,8 +24,9 @@ projects=$root/projects
 # newest line, in place on a terminal, and all of it when it fails (C09). So a long build
 # says what it builds, and a quick one leaves nothing behind. Each run's log goes to
 # docs/logs/, which git ignores, named for when it started, the newest 20 kept, so a run
-# on another machine leaves behind what went wrong. --log-file names another file, and
-# only that one is written.
+# on another machine leaves behind what went wrong: the file keeps info lines whatever
+# --log says, and a run that fails or crashes leaves its last lines there (RC09).
+# --log-file names another file, and only that one is written.
 app() { views=("$recipes/cli/view.vlp"); [[ $1 == --cli ]] || views+=("$recipes/ide/view.vlp"); }
 # The project of that name in projects/, or in a folder there that groups projects, as
 # triangles/ does: its view.vlp in project, and whether there is one.

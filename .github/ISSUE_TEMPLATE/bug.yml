@@ -22,8 +22,9 @@ body:
     attributes:
       label: The run's log
       description: >
-        Run again with `--log info` (`./run.sh --log info`, or `.\run.ps1 --log info`) and
-        attach the newest `docs/logs/run-*.log`: it names the commit and the GPU.
+        Attach the newest `docs/logs/run-*.log` from the run that went wrong. It names the
+        commit, the system and the GPU, and when the run failed or crashed, its last lines
+        and the session's lines.
       placeholder: Drag run-<time>.log here.
   - type: input
     id: system
