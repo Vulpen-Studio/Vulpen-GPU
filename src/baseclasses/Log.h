@@ -18,7 +18,8 @@ namespace VP {
 // this." Isaiah 9:7
 
 // How much a run says. Each level adds to the one before it, and warn is the default,
-// so a run that goes as meant is quiet (C09):
+// so a run that goes as meant is quiet (C09). A file the log keeps holds info at least,
+// so a run on another machine leaves what led to its failure (RC09):
 // - error: what failed, naming its cause (A02);
 // - warn: what runs, but not as meant;
 // - info: each step of the run, once: the view, the GPU, the window, each node's
@@ -138,13 +139,18 @@ private:
   // a node's output, not as a warning; to std::cerr as an error.
   void printed(std::string_view text, bool error) const;
   bool kept(Level level, std::string_view view) const;
+  // shown: to the terminal and the file; else to the file alone, past what the terminal
+  // shows.
   void print(Level level,
              Tag tag,
              std::string_view view,
              std::string_view node,
-             std::string_view text) const;
+             std::string_view text,
+             bool shown = true) const;
   void print_repeats() const;
   void emit(std::string_view tag, const char *color, std::string_view text) const;
+  void to_file(std::string_view tag, std::string_view text) const;
+  void stamp(std::string_view tag, std::string_view text, std::time_t &second) const;
   void keep(Level level, std::string_view mark, std::string_view text) const;
   void add_to_file() const;
   void save() const;
@@ -164,9 +170,13 @@ private:
   mutable std::string _line;
   mutable std::string _previous;
   mutable std::string _previous_view; // the view of the line before, which a repeat keeps
+  mutable bool _previous_shown = true;     // and where it went, where its count goes
   mutable std::vector<std::string> _views; // as keep_to named them
   mutable std::uint64_t _repeats = 0;
+  // The second the last line printed at, apart for lines only the file keeps, so the
+  // terminal shows each new second as if the file kept nothing more.
   mutable std::time_t _second = 0;
+  mutable std::time_t _filed_second = 0;
   mutable std::vector<Logged> _kept; // the first _count since the last take
   mutable std::size_t _count = 0;
   mutable bool _clears_row = false;

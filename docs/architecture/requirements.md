@@ -54,6 +54,7 @@ A handle is an index into a set 0 array; 0 means unbound. UBOs are std140, buffe
 - **RC06** Floating point follows IEEE 754 in every build: no fast-math.
 - **RC07** Every binary logs the commit it was built from at startup.
 - **RC08** No comment in C++ or GLSL runs past 15 lines in a row (C07).
+- **RC09** A run that fails, on any machine, leaves a log that names the build, the system and its GPU, what failed and where, a crash included, and the lines that led there.
 
 ## Vulkan
 

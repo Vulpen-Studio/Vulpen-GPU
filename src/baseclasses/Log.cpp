@@ -66,6 +66,11 @@ constexpr unsigned char delete_code = 0x7f;
 // logs (A03); the runs before a restart keep half of it.
 constexpr std::size_t file_capacity = std::size_t{1} << 20;
 
+// The most a file keeps of a speaker shown at a level: info at least (RC09).
+Level filed_level(Level shown) {
+  return std::max(shown, Level::info);
+}
+
 } // namespace
 
 Log::Log(Level level, std::string_view title, std::string_view file)
@@ -96,6 +101,8 @@ Level Log::level() const {
 void Log::write(Level level, Tag tag, std::string_view text) const {
   if (level <= _level)
     print(level, tag, {}, {}, text);
+  else if (level <= filed_level(_level))
+    print(level, tag, {}, {}, text, false);
 }
 
 Log::Speaking::Speaking(const Log &log, const Speaker &speaker) : _log(log) {
@@ -115,8 +122,13 @@ Log::Speaking::~Speaking() {
 void Log::printed(std::string_view text, bool error) const {
   if (error)
     write(Level::error, _speaker.shown, Tag::out, _speaker.view, _speaker.node, text);
-  else if (Level::warn <= _speaker.shown && kept(Level::info, _speaker.view))
-    print(Level::info, Tag::out, _speaker.view, _speaker.node, text);
+  else
+    print(Level::info,
+          Tag::out,
+          _speaker.view,
+          _speaker.node,
+          text,
+          Level::warn <= _speaker.shown && kept(Level::info, _speaker.view));
 }
 
 // Unbuffered, so a line goes to the log as it ends, and no character waits in the stream
@@ -189,6 +201,8 @@ void Log::write(Level level,
                 std::string_view text) const {
   if (level <= shown && kept(level, view))
     print(level, tag, view, node, text);
+  else if (level <= filed_level(shown))
+    print(level, tag, view, node, text, false);
 }
 
 void Log::keep_to(std::span<const std::string> views) const {
@@ -200,13 +214,16 @@ bool Log::kept(Level level, std::string_view view) const {
          std::ranges::find(_views, view) != _views.end();
 }
 
-// A line the same as the one before, about the same view, only counts, until another
-// line comes.
+// A line the same as the one before, about the same view and going where it went, only
+// counts, until another line comes.
 void Log::print(Level level,
                 Tag tag,
                 std::string_view view,
                 std::string_view node,
-                std::string_view text) const {
+                std::string_view text,
+                bool shown) const {
+  if (!shown && _file.empty())
+    return;
   const Mark mark = level <= Level::warn ? problems[static_cast<std::size_t>(level)]
                                          : marks[static_cast<std::size_t>(tag)];
   _line.assign(mark.text).append(" ");
@@ -223,17 +240,22 @@ void Log::print(Level level,
     else
       _line.push_back(letter);
   }
-  if (_line == _previous && view == _previous_view) {
+  if (_line == _previous && view == _previous_view && shown == _previous_shown) {
     ++_repeats;
     return;
   }
   print_repeats();
   const std::string_view after_mark =
       std::string_view(_line).substr(mark.text.size() + 1);
-  emit(mark.text, mark.color, after_mark);
-  keep(level, mark.text, after_mark);
+  if (shown) {
+    emit(mark.text, mark.color, after_mark);
+    keep(level, mark.text, after_mark);
+  } else {
+    to_file(mark.text, after_mark);
+  }
   _line.swap(_previous);
   _previous_view.assign(view);
+  _previous_shown = shown;
   if (level <= Level::warn)
     save();
 }
@@ -252,6 +274,10 @@ void Log::print_repeats() const {
           .out;
   _repeats = 0;
   const std::string_view counted{text.data(), end};
+  if (!_previous_shown) {
+    to_file(repeat.text, counted);
+    return;
+  }
   emit(repeat.text, repeat.color, counted);
   keep(Level::info, repeat.text, counted);
 }
@@ -275,25 +301,9 @@ void Log::clears_row(bool clears) const {
 }
 
 // The line is made once, plain, as the file keeps it; on a terminal its tag, which starts
-// where the time column ends, takes its color. Each further line of the text starts under
-// the first.
+// where the time column ends, takes its color.
 void Log::emit(std::string_view tag, const char *color, std::string_view text) const {
-  std::array<char, time_width + 1> time{};
-  if (const std::time_t now = std::time(nullptr); now != _second) {
-    _second = now;
-    const std::tm local = local_time(now);
-    std::strftime(time.data(), time.size(), time_format, &local);
-  }
-  _out.assign(time.data()).resize(time_width, ' ');
-  if (!tag.empty())
-    _out.append(tag).append(" ");
-  const std::size_t indent = _out.size();
-  for (std::size_t end = text.find('\n'); end != std::string_view::npos;
-       end = text.find('\n')) {
-    _out.append(text.substr(0, end)).append("\n").append(indent, ' ');
-    text.remove_prefix(end + 1);
-  }
-  _out.append(text).append("\n");
+  stamp(tag, text, _second);
   if (_clears_row)
     std::fwrite(Terminal::clear_row.data(), 1, Terminal::clear_row.size(), stdout);
   std::size_t printed = 0;
@@ -310,6 +320,31 @@ void Log::emit(std::string_view tag, const char *color, std::string_view text) c
   std::fwrite(_out.data() + printed, 1, _out.size() - printed, stdout);
   std::fflush(stdout);
   add_to_file();
+}
+
+void Log::to_file(std::string_view tag, std::string_view text) const {
+  stamp(tag, text, _filed_second);
+  add_to_file();
+}
+
+// Into _out, after the time column; each further line of the text starts under the first.
+void Log::stamp(std::string_view tag, std::string_view text, std::time_t &second) const {
+  std::array<char, time_width + 1> time{};
+  if (const std::time_t now = std::time(nullptr); now != second) {
+    second = now;
+    const std::tm local = local_time(now);
+    std::strftime(time.data(), time.size(), time_format, &local);
+  }
+  _out.assign(time.data()).resize(time_width, ' ');
+  if (!tag.empty())
+    _out.append(tag).append(" ");
+  const std::size_t indent = _out.size();
+  for (std::size_t end = text.find('\n'); end != std::string_view::npos;
+       end = text.find('\n')) {
+    _out.append(text.substr(0, end)).append("\n").append(indent, ' ');
+    text.remove_prefix(end + 1);
+  }
+  _out.append(text).append("\n");
 }
 
 // Past its room, the file lets the oldest half of this run's lines go, so a long run
