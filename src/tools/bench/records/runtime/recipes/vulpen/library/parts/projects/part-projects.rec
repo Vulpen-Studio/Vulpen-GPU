@@ -1,8 +1,7 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/projects/Projects.cpp, a call each (src/tools/bench/bench.py).
 
 ## Projects.cpp/Projects::bind
-command view export <folder>: saves the view and writes it into a folder with the slice of vulpen that builds it alone, as its own program for its players; the folder is new, empty or an export of this view
-command view export build <folder>: exports the view as view export does, then builds it there and lays out in run/ what its players get
+command view export <folder>: saves the view, writes it into a folder with the slice of vulpen that builds it alone, as its own program, and builds it there, laying out in run/ what its players get; the folder is new, empty or an export of this view
 command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes
 command view load <project>: hosts the view of a project by name, or of a folder by path from where vulpen started, or of the one folder in it holding a view, as a repository's; an app's name, as ide, hosts the app beside the projects again
 command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from where vulpen started, with none project1 on, the first free, and saves its view.vlp

@@ -684,11 +684,9 @@ VALID = {
     "window vsync on": "window vsync on ;; window vsync off",
     "window vsync off": "window fullscreen off ;; window vsync off",
     "log save <file>": "log save {tree}/../decoy/{fresh}.log",
-    # An export goes outside the tree, which refuses it; the build waits for the export
-    # before it, as one runs at a time, so no sweep builds one (tests/export.py does).
-    "view export <folder>": "view export {tree}/../decoy/{fresh}",
-    "view export build <folder>": "view export {tree}/../decoy/{fresh} ;; "
-                                  "view export build {tree}/../decoy/{same}",
+    # An export builds what it writes, so the sweep gives it a folder it refuses at once,
+    # one that holds files and is no export; tests/export.py exports and builds one.
+    "view export <folder>": "view export {tree}/../decoy/folder",
     "ls": "ls",
     "node add [<name>] [<word=value>...]": "node add {fresh} log=info",
     "node move <node> <node>": "node move {leaf} {group}",

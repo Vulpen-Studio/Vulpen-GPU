@@ -114,13 +114,12 @@ class Projects final : public VP::Operator {
     _list = node.command("view list projects",
                          "lists the projects, by their folders from the projects' "
                          "folder, whose names view load takes");
-    _export = node.command("view export <folder>",
-                           "saves the view and writes it into a folder with the slice of "
-                           "vulpen that builds it alone, as its own program for its "
-                           "players; the folder is new, empty or an export of this view");
-    _export_build = node.command("view export build <folder>",
-                                 "exports the view as view export does, then builds it "
-                                 "there and lays out in run/ what its players get");
+    _export =
+        node.command("view export <folder>",
+                     "saves the view, writes it into a folder with the slice of "
+                     "vulpen that builds it alone, as its own program, and builds it "
+                     "there, laying out in run/ what its players get; the folder is "
+                     "new, empty or an export of this view");
   }
 
   // An export runs apart, so a frame never waits a minute for its build; it says how it
@@ -170,14 +169,15 @@ class Projects final : public VP::Operator {
     else if (call.is(_list))
       for (const std::string &project : projects(call))
         call.reply(project);
-    else if (call.is(_export) || call.is(_export_build))
-      export_view(call, call.is(_export_build));
+    else if (call.is(_export))
+      export_view(call);
   }
 
   // Saved first, so the export holds the edits, as view rename saves; then the build's
   // own export script runs apart, with cmake from the PATH, as a person builds the
-  // export.
-  void export_view(VP::Call &call, bool build) {
+  // export, and builds it, as a machine that runs vulpen builds. The script alone writes
+  // a folder to build elsewhere, as CI does.
+  void export_view(VP::Call &call) {
     if (!_result.empty())
       throw std::runtime_error(
           std::format("an export runs already, to {}: one at a time", _exporting));
@@ -194,7 +194,7 @@ class Projects final : public VP::Operator {
     call.commands().send(std::format("{}: view save", hosted));
     const std::vector<std::string> arguments{"-DVIEW=" + folder.string(),
                                              "-DTO=" + to,
-                                             build ? "-DBUILD=ON" : "-DBUILD=OFF",
+                                             "-DBUILD=ON",
                                              "-DRESULT=" + result.string(),
                                              "-P",
                                              _exporter.string()};
@@ -202,10 +202,10 @@ class Projects final : public VP::Operator {
     _result = result;
     _exporting = to;
     _frames = 0;
-    call.reply(std::format("saved {} and exporting it to {}{}; a line says when it ends",
+    call.reply(std::format("saved {} and exporting it to {}, then building it there; a "
+                           "line says when it ends",
                            hosted,
-                           to,
-                           build ? ", then building it there" : ""));
+                           to));
   }
 
   // What export.cmake refuses, refused here too, so the line's answer names it at once
@@ -507,7 +507,6 @@ class Projects final : public VP::Operator {
   VP::Command _remove;
   VP::Command _list;
   VP::Command _export;
-  VP::Command _export_build;
   std::filesystem::path
       _exporter;                 // vulpen's export script, src/runtime/cmake/export.cmake
   std::filesystem::path _result; // the result file of the export running, if one runs
