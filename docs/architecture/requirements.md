@@ -59,7 +59,7 @@ A handle is an index into a set 0 array; 0 means unbound. UBOs are std140, buffe
 ## Vulkan
 
 - **RVK00** Runs without Vulkan validation errors.
-- **RVK01** Floor: Vulkan 1.2. A project may raise it only by named features; every other optional feature has a fallback.
+- **RVK01** Floor: Vulkan 1.1, its descriptor indexing and buffer device address taken as extensions where the device has no 1.2. A project may raise it only by named features; every other optional feature has a fallback.
 - **RVK02** Every buffer and image is allocated within the device's memory budget (`VK_EXT_memory_budget` where the device has it); one that does not fit fails as its owner's error, never as a crash or a machine out of memory (A03).
 
 ## Platforms

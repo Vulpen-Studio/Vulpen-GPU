@@ -153,6 +153,7 @@ private:
   const VkPhysicalDevice _physical_device;
   const VkDevice _device;
   Owned<VmaAllocator_T *, destroy_allocator> _allocator;
+  const PFN_vkGetBufferDeviceAddress _address; // as the device gives it (RVK01)
   VkFormat _depth_format = VK_FORMAT_UNDEFINED;
 };
 

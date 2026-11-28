@@ -83,7 +83,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 
 ### Vulkan
 
-- **VK01** Render passes, not dynamic rendering: they work on Vulkan 1.2 and suit tile-based GPUs.
+- **VK01** Render passes, not dynamic rendering: they work on Vulkan 1.1 and suit tile-based GPUs.
 - **VK02** No stalls in the frame loop: the CPU waits only on the frame's fence.
 - **VK03** Data stays on the GPU whenever possible: the CPU schedules, and readbacks are explicit and asynchronous. The bus to the GPU is the bottleneck, most of all on HPC.
 - **VK04** Vulkan is the native language: where Vulkan already names a thing, use that name (`index_count`, `instance_count`, `VkFormat` names), never a synonym.

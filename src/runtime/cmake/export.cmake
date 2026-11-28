@@ -121,7 +121,7 @@ Build it on each system its players use, with the prerequisites Vulpen's README 
 
 and on Windows the same with `windows-x64`. Players get `run/<preset>/`: the program
 `${name}`, and `views/${name}/`, the view's files with its compiled shaders. They need a
-GPU and driver with Vulkan 1.2, descriptor indexing and buffer device address.
+GPU and driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
 ")
 file(WRITE ${marker} "view ${name}\nvulpen ${commit}${state}\n")
 set(done "exported ${name} to ${TO}")

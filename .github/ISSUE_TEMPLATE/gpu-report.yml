@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: >
-        Vulpen needs Vulkan 1.2 with descriptor indexing and buffer device address. Each
+        Vulpen needs Vulkan 1.1 or newer with descriptor indexing and buffer device address. Each
         report says which GPUs and drivers meet that and run it, so please send one
         whether it works or not.
   - type: dropdown

@@ -19,6 +19,10 @@ class Window;
 // which searcheth the reins and hearts: and I will give unto every one of you according
 // to your works." Revelation 2:23
 
+// textures[]'s length, and images[]'s, for every view at once (RV02), which a device
+// binds at once to meet the floor; slot 0 means unbound.
+inline constexpr std::uint32_t image_slots = 1024;
+
 // Throws with the call's name, so a Vulkan error names its cause (A02).
 void check(VkResult result, const char *call);
 

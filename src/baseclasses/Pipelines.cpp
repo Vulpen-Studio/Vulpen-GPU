@@ -31,8 +31,6 @@ constexpr std::uint32_t patch_points = 3;
 constexpr std::uint32_t textures_binding = 0;
 constexpr std::uint32_t samplers_binding = 1;
 constexpr std::uint32_t images_binding = 2;
-// textures[]'s length, and images[]'s, for every view at once; slot 0 means unbound.
-constexpr std::uint32_t image_slots = 1024;
 // The static samplers, in the order baseclasses/GpuLayout.glsl names them.
 constexpr std::array<std::pair<VkFilter, VkSamplerAddressMode>, static_samplers> samplers{
     {{VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE},

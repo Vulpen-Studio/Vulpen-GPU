@@ -87,26 +87,59 @@ VkInstance create_instance(const Log &log) {
   return instance;
 }
 
-// The Vulkan floor (RV01): 1.2 with buffer device address and descriptor indexing.
-bool meets_floor(VkPhysicalDevice device) {
-  VkPhysicalDeviceProperties properties{};
-  vkGetPhysicalDeviceProperties(device, &properties);
-  VkPhysicalDeviceVulkan12Features features12{
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
-  VkPhysicalDeviceFeatures2 features{
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features12};
-  vkGetPhysicalDeviceFeatures2(device, &features);
-  return properties.apiVersion >= VK_API_VERSION_1_2 && features12.descriptorIndexing &&
-         features.features.shaderSampledImageArrayDynamicIndexing &&
-         features12.bufferDeviceAddress;
-}
-
 bool has_extension(VkPhysicalDevice device, const char *name) {
   const auto extensions =
       enumerated(vkEnumerateDeviceExtensionProperties, device, nullptr);
   return std::ranges::any_of(extensions, [&](const VkExtensionProperties &extension) {
     return std::strcmp(extension.extensionName, name) == 0;
   });
+}
+
+// The floor's two features as extensions, which a 1.1 device must have and a newer one
+// has in its core; enabled wherever a device names them, so every device takes the path
+// a 1.1 device takes, and the tests run it (RVK01).
+constexpr std::array floor_extensions{VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME,
+                                      VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME};
+
+std::uint32_t api_version(VkPhysicalDevice device) {
+  VkPhysicalDeviceProperties properties{};
+  vkGetPhysicalDeviceProperties(device, &properties);
+  return properties.apiVersion;
+}
+
+bool names_floor_extensions(VkPhysicalDevice device) {
+  return std::ranges::all_of(
+      floor_extensions, [&](const char *name) { return has_extension(device, name); });
+}
+
+// The Vulkan floor (RV01, RVK01): 1.1 with descriptor indexing and buffer device
+// address, and set 0's image slots bound at once, as some devices name descriptor
+// indexing with too few of them to hold the layout.
+bool meets_floor(VkPhysicalDevice device) {
+  if (api_version(device) < VK_API_VERSION_1_1 ||
+      (api_version(device) < VK_API_VERSION_1_2 && !names_floor_extensions(device)))
+    return false;
+  VkPhysicalDeviceBufferDeviceAddressFeatures address{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
+  VkPhysicalDeviceDescriptorIndexingFeatures indexing{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES,
+      .pNext = &address};
+  VkPhysicalDeviceFeatures2 features{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &indexing};
+  vkGetPhysicalDeviceFeatures2(device, &features);
+  VkPhysicalDeviceDescriptorIndexingProperties limits{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES};
+  VkPhysicalDeviceProperties2 properties{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &limits};
+  vkGetPhysicalDeviceProperties2(device, &properties);
+  return features.features.shaderSampledImageArrayDynamicIndexing &&
+         indexing.shaderSampledImageArrayNonUniformIndexing &&
+         indexing.descriptorBindingSampledImageUpdateAfterBind &&
+         indexing.descriptorBindingStorageImageUpdateAfterBind &&
+         indexing.descriptorBindingPartiallyBound && indexing.runtimeDescriptorArray &&
+         address.bufferDeviceAddress &&
+         limits.maxPerStageDescriptorUpdateAfterBindSampledImages >= image_slots &&
+         limits.maxPerStageDescriptorUpdateAfterBindStorageImages >= image_slots;
 }
 
 bool has_swapchain(VkPhysicalDevice device) {
@@ -251,10 +284,15 @@ void check_lost(VkResult result,
 // its memory, and whether the device tells a budget, as VMA guesses 80% of each heap
 // where it does not (RVK02).
 std::string driver_and_memory(VkPhysicalDevice device) {
+  // Core from 1.2, an extension before it, which a 1.1 driver may lack.
+  const bool told = api_version(device) >= VK_API_VERSION_1_2 ||
+                    has_extension(device, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME);
   VkPhysicalDeviceDriverProperties driver{
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES,
+      .driverName = "unnamed"};
   VkPhysicalDeviceProperties2 properties{
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &driver};
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+      .pNext = told ? &driver : nullptr};
   vkGetPhysicalDeviceProperties2(device, &properties);
   VkPhysicalDeviceMemoryProperties memory{};
   vkGetPhysicalDeviceMemoryProperties(device, &memory);
@@ -336,16 +374,20 @@ VkDevice create_device(VkPhysicalDevice physical_device, std::uint32_t family) {
   VkPhysicalDeviceFaultFeaturesEXT fault{
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT,
       .deviceFault = VK_TRUE};
-  const VkPhysicalDeviceVulkan12Features features12{
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+  // The floor's features through their own structures, which a 1.1 device takes with
+  // their extensions and a newer one in its core (RVK01).
+  VkPhysicalDeviceBufferDeviceAddressFeatures address{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES,
       .pNext = faults ? &fault : nullptr,
-      .descriptorIndexing = VK_TRUE,
+      .bufferDeviceAddress = VK_TRUE};
+  const VkPhysicalDeviceDescriptorIndexingFeatures indexing{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES,
+      .pNext = &address,
       .shaderSampledImageArrayNonUniformIndexing = VK_TRUE,
       .descriptorBindingSampledImageUpdateAfterBind = VK_TRUE,
       .descriptorBindingStorageImageUpdateAfterBind = VK_TRUE,
       .descriptorBindingPartiallyBound = VK_TRUE,
-      .runtimeDescriptorArray = VK_TRUE,
-      .bufferDeviceAddress = VK_TRUE};
+      .runtimeDescriptorArray = VK_TRUE};
   // What the GPU has free, which every allocation stays within, where the GPU tells it,
   // so a count it cannot hold is refused before any memory is taken (A02, A03).
   std::vector<const char *> extensions;
@@ -355,8 +397,10 @@ VkDevice create_device(VkPhysicalDevice physical_device, std::uint32_t family) {
       extensions.push_back(name);
   if (faults)
     extensions.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
+  if (names_floor_extensions(physical_device))
+    extensions.insert(extensions.end(), floor_extensions.begin(), floor_extensions.end());
   const VkDeviceCreateInfo info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-                                .pNext = &features12,
+                                .pNext = &indexing,
                                 .queueCreateInfoCount = 1,
                                 .pQueueCreateInfos = &queue,
                                 .enabledExtensionCount =

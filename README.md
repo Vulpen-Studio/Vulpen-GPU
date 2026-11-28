@@ -93,7 +93,7 @@ new sway/Sway.cpp sway/Sway.vert sway/Sway.frag
 Every other way data can take is already in the files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment a number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
 
 > [!NOTE]
-> Vulpen needs a GPU and driver with Vulkan 1.2, descriptor indexing and buffer device address.
+> Vulpen needs a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
 
 <a id="prerequisites"></a>
 <details>

@@ -103,6 +103,28 @@ VmaMemoryUsage memory_for(VmaAllocator allocator, const VkImageCreateInfo &info)
              : VMA_MEMORY_USAGE_AUTO;
 }
 
+// The version VMA is told: the device's, as far as 1.2, which the engine asks no more of;
+// a 1.1 device gives the floor's features by their extensions (RVK01).
+std::uint32_t allocator_version(VkPhysicalDevice device) {
+  VkPhysicalDeviceProperties properties{};
+  vkGetPhysicalDeviceProperties(device, &properties);
+  return std::min(VK_MAKE_API_VERSION(0,
+                                      VK_API_VERSION_MAJOR(properties.apiVersion),
+                                      VK_API_VERSION_MINOR(properties.apiVersion),
+                                      0),
+                  VK_API_VERSION_1_2);
+}
+
+// The extension's entry first, which every device naming it has on (Mechanics), so each
+// takes the path a 1.1 device takes; else the core one.
+PFN_vkGetBufferDeviceAddress address_of(VkDevice device) {
+  for (const char *const name :
+       {"vkGetBufferDeviceAddressKHR", "vkGetBufferDeviceAddress"})
+    if (const PFN_vkVoidFunction found = vkGetDeviceProcAddr(device, name))
+      return reinterpret_cast<PFN_vkGetBufferDeviceAddress>(found);
+  fail("the device gives no vkGetBufferDeviceAddress, which every buffer needs (RV01)");
+}
+
 // Every buffer is reachable by its device address (RV02); with budget, VMA keeps to what
 // the device says it has free.
 VmaAllocator made_allocator(VkInstance instance,
@@ -116,7 +138,7 @@ VmaAllocator made_allocator(VkInstance instance,
       .physicalDevice = physical_device,
       .device = device,
       .instance = instance,
-      .vulkanApiVersion = VK_API_VERSION_1_2};
+      .vulkanApiVersion = allocator_version(physical_device)};
   VmaAllocator allocator = nullptr;
   check(vmaCreateAllocator(&info, &allocator), "vmaCreateAllocator");
   return allocator;
@@ -197,7 +219,8 @@ Resources::Resources(VkInstance instance,
                      VkDevice device,
                      bool budget)
     : _physical_device(physical_device), _device(device),
-      _allocator(made_allocator(instance, physical_device, device, budget)) {
+      _allocator(made_allocator(instance, physical_device, device, budget)),
+      _address(address_of(device)) {
   constexpr std::array depths{
       VK_FORMAT_D32_SFLOAT, VK_FORMAT_X8_D24_UNORM_PACK32, VK_FORMAT_D16_UNORM};
   constexpr VkFormatFeatureFlags tested = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT |
@@ -245,7 +268,7 @@ Resources::buffer(VkDeviceSize size, VkBufferUsageFlags usage, Memory memory) co
       BufferMade{.allocator = _allocator,
                  .handle = made_buffer,
                  .allocation = allocation,
-                 .address = vkGetBufferDeviceAddress(_device, &address),
+                 .address = _address(_device, &address),
                  .mapped = static_cast<std::byte *>(made.pMappedData),
                  .size = size,
                  .memory = memory});

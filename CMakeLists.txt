@@ -237,11 +237,11 @@ function(vulpen_spirv shader out)
             -DVERSION=${glsl_version} -DPREAMBLE=${glsl_preamble} -P ${glsl_script}
     DEPENDS ${shader} ${glsl_script} VERBATIM)
   add_custom_command(OUTPUT ${out}/${name}.spv
-    COMMAND ${GLSLANG} --target-env vulkan1.2 --quiet -I${folder} ${ARGN}
+    COMMAND ${GLSLANG} --target-env vulkan1.1 --quiet -I${folder} ${ARGN}
             --depfile ${out}/${name}.d -o ${out}/${name}.spv ${out}/${name}.glsl
     DEPENDS ${out}/${name}.glsl DEPFILE ${out}/${name}.d VERBATIM)
   add_custom_command(OUTPUT ${out}/${name}.spv.valid
-    COMMAND ${SPIRV_VAL} --target-env vulkan1.2 ${out}/${name}.spv
+    COMMAND ${SPIRV_VAL} --target-env vulkan1.1 ${out}/${name}.spv
     COMMAND ${CMAKE_COMMAND} -E touch ${out}/${name}.spv.valid
     DEPENDS ${out}/${name}.spv VERBATIM)
 endfunction()
