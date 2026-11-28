@@ -146,159 +146,178 @@ a launch with no gpu.ini takes the fastest
 
 ## Runtime.cpp/a run
 no view named: 01 {run} bench
-no view named: 02 exit 0
+no view named: 02 {run} <machine>
+no view named: 03 exit 0
 triangle counting invocations: 01 {run} bench
-triangle counting invocations: 02 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
-triangle counting invocations: 03 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
-triangle counting invocations: 04 {nod} triangle: new operator Triangle
-triangle counting invocations: 05 {!!!} triangle/view.vlp:4 node triangle: it draws, so it counts its vertex_count, and no invocations
-triangle counting invocations: 06 exit 1
+triangle counting invocations: 02 {run} <machine>
+triangle counting invocations: 03 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
+triangle counting invocations: 04 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
+triangle counting invocations: 05 {nod} triangle: new operator Triangle
+triangle counting invocations: 06 {!!!} triangle/view.vlp:4 node triangle: it draws, so it counts its vertex_count, and no invocations
+triangle counting invocations: 07 {!!!} the run failed; its last lines, at every level, led there:
+triangle counting invocations: 08 exit 1
 triangle, a script asking 3 samples a pixel: 01 {run} bench
-triangle, a script asking 3 samples a pixel: 02 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
-triangle, a script asking 3 samples a pixel: 03 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
-triangle, a script asking 3 samples a pixel: 04 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
-triangle, a script asking 3 samples a pixel: 05 {nod} triangle: new operator Triangle
-triangle, a script asking 3 samples a pixel: 06 {mem} triangle: triangle.corners of 96 bytes written by the CPU
-triangle, a script asking 3 samples a pixel: 07 {mod} live code: a save under <here>/triangle swaps in
-triangle, a script asking 3 samples a pixel: 08 {!!!} <here>/script:1: 3 is no count of samples this GPU draws a window with: 1, 4
-triangle, a script asking 3 samples a pixel: 09 exit 1
+triangle, a script asking 3 samples a pixel: 02 {run} <machine>
+triangle, a script asking 3 samples a pixel: 03 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
+triangle, a script asking 3 samples a pixel: 04 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
+triangle, a script asking 3 samples a pixel: 05 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
+triangle, a script asking 3 samples a pixel: 06 {nod} triangle: new operator Triangle
+triangle, a script asking 3 samples a pixel: 07 {mem} triangle: triangle.corners of 96 bytes written by the CPU
+triangle, a script asking 3 samples a pixel: 08 {mod} live code: a save under <here>/triangle swaps in
+triangle, a script asking 3 samples a pixel: 09 {!!!} <here>/script:1: 3 is no count of samples this GPU draws a window with: 1, 4
+triangle, a script asking 3 samples a pixel: 10 {!!!} the run failed; its last lines, at every level, led there:
+triangle, a script asking 3 samples a pixel: 11 exit 1
 triangle, a script asking fullscreen without vsync: 01 {run} bench
-triangle, a script asking fullscreen without vsync: 02 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
-triangle, a script asking fullscreen without vsync: 03 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
-triangle, a script asking fullscreen without vsync: 04 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
-triangle, a script asking fullscreen without vsync: 05 {nod} triangle: new operator Triangle
-triangle, a script asking fullscreen without vsync: 06 {mem} triangle: triangle.corners of 96 bytes written by the CPU
-triangle, a script asking fullscreen without vsync: 07 {mod} live code: a save under <here>/triangle swaps in
-triangle, a script asking fullscreen without vsync: 08 {!!!} <here>/script:1: the window fills its monitor only while vsync is on, as a compositor on another GPU may run out of memory copying frames presented faster; window vsync on first
-triangle, a script asking fullscreen without vsync: 09 exit 1
+triangle, a script asking fullscreen without vsync: 02 {run} <machine>
+triangle, a script asking fullscreen without vsync: 03 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
+triangle, a script asking fullscreen without vsync: 04 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
+triangle, a script asking fullscreen without vsync: 05 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
+triangle, a script asking fullscreen without vsync: 06 {nod} triangle: new operator Triangle
+triangle, a script asking fullscreen without vsync: 07 {mem} triangle: triangle.corners of 96 bytes written by the CPU
+triangle, a script asking fullscreen without vsync: 08 {mod} live code: a save under <here>/triangle swaps in
+triangle, a script asking fullscreen without vsync: 09 {!!!} <here>/script:1: the window fills its monitor only while vsync is on, as a compositor on another GPU may run out of memory copying frames presented faster; window vsync on first
+triangle, a script asking fullscreen without vsync: 10 {!!!} the run failed; its last lines, at every level, led there:
+triangle, a script asking fullscreen without vsync: 11 exit 1
 triangle, a script setting 4 samples a pixel and vsync: 01 {run} bench
-triangle, a script setting 4 samples a pixel and vsync: 02 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
-triangle, a script setting 4 samples a pixel and vsync: 03 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
-triangle, a script setting 4 samples a pixel and vsync: 04 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
-triangle, a script setting 4 samples a pixel and vsync: 05 {nod} triangle: new operator Triangle
-triangle, a script setting 4 samples a pixel and vsync: 06 {mem} triangle: triangle.corners of 96 bytes written by the CPU
-triangle, a script setting 4 samples a pixel and vsync: 07 {mod} live code: a save under <here>/triangle swaps in
-triangle, a script setting 4 samples a pixel and vsync: 08 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
-triangle, a script setting 4 samples a pixel and vsync: 09 {swp} presents 4 images of 1280x720 in FIFO mode, 4 samples a pixel
-triangle, a script setting 4 samples a pixel and vsync: 10 {run} ran 2 frames
-triangle, a script setting 4 samples a pixel and vsync: 11 exit 0
+triangle, a script setting 4 samples a pixel and vsync: 02 {run} <machine>
+triangle, a script setting 4 samples a pixel and vsync: 03 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
+triangle, a script setting 4 samples a pixel and vsync: 04 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
+triangle, a script setting 4 samples a pixel and vsync: 05 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
+triangle, a script setting 4 samples a pixel and vsync: 06 {nod} triangle: new operator Triangle
+triangle, a script setting 4 samples a pixel and vsync: 07 {mem} triangle: triangle.corners of 96 bytes written by the CPU
+triangle, a script setting 4 samples a pixel and vsync: 08 {mod} live code: a save under <here>/triangle swaps in
+triangle, a script setting 4 samples a pixel and vsync: 09 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
+triangle, a script setting 4 samples a pixel and vsync: 10 {swp} presents 4 images of 1280x720 in FIFO mode, 4 samples a pixel
+triangle, a script setting 4 samples a pixel and vsync: 11 {run} ran 2 frames
+triangle, a script setting 4 samples a pixel and vsync: 12 exit 0
 triangle: 01 {run} bench
-triangle: 02 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
-triangle: 03 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
-triangle: 04 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
-triangle: 05 {nod} triangle: new operator Triangle
-triangle: 06 {mem} triangle: triangle.corners of 96 bytes written by the CPU
-triangle: 07 {mod} live code: a save under <here>/triangle swaps in
-triangle: 08 {run} ran 1 frames
-triangle: 09 exit 0
+triangle: 02 {run} <machine>
+triangle: 03 {run} view triangle from <here>/triangle/view.vlp: a node draws into the window, so it opens one
+triangle: 04 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
+triangle: 05 {nod} triangle: pipeline from Triangle.frag and Triangle.vert
+triangle: 06 {nod} triangle: new operator Triangle
+triangle: 07 {mem} triangle: triangle.corners of 96 bytes written by the CPU
+triangle: 08 {mod} live code: a save under <here>/triangle swaps in
+triangle: 09 {run} ran 1 frames
+triangle: 10 exit 0
 wave from frame 120, unpaced: 01 {run} bench
-wave from frame 120, unpaced: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave from frame 120, unpaced: 03 {nod} wave: pipeline from Wave.comp
-wave from frame 120, unpaced: 04 {nod} wave: new operator Wave
-wave from frame 120, unpaced: 05 {nod} probe: pipeline from Probe.comp
-wave from frame 120, unpaced: 06 {nod} probe: new operator Probe
-wave from frame 120, unpaced: 07 {mem} wave: values of 4096 bytes on the GPU
-wave from frame 120, unpaced: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave from frame 120, unpaced: 09 {mod} live code: a save under <here>/wave swaps in
-wave from frame 120, unpaced: 10 {out} probe: frame    120:
-wave from frame 120, unpaced: 11 {run} ran 2 frames
-wave from frame 120, unpaced: 12 exit 0
+wave from frame 120, unpaced: 02 {run} <machine>
+wave from frame 120, unpaced: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave from frame 120, unpaced: 04 {nod} wave: pipeline from Wave.comp
+wave from frame 120, unpaced: 05 {nod} wave: new operator Wave
+wave from frame 120, unpaced: 06 {nod} probe: pipeline from Probe.comp
+wave from frame 120, unpaced: 07 {nod} probe: new operator Probe
+wave from frame 120, unpaced: 08 {mem} wave: values of 4096 bytes on the GPU
+wave from frame 120, unpaced: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave from frame 120, unpaced: 10 {mod} live code: a save under <here>/wave swaps in
+wave from frame 120, unpaced: 11 {out} probe: frame    120:
+wave from frame 120, unpaced: 12 {run} ran 2 frames
+wave from frame 120, unpaced: 13 exit 0
 wave hosting triangle-compute: 01 {run} bench
-wave hosting triangle-compute: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave hosting triangle-compute: 03 {nod} wave: pipeline from Wave.comp
-wave hosting triangle-compute: 04 {nod} wave: new operator Wave
-wave hosting triangle-compute: 05 {nod} probe: pipeline from Probe.comp
-wave hosting triangle-compute: 06 {nod} probe: new operator Probe
-wave hosting triangle-compute: 07 {mem} wave: values of 4096 bytes on the GPU
-wave hosting triangle-compute: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave hosting triangle-compute: 09 {mod} live code: a save under <here>/wave swaps in
-wave hosting triangle-compute: 10 {run} a node draws into the window, so it opens
-wave hosting triangle-compute: 11 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
-wave hosting triangle-compute: 12 {nod} raster: pipeline from Raster.comp
-wave hosting triangle-compute: 13 {nod} screen: pipeline from Screen.frag and Screen.vert
-wave hosting triangle-compute: 14 {run} child triangle-compute: hosted from <here>/triangle-compute/view.vlp
-wave hosting triangle-compute: 15 {out} probe: frame      0:
-wave hosting triangle-compute: 16 {mem} raster: raster.canvas: 1280 by 720 pixels of R8G8B8A8_UNORM, which it stores into
-wave hosting triangle-compute: 17 {run} ran 1 frames
-wave hosting triangle-compute: 18 exit 0
+wave hosting triangle-compute: 02 {run} <machine>
+wave hosting triangle-compute: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave hosting triangle-compute: 04 {nod} wave: pipeline from Wave.comp
+wave hosting triangle-compute: 05 {nod} wave: new operator Wave
+wave hosting triangle-compute: 06 {nod} probe: pipeline from Probe.comp
+wave hosting triangle-compute: 07 {nod} probe: new operator Probe
+wave hosting triangle-compute: 08 {mem} wave: values of 4096 bytes on the GPU
+wave hosting triangle-compute: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave hosting triangle-compute: 10 {mod} live code: a save under <here>/wave swaps in
+wave hosting triangle-compute: 11 {run} a node draws into the window, so it opens
+wave hosting triangle-compute: 12 {swp} presents 4 images of 1280x720 in mailbox mode, 1 sample a pixel
+wave hosting triangle-compute: 13 {nod} raster: pipeline from Raster.comp
+wave hosting triangle-compute: 14 {nod} screen: pipeline from Screen.frag and Screen.vert
+wave hosting triangle-compute: 15 {run} child triangle-compute: hosted from <here>/triangle-compute/view.vlp
+wave hosting triangle-compute: 16 {out} probe: frame      0:
+wave hosting triangle-compute: 17 {mem} raster: raster.canvas: 1280 by 720 pixels of R8G8B8A8_UNORM, which it stores into
+wave hosting triangle-compute: 18 {run} ran 1 frames
+wave hosting triangle-compute: 19 exit 0
 wave, a gpu.ini naming no kind: 01 {run} bench
-wave, a gpu.ini naming no kind: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, a gpu.ini naming no kind: 03 {!!!} <here>/wave/.vulpen/gpu.ini: prefer = gpu is no kind of GPU: integrated or discrete
-wave, a gpu.ini naming no kind: 04 exit 1
+wave, a gpu.ini naming no kind: 02 {run} <machine>
+wave, a gpu.ini naming no kind: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a gpu.ini naming no kind: 04 {!!!} <here>/wave/.vulpen/gpu.ini: prefer = gpu is no kind of GPU: integrated or discrete
+wave, a gpu.ini naming no kind: 05 {!!!} the run failed; its last lines, at every level, led there:
+wave, a gpu.ini naming no kind: 06 exit 1
 wave, a restart line that fails: 01 {run} bench
-wave, a restart line that fails: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, a restart line that fails: 03 {nod} wave: pipeline from Wave.comp
-wave, a restart line that fails: 04 {nod} wave: new operator Wave
-wave, a restart line that fails: 05 {nod} probe: pipeline from Probe.comp
-wave, a restart line that fails: 06 {nod} probe: new operator Probe
-wave, a restart line that fails: 07 {mem} wave: values of 4096 bytes on the GPU
-wave, a restart line that fails: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave, a restart line that fails: 09 {mod} live code: a save under <here>/wave swaps in
-wave, a restart line that fails: 10 {!!!} <here>/restart.log:1: no node is named nothere; the lines after it of the view vulpen started with are passed over
-wave, a restart line that fails: 11 {run} restarted: replayed <here>/restart.log
-wave, a restart line that fails: 12 {out} probe: frame      0:
-wave, a restart line that fails: 13 {run} ran 1 frames
-wave, a restart line that fails: 14 exit 0
+wave, a restart line that fails: 02 {run} <machine>
+wave, a restart line that fails: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a restart line that fails: 04 {nod} wave: pipeline from Wave.comp
+wave, a restart line that fails: 05 {nod} wave: new operator Wave
+wave, a restart line that fails: 06 {nod} probe: pipeline from Probe.comp
+wave, a restart line that fails: 07 {nod} probe: new operator Probe
+wave, a restart line that fails: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, a restart line that fails: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, a restart line that fails: 10 {mod} live code: a save under <here>/wave swaps in
+wave, a restart line that fails: 11 {!!!} <here>/restart.log:1: no node is named nothere; the lines after it of the view vulpen started with are passed over
+wave, a restart line that fails: 12 {run} restarted: replayed <here>/restart.log
+wave, a restart line that fails: 13 {out} probe: frame      0:
+wave, a restart line that fails: 14 {run} ran 1 frames
+wave, a restart line that fails: 15 exit 0
 wave, a restart replayed: 01 {run} bench
-wave, a restart replayed: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, a restart replayed: 03 {nod} wave: pipeline from Wave.comp
-wave, a restart replayed: 04 {nod} wave: new operator Wave
-wave, a restart replayed: 05 {nod} probe: pipeline from Probe.comp
-wave, a restart replayed: 06 {nod} probe: new operator Probe
-wave, a restart replayed: 07 {mem} wave: values of 4096 bytes on the GPU
-wave, a restart replayed: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave, a restart replayed: 09 {mod} live code: a save under <here>/wave swaps in
-wave, a restart replayed: 10 {run} restarted: replayed <here>/restart.log
-wave, a restart replayed: 11 {out} probe: frame      0:
-wave, a restart replayed: 12 {run} ran 1 frames
-wave, a restart replayed: 13 exit 0
+wave, a restart replayed: 02 {run} <machine>
+wave, a restart replayed: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a restart replayed: 04 {nod} wave: pipeline from Wave.comp
+wave, a restart replayed: 05 {nod} wave: new operator Wave
+wave, a restart replayed: 06 {nod} probe: pipeline from Probe.comp
+wave, a restart replayed: 07 {nod} probe: new operator Probe
+wave, a restart replayed: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, a restart replayed: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, a restart replayed: 10 {mod} live code: a save under <here>/wave swaps in
+wave, a restart replayed: 11 {run} restarted: replayed <here>/restart.log
+wave, a restart replayed: 12 {out} probe: frame      0:
+wave, a restart replayed: 13 {run} ran 1 frames
+wave, a restart replayed: 14 exit 0
 wave, a script that changes a param and asks to quit: 01 {run} bench
-wave, a script that changes a param and asks to quit: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, a script that changes a param and asks to quit: 03 {nod} wave: pipeline from Wave.comp
-wave, a script that changes a param and asks to quit: 04 {nod} wave: new operator Wave
-wave, a script that changes a param and asks to quit: 05 {nod} probe: pipeline from Probe.comp
-wave, a script that changes a param and asks to quit: 06 {nod} probe: new operator Probe
-wave, a script that changes a param and asks to quit: 07 {mem} wave: values of 4096 bytes on the GPU
-wave, a script that changes a param and asks to quit: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave, a script that changes a param and asks to quit: 09 {mod} live code: a save under <here>/wave swaps in
-wave, a script that changes a param and asks to quit: 10 {run} quit: the run ends before its next frame
-wave, a script that changes a param and asks to quit: 11 {run} ran 0 frames
-wave, a script that changes a param and asks to quit: 12 exit 0
+wave, a script that changes a param and asks to quit: 02 {run} <machine>
+wave, a script that changes a param and asks to quit: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a script that changes a param and asks to quit: 04 {nod} wave: pipeline from Wave.comp
+wave, a script that changes a param and asks to quit: 05 {nod} wave: new operator Wave
+wave, a script that changes a param and asks to quit: 06 {nod} probe: pipeline from Probe.comp
+wave, a script that changes a param and asks to quit: 07 {nod} probe: new operator Probe
+wave, a script that changes a param and asks to quit: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, a script that changes a param and asks to quit: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, a script that changes a param and asks to quit: 10 {mod} live code: a save under <here>/wave swaps in
+wave, a script that changes a param and asks to quit: 11 {run} quit: the run ends before its next frame
+wave, a script that changes a param and asks to quit: 12 {run} ran 0 frames
+wave, a script that changes a param and asks to quit: 13 exit 0
 wave, a script that quits force: 01 {run} bench
-wave, a script that quits force: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, a script that quits force: 03 {nod} wave: pipeline from Wave.comp
-wave, a script that quits force: 04 {nod} wave: new operator Wave
-wave, a script that quits force: 05 {nod} probe: pipeline from Probe.comp
-wave, a script that quits force: 06 {nod} probe: new operator Probe
-wave, a script that quits force: 07 {mem} wave: values of 4096 bytes on the GPU
-wave, a script that quits force: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave, a script that quits force: 09 {mod} live code: a save under <here>/wave swaps in
-wave, a script that quits force: 10 {run} quit: the run ends before its next frame
-wave, a script that quits force: 11 {run} ran 0 frames
-wave, a script that quits force: 12 exit 0
+wave, a script that quits force: 02 {run} <machine>
+wave, a script that quits force: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a script that quits force: 04 {nod} wave: pipeline from Wave.comp
+wave, a script that quits force: 05 {nod} wave: new operator Wave
+wave, a script that quits force: 06 {nod} probe: pipeline from Probe.comp
+wave, a script that quits force: 07 {nod} probe: new operator Probe
+wave, a script that quits force: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, a script that quits force: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, a script that quits force: 10 {mod} live code: a save under <here>/wave swaps in
+wave, a script that quits force: 11 {run} quit: the run ends before its next frame
+wave, a script that quits force: 12 {run} ran 0 frames
+wave, a script that quits force: 13 exit 0
 wave, a script toggling the GPU: 01 {run} bench
-wave, a script toggling the GPU: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, a script toggling the GPU: 03 {nod} wave: pipeline from Wave.comp
-wave, a script toggling the GPU: 04 {nod} wave: new operator Wave
-wave, a script toggling the GPU: 05 {nod} probe: pipeline from Probe.comp
-wave, a script toggling the GPU: 06 {nod} probe: new operator Probe
-wave, a script toggling the GPU: 07 {mem} wave: values of 4096 bytes on the GPU
-wave, a script toggling the GPU: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave, a script toggling the GPU: 09 {mod} live code: a save under <here>/wave swaps in
-wave, a script toggling the GPU: 10 { ! } gpu toggle: no discrete GPU here meets the Vulkan floor, so the next launch takes the cpu GPU still
-wave, a script toggling the GPU: 11 {out} probe: frame      0:
-wave, a script toggling the GPU: 12 {run} ran 1 frames
-wave, a script toggling the GPU: 13 exit 0
+wave, a script toggling the GPU: 02 {run} <machine>
+wave, a script toggling the GPU: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a script toggling the GPU: 04 {nod} wave: pipeline from Wave.comp
+wave, a script toggling the GPU: 05 {nod} wave: new operator Wave
+wave, a script toggling the GPU: 06 {nod} probe: pipeline from Probe.comp
+wave, a script toggling the GPU: 07 {nod} probe: new operator Probe
+wave, a script toggling the GPU: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, a script toggling the GPU: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, a script toggling the GPU: 10 {mod} live code: a save under <here>/wave swaps in
+wave, a script toggling the GPU: 11 { ! } gpu toggle: no discrete GPU here meets the Vulkan floor, so the next launch takes the cpu GPU still
+wave, a script toggling the GPU: 12 {out} probe: frame      0:
+wave, a script toggling the GPU: 13 {run} ran 1 frames
+wave, a script toggling the GPU: 14 exit 0
 wave, restarted: 01 {run} bench
-wave, restarted: 02 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
-wave, restarted: 03 {nod} wave: pipeline from Wave.comp
-wave, restarted: 04 {nod} wave: new operator Wave
-wave, restarted: 05 {nod} probe: pipeline from Probe.comp
-wave, restarted: 06 {nod} probe: new operator Probe
-wave, restarted: 07 {mem} wave: values of 4096 bytes on the GPU
-wave, restarted: 08 {mem} probe: probe.samples of 32 bytes read back by the CPU
-wave, restarted: 09 {mod} live code: a save under <here>/wave swaps in
-wave, restarted: 10 {out} probe: frame      0:
-wave, restarted: 11 {run} ran 2 frames
-wave, restarted: 12 exit 0
-wave, restarted: 13 quit restart after a frame would run bench-Runtime <here>/wave/view.vlp --restart <replay> --first-frame 1 --fps 60 --log info --frames 1 --size 64x48 --log-file <here>/run.log
+wave, restarted: 02 {run} <machine>
+wave, restarted: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, restarted: 04 {nod} wave: pipeline from Wave.comp
+wave, restarted: 05 {nod} wave: new operator Wave
+wave, restarted: 06 {nod} probe: pipeline from Probe.comp
+wave, restarted: 07 {nod} probe: new operator Probe
+wave, restarted: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, restarted: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, restarted: 10 {mod} live code: a save under <here>/wave swaps in
+wave, restarted: 11 {out} probe: frame      0:
+wave, restarted: 12 {run} ran 2 frames
+wave, restarted: 13 exit 0
+wave, restarted: 14 quit restart after a frame would run bench-Runtime <here>/wave/view.vlp --restart <replay> --first-frame 1 --fps 60 --log info --frames 1 --size 64x48 --log-file <here>/run.log

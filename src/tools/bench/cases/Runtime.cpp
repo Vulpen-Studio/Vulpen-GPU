@@ -151,8 +151,10 @@ void mirror_beside(const Rows &rows) {
 
 // vulpen <words> run here, its log at info written to a file of the folder: each line it
 // logged, the time of each, the banner and what differs by machine or build left out:
-// the device and its layers, how long the frames took, and whether a build a hosted view
-// began still runs as they end, which the machine's load decides; then the exit code, and
+// the device, its driver and its layers, how long the frames took, and whether a build a
+// hosted view began still runs as they end, which the machine's load decides; of the last
+// lines a failing run leaves, only that it left them, as each holds its time and
+// tests/logs.py reads them whole; then the exit code, and
 // with restarts, what quit restart would start in its place had it come after the first
 // frame.
 std::vector<std::string> ran(const Rows &rows,
@@ -189,15 +191,20 @@ std::vector<std::string> ran(const Rows &rows,
   std::vector<std::string> lines;
   constexpr std::size_t time_column = 19; // " 26.11.17 19:40:43 "
   const std::string text = Files::text(log);
+  bool last_lines = false;
   for (const std::string_view line : lines_in(text)) {
     if (line.size() <= time_column)
       continue;
     std::string said(line.substr(time_column));
+    if (last_lines && said.starts_with(' '))
+      continue;
+    last_lines = said.ends_with("at every level, led there:");
     const auto holds = [&](std::string_view part) {
       return said.find(part) != std::string::npos;
     };
     if (said.starts_with("+--") || holds("V U L P E N") ||
         holds("<< Correlate Visuals >>") || said.starts_with("{gpu} runs on ") ||
+        said.starts_with("{gpu} driver ") ||
         said.starts_with("{gpu} Vulkan validation") || holds("meets the floor") ||
         said == "{run} vulpen bench" ||
         holds("a build runs: the window and the GPU go now"))

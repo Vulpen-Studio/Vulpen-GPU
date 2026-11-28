@@ -393,6 +393,8 @@ private:
   void prepare();
   void gather();
   bool ok() const;
+  // The run ends failing: the log keeps what led there (RC09). Returns the run's code.
+  int failed() const;
 
   const Options _options;
   // Its path as it started: a build that replaces the file leaves the running one
@@ -514,7 +516,7 @@ int Runtime::run() {
   // A failure that ends the run is a log line like any other error (RC04).
   try {
     if (!start())
-      return 1;
+      return failed();
     _log.pin();
     host();
     if (!_options.source.empty())
@@ -539,9 +541,15 @@ int Runtime::run() {
     prepare();
   } catch (const std::exception &failure) {
     _log.write(Level::error, Tag::run, failure.what());
-    return 1;
+    return failed();
   }
-  return ok() ? 0 : 1;
+  return ok() ? 0 : failed();
+}
+
+// Its lines named from the file's folder, where source resolves them (V08).
+int Runtime::failed() const {
+  _log.failed(_commands.session_lines(_options.log_file.parent_path()));
+  return 1;
 }
 
 // Each named for its folder, as view load names a project, by a line the log keeps (V08).

@@ -111,6 +111,11 @@ public:
   // failure is read by: the view, the GPU, the window. Const, as keep_to is.
   void pin() const;
   void write(Level level, Tag tag, std::string_view text) const;
+  // A run that ends failing leaves in the file what led there (RC09): its last lines at
+  // every level, which the terminal and the file showed only in part, and lines, the
+  // session's lines, which source replays once their indent is cut (V08). Const, as
+  // keep_to is.
+  void failed(std::string_view lines) const;
   // A line about a node: its own level wins over the process level (V09), and its name
   // leads the text. view: the one the node runs in, by the name a line addresses it
   // with, empty for the start view.
@@ -158,6 +163,9 @@ private:
   void keep(Level level, std::string_view mark, std::string_view text) const;
   void add_to_file() const;
   void save() const;
+  void remember(Level level, Tag tag, std::string_view node, std::string_view text) const;
+  void to_last(std::string_view text) const;
+  std::array<std::string_view, 2> last() const;
 
   const Level _level;
   const bool _colors;
@@ -189,6 +197,17 @@ private:
   // printed, and which the log borrows to end a speaker's lines as the speaker changes.
   friend class Printed;
   mutable const Printed *_printed = nullptr;
+  // The last lines at every level, while a file is kept, in a ring that writes over its
+  // oldest: made once, so a line allocates nothing (CPP10), and its size bounds them
+  // (A03). Each line starts with its time and level, and repeats count as the file's do.
+  mutable std::vector<char> _last;
+  mutable std::size_t _last_end = 0; // where the next line goes
+  mutable bool _last_full = false;   // and whether it wrote over the oldest yet
+  mutable std::string _lasting;      // the line going in
+  mutable std::string _last_previous;
+  mutable std::uint64_t _last_repeats = 0;
+  mutable std::time_t _last_second = 0;
+  mutable std::array<char, 10> _last_time{};
 };
 
 // What node code prints to std::cout and std::cerr, a line at a time, as the log's own

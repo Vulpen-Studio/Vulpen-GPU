@@ -65,17 +65,50 @@ constexpr unsigned char delete_code = 0x7f;
 // Past this the file lets its oldest lines go, so memory stays bounded however long a run
 // logs (A03); the runs before a restart keep half of it.
 constexpr std::size_t file_capacity = std::size_t{1} << 20;
+// The last lines a failure writes, at every level: about the last 2,000 of them.
+constexpr std::size_t last_capacity = std::size_t{256} << 10;
+constexpr const char *last_time_format = "%H:%M:%S ";
+// Each level's name in the last lines, as wide as the widest, so their texts line up.
+constexpr std::array<std::string_view, 4> level_columns{
+    "error ", "warn  ", "info  ", "debug "};
 
 // The most a file keeps of a speaker shown at a level: info at least (RC09).
 Level filed_level(Level shown) {
   return std::max(shown, Level::info);
 }
 
+// The line as the log prints it after the time: mark, node, then the text, each control
+// character in it shown as its code. Into line, whose room is reused; returns the mark.
+Mark compose(std::string &line,
+             Level level,
+             Tag tag,
+             std::string_view node,
+             std::string_view text) {
+  const Mark mark = level <= Level::warn ? problems[static_cast<std::size_t>(level)]
+                                         : marks[static_cast<std::size_t>(tag)];
+  line.assign(mark.text).append(" ");
+  if (!node.empty())
+    line.append(node).append(": ");
+  // Text read from a file, such as a build's output, ends in a newline the line adds. A
+  // control character in it, as a refusal quoting a file's bytes holds, shows as its
+  // code, since the terminal would obey it, as an escape that clears the screen; a line
+  // break and a tab stay what they are.
+  for (const char letter : text.substr(0, text.find_last_not_of('\n') + 1)) {
+    const auto code = static_cast<unsigned char>(letter);
+    if ((code < first_shown && letter != '\n' && letter != '\t') || code == delete_code)
+      std::format_to(std::back_inserter(line), "\\x{:02x}", code);
+    else
+      line.push_back(letter);
+  }
+  return mark;
+}
+
 } // namespace
 
 Log::Log(Level level, std::string_view title, std::string_view file)
     : _level(level), _colors(Terminal::colors()), _file(file),
-      _text(file.empty() ? std::string() : Files::text(_file)), _speaker{.shown = level} {
+      _text(file.empty() ? std::string() : Files::text(_file)), _speaker{.shown = level},
+      _last(file.empty() ? 0 : last_capacity) {
   if (_text.size() > file_capacity / 2)
     _text.erase(0, _text.find('\n', _text.size() - file_capacity / 2) + 1);
   for (const std::string_view line : {rule, banner, rule})
@@ -105,6 +138,7 @@ void Log::pin() const {
 }
 
 void Log::write(Level level, Tag tag, std::string_view text) const {
+  remember(level, tag, {}, text);
   if (level <= _level)
     print(level, tag, {}, {}, text);
   else if (level <= filed_level(_level))
@@ -126,6 +160,7 @@ Log::Speaking::~Speaking() {
 // Kept to the views a part showing the log keeps to, as a node's info lines are, since a
 // print is no problem.
 void Log::printed(std::string_view text, bool error) const {
+  remember(error ? Level::error : Level::info, Tag::out, _speaker.node, text);
   if (error)
     write(Level::error, _speaker.shown, Tag::out, _speaker.view, _speaker.node, text);
   else
@@ -205,6 +240,7 @@ void Log::write(Level level,
                 std::string_view view,
                 std::string_view node,
                 std::string_view text) const {
+  remember(level, tag, node, text);
   if (level <= shown && kept(level, view))
     print(level, tag, view, node, text);
   else if (level <= filed_level(shown))
@@ -230,22 +266,7 @@ void Log::print(Level level,
                 bool shown) const {
   if (!shown && _file.empty())
     return;
-  const Mark mark = level <= Level::warn ? problems[static_cast<std::size_t>(level)]
-                                         : marks[static_cast<std::size_t>(tag)];
-  _line.assign(mark.text).append(" ");
-  if (!node.empty())
-    _line.append(node).append(": ");
-  // Text read from a file, such as a build's output, ends in a newline the line adds. A
-  // control character in it, as a refusal quoting a file's bytes holds, shows as its
-  // code, since the terminal would obey it, as an escape that clears the screen; a line
-  // break and a tab stay what they are.
-  for (const char letter : text.substr(0, text.find_last_not_of('\n') + 1)) {
-    const auto code = static_cast<unsigned char>(letter);
-    if ((code < first_shown && letter != '\n' && letter != '\t') || code == delete_code)
-      std::format_to(std::back_inserter(_line), "\\x{:02x}", code);
-    else
-      _line.push_back(letter);
-  }
+  const Mark mark = compose(_line, level, tag, node, text);
   if (_line == _previous && view == _previous_view && shown == _previous_shown) {
     ++_repeats;
     return;
@@ -363,6 +384,86 @@ void Log::add_to_file() const {
     const std::size_t middle = _start + (_text.size() - _start) / 2;
     _text.erase(_start, _text.find('\n', middle) + 1 - _start);
   }
+}
+
+// The time, the level and the line, or a count of the line before when it repeats.
+void Log::remember(Level level,
+                   Tag tag,
+                   std::string_view node,
+                   std::string_view text) const {
+  if (_last.empty())
+    return;
+  compose(_lasting, level, tag, node, text);
+  if (_lasting == _last_previous) {
+    ++_last_repeats;
+    return;
+  }
+  if (_last_repeats != 0) {
+    std::array<char, count_capacity> counted{};
+    const char *const end =
+        std::format_to_n(counted.data(),
+                         counted.size(),
+                         "{}{}{} previous line repeated {}x\n",
+                         std::string_view(_last_time.data()),
+                         level_columns[static_cast<std::size_t>(Level::info)],
+                         repeat.text,
+                         std::exchange(_last_repeats, 0))
+            .out;
+    to_last({counted.data(), end});
+  }
+  if (const std::time_t now = std::time(nullptr); now != _last_second) {
+    _last_second = now;
+    const std::tm local = local_time(now);
+    std::strftime(_last_time.data(), _last_time.size(), last_time_format, &local);
+  }
+  to_last(_last_time.data());
+  to_last(level_columns[static_cast<std::size_t>(level)]);
+  to_last(_lasting);
+  to_last("\n");
+  _lasting.swap(_last_previous);
+}
+
+// Past the ring's end, on from its start, over its oldest; a text longer than the ring
+// keeps its end.
+void Log::to_last(std::string_view text) const {
+  if (text.size() > _last.size())
+    text.remove_prefix(text.size() - _last.size());
+  const std::size_t first = std::min(text.size(), _last.size() - _last_end);
+  std::copy_n(text.data(), first, _last.data() + _last_end);
+  std::copy_n(text.data() + first, text.size() - first, _last.data());
+  if (_last_end + text.size() >= _last.size())
+    _last_full = true;
+  _last_end = (_last_end + text.size()) % _last.size();
+}
+
+// Oldest first. Once the ring wrote over its oldest, the oldest line left was cut at its
+// start, so the lines start past it.
+std::array<std::string_view, 2> Log::last() const {
+  const std::string_view ring(_last.data(), _last.size());
+  const std::string_view newer = ring.substr(0, _last_end);
+  if (!_last_full)
+    return {newer, {}};
+  const std::string_view older = ring.substr(_last_end);
+  if (const std::size_t cut = older.find('\n'); cut != std::string_view::npos)
+    return {older.substr(cut + 1), newer};
+  const std::size_t cut = newer.find('\n');
+  return {newer.substr(cut == std::string_view::npos ? newer.size() : cut + 1), {}};
+}
+
+void Log::failed(std::string_view lines) const {
+  if (_file.empty())
+    return;
+  print_repeats();
+  const auto [older, newer] = last();
+  // Each ends in a line break of its own, which the file's line adds.
+  std::string text("the run failed; its last lines, at every level, led there:\n");
+  text.append(older).append(newer).pop_back();
+  to_file(problems[static_cast<std::size_t>(Level::error)].text, text);
+  if (!lines.empty())
+    to_file(marks[static_cast<std::size_t>(Tag::run)].text,
+            std::string("the session's lines, which source replays:\n")
+                .append(lines.substr(0, lines.find_last_not_of('\n') + 1)));
+  save();
 }
 
 // Whole, as every save is (RA04), at each problem and at the end, so a run that crashes

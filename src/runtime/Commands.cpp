@@ -880,6 +880,10 @@ const CommandLog &Commands::session() const {
   return _session;
 }
 
+std::string Commands::session_lines(const std::filesystem::path &folder) const {
+  return _session.text(folder);
+}
+
 void Commands::changes(std::string_view view) {
   _changed = view;
 }

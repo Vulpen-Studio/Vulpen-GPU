@@ -233,6 +233,9 @@ public:
   // The session's log, which says how far a view's file holds it, and what a restart
   // replays.
   const CommandLog &session() const;
+  // The session's lines, as log save writes them, named from folder (V08): what a run
+  // that fails leaves in its log (RC09).
+  std::string session_lines(const std::filesystem::path &folder) const;
   // The view the running primitive changes, when not the one its line addresses, as view
   // close changes the host of the view it closes: the log keeps the primitive under it,
   // so a restart replays it while that view is hosted.
