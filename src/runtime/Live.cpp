@@ -53,6 +53,16 @@ std::vector<std::filesystem::path> lines_of(const std::filesystem::path &file) {
   return lines;
 }
 
+// Whether the build made all of the view last from another folder of its name, as the
+// view's target wrote it once every module and shader built: as from a second checkout
+// of one repository, loaded while the tree held the first.
+bool built_elsewhere(const std::filesystem::path &build, const Live::Root &view) {
+  const std::vector<std::filesystem::path> from =
+      lines_of(build / VP_MIRROR_FOLDER / view.first / VP_BUILT_FROM_FILE);
+  std::error_code unread;
+  return !from.empty() && !std::filesystem::equivalent(from.front(), view.second, unread);
+}
+
 // glslang's mark before each error, and what it puts where an error names no token.
 constexpr std::string_view glslang_error = "ERROR: ";
 constexpr std::string_view no_token = "'' : ";
@@ -115,26 +125,25 @@ public:
       : _build(build), _log_file(build / log), _lock_file(build / build_lock),
         _views_file(build / VP_VIEWS_FILE), _mounted_file(build / VP_MOUNTED_FILE) {}
 
-  // hosted: the views first hosted since the last build, whose folders the build may
-  // not read yet.
-  void start(std::vector<std::string> targets, std::vector<Live::Root> hosted = {}) {
+  // roots: the views it builds, each by name and folder, which it builds the view from.
+  void start(std::vector<std::string> targets, std::vector<Live::Root> roots = {}) {
     _running = true;
     _started = std::chrono::steady_clock::now();
     _failure.clear();
     _failed.clear();
     _thread =
-        std::jthread([this, targets = std::move(targets), hosted = std::move(hosted)] {
+        std::jthread([this, targets = std::move(targets), roots = std::move(roots)] {
           // A build that cannot take the lock fails, naming why, rather than ending the
           // run as an exception leaving a thread would.
           try {
             const FileLock lock(_lock_file);
             bool first = true;
-            // A view hosted from a folder the build reads no views from, as a project in
-            // a repository of its own, has a target once a configure reads its folder
-            // from mounted-views, which a build of the library's target runs.
+            // A view from a folder the build reads no views from, as a project in a
+            // repository of its own, has a target once a configure reads its folder from
+            // mounted-views, which a build of the library's target runs.
             const std::string library = std::format("{}{}", view_target, library_view);
             for (const std::string &target : targets) {
-              if (!built(target) && mount(target, hosted))
+              if (mount(target, roots))
                 Shell::run(command(library, std::exchange(first, false)));
               if (built(target) &&
                   Shell::run(command(target, std::exchange(first, false))) != 0)
@@ -178,33 +187,40 @@ private:
     return std::ranges::find(views, target.substr(view_target.size())) != views.end();
   }
 
-  // Writes the folder of the hosted view the target builds into mounted-views, a line, as
-  // run.sh writes the folder of one it starts; whether it wrote one. The build names a
-  // view for its folder, as a line may host one under another name, so a folder named
-  // like a view the build lists is one it reads already, or one it would refuse as a
-  // second of that name. One listed there already is written no second time, and the
-  // lines of folders gone, as a test's, go as it is written.
-  bool mount(std::string_view target, std::span<const Live::Root> hosted) const {
-    const auto view = std::ranges::find_if(hosted, [&](const Live::Root &root) {
+  // Writes the folder of the view the target builds into mounted-views, a line, as run.sh
+  // writes the folder of one it starts; whether it wrote. The tree holds one view of each
+  // name, so it takes the place of a folder of its name there, as a second checkout of
+  // one repository does the first's. A view the build reads from its own folders,
+  // projects/ or src/, has no line to take, so none is written for it, and the lines of
+  // folders gone, as a test's, go as the file is written.
+  bool mount(std::string_view target, std::span<const Live::Root> roots) const {
+    const auto view = std::ranges::find_if(roots, [&](const Live::Root &root) {
       return target == std::format("{}{}", view_target, root.first);
     });
-    if (view == hosted.end())
+    if (view == roots.end())
       return false;
     const std::filesystem::path folder =
         std::filesystem::absolute(view->second).lexically_normal();
-    const std::vector<std::filesystem::path> views = lines_of(_views_file);
-    std::vector<std::filesystem::path> mounted = lines_of(_mounted_file);
-    if (std::ranges::find(views, folder.filename()) != views.end() ||
-        std::ranges::find(mounted, folder) != mounted.end())
+    const std::vector<std::filesystem::path> mounted = lines_of(_mounted_file);
+    const auto named = [&](const std::filesystem::path &line) {
+      return line.filename() == folder.filename();
+    };
+    if (built(target) && std::ranges::none_of(mounted, named))
       return false;
-    std::erase_if(mounted, [](const std::filesystem::path &line) {
+    std::vector<std::filesystem::path> kept = mounted;
+    std::erase_if(kept, [&](const std::filesystem::path &line) {
       std::error_code unread;
-      return !std::filesystem::is_directory(line, unread);
+      return (named(line) && line != folder) ||
+             !std::filesystem::is_directory(line, unread);
     });
+    if (std::ranges::find(kept, folder) == kept.end())
+      kept.push_back(folder);
+    if (kept == mounted)
+      return false;
     std::string text;
-    for (const std::filesystem::path &line : mounted)
+    for (const std::filesystem::path &line : kept)
       text.append(line.generic_string()).append("\n");
-    Files::save(_mounted_file, text + folder.generic_string() + '\n');
+    Files::save(_mounted_file, text);
     return true;
   }
 
@@ -282,9 +298,15 @@ struct Live::Scan {
       : builder(build, build_log), read(lines_of(build / VP_READ_FILE)),
         engine(lines_of(build / VP_ENGINE_SOURCES_FILE)),
         engine_said(written(build / VP_ENGINE_FILE)) {
-    for (const auto &[name, folder] : roots) {
-      const auto seen = newest(folder);
-      views.push_back({name, folder, seen, seen});
+    // One the build made last from another folder of its name builds at once, as a view
+    // hosted after the start does, so its nodes do not wait for their own code for good.
+    for (const Root &root : roots) {
+      const auto seen = newest(root.second);
+      views.push_back(
+          {root.first,
+           root.second,
+           built_elsewhere(build, root) ? std::filesystem::file_time_type::min() : seen,
+           seen});
     }
   }
 
@@ -350,27 +372,28 @@ Live::Build Live::poll() {
     scan.notice_engine();
     std::vector<std::string> targets;
     std::vector<std::string> built;
-    std::vector<Root> hosted; // those no build made yet
+    std::vector<Root> roots;
+    bool unmade = false; // a view no build made yet
     for (Scan::View &view : scan.views) {
       const auto seen = newest(view.folder);
       if (seen != view.built_from && seen == view.pending) {
-        if (view.built_from == std::filesystem::file_time_type::min())
-          hosted.emplace_back(view.name, view.folder);
+        unmade = unmade || view.built_from == std::filesystem::file_time_type::min();
         view.built_from = seen;
         targets.push_back(std::format("{}{}", view_target, view.name));
         built.push_back(view.name);
+        roots.emplace_back(view.name, view.folder);
       }
       view.pending = seen;
     }
     // A view no build made yet has a target only once the build read the folders again,
     // which a build of a target it knows does first, as the library's.
     if (const std::string library = std::format("{}{}", view_target, library_view);
-        !hosted.empty() && std::ranges::find(targets, library) == targets.end())
+        unmade && std::ranges::find(targets, library) == targets.end())
       targets.insert(targets.begin(), library);
     if (!targets.empty()) {
       scan.built = std::move(built);
       scan.read_from = listed(scan.read);
-      scan.builder.start(std::move(targets), std::move(hosted));
+      scan.builder.start(std::move(targets), std::move(roots));
       build = Build::started;
     }
   }

@@ -110,6 +110,8 @@ if(VULPEN_LIVE)
   # A failed live build is named while files beside its view change, not built again
   # unsaid.
   vulpen_test(live ${python} ${tests}/live.py ${vulpen_file})
+  # A second checkout of a view, loaded once the first was built, runs its own code.
+  vulpen_test(checkouts ${python} ${tests}/checkouts.py ${vulpen_file})
   # A project run alone ends at quit whatever its files hold, which stay as they are.
   vulpen_test(played ${python} ${tests}/played.py ${vulpen_file})
 endif()

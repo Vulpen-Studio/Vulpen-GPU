@@ -29,6 +29,12 @@ set(engine_sources_file engine-sources)
 set(views_file built-views)
 set(read_file read-folders)
 set(mounted_file mounted-views)
+# Where each view's modules and SPIR-V land, by its name. In a live build, the folder there
+# of a view mounted from outside projects/ and src/ also names the folder a configure read
+# the view from, and, once all of the view built, the one it was built from (vulpen_name).
+set(mirror_folder views)
+set(folder_file .folder)
+set(built_from_file .built-from)
 get_target_property(engine_sources vulpen SOURCES)
 get_target_property(runtime_sources runtime SOURCES)
 get_target_property(layer_sources baseclasses SOURCES)
@@ -71,7 +77,9 @@ target_compile_definitions(runtime PRIVATE
   VP_ENGINE_FILE="${engine_file}"
   VP_VIEWS_FILE="${views_file}"
   VP_READ_FILE="${read_file}"
-  VP_MOUNTED_FILE="${mounted_file}")
+  VP_MOUNTED_FILE="${mounted_file}"
+  VP_MIRROR_FOLDER="${mirror_folder}"
+  VP_BUILT_FROM_FILE="${built_from_file}")
 
 # A view: each folder in it is a node, but its contracts/ and its shared/ (RV05, RV09). One
 # named so no target can be is named, and not built, so it stops no other build.
@@ -90,7 +98,6 @@ function(vulpen_view folder)
       COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR} --view ${folder}
       VERBATIM)
   endif()
-  add_custom_target(vulpen_view_${view})
   add_dependencies(vulpen_modules vulpen_view_${view})
   # A release build links every view's C++ into vulpen and builds nothing while it runs, so
   # vulpen needs every view's shaders too, as view load may host any of them.
@@ -104,7 +111,13 @@ endfunction()
 
 # The build tree mirrors each view by its name, where the runtime finds its modules, so
 # two views of one name, as a project named library, would build into one place:
-# the build fails, naming both (A02).
+# the build fails, naming both (A02). And the view's target. In a live build of a view
+# mounted from outside projects/ and src/, its last step copies the folder this
+# configure read the view from into .built-from, so the mirror names a folder only once
+# every module and shader of the view was built from it. A live run binds that view's
+# code only from its own folder, so a second checkout of one repository never runs the
+# first's code (A02, V03). A copy elsewhere of a view of projects/ or src/, as a test
+# makes, runs on the code built for that view, which has no such file.
 function(vulpen_name view folder)
   get_property(taken GLOBAL PROPERTY vulpen_view_${view})
   if(taken)
@@ -113,6 +126,18 @@ function(vulpen_name view folder)
   endif()
   set_property(GLOBAL PROPERTY vulpen_view_${view} ${folder})
   set_property(GLOBAL APPEND PROPERTY vulpen_views ${view})
+  set(mirror ${CMAKE_BINARY_DIR}/${mirror_folder}/${view})
+  set(projects ${PROJECT_SOURCE_DIR}/projects)
+  set(sources ${PROJECT_SOURCE_DIR}/src)
+  cmake_path(IS_PREFIX projects ${folder} NORMALIZE in_projects)
+  cmake_path(IS_PREFIX sources ${folder} NORMALIZE in_sources)
+  if(VULPEN_LIVE AND NOT in_projects AND NOT in_sources)
+    file(CONFIGURE OUTPUT ${mirror}/${folder_file} CONTENT "${folder}\n")
+    add_custom_target(vulpen_view_${view} COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                      ${mirror}/${folder_file} ${mirror}/${built_from_file} VERBATIM)
+  else()
+    add_custom_target(vulpen_view_${view})
+  endif()
 endfunction()
 
 # The views the build compiles, a name a line, beside vulpen, so the live build builds
@@ -142,7 +167,6 @@ function(vulpen_recipes folder)
   add_custom_target(vulpen_view_library_gates
     COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR} --view ${folder}
     VERBATIM)
-  add_custom_target(vulpen_view_library)
   add_dependencies(vulpen_view_library vulpen_view_library_gates)
   add_dependencies(vulpen_modules vulpen_view_library)
   add_dependencies(vulpen vulpen_view_library)
@@ -206,7 +230,7 @@ endfunction()
 function(vulpen_node view folder root)
   file(RELATIVE_PATH relative ${root} ${folder})
   string(MAKE_C_IDENTIFIER "${view}_${relative}" target)
-  set(out ${CMAKE_BINARY_DIR}/views/${view})
+  set(out ${CMAKE_BINARY_DIR}/${mirror_folder}/${view})
   # Not if(relative): CMake reads a folder named n, no, off or 0 as false, which built such
   # a node's files into the top's place, and two of one name there failed every build.
   if(NOT relative STREQUAL "")

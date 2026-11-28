@@ -428,7 +428,7 @@ private:
   // Node code's std::cout and std::cerr, into the log, from the first bind to the last.
   Printed _printed{_log};
   // The build tree's views, where the schedules look.
-  const std::filesystem::path _mirror = _executable.parent_path() / "views";
+  const std::filesystem::path _mirror = _executable.parent_path() / VP_MIRROR_FOLDER;
   // A build the run's end meets goes on to its end, as one cut short leaves the build
   // tree half written, so these two go after the window and the GPU, and the process
   // ends once the build does.
@@ -533,7 +533,7 @@ Runtime::Options Runtime::parse(std::span<char *const> arguments) {
   // the program finds the view's shaders too (RP02); and its log in the player's folder.
   if (options.manifest.empty() && !exported.empty())
     options.manifest =
-        Files::executable().parent_path() / "views" / exported / "view.vlp";
+        Files::executable().parent_path() / VP_MIRROR_FOLDER / exported / "view.vlp";
   if (options.log_file.empty() && !exported.empty())
     options.log_file = next_log(Files::user_folder(exported) / "logs");
   return options;

@@ -288,8 +288,9 @@ else()
   # once run.sh or run.ps1 starts it, or vulpen hosts it, as view load does: they write its
   # folder into mounted-views, a folder a line, in the build tree, which git never sees,
   # and it builds from then on while the folder holds a view.vlp; deleting its line takes
-  # it out. One named like a view the build has already is not built, as the tree holds
-  # one view of each name (A02). One in projects/ or src/ is the build's own to read, as
+  # it out. The tree holds one view of each name, so they write it in place of the line
+  # of a folder of its name, and a second line of a name, which only a hand writes, is not
+  # built (A02). One in projects/ or src/ is the build's own to read, as
   # above, or none to build, as a view inside a project's folder, so its line is passed by,
   # as one vulpen hosted there before the build read the folder writes it.
   set(mounted ${CMAKE_BINARY_DIR}/${mounted_file})

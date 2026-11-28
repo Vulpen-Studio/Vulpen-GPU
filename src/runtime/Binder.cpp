@@ -89,6 +89,20 @@ bool older_than_its_code(const Node &node,
          });
 }
 
+// The node's folder in the folder the build made all of its view from last, as the view's
+// mirror names it, where that is another folder than the node's own, as a second checkout
+// of one repository is; empty where it is the node's own, or no build said which.
+std::filesystem::path built_elsewhere(const Node &node,
+                                      const std::filesystem::path &mirror) {
+  const std::string text = Files::text(mirror / VP_BUILT_FROM_FILE);
+  const std::filesystem::path from(text.substr(0, text.find_first_of("\r\n")));
+  std::error_code unread;
+  if (from.empty() || !std::filesystem::exists(node.folder, unread) ||
+      std::filesystem::equivalent(from / node.module, node.folder, unread))
+    return {};
+  return from / node.module;
+}
+
 // The shader a line declaring a port of a node writes it into, from the view's folder, as
 // a person's prompt at the project's top types it: a whole draw's .frag, which samples,
 // else its first.
@@ -610,6 +624,22 @@ Bound Schedule::bind(const Node &node,
   // mistakes that are none. An app's builds with the library, only as a file changes.
   const std::string module = module_of(_view, node);
   const bool waits = waits_for_build(_name) && !_wiring.modules.build_failed(_name);
+  // A checkout loaded while the tree holds another of its name binds none of the other's
+  // code: its nodes wait for a build from their own folder, and after one that failed
+  // name both folders (A02, V03).
+  const std::filesystem::path elsewhere =
+      waits_for_build(_name) ? built_elsewhere(node, _wiring.views / _view.name)
+                             : std::filesystem::path();
+  if (!elsewhere.empty()) {
+    bound.unbuilt = waits;
+    bound.errors.push_back(std::format(
+        "was built from {}, not {}: {}",
+        elsewhere.string(),
+        node.folder.string(),
+        waits ? "the live build builds it from here, and says why if it cannot"
+              : "its live build from here failed, and said why"));
+    return bound;
+  }
   const bool unmade = waits && unbuilt(node, module, folder, _wiring.modules);
   if (unmade || (waits && _project && !(old && old->op) && runs_operator(node) &&
                  older_than_its_code(node, module, folder, _wiring.modules))) {
