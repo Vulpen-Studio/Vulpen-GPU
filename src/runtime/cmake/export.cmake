@@ -68,6 +68,9 @@ if(changed)
   set(state " (with changes not committed)")
 endif()
 
+# "And he said unto them, Go ye into all the world, and preach the gospel to every
+# creature." Mark 16:15
+
 # Written anew each time, so a file the view or the engine dropped since goes too; its
 # builds in out/ and run/ stay, as a build goes on from them.
 file(REMOVE_RECURSE ${TO}/src ${TO}/${name})
