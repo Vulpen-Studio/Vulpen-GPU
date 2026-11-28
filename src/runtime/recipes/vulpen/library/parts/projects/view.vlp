@@ -10,3 +10,4 @@ version = 1
 [node "projects"]
 param = folder=../../../../../../../projects
 param = apps=../../..
+param = exporter=../../../../../cmake/export.cmake

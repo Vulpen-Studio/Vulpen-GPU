@@ -3,8 +3,11 @@
 #include "shared/Words.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -16,6 +19,12 @@ namespace {
 // given among men, whereby we must be saved." Acts 4:12
 
 constexpr std::string_view manifest = VP::manifest_file;
+// How often an export that runs apart is asked whether it ended: about once a second at
+// 60 frames a second, as it takes a minute.
+constexpr std::uint64_t export_checks_every = 60;
+// The folder, in the system's temporary one, where each export writes how it ended, a
+// file a line, which a cook lists and reads.
+constexpr std::string_view export_results = "vulpen-exports";
 
 // A node's name, so a project's name also addresses its view, as `name: ls`, and runs
 // it, as ./run.sh --name.
@@ -76,6 +85,9 @@ class Projects final : public VP::Operator {
                   .lexically_normal();
     _apps = (std::filesystem::path(node.folder()) / node.param<std::string>("apps"))
                 .lexically_normal();
+    _exporter =
+        (std::filesystem::path(node.folder()) / node.param<std::string>("exporter"))
+            .lexically_normal();
     _new = node.command("view new [<project>]",
                         "hosts a new, empty view, a project's by name or a folder's by "
                         "path from where vulpen started, with none project1 on, the "
@@ -99,6 +111,30 @@ class Projects final : public VP::Operator {
     _list = node.command("view list projects",
                          "lists the projects, by their folders from the projects' "
                          "folder, whose names view load takes");
+    _export = node.command("view export <folder>",
+                           "saves the view and writes it into a folder with the slice of "
+                           "vulpen that builds it alone, as its own program for its "
+                           "players; the folder is new, empty or an export of this view");
+    _export_build = node.command("view export build <folder>",
+                                 "exports the view as view export does, then builds it "
+                                 "there and lays out in run/ what its players get");
+  }
+
+  // An export runs apart, so a frame never waits a minute for its build; it says how it
+  // ended in its result file, which this reads about once a second, and the log shows.
+  void cook(VP::Cook &frame) override {
+    if (_result.empty() || ++_frames % export_checks_every != 0)
+      return;
+    const std::filesystem::path folder = _result.parent_path();
+    const std::vector<std::string> results = frame.files().list(folder.string());
+    if (std::ranges::find(results, _result.filename().string()) == results.end())
+      return;
+    std::string said = frame.files().read(_result.string());
+    said.erase(said.find_last_not_of('\n') + 1);
+    (said.starts_with("refused") ? std::cerr : std::cout)
+        << "view export: " << said << '\n';
+    frame.files().remove(_result.string());
+    _result.clear();
   }
 
   void command(VP::Call &call) override {
@@ -122,6 +158,40 @@ class Projects final : public VP::Operator {
     else if (call.is(_list))
       for (const std::string &project : projects(call))
         call.reply(project);
+    else if (call.is(_export) || call.is(_export_build))
+      export_view(call, call.is(_export_build));
+  }
+
+  // Saved first, so the export holds the edits, as view rename saves; then the build's
+  // own export script runs apart, with cmake from the PATH, as a person builds the
+  // export.
+  void export_view(VP::Call &call, bool build) {
+    if (!_result.empty())
+      throw std::runtime_error(
+          std::format("an export runs already, to {}: one at a time", _exporting));
+    const std::string hosted = hosted_name(call);
+    check_project(call, hosted);
+    const std::filesystem::path folder = call.view().file.parent_path();
+    const std::string to(call.arguments().front());
+    const std::filesystem::path results =
+        std::filesystem::temp_directory_path() / export_results;
+    call.files().make(results.string());
+    const std::filesystem::path result =
+        results / std::format("{:x}.txt", std::hash<std::string>{}(to));
+    call.commands().send(std::format("{}: view save", hosted));
+    const std::vector<std::string> arguments{"-DVIEW=" + folder.string(),
+                                             "-DTO=" + to,
+                                             build ? "-DBUILD=ON" : "-DBUILD=OFF",
+                                             "-DRESULT=" + result.string(),
+                                             "-P",
+                                             _exporter.string()};
+    call.processes().start("cmake", arguments);
+    _result = result;
+    _exporting = to;
+    call.reply(std::format("saved {} and exporting it to {}{}; a line says when it ends",
+                           hosted,
+                           to,
+                           build ? ", then building it there" : ""));
   }
 
   // A <project> comes resolved when it is a path, and as typed when it names one, which
@@ -378,6 +448,13 @@ class Projects final : public VP::Operator {
   VP::Command _rename;
   VP::Command _remove;
   VP::Command _list;
+  VP::Command _export;
+  VP::Command _export_build;
+  std::filesystem::path
+      _exporter;                 // vulpen's export script, src/runtime/cmake/export.cmake
+  std::filesystem::path _result; // the result file of the export running, if one runs
+  std::string _exporting;        // and where it writes
+  std::uint64_t _frames = 0;
 };
 
 } // namespace
