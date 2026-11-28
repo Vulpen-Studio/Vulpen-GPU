@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 3.24)
 project(vulpen LANGUAGES CXX)
+# An exported view: the folder of the one view this build makes a program of, named for
+# it, to give its players (view export). Set, the build links that view alone and leaves
+# out what an export carries none of: the library, projects/, the triangle and the tools.
+set(VULPEN_EXPORT "" CACHE PATH "The folder of a view to build alone, as its own program")
+if(VULPEN_EXPORT)
+  get_filename_component(exported ${VULPEN_EXPORT} NAME)
+else()
+  set(exported "")
+endif()
 # A branch switch, a clean rebuild or a mutant put back compiles sources the tree compiled
 # before, so ccache, where installed, hands those objects back. A person's own launcher
 # wins, and a machine without ccache builds as before.
@@ -110,6 +119,8 @@ target_compile_options(runtime PRIVATE "${warnings}")
 target_include_directories(runtime SYSTEM PRIVATE src/external-libraries)
 target_link_libraries(runtime PUBLIC baseclasses)
 set_target_properties(runtime PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+# Started with no manifest, an exported program runs its view, beside it (RP02).
+target_compile_definitions(runtime PRIVATE VP_EXPORTED="${exported}")
 
 add_executable(vulpen src/main.cpp)
 target_compile_options(vulpen PRIVATE "${warnings}")
@@ -128,7 +139,13 @@ add_subdirectory(src/external-libraries/glfw EXCLUDE_FROM_ALL)
 # DLL of its own, which vulpen and every module link, and which only an engine change
 # relinks.
 string(COMPARE EQUAL "${CMAKE_BUILD_TYPE}" Debug live_default)
+if(VULPEN_EXPORT)
+  set(live_default OFF)
+endif()
 option(VULPEN_LIVE "Swap the nodes' C++ and GLSL while vulpen runs" ${live_default})
+if(VULPEN_EXPORT AND VULPEN_LIVE)
+  message(FATAL_ERROR "VULPEN_EXPORT builds a view's nodes into its program, which VULPEN_LIVE swaps while it runs: set VULPEN_LIVE off")
+endif()
 if(VULPEN_LIVE AND WIN32)
   add_library(engine SHARED)
   target_link_libraries(engine PUBLIC runtime baseclasses)
@@ -143,6 +160,9 @@ endif()
 # Release/ folder, so the run scripts find the binary at out/build/<preset>/.
 set_target_properties(vulpen PROPERTIES COMPILE_WARNING_AS_ERROR ON
                                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}$<0:>)
+if(VULPEN_EXPORT)
+  set_target_properties(vulpen PROPERTIES OUTPUT_NAME ${exported})
+endif()
 
 # Stamped at every build, not at configure: a configure-time stamp keeps naming
 # the old commit after the next `git commit`, and never sees a dirty tree. A source
@@ -167,14 +187,19 @@ target_include_directories(runtime PRIVATE ${generated})
 # build is timed, since debug timings say nothing about what ships. So are the README's
 # pictures taken, by a release build's vulpen of the ide headless, after the timings, which
 # a run beside them would slow.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# An export carries no tools, so its gates are none: it builds what Vulpen's build passed.
 set(tools ${PROJECT_SOURCE_DIR}/src/tools)
-add_custom_target(gates COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR}
-                  VERBATIM)
+if(VULPEN_EXPORT)
+  add_custom_target(gates)
+else()
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_custom_target(gates COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR}
+                    VERBATIM)
+endif()
 add_dependencies(baseclasses gates)
 add_dependencies(runtime gates)
 add_dependencies(vulpen gates)
-if(NOT MSVC) # it reads the objects with objdump
+if(NOT MSVC AND NOT VULPEN_EXPORT) # it reads the objects with objdump
   add_custom_target(globals ALL
     COMMAND ${Python3_EXECUTABLE} ${tools}/mutable-globals.py ${CMAKE_BINARY_DIR} VERBATIM)
   # barriers: src/tools/tests/tests.cmake. It reads every view's objects too, which a dev
@@ -183,7 +208,7 @@ if(NOT MSVC) # it reads the objects with objdump
 endif()
 # It lists the files with git, and keeps the repository's records, which a download has
 # no history to keep them in; so do the README's pictures, after the tests.
-if(NOT archived)
+if(NOT archived AND NOT VULPEN_EXPORT)
   add_custom_target(statistics ALL
     COMMAND ${Python3_EXECUTABLE} ${tools}/fetch-statistics.py
             "$<$<CONFIG:Release>:--binary;$<TARGET_FILE:vulpen>>"
@@ -222,78 +247,86 @@ function(vulpen_spirv shader out)
 endfunction()
 
 # The baseclasses' triangle, with its shaders beside it, where it finds them (RP02).
-set(triangle ${PROJECT_SOURCE_DIR}/src/baseclasses/examples/triangle)
-set(triangle_out ${CMAKE_BINARY_DIR}/baseclasses/examples/triangle)
-vulpen_spirv(${triangle}/Triangle.vert ${triangle_out})
-vulpen_spirv(${triangle}/Triangle.frag ${triangle_out})
-add_executable(baseclasses-triangle ${triangle}/main.cpp
-  ${triangle_out}/Triangle.vert.spv.valid ${triangle_out}/Triangle.frag.spv.valid)
-target_compile_options(baseclasses-triangle PRIVATE "${warnings}")
-target_include_directories(baseclasses-triangle PRIVATE ${generated})
-target_link_libraries(baseclasses-triangle PRIVATE baseclasses)
-set_target_properties(baseclasses-triangle PROPERTIES COMPILE_WARNING_AS_ERROR ON
-  OUTPUT_NAME triangle RUNTIME_OUTPUT_DIRECTORY ${triangle_out}$<0:>)
-add_dependencies(baseclasses-triangle commit)
+if(NOT VULPEN_EXPORT)
+  set(triangle ${PROJECT_SOURCE_DIR}/src/baseclasses/examples/triangle)
+  set(triangle_out ${CMAKE_BINARY_DIR}/baseclasses/examples/triangle)
+  vulpen_spirv(${triangle}/Triangle.vert ${triangle_out})
+  vulpen_spirv(${triangle}/Triangle.frag ${triangle_out})
+  add_executable(baseclasses-triangle ${triangle}/main.cpp
+    ${triangle_out}/Triangle.vert.spv.valid ${triangle_out}/Triangle.frag.spv.valid)
+  target_compile_options(baseclasses-triangle PRIVATE "${warnings}")
+  target_include_directories(baseclasses-triangle PRIVATE ${generated})
+  target_link_libraries(baseclasses-triangle PRIVATE baseclasses)
+  set_target_properties(baseclasses-triangle PROPERTIES COMPILE_WARNING_AS_ERROR ON
+    OUTPUT_NAME triangle RUNTIME_OUTPUT_DIRECTORY ${triangle_out}$<0:>)
+  add_dependencies(baseclasses-triangle commit)
+endif()
 
 # Every folder under projects/ with a view.vlp is a view the build compiles, and so is each
 # one in a folder there that has none, which groups projects, as triangles/ does the
 # triangle's variants; a project made while vulpen runs builds at the next live build.
 include(src/runtime/cmake/nodes.cmake)
-set(projects ${PROJECT_SOURCE_DIR}/projects)
-file(GLOB views LIST_DIRECTORIES true CONFIGURE_DEPENDS ${projects}/* ${projects}/*/*)
-foreach(view IN LISTS views)
-  get_filename_component(above ${view} DIRECTORY)
-  if(EXISTS ${view}/view.vlp
-     AND ("${above}" STREQUAL "${projects}" OR NOT EXISTS ${above}/view.vlp))
-    vulpen_view(${view})
+if(VULPEN_EXPORT)
+  vulpen_view(${VULPEN_EXPORT})
+else()
+  set(projects ${PROJECT_SOURCE_DIR}/projects)
+  file(GLOB views LIST_DIRECTORIES true CONFIGURE_DEPENDS ${projects}/* ${projects}/*/*)
+  foreach(view IN LISTS views)
+    get_filename_component(above ${view} DIRECTORY)
+    if(EXISTS ${view}/view.vlp
+       AND ("${above}" STREQUAL "${projects}" OR NOT EXISTS ${above}/view.vlp))
+      vulpen_view(${view})
+    endif()
+  endforeach()
+  # The nodes the fail-loud test gets wrong on purpose. They build only as modules, so no
+  # test code links into a release binary.
+  if(VULPEN_LIVE)
+    vulpen_view(${PROJECT_SOURCE_DIR}/src/tools/tests/mistakes)
   endif()
-endforeach()
-# The nodes the fail-loud test gets wrong on purpose. They build only as modules, so no
-# test code links into a release binary.
-if(VULPEN_LIVE)
-  vulpen_view(${PROJECT_SOURCE_DIR}/src/tools/tests/mistakes)
-endif()
-vulpen_recipes(${PROJECT_SOURCE_DIR}/src/runtime/recipes)
-# A project outside projects/, as one in a repository of its own, builds as one in it
-# once run.sh or run.ps1 starts it, or vulpen hosts it, as view load does: they write its
-# folder into mounted-views, a folder a line, in the build tree, which git never sees,
-# and it builds from then on while the folder holds a view.vlp; deleting its line takes
-# it out. One named like a view the build has already is not built, as the tree holds
-# one view of each name (A02). One in projects/ or src/ is the build's own to read, as
-# above, or none to build, as a view inside a project's folder, so its line is passed by,
-# as one vulpen hosted there before the build read the folder writes it.
-set(mounted ${CMAKE_BINARY_DIR}/${mounted_file})
-if(NOT EXISTS ${mounted})
-  file(WRITE ${mounted} "")
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${mounted})
-file(STRINGS ${mounted} mounts)
-set(sources ${PROJECT_SOURCE_DIR}/src)
-foreach(view IN LISTS mounts)
-  file(TO_CMAKE_PATH "${view}" view)
-  get_filename_component(name ${view} NAME)
-  get_property(taken GLOBAL PROPERTY vulpen_view_${name})
-  cmake_path(IS_PREFIX projects ${view} NORMALIZE in_projects)
-  cmake_path(IS_PREFIX sources ${view} NORMALIZE in_sources)
-  if(in_projects OR in_sources)
-    continue()
-  elseif(taken)
-    message(WARNING "${view} is not built: ${taken} is a view named ${name} too")
-  elseif(EXISTS ${view}/view.vlp)
-    vulpen_view(${view})
+  vulpen_recipes(${PROJECT_SOURCE_DIR}/src/runtime/recipes)
+  # A project outside projects/, as one in a repository of its own, builds as one in it
+  # once run.sh or run.ps1 starts it, or vulpen hosts it, as view load does: they write its
+  # folder into mounted-views, a folder a line, in the build tree, which git never sees,
+  # and it builds from then on while the folder holds a view.vlp; deleting its line takes
+  # it out. One named like a view the build has already is not built, as the tree holds
+  # one view of each name (A02). One in projects/ or src/ is the build's own to read, as
+  # above, or none to build, as a view inside a project's folder, so its line is passed by,
+  # as one vulpen hosted there before the build read the folder writes it.
+  set(mounted ${CMAKE_BINARY_DIR}/${mounted_file})
+  if(NOT EXISTS ${mounted})
+    file(WRITE ${mounted} "")
   endif()
-endforeach()
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${mounted})
+  file(STRINGS ${mounted} mounts)
+  set(sources ${PROJECT_SOURCE_DIR}/src)
+  foreach(view IN LISTS mounts)
+    file(TO_CMAKE_PATH "${view}" view)
+    get_filename_component(name ${view} NAME)
+    get_property(taken GLOBAL PROPERTY vulpen_view_${name})
+    cmake_path(IS_PREFIX projects ${view} NORMALIZE in_projects)
+    cmake_path(IS_PREFIX sources ${view} NORMALIZE in_sources)
+    if(in_projects OR in_sources)
+      continue()
+    elseif(taken)
+      message(WARNING "${view} is not built: ${taken} is a view named ${name} too")
+    elseif(EXISTS ${view}/view.vlp)
+      vulpen_view(${view})
+    endif()
+  endforeach()
+endif()
 vulpen_link_modules(${generated}/linked-modules.h)
 vulpen_list_views()
 
-include(src/tools/tests/tests.cmake)
-include(src/tools/bench/bench.cmake)
+if(NOT VULPEN_EXPORT)
+  include(src/tools/tests/tests.cmake)
+  include(src/tools/bench/bench.cmake)
+endif()
 
 # The README's pictures, which a release build takes again as it counts the lines, on the
 # driver the tests take where the build names one. Every machine then takes the same
 # bytes, so a release run that takes a picture other than the commit's found a stale one,
 # not another driver's (C01).
-if(NOT archived)
+if(NOT archived AND NOT VULPEN_EXPORT)
   set(pictures_driver "")
   if(VULPEN_TEST_DRIVER)
     set(pictures_driver VK_DRIVER_FILES=${VULPEN_TEST_DRIVER})
@@ -304,4 +337,16 @@ if(NOT archived)
             "$<$<CONFIG:Release>:--binary;$<TARGET_FILE:vulpen>>"
     COMMAND_EXPAND_LISTS VERBATIM)
   add_dependencies(images statistics)
+endif()
+
+# What an exported view's players get, as `cmake --install` lays it out: the program, and
+# beside it in views/ the view's folder, but what each machine keeps of it, its .vulpen/
+# and its saves, with the view's shaders in it, where the program looks for them (RP02).
+# One folder holds both, as a folder named as the program cannot lie beside it.
+if(VULPEN_EXPORT)
+  install(TARGETS vulpen RUNTIME DESTINATION .)
+  install(DIRECTORY ${VULPEN_EXPORT}/ DESTINATION views/${exported}
+          PATTERN .vulpen EXCLUDE PATTERN .saves EXCLUDE)
+  install(DIRECTORY ${CMAKE_BINARY_DIR}/views/${exported}/ DESTINATION views/${exported}
+          FILES_MATCHING PATTERN "*.spv")
 endif()

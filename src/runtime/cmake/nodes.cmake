@@ -85,9 +85,11 @@ function(vulpen_view folder)
   vulpen_name(${view} ${folder})
   get_filename_component(above ${folder} DIRECTORY)
   set_property(GLOBAL APPEND PROPERTY vulpen_read ${above})
-  add_custom_target(vulpen_view_${view}_gates
-    COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR} --view ${folder}
-    VERBATIM)
+  if(NOT VULPEN_EXPORT)
+    add_custom_target(vulpen_view_${view}_gates
+      COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR} --view ${folder}
+      VERBATIM)
+  endif()
   add_custom_target(vulpen_view_${view})
   add_dependencies(vulpen_modules vulpen_view_${view})
   # A release build links every view's C++ into vulpen and builds nothing while it runs, so

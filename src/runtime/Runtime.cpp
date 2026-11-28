@@ -48,6 +48,8 @@ constexpr const char *usage =
     "              [--size WxH] [--log error|warn|info|debug] [--log-file FILE]\n"
     "              [--source FILE] [--restart FILE]";
 constexpr std::uint32_t default_fps = 60;
+// The view an exported program is built for, named for it; empty for vulpen.
+constexpr std::string_view exported = VP_EXPORTED;
 
 // The frame's share of the second's samples, counted from the frame index, so each
 // frame's samples fall where its seconds do and none is lost to rounding (C01).
@@ -505,6 +507,11 @@ Runtime::Options Runtime::parse(std::span<char *const> arguments) {
            usage);
     }
   }
+  // Its own view, as its players start it: its folder in views/ beside the program, where
+  // the program finds the view's shaders too (RP02).
+  if (options.manifest.empty() && !exported.empty())
+    options.manifest =
+        Files::executable().parent_path() / "views" / exported / "view.vlp";
   return options;
 }
 
