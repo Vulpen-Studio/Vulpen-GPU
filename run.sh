@@ -19,7 +19,9 @@ projects=$root/projects
 # a value; any other word is a view, so a project named like an option runs by its path.
 # A view.vlp outside projects/, as a project in a repository of its own, builds as one
 # there: its folder goes into the build tree's mounted-views (CMakeLists.txt), unless a
-# project in projects/ has its name.
+# project in projects/ has its name. The tree holds one view of each name, so it takes
+# the place of a folder of its name there, as a second checkout of a repository does the
+# first's.
 # --log sets how much the build says too: all of it at debug; at any other level its
 # newest line, in place on a terminal, and all of it when it fails (C09). So a long build
 # says what it builds, and a quick one leaves nothing behind. Each run's log goes to
@@ -81,11 +83,14 @@ if [[ -z $log ]]; then
   arguments+=(--log-file "$log")
 fi
 mkdir -p -- "$(dirname -- "$log")"
-# Before the build, which reads them as it configures.
+# Before the build, which reads them as it configures, each in place of a line of its
+# name, as Live.cpp writes them too.
 mounts=$root/out/build/$preset/mounted-views
 for mount in "${mounted[@]}"; do
   mkdir -p -- "${mounts%/*}" && touch -- "$mounts"
-  grep -qxF -- "$mount" "$mounts" || printf '%s\n' "$mount" >>"$mounts"
+  grep -qxF -- "$mount" "$mounts" && continue
+  { awk -F/ -v name="${mount##*/}" '$NF != name' "$mounts"; printf '%s\n' "$mount"; } >"$mounts.new"
+  mv -- "$mounts.new" "$mounts"
 done
 
 # CMake reads the presets from the current folder; vulpen itself runs from the caller's,

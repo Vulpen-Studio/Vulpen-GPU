@@ -17,7 +17,9 @@ $options = '--log', '--log-file', '--frames', '--fps', '--first-frame', '--sourc
 # project, so one named like an option runs by its path; each takes a value, and any
 # other word is a view. A view.vlp outside projects\, as a project in a repository of its
 # own, builds as one there: its folder goes into the build tree's mounted-views, which the
-# build reads (CMakeLists.txt), unless a project in projects\ has its name.
+# build reads (CMakeLists.txt), unless a project in projects\ has its name. The tree
+# holds one view of each name, so it takes the place of a folder of its name there, as a
+# second checkout of a repository does the first's.
 # vulpen's --log sets how much the build says too: all of it at debug, and at any other
 # level its newest line, as progress while it builds, and all of it when it fails (C09),
 # so a long build says what it builds and a quick one leaves nothing behind. Each run's
@@ -93,11 +95,15 @@ if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
 # every project's nodes, so its target builds them all.
 $built = Join-Path $PSScriptRoot "out\build\$preset"
 New-Item -ItemType Directory -Force -Path $built | Out-Null
-# Before the build, which reads them as it configures.
+# Before the build, which reads them as it configures, each in place of a line of its
+# name, as Live.cpp writes them too; with no byte order mark, which no path starts with.
 $mounts = Join-Path $built 'mounted-views'
 foreach ($mount in $mounted) {
     $lines = @(if (Test-Path -LiteralPath $mounts) { Get-Content -LiteralPath $mounts })
-    if ($mount -notin $lines) { Add-Content -LiteralPath $mounts -Value $mount -Encoding utf8 }
+    if ($mount -notin $lines) {
+        $kept = @($lines | Where-Object { $_ -and (Split-Path -Leaf $_) -ne (Split-Path -Leaf $mount) })
+        [System.IO.File]::WriteAllLines($mounts, [string[]]($kept + $mount))
+    }
 }
 $lock = $null
 while (-not $lock) {
