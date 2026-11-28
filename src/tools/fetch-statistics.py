@@ -35,7 +35,9 @@ SYSTEM_CELLS = 3  # a row's first cells name its system: a run there rewrites th
 C_STYLE = ("//", "/*", "*/")
 HASH = ("#", None, None)
 LANGUAGES = {  # looked up by file name first, then by suffix
-    **dict.fromkeys((".cpp", ".h", ".hpp"), ("C++", C_STYLE)),
+    **dict.fromkeys((".cpp", ".cppm", ".h", ".hpp", ".inl"), ("C++", C_STYLE)),
+    ".c": ("C", C_STYLE),
+    ".m": ("Objective-C", C_STYLE),
     **dict.fromkeys((".glsl", ".vert", ".tesc", ".tese", ".geom", ".frag", ".comp"),
                     ("GLSL", C_STYLE)),
     ".vlp": ("Manifest", HASH),
@@ -46,6 +48,15 @@ LANGUAGES = {  # looked up by file name first, then by suffix
     ".ps1": ("PowerShell", ("#", "<#", "#>")),
 }
 COLUMNS = ("files", "code", "comment", "blank")
+# The columns of the by-part table: each counts these paths with all their subfolders.
+# Vulpen is the program, so it leaves out the vendored libraries and the tools.
+PARTS = {
+    "Vulpen": ("src/main.cpp", "src/baseclasses/", "src/runtime/"),
+    "`runtime/`": ("src/runtime/",),
+    "`baseclasses/`": ("src/baseclasses/",),
+    "`external-libraries/`": ("src/external-libraries/",),
+    "`tools/`": ("src/tools/",),
+}
 
 
 def run(*command: str, stdin: str = "") -> str:
@@ -65,7 +76,8 @@ def save(name: str, lines: list[str]) -> None:
     print(f"wrote {path.relative_to(ROOT).as_posix()}")
 
 
-def counted_files() -> list[str]:
+def listed_files() -> tuple[list[str], set[str]]:
+    """The files git does not ignore, and those of them .gitattributes marks vendored."""
     listed = run("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     paths = sorted({path for path in listed.split("\0") if path and (ROOT / path).is_file()})
     # Vendored code is not ours to count; .gitattributes marks it, and GitHub's
@@ -74,7 +86,7 @@ def counted_files() -> list[str]:
                      stdin="".join(f"{path}\0" for path in paths)).split("\0")
     vendored = {path for path, value in zip(attributes[::3], attributes[2::3])
                 if value in ("set", "true")}
-    return [path for path in paths if path not in vendored]
+    return paths, vendored
 
 
 def string_end(line: str, start: int) -> int:
@@ -109,18 +121,26 @@ def classify(text: str, markers: tuple) -> Counter:
     return counts
 
 
-def line_counts() -> tuple[dict, dict]:
+def line_counts() -> tuple[dict, dict, dict]:
+    """Our own lines by language and by folder, and every code line by part and language."""
     by_language, by_folder = {}, {}
-    for path in map(PurePosixPath, counted_files()):
+    by_part = {part: Counter() for part in PARTS}
+    paths, vendored = listed_files()
+    for path in map(PurePosixPath, paths):
         entry = LANGUAGES.get(path.name) or LANGUAGES.get(path.suffix)
         if entry is None:
             continue
         language, markers = entry
         counts = classify((ROOT / path).read_text(encoding="utf-8", errors="replace"), markers)
+        for part, starts in PARTS.items():
+            if path.as_posix().startswith(starts):
+                by_part[part][language] += counts["code"]
+        if path.as_posix() in vendored:
+            continue
         counts["files"] = 1
         by_language.setdefault(language, Counter()).update(counts)
         by_folder.setdefault(f"`{path.parent}/`", Counter()).update(counts)
-    return by_language, by_folder
+    return by_language, by_folder, by_part
 
 
 def table(heading: str, rows: dict) -> list[str]:
@@ -131,12 +151,28 @@ def table(heading: str, rows: dict) -> list[str]:
     return lines
 
 
+def part_table(by_part: dict) -> list[str]:
+    """Code lines, a language per row and a part of src/ per column."""
+    rows = [(language, {part: counts[language] for part, counts in by_part.items()})
+            for language in sorted(set().union(*by_part.values()))]
+    totals = {part: sum(counts.values()) for part, counts in by_part.items()}
+    lines = ["| Language | " + " | ".join(PARTS) + " |", "| --- |" + " --: |" * len(PARTS)]
+    for name, cells in [*rows, ("**Total**", totals)]:
+        lines.append(f"| {name} | " + " | ".join(str(cells[part]) for part in PARTS) + " |")
+    return lines
+
+
 def write_loc() -> None:
-    by_language, by_folder = line_counts()
+    by_language, by_folder, by_part = line_counts()
     save("LOC.md", ["# Lines of code", "",
-                    f"{GENERATED} A line holding any code counts as code. Files git ignores or "
-                    "`.gitattributes` marks vendored are left out.", "",
+                    f"{GENERATED} A line holding any code counts as code. Files git ignores are "
+                    "left out, and so are those `.gitattributes` marks vendored, except from "
+                    "the `external-libraries/` column.", "",
                     "## By language", "", *table("Language", by_language), "",
+                    "## By part of `src/`", "",
+                    "Code lines, each part with all its subfolders. Vulpen is the program: "
+                    "`src/main.cpp`, `baseclasses/` and `runtime/`.", "",
+                    *part_table(by_part), "",
                     "## By folder", "", *table("Folder", by_folder)])
 
 
