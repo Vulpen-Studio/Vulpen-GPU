@@ -29,6 +29,7 @@ none, project1 a folder, project2 hosted, project3 a group's -> sent [": view ad
 
 ## Projects.cpp/Projects::host
 a b, no name -> sent []; throws runtime_error: "a b is no project's name, which is letters, digits, _ and -; a path to a folder holds a /"
+a folder elsewhere named like the project wave -> sent []; throws runtime_error: "<here>/elsewhere/wave is named like the project in <here>/projec...older to load it" (181 characters, hash ea447d09f73f5244)
 cli, an app -> sent [": view add cli <here>/recipes/cli/view.vlp"]; answered ["loaded the app cli beside the projects"]
 cli, hosted already -> sent []; throws runtime_error: "a view named cli is hosted already, from <here>/recipes/cli/view.vlp"
 empty, holding none -> sent []; throws runtime_error: "<here>/projects/empty holds no view.vlp; view new starts a view there"

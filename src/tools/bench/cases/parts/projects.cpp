@@ -158,7 +158,8 @@ void cases(Bench &bench) {
   // A project by its name, a group's too, or a folder by its path, its view.vlp's too;
   // one hosted from that folder already switched to; a repository's one folder holding
   // a view; an app by its name, beside the projects; each refused where it names none,
-  // two, or a view hosted under that name from elsewhere.
+  // two, or a view hosted under that name from elsewhere; and a folder elsewhere named
+  // like a project refused, as it would run that project's code.
   bench.check("Projects.cpp/Projects::host", [](Rows &rows) {
     Framed frame(rows);
     const auto load_of = [&](std::string_view what, std::vector<std::string> words) {
@@ -179,6 +180,10 @@ void cases(Bench &bench) {
     load_of("cli, an app", {"cli"});
     load_of("ide, the app vulpen started with", {"ide"});
     load_of("the projects' folder by its path", {(frame.place / "projects").string()});
+    Files::save(frame.place / "elsewhere" / "wave" / "view.vlp",
+                "[manifest]\nversion = 1\n");
+    load_of("a folder elsewhere named like the project wave",
+            {(frame.place / "elsewhere" / "wave").string()});
     frame.host("wave", frame.place / "projects" / "wave");
     load_of("wave, hosted from its folder", {"wave"});
     frame.hosted["wave"].file = frame.place / "elsewhere" / "view.vlp";

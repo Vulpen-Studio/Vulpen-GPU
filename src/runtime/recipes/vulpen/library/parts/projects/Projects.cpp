@@ -357,6 +357,21 @@ class Projects final : public VP::Operator {
                                            name));
   }
 
+  // A folder elsewhere named like a project would run on the code the build made for that
+  // project, as the build holds one view of each name.
+  void check_named(VP::Call &call,
+                   std::string_view name,
+                   const std::filesystem::path &folder) const {
+    if (const std::filesystem::path there = found(call, name);
+        !there.empty() && there.lexically_normal() != folder.lexically_normal())
+      throw std::runtime_error(
+          std::format("{} is named like the project in {}, and the build holds one view "
+                      "of each name, "
+                      "so it would run that project's code: rename its folder to load it",
+                      folder.string(),
+                      there.string()));
+  }
+
   void host(VP::Call &call, const std::filesystem::path &folder, bool fresh) const {
     const std::string name = folder.filename().string();
     // As a press on its tab does: the view is the folder's, hosted already.
@@ -377,6 +392,8 @@ class Projects final : public VP::Operator {
     if (!fresh && !exists)
       throw std::runtime_error(std::format(
           "{} holds no {}; view new starts a view there", folder.string(), manifest));
+    if (!fresh)
+      check_named(call, name, folder);
     call.commands().send(
         std::format(": view add {} {}", name, (folder / manifest).string()));
     if (fresh)

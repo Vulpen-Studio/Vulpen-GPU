@@ -17,9 +17,10 @@ $options = '--log', '--log-file', '--frames', '--fps', '--first-frame', '--sourc
 # project, so one named like an option runs by its path; each takes a value, and any
 # other word is a view. A view.vlp outside projects\, as a project in a repository of its
 # own, builds as one there: its folder goes into the build tree's mounted-views, which the
-# build reads (CMakeLists.txt), unless a project in projects\ has its name. The tree
-# holds one view of each name, so it takes the place of a folder of its name there, as a
-# second checkout of a repository does the first's.
+# build reads (CMakeLists.txt). The tree holds one view of each name, so it takes the
+# place of a folder of its name there, as a second checkout of a repository does the
+# first's, and one named like a project in projects\ is refused, as it would run that
+# project's code.
 # vulpen's --log sets how much the build says too: all of it at debug, and at any other
 # level its newest line, as progress while it builds, and all of it when it fails (C09),
 # so a long build says what it builds and a quick one leaves nothing behind. Each run's
@@ -66,8 +67,10 @@ for ($i = 0; $i -lt $rest.Count; $i++) {
                 -not (Test-Path -LiteralPath (Join-Path $above 'view.vlp')))) {
             $opened += "vulpen_view_$(Split-Path -Leaf $folder)"
         } elseif ((Test-Path -LiteralPath (Join-Path $folder 'view.vlp')) -and
-                  -not $folder.StartsWith((Join-Path $PSScriptRoot 'src\')) -and
-                  -not (ProjectOf (Split-Path -Leaf $folder))) {
+                  -not $folder.StartsWith((Join-Path $PSScriptRoot 'src\'))) {
+            if ($project = ProjectOf (Split-Path -Leaf $folder)) {
+                throw "$folder is named like the project in $(Split-Path -Parent $project), and a build tree holds one view of each name: rename its folder to run it"
+            }
             $mounted += $folder.Replace('\', '/')
             $opened += "vulpen_view_$(Split-Path -Leaf $folder)"
         }

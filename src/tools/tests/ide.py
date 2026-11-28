@@ -76,6 +76,7 @@ import tempfile
 from pathlib import Path
 
 from harness import display, problems, run
+from soak import SWAP_TIMEOUT, Run  # a run whose lines are read as they come
 
 RUNTIME = Path(__file__).resolve().parents[2] / "runtime"
 CLI = RUNTIME / "recipes" / "vulpen" / "cli" / "view.vlp"
@@ -359,10 +360,10 @@ def deletes(wave: Path) -> tuple[list[str], list[str]]:
     script standard input sources then."""
     return ([f"view load {wave}",
              f"view load {TRIANGLE}",  # hosted last, presented as it comes
-             "view switch wave",  # so the panels follow the copy, not the view hosted last
+             f"view switch {wave.name}",  # so the panels follow the copy, not the last
              f"open {Path(__file__).resolve()}",  # Python in color, a docstring over rows
-             "wave: select probe inner",  # as a script selects, before the first frame
-             "wave: info"],  # the node and the view selected, under their headers
+             f"{wave.name}: select probe inner",  # as a script selects, before frame one
+             f"{wave.name}: info"],  # the node and the view selected, under their headers
             ["focus ide.graph.graph",
              "input key down delete"])  # probe goes, and the connection it reads; inner closes
 
@@ -374,6 +375,17 @@ def numbers(text: str) -> dict[str, list[float]]:
     return {row[0].strip(): [float(number) for number in row[1].split()]
             for row in rows if len(row) == 2
             and all(re.fullmatch(r"-?[\d.]+", number) for number in row[1].split())}
+
+
+def build_once(view: Path) -> None:
+    """The view's code, which the live build builds as the CLI hosts it once, so a run
+    of FRAMES finds it built and every node running."""
+    cli = Run(sys.argv[1], [CLI, "--fps", 60, "--log", "info"], headless=True, listen=True,
+              typed=True)
+    cli.type(f"view load {view}")
+    if "{!!!}" in (line := cli.wait_for("and swapped", SWAP_TIMEOUT)):
+        sys.exit(f"ide: expected the copy to build, got: {line.strip()}")
+    cli.stop()
 
 
 def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
@@ -458,11 +470,12 @@ def test() -> None:
         if not ran or int(ran[-1]) >= FRAMES:
             sys.exit(f"ide: expected escape to end the run before {FRAMES} frames, "
                      f"it ran {ran}")
-        # A copy, as the graph writes beside it; named wave, so it finds the modules the
-        # build made for the example. Without the .vulpen a person's run left there, so
-        # the graph reads only the layout put beside it.
-        wave = folder / "copy" / "wave"
+        # A copy, as the graph writes beside it, under a name of its own, as view load
+        # refuses one named like the example, built before the runs. Without the .vulpen
+        # a person's run left there, so the graph reads only the layout put beside it.
+        wave = folder / "copy" / "wave-copy"
         shutil.copytree(WAVE, wave, ignore=shutil.ignore_patterns(".vulpen"))
+        build_once(wave)
         kept = wave / ".vulpen" / "graph.ini"
         kept.parent.mkdir()
         kept.write_text("".join(f"{key} = {' '.join(map(str, value))}\n"
@@ -488,10 +501,11 @@ def test() -> None:
             sys.exit(f"ide: expected info to show probe and inner selected under {INFO}, "
                      f"and delete to remove probe's folder and close inner, got:\n"
                      f"{deleted}")
-        built = Path(sys.argv[1]).resolve().parent / "views" / "wave" / "probe"
-        if not built.is_dir() or not any(built.iterdir()):
-            sys.exit(f"ide: expected removing the copy's probe to leave what the build "
-                     f"made of the example's in {built}, got:\n{deleted}")
+        built = Path(sys.argv[1]).resolve().parent / "views" / wave.name / "probe"
+        if not built.is_dir() or any(built.iterdir()):
+            sys.exit(f"ide: expected removing the copy's probe to clear what the build "
+                     f"made of it in {built}, so one made again builds anew, got:\n"
+                     f"{deleted}")
         if not FOLLOWED.search(deleted):
             sys.exit(f"ide: expected ls on standard input to answer for the copy "
                      f"presented, {FOLLOWED.pattern}, got:\n{deleted}")

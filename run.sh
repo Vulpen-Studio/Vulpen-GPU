@@ -18,10 +18,10 @@ projects=$root/projects
 # each view named after the first. vulpen's options come before a project and each takes
 # a value; any other word is a view, so a project named like an option runs by its path.
 # A view.vlp outside projects/, as a project in a repository of its own, builds as one
-# there: its folder goes into the build tree's mounted-views (CMakeLists.txt), unless a
-# project in projects/ has its name. The tree holds one view of each name, so it takes
-# the place of a folder of its name there, as a second checkout of a repository does the
-# first's.
+# there: its folder goes into the build tree's mounted-views (CMakeLists.txt). The tree
+# holds one view of each name, so it takes the place of a folder of its name there, as a
+# second checkout of a repository does the first's, and one named like a project in
+# projects/ is refused, as it would run that project's code.
 # --log sets how much the build says too: all of it at debug; at any other level its
 # newest line, in place on a terminal, and all of it when it fails (C09). So a long build
 # says what it builds, and a quick one leaves nothing behind. Each run's log goes to
@@ -68,7 +68,12 @@ while (($#)); do
       above=${folder%/*}
       if [[ $above == "$projects" || (${above%/*} == "$projects" && ! -f $above/view.vlp) ]]; then
         opened+=("vulpen_view_${folder##*/}")
-      elif [[ -f $folder/view.vlp && $folder != "$root"/src/* ]] && ! project_of "${folder##*/}"; then
+      elif [[ -f $folder/view.vlp && $folder != "$root"/src/* ]]; then
+        if project_of "${folder##*/}"; then
+          echo "$folder is named like the project in ${project%/*}, and a build tree" \
+               "holds one view of each name: rename its folder to run it" >&2
+          exit 1
+        fi
         mounted+=("$folder")
         opened+=("vulpen_view_${folder##*/}")
       fi
