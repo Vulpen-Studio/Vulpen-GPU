@@ -165,6 +165,88 @@ std::string describe(VkPhysicalDevice device) {
                      VK_API_VERSION_PATCH(properties.apiVersion));
 }
 
+// Whether the device reports what lost it, VK_EXT_device_fault, which a lost device's
+// error then carries (RC09).
+bool tells_faults(VkPhysicalDevice device) {
+  if (!has_extension(device, VK_EXT_DEVICE_FAULT_EXTENSION_NAME))
+    return false;
+  VkPhysicalDeviceFaultFeaturesEXT fault{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
+  VkPhysicalDeviceFeatures2 features{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &fault};
+  vkGetPhysicalDeviceFeatures2(device, &features);
+  return fault.deviceFault == VK_TRUE;
+}
+
+std::string_view address_type_named(VkDeviceFaultAddressTypeEXT type) {
+  switch (type) {
+    case VK_DEVICE_FAULT_ADDRESS_TYPE_READ_INVALID_EXT:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_READ_INVALID_EXT";
+    case VK_DEVICE_FAULT_ADDRESS_TYPE_WRITE_INVALID_EXT:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_WRITE_INVALID_EXT";
+    case VK_DEVICE_FAULT_ADDRESS_TYPE_EXECUTE_INVALID_EXT:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_EXECUTE_INVALID_EXT";
+    case VK_DEVICE_FAULT_ADDRESS_TYPE_INSTRUCTION_POINTER_UNKNOWN_EXT:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_INSTRUCTION_POINTER_UNKNOWN_EXT";
+    case VK_DEVICE_FAULT_ADDRESS_TYPE_INSTRUCTION_POINTER_INVALID_EXT:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_INSTRUCTION_POINTER_INVALID_EXT";
+    case VK_DEVICE_FAULT_ADDRESS_TYPE_INSTRUCTION_POINTER_FAULT_EXT:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_INSTRUCTION_POINTER_FAULT_EXT";
+    default:
+      return "VK_DEVICE_FAULT_ADDRESS_TYPE_NONE_EXT";
+  }
+}
+
+// What the device reports lost it: its words, each address it faulted at, and each
+// vendor's own code for it.
+std::string fault_of(VkDevice device, VkPhysicalDevice physical_device) {
+  if (!tells_faults(physical_device))
+    return "; the device reports no more, as it has no VK_EXT_device_fault";
+  const auto info = reinterpret_cast<PFN_vkGetDeviceFaultInfoEXT>(
+      vkGetDeviceProcAddr(device, "vkGetDeviceFaultInfoEXT"));
+  VkDeviceFaultCountsEXT counts{.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT};
+  if (info == nullptr || info(device, &counts, nullptr) != VK_SUCCESS)
+    return "; the device's report of it could not be read";
+  std::vector<VkDeviceFaultAddressInfoEXT> addresses(counts.addressInfoCount);
+  std::vector<VkDeviceFaultVendorInfoEXT> vendors(counts.vendorInfoCount);
+  counts.vendorBinarySize = 0;
+  VkDeviceFaultInfoEXT fault{.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_INFO_EXT,
+                             .pAddressInfos = addresses.data(),
+                             .pVendorInfos = vendors.data()};
+  if (info(device, &counts, &fault) < 0)
+    return "; the device's report of it could not be read";
+  std::string text = std::format("; the device reports: {}", fault.description);
+  for (const VkDeviceFaultAddressInfoEXT &address : std::span(addresses).first(
+           std::min<std::size_t>(counts.addressInfoCount, addresses.size())))
+    std::format_to(std::back_inserter(text),
+                   "; {} at {:#x}, within {:#x}",
+                   address_type_named(address.addressType),
+                   address.reportedAddress,
+                   address.addressPrecision);
+  for (const VkDeviceFaultVendorInfoEXT &vendor : std::span(vendors).first(
+           std::min<std::size_t>(counts.vendorInfoCount, vendors.size())))
+    std::format_to(std::back_inserter(text),
+                   "; {}, vendorFaultCode {:#x}, vendorFaultData {:#x}",
+                   vendor.description,
+                   vendor.vendorFaultCode,
+                   vendor.vendorFaultData);
+  return text;
+}
+
+// A lost device's error carries the device's report of what lost it; any other result is
+// said as check says it.
+void check_lost(VkResult result,
+                const char *call,
+                VkDevice device,
+                VkPhysicalDevice physical_device) {
+  if (result == VK_ERROR_DEVICE_LOST)
+    fail("{} failed: VkResult {}, VK_ERROR_DEVICE_LOST, the GPU was lost{}",
+         call,
+         int{result},
+         fault_of(device, physical_device));
+  check(result, call);
+}
+
 // What a failure is read by besides the device's name (RC09): its driver, each heap of
 // its memory, and whether the device tells a budget, as VMA guesses 80% of each heap
 // where it does not (RVK02).
@@ -189,9 +271,11 @@ std::string driver_and_memory(VkPhysicalDevice device) {
                    (held.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0 ? " on the GPU"
                                                                        : "");
   }
-  return text + (has_extension(device, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)
-                     ? " the device tells its budget"
-                     : " the device tells no budget");
+  return text +
+         (has_extension(device, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)
+              ? " the device tells its budget"
+              : " the device tells no budget") +
+         (tells_faults(device) ? " and reports what loses it" : " and reports no faults");
 }
 
 // The kind a person prefers first, then the fastest.
@@ -247,8 +331,14 @@ VkDevice create_device(VkPhysicalDevice physical_device, std::uint32_t family) {
       .shaderSampledImageArrayDynamicIndexing = VK_TRUE,
       .shaderStorageImageArrayDynamicIndexing =
           supported.shaderStorageImageArrayDynamicIndexing};
+  // The device's report of what lost it, where it gives one (RC09).
+  const bool faults = tells_faults(physical_device);
+  VkPhysicalDeviceFaultFeaturesEXT fault{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT,
+      .deviceFault = VK_TRUE};
   const VkPhysicalDeviceVulkan12Features features12{
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+      .pNext = faults ? &fault : nullptr,
       .descriptorIndexing = VK_TRUE,
       .shaderSampledImageArrayNonUniformIndexing = VK_TRUE,
       .descriptorBindingSampledImageUpdateAfterBind = VK_TRUE,
@@ -263,6 +353,8 @@ VkDevice create_device(VkPhysicalDevice physical_device, std::uint32_t family) {
        {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME})
     if (has_extension(physical_device, name))
       extensions.push_back(name);
+  if (faults)
+    extensions.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
   const VkDeviceCreateInfo info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
                                 .pNext = &features12,
                                 .queueCreateInfoCount = 1,
@@ -489,11 +581,14 @@ std::string_view Mechanics::takes(std::string_view prefer) const {
 
 void Mechanics::wait() const {
   const VkFence fence = _fence;
-  check(vkWaitForFences(_device, 1, &fence, VK_TRUE, no_timeout), "vkWaitForFences");
+  check_lost(vkWaitForFences(_device, 1, &fence, VK_TRUE, no_timeout),
+             "vkWaitForFences",
+             _device,
+             _choice.device);
 }
 
 void Mechanics::wait_idle() const {
-  check(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle");
+  check_lost(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle", _device, _choice.device);
 }
 
 VkCommandBuffer Mechanics::record() const {
@@ -518,7 +613,10 @@ void Mechanics::submit(VkSemaphore acquired, VkSemaphore rendered) const {
                             .pCommandBuffers = &_commands,
                             .signalSemaphoreCount = rendered ? 1u : 0u,
                             .pSignalSemaphores = &rendered};
-  check(vkQueueSubmit(_queue, 1, &submit, _fence), "vkQueueSubmit");
+  check_lost(vkQueueSubmit(_queue, 1, &submit, _fence),
+             "vkQueueSubmit",
+             _device,
+             _choice.device);
 }
 
 } // namespace VP
