@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/CorrelateVisuals/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/CorrelateVisuals/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux tests on lavapipe, Windows build" /></a>
+  <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux tests on lavapipe, Windows build" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0" /></a>
 </p>
 
@@ -60,7 +60,7 @@
 With the [prerequisites](#prerequisites) below installed, on Linux:
 
 ```bash
-git clone https://github.com/CorrelateVisuals/Vulpen-GPU.git Vulpen
+git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
 cd Vulpen
 ./run.sh                 # builds the debug preset and opens the ide
 ```
@@ -68,7 +68,7 @@ cd Vulpen
 On Windows, in PowerShell:
 
 ```powershell
-git clone https://github.com/CorrelateVisuals/Vulpen-GPU.git Vulpen
+git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
 cd Vulpen
 .\run.ps1                # builds the debug preset and opens the ide
 ```
@@ -207,7 +207,7 @@ The tests run headless on lavapipe, Mesa's Vulkan on the CPU, so a machine witho
 
 ## Versions
 
-Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/CorrelateVisuals/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
+Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
 
 ## License
 

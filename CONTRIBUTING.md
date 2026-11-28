@@ -2,9 +2,9 @@
 
 Thank you for trying Vulpen. Three ways in, from the smallest:
 
-1. **Tell us whether it runs on your GPU.** A [GPU report](https://github.com/CorrelateVisuals/Vulpen-GPU/issues/new?template=gpu-report.yml) takes two minutes, and it is how Vulpen learns which hardware it runs on, working or not.
-2. **Report a bug** with the [bug form](https://github.com/CorrelateVisuals/Vulpen-GPU/issues/new?template=bug.yml). Type `log save bug.log` in the terminal before you quit and attach the file: a session's log replays to the same graph, so a bug that comes with one is half fixed.
-3. **Send a change.** Issues labelled [good first issue](https://github.com/CorrelateVisuals/Vulpen-GPU/labels/good%20first%20issue) are small and stand alone. Before a larger change, say what you plan in an issue, so no one's work is wasted.
+1. **Tell us whether it runs on your GPU.** A [GPU report](https://github.com/Vulpen-Studio/Vulpen-GPU/issues/new?template=gpu-report.yml) takes two minutes, and it is how Vulpen learns which hardware it runs on, working or not.
+2. **Report a bug** with the [bug form](https://github.com/Vulpen-Studio/Vulpen-GPU/issues/new?template=bug.yml). Type `log save bug.log` in the terminal before you quit and attach the file: a session's log replays to the same graph, so a bug that comes with one is half fixed.
+3. **Send a change.** Issues labelled [good first issue](https://github.com/Vulpen-Studio/Vulpen-GPU/labels/good%20first%20issue) are small and stand alone. Before a larger change, say what you plan in an issue, so no one's work is wasted.
 
 ## Build and test
 
