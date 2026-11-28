@@ -22,6 +22,9 @@ constexpr std::string_view manifest = VP::manifest_file;
 // How often an export that runs apart is asked whether it ended: about once a second at
 // 60 frames a second, as it takes a minute.
 constexpr std::uint64_t export_checks_every = 60;
+// How long one is waited for, in those checks: half an hour, past any build of a view, so
+// a script that died without a word frees the next export, saying so (A02).
+constexpr std::uint64_t export_checks_most = 30 * 60;
 // The folder, in the system's temporary one, where each export writes how it ended, a
 // file a line, which a cook lists and reads.
 constexpr std::string_view export_results = "vulpen-exports";
@@ -127,8 +130,17 @@ class Projects final : public VP::Operator {
       return;
     const std::filesystem::path folder = _result.parent_path();
     const std::vector<std::string> results = frame.files().list(folder.string());
-    if (std::ranges::find(results, _result.filename().string()) == results.end())
+    if (std::ranges::find(results, _result.filename().string()) == results.end()) {
+      if (_frames / export_checks_every >= export_checks_most) {
+        std::cerr << std::format(
+                         "view export: export.cmake said nothing for half an hour, "
+                         "so the export to {} is taken as failed; see its build.log",
+                         _exporting)
+                  << '\n';
+        _result.clear();
+      }
       return;
+    }
     std::string said = frame.files().read(_result.string());
     said.erase(said.find_last_not_of('\n') + 1);
     (said.starts_with("refused") ? std::cerr : std::cout)
@@ -173,6 +185,7 @@ class Projects final : public VP::Operator {
     check_project(call, hosted);
     const std::filesystem::path folder = call.view().file.parent_path();
     const std::string to(call.arguments().front());
+    check_export_to(call, folder, to);
     const std::filesystem::path results =
         std::filesystem::temp_directory_path() / export_results;
     call.files().make(results.string());
@@ -188,10 +201,38 @@ class Projects final : public VP::Operator {
     call.processes().start("cmake", arguments);
     _result = result;
     _exporting = to;
+    _frames = 0;
     call.reply(std::format("saved {} and exporting it to {}{}; a line says when it ends",
                            hosted,
                            to,
                            build ? ", then building it there" : ""));
+  }
+
+  // What export.cmake refuses, refused here too, so the line's answer names it at once
+  // (RV10) rather than a later line of the log; the script keeps its own checks, as a
+  // person may run it alone. And a folder in vulpen's own tree, where its build would
+  // read an engine copy as files of the tree.
+  void check_export_to(VP::Call &call,
+                       const std::filesystem::path &view,
+                       const std::filesystem::path &to) const {
+    const std::filesystem::path tree =
+        _exporter.parent_path().parent_path().parent_path().parent_path();
+    for (const auto &[inside, what] :
+         {std::pair{view, "the view it exports"}, std::pair{tree, "vulpen's own tree"}})
+      if (const std::filesystem::path below = to.lexically_relative(inside);
+          !below.empty() && *below.begin() != "..")
+        throw std::runtime_error(std::format(
+            "{} is inside {}; an export goes to a folder of its own", to.string(), what));
+    const std::vector<std::string> held = call.files().list(to.string());
+    if (held.empty())
+      return;
+    if (std::ranges::find(held, "export.txt") == held.end())
+      throw std::runtime_error(std::format(
+          "{} holds files and is no export, so view export leaves it", to.string()));
+    const std::string marked = call.files().read((to / "export.txt").string());
+    if (!marked.starts_with(std::format("view {}\n", view.filename().string())))
+      throw std::runtime_error(std::format(
+          "{} is an export of another view, so view export leaves it", to.string()));
   }
 
   // A <project> comes resolved when it is a path, and as typed when it names one, which
