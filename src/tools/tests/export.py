@@ -4,8 +4,11 @@
 src/runtime/cmake/export.cmake exports the wave example into a temporary folder and builds
 it there, as a person does for a system its players use: configure, build and install
 from the exported folder alone, which holds no tools, no library and no other project.
-The installed program, started with no manifest from another folder, must find its view
-beside it and print wave's golden, as tests/golden.py holds vulpen to it, bit for bit on
+What it installs for players must hold none of the view's code, no C++, header or shader
+source, contracts/ or shared/, as the SPIR-V and a mark for each C++ file stand for them;
+on Linux its program goes stripped, its symbols kept in the build. The installed program,
+started with no manifest from another folder, must find its view beside it and print
+wave's golden, as tests/golden.py holds vulpen to it, bit for bit on
 the device that made it and within its tolerance on any other: as tested in vulpen, so
 it runs exported (C01).
 
@@ -28,6 +31,8 @@ SCRIPT = ROOT / "src" / "runtime" / "cmake" / "export.cmake"
 PRESET = "windows-x64" if os.name == "nt" else "linux-x64"
 BUILD_TIMEOUT_S = 900  # a configure and a whole build, where no cache holds its objects
 EDIT = "node set probe invocations=8 param=step=128 param=every=30 log=info"
+CODE = (".cpp", ".h", ".hpp", ".inl", ".glsl", ".comp", ".vert", ".tesc", ".tese", ".geom",
+        ".frag")
 EDITED = "param       = every=30"
 
 
@@ -45,6 +50,18 @@ def exported(folder: Path) -> tuple[Path | None, str]:
         log = built.read_text(errors="replace")[-4000:] if built.exists() else ""
         return None, f"the export failed: {said}{done.stdout}{done.stderr}\n{log}"
     return to / "run" / PRESET / "wave", ""
+
+
+def without_code(program: Path) -> list[str]:
+    """What of the view's code reached its players, and where the symbols went."""
+    shipped = program.parent
+    found = [f"its players get the view's code: {path.relative_to(shipped)}"
+             for path in sorted(shipped.rglob("*"))
+             if path.suffix in CODE or path.name in ("contracts", "shared")]
+    if os.name != "nt" and not (shipped.parent.parent / "out" / "build" / PRESET /
+                                "wave.debug").exists():
+        found.append("the program's symbols are not kept in the build as wave.debug")
+    return found
 
 
 def kept_apart(program: Path, folder: Path) -> list[str]:
@@ -79,7 +96,7 @@ def main() -> int:
         if program is None:
             print(why)
             return 1
-        found = []
+        found = without_code(program)
         for first in golden.FIRST_FRAMES:
             code, output = run(str(program), ["--frames", golden.FRAMES, "--fps", 0,
                                               "--log", "info", "--first-frame", first])

@@ -297,6 +297,15 @@ function(vulpen_node view folder root)
     target_compile_definitions(${target} PRIVATE
       VP_MODULE_ENTRY=vp_module_${target} VP_MODULE_EXPORT=)
     set_property(GLOBAL APPEND PROPERTY vulpen_linked "${view}/${relative}=vp_module_${target}")
+    # An exported view's players get none of its code, so beside the node's SPIR-V a mark
+    # stands for each C++ file the program links in, which tells the node runs an operator
+    # as the file would (Manifest.cpp).
+    if(VULPEN_EXPORT)
+      foreach(source IN LISTS sources)
+        get_filename_component(name ${source} NAME)
+        file(WRITE ${out}/${name}.linked "")
+      endforeach()
+    endif()
   endif()
   # As for GLSL. A contract's C++ types live in namespace VP_VIEW, one per view, so two
   # views' copies of a contract stay two types in one release binary (live code, rule 1).

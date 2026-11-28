@@ -342,12 +342,26 @@ endif()
 
 # What an exported view's players get, as `cmake --install` lays it out: the program, and
 # beside it in views/ the view's folder, but what each machine keeps of it, its .vulpen/
-# and its saves, with the view's shaders in it, where the program looks for them (RP02).
-# One folder holds both, as a folder named as the program cannot lie beside it.
+# and its saves, and none of its code, with what the code was built into in its place: the
+# shaders' SPIR-V, where the program looks for them (RP02), and a mark for each C++ file
+# it links in. One folder holds both, as a folder named as the program cannot lie beside
+# it. Where the toolchain strips, the program goes stripped too, so it names none of the
+# code's functions; its symbols stay in the build, which reads a crash log's offsets.
 if(VULPEN_EXPORT)
   install(TARGETS vulpen RUNTIME DESTINATION .)
   install(DIRECTORY ${VULPEN_EXPORT}/ DESTINATION views/${exported}
-          PATTERN .vulpen EXCLUDE PATTERN .saves EXCLUDE)
+          PATTERN .vulpen EXCLUDE PATTERN .saves EXCLUDE
+          PATTERN contracts EXCLUDE PATTERN shared EXCLUDE
+          REGEX "[.](cpp|h|hpp|inl|glsl|comp|vert|tesc|tese|geom|frag)$" EXCLUDE)
   install(DIRECTORY ${CMAKE_BINARY_DIR}/views/${exported}/ DESTINATION views/${exported}
-          FILES_MATCHING PATTERN "*.spv")
+          FILES_MATCHING PATTERN "*.spv" PATTERN "*.linked")
+  if(NOT MSVC AND CMAKE_OBJCOPY AND CMAKE_STRIP)
+    set(symbols ${CMAKE_BINARY_DIR}/${exported}.debug)
+    install(CODE "
+      set(program \"\${CMAKE_INSTALL_PREFIX}/${exported}\")
+      execute_process(COMMAND \"${CMAKE_OBJCOPY}\" --only-keep-debug \"\${program}\" \"${symbols}\"
+                      COMMAND_ERROR_IS_FATAL ANY)
+      execute_process(COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\${program}\"
+                      COMMAND_ERROR_IS_FATAL ANY)")
+  endif()
 endif()

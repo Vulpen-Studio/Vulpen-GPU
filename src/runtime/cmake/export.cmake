@@ -120,8 +120,14 @@ Build it on each system its players use, with the prerequisites Vulpen's README 
     cmake --install out/build/linux-x64 --prefix run/linux-x64
 
 and on Windows the same with `windows-x64`. Players get `run/<preset>/`: the program
-`${name}`, and `views/${name}/`, the view's files with its compiled shaders. They need a
-GPU and driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
+`${name}`, and `views/${name}/`, the view's files with its compiled shaders, but none of
+its code. They need a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and
+buffer device address.
+
+On Linux the program in `run/` is stripped; its symbols stay in
+`out/build/linux-x64/${name}.debug`, to read a crash log's offsets with
+`addr2line -f -e out/build/linux-x64/${name}.debug <offset>`. Keep that file; never hand
+it out.
 ")
 file(WRITE ${marker} "view ${name}\nvulpen ${commit}${state}\n")
 set(done "exported ${name} to ${TO}")

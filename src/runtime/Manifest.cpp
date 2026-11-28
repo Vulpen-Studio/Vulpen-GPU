@@ -50,6 +50,8 @@ constexpr std::uint32_t manifest_version = 1;
 // recipe. All of it builds as one view, which src/runtime/cmake/nodes.cmake names the
 // same.
 constexpr std::string_view recipes_folder = "recipes";
+// The view an exported program is built for, empty for vulpen.
+constexpr std::string_view exported = VP_EXPORTED;
 constexpr std::string_view vulpen_group = "vulpen";
 constexpr std::string_view library_folder = "library";
 constexpr std::array<std::string_view, 2> recipe_kinds{"parts", "components"};
@@ -122,17 +124,30 @@ bool listed(std::string_view name) {
 }
 
 // A folder that is not there holds no files.
+// An exported program's players get none of its view's code: a file built from one stands
+// for it, as a shader's SPIR-V or the mark of a C++ file it links in (CMakeLists.txt).
+std::string_view source_of(std::string_view name) {
+  if (exported.empty())
+    return name;
+  for (const std::string_view built :
+       {std::string_view(".spv"), std::string_view(".linked")})
+    if (name.ends_with(built))
+      return name.substr(0, name.size() - built.size());
+  return name;
+}
+
 std::vector<std::string> files_in(const std::filesystem::path &folder) {
   std::vector<std::string> files;
   std::error_code missing;
   for (const std::filesystem::directory_entry &entry :
        std::filesystem::directory_iterator(folder, missing)) {
     std::error_code gone; // a file an editor is replacing may vanish mid-listing
-    std::string name = entry.path().filename().string();
+    std::string name(source_of(entry.path().filename().string()));
     if (entry.is_regular_file(gone) && listed(name))
       files.push_back(std::move(name));
   }
   std::ranges::sort(files);
+  files.erase(std::ranges::unique(files).begin(), files.end());
   return files;
 }
 
