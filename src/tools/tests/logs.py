@@ -7,13 +7,22 @@ quiet as ever, and the file must hold what a person on another machine reads it 
 machine and the GPU's driver at its start, info lines past the terminal's level, the
 last lines at every level, and the session's lines, which source replays.
 
+Then, where a signal can be sent (not Windows), wave runs till its probe has printed and
+is sent SIGSEGV, as a fault in a node's code would meet one: the run must end, and its
+file must name the crash and a frame of its stack, then its last lines. A sanitizer's
+report of that crash is no problem here, as it is the crash asked for.
+
 Usage: python3 src/tools/tests/logs.py VULPEN
 """
+import os
+import signal
+import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
-from harness import EXAMPLES, problems, run
+from harness import EXAMPLES, environment, problems, run
 
 WAVE = EXAMPLES / "wave" / "view.vlp"
 LINES = "node set wave param=amplitude=2.0\nnode set probe param=every=x\n"
@@ -49,9 +58,47 @@ def failed_run(vulpen: str, folder: Path) -> list[str]:
     return found
 
 
+CRASHED = {
+    "the machine, at its start": "GiB of memory",
+    "what crashed": "{!!!} crashed: SIGSEGV",
+    "a frame of its stack": "\n                         #1 ",
+    "the last lines": "the run failed; its last lines, at every level, led there:",
+    "an info line among them": " info  {nod} probe: pipeline from Probe.comp",
+}
+STARTED_S = 60  # for the probe's first line, and then for the crash to end the run
+
+
+def crashed_run(vulpen: str, folder: Path) -> list[str]:
+    log = folder / "crash.log"
+    process = subprocess.Popen([vulpen, WAVE, "--size", "64x64", "--log-file", log],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace", env=environment())
+    stuck = threading.Timer(STARTED_S, process.kill)
+    stuck.start()
+    printed = []
+    assert process.stdout is not None
+    for line in process.stdout:
+        printed.append(line)
+        if "{out} probe: frame" in line:
+            break
+    stuck.cancel()
+    process.send_signal(signal.SIGSEGV)
+    rest, _ = process.communicate(timeout=STARTED_S)
+    output = "".join(printed) + rest
+    found = []
+    if process.returncode == 0:
+        found.append(f"a run sent SIGSEGV ended with exit 0:\n{output}")
+    text = log.read_text(errors="replace") if log.exists() else ""
+    found += [f"the crash's file lacks {why}: {held!r}\n{text}"
+              for why, held in CRASHED.items() if held not in text]
+    return found
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         found = failed_run(sys.argv[1], Path(folder))
+        if os.name != "nt":
+            found += crashed_run(sys.argv[1], Path(folder))
     for problem in found:
         print(problem)
     return 1 if found else 0

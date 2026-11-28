@@ -17,8 +17,10 @@
 #else
 #include <cxxabi.h>
 #include <dlfcn.h>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <termios.h>
@@ -30,6 +32,9 @@
 #include <atomic>
 #include <cctype>
 #include <cerrno>
+#include <charconv>
+#include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
@@ -1220,5 +1225,324 @@ VkSurfaceKHR Window::surface(VkInstance instance) const {
     glfw_failed("glfwCreateWindowSurface");
   return surface;
 }
+
+namespace {
+
+// A crash's text: what crashed, then at most so many frames of its stack.
+constexpr std::size_t crash_text_size = std::size_t{16} << 10;
+constexpr int crash_frames = 62; // under 63, as Windows' oldest stack walk asks
+constexpr std::size_t crash_parts = 8;
+// The crash held. A crash's handler is handed no context, so only a global reaches it
+// (C13): the one tools/mutable-globals.py allows.
+std::atomic<const Crash::Held *> crash_held{nullptr};
+
+// Into a crash's text at at, as far as end: it neither allocates nor locks, as a crash
+// may do neither.
+char *put(char *at, char *end, std::string_view text) {
+  return std::copy_n(
+      text.data(), std::min(text.size(), static_cast<std::size_t>(end - at)), at);
+}
+
+char *put_hex(char *at, char *end, std::uintptr_t value) {
+  return std::to_chars(put(at, end, "0x"), end, value, 16).ptr;
+}
+
+void hand_on(const Crash::Held &held, std::string_view what);
+
+} // namespace
+
+#ifdef _WIN32
+
+struct Crash::Held {
+  Last last = nullptr;
+  const void *context = nullptr;
+  const Held *outer = nullptr; // the crash held before, which this one hands it on to
+  std::filesystem::path file;
+  std::filesystem::path temp;
+  LPTOP_LEVEL_EXCEPTION_FILTER filter_before = nullptr;
+  void (*abort_before)(int) = nullptr;
+};
+
+namespace {
+
+// As Files::save writes, through a temp renamed over the file, by system calls alone.
+void write_whole(const Crash::Held &held, std::span<const std::string_view> parts) {
+  const HANDLE out = CreateFileW(held.temp.c_str(),
+                                 GENERIC_WRITE,
+                                 0,
+                                 nullptr,
+                                 CREATE_ALWAYS,
+                                 FILE_ATTRIBUTE_NORMAL,
+                                 nullptr);
+  if (out == INVALID_HANDLE_VALUE)
+    return;
+  bool whole = true;
+  for (std::string_view part : parts)
+    while (whole && !part.empty()) {
+      DWORD written = 0;
+      const auto count = static_cast<DWORD>(std::min<std::size_t>(part.size(), MAXDWORD));
+      whole = WriteFile(out, part.data(), count, &written, nullptr) != 0 && written != 0;
+      if (whole)
+        part.remove_prefix(written);
+    }
+  CloseHandle(out);
+  if (whole)
+    MoveFileExW(held.temp.c_str(), held.file.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+std::string_view exception_named(DWORD code) {
+  switch (code) {
+    case EXCEPTION_ACCESS_VIOLATION:
+      return "an access violation, a read or write of memory not its own";
+    case EXCEPTION_STACK_OVERFLOW:
+      return "a stack overflow";
+    case EXCEPTION_ILLEGAL_INSTRUCTION:
+      return "an instruction this CPU does not have";
+    case EXCEPTION_INT_DIVIDE_BY_ZERO:
+      return "an integer division by zero";
+    default:
+      return "an exception nothing caught";
+  }
+}
+
+// Each frame as the file of code it ran in and the offset there, which the build's
+// symbols (its .pdb) turn into a line.
+char *put_frames(char *at, char *end) {
+  std::array<void *, crash_frames> frames{};
+  const WORD count =
+      CaptureStackBackTrace(0, static_cast<DWORD>(frames.size()), frames.data(), nullptr);
+  for (WORD index = 0; index < count; ++index) {
+    const auto address = reinterpret_cast<std::uintptr_t>(frames[index]);
+    at = put(std::to_chars(put(at, end, "\n#"), end, index).ptr, end, " ");
+    HMODULE module = nullptr;
+    std::array<char, MAX_PATH> name{};
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(frames[index]),
+                           &module) == 0 ||
+        GetModuleFileNameA(module, name.data(), static_cast<DWORD>(name.size())) == 0) {
+      at = put_hex(at, end, address);
+      continue;
+    }
+    at = put(put(at, end, name.data()), end, "(+");
+    at = put(
+        put_hex(at, end, address - reinterpret_cast<std::uintptr_t>(module)), end, ")");
+  }
+  return at;
+}
+
+LONG WINAPI crashed(EXCEPTION_POINTERS *pointers) {
+  const Crash::Held *const held = crash_held.load();
+  if (held == nullptr)
+    return EXCEPTION_CONTINUE_SEARCH;
+  const EXCEPTION_RECORD &record = *pointers->ExceptionRecord;
+  std::array<char, crash_text_size> text{};
+  char *const end = text.data() + text.size();
+  char *at = put(text.data(), end, exception_named(record.ExceptionCode));
+  at = put_hex(put(at, end, ", code "), end, record.ExceptionCode);
+  at = put_hex(put(at, end, " at "),
+               end,
+               reinterpret_cast<std::uintptr_t>(record.ExceptionAddress));
+  at = put_frames(at, end);
+  crash_held.store(held->outer);
+  hand_on(*held, {text.data(), static_cast<std::size_t>(at - text.data())});
+  return held->filter_before != nullptr ? held->filter_before(pointers)
+                                        : EXCEPTION_CONTINUE_SEARCH;
+}
+
+// abort, as std::terminate calls, raises SIGABRT, which no exception filter meets.
+void aborted(int number) {
+  const Crash::Held *const held = crash_held.load();
+  if (held == nullptr)
+    return;
+  std::array<char, crash_text_size> text{};
+  char *const end = text.data() + text.size();
+  char *const at =
+      put_frames(put(text.data(), end, "an abort, as std::terminate makes"), end);
+  crash_held.store(held->outer);
+  hand_on(*held, {text.data(), static_cast<std::size_t>(at - text.data())});
+  if (held->abort_before != SIG_DFL && held->abort_before != SIG_IGN &&
+      held->abort_before != nullptr)
+    held->abort_before(number);
+}
+
+} // namespace
+
+Crash::Crash(Last last, const void *context, const std::filesystem::path &file)
+    : _held(std::make_unique<Held>()) {
+  _held->last = last;
+  _held->context = context;
+  _held->outer = crash_held.load();
+  _held->file = file;
+  _held->temp = temp_beside(file);
+  _held->filter_before = SetUnhandledExceptionFilter(crashed);
+  _held->abort_before = std::signal(SIGABRT, aborted);
+  if (_held->abort_before == SIG_ERR)
+    throw std::system_error(errno, std::generic_category(), "signal");
+  crash_held.store(_held.get());
+}
+
+Crash::~Crash() {
+  SetUnhandledExceptionFilter(_held->filter_before);
+  std::signal(SIGABRT, _held->abort_before);
+  crash_held.store(_held->outer);
+}
+
+#else
+
+namespace {
+
+// The signals a crash meets: a read or write of memory not its own, memory the system
+// could not give, an arithmetic fault, an unknown instruction, and an abort.
+constexpr std::array crash_signals{SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
+// The stack a crash's handler runs on, as one that overflowed has none left.
+constexpr std::size_t crash_stack_size = std::size_t{128} << 10;
+
+} // namespace
+
+struct Crash::Held {
+  Last last = nullptr;
+  const void *context = nullptr;
+  const Held *outer = nullptr; // the crash held before, which this one hands it on to
+  std::filesystem::path file;
+  std::filesystem::path temp;
+  std::vector<char> stack;
+  stack_t stack_before{};
+  std::array<struct sigaction, crash_signals.size()> before{};
+};
+
+namespace {
+
+// As Files::save writes, through a temp renamed over the file, by system calls alone.
+void write_whole(const Crash::Held &held, std::span<const std::string_view> parts) {
+  const int out = ::open(held.temp.c_str(),
+                         O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC,
+                         S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+  if (out < 0)
+    return;
+  bool whole = true;
+  for (std::string_view part : parts)
+    while (whole && !part.empty()) {
+      const ssize_t written = ::write(out, part.data(), part.size());
+      whole = written > 0;
+      if (whole)
+        part.remove_prefix(static_cast<std::size_t>(written));
+    }
+  ::close(out);
+  if (whole)
+    ::rename(held.temp.c_str(), held.file.c_str());
+}
+
+std::string_view signal_named(int number) {
+  switch (number) {
+    case SIGSEGV:
+      return "SIGSEGV, a read or write of memory not its own";
+    case SIGBUS:
+      return "SIGBUS, memory the system could not give";
+    case SIGFPE:
+      return "SIGFPE, an arithmetic fault, as a division by zero";
+    case SIGILL:
+      return "SIGILL, an instruction this CPU does not have";
+    default:
+      return "SIGABRT, an abort, as std::terminate makes";
+  }
+}
+
+// Each frame as the file of code it ran in and the offset there, which addr2line turns
+// into a line with the build's symbols, and the nearest name the file exports.
+char *put_frames(char *at, char *end) {
+  std::array<void *, crash_frames> frames{};
+  const int count = backtrace(frames.data(), crash_frames);
+  for (std::size_t index = 0; index < static_cast<std::size_t>(count); ++index) {
+    const auto address = reinterpret_cast<std::uintptr_t>(frames[index]);
+    at = put(std::to_chars(put(at, end, "\n#"), end, index).ptr, end, " ");
+    Dl_info found{};
+    if (dladdr(frames[index], &found) == 0 || found.dli_fname == nullptr) {
+      at = put_hex(at, end, address);
+      continue;
+    }
+    at = put(put(at, end, found.dli_fname), end, "(+");
+    at = put_hex(at, end, address - reinterpret_cast<std::uintptr_t>(found.dli_fbase));
+    at = put(at, end, ")");
+    if (found.dli_sname != nullptr)
+      at = put(put(at, end, " "), end, found.dli_sname);
+  }
+  return at;
+}
+
+// The handler before gets the signal next: one met, the instruction meets again as the
+// handler returns; one sent, as kill sends it, would go on past the return, so it is sent
+// again.
+void crashed(int number, siginfo_t *info, void *) {
+  if (const Crash::Held *const held = crash_held.load(); held != nullptr) {
+    std::array<char, crash_text_size> text{};
+    char *const end = text.data() + text.size();
+    char *at = put(text.data(), end, signal_named(number));
+    if (info->si_code <= 0 && info->si_pid != getpid())
+      at = std::to_chars(put(at, end, ", sent by process "), end, info->si_pid).ptr;
+    else if (number != SIGABRT)
+      at = put_hex(
+          put(at, end, " at "), end, reinterpret_cast<std::uintptr_t>(info->si_addr));
+    at = put_frames(at, end);
+    crash_held.store(held->outer);
+    hand_on(*held, {text.data(), static_cast<std::size_t>(at - text.data())});
+    const auto signal = std::ranges::find(crash_signals, number) - crash_signals.begin();
+    sigaction(number, &held->before[static_cast<std::size_t>(signal)], nullptr);
+  } else {
+    std::signal(number, SIG_DFL);
+  }
+  if (info->si_code <= 0)
+    raise(number);
+}
+
+} // namespace
+
+Crash::Crash(Last last, const void *context, const std::filesystem::path &file)
+    : _held(std::make_unique<Held>()) {
+  _held->last = last;
+  _held->context = context;
+  _held->outer = crash_held.load();
+  _held->file = file;
+  _held->temp = temp_beside(file);
+  _held->stack.resize(crash_stack_size);
+  // Its first call loads the library that unwinds, which a crash may not.
+  std::array<void *, 1> loaded{};
+  backtrace(loaded.data(), static_cast<int>(loaded.size()));
+  stack_t stack{};
+  stack.ss_sp = _held->stack.data();
+  stack.ss_size = _held->stack.size();
+  if (sigaltstack(&stack, &_held->stack_before) != 0)
+    throw std::system_error(errno, std::generic_category(), "sigaltstack");
+  struct sigaction action {};
+  action.sa_sigaction = crashed;
+  action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+  sigemptyset(&action.sa_mask);
+  for (std::size_t index = 0; index < crash_signals.size(); ++index)
+    if (sigaction(crash_signals[index], &action, &_held->before[index]) != 0)
+      throw std::system_error(errno, std::generic_category(), "sigaction");
+  crash_held.store(_held.get());
+}
+
+Crash::~Crash() {
+  for (std::size_t index = 0; index < crash_signals.size(); ++index)
+    sigaction(crash_signals[index], &_held->before[index], nullptr);
+  sigaltstack(&_held->stack_before, nullptr);
+  crash_held.store(_held->outer);
+}
+
+#endif
+
+namespace {
+
+// What crashed, to the crash's owner, whose parts go into its file whole.
+void hand_on(const Crash::Held &held, std::string_view what) {
+  std::array<std::string_view, crash_parts> parts{};
+  const std::size_t filled = held.last(held.context, what, parts);
+  write_whole(
+      held,
+      std::span<const std::string_view>(parts).first(std::min(filled, parts.size())));
+}
+
+} // namespace
 
 } // namespace VP

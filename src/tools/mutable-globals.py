@@ -35,6 +35,9 @@ ALLOWED = {
     # The bench's operator new counts every allocation of its process, which only
     # a global can (src/tools/bench/main.cpp).
     "VP::bench::(anonymous namespace)::counted",
+    # The crash a signal handler or Windows' exception filter hands on, which is given
+    # no context, so only a global reaches it (src/baseclasses/Platform.cpp, RC09).
+    "VP::(anonymous namespace)::crash_held",
     "VmaBufferImageUsage::UNKNOWN",  # vk_mem_alloc.h, compiled into Resources.cpp
     # stb_image.h, compiled into the image-file part's ImageFile.cpp: its settings, which
     # the part never changes, its failure's reason, a thread's own, and its tables.

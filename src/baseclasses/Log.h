@@ -53,6 +53,7 @@ enum class Tag { run, gpu, swp, nod, mem, mod, out, snd };
 // A line as the log printed it after its time, mark first, and the level it was written
 // at, so a node can show the log as the terminal does.
 class Printed;
+class Crash;
 
 struct Logged {
   Level level = Level::info;
@@ -164,6 +165,11 @@ private:
   void add_to_file() const;
   void save() const;
   void remember(Level level, Tag tag, std::string_view node, std::string_view text) const;
+  // In a crash (Crash::Last): the file as the run left it so far, what crashed and in
+  // which node, the last lines and the footer, put together in room made with the log,
+  // as a crash makes none.
+  static std::size_t
+  crashed(const void *log, std::string_view what, std::span<std::string_view> parts);
   void to_last(std::string_view text) const;
   std::array<std::string_view, 2> last() const;
 
@@ -208,6 +214,8 @@ private:
   mutable std::uint64_t _last_repeats = 0;
   mutable std::time_t _last_second = 0;
   mutable std::array<char, 10> _last_time{};
+  mutable std::vector<char> _crashed; // the room crashed puts its text together in
+  std::unique_ptr<Crash> _crash;      // while a file is kept
 };
 
 // What node code prints to std::cout and std::cerr, a line at a time, as the log's own

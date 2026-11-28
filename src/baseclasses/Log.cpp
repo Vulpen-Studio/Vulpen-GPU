@@ -28,6 +28,9 @@ constexpr std::string_view rule =
     "+---------------------------------------------------------+";
 constexpr std::string_view banner = "              . - < < { V U L P E N } > > - .";
 constexpr std::string_view credit = "           << Correlate Visuals >>";
+// What a run that failed or crashed says before its last lines.
+constexpr std::string_view failed_line =
+    "the run failed; its last lines, at every level, led there:";
 
 // ANSI colors. Red and yellow are kept for problems, so nothing else takes them.
 constexpr const char *red = "\033[1;31m";
@@ -67,6 +70,11 @@ constexpr unsigned char delete_code = 0x7f;
 constexpr std::size_t file_capacity = std::size_t{1} << 20;
 // The last lines a failure writes, at every level: about the last 2,000 of them.
 constexpr std::size_t last_capacity = std::size_t{256} << 10;
+// Where a line's text starts, past the time column and a mark, as each further line of a
+// line's text and each of the last lines start; the time column alone is its start.
+constexpr std::string_view text_indent = "                         ";
+// The room a crash puts its text together in: what crashed, its frames each indented.
+constexpr std::size_t crash_room = std::size_t{24} << 10;
 constexpr const char *last_time_format = "%H:%M:%S ";
 // Each level's name in the last lines, as wide as the widest, so their texts line up.
 constexpr std::array<std::string_view, 4> level_columns{
@@ -108,7 +116,7 @@ Mark compose(std::string &line,
 Log::Log(Level level, std::string_view title, std::string_view file)
     : _level(level), _colors(Terminal::colors()), _file(file),
       _text(file.empty() ? std::string() : Files::text(_file)), _speaker{.shown = level},
-      _last(file.empty() ? 0 : last_capacity) {
+      _last(file.empty() ? 0 : last_capacity), _crashed(file.empty() ? 0 : crash_room) {
   if (_text.size() > file_capacity / 2)
     _text.erase(0, _text.find('\n', _text.size() - file_capacity / 2) + 1);
   for (const std::string_view line : {rule, banner, rule})
@@ -118,8 +126,10 @@ Log::Log(Level level, std::string_view title, std::string_view file)
     write(Level::info, Tag::run, describe_machine());
   _start = _text.size();
   // Saved now, so a run that crashes before its first problem still leaves its build.
-  if (!_file.empty())
+  if (!_file.empty()) {
     Files::save(_file, _text);
+    _crash = std::make_unique<Crash>(crashed, this, _file);
+  }
 }
 
 Log::~Log() {
@@ -403,7 +413,8 @@ void Log::remember(Level level,
     const char *const end =
         std::format_to_n(counted.data(),
                          counted.size(),
-                         "{}{}{} previous line repeated {}x\n",
+                         "{}{}{}{} previous line repeated {}x\n",
+                         text_indent,
                          std::string_view(_last_time.data()),
                          level_columns[static_cast<std::size_t>(Level::info)],
                          repeat.text,
@@ -416,6 +427,7 @@ void Log::remember(Level level,
     const std::tm local = local_time(now);
     std::strftime(_last_time.data(), _last_time.size(), last_time_format, &local);
   }
+  to_last(text_indent);
   to_last(_last_time.data());
   to_last(level_columns[static_cast<std::size_t>(level)]);
   to_last(_lasting);
@@ -454,16 +466,67 @@ void Log::failed(std::string_view lines) const {
   if (_file.empty())
     return;
   print_repeats();
+  to_file(problems[static_cast<std::size_t>(Level::error)].text, failed_line);
   const auto [older, newer] = last();
-  // Each ends in a line break of its own, which the file's line adds.
-  std::string text("the run failed; its last lines, at every level, led there:\n");
-  text.append(older).append(newer).pop_back();
-  to_file(problems[static_cast<std::size_t>(Level::error)].text, text);
+  _out.assign(older).append(newer);
+  add_to_file();
   if (!lines.empty())
     to_file(marks[static_cast<std::size_t>(Tag::run)].text,
             std::string("the session's lines, which source replays:\n")
                 .append(lines.substr(0, lines.find_last_not_of('\n') + 1)));
   save();
+}
+
+std::size_t
+Log::crashed(const void *log, std::string_view what, std::span<std::string_view> parts) {
+  const Log &self = *static_cast<const Log *>(log);
+  char *at = self._crashed.data();
+  char *const end = at + self._crashed.size();
+  const auto put = [&](std::string_view text) {
+    at = std::copy_n(
+        text.data(), std::min(text.size(), static_cast<std::size_t>(end - at)), at);
+  };
+  const std::string_view column = text_indent.substr(0, time_width);
+  const std::string_view error = problems[static_cast<std::size_t>(Level::error)].text;
+  const char *const head = at;
+  put(column);
+  put(error);
+  put(" crashed: ");
+  for (std::size_t line = 0, next = 0; line < what.size(); line = next + 1) {
+    next = std::min(what.find('\n', line), what.size());
+    if (line != 0)
+      put(text_indent);
+    put(what.substr(line, next - line + 1));
+  }
+  if (const Speaker &speaker = self._speaker; !speaker.node.empty()) {
+    put("\n");
+    put(text_indent);
+    put("in node ");
+    put(speaker.node);
+    if (!speaker.view.empty()) {
+      put(" of view ");
+      put(speaker.view);
+    }
+  }
+  put("\n");
+  put(column);
+  put(error);
+  put(" ");
+  put(failed_line);
+  put("\n");
+  const std::string_view crash{head, static_cast<std::size_t>(at - head)};
+  const char *const foot = at;
+  for (const std::string_view line : {rule, credit}) {
+    put(column);
+    put(line);
+    put("\n");
+  }
+  const auto [older, newer] = self.last();
+  const std::array<std::string_view, 5> filled{
+      self._text, crash, older, newer, {foot, static_cast<std::size_t>(at - foot)}};
+  const std::size_t count = std::min(filled.size(), parts.size());
+  std::copy_n(filled.begin(), count, parts.begin());
+  return count;
 }
 
 // Whole, as every save is (RA04), at each problem and at the end, so a run that crashes
