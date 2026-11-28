@@ -44,6 +44,10 @@ public:
   static void rename(const std::filesystem::path &from, const std::filesystem::path &to);
   // Makes a folder, and the folders it is in, where nothing is yet. Throws naming it.
   static void make(const std::filesystem::path &folder);
+  // Where a program keeps a person's own files, in the system's folder for them: on
+  // Linux $XDG_DATA_HOME, else ~/.local/share; on Windows %APPDATA%; then the program's
+  // name. Throws naming what the system lacks (A02).
+  static std::filesystem::path user_folder(std::string_view program);
 };
 
 // The wall clock in the machine's time zone, for the people who read the log.

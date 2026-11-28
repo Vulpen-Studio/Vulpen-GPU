@@ -185,6 +185,26 @@ std::size_t key(std::string_view bytes, std::vector<Event> &events) {
 
 } // namespace
 
+void Ports::keep_apart(const std::filesystem::path &from,
+                       const std::filesystem::path &into) {
+  _apart_from = from.lexically_normal();
+  _apart_in = into.lexically_normal();
+}
+
+std::filesystem::path Ports::written(const std::filesystem::path &path) const {
+  if (_apart_in.empty())
+    return path;
+  const std::filesystem::path inside =
+      path.lexically_normal().lexically_relative(_apart_from);
+  return inside.empty() || *inside.begin() == ".." ? path : _apart_in / inside;
+}
+
+std::filesystem::path Ports::readable(const std::filesystem::path &path) const {
+  const std::filesystem::path kept = written(path);
+  std::error_code none;
+  return kept != path && std::filesystem::exists(kept, none) ? kept : path;
+}
+
 File Ports::open(const std::filesystem::path &file) {
   for (auto &[id, open] : _open)
     if (open.path == file) {
@@ -213,11 +233,12 @@ Ports::Open &Ports::opened(File file) {
 // A file that is gone reads as empty, and is read again once it is back.
 void Ports::refresh(Open &open) {
   std::error_code gone;
-  const auto written = std::filesystem::last_write_time(open.path, gone);
-  if (written == open.written)
+  const std::filesystem::path path = readable(open.path);
+  const auto changed = std::filesystem::last_write_time(path, gone);
+  if (changed == open.written)
     return;
-  open.text = gone ? std::string() : read(open.path.string());
-  open.written = written;
+  open.text = gone ? std::string() : read(path.string());
+  open.written = changed;
   ++open.version;
 }
 
@@ -233,10 +254,10 @@ std::string_view Ports::text(File file) {
 
 void Ports::save(File file, std::string_view text) {
   Open &open = opened(file);
-  Files::save(open.path, text);
+  Files::save(written(open.path), text);
   open.text = text;
   std::error_code gone;
-  open.written = std::filesystem::last_write_time(open.path, gone);
+  open.written = std::filesystem::last_write_time(written(open.path), gone);
   ++open.version;
 }
 
@@ -246,7 +267,7 @@ std::uint64_t Ports::version(File file) {
 }
 
 std::string Ports::read(std::string_view file) {
-  const std::filesystem::path path = absolute(file);
+  const std::filesystem::path path = readable(absolute(file));
   std::ifstream in(path, std::ios::binary);
   // Read in one go, not a character at a time, as a folder's reading reads megabytes; a
   // folder, or anything else no regular file, has no size. A file that shrank since its
@@ -263,9 +284,9 @@ std::string Ports::read(std::string_view file) {
 
 void Ports::save(std::string_view file, std::string_view text) {
   std::error_code unread;
-  if (!std::filesystem::exists(absolute(file), unread))
+  if (!std::filesystem::exists(readable(absolute(file)), unread))
     listing_changed(absolute(file));
-  Files::save(absolute(file), text);
+  Files::save(written(absolute(file)), text);
 }
 
 // A folder's files go one by one, its last taking it, as a delete is undone a file at a
@@ -276,7 +297,7 @@ void Ports::remove(std::string_view file) {
   const std::filesystem::path view = view_of(path);
   std::error_code none;
   const bool folder = std::filesystem::is_directory(path, none);
-  Files::remove(absolute(file));
+  Files::remove(readable(absolute(file)));
   _moved.push_back({absolute(file).lexically_normal().string(), {}});
   listing_changed(absolute(file));
   if (view.empty())
@@ -291,23 +312,31 @@ void Ports::remove(std::string_view file) {
     unbuild(view, gone);
 }
 
+// Kept apart, a folder lists what it ships and what the player wrote, each name once.
 std::vector<std::string> Ports::list(std::string_view folder) {
-  std::error_code failed;
-  const std::filesystem::directory_iterator entries(absolute(folder), failed);
-  if (failed && failed != std::errc::no_such_file_or_directory)
-    fail("{}: cannot be listed: {}", folder, failed.message());
   std::vector<std::string> names;
-  for (const std::filesystem::directory_entry &entry : entries) {
-    std::error_code gone; // a file an editor is replacing may vanish mid-listing
-    names.push_back(entry.path().filename().string() +
-                    (entry.is_directory(gone) ? "/" : ""));
+  const std::filesystem::path shipped = absolute(folder);
+  std::vector<std::filesystem::path> folders{shipped};
+  if (std::filesystem::path kept = written(shipped); kept != shipped)
+    folders.push_back(std::move(kept));
+  for (const std::filesystem::path &at : folders) {
+    std::error_code failed;
+    const std::filesystem::directory_iterator entries(at, failed);
+    if (failed && failed != std::errc::no_such_file_or_directory)
+      fail("{}: cannot be listed: {}", at.string(), failed.message());
+    for (const std::filesystem::directory_entry &entry : entries) {
+      std::error_code gone; // a file an editor is replacing may vanish mid-listing
+      names.push_back(entry.path().filename().string() +
+                      (entry.is_directory(gone) ? "/" : ""));
+    }
   }
   std::ranges::sort(names);
+  names.erase(std::ranges::unique(names).begin(), names.end());
   return names;
 }
 
 void Ports::copy(std::string_view from, std::string_view to) {
-  Files::copy(absolute(from), absolute(to));
+  Files::copy(readable(absolute(from)), written(absolute(to)));
   listing_changed(absolute(to));
 }
 
@@ -335,7 +364,7 @@ void Ports::rename(std::string_view from, std::string_view to) {
 }
 
 void Ports::make(std::string_view folder) {
-  Files::make(absolute(folder));
+  Files::make(written(absolute(folder)));
   listing_changed(absolute(folder));
 }
 
@@ -351,9 +380,14 @@ void Ports::listing_changed(const std::filesystem::path &path) {
   _relisted = _relisted || !hidden(path);
 }
 
+// Kept apart, the player's copy starts as the shipped one, whose comments a save keeps.
 void Ports::save(const View &view, std::string_view file) {
   View moved = view;
-  moved.file = absolute(file);
+  moved.file = written(absolute(file));
+  if (std::error_code none; moved.file != absolute(file) &&
+                            !std::filesystem::exists(moved.file, none) &&
+                            std::filesystem::exists(absolute(file), none))
+    Files::copy(absolute(file), moved.file);
   for (const std::string &dropped : Manifest::save(moved))
     _log.write(Level::warn, Tag::run, dropped);
 }

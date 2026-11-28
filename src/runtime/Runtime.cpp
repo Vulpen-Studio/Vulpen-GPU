@@ -50,6 +50,28 @@ constexpr const char *usage =
 constexpr std::uint32_t default_fps = 60;
 // The view an exported program is built for, named for it; empty for vulpen.
 constexpr std::string_view exported = VP_EXPORTED;
+// The run logs an exported program keeps in its player's folder, newest first, as
+// run.sh keeps vulpen's, so the folder stays bounded however often it runs (A03).
+constexpr std::size_t kept_logs = 20;
+
+// A new run's log in the player's folder, named for when it starts, as run.sh names
+// vulpen's, the oldest going past the newest kept_logs, so a player sends the folder
+// as it is and it says what went wrong (RC09).
+std::filesystem::path next_log(const std::filesystem::path &folder) {
+  std::vector<std::filesystem::path> logs;
+  std::error_code none;
+  for (const std::filesystem::directory_entry &entry :
+       std::filesystem::directory_iterator(folder, none))
+    if (const std::string name = entry.path().filename().string();
+        name.starts_with("run-") && name.ends_with(".log"))
+      logs.push_back(entry.path());
+  std::ranges::sort(logs);
+  for (std::size_t index = 0; index + kept_logs <= logs.size(); ++index)
+    Files::remove(logs[index]);
+  const auto now =
+      std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  return folder / std::format("run-{:%Y%m%dT%H%M%S}Z.log", now);
+}
 
 // The frame's share of the second's samples, counted from the frame index, so each
 // frame's samples fall where its seconds do and none is lost to rounding (C01).
@@ -508,10 +530,12 @@ Runtime::Options Runtime::parse(std::span<char *const> arguments) {
     }
   }
   // Its own view, as its players start it: its folder in views/ beside the program, where
-  // the program finds the view's shaders too (RP02).
+  // the program finds the view's shaders too (RP02); and its log in the player's folder.
   if (options.manifest.empty() && !exported.empty())
     options.manifest =
         Files::executable().parent_path() / "views" / exported / "view.vlp";
+  if (options.log_file.empty() && !exported.empty())
+    options.log_file = next_log(Files::user_folder(exported) / "logs");
   return options;
 }
 
@@ -579,6 +603,12 @@ bool Runtime::start() {
   const std::filesystem::path build = _executable.parent_path();
   View view = Views::read(_log, _options.manifest);
   const std::filesystem::path folder = Manifest::root(view);
+  // An exported program writes nothing beside what it ships, which may be read only: its
+  // player's files go to the system's folder for them.
+  const std::filesystem::path kept =
+      exported.empty() ? view.file.parent_path() : Files::user_folder(exported);
+  if (!exported.empty())
+    _ports.keep_apart(view.file.parent_path(), kept);
   // Only a view that draws into the window opens one; every other view runs headless
   // (V07), its draws into images at --size.
   const bool shows = draws_into_window(Manifest::flatten(view, _recipes));
@@ -593,7 +623,7 @@ bool Runtime::start() {
     open_window(title(view));
   _ports.attach(_window ? &*_window : nullptr);
   // The kind of GPU a person chose for the launches of this view.
-  const std::filesystem::path choice = view.file.parent_path() / ".vulpen" / "gpu.ini";
+  const std::filesystem::path choice = kept / ".vulpen" / "gpu.ini";
   std::string prefer = Preference::read(choice);
   _engine.emplace(_log, _window ? &*_window : nullptr, prefer);
   _preference.emplace(_commands, _log, *_engine, choice, std::move(prefer));

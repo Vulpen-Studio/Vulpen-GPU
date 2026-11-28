@@ -393,6 +393,16 @@ std::tm local_time(std::time_t time) {
   return local;
 }
 
+// Through the system's own call, as getenv is MSVC's deprecated one.
+std::filesystem::path Files::user_folder(std::string_view program) {
+  std::array<wchar_t, MAX_PATH> data{};
+  const DWORD length =
+      GetEnvironmentVariableW(L"APPDATA", data.data(), static_cast<DWORD>(data.size()));
+  if (length == 0 || length >= data.size())
+    throw last_error("APPDATA, the folder for a person's own files");
+  return std::filesystem::path(std::wstring(data.data(), length)) / program;
+}
+
 namespace {
 
 constexpr std::size_t registry_text_size = 256;
@@ -709,6 +719,17 @@ std::tm local_time(std::time_t time) {
   std::tm local{};
   localtime_r(&time, &local);
   return local;
+}
+
+// $XDG_DATA_HOME counts only from the root, as its spec says a relative one is ignored.
+std::filesystem::path Files::user_folder(std::string_view program) {
+  if (const char *data = std::getenv("XDG_DATA_HOME");
+      data != nullptr && std::filesystem::path(data).is_absolute())
+    return std::filesystem::path(data) / program;
+  const char *home = std::getenv("HOME");
+  if (home == nullptr || *home == '\0')
+    fail("HOME is not set, so {} has no folder for a person's own files", program);
+  return std::filesystem::path(home) / ".local" / "share" / program;
 }
 
 namespace {

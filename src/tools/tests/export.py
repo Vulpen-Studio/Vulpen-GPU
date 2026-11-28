@@ -9,6 +9,10 @@ beside it and print wave's golden, as tests/golden.py holds vulpen to it, bit fo
 the device that made it and within its tolerance on any other: as tested in vulpen, so
 it runs exported (C01).
 
+Then, on Linux, where XDG_DATA_HOME names the player's folder, a run that edits the view
+and saves it must leave what it ships as it was, and write the player's own copy there,
+the edit in it and the shipped comments kept, with its log in that folder's logs/ (RC09).
+
 Usage: python3 src/tools/tests/export.py CMAKE
 """
 import os
@@ -18,11 +22,13 @@ import tempfile
 from pathlib import Path
 
 import golden
-from harness import DEVICE, EXAMPLES, OUT, ROOT, matches, problems, run
+from harness import DEVICE, EXAMPLES, OUT, ROOT, environment, matches, problems, run
 
 SCRIPT = ROOT / "src" / "runtime" / "cmake" / "export.cmake"
 PRESET = "windows-x64" if os.name == "nt" else "linux-x64"
 BUILD_TIMEOUT_S = 900  # a configure and a whole build, where no cache holds its objects
+EDIT = "node set probe invocations=8 param=step=128 param=every=30 log=info"
+EDITED = "param       = every=30"
 
 
 def exported(folder: Path) -> tuple[Path | None, str]:
@@ -39,6 +45,31 @@ def exported(folder: Path) -> tuple[Path | None, str]:
         log = built.read_text(errors="replace")[-4000:] if built.exists() else ""
         return None, f"the export failed: {said}{done.stdout}{done.stderr}\n{log}"
     return to / "run" / PRESET / "wave", ""
+
+
+def kept_apart(program: Path, folder: Path) -> list[str]:
+    """What went wrong with the player's files, run with a folder of their own."""
+    data = folder / "data"
+    script = folder / "save.txt"
+    script.write_text(f"{EDIT}\nview save\n")
+    shipped = program.parent / "views" / "wave" / "view.vlp"
+    before = shipped.read_bytes()
+    env = environment()
+    env["XDG_DATA_HOME"] = str(data)
+    code, output = run(str(program), ["--frames", 10, "--size", "64x64", "--source", script],
+                       env=env)
+    found = [] if code == 0 and not problems(output) else [
+        f"the exported wave that saved ended with exit {code}:\n{output}"]
+    if shipped.read_bytes() != before:
+        found.append(f"view save wrote over what the export ships, {shipped}")
+    kept = data / "wave" / "view.vlp"
+    held = kept.read_text(errors="replace") if kept.exists() else ""
+    if EDITED not in held or not held.startswith(before.decode(errors="replace")[:40]):
+        found.append(f"the player's copy {kept} lacks the edit or the shipped comments:\n{held}")
+    logs = sorted((data / "wave" / "logs").glob("run-*.log"))
+    if not logs or "{run} vulpen" not in logs[-1].read_text(errors="replace"):
+        found.append(f"no run log in {data / 'wave' / 'logs'}")
+    return found
 
 
 def main() -> int:
@@ -64,6 +95,8 @@ def main() -> int:
             if not same:
                 found.append(f"the exported wave from frame {first} printed\n"
                              + "\n".join(got) + "\nbut its golden is\n" + "\n".join(want))
+        if os.name != "nt":
+            found += kept_apart(program, Path(folder))
     for problem in found:
         print(problem)
     return 1 if found else 0

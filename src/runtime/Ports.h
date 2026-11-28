@@ -76,6 +76,10 @@ public:
   // An event for the next frame, from the window or the input command; the pointer's
   // moves in a row keep only the last.
   void add(Event event);
+  // An exported program's player keeps their own files apart from what it ships: from
+  // now on a write under from lands at the same path under into, and a read finds it
+  // there before what from holds, as a save the player made wins.
+  void keep_apart(const std::filesystem::path &from, const std::filesystem::path &into);
   // Registers the input command, whose events the log never keeps: a replay rebuilds the
   // graph, not the input that drove it.
   void listen(Commands &commands);
@@ -132,6 +136,9 @@ private:
 
   Open &opened(File file);
   void refresh(Open &open);
+  // Where a write to path lands, and where a read of it finds it (keep_apart).
+  std::filesystem::path written(const std::filesystem::path &path) const;
+  std::filesystem::path readable(const std::filesystem::path &path) const;
   // Marks a change a node's folder may hold, unless the path is hidden.
   void listing_changed(const std::filesystem::path &path);
   void unbuild(const std::filesystem::path &view,
@@ -169,6 +176,8 @@ private:
   // By id, from a counter, so a handle a bind no longer gave matches no file.
   std::map<std::uint32_t, Open> _open;
   std::uint32_t _opened = 0;
+  std::filesystem::path _apart_from; // the view's folder, when kept apart
+  std::filesystem::path _apart_in;   // and the player's folder for it
   std::uint64_t _frames = 0;
   const Log &_log;
   Recipes &_recipes;
