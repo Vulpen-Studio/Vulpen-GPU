@@ -81,6 +81,8 @@ Log::Log(Level level, std::string_view title, std::string_view file)
   for (const std::string_view line : {rule, banner, rule})
     emit({}, plain, line);
   print(Level::info, Tag::run, {}, {}, title);
+  if (!_file.empty())
+    write(Level::info, Tag::run, describe_machine());
   _start = _text.size();
   // Saved now, so a run that crashes before its first problem still leaves its build.
   if (!_file.empty())
@@ -96,6 +98,10 @@ Log::~Log() {
 
 Level Log::level() const {
   return _level;
+}
+
+void Log::pin() const {
+  _start = _text.size();
 }
 
 void Log::write(Level level, Tag tag, std::string_view text) const {

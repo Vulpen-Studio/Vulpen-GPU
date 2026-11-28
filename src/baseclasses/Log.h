@@ -74,8 +74,9 @@ class Log {
 public:
   // title: what this binary is, which ends the header at every level (RC07). file: where
   // the log keeps what it prints too, plain, so a run on another machine leaves behind
-  // what went wrong; empty for none. A file there already goes on, as quit restart's new
-  // vulpen goes on in its log. Throws naming a file it cannot save.
+  // what went wrong, past the machine it ran on (RC09); empty for none. A file there
+  // already goes on, as quit restart's new vulpen goes on in its log. Throws naming a
+  // file it cannot save.
   Log(Level level, std::string_view title, std::string_view file = {});
   // Prints the footer.
   ~Log();
@@ -106,6 +107,9 @@ public:
   };
 
   Level level() const;
+  // The lines so far stay in the file however long the run, as its start names what a
+  // failure is read by: the view, the GPU, the window. Const, as keep_to is.
+  void pin() const;
   void write(Level level, Tag tag, std::string_view text) const;
   // A line about a node: its own level wins over the process level (V09), and its name
   // leads the text. view: the one the node runs in, by the name a line addresses it
@@ -162,7 +166,7 @@ private:
   // their capacity, so a line logged each frame allocates nothing once they have grown.
   mutable std::string _out;
   mutable std::string _text;
-  std::size_t _start = 0; // where this run's lines start in the file, past its header
+  mutable std::size_t _start = 0; // where the file lets lines go from, past its start
   mutable bool _unsaved = false; // a save failed, and the log said so once
   // What a write changes is only what the log prints next, so writers hold it const.
   // The two lines keep their capacity, so a line an operator logs each frame allocates

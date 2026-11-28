@@ -49,6 +49,12 @@ public:
 // The wall clock in the machine's time zone, for the people who read the log.
 std::tm local_time(std::time_t time);
 
+// What the machine is, as the log names it, so a failure is read by it on another one
+// (RC09): the system and its version, the CPU and its threads, and the memory.
+std::string describe_machine();
+// A gibibyte, as the log counts the machine's memory and its GPU's.
+inline constexpr double bytes_per_gib = 1024.0 * 1024.0 * 1024.0;
+
 // A C++ type as code spells it, from the name typeid gives it, so an error can name it.
 std::string type_name(const char *name);
 

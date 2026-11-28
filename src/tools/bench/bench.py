@@ -107,6 +107,10 @@ CLOCK_SHOWN = "\\1<clock>" + " " * 12
 # object was made, which a context that runs the rows in another order changes.
 HANDLE = re.compile(r"0x[0-9a-fA-F]{6,}")
 HANDLE_SHOWN = "0x<handle>"
+# The machine a log names at its start (Platform's describe_machine), which every machine
+# names its own way.
+MACHINE = re.compile(r'\{run\} [^"\\]*?; [^"\\]*? with \d+ threads; \d+\.\d GiB of memory')
+MACHINE_SHOWN = "{run} <machine>"
 # Past this many characters, a text in a row shows its ends and a hash, so a row stays a
 # line.
 QUOTED = re.compile(r'"((?:\\.|[^"\\])*)"')
@@ -356,6 +360,7 @@ def normal(text: str, sandbox: Sandbox, preset: str) -> str:
     """A row as every run gives it: the folders named, then each long text cut."""
     for spelled, name in sandbox.names(preset):
         text = text.replace(spelled, name)
+    text = MACHINE.sub(MACHINE_SHOWN, text)
 
     def cut(found: re.Match) -> str:
         inner = found.group(1)

@@ -8,6 +8,7 @@
 #include <array>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
@@ -162,6 +163,35 @@ std::string describe(VkPhysicalDevice device) {
                      VK_API_VERSION_MAJOR(properties.apiVersion),
                      VK_API_VERSION_MINOR(properties.apiVersion),
                      VK_API_VERSION_PATCH(properties.apiVersion));
+}
+
+// What a failure is read by besides the device's name (RC09): its driver, each heap of
+// its memory, and whether the device tells a budget, as VMA guesses 80% of each heap
+// where it does not (RVK02).
+std::string driver_and_memory(VkPhysicalDevice device) {
+  VkPhysicalDeviceDriverProperties driver{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+  VkPhysicalDeviceProperties2 properties{
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &driver};
+  vkGetPhysicalDeviceProperties2(device, &properties);
+  VkPhysicalDeviceMemoryProperties memory{};
+  vkGetPhysicalDeviceMemoryProperties(device, &memory);
+  std::string text = std::format("driver {} {}, driverVersion {:#x}; memory:",
+                                 driver.driverName,
+                                 driver.driverInfo,
+                                 properties.properties.driverVersion);
+  for (std::uint32_t heap = 0; heap < memory.memoryHeapCount; ++heap) {
+    const VkMemoryHeap &held = memory.memoryHeaps[heap];
+    std::format_to(std::back_inserter(text),
+                   " heap {} of {:.2f} GiB{},",
+                   heap,
+                   static_cast<double>(held.size) / bytes_per_gib,
+                   (held.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0 ? " on the GPU"
+                                                                       : "");
+  }
+  return text + (has_extension(device, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)
+                     ? " the device tells its budget"
+                     : " the device tells no budget");
 }
 
 // The kind a person prefers first, then the fastest.
@@ -439,6 +469,7 @@ Mechanics::Choice Mechanics::choose(VkInstance instance,
   std::vector<VkPhysicalDevice> fit = fit_devices(instance, surface, log);
   const VkPhysicalDevice device = best_of(fit, prefer);
   log.write(Level::info, Tag::gpu, "runs on " + VP::describe(device));
+  log.write(Level::info, Tag::gpu, driver_and_memory(device));
   Choice choice{
       .device = device, .family = *queue_family(device, surface), .fit = std::move(fit)};
   return choice;

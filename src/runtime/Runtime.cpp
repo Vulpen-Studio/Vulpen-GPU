@@ -515,6 +515,7 @@ int Runtime::run() {
   try {
     if (!start())
       return 1;
+    _log.pin();
     host();
     if (!_options.source.empty())
       _commands.source(_options.source);

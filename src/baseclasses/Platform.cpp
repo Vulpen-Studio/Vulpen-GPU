@@ -39,6 +39,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -387,6 +388,46 @@ std::tm local_time(std::time_t time) {
   return local;
 }
 
+namespace {
+
+constexpr std::size_t registry_text_size = 256;
+
+// A text value the registry holds under the machine's key; empty when it holds none.
+std::string registry_text(const char *key, const char *value) {
+  std::array<char, registry_text_size> text{};
+  DWORD size = static_cast<DWORD>(text.size());
+  if (RegGetValueA(
+          HKEY_LOCAL_MACHINE, key, value, RRF_RT_REG_SZ, nullptr, text.data(), &size) !=
+      ERROR_SUCCESS)
+    return {};
+  return text.data();
+}
+
+} // namespace
+
+// Windows 11 keeps Windows 10 as its product name; its build, 22000 and on, tells them
+// apart.
+std::string describe_machine() {
+  constexpr const char *version = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+  constexpr const char *processor = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
+  SYSTEM_INFO system{};
+  GetNativeSystemInfo(&system);
+  MEMORYSTATUSEX memory{.dwLength = sizeof(MEMORYSTATUSEX)};
+  GlobalMemoryStatusEx(&memory);
+  const std::string_view architecture =
+      system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM64   ? "arm64"
+      : system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 ? "x86_64"
+                                                                      : "x86";
+  return std::format("{} {} build {} {}; {} with {} threads; {:.1f} GiB of memory",
+                     registry_text(version, "ProductName"),
+                     registry_text(version, "DisplayVersion"),
+                     registry_text(version, "CurrentBuildNumber"),
+                     architecture,
+                     registry_text(processor, "ProcessorNameString"),
+                     system.dwNumberOfProcessors,
+                     static_cast<double>(memory.ullTotalPhys) / bytes_per_gib);
+}
+
 // MSVC's typeid names a class with its key, as struct Count, the unnamed namespace as
 // `anonymous namespace', and packs a template's arguments; spelt as GCC and Clang spell
 // them, a type reads alike on every system, and as code writes it.
@@ -663,6 +704,50 @@ std::tm local_time(std::time_t time) {
   std::tm local{};
   localtime_r(&time, &local);
   return local;
+}
+
+namespace {
+
+// The value on the first line of text that starts with key, past the separator, its
+// quotes taken off: os-release's PRETTY_NAME="…", cpuinfo's model name\t: ….
+std::string
+value_of(std::string_view text, std::string_view key, std::string_view separator) {
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = std::min(text.find('\n', at), text.size());
+    const std::string_view line = text.substr(at, end - at);
+    if (const std::size_t past = line.find(separator);
+        line.starts_with(key) && past != std::string_view::npos) {
+      std::string_view value = line.substr(past + separator.size());
+      if (value.size() > 1 && value.front() == '"' && value.back() == '"')
+        value = value.substr(1, value.size() - 2);
+      return std::string(value);
+    }
+    at = end + 1;
+  }
+  return {};
+}
+
+// What the kernel tells of itself in a file of /proc/sys/kernel, one line.
+std::string kernel(std::string_view name) {
+  std::string text = Files::text(std::filesystem::path("/proc/sys/kernel") / name);
+  text.erase(text.find_last_not_of('\n') + 1);
+  return text;
+}
+
+} // namespace
+
+// A CPU that names no model, as many Arm boards, is named by its architecture alone.
+std::string describe_machine() {
+  const std::string cpu = value_of(Files::text("/proc/cpuinfo"), "model name", ": ");
+  return std::format("{} {} {} ({}); {} with {} threads; {:.1f} GiB of memory",
+                     kernel("ostype"),
+                     kernel("osrelease"),
+                     kernel("arch"),
+                     value_of(Files::text("/etc/os-release"), "PRETTY_NAME", "="),
+                     cpu.empty() ? std::string("a CPU") : cpu,
+                     std::thread::hardware_concurrency(),
+                     static_cast<double>(sysconf(_SC_PHYS_PAGES)) *
+                         static_cast<double>(sysconf(_SC_PAGE_SIZE)) / bytes_per_gib);
 }
 
 // GCC and Clang name a type as the linker does, which the C++ ABI spells out again.

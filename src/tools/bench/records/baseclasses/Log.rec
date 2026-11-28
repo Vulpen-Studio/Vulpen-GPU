@@ -1,110 +1,110 @@
 # The rows of src/baseclasses/Log.h and src/baseclasses/Log.cpp, a call each (src/tools/bench/bench.py).
 
 ## Log.cpp/Log::Log
-(debug, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(debug, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(error, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(info, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-(warn, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "   \t\n\t\t\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "\n\x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "\nbb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "\ra\na\t \t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "a\n\t\r ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "a\x1b \x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "b\x1b\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(debug, "b\x1b\tb\x1b\x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, " \n\nb\t\x1b\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, " \t\r\t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "\ra a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "\ra\n\r\t\n\r\x1b\rb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "\t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "\x1b\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "a b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "b\ta") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "b\tb\x1b\x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "b\x1b  \n\n b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "ba\r\n\x1bb\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "ba\ra\x1b\n\na\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(error, "baa\na\r ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "\na ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "\r\n\x1bbb\n\n\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "\t b\ta\tb  a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "\x1b\t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "\x1ba\nb \x1ba \nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "a\n\r\r\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "a\rabb\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "a\t\t \t\t\ta") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "b ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(info, "b\nb \n\t \tb\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, " \n\r\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "\r \x1b\x1b\t\x1b\n\tb\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "\r\t\rab a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "\r\x1b \x1b  \t\x1bb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "\x1b\t\na \x1b\x1b\t ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "a\na\r\t\x1b\x1b\r\t\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "b  \x1b\raa\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
-~(warn, "b\na\t\ra") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "<rule>", "<credit>"])
+(debug, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(debug, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(error, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(info, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "%s %n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "\x1b[2J") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "\x7f") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "\xc3\xa9") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a\r\nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "a\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+(warn, "{!!!} a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "   \t\n\t\t\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "\n\x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "\nbb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "\ra\na\t \t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "a\n\t\r ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "a\x1b \x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "b\x1b\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(debug, "b\x1b\tb\x1b\x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, " \n\nb\t\x1b\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, " \t\r\t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "\ra a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "\ra\n\r\t\n\r\x1b\rb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "\t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "\x1b\n\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "a b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "b\ta") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "b\tb\x1b\x1b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "b\x1b  \n\n b") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "ba\r\n\x1bb\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "ba\ra\x1b\n\na\tb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(error, "baa\na\r ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "\na ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "\r\n\x1bbb\n\n\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "\t b\ta\tb  a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "\x1b\t") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "\x1ba\nb \x1ba \nb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "a\n\r\r\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "a\rabb\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "a\t\t \t\t\ta") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "b ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(info, "b\nb \n\t \tb\r") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, " \n\r\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "\r \x1b\x1b\t\x1b\n\tb\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "\r\t\rab a") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "\r\x1b \x1b  \t\x1bb") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "\x1b\t\na \x1b\x1b\t ") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "a\na\r\t\x1b\x1b\r\t\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "b  \x1b\raa\n") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
+~(warn, "b\na\t\ra") -> (true, ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "<rule>", "<credit>"])
 
 ## Log.cpp/Log::Log a folder for a file
-(debug) -> throws runtime_error: "<root>/folder.log: cannot be written: Is a directory"; printed "<clock>            +--------------------------------------------...   {run} bench\n" (258 characters, hash 617e687e402cb0a0)
+(debug) -> throws runtime_error: "<root>/folder.log: cannot be written: Is a directory"; printed "<clock>            +--------------------------------------------...run} <machine>\n" (294 characters, hash ec39ff79ae5499ea)
 (error) -> throws runtime_error: "<root>/folder.log: cannot be written: Is a directory"; printed "<clock>            +--------------------------------------------...   {run} bench\n" (258 characters, hash 617e687e402cb0a0)
-(info) -> throws runtime_error: "<root>/folder.log: cannot be written: Is a directory"; printed "<clock>            +--------------------------------------------...   {run} bench\n" (258 characters, hash 617e687e402cb0a0)
+(info) -> throws runtime_error: "<root>/folder.log: cannot be written: Is a directory"; printed "<clock>            +--------------------------------------------...run} <machine>\n" (294 characters, hash ec39ff79ae5499ea)
 (warn) -> throws runtime_error: "<root>/folder.log: cannot be written: Is a directory"; printed "<clock>            +--------------------------------------------...   {run} bench\n" (258 characters, hash 617e687e402cb0a0)
 
 ## Log.cpp/Log::Log runs before, past half the room
@@ -226,89 +226,89 @@ the room exactly -> 1048576 bytes, header kept true, last line kept true
 ~([], info, "ide") -> true
 
 ## Log.cpp/Log::print repeats
-(0, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(0, true, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(0, true, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(0, true, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(0, true, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(1, false, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, false, "a") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, false, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, false, "ide") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, true, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, true, "a") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, true, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(1, true, "ide") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-(2, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-(2, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(2, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(2, true, "b") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(2, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(254, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-(254, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(254, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(254, true, "b") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(254, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(255, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(255, true, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(255, true, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(255, true, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(255, true, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-(7, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-(7, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(7, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(7, true, "b") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-(7, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(11, true, "a") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-~(12, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-~(120, true, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(127, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(14, false, "ide") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-~(140, true, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(142, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-~(147, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(149, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-~(15, true, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(195, false, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(2, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-~(220, true, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(223, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(228, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(235, false, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(238, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(240, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(241, false, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-~(242, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(243, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
-~(243, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
-~(244, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-~(245, false, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(246, false, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-~(246, true, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-~(247, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-~(247, false, "ide") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-~(250, false, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(251, true, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-~(252, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
-~(253, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
-~(255, false, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(3, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
-~(4, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-~(5, false, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} other"]
-~(6, false, "ide") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{run} other"]
-~(7, false, "ide") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
-~(8, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
-~(9, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-~(9, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
-~(97, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(0, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(0, true, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(0, true, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(0, true, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(0, true, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(1, false, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, false, "a") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, false, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, false, "ide") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, true, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, true, "a") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, true, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(1, true, "ide") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+(2, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+(2, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(2, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(2, true, "b") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(2, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(254, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+(254, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(254, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(254, true, "b") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(254, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(255, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(255, true, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(255, true, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(255, true, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(255, true, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+(7, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+(7, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(7, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(7, true, "b") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+(7, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(11, true, "a") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+~(12, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+~(120, true, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(127, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(14, false, "ide") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+~(140, true, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(142, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+~(147, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(149, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+~(15, true, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(195, false, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(2, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+~(220, true, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(223, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(228, true, "") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(235, false, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(238, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(240, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(241, false, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+~(242, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(243, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
+~(243, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
+~(244, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+~(245, false, "a") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(246, false, "") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+~(246, true, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+~(247, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+~(247, false, "ide") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+~(250, false, "b") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(251, true, "b") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+~(252, true, "a") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
+~(253, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
+~(255, false, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(3, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
+~(4, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+~(5, false, "ide") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]
+~(6, false, "ide") -> printed ["{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{run} other"]
+~(7, false, "ide") -> printed ["{nod} a: same", "{rep} previous line repeated 1x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 1x", info "{run} other"]
+~(8, false, "a") -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 2x", info "{run} other"]
+~(9, false, "") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+~(9, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{rep} previous line repeated 3x", info "{run} other"]
+~(97, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same", info "{nod} a: same", info "{run} other"]
 
 ## Log.cpp/Log::save
 a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <root>/run.log: cannot be written: Is a directory", "{!!!} second"] kept [error "{!!!} first", error "{!!!} <root>/run.log: cannot be written: Is a directory", error "{!!!} second"]
 
 ## Log.cpp/Log::save as the run goes
-1. made -> under the time true, the file holds ["<rule>", "<banner>", "<rule>", "{run} bench"]
-2. an info line -> the file holds ["<rule>", "<banner>", "<rule>", "{run} bench"]
-3. a warning -> the file holds ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} a", "{ ! } w"]
+1. made -> under the time true, the file holds ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>"]
+2. an info line -> the file holds ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>"]
+3. a warning -> the file holds ["<rule>", "<banner>", "<rule>", "{run} bench", "{run} <machine>", "{run} a", "{ ! } w"]
 
 ## Log.cpp/Log::write
 (debug, debug, {run}, "a") -> printed ["{run} a"] kept [debug "{run} a"]
@@ -337,28 +337,28 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 (debug, warn, {swp}, "a") -> printed ["{ ! } a"] kept [warn "{ ! } a"]
 (error, debug, {run}, "a") -> printed [] kept []
 (error, error, {run}, "a") -> printed ["{!!!} a"] kept [error "{!!!} a"]
-(error, info, {run}, "a") -> printed [] kept []
-(error, warn, {gpu}, "a") -> printed [] kept []
-(error, warn, {mem}, "a") -> printed [] kept []
-(error, warn, {mod}, "a") -> printed [] kept []
-(error, warn, {nod}, "a") -> printed [] kept []
-(error, warn, {out}, "a") -> printed [] kept []
-(error, warn, {run}, "") -> printed [] kept []
-(error, warn, {run}, "%s %n") -> printed [] kept []
-(error, warn, {run}, "\n") -> printed [] kept []
-(error, warn, {run}, "\x1b[2J") -> printed [] kept []
-(error, warn, {run}, "\x7f") -> printed [] kept []
-(error, warn, {run}, "\xc3\xa9") -> printed [] kept []
-(error, warn, {run}, "a") -> printed [] kept []
-(error, warn, {run}, "a\n") -> printed [] kept []
-(error, warn, {run}, "a\n\n") -> printed [] kept []
-(error, warn, {run}, "a\nb") -> printed [] kept []
-(error, warn, {run}, "a\r") -> printed [] kept []
-(error, warn, {run}, "a\r\nb") -> printed [] kept []
-(error, warn, {run}, "a\tb") -> printed [] kept []
-(error, warn, {run}, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed [] kept []
-(error, warn, {run}, "{!!!} a") -> printed [] kept []
-(error, warn, {swp}, "a") -> printed [] kept []
+(error, info, {run}, "a") -> printed ["{run} a"] kept []
+(error, warn, {gpu}, "a") -> printed ["{ ! } a"] kept []
+(error, warn, {mem}, "a") -> printed ["{ ! } a"] kept []
+(error, warn, {mod}, "a") -> printed ["{ ! } a"] kept []
+(error, warn, {nod}, "a") -> printed ["{ ! } a"] kept []
+(error, warn, {out}, "a") -> printed ["{ ! } a"] kept []
+(error, warn, {run}, "") -> printed ["{ ! } "] kept []
+(error, warn, {run}, "%s %n") -> printed ["{ ! } %s %n"] kept []
+(error, warn, {run}, "\n") -> printed ["{ ! } "] kept []
+(error, warn, {run}, "\x1b[2J") -> printed ["{ ! } \\x1b[2J"] kept []
+(error, warn, {run}, "\x7f") -> printed ["{ ! } \\x7f"] kept []
+(error, warn, {run}, "\xc3\xa9") -> printed ["{ ! } \xc3\xa9"] kept []
+(error, warn, {run}, "a") -> printed ["{ ! } a"] kept []
+(error, warn, {run}, "a\n") -> printed ["{ ! } a"] kept []
+(error, warn, {run}, "a\n\n") -> printed ["{ ! } a"] kept []
+(error, warn, {run}, "a\nb") -> printed ["{ ! } a", "      b"] kept []
+(error, warn, {run}, "a\r") -> printed ["{ ! } a\\x0d"] kept []
+(error, warn, {run}, "a\r\nb") -> printed ["{ ! } a\\x0d", "      b"] kept []
+(error, warn, {run}, "a\tb") -> printed ["{ ! } a\tb"] kept []
+(error, warn, {run}, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed ["{ ! } aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (306 characters, hash a67671999da1663e)] kept []
+(error, warn, {run}, "{!!!} a") -> printed ["{ ! } {!!!} a"] kept []
+(error, warn, {swp}, "a") -> printed ["{ ! } a"] kept []
 (info, debug, {run}, "a") -> printed [] kept []
 (info, error, {run}, "a") -> printed ["{!!!} a"] kept [error "{!!!} a"]
 (info, info, {run}, "a") -> printed ["{run} a"] kept [info "{run} a"]
@@ -425,27 +425,27 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 (warn, error, {run}, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed ["{!!!} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (306 characters, hash b42f8d127d6f13d2)] kept [error "{!!!} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (306 characters, hash b42f8d127d6f13d2)]
 (warn, error, {run}, "{!!!} a") -> printed ["{!!!} {!!!} a"] kept [error "{!!!} {!!!} a"]
 (warn, error, {swp}, "a") -> printed ["{!!!} a"] kept [error "{!!!} a"]
-(warn, info, {gpu}, "a") -> printed [] kept []
-(warn, info, {mem}, "a") -> printed [] kept []
-(warn, info, {mod}, "a") -> printed [] kept []
-(warn, info, {nod}, "a") -> printed [] kept []
-(warn, info, {out}, "a") -> printed [] kept []
-(warn, info, {run}, "") -> printed [] kept []
-(warn, info, {run}, "%s %n") -> printed [] kept []
-(warn, info, {run}, "\n") -> printed [] kept []
-(warn, info, {run}, "\x1b[2J") -> printed [] kept []
-(warn, info, {run}, "\x7f") -> printed [] kept []
-(warn, info, {run}, "\xc3\xa9") -> printed [] kept []
-(warn, info, {run}, "a") -> printed [] kept []
-(warn, info, {run}, "a\n") -> printed [] kept []
-(warn, info, {run}, "a\n\n") -> printed [] kept []
-(warn, info, {run}, "a\nb") -> printed [] kept []
-(warn, info, {run}, "a\r") -> printed [] kept []
-(warn, info, {run}, "a\r\nb") -> printed [] kept []
-(warn, info, {run}, "a\tb") -> printed [] kept []
-(warn, info, {run}, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed [] kept []
-(warn, info, {run}, "{!!!} a") -> printed [] kept []
-(warn, info, {swp}, "a") -> printed [] kept []
+(warn, info, {gpu}, "a") -> printed ["{gpu} a"] kept []
+(warn, info, {mem}, "a") -> printed ["{mem} a"] kept []
+(warn, info, {mod}, "a") -> printed ["{mod} a"] kept []
+(warn, info, {nod}, "a") -> printed ["{nod} a"] kept []
+(warn, info, {out}, "a") -> printed ["{out} a"] kept []
+(warn, info, {run}, "") -> printed ["{run} "] kept []
+(warn, info, {run}, "%s %n") -> printed ["{run} %s %n"] kept []
+(warn, info, {run}, "\n") -> printed ["{run} "] kept []
+(warn, info, {run}, "\x1b[2J") -> printed ["{run} \\x1b[2J"] kept []
+(warn, info, {run}, "\x7f") -> printed ["{run} \\x7f"] kept []
+(warn, info, {run}, "\xc3\xa9") -> printed ["{run} \xc3\xa9"] kept []
+(warn, info, {run}, "a") -> printed ["{run} a"] kept []
+(warn, info, {run}, "a\n") -> printed ["{run} a"] kept []
+(warn, info, {run}, "a\n\n") -> printed ["{run} a"] kept []
+(warn, info, {run}, "a\nb") -> printed ["{run} a", "      b"] kept []
+(warn, info, {run}, "a\r") -> printed ["{run} a\\x0d"] kept []
+(warn, info, {run}, "a\r\nb") -> printed ["{run} a\\x0d", "      b"] kept []
+(warn, info, {run}, "a\tb") -> printed ["{run} a\tb"] kept []
+(warn, info, {run}, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed ["{run} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (306 characters, hash d4582ea5aaaff7aa)] kept []
+(warn, info, {run}, "{!!!} a") -> printed ["{run} {!!!} a"] kept []
+(warn, info, {swp}, "a") -> printed ["{swp} a"] kept []
 (warn, warn, {gpu}, "") -> printed ["{ ! } "] kept [warn "{ ! } "]
 (warn, warn, {gpu}, "%s %n") -> printed ["{ ! } %s %n"] kept [warn "{ ! } %s %n"]
 (warn, warn, {gpu}, "\n") -> printed ["{ ! } "] kept [warn "{ ! } "]
@@ -566,9 +566,9 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~(error, error, {nod}, "\t\t a\r \r\n") -> printed ["{!!!} \t\t a\\x0d \\x0d"] kept [error "{!!!} \t\t a\\x0d \\x0d"]
 ~(error, error, {nod}, "\x1b\t\x1b") -> printed ["{!!!} \\x1b\t\\x1b"] kept [error "{!!!} \\x1b\t\\x1b"]
 ~(error, error, {run}, "b\x1b \x1b") -> printed ["{!!!} b\\x1b \\x1b"] kept [error "{!!!} b\\x1b \\x1b"]
-~(error, info, {nod}, "aba ") -> printed [] kept []
-~(error, info, {swp}, "a\x1b\ta\t\r \x1baa") -> printed [] kept []
-~(error, warn, {mod}, "a ") -> printed [] kept []
+~(error, info, {nod}, "aba ") -> printed ["{nod} aba "] kept []
+~(error, info, {swp}, "a\x1b\ta\t\r \x1baa") -> printed ["{swp} a\\x1b\ta\t\\x0d \\x1baa"] kept []
+~(error, warn, {mod}, "a ") -> printed ["{ ! } a "] kept []
 ~(info, debug, {out}, "\x1b\n\x1b\t a\r") -> printed [] kept []
 ~(info, debug, {run}, "") -> printed [] kept []
 ~(info, debug, {snd}, "b\x1b\n\n\t\t") -> printed [] kept []
@@ -596,8 +596,8 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~(warn, debug, {swp}, " a") -> printed [] kept []
 ~(warn, error, {mod}, "\n\n") -> printed ["{!!!} "] kept [error "{!!!} "]
 ~(warn, error, {swp}, "") -> printed ["{!!!} "] kept [error "{!!!} "]
-~(warn, info, {mem}, "a\r") -> printed [] kept []
-~(warn, info, {out}, "\r") -> printed [] kept []
+~(warn, info, {mem}, "a\r") -> printed ["{mem} a\\x0d"] kept []
+~(warn, info, {out}, "\r") -> printed ["{out} \\x0d"] kept []
 ~(warn, warn, {swp}, "\t\x1b\r") -> printed ["{ ! } \t\\x1b\\x0d"] kept [warn "{ ! } \t\\x1b\\x0d"]
 
 ## Log.cpp/Log::write about a node
@@ -627,20 +627,20 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 (error, warn, "", "a\r", "a") -> printed ["{!!!} a\r: a"] kept [error "{!!!} a\r: a"]
 (error, warn, "", "root", "a") -> printed ["{!!!} root: a"] kept [error "{!!!} root: a"]
 (error, warn, "a", "a", "a") -> printed ["{!!!} a: a"] kept [error "{!!!} a: a"]
-(info, error, "", "a", "a") -> printed [] kept []
-(info, warn, "", "-", "a") -> printed [] kept []
-(info, warn, "", "1", "a") -> printed [] kept []
-(info, warn, "", "a", "\n") -> printed [] kept []
-(info, warn, "", "a", "\x7f") -> printed [] kept []
-(info, warn, "", "a", "a") -> printed [] kept []
-(info, warn, "", "a", "a\nb") -> printed [] kept []
-(info, warn, "", "a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed [] kept []
-(info, warn, "", "a", "{!!!} a") -> printed [] kept []
-(info, warn, "", "a-b", "a") -> printed [] kept []
-(info, warn, "", "a.b", "a") -> printed [] kept []
-(info, warn, "", "a/b", "a") -> printed [] kept []
-(info, warn, "", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a") -> printed [] kept []
-(info, warn, "a", "a", "a") -> printed [] kept []
+(info, error, "", "a", "a") -> printed ["{nod} a: a"] kept []
+(info, warn, "", "-", "a") -> printed ["{nod} -: a"] kept []
+(info, warn, "", "1", "a") -> printed ["{nod} 1: a"] kept []
+(info, warn, "", "a", "\n") -> printed ["{nod} a: "] kept []
+(info, warn, "", "a", "\x7f") -> printed ["{nod} a: \\x7f"] kept []
+(info, warn, "", "a", "a") -> printed ["{nod} a: a"] kept []
+(info, warn, "", "a", "a\nb") -> printed ["{nod} a: a", "      b"] kept []
+(info, warn, "", "a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> printed ["{nod} a: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (309 characters, hash 9906ce27e995ff8f)] kept []
+(info, warn, "", "a", "{!!!} a") -> printed ["{nod} a: {!!!} a"] kept []
+(info, warn, "", "a-b", "a") -> printed ["{nod} a-b: a"] kept []
+(info, warn, "", "a.b", "a") -> printed ["{nod} a.b: a"] kept []
+(info, warn, "", "a/b", "a") -> printed ["{nod} a/b: a"] kept []
+(info, warn, "", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a") -> printed ["{nod} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaa: a" (309 characters, hash a05f055d0152feaf)] kept []
+(info, warn, "a", "a", "a") -> printed ["{nod} a: a"] kept []
 (warn, debug, "", "\xc3\xa9", "a") -> printed ["{ ! } \xc3\xa9: a"] kept [warn "{ ! } \xc3\xa9: a"]
 (warn, debug, "", "_", "a") -> printed ["{ ! } _: a"] kept [warn "{ ! } _: a"]
 (warn, debug, "", "a b", "a") -> printed ["{ ! } a b: a"] kept [warn "{ ! } a b: a"]
@@ -652,19 +652,19 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 (warn, debug, "", "a\t", "a") -> printed ["{ ! } a\t: a"] kept [warn "{ ! } a\t: a"]
 (warn, debug, "", "a_b", "a") -> printed ["{ ! } a_b: a"] kept [warn "{ ! } a_b: a"]
 (warn, debug, "a", "a", "a") -> printed ["{ ! } a: a"] kept [warn "{ ! } a: a"]
-(warn, error, "", "", "a") -> printed [] kept []
-(warn, error, "", ".", "a") -> printed [] kept []
-(warn, error, "", "A9", "a") -> printed [] kept []
-(warn, error, "", "a", "") -> printed [] kept []
-(warn, error, "", "a", "%s %n") -> printed [] kept []
-(warn, error, "", "a", "a") -> printed [] kept []
-(warn, error, "", "a", "a\n\n") -> printed [] kept []
-(warn, error, "", "a", "a\r\nb") -> printed [] kept []
-(warn, error, "", "a", "a\tb") -> printed [] kept []
-(warn, error, "", "a:b", "a") -> printed [] kept []
-(warn, error, "", "a\r", "a") -> printed [] kept []
-(warn, error, "", "root", "a") -> printed [] kept []
-(warn, error, "a", "a", "a") -> printed [] kept []
+(warn, error, "", "", "a") -> printed ["{ ! } a"] kept []
+(warn, error, "", ".", "a") -> printed ["{ ! } .: a"] kept []
+(warn, error, "", "A9", "a") -> printed ["{ ! } A9: a"] kept []
+(warn, error, "", "a", "") -> printed ["{ ! } a: "] kept []
+(warn, error, "", "a", "%s %n") -> printed ["{ ! } a: %s %n"] kept []
+(warn, error, "", "a", "a") -> printed ["{ ! } a: a"] kept []
+(warn, error, "", "a", "a\n\n") -> printed ["{ ! } a: a"] kept []
+(warn, error, "", "a", "a\r\nb") -> printed ["{ ! } a: a\\x0d", "      b"] kept []
+(warn, error, "", "a", "a\tb") -> printed ["{ ! } a: a\tb"] kept []
+(warn, error, "", "a:b", "a") -> printed ["{ ! } a:b: a"] kept []
+(warn, error, "", "a\r", "a") -> printed ["{ ! } a\r: a"] kept []
+(warn, error, "", "root", "a") -> printed ["{ ! } root: a"] kept []
+(warn, error, "a", "a", "a") -> printed ["{ ! } a: a"] kept []
 (warn, info, "", "-", "a") -> printed ["{ ! } -: a"] kept [warn "{ ! } -: a"]
 (warn, info, "", "1", "a") -> printed ["{ ! } 1: a"] kept [warn "{ ! } 1: a"]
 (warn, info, "", "a", "\n") -> printed ["{ ! } a: "] kept [warn "{ ! } a: "]
@@ -827,8 +827,8 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~(debug, debug, "", "0.Z0", "b\naa\t") -> printed ["{nod} 0.Z0: b", "      aa\t"] kept [debug "{nod} 0.Z0: b\naa\t"]
 ~(debug, debug, "a", "/aZ._", " \r") -> printed ["{nod} /aZ._:  \\x0d"] kept [debug "{nod} /aZ._:  \\x0d"]
 ~(debug, debug, "a", "Za:-a", "b \x1b\r\rb") -> printed ["{nod} Za:-a: b \\x1b\\x0d\\x0db"] kept [debug "{nod} Za:-a: b \\x1b\\x0d\\x0db"]
-~(debug, debug, "b", "/", "\r ") -> printed [] kept []
-~(debug, debug, "ide", "./", "") -> printed [] kept []
+~(debug, debug, "b", "/", "\r ") -> printed ["{nod} /: \\x0d "] kept []
+~(debug, debug, "ide", "./", "") -> printed ["{nod} ./: "] kept []
 ~(debug, error, "", "Z ", "\t\t\x1b") -> printed [] kept []
 ~(debug, error, "ide", "0a.0-/", "") -> printed [] kept []
 ~(debug, error, "ide", "_-9Z", "b") -> printed [] kept []
@@ -848,25 +848,25 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~(error, error, "ide", "_", "\t") -> printed ["{!!!} _: \t"] kept [error "{!!!} _: \t"]
 ~(error, info, "a", "_Z-:a", "ab \t\n a\n\x1ba") -> printed ["{!!!} _Z-:a: ab \t", "       a", "      \\x1ba"] kept [error "{!!!} _Z-:a: ab \t\n a\n\\x1ba"]
 ~(error, warn, "ide", " a0:Z", "\t \rab \r") -> printed ["{!!!}  a0:Z: \t \\x0dab \\x0d"] kept [error "{!!!}  a0:Z: \t \\x0dab \\x0d"]
-~(info, debug, "ide", "999", "\x1b\x1b\t \t\tbb b") -> printed [] kept []
-~(info, error, "ide", ":", "\t") -> printed [] kept []
+~(info, debug, "ide", "999", "\x1b\x1b\t \t\tbb b") -> printed ["{nod} 999: \\x1b\\x1b\t \t\tbb b"] kept []
+~(info, error, "ide", ":", "\t") -> printed ["{nod} :: \t"] kept []
 ~(info, info, "a", ".", "") -> printed ["{nod} .: "] kept [info "{nod} .: "]
-~(info, info, "ide", " 9 .9", "\r\x1b\t \x1b\x1bba ") -> printed [] kept []
-~(info, info, "ide", "9", "b") -> printed [] kept []
-~(info, warn, "", "", "b\t \r\t\ta") -> printed [] kept []
-~(info, warn, "a", "0_aZ-", "\n\x1b\nba\ra\rb") -> printed [] kept []
-~(info, warn, "a", ":Z -0_", "\n   b\x1bb") -> printed [] kept []
-~(info, warn, "a", "_0_ ", "\tb\t   \r") -> printed [] kept []
-~(info, warn, "b", ":Z", "\n") -> printed [] kept []
+~(info, info, "ide", " 9 .9", "\r\x1b\t \x1b\x1bba ") -> printed ["{nod}  9 .9: \\x0d\\x1b\t \\x1b\\x1bba "] kept []
+~(info, info, "ide", "9", "b") -> printed ["{nod} 9: b"] kept []
+~(info, warn, "", "", "b\t \r\t\ta") -> printed ["{nod} b\t \\x0d\t\ta"] kept []
+~(info, warn, "a", "0_aZ-", "\n\x1b\nba\ra\rb") -> printed ["{nod} 0_aZ-: ", "      \\x1b", "      ba\\x0da\\x0db"] kept []
+~(info, warn, "a", ":Z -0_", "\n   b\x1bb") -> printed ["{nod} :Z -0_: ", "         b\\x1bb"] kept []
+~(info, warn, "a", "_0_ ", "\tb\t   \r") -> printed ["{nod} _0_ : \tb\t   \\x0d"] kept []
+~(info, warn, "b", ":Z", "\n") -> printed ["{nod} :Z: "] kept []
 ~(warn, debug, "", "90", "\x1b\x1bb\na\r\n") -> printed ["{ ! } 90: \\x1b\\x1bb", "      a\\x0d"] kept [warn "{ ! } 90: \\x1b\\x1bb\na\\x0d"]
 ~(warn, debug, "", "_9.", "\n\n\r") -> printed ["{ ! } _9.: ", "      ", "      \\x0d"] kept [warn "{ ! } _9.: \n\n\\x0d"]
 ~(warn, debug, "a", "", "a") -> printed ["{ ! } a"] kept [warn "{ ! } a"]
 ~(warn, debug, "a", "/.0/-_", "b\rb\x1b\t ") -> printed ["{ ! } /.0/-_: b\\x0db\\x1b\t "] kept [warn "{ ! } /.0/-_: b\\x0db\\x1b\t "]
 ~(warn, debug, "ide", ":-9 0:", "") -> printed ["{ ! } :-9 0:: "] kept [warn "{ ! } :-9 0:: "]
 ~(warn, debug, "ide", "_.a_ Z", "\n\taba\n") -> printed ["{ ! } _.a_ Z: ", "      \taba"] kept [warn "{ ! } _.a_ Z: \n\taba"]
-~(warn, error, "", "", "\r b\r\t\n\r\r\t") -> printed [] kept []
-~(warn, error, "a", "_0", "b\t\x1ba\x1b\r") -> printed [] kept []
-~(warn, error, "b", "--", "\n\n") -> printed [] kept []
+~(warn, error, "", "", "\r b\r\t\n\r\r\t") -> printed ["{ ! } \\x0d b\\x0d\t", "      \\x0d\\x0d\t"] kept []
+~(warn, error, "a", "_0", "b\t\x1ba\x1b\r") -> printed ["{ ! } _0: b\t\\x1ba\\x1b\\x0d"] kept []
+~(warn, error, "b", "--", "\n\n") -> printed ["{ ! } --: "] kept []
 ~(warn, info, "", "09", "\n aa\ra") -> printed ["{ ! } 09: ", "       aa\\x0da"] kept [warn "{ ! } 09: \n aa\\x0da"]
 ~(warn, info, "", "0a-.Z", "bbb  \x1b\raa") -> printed ["{ ! } 0a-.Z: bbb  \\x1b\\x0daa"] kept [warn "{ ! } 0a-.Z: bbb  \\x1b\\x0daa"]
 ~(warn, warn, "a", ".9_aa0", "\t\r\x1baa\r\na") -> printed ["{ ! } .9_aa0: \t\\x0d\\x1baa\\x0d", "      a"] kept [warn "{ ! } .9_aa0: \t\\x0d\\x1baa\\x0d\na"]
@@ -888,7 +888,7 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("%s %n", "%s %n", warn) -> printed ["{out} n: %s %n", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: %s %n", error "{!!!} n: %s %n"]
 ("%s %n", "\n", warn) -> printed ["{!!!} n: ", "{out} n: %s %n"] kept [info "{run} bench", error "{!!!} n: ", info "{out} n: %s %n"]
 ("%s %n", "a", debug) -> printed ["{out} n: %s %n", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: %s %n", error "{!!!} n: a"]
-("%s %n", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("%s %n", "a", error) -> printed ["{out} n: %s %n", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("%s %n", "a", warn) -> printed ["{out} n: %s %n", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: %s %n", error "{!!!} n: a"]
 ("%s %n", "a\n", warn) -> printed ["{!!!} n: a", "{out} n: %s %n"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: %s %n"]
 ("%s %n", "a\r", warn) -> printed ["{out} n: %s %n", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: %s %n", error "{!!!} n: a\\x0d"]
@@ -898,7 +898,7 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("\n", "%s %n", warn) -> printed ["{out} n: ", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: %s %n"]
 ("\n", "\n", warn) -> printed ["{out} n: ", "{!!!} n: "] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: "]
 ("\n", "a", debug) -> printed ["{out} n: ", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: a"]
-("\n", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("\n", "a", error) -> printed ["{out} n: ", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("\n", "a", warn) -> printed ["{out} n: ", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: a"]
 ("\n", "a\n", warn) -> printed ["{out} n: ", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: a"]
 ("\n", "a\r", warn) -> printed ["{out} n: ", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: a\\x0d"]
@@ -932,13 +932,13 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("\xc3\xa9", "a\tb", warn) -> printed ["{out} n: \xc3\xa9", "{!!!} n: a\tb"] kept [info "{run} bench", info "{out} n: \xc3\xa9", error "{!!!} n: a\tb"]
 ("\xc3\xa9", "{!!!} a", warn) -> printed ["{out} n: \xc3\xa9", "{!!!} n: {!!!} a"] kept [info "{run} bench", info "{out} n: \xc3\xa9", error "{!!!} n: {!!!} a"]
 ("a", "", debug) -> printed ["{out} n: a"] kept [info "{run} bench", info "{out} n: a"]
-("a", "", error) -> printed [] kept [info "{run} bench"]
+("a", "", error) -> printed ["{out} n: a"] kept [info "{run} bench"]
 ("a", "", warn) -> printed ["{out} n: a"] kept [info "{run} bench", info "{out} n: a"]
 ("a", "%s %n", debug) -> printed ["{out} n: a", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: %s %n"]
-("a", "%s %n", error) -> printed ["{!!!} n: %s %n"] kept [info "{run} bench", error "{!!!} n: %s %n"]
+("a", "%s %n", error) -> printed ["{out} n: a", "{!!!} n: %s %n"] kept [info "{run} bench", error "{!!!} n: %s %n"]
 ("a", "%s %n", warn) -> printed ["{out} n: a", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: %s %n"]
 ("a", "\n", debug) -> printed ["{!!!} n: ", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: ", info "{out} n: a"]
-("a", "\n", error) -> printed ["{!!!} n: "] kept [info "{run} bench", error "{!!!} n: "]
+("a", "\n", error) -> printed ["{!!!} n: ", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: "]
 ("a", "\n", warn) -> printed ["{!!!} n: ", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: ", info "{out} n: a"]
 ("a", "\x1b[2J", info) -> printed ["{out} n: a", "{!!!} n: \\x1b[2J"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: \\x1b[2J"]
 ("a", "\x1b[2J", warn) -> printed ["{out} n: a", "{!!!} n: \\x1b[2J"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: \\x1b[2J"]
@@ -947,34 +947,34 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("a", "\xc3\xa9", info) -> printed ["{out} n: a", "{!!!} n: \xc3\xa9"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: \xc3\xa9"]
 ("a", "\xc3\xa9", warn) -> printed ["{out} n: a", "{!!!} n: \xc3\xa9"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: \xc3\xa9"]
 ("a", "a", debug) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a"]
-("a", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("a", "a", error) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("a", "a", info) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a"]
 ("a", "a", warn) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a"]
 ("a", "a\n", debug) -> printed ["{!!!} n: a", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: a"]
-("a", "a\n", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("a", "a\n", error) -> printed ["{!!!} n: a", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("a", "a\n", warn) -> printed ["{!!!} n: a", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: a"]
 ("a", "a\n\n", info) -> printed ["{!!!} n: a", "{!!!} n: ", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: a", error "{!!!} n: ", info "{out} n: a"]
 ("a", "a\n\n", warn) -> printed ["{!!!} n: a", "{!!!} n: ", "{out} n: a"] kept [info "{run} bench", error "{!!!} n: a", error "{!!!} n: ", info "{out} n: a"]
 ("a", "a\nb", info) -> printed ["{!!!} n: a", "{out} n: a", "{!!!} n: b"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: a", error "{!!!} n: b"]
 ("a", "a\nb", warn) -> printed ["{!!!} n: a", "{out} n: a", "{!!!} n: b"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: a", error "{!!!} n: b"]
 ("a", "a\r", debug) -> printed ["{out} n: a", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a\\x0d"]
-("a", "a\r", error) -> printed ["{!!!} n: a\\x0d"] kept [info "{run} bench", error "{!!!} n: a\\x0d"]
+("a", "a\r", error) -> printed ["{out} n: a", "{!!!} n: a\\x0d"] kept [info "{run} bench", error "{!!!} n: a\\x0d"]
 ("a", "a\r", warn) -> printed ["{out} n: a", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a\\x0d"]
 ("a", "a\r\nb", info) -> printed ["{!!!} n: a\\x0d", "{out} n: a", "{!!!} n: b"] kept [info "{run} bench", error "{!!!} n: a\\x0d", info "{out} n: a", error "{!!!} n: b"]
 ("a", "a\r\nb", warn) -> printed ["{!!!} n: a\\x0d", "{out} n: a", "{!!!} n: b"] kept [info "{run} bench", error "{!!!} n: a\\x0d", info "{out} n: a", error "{!!!} n: b"]
 ("a", "a\tb", debug) -> printed ["{out} n: a", "{!!!} n: a\tb"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a\tb"]
-("a", "a\tb", error) -> printed ["{!!!} n: a\tb"] kept [info "{run} bench", error "{!!!} n: a\tb"]
+("a", "a\tb", error) -> printed ["{out} n: a", "{!!!} n: a\tb"] kept [info "{run} bench", error "{!!!} n: a\tb"]
 ("a", "a\tb", warn) -> printed ["{out} n: a", "{!!!} n: a\tb"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a\tb"]
 ("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), info) -> printed ["{out} n: a", "{!!!} n: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (309 characters, hash b70dae0a490c970e)] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (309 characters, hash b70dae0a490c970e)]
 ("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), warn) -> printed ["{out} n: a", "{!!!} n: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (309 characters, hash b70dae0a490c970e)] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (309 characters, hash b70dae0a490c970e)]
 ("a", "{!!!} a", debug) -> printed ["{out} n: a", "{!!!} n: {!!!} a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: {!!!} a"]
-("a", "{!!!} a", error) -> printed ["{!!!} n: {!!!} a"] kept [info "{run} bench", error "{!!!} n: {!!!} a"]
+("a", "{!!!} a", error) -> printed ["{out} n: a", "{!!!} n: {!!!} a"] kept [info "{run} bench", error "{!!!} n: {!!!} a"]
 ("a", "{!!!} a", warn) -> printed ["{out} n: a", "{!!!} n: {!!!} a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: {!!!} a"]
 ("a\n", "", warn) -> printed ["{out} n: a"] kept [info "{run} bench", info "{out} n: a"]
 ("a\n", "%s %n", warn) -> printed ["{out} n: a", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: %s %n"]
 ("a\n", "\n", warn) -> printed ["{out} n: a", "{!!!} n: "] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: "]
 ("a\n", "a", debug) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a"]
-("a\n", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("a\n", "a", error) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("a\n", "a", warn) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a"]
 ("a\n", "a\n", warn) -> printed ["{out} n: a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a"]
 ("a\n", "a\r", warn) -> printed ["{out} n: a", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: a\\x0d"]
@@ -1002,7 +1002,7 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("a\r", "%s %n", warn) -> printed ["{out} n: a\\x0d", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: a\\x0d", error "{!!!} n: %s %n"]
 ("a\r", "\n", warn) -> printed ["{!!!} n: ", "{out} n: a\\x0d"] kept [info "{run} bench", error "{!!!} n: ", info "{out} n: a\\x0d"]
 ("a\r", "a", debug) -> printed ["{out} n: a\\x0d", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a\\x0d", error "{!!!} n: a"]
-("a\r", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("a\r", "a", error) -> printed ["{out} n: a\\x0d", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("a\r", "a", warn) -> printed ["{out} n: a\\x0d", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a\\x0d", error "{!!!} n: a"]
 ("a\r", "a\n", warn) -> printed ["{!!!} n: a", "{out} n: a\\x0d"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: a\\x0d"]
 ("a\r", "a\r", warn) -> printed ["{out} n: a\\x0d", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: a\\x0d", error "{!!!} n: a\\x0d"]
@@ -1021,7 +1021,7 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("a\tb", "%s %n", warn) -> printed ["{out} n: a\tb", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: a\tb", error "{!!!} n: %s %n"]
 ("a\tb", "\n", warn) -> printed ["{!!!} n: ", "{out} n: a\tb"] kept [info "{run} bench", error "{!!!} n: ", info "{out} n: a\tb"]
 ("a\tb", "a", debug) -> printed ["{out} n: a\tb", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a\tb", error "{!!!} n: a"]
-("a\tb", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("a\tb", "a", error) -> printed ["{out} n: a\tb", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("a\tb", "a", warn) -> printed ["{out} n: a\tb", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: a\tb", error "{!!!} n: a"]
 ("a\tb", "a\n", warn) -> printed ["{!!!} n: a", "{out} n: a\tb"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: a\tb"]
 ("a\tb", "a\r", warn) -> printed ["{out} n: a\tb", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: a\tb", error "{!!!} n: a\\x0d"]
@@ -1040,7 +1040,7 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ("{!!!} a", "%s %n", warn) -> printed ["{out} n: {!!!} a", "{!!!} n: %s %n"] kept [info "{run} bench", info "{out} n: {!!!} a", error "{!!!} n: %s %n"]
 ("{!!!} a", "\n", warn) -> printed ["{!!!} n: ", "{out} n: {!!!} a"] kept [info "{run} bench", error "{!!!} n: ", info "{out} n: {!!!} a"]
 ("{!!!} a", "a", debug) -> printed ["{out} n: {!!!} a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: {!!!} a", error "{!!!} n: a"]
-("{!!!} a", "a", error) -> printed ["{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
+("{!!!} a", "a", error) -> printed ["{out} n: {!!!} a", "{!!!} n: a"] kept [info "{run} bench", error "{!!!} n: a"]
 ("{!!!} a", "a", warn) -> printed ["{out} n: {!!!} a", "{!!!} n: a"] kept [info "{run} bench", info "{out} n: {!!!} a", error "{!!!} n: a"]
 ("{!!!} a", "a\n", warn) -> printed ["{!!!} n: a", "{out} n: {!!!} a"] kept [info "{run} bench", error "{!!!} n: a", info "{out} n: {!!!} a"]
 ("{!!!} a", "a\r", warn) -> printed ["{out} n: {!!!} a", "{!!!} n: a\\x0d"] kept [info "{run} bench", info "{out} n: {!!!} a", error "{!!!} n: a\\x0d"]
@@ -1058,13 +1058,13 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~("", "\t\t\taba", warn) -> printed ["{!!!} n: \t\t\taba"] kept [info "{run} bench", error "{!!!} n: \t\t\taba"]
 ~("", "\tbb\rb", info) -> printed ["{!!!} n: \tbb\\x0db"] kept [info "{run} bench", error "{!!!} n: \tbb\\x0db"]
 ~("", "b \n\x1b\nb\r\t", info) -> printed ["{!!!} n: b ", "{!!!} n: \\x1b", "{!!!} n: b\\x0d\t"] kept [info "{run} bench", error "{!!!} n: b ", error "{!!!} n: \\x1b", error "{!!!} n: b\\x0d\t"]
-~("\n \n\r\t\n  \r", "", error) -> printed [] kept [info "{run} bench"]
-~("\n \r\t\tb \t\x1b\t", "a\x1b\x1b\tb", error) -> printed ["{!!!} n: a\\x1b\\x1b\tb"] kept [info "{run} bench", error "{!!!} n: a\\x1b\\x1b\tb"]
+~("\n \n\r\t\n  \r", "", error) -> printed ["{out} n: ", "{out} n:  ", "{out} n: \\x0d\t", "{out} n:   \\x0d"] kept [info "{run} bench"]
+~("\n \r\t\tb \t\x1b\t", "a\x1b\x1b\tb", error) -> printed ["{out} n: ", "{out} n:  \\x0d\t\tb \t\\x1b\t", "{!!!} n: a\\x1b\\x1b\tb"] kept [info "{run} bench", error "{!!!} n: a\\x1b\\x1b\tb"]
 ~("\n\r\x1b\t", "a\x1b\x1b\x1b \t\ta\x1b\t", warn) -> printed ["{out} n: ", "{out} n: \\x0d\\x1b\t", "{!!!} n: a\\x1b\\x1b\\x1b \t\ta\\x1b\t"] kept [info "{run} bench", info "{out} n: ", info "{out} n: \\x0d\\x1b\t", error "{!!!} n: a\\x1b\\x1b\\x1b \t\ta\\x1b\t"]
 ~("\n\t\t\t\x1b ", "\rabb\n\t\t\x1b ", debug) -> printed ["{out} n: ", "{!!!} n: \\x0dabb", "{out} n: \t\t\t\\x1b ", "{!!!} n: \t\t\\x1b "] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: \\x0dabb", info "{out} n: \t\t\t\\x1b ", error "{!!!} n: \t\t\\x1b "]
-~("\n\ta\t", " ", error) -> printed ["{!!!} n:  "] kept [info "{run} bench", error "{!!!} n:  "]
+~("\n\ta\t", " ", error) -> printed ["{out} n: ", "{out} n: \ta\t", "{!!!} n:  "] kept [info "{run} bench", error "{!!!} n:  "]
 ~("\na\tb\x1b\r", "\t\n", info) -> printed ["{out} n: ", "{!!!} n: \t", "{out} n: a\tb\\x1b\\x0d"] kept [info "{run} bench", info "{out} n: ", error "{!!!} n: \t", info "{out} n: a\tb\\x1b\\x0d"]
-~("\na\x1b\r\t b", "bb\ta \n b", error) -> printed ["{!!!} n: bb\ta ", "{!!!} n:  b"] kept [info "{run} bench", error "{!!!} n: bb\ta ", error "{!!!} n:  b"]
+~("\na\x1b\r\t b", "bb\ta \n b", error) -> printed ["{out} n: ", "{!!!} n: bb\ta ", "{out} n: a\\x1b\\x0d\t b", "{!!!} n:  b"] kept [info "{run} bench", error "{!!!} n: bb\ta ", error "{!!!} n:  b"]
 ~("\r \r\x1bb\ta\t\r", "\n\x1baba\n \t\t", info) -> printed ["{!!!} n: ", "{!!!} n: \\x1baba", "{out} n: \\x0d \\x0d\\x1bb\ta\t\\x0d", "{!!!} n:  \t\t"] kept [info "{run} bench", error "{!!!} n: ", error "{!!!} n: \\x1baba", info "{out} n: \\x0d \\x0d\\x1bb\ta\t\\x0d", error "{!!!} n:  \t\t"]
 ~("\r\r \x1b", "\t  \ta", debug) -> printed ["{out} n: \\x0d\\x0d \\x1b", "{!!!} n: \t  \ta"] kept [info "{run} bench", info "{out} n: \\x0d\\x0d \\x1b", error "{!!!} n: \t  \ta"]
 ~("\r\t\x1b\t\t\t ", " bb\n\t\n\nb", debug) -> printed ["{!!!} n:  bb", "{!!!} n: \t", "{!!!} n: ", "{out} n: \\x0d\t\\x1b\t\t\t ", "{!!!} n: b"] kept [info "{run} bench", error "{!!!} n:  bb", error "{!!!} n: \t", error "{!!!} n: ", info "{out} n: \\x0d\t\\x1b\t\t\t ", error "{!!!} n: b"]
@@ -1072,7 +1072,7 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~("\rb\t \n", "\x1b\r b\rb\x1b\t ", warn) -> printed ["{out} n: \\x0db\t ", "{!!!} n: \\x1b\\x0d b\\x0db\\x1b\t "] kept [info "{run} bench", info "{out} n: \\x0db\t ", error "{!!!} n: \\x1b\\x0d b\\x0db\\x1b\t "]
 ~("\rb\x1b\tb\t\r", "\x1b\rbb\x1b\n", warn) -> printed ["{!!!} n: \\x1b\\x0dbb\\x1b", "{out} n: \\x0db\\x1b\tb\t\\x0d"] kept [info "{run} bench", error "{!!!} n: \\x1b\\x0dbb\\x1b", info "{out} n: \\x0db\\x1b\tb\t\\x0d"]
 ~("\t \t ", "\t\r\na\r\r\t\t\r", warn) -> printed ["{!!!} n: \t\\x0d", "{out} n: \t \t ", "{!!!} n: a\\x0d\\x0d\t\t\\x0d"] kept [info "{run} bench", error "{!!!} n: \t\\x0d", info "{out} n: \t \t ", error "{!!!} n: a\\x0d\\x0d\t\t\\x0d"]
-~("\t a\n\r\x1b", " \tba\t\r", error) -> printed ["{!!!} n:  \tba\t\\x0d"] kept [info "{run} bench", error "{!!!} n:  \tba\t\\x0d"]
+~("\t a\n\r\x1b", " \tba\t\r", error) -> printed ["{out} n: \t a", "{out} n: \\x0d\\x1b", "{!!!} n:  \tba\t\\x0d"] kept [info "{run} bench", error "{!!!} n:  \tba\t\\x0d"]
 ~("\t", " \x1ba\tab\x1b\r", warn) -> printed ["{out} n: \t", "{!!!} n:  \\x1ba\tab\\x1b\\x0d"] kept [info "{run} bench", info "{out} n: \t", error "{!!!} n:  \\x1ba\tab\\x1b\\x0d"]
 ~("\t", "aa\nb\n\t\r\n \r", debug) -> printed ["{!!!} n: aa", "{!!!} n: b", "{!!!} n: \t\\x0d", "{out} n: \t", "{!!!} n:  \\x0d"] kept [info "{run} bench", error "{!!!} n: aa", error "{!!!} n: b", error "{!!!} n: \t\\x0d", info "{out} n: \t", error "{!!!} n:  \\x0d"]
 ~("\t\x1b\t\x1bb\x1ba", "    \t\nb", info) -> printed ["{!!!} n:     \t", "{out} n: \t\\x1b\t\\x1bb\\x1ba", "{!!!} n: b"] kept [info "{run} bench", error "{!!!} n:     \t", info "{out} n: \t\\x1b\t\\x1bb\\x1ba", error "{!!!} n: b"]
@@ -1082,18 +1082,18 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~("\x1b\t", "\x1b bab\x1b\ra\r", debug) -> printed ["{out} n: \\x1b\t", "{!!!} n: \\x1b bab\\x1b\\x0da\\x0d"] kept [info "{run} bench", info "{out} n: \\x1b\t", error "{!!!} n: \\x1b bab\\x1b\\x0da\\x0d"]
 ~("\x1b\x1b\t\r\x1b\r \ra\n", "\n \nb\tb\x1b\x1b\x1b\x1b", debug) -> printed ["{out} n: \\x1b\\x1b\t\\x0d\\x1b\\x0d \\x0da", "{!!!} n: ", "{!!!} n:  ", "{!!!} n: b\tb\\x1b\\x1b\\x1b\\x1b"] kept [info "{run} bench", info "{out} n: \\x1b\\x1b\t\\x0d\\x1b\\x0d \\x0da", error "{!!!} n: ", error "{!!!} n:  ", error "{!!!} n: b\tb\\x1b\\x1b\\x1b\\x1b"]
 ~("\x1b\x1b\t\t", "\n\naa\x1b\r\t", warn) -> printed ["{!!!} n: ", "{rep} previous line repeated 1x", "{out} n: \\x1b\\x1b\t\t", "{!!!} n: aa\\x1b\\x0d\t"] kept [info "{run} bench", error "{!!!} n: ", info "{rep} previous line repeated 1x", info "{out} n: \\x1b\\x1b\t\t", error "{!!!} n: aa\\x1b\\x0d\t"]
-~("\x1ba\t\r\ra \nb\x1b", "ab\r\t", error) -> printed ["{!!!} n: ab\\x0d\t"] kept [info "{run} bench", error "{!!!} n: ab\\x0d\t"]
-~("\x1bb\r\n\n\t\n", " \t\x1b\rb", error) -> printed ["{!!!} n:  \t\\x1b\\x0db"] kept [info "{run} bench", error "{!!!} n:  \t\\x1b\\x0db"]
+~("\x1ba\t\r\ra \nb\x1b", "ab\r\t", error) -> printed ["{out} n: \\x1ba\t\\x0d\\x0da ", "{out} n: b\\x1b", "{!!!} n: ab\\x0d\t"] kept [info "{run} bench", error "{!!!} n: ab\\x0d\t"]
+~("\x1bb\r\n\n\t\n", " \t\x1b\rb", error) -> printed ["{out} n: \\x1bb\\x0d", "{out} n: ", "{out} n: \t", "{!!!} n:  \t\\x1b\\x0db"] kept [info "{run} bench", error "{!!!} n:  \t\\x1b\\x0db"]
 ~("\x1bb\t\x1b\ta\x1b", "\n\n b", info) -> printed ["{!!!} n: ", "{rep} previous line repeated 1x", "{out} n: \\x1bb\t\\x1b\ta\\x1b", "{!!!} n:  b"] kept [info "{run} bench", error "{!!!} n: ", info "{rep} previous line repeated 1x", info "{out} n: \\x1bb\t\\x1b\ta\\x1b", error "{!!!} n:  b"]
 ~("a\n\t  \t\t", "\t\n", warn) -> printed ["{out} n: a", "{!!!} n: \t", "{out} n: \t  \t\t"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: \t", info "{out} n: \t  \t\t"]
-~("a\nabb ", "\naa\n\r", error) -> printed ["{!!!} n: ", "{!!!} n: aa", "{!!!} n: \\x0d"] kept [info "{run} bench", error "{!!!} n: ", error "{!!!} n: aa", error "{!!!} n: \\x0d"]
+~("a\nabb ", "\naa\n\r", error) -> printed ["{out} n: a", "{!!!} n: ", "{!!!} n: aa", "{out} n: abb ", "{!!!} n: \\x0d"] kept [info "{run} bench", error "{!!!} n: ", error "{!!!} n: aa", error "{!!!} n: \\x0d"]
 ~("aab", "\t\x1bb", debug) -> printed ["{out} n: aab", "{!!!} n: \t\\x1bb"] kept [info "{run} bench", info "{out} n: aab", error "{!!!} n: \t\\x1bb"]
 ~("b", "ba ", warn) -> printed ["{out} n: b", "{!!!} n: ba "] kept [info "{run} bench", info "{out} n: b", error "{!!!} n: ba "]
-~("b\nb\t b\x1b", "\x1b\r\x1bba \n\n", error) -> printed ["{!!!} n: \\x1b\\x0d\\x1bba ", "{!!!} n: "] kept [info "{run} bench", error "{!!!} n: \\x1b\\x0d\\x1bba ", error "{!!!} n: "]
-~("b\r b\tb", "\r", error) -> printed ["{!!!} n: \\x0d"] kept [info "{run} bench", error "{!!!} n: \\x0d"]
-~("b\r\r  b", "\x1b \n\t\nb\x1b", error) -> printed ["{!!!} n: \\x1b ", "{!!!} n: \t", "{!!!} n: b\\x1b"] kept [info "{run} bench", error "{!!!} n: \\x1b ", error "{!!!} n: \t", error "{!!!} n: b\\x1b"]
-~("b\x1b \x1b\n", "\r b\x1b\r\r\n\n", error) -> printed ["{!!!} n: \\x0d b\\x1b\\x0d\\x0d", "{!!!} n: "] kept [info "{run} bench", error "{!!!} n: \\x0d b\\x1b\\x0d\\x0d", error "{!!!} n: "]
-~("bb \nb\t", "b\rbb", error) -> printed ["{!!!} n: b\\x0dbb"] kept [info "{run} bench", error "{!!!} n: b\\x0dbb"]
+~("b\nb\t b\x1b", "\x1b\r\x1bba \n\n", error) -> printed ["{out} n: b", "{!!!} n: \\x1b\\x0d\\x1bba ", "{!!!} n: ", "{out} n: b\t b\\x1b"] kept [info "{run} bench", error "{!!!} n: \\x1b\\x0d\\x1bba ", error "{!!!} n: "]
+~("b\r b\tb", "\r", error) -> printed ["{out} n: b\\x0d b\tb", "{!!!} n: \\x0d"] kept [info "{run} bench", error "{!!!} n: \\x0d"]
+~("b\r\r  b", "\x1b \n\t\nb\x1b", error) -> printed ["{!!!} n: \\x1b ", "{!!!} n: \t", "{out} n: b\\x0d\\x0d  b", "{!!!} n: b\\x1b"] kept [info "{run} bench", error "{!!!} n: \\x1b ", error "{!!!} n: \t", error "{!!!} n: b\\x1b"]
+~("b\x1b \x1b\n", "\r b\x1b\r\r\n\n", error) -> printed ["{out} n: b\\x1b \\x1b", "{!!!} n: \\x0d b\\x1b\\x0d\\x0d", "{!!!} n: "] kept [info "{run} bench", error "{!!!} n: \\x0d b\\x1b\\x0d\\x0d", error "{!!!} n: "]
+~("bb \nb\t", "b\rbb", error) -> printed ["{out} n: bb ", "{out} n: b\t", "{!!!} n: b\\x0dbb"] kept [info "{run} bench", error "{!!!} n: b\\x0dbb"]
 
 ## Log.cpp/Printed, a character at a time
 "ab" and std::endl, put 'c' and '\n', to errors put 'e' and std::endl -> printed ["{out} n: ab", "{out} n: c", "{!!!} n: e"] kept [info "{out} n: ab", info "{out} n: c", error "{!!!} n: e"]
