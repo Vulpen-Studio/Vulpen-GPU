@@ -185,13 +185,13 @@ Made<std::tuple<typename G::type...>> rows_of(Random &random, std::index_sequenc
     for (std::size_t second = first + 1; second < counts.size(); ++second)
       pairs += (counts[first] - 1) * (counts[second] - 1);
   const std::size_t room = row_cap - std::min(row_cap, rows.size() + random_rows);
-  const std::size_t stride = room == 0 ? 0 : (pairs + room - 1) / room;
+  const std::size_t pair_step = room == 0 ? 0 : (pairs + room - 1) / room;
   std::size_t pair = 0;
-  for (std::size_t first = 0; first < counts.size() && stride; ++first)
+  for (std::size_t first = 0; first < counts.size() && pair_step; ++first)
     for (std::size_t second = first + 1; second < counts.size(); ++second)
       for (std::size_t one = 1; one < counts[first]; ++one)
         for (std::size_t other = 1; other < counts[second]; ++other)
-          if (pair++ % stride == 0) {
+          if (pair++ % pair_step == 0) {
             Row &row = rows.emplace_back(typical);
             set(row, first, one);
             set(row, second, other);

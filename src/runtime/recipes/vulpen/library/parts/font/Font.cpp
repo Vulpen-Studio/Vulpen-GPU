@@ -26,10 +26,10 @@ namespace {
 // they have no hurt; and the form of the fourth is like the Son of God." Daniel 3:25
 
 // The printable ASCII the Font contract names.
-constexpr std::uint32_t first = VP_VIEW::first_printable;
-constexpr std::uint32_t count = VP_VIEW::last_printable - first + 1;
+constexpr std::uint32_t first_code = VP_VIEW::first_printable;
+constexpr std::uint32_t glyph_count = VP_VIEW::last_printable - first_code + 1;
 constexpr std::uint32_t columns = 16; // of glyphs in a row of the atlas
-constexpr std::uint32_t rows = (count + columns - 1) / columns;
+constexpr std::uint32_t glyph_rows = (glyph_count + columns - 1) / columns;
 constexpr float zoom_step = 1.1f; // how much larger a step of zoom in draws
 constexpr float zoom_least = 0.5f;
 constexpr float zoom_most = 4.0f;
@@ -208,9 +208,10 @@ VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
   int ascent = 0, descent = 0, gap = 0, widest = 0;
   stbtt_GetFontVMetrics(&font, &ascent, &descent, &gap);
   VP_VIEW::Metrics metrics;
-  for (std::uint32_t glyph = 0; glyph < count; ++glyph) {
+  for (std::uint32_t glyph = 0; glyph < glyph_count; ++glyph) {
     int advance = 0;
-    stbtt_GetCodepointHMetrics(&font, static_cast<int>(first + glyph), &advance, nullptr);
+    stbtt_GetCodepointHMetrics(
+        &font, static_cast<int>(first_code + glyph), &advance, nullptr);
     widest = std::max(widest, advance);
     metrics.advance[glyph] =
         static_cast<std::uint32_t>(std::lround(static_cast<float>(advance) * scale));
@@ -220,12 +221,12 @@ VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
   const glm::uvec2 base(std::lround(static_cast<float>(widest) * unzoomed), _height);
   if (cell.x <= 0 || cell.y <= 0)
     throw std::runtime_error(std::format("height = {} makes a cell of no size", tall));
-  const glm::ivec2 size = cell * glm::ivec2(columns, rows);
+  const glm::ivec2 size = cell * glm::ivec2(columns, glyph_rows);
   const int baseline = static_cast<int>(std::lround(static_cast<float>(ascent) * scale));
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size.x) * size.y);
   std::vector<unsigned char> ink;
-  for (std::uint32_t glyph = 0; glyph < count; ++glyph) {
-    const int code = static_cast<int>(first + glyph);
+  for (std::uint32_t glyph = 0; glyph < glyph_count; ++glyph) {
+    const int code = static_cast<int>(first_code + glyph);
     glm::ivec2 low{}, high{};
     stbtt_GetCodepointBitmapBox(
         &font, code, scale, scale, &low.x, &low.y, &high.x, &high.y);
@@ -246,8 +247,8 @@ VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
                   .base = base,
                   .atlas = glm::uvec2(size),
                   .columns = columns,
-                  .first = first,
-                  .count = count};
+                  .first = first_code,
+                  .count = glyph_count};
   return metrics;
 }
 

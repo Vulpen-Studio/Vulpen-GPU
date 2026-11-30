@@ -278,9 +278,9 @@ public:
 // turns.
 template <> struct Shown<Event> {
   static std::string text(const Event &event, Names &) {
-    constexpr std::array<std::string_view, 7> kinds{
+    constexpr std::array<std::string_view, 7> kind_words{
         "key", "text", "pointer", "button", "wheel", "focus", "axis"};
-    std::string text(kinds[static_cast<std::size_t>(event.kind)]);
+    std::string text(kind_words[static_cast<std::size_t>(event.kind)]);
     switch (event.kind) {
       case Event::Kind::key:
       case Event::Kind::button:
