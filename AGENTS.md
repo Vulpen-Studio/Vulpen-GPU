@@ -24,6 +24,7 @@ Every action is a command (V06), and every command answers (RV10).
 - `log save <file>` writes the session as lines. `--source <file>` replays them to the same graph (V08), so a bug report can carry one.
 - To get numbers, run `./run.sh --wave --log info`: it fills a buffer on the GPU, and its `probe` node prints it. `probe stats` prints what each node costs per frame on the CPU and the GPU.
 - To get pictures, use the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part: it saves a PNG to the path in its `file` param, with no window open, and with `frames=N` it records N frames in a row for a video. [`update-readme-images.py`](src/tools/update-readme-images.py) and [`examples-replay.py`](src/tools/examples-replay.py) both drive headless runs by lines, so copy from them.
+- From Claude Code, the plugin in [`src/tools/claude/`](src/tools/claude/README.md) gives the tools `run` and `log` on a Vulpen running from your folder. In the person's own tree that is their run, so ask before you drive it.
 
 ## Take care
 
