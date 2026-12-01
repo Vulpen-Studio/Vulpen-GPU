@@ -20,6 +20,7 @@ save the view twice -> done; then [game/, game/n/, game/n/N.comp=main, game/save
 
 ## Ports.cpp/axes, window lines and sound, with no window
 a frame of 4: 4 frames
+attached to no window, a title set: done
 input axis gamepad_a 0 0 -> refused: gamepad_a is no axis: an axis is gamepad_left or gamepad_right, a stick, or gamepad_left_trigger or gamepad_right_trigger
 input axis gamepad_left 0.5 -1 -> 
 input axis gamepad_left 1.5 0 -> refused: gamepad_left 1.5 0: a stick's x and y go from -1 to 1, a trigger's x from 0 to 1, its y 0
@@ -29,6 +30,7 @@ input axis gamepad_right_trigger -0.1 0 -> refused: gamepad_right_trigger -0.1 0
 input axis gamepad_right_trigger 1 0 -> 
 played, after the next frame started: 0.5 -0.25 1 -1 0 0 0.5 0.5; it holds 2 frames
 the frame after: game's a reads [axis "gamepad_left" (0.5,-1), axis "gamepad_right_trigger" (1,0)]
+the speakers said: nothing
 window fullscreen off -> refused: unknown command window fullscreen off; the commands window starts are window pointer free, window pointer ignore, window pointer lock, window title <value>...
 window fullscreen on -> refused: unknown command window fullscreen on; the commands window starts are window pointer free, window pointer ignore, window pointer lock, window title <value>...
 window pointer free -> freed the pointer; no window is open, so it waits for one
@@ -208,6 +210,7 @@ a frame after: v a pointer false
 handed over a picture, the pointer a quarter in: menu.items.b reads [pointer (150,75)]; other reads [pointer (150,75)]; game's reads [pointer (200,100)]
 handed over a picture, the pointer past it: menu.items.b reads [pointer (400,300)]; other reads [pointer (400,300)]; game's reads [pointer (799,399)]
 handed to game: menu.items.b reads [button down "right" x1]; other reads []; game's reads [button down "right" x1]
+handed with no picture, the pointer moved: menu.items.b reads [pointer (5,5)]; other reads [pointer (5,5)]; game's reads [pointer (5,5)]
 held as the frame before cooked: a view drawn into an image, outside the hold, reads []
 held as the frame before cooked: menu.items.b reads [button down "left" x1, wheel (0,1), key down "a"]; other reads [key down "a"]; game's reads [key down "a"]
 held as the frame before cooked: menu.items2, named alike but beside the menu, reads [key down "a"]

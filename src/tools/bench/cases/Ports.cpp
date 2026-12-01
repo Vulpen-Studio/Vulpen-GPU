@@ -83,11 +83,12 @@ namespace {
 // A port over the sandbox, its mirror at <here>/mirror, with the input command listened
 // to on a port of its own.
 struct Rig {
-  explicit Rig(const std::filesystem::path &folder)
-      : ports(log, recipes, folder / "mirror") {
+  // level: the log's, warn as a run's by default; info shows what the ports say they did.
+  explicit Rig(const std::filesystem::path &folder, Level level = Level::warn)
+      : log(level, "bench"), ports(log, recipes, folder / "mirror") {
     ports.listen(commands);
   }
-  Log log{Level::warn, "bench"};
+  Log log;
   Recipes recipes;
   Ports ports;
   SandboxFiles files;
@@ -200,6 +201,11 @@ void cases(Bench &bench) {
       frame("handed to game");
       rig.commands.run("input button down middle");
       frame("let go");
+      // Handed with no picture to be over, as before a GUI laid it out: the pointer as
+      // the window has it.
+      rig.ports.hand_pointer("game", "v", "menu.items.a", Ports::Shown{});
+      rig.commands.run("input pointer 5 5");
+      frame("handed with no picture, the pointer moved");
       // A GUI hands the pointer each frame, with where it shows game's window: a picture
       // of 200 by 100 at 100,50 of a window of 800 by 400.
       const Ports::Shown shown{
@@ -232,7 +238,7 @@ void cases(Bench &bench) {
   bench.check("Ports.cpp/axes, window lines and sound, with no window", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::string said = rows.quiet([&] {
-      Rig rig(folder);
+      Rig rig(folder, Level::info);
       std::string text;
       for (const char *const line : {"input axis gamepad_left 0.5 -1",
                                      "input axis gamepad_right_trigger 1 0",
@@ -277,6 +283,19 @@ void cases(Bench &bench) {
       text += std::format("played, after the next frame started:{}; it holds {} frames\n",
                           played,
                           sound.frames());
+      // Speakers open with a window alone: none said, as the log at info would say them.
+      std::vector<Logged> logged(64);
+      logged.resize(rig.log.take(logged));
+      std::string speakers;
+      for (const Logged &line : logged)
+        if (line.text.find("plays") != std::string::npos ||
+            line.text.find("speakers") != std::string::npos)
+          speakers += " " + line.text;
+      text +=
+          std::format("the speakers said:{}\n", speakers.empty() ? " nothing" : speakers);
+      // The window going, as a run ends, after a title was set: no window to name.
+      rig.ports.attach(nullptr);
+      text += "attached to no window, a title set: done\n";
       return text;
     });
     for (const auto piece : std::views::split(said, '\n'))
