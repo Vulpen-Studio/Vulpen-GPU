@@ -155,13 +155,15 @@ HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
 # graph and the project wider; the wheel over the Perform panel zooms the project in until
 # it fills the panel's width, so no bars show beside it, the cubes kept in view. With
 # interact on, the project takes the wheel, so the scene turns it off for that, as the
-# button under the panel does, and on again.
+# button under the panel does, and on again. The editor's wheel moves 3 rows a step, so
+# -49.67 steps bring Camera.cpp's class, at row 150, to the top. docs/images/hero.avif is
+# this scene with the cubes turning, recorded by hand until the clips join this tool.
 HERO = {
     "hero": [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.cpp"),
              *typed("info camera"), *panels("hide", "terminal"), *ratio("top", 0.4),
              *ratio("side", 0.46), *zoom_out(7), *fit(1682, 193, 13, 2400),
              "ide: zoom reset", *zoom(5), "ide: param unset ide.panes interact",
-             *scroll(500, 400, -16.34, 2400), *scroll(1680, 717, 8.5, 2400),
+             *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
              "ide: param set ide.panes interact yes", "ide: focus"],
 }
 # Three squares side by side: the graph, a shader and the terminal, each given the window.

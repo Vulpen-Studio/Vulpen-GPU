@@ -34,7 +34,10 @@
 </p>
 
 
-![The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces](docs/images/hero.png)
+<picture>
+  <source srcset="docs/images/hero.avif" type="image/avif" />
+  <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
+</picture>
 
 ## What you get
 
