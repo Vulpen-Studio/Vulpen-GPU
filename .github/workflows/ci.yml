@@ -4,8 +4,9 @@
 # any message (RVK00), and libclang's Python, which the port-layout gate reads the
 # ports with. gpu-validation stays on a real GPU: its instrumented shaders crash
 # lavapipe. Windows runners have no Vulkan driver at all, so Windows builds everything
-# (RP01) and runs the one test that needs no GPU. A compiler's errors show as
-# annotations on the run's page, which anyone can read without signing in.
+# (RP01), runs the one test that needs no GPU, and builds an exported view without
+# running it. A compiler's errors show as annotations on the run's page, which anyone
+# can read without signing in.
 name: ci
 
 on:
@@ -99,6 +100,10 @@ jobs:
         run: cmake --build --preset debug --parallel
       - name: Test
         run: ctest --preset debug -R "^barriers$"
+      # What players get on Windows: an exported view built from its folder alone, whose
+      # program needs nothing a player's PC may lack and keeps its symbols in the build.
+      - name: Export
+        run: python src\tools\tests\export.py cmake --build-only
       # The bench's records on another compiler and standard library (C10): a row that
       # moves is a finding to read, so the step reports without failing the job until
       # the first run's differences are read and approved or fixed.

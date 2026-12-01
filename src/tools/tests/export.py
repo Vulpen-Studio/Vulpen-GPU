@@ -5,20 +5,27 @@ src/runtime/cmake/export.cmake exports the wave example into a temporary folder 
 it there, as a person does for a system its players use: configure, build and install
 from the exported folder alone, which holds no tools, no library and no other project.
 What it installs for players must hold none of the view's code, no C++, header or shader
-source, contracts/ or shared/, as the SPIR-V and a mark for each C++ file stand for them;
-on Linux its program goes stripped, its symbols kept in the build. The installed program,
+source, contracts/ or shared/, as the SPIR-V and a mark for each C++ file stand for them,
+and none of the program's symbols, which the build keeps to read a crash log by (RC09):
+on Linux the program goes stripped, its symbols in wave.debug; on Windows they are in
+wave.pdb, which the program names by the file's name alone, and the program needs none
+of Microsoft's C++ runtime, which a player's PC may lack. The installed program,
 started with no manifest from another folder, must find its view beside it and print
 wave's golden, as tests/golden.py holds vulpen to it, bit for bit on
 the device that made it and within its tolerance on any other: as tested in vulpen, so
 it runs exported (C01).
 
-Then, on Linux, where XDG_DATA_HOME names the player's folder, a run that edits the view
-and saves it must leave what it ships as it was, and write the player's own copy there,
-the edit in it and the shipped comments kept, with its log in that folder's logs/ (RC09).
+Then, where XDG_DATA_HOME, or APPDATA on Windows, names the player's folder, a run that
+edits the view and saves it must leave what it ships as it was, and write the player's
+own copy there, the edit in it and the shipped comments kept, with its log in that
+folder's logs/ (RC09).
 
-Usage: python3 src/tools/tests/export.py CMAKE
+Usage: python3 src/tools/tests/export.py CMAKE [--build-only]
+  --build-only  export, build and check what players get, but run nothing: for a machine
+                with no Vulkan driver, as CI's Windows runner
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -28,12 +35,18 @@ import golden
 from harness import DEVICE, EXAMPLES, OUT, ROOT, environment, matches, problems, run
 
 SCRIPT = ROOT / "src" / "runtime" / "cmake" / "export.cmake"
-PRESET = "windows-x64" if os.name == "nt" else "linux-x64"
+WINDOWS = os.name == "nt"
+PRESET = "windows-x64" if WINDOWS else "linux-x64"
+PROGRAM = "wave.exe" if WINDOWS else "wave"
+SYMBOLS = "wave.pdb" if WINDOWS else "wave.debug"
 BUILD_TIMEOUT_S = 900  # a configure and a whole build, where no cache holds its objects
 EDIT = "node set probe invocations=8 param=step=128 param=every=30 log=info"
 CODE = (".cpp", ".h", ".hpp", ".inl", ".glsl", ".comp", ".vert", ".tesc", ".tese", ".geom",
         ".frag")
 EDITED = "param       = every=30"
+# The DLLs of Microsoft's Visual C++ Redistributable, which a player's PC may not have
+# installed, so the export links that runtime into the program instead.
+REDISTRIBUTABLE = re.compile(r"msvcp|vcruntime|concrt|vccorlib|vcomp", re.IGNORECASE)
 
 
 def exported(folder: Path) -> tuple[Path | None, str]:
@@ -49,18 +62,89 @@ def exported(folder: Path) -> tuple[Path | None, str]:
         built = to / "build.log"
         log = built.read_text(errors="replace")[-4000:] if built.exists() else ""
         return None, f"the export failed: {said}{done.stdout}{done.stderr}\n{log}"
-    return to / "run" / PRESET / "wave", ""
+    return to / "run" / PRESET / PROGRAM, ""
 
 
 def without_code(program: Path) -> list[str]:
-    """What of the view's code reached its players, and where the symbols went."""
+    """What of the view's code or the program's symbols reached its players, and whether
+    the build kept the symbols."""
     shipped = program.parent
-    found = [f"its players get the view's code: {path.relative_to(shipped)}"
+    found = [f"its players get the view's code or the program's symbols: "
+             f"{path.relative_to(shipped)}"
              for path in sorted(shipped.rglob("*"))
-             if path.suffix in CODE or path.name in ("contracts", "shared")]
-    if os.name != "nt" and not (shipped.parent.parent / "out" / "build" / PRESET /
-                                "wave.debug").exists():
-        found.append("the program's symbols are not kept in the build as wave.debug")
+             if path.suffix in CODE + (".pdb", ".debug")
+             or path.name in ("contracts", "shared")]
+    if not (shipped.parent.parent / "out" / "build" / PRESET / SYMBOLS).exists():
+        found.append(f"the program's symbols are not kept in the build as {SYMBOLS}")
+    return found
+
+
+def windows_program(image: bytes) -> tuple[list[str], str]:
+    """The DLLs a 64-bit Windows program imports, and the .pdb its debug directory
+    names, read where the PE format puts them."""
+    def word(at: int, size: int = 4) -> int:
+        return int.from_bytes(image[at:at + size], "little")
+
+    header = word(0x3c)
+    sections = header + 24 + word(header + 20, 2)  # right after the optional header
+    directories = header + 24 + 112  # where a 64-bit optional header lists them
+
+    def offset(address: int) -> int:
+        """Where in the file the section holding an address keeps it."""
+        for section in range(sections, sections + 40 * word(header + 6, 2), 40):
+            start = word(section + 12)
+            if start <= address < start + max(word(section + 8), word(section + 16)):
+                return address - start + word(section + 20)
+        raise ValueError(f"no section of the program holds {address:#x}")
+
+    def text(at: int) -> str:
+        return image[at:image.index(b"\0", at)].decode(errors="replace")
+
+    imported = []
+    entry = offset(word(directories + 8))  # the import directory, the second listed
+    while word(entry + 12):
+        imported.append(text(offset(word(entry + 12))))
+        entry += 20
+    pdb = ""
+    debug = word(directories + 48)  # the debug directory, the seventh listed
+    first = offset(debug) if debug else 0
+    for entry in range(first, first + word(directories + 52), 28):
+        raw = word(entry + 24)
+        if word(entry + 12) == 2 and image[raw:raw + 4] == b"RSDS":  # CodeView's record
+            pdb = text(raw + 24)
+    return imported, pdb
+
+
+def starts_anywhere(program: Path) -> list[str]:
+    """What a Windows program needs that a player's PC may lack, and whether it names its
+    symbols by the file's name alone, not by the folder on the builder's disk."""
+    imported, pdb = windows_program(program.read_bytes())
+    found = [f"the program needs {dll}, of Microsoft's Visual C++ Redistributable, which "
+             f"a player's PC may lack" for dll in imported if REDISTRIBUTABLE.match(dll)]
+    if pdb != SYMBOLS:
+        found.append(f"the program names its symbols as {pdb or 'nothing'}, not {SYMBOLS}")
+    return found
+
+
+def printed(program: Path) -> list[str]:
+    """Where the exported wave printed other than its golden, from each first frame."""
+    golden_device, tolerance, expected = golden.read()
+    found = []
+    for first in golden.FIRST_FRAMES:
+        code, output = run(str(program), ["--frames", golden.FRAMES, "--fps", 0,
+                                          "--log", "info", "--first-frame", first])
+        if code != 0 or problems(output):
+            found.append(f"the exported wave from frame {first} ended with exit "
+                         f"{code}:\n{output}")
+            continue
+        device, got = matches(DEVICE, output)[0], matches(OUT, output)
+        want = expected.get(first, [])
+        same = want == got if device == golden_device else (
+            len(want) == len(got) and all(map(golden.close, want, got,
+                                              [tolerance] * len(got))))
+        if not same:
+            found.append(f"the exported wave from frame {first} printed\n"
+                         + "\n".join(got) + "\nbut its golden is\n" + "\n".join(want))
     return found
 
 
@@ -72,7 +156,7 @@ def kept_apart(program: Path, folder: Path) -> list[str]:
     shipped = program.parent / "views" / "wave" / "view.vlp"
     before = shipped.read_bytes()
     env = environment()
-    env["XDG_DATA_HOME"] = str(data)
+    env["APPDATA" if WINDOWS else "XDG_DATA_HOME"] = str(data)
     code, output = run(str(program), ["--frames", 10, "--size", "64x64", "--source", script],
                        env=env)
     found = [] if code == 0 and not problems(output) else [
@@ -90,30 +174,21 @@ def kept_apart(program: Path, folder: Path) -> list[str]:
 
 
 def main() -> int:
-    golden_device, tolerance, expected = golden.read()
-    with tempfile.TemporaryDirectory() as folder:
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--build-only"]):
+        print(__doc__.split("Usage: ")[1])
+        return 2
+    # Windows deletes no file another process holds open, as a virus scan may a program
+    # just built, and a test that passed must not fail on its cleanup.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         program, why = exported(Path(folder))
         if program is None:
             print(why)
             return 1
         found = without_code(program)
-        for first in golden.FIRST_FRAMES:
-            code, output = run(str(program), ["--frames", golden.FRAMES, "--fps", 0,
-                                              "--log", "info", "--first-frame", first])
-            if code != 0 or problems(output):
-                found.append(f"the exported wave from frame {first} ended with exit "
-                             f"{code}:\n{output}")
-                continue
-            device, got = matches(DEVICE, output)[0], matches(OUT, output)
-            want = expected.get(first, [])
-            same = want == got if device == golden_device else (
-                len(want) == len(got) and all(map(golden.close, want, got,
-                                                  [tolerance] * len(got))))
-            if not same:
-                found.append(f"the exported wave from frame {first} printed\n"
-                             + "\n".join(got) + "\nbut its golden is\n" + "\n".join(want))
-        if os.name != "nt":
-            found += kept_apart(program, Path(folder))
+        if WINDOWS:
+            found += starts_anywhere(program)
+        if "--build-only" not in sys.argv:
+            found += printed(program) + kept_apart(program, Path(folder))
     for problem in found:
         print(problem)
     return 1 if found else 0

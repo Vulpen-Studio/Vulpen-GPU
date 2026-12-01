@@ -71,9 +71,8 @@ vulpen_test(undo ${python} ${tests}/undo.py ${vulpen_file})
 # A run that fails leaves in its log what it failed by, which nobody reads till then (RC09).
 vulpen_test(logs ${python} ${tests}/logs.py ${vulpen_file})
 # An exported view builds from its folder alone and prints its golden, as players run it.
-# It builds a release program of its own, so a sanitizer's build skips it; Windows waits
-# for its own presets' first build.
-if(NOT WIN32 AND NOT VULPEN_SANITIZERS)
+# It builds a release program of its own, so a sanitizer's build skips it.
+if(NOT VULPEN_SANITIZERS)
   vulpen_test(export ${python} ${tests}/export.py ${CMAKE_COMMAND})
 endif()
 if(VULPEN_TEST_DRIVER AND NOT VULPEN_SANITIZERS)
