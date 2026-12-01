@@ -81,6 +81,8 @@ file(COPY ${root}/src/runtime DESTINATION ${TO}/src PATTERN recipes EXCLUDE)
 file(COPY ${VIEW} DESTINATION ${TO} PATTERN .vulpen EXCLUDE PATTERN .saves EXCLUDE)
 file(WRITE ${TO}/src/runtime/cmake/archive-commit.txt "${commit}\n")
 
+# On Windows the program links Microsoft's C++ runtime in, so a player's PC needs no
+# Visual C++ Redistributable; no runtime crosses a DLL, as the nodes are linked in too.
 file(WRITE ${TO}/CMakePresets.json "{
   \"version\": 3,
   \"configurePresets\": [
@@ -97,6 +99,7 @@ file(WRITE ${TO}/CMakePresets.json "{
       \"name\": \"windows-x64\",
       \"inherits\": \"linux-x64\",
       \"architecture\": {\"value\": \"x64\", \"strategy\": \"set\"},
+      \"cacheVariables\": {\"CMAKE_MSVC_RUNTIME_LIBRARY\": \"MultiThreaded\"},
       \"condition\": {\"type\": \"equals\", \"lhs\": \"\${hostSystemName}\", \"rhs\": \"Windows\"}
     }
   ],
