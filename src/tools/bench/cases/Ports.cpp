@@ -435,11 +435,12 @@ void cases(Bench &bench) {
       return (folder / "game" / path).string();
     };
     const auto kept = [&](std::string_view what, bool saved, const Call &call) {
-      const std::filesystem::path folder = planted(rows,
-                                                   {"game/view.vlp=version 1",
-                                                    "game/n/N.comp=main",
-                                                    "game/save.txt=shipped",
-                                                    "home/player/"});
+      const std::filesystem::path folder = planted(
+          rows,
+          {"game/view.vlp=# the game, as its maker wrote it\n[manifest]\nversion = 1\n",
+           "game/n/N.comp=main",
+           "game/save.txt=shipped",
+           "home/player/"});
       const std::string ran = rows.quiet([&] {
         Rig rig(folder);
         rig.ports.keep_apart(folder / "game", folder / "home" / "player");
@@ -492,9 +493,11 @@ void cases(Bench &bench) {
     });
     std::vector<std::string> names;
     kept("list the game's folder", true, [&](FilePort &port, const auto &folder) {
+      port.save(std::string_view(in(folder, "slot.txt")), "the player's alone");
       names = port.list(in(folder, ""));
     });
-    rows.row("list the game's folder, the player's saved first, names " +
+    rows.row("list the game's folder, the player's save.txt and slot.txt saved first, "
+             "names " +
              show(names, rows.names()));
     // The player's copy of the view starts as the one the program ships, its comments
     // kept, and a second save writes over the player's own.

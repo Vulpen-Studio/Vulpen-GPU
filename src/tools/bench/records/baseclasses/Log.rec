@@ -195,6 +195,13 @@ in node n of view v 06       <time> info  {run} <machine>
 in node n of view v 07       <time> info  {run} before
 in node n of view v 08 <rule>
 in node n of view v 09 <credit>
+its text ending in a line break 01 {!!!} crashed: SIGABRT, an abort, as std::terminate makes
+its text ending in a line break 02       #0 a(+0x1)
+its text ending in a line break 03 {!!!} the run failed; its last lines, at every level, led there:
+its text ending in a line break 04       <time> info  {run} <machine>
+its text ending in a line break 05       <time> info  {run} before
+its text ending in a line break 06 <rule>
+its text ending in a line break 07 <credit>
 
 ## Log.cpp/Log::failed
 01 {!!!} the run failed; its last lines, at every level, led there:
@@ -267,7 +274,9 @@ in node n of view v 09 <credit>
 ~([], info, "ide") -> true
 
 ## Log.cpp/Log::last
-3000 debug lines -> 1669 kept, first       <time> debug {run} line 1331 ....., last       <time> debug {run} line 2999 .....
+3000 debug lines -> 1669 kept, first "      <time> debug {run} line 1331 .....", last "      <time> debug {run} line 2999 ....."
+a line longer than the ring, then after -> 1 kept, first "      <time> debug {run} after", last "      <time> debug {run} after"
+a ring filled exactly to its end -> 1782 kept, first "      <time> debug {run} x", last "      <time> debug {run} ==============="
 
 ## Log.cpp/Log::print repeats
 (0, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]

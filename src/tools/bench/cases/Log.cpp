@@ -61,6 +61,16 @@ struct LogCrashed {
   friend constexpr type reach(LogCrashed);
 };
 template struct Reach<LogCrashed, &Log::crashed>;
+struct LogLast {
+  using type = std::vector<char> Log::*;
+  friend constexpr type reach(LogLast);
+};
+template struct Reach<LogLast, &Log::_last>;
+struct LogLastEnd {
+  using type = std::size_t Log::*;
+  friend constexpr type reach(LogLastEnd);
+};
+template struct Reach<LogLastEnd, &Log::_last_end>;
 
 namespace domain {
 // What a line of the log says: one line or several, ends of lines, bytes a terminal
@@ -466,41 +476,76 @@ void cases(Bench &bench) {
                    "std::cout and std::cerr are the process's, which one Printed holds");
 
   // Past the ring's room the oldest of the last lines go, the first kept whole, the
-  // newest last: how many a failure leaves, and the first and the last of them.
+  // newest last: how many a failure leaves, and the first and the last of them, as the
+  // file has them. Filled exactly to its end, the ring keeps all but its oldest line,
+  // which last takes for one written over. A line longer than the ring goes whole, as its
+  // start is gone, and the line after it stays.
   bench.check("Log.cpp/Log::last", [](Rows &rows) {
-    const std::filesystem::path file = fresh(rows);
-    rows.quiet([&] {
-      const Log log(Level::warn, title, file.string());
+    const auto failed_with = [&](std::string_view what, const auto &logging) {
+      const std::filesystem::path file = fresh(rows);
+      rows.quiet([&] {
+        const Log log(Level::warn, title, file.string());
+        logging(log);
+        log.failed("");
+        return 0;
+      });
+      const std::string text = Files::text(file);
+      const std::size_t found = text.find(failed_line);
+      std::vector<std::string> kept;
+      bool past = false;
+      for (const std::string &line : unclocked(
+               std::string_view(text).substr(found == std::string::npos ? 0 : found))) {
+        if (past && line != "<rule>" && line != "<credit>")
+          kept.push_back(untimed(line).substr(0, 40));
+        past = true;
+      }
+      rows.row(std::format("{} -> {} kept, first {}, last {}",
+                           what,
+                           kept.size(),
+                           escaped(kept.empty() ? std::string() : kept.front()),
+                           escaped(kept.empty() ? std::string() : kept.back())));
+    };
+    failed_with("3000 debug lines", [](const Log &log) {
       for (int number = 0; number < 3000; ++number)
         log.write(Level::debug,
                   Tag::run,
                   std::format("line {:04} {}", number, std::string(big_line, '.')));
-      log.failed("");
-      return 0;
     });
-    std::vector<std::string> kept;
-    for (const std::string &line : unclocked(Files::text(file)))
-      if (line.find("{run} line ") != std::string::npos)
-        kept.push_back(untimed(line));
-    rows.row(std::format("3000 debug lines -> {} kept, first {}, last {}",
-                         kept.size(),
-                         kept.empty() ? std::string() : kept.front().substr(0, 40),
-                         kept.empty() ? std::string() : kept.back().substr(0, 40)));
+    failed_with("a ring filled exactly to its end", [](const Log &log) {
+      const std::size_t room = (log.*reach(LogLast{})).size();
+      const auto end = [&] { return log.*reach(LogLastEnd{}); };
+      const std::size_t before = end();
+      log.write(Level::debug, Tag::run, "x");
+      const std::size_t columns = end() - before - 1; // a line's bytes but its text's
+      for (int number = 0; room - end() > 2 * (columns + big_line); ++number)
+        log.write(Level::debug,
+                  Tag::run,
+                  std::format("fill {:04} {}", number, std::string(big_line - 10, '.')));
+      log.write(Level::debug, Tag::run, std::string(room - end() - columns, '='));
+    });
+    failed_with("a line longer than the ring, then after", [](const Log &log) {
+      log.write(Level::debug,
+                Tag::run,
+                std::string((log.*reach(LogLast{})).size() + 1000, '-'));
+      log.write(Level::debug, Tag::run, "after");
+    });
   });
 
   // In a crash: what crashed, each further line of it under the first, the node and the
   // view speaking, the line naming the failure, then the last lines and the footer, the
   // parts a crash writes whole after the file so far; a line each row, numbered.
   bench.check("Log.cpp/Log::crashed", [](Rows &rows) {
-    const auto crashing = [&](std::string_view what, const Log::Speaker &speaker) {
+    const auto crashing = [&](std::string_view what,
+                              const Log::Speaker &speaker,
+                              std::string_view crashed =
+                                  "SIGSEGV, a read\n#0 a(+0x1)\n#1 b(+0x2)") {
       std::string written;
       rows.quiet([&] {
         const Log log(Level::warn, title, fresh(rows).string());
         log.write(Level::info, Tag::run, "before");
         const Log::Speaking speaking(log, speaker);
         std::array<std::string_view, 8> parts{};
-        const std::size_t filled =
-            reach(LogCrashed{})(&log, "SIGSEGV, a read\n#0 a(+0x1)\n#1 b(+0x2)", parts);
+        const std::size_t filled = reach(LogCrashed{})(&log, crashed, parts);
         for (std::size_t at = 1; at < filled; ++at)
           written += parts[at];
         return 0;
@@ -512,6 +557,9 @@ void cases(Bench &bench) {
     crashing("in node n of view v", {.view = "v", .node = "n", .shown = Level::warn});
     crashing("in node n of the start view", {.node = "n", .shown = Level::warn});
     crashing("in no node", {.shown = Level::warn});
+    crashing("its text ending in a line break",
+             {.shown = Level::warn},
+             "SIGABRT, an abort, as std::terminate makes\n#0 a(+0x1)\n");
   });
 
   bench.holds("Log.cpp/Log::Speaking",
