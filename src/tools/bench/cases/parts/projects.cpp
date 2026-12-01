@@ -4,8 +4,12 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
+#include <iostream>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -114,6 +118,22 @@ struct Framed {
   }
   std::string projects_tree() const {
     return tree_of(place / "projects");
+  }
+};
+
+// std::cout and std::cerr into strings while it lives, as what a cook prints shows on
+// its row, the streams handed back however the cook ends.
+struct Caught {
+  std::ostringstream out;
+  std::ostringstream err;
+  std::streambuf *const out_before = std::cout.rdbuf(out.rdbuf());
+  std::streambuf *const err_before = std::cerr.rdbuf(err.rdbuf());
+  Caught() = default;
+  Caught(const Caught &) = delete;
+  Caught &operator=(const Caught &) = delete;
+  ~Caught() {
+    std::cout.rdbuf(out_before);
+    std::cerr.rdbuf(err_before);
   }
 };
 
@@ -388,6 +408,65 @@ void cases(Bench &bench) {
               "<place>/exports/top",
               [](Framed &frame, View &addressed) { addressed = frame.top; });
   });
+
+  // An export's result read at every 60th frame, about once a second: a line to the log,
+  // through std::cout, or std::cerr where it refused, its trailing line breaks cut; the
+  // result removed, which frees the next export; none in half an hour of checks, said as
+  // failed. The result is written where the part looks, the system's temporary folder.
+  bench.check("Projects.cpp/Projects::cook", [](Rows &rows) {
+    const auto cooking = [&](std::string_view what,
+                             std::string_view result,
+                             std::uint64_t frames) {
+      Framed frame(rows);
+      frame.node.cook.file_port = &frame.files;
+      const View addressed = frame.host("wave", frame.place / "projects" / "wave");
+      const std::string to = (frame.place / "exports" / "wave").string();
+      frame.ran(exported, {to}, addressed, rows);
+      const std::filesystem::path file =
+          std::filesystem::temp_directory_path() / "vulpen-exports" /
+          std::format("{:x}.txt", std::hash<std::string>{}(to));
+      if (!result.empty())
+        Files::save(file, result);
+      std::uint64_t printed_at = 0;
+      std::string out;
+      std::string err;
+      {
+        const Caught caught;
+        for (std::uint64_t at = 1; at <= frames; ++at) {
+          frame.node.cooked();
+          if (printed_at == 0 &&
+              (!caught.out.view().empty() || !caught.err.view().empty()))
+            printed_at = at;
+        }
+        out = caught.out.str();
+        err = caught.err.str();
+      }
+      std::error_code none;
+      const bool left = std::filesystem::exists(file, none);
+      if (left)
+        Files::remove(file);
+      const std::string next = frame.ran(exported, {to}, addressed, rows);
+      rows.row(here(std::format("{}, {} frames -> printed at frame {}: out {}, err {}; "
+                                "the result left {}; a next export {}",
+                                what,
+                                frames,
+                                printed_at,
+                                escaped(out),
+                                escaped(err),
+                                left,
+                                next.starts_with("started") ? "starts" : "refused"),
+                    frame.place));
+    };
+    cooking("built", "built <here>/exports/wave\n", 60);
+    cooking("refused", "refused: a reason\n", 60);
+    cooking("built, its line breaks after", "built\n\n\n", 60);
+    cooking("none yet", "", 59);
+    cooking("none yet", "", 60);
+    cooking("none in half an hour", "", std::uint64_t{30} * 60 * 60);
+  });
+  bench.leaves_out("Projects.cpp/Projects::cook",
+                   "threads",
+                   "std::cout and std::cerr are the process's, which a row catches");
 }
 
 } // namespace VP::bench

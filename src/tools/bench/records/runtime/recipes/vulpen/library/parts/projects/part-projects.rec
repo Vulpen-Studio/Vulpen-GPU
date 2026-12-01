@@ -9,6 +9,14 @@ command view remove <project>: closes a project, if it is hosted, and deletes it
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
 command view save as [<name>]: copies the view, its edits too, into a new project, with no name the view's numbered on, as wave2, and works on the copy; the view's own files stay as last saved
 
+## Projects.cpp/Projects::cook
+built, 60 frames -> printed at frame 60: out "view export: built <here>/exports/wave\n", err ""; the result left false; a next export starts
+built, its line breaks after, 60 frames -> printed at frame 60: out "view export: built\n", err ""; the result left false; a next export starts
+none in half an hour, 108000 frames -> printed at frame 108000: out "", err "view export: export.cmake said nothing for half an hour, so the export to <here>/exports/wave is taken as failed; see its build.log\n"; the result left false; a next export starts
+none yet, 59 frames -> printed at frame 0: out "", err ""; the result left false; a next export refused
+none yet, 60 frames -> printed at frame 0: out "", err ""; the result left false; a next export refused
+refused, 60 frames -> printed at frame 60: out "", err "view export: refused: a reason\n"; the result left false; a next export starts
+
 ## Projects.cpp/Projects::export_view
 a folder holding files -> sent []; throws runtime_error: "<here>/stuff holds files and is no export, so view export leaves it"
 a folder inside the view -> sent []; throws runtime_error: "<here>/projects/wave/out is inside the view it exports; an export goes to a folder of its own"
