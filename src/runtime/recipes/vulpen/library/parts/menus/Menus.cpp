@@ -269,8 +269,13 @@ class Menus final : public VP::Operator {
       if (!chosen.empty())
         return entries;
       std::vector<std::string> words = completed(commands, line);
-      if (words.size() > listed_most)
-        return {{.word = line.kind, .value = true}};
+      // The placeholder's press begins one line in the terminal, so none for a line run
+      // once for each of several pressed, whose value is chosen here once for all.
+      if (words.size() > listed_most) {
+        if (_subjects.size() < 2 || !line.names_subject() || line.joins())
+          entries.push_back({.word = line.kind, .value = true});
+        return entries;
+      }
       for (std::string &word : words)
         entries.push_back(
             {.word = std::move(word), .value = true, .joins = line.joins()});

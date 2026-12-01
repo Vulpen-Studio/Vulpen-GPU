@@ -419,8 +419,7 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 11 the frame after 06: first probe > menu press nodes probe, hover menu point nodes probe
 11 the frame after 07: first remove > menu press nodes remove, hover menu point nodes remove
 11 the frame after 08: second move > menu press nodes node move, lit, hover menu point nodes node move
-11 the frame after 09: third <node> > menu press nodes node move <node>
-11 the frame after 10: at (40,50)+(1,0), held 1
+11 the frame after 09: at (40,50)+(1,0), held 1
 12 press node move <node> 01: sent ["type list node move a \"\"", "type list node move b \"\"", "type list node move d \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 
 ## Menus.cpp/Menus::open
