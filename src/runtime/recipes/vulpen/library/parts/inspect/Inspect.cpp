@@ -448,8 +448,12 @@ class Inspect final : public VP::Operator {
   }
 
   // A node inside a recipe a node uses lives in the recipe's view.vlp; the view holds
-  // only the params that node sets on it. Whether the name is one.
+  // only the params that node sets on it. Whether the name is one, which only the view as
+  // it runs holds, each recipe a node uses unfolded.
   static bool inside(VP::Call &call, const VP::View &view, std::string_view name) {
+    const VP::View &running = call.unfolded();
+    if (std::ranges::find(running.nodes, name, &VP::Node::name) == running.nodes.end())
+      return false;
     for (std::size_t dot = name.find('.'); dot != std::string_view::npos;
          dot = name.find('.', dot + 1)) {
       const auto user =

@@ -86,7 +86,7 @@ a.typo, a holding no recipe 01: throws runtime_error: "no node, view, file or fo
 c, a node that uses a recipe 01: "recipe = parts/bar"
 c, a node that uses a recipe 02: "param = x.color=red"
 c, a node that uses a recipe 03: "folder = <here>/library/bar/"
-c.typo, no node of the recipe c uses 01: "inside recipe parts/bar, which node c uses as it is"
+c.typo, no node of the recipe c uses 01: throws runtime_error: "no node, view, file or folder is named c.typo"
 c.x, a node inside the recipe c uses 01: "inside recipe parts/bar, which node c uses as it is"
 c.x, a node inside the recipe c uses 02: "param = color=red"
 d, dropped from a recipe 01: "recipe = bar@0a1b2c3d"
