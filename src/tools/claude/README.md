@@ -1,0 +1,46 @@
+# Claude in Vulpen
+
+One plugin, two ways in:
+
+- **`ai` in Vulpen's terminal.** Type `ai` and your words at the cli or in the ide's terminal panel. Claude Code answers there, a message at a time, on your own Claude login. It can run lines in that Vulpen as you would type them, read its log, and change the code, which the live build swaps in.
+- **A live Vulpen in your own Claude Code.** Once the plugin is installed, Claude gets the tools `run` and `log` on the Vulpen that runs from the folder it works in.
+
+## Set up
+
+1. Install Claude Code and sign in: `claude auth login` in a shell, or `/login` in a session. `claude auth status` names the account. The VS Code extension's sign-in works too: when no `claude` is on the PATH, the bridge finds the extension's own.
+2. Have Python 3.10 or newer on the PATH as `python3`.
+
+That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` out of Claude Code's environment. So `ai` always runs on the login `claude auth status` names, never on an API key's account.
+
+## Use
+
+| Line | What it does |
+|---|---|
+| `ai <words>` | asks Claude; the first starts a conversation, and each one after goes on with it |
+| `ai` | says what Claude does now: answers, asks, or waits |
+| `ai stop` | ends the answer that runs; the conversation keeps what it said so far |
+| `ai new` | forgets the conversation, so the next `ai` starts a new one |
+| `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above; the words after `no` tell it what to do instead |
+
+Claude's text prints as the `{out}` lines of `cli.agent`. Each line it runs shows as `claude> <line>`, with its answer below. Such a line is a step `undo` takes back. The session log keeps its edits but never `ai` itself, so a replay rebuilds what Claude did without asking it again.
+
+The part's `mode` param is Claude Code's permission mode, which decides what Claude does without asking. It is `auto` by default: Claude Code's auto mode decides, as in an interactive session. `: param set cli.agent mode manual` makes Claude ask before every edit and command, the lines it runs in Vulpen included; `acceptEdits` lets edits through and asks before commands; `plan` only plans.
+
+## A live Vulpen in your own Claude Code
+
+In a Claude Code session in this repository:
+
+```
+/plugin marketplace add ./src/tools/claude
+/plugin install vulpen@vulpen
+```
+
+Or, for one session only: `claude --plugin-dir src/tools/claude`. Then run Vulpen from the same folder (`./run.sh`) and ask Claude to look at it or change it; the plugin's `vulpen-live` skill tells Claude how. The tools find the run by the folder it started in. When several run there, they pick the newest.
+
+## How it works
+
+[`agent.py`](agent.py) is both halves, with no package to install. The [`agent`](../../runtime/recipes/vulpen/library/parts/agent) part answers `ai` by starting `agent.py ask` apart, as `view export` starts its build, so no frame waits on Claude. That runs `claude -p` with this plugin, the conversation to resume and the part's mode, and Claude Code's permission questions go to the tool `ask`. `agent.py serve` is the MCP server behind `run`, `log` and `ask`.
+
+The two halves pass files through a mailbox, `.vulpen/agent/<run>/` beside the agent part's manifest, in your own tree, which no other user can write to. The part looks into it every tenth of a second and answers into it. It uses only the process and file ports every part has, so the engine gained nothing for it (V05).
+
+Tested on Linux. On Windows, the bridge has not run yet.

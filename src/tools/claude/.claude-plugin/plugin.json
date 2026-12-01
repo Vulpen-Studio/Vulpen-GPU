@@ -1,0 +1,15 @@
+{
+  "name": "vulpen",
+  "version": "0.1.0",
+  "description": "A live Vulpen in Claude Code: run lines in the Vulpen running from your folder and read its log. Vulpen's own ai line asks Claude Code through it.",
+  "author": {
+    "name": "Vulpen Studio"
+  },
+  "homepage": "https://github.com/Vulpen-Studio/Vulpen-GPU/tree/main/src/tools/claude",
+  "repository": "https://github.com/Vulpen-Studio/Vulpen-GPU",
+  "license": "MPL-2.0",
+  "keywords": ["vulpen", "vulkan", "live"],
+  "network": {
+    "hosts": []
+  }
+}

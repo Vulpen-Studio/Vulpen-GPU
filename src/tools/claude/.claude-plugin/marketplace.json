@@ -1,0 +1,14 @@
+{
+  "name": "vulpen",
+  "description": "Vulpen's own plugin, from its repository: a live Vulpen in Claude Code.",
+  "owner": {
+    "name": "Vulpen Studio"
+  },
+  "plugins": [
+    {
+      "name": "vulpen",
+      "source": "./",
+      "description": "A live Vulpen in Claude Code: run lines in the Vulpen running from your folder and read its log."
+    }
+  ]
+}

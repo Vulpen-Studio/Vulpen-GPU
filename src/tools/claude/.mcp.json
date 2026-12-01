@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "vulpen": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/agent.py", "serve"]
+    }
+  }
+}
