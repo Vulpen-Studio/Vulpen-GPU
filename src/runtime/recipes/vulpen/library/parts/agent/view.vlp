@@ -1,0 +1,14 @@
+# The agent part: one node whose operator is Agent, which owns ai. Its program param names
+# what runs its bridge; its bridge param the bridge, from this folder: the Claude Code
+# plugin's agent.py, which runs the person's own Claude Code; its mode param the
+# permission mode Claude Code works in, whose questions come here, for ai yes or ai no.
+[manifest]
+version = 1
+
+# "Hitherto have ye asked nothing in my name: ask, and ye shall receive, that your joy may
+# be full." John 16:24
+
+[node "agent"]
+param = program=python3
+param = bridge=../../../../../../tools/claude/agent.py
+param = mode=auto

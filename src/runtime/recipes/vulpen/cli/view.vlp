@@ -42,3 +42,8 @@ recipe = editor
 param  = window=ide:ide.editor.text
 param  = folders=ide:ide.graph.relations
 param  = images=ide:ide.preview-file
+
+# ai asks Claude Code, on the person's own login: it answers here, and may run lines here
+# as typed and edit the code a live build swaps in.
+[node "cli.agent"]
+recipe = agent

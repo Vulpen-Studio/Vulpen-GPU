@@ -664,7 +664,7 @@ def cli_copy(folder: Path) -> Path:
     root = Path(__file__).resolve().parents[2] / "runtime" / "recipes" / "vulpen"
     recipes = folder / "recipes"
     for part in ("command-line", "inspect", "library", "projects", "files", "declare",
-                 "editor"):
+                 "editor", "agent"):
         shutil.copytree(root / "library" / "parts" / part,
                         recipes / "vulpen" / "library" / "parts" / part)
     shutil.copytree(root / "cli", recipes / "vulpen" / "cli")
