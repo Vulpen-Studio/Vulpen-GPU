@@ -679,6 +679,7 @@ VALID = {
     "window fullscreen off": "window fullscreen off",
     "window pointer lock": "window pointer lock ;; window pointer free",
     "window pointer free": "window pointer free",
+    "window pointer ignore": "window pointer ignore ;; window pointer free",
     # 4 samples a pixel, which Vulkan promises every GPU draws.
     "window samples <value>": "window samples 4 ;; window samples 1",
     "window vsync on": "window vsync on ;; window vsync off",

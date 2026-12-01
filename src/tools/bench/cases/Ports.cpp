@@ -245,6 +245,7 @@ void cases(Bench &bench) {
                                      "window fullscreen on",
                                      "window fullscreen off",
                                      "window pointer lock",
+                                     "window pointer ignore",
                                      "window pointer free"})
         try {
           text += std::format("{} -> {}\n", line, rig.commands.run(line));

@@ -90,6 +90,9 @@ public:
   // the state changes. The window's presenting answers its lines, as it knows vsync's.
   void fullscreen(bool fills);
   bool fills() const;
+  // Whether the window's own pointer goes unheard, as window pointer ignore asks, so the
+  // input command's lines alone point.
+  bool ignores_pointer() const;
   // Before a frame cooks: the frame before's sound becomes what played, and the frame's
   // starts silent, frames long. After it cooked: the frame's goes to the speakers, which
   // open as a node first adds to it while a window is open.
@@ -227,7 +230,7 @@ private:
   // The window command's forms, and what they set, which a window opened later takes
   // too, so a run with none takes them as one with a window does (V07).
   struct Windowing {
-    Command title, pointer_lock, pointer_free;
+    Command title, pointer_lock, pointer_free, pointer_ignore;
   } _windowing;
   std::vector<float> _sound;  // the frame's, as the nodes add to it
   std::vector<float> _played; // the frame before's
@@ -236,6 +239,7 @@ private:
   std::string _title; // none for the one the view's name gives
   bool _fills = false;
   bool _locked = false;
+  bool _ignored = false;
 };
 
 } // namespace VP

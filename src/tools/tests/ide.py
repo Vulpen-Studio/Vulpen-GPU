@@ -65,7 +65,9 @@ and over, and must rebuild with no line refused. No node of any run may stop, as
 whose menu.ini or keymap names a line no command takes would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
-starts from the manifest's panels. Where no display exists it is skipped (V07).
+starts from the manifest's panels. Each run's script first sends window pointer ignore,
+so a person's mouse over its window, which on Windows opens over the whole screen, presses
+nothing between the script's. Where no display exists it is skipped (V07).
 
 Usage: python3 src/tools/tests/ide.py VULPEN
 """
@@ -87,6 +89,7 @@ IDE = RUNTIME / "recipes" / "vulpen" / "ide" / "view.vlp"
 ZOOMED = RUNTIME / "recipes/vulpen/library/parts/font/.vulpen/font.ini"
 LAID = RUNTIME / "recipes/vulpen/ide/.vulpen/layout.log"
 TRIANGLE = RUNTIME.parents[1] / "projects" / "triangles" / "triangle"
+IGNORED = "window pointer ignore"  # the desktop's pointer unheard, the script's alone
 PRESENT = [f"view load {TRIANGLE}"]  # presented as it comes
 PERFORM = [*PRESENT, "input key down f1", "input key up f1"]  # the chord: mode toggle
 # Back to edit mode by the keymap's chord, as escape alone is the project's in perform
@@ -391,7 +394,7 @@ def build_once(view: Path) -> None:
 def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
           typed: str = "", whole: bool = True) -> str:
     script = folder / f"{name}.txt"
-    script.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    script.write_text("\n".join([IGNORED, *lines]) + "\n", encoding="utf-8")
     LAID.unlink(missing_ok=True)
     code, output = run(sys.argv[1], [CLI, IDE, "--frames", frames, "--fps", 0, "--log",
                                      "info", "--source", script], headless=False, typed=typed)

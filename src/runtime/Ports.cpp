@@ -640,7 +640,14 @@ void Ports::listen(Commands &commands) {
       .pointer_lock = form("window pointer lock",
                            "hides the pointer and holds it in the window, its moves "
                            "unbounded, as a camera that turns by it wants"),
-      .pointer_free = form("window pointer free", "shows the pointer and lets it go")};
+      .pointer_free = form("window pointer free",
+                           "shows the pointer and lets it go, and hears the desktop's "
+                           "again after ignore"),
+      .pointer_ignore =
+          form("window pointer ignore",
+               "hears none of the desktop's pointer in the window, its moves, "
+               "presses or wheel, so input lines alone point, as a test or "
+               "a recording that a person's mouse must not touch")};
 }
 
 std::span<const Event> Ports::events() const {
@@ -736,6 +743,10 @@ void Ports::fullscreen(bool fills) {
 
 bool Ports::fills() const {
   return _fills;
+}
+
+bool Ports::ignores_pointer() const {
+  return _ignored;
 }
 
 bool Ports::windowed() const {
@@ -894,9 +905,12 @@ void Ports::window(Call &call) {
     done = std::format("named the window {}", _title);
   } else {
     _locked = call.is(_windowing.pointer_lock);
+    _ignored = call.is(_windowing.pointer_ignore);
     if (_window)
       _window->lock_pointer(_locked);
-    done = _locked ? "locked the pointer in the window" : "freed the pointer";
+    done = _locked    ? "locked the pointer in the window"
+           : _ignored ? "made the window ignore the desktop's pointer"
+                      : "freed the pointer";
   }
   call.reply(_window ? done : done + "; no window is open, so it waits for one");
 }

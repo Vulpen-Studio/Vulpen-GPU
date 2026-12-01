@@ -10,6 +10,10 @@
 7 past the interval: button "left" up, button "left" down x1
 8 keys, text, the wheel and focus: key "a" down, text "\xc3\xa9", wheel 0,-1, focus off, focus on, key "a" up
 9 the frame after: nothing
+9a made the window ignore the desktop's pointer; no window is open, so it waits for one
+9b the window's pointer, presses and wheel, a key and a line: key "b" down, pointer 5,5
+9c freed the pointer; no window is open, so it waits for one
+9d the window's pointer again: pointer 40,40
 
 ## Runtime.cpp/Preference::read
 ("  prefer  =  discrete  \n") -> "takes \"discrete\""

@@ -112,7 +112,9 @@ std::string title(const View &view) {
 }
 
 // The window hands its input to the port as the input command does (V07); neither goes
-// through the log, as a replay rebuilds the graph, not the input that drove it.
+// through the log, as a replay rebuilds the graph, not the input that drove it. While
+// window pointer ignore holds, the desktop's pointer goes unheard: a person's mouse
+// would land between a script's presses, which the input command's lines alone make then.
 class Feed final : public WindowInput {
 public:
   explicit Feed(Ports &ports) : _ports(ports) {}
@@ -125,16 +127,22 @@ private:
     _ports.add({.kind = Event::Kind::text, .name = std::string(typed)});
   }
   void pointer(float x, float y) override {
+    if (_ports.ignores_pointer())
+      return;
     _pointer = {x, y};
     _ports.add({.kind = Event::Kind::pointer, .at = _pointer});
   }
   void button(std::string_view name, bool down) override {
+    if (_ports.ignores_pointer())
+      return;
     _ports.add({.kind = Event::Kind::button,
                 .down = down,
                 .name = std::string(name),
                 .presses = down ? pressed(name) : 0});
   }
   void wheel(float x, float y) override {
+    if (_ports.ignores_pointer())
+      return;
     _ports.add({.kind = Event::Kind::wheel, .turn = {x, y}});
   }
   void focus(bool gained) override {

@@ -288,12 +288,15 @@ void cases(Bench &bench) {
   // The window's input handed to the port, as a node reads it the frame after. A press of
   // the button pressed last, soon and near it, counts on, as a double click's second
   // does; another button between, a press farther than the reach, or later than the
-  // interval, counts 1 again.
+  // interval, counts 1 again. While window pointer ignore holds, the window's pointer,
+  // presses and wheel go unheard, its keys and the input command's lines do not.
   bench.check("Runtime.cpp/Feed", [](Rows &rows) {
     const std::string said = rows.quiet([&] {
       Log log{Level::warn, "bench"};
       Recipes recipes;
       Ports ports(log, recipes, rows.root() / "mirror");
+      Commands commands(log, ports, ports); // as the runtime's own
+      ports.listen(commands);
       Feed feed(ports);
       WindowInput &window = feed;
       const InputPort &input = ports;
@@ -338,6 +341,17 @@ void cases(Bench &bench) {
       window.key("a", false);
       frame("8 keys, text, the wheel and focus");
       frame("9 the frame after");
+      text += std::format("9a {}\n", commands.run("window pointer ignore"));
+      window.pointer(30, 30);
+      window.button("left", true);
+      window.button("left", false);
+      window.wheel(0, 1);
+      window.key("b", true);
+      commands.run("input pointer 5 5");
+      frame("9b the window's pointer, presses and wheel, a key and a line");
+      text += std::format("9c {}\n", commands.run("window pointer free"));
+      window.pointer(40, 40);
+      frame("9d the window's pointer again");
       return text;
     });
     for (const auto piece : std::views::split(said, '\n'))
