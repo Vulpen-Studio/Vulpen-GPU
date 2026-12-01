@@ -26,7 +26,8 @@ constexpr std::uint64_t export_checks_every = 60;
 // a script that died without a word frees the next export, saying so (A02).
 constexpr std::uint64_t export_checks_most = 30 * 60;
 // The folder, in the system's temporary one, where each export writes how it ended, a
-// file a line, which a cook lists and reads.
+// file a line, which a cook lists and reads. The script makes it as it writes there,
+// and it stays for the next export.
 constexpr std::string_view export_results = "vulpen-exports";
 
 // A node's name, so a project's name also addresses its view, as `name: ls`, and runs
@@ -188,7 +189,6 @@ class Projects final : public VP::Operator {
     check_export_to(call, folder, to);
     const std::filesystem::path results =
         std::filesystem::temp_directory_path() / export_results;
-    call.files().make(results.string());
     const std::filesystem::path result =
         results / std::format("{:x}.txt", std::hash<std::string>{}(to));
     call.commands().send(std::format("{}: view save", hosted));

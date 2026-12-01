@@ -9,6 +9,18 @@ command view remove <project>: closes a project, if it is hosted, and deletes it
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
 command view save as [<name>]: copies the view, its edits too, into a new project, with no name the view's numbered on, as wave2, and works on the copy; the view's own files stay as last saved
 
+## Projects.cpp/Projects::export_view
+a folder holding files -> sent []; throws runtime_error: "<here>/stuff holds files and is no export, so view export leaves it"
+a folder inside the view -> sent []; throws runtime_error: "<here>/projects/wave/out is inside the view it exports; an export goes to a folder of its own"
+a folder inside vulpen's own tree -> sent []; throws runtime_error: "<here>/vulpen/out is inside vulpen's own tree; an export goes to a folder of its own"
+a folder of its own -> started ["cmake -DVIEW=<here>/projects/wave -DTO=<here>/exports/wave -DBUILD=ON -DRESULT=<result> -P <here>/vulpen/src/runtime/cmake/export.cmake"]; sent ["wave: view save"]; answered ["saved wave and exporting it to <here>/exports/wave, then building it there; a line says when it ends"]
+a folder of its own, twice -> started ["cmake -DVIEW=<here>/projects/wave -DTO=<here>/exports/wave -DBUILD=ON -DRESULT=<result> -P <here>/vulpen/src/runtime/cmake/export.cmake"]; sent ["wave: view save"]; answered ["saved wave and exporting it to <here>/exports/wave, then building it there; a line says when it ends"] | again: sent []; throws runtime_error: "an export runs already, to <here>/exports/wave: one at a time"
+a name alone, typed at the view's folder -> started ["cmake -DVIEW=<here>/projects/wave -DTO=out -DBUILD=ON -DRESULT=<result> -P <here>/vulpen/src/runtime/cmake/export.cmake"]; sent ["wave: view save"]; answered ["saved wave and exporting it to out, then building it there; a line says when it ends"]
+a name alone, typed beside the view -> started ["cmake -DVIEW=<here>/projects/wave -DTO=wave-export -DBUILD=ON -DRESULT=<result> -P <here>/vulpen/src/runtime/cmake/export.cmake"]; sent ["wave: view save"]; answered ["saved wave and exporting it to wave-export, then building it there; a line says when it ends"]
+another view's export -> sent []; throws runtime_error: "<here>/exp is an export of another view, so view export leaves it"
+the start view -> sent []; throws runtime_error: "<here>/recipes/ide/view.vlp is the view vulpen started with, which runs until the end; this works on a view it hosts"
+this view's export -> started ["cmake -DVIEW=<here>/projects/wave -DTO=<here>/exp -DBUILD=ON -DRESULT=<result> -P <here>/vulpen/src/runtime/cmake/export.cmake"]; sent ["wave: view save"]; answered ["saved wave and exporting it to <here>/exp, then building it there; a line says when it ends"]
+
 ## Projects.cpp/Projects::folder_of
 a path elsewhere -> sent [": view add mine <here>/elsewhere/mine/view.vlp", "mine: view save", "view switch mine"]; answered ["made <here>/elsewhere/mine/view.vlp; lines go to mine now"]
 a path named triangle elsewhere -> sent []; throws runtime_error: "<here>/projects/triangles/triangle holds a project named triangle already, and the build holds one view of each name"

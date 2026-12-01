@@ -22,7 +22,7 @@ namespace VP::bench {
 namespace {
 
 // The commands in the order bind registers them, each its index.
-enum Line : std::uint32_t { made, load, save_as, renamed, removed, listed };
+enum Line : std::uint32_t { made, load, save_as, renamed, removed, listed, exported };
 
 // A tree as a checkout holds one: the projects wave, triangles/triangle and
 // triangles/triangle-params, a folder holding no view, a repository holding its project
@@ -44,9 +44,14 @@ std::filesystem::path tree(const Rows &rows) {
 }
 
 struct Framed {
-  Running<Projects> node{{{"folder", "../../../../projects"}, {"apps", "../../.."}}};
+  Running<Projects> node{
+      {{"folder", "../../../../projects"},
+       {"apps", "../../.."},
+       {"exporter", "../../../../vulpen/src/runtime/cmake/export.cmake"}}};
   FakeCommands commands;
   SandboxFiles files;
+  FakeProcesses processes;
+  std::filesystem::path from; // where a line was typed; none, a path as typed
   std::filesystem::path place;
   // The views a line finds by name: the ide vulpen started with, hosting those named.
   View top;
@@ -81,7 +86,10 @@ struct Framed {
     call.views[""] = top;
     call.command_port = &commands;
     call.file_port = &files;
+    call.process_port = &processes;
+    call.from = from;
     commands.sent.clear();
+    processes.started.clear();
     std::string said;
     try {
       node.called(call);
@@ -90,6 +98,8 @@ struct Framed {
       said = thrown();
     }
     said = std::format("sent {}; {}", show(commands.sent, rows.names()), said);
+    if (!processes.started.empty())
+      said = std::format("started {}; {}", show(processes.started, rows.names()), said);
     // As a person reads a path, from where vulpen started, which the cwd context moves.
     const std::string from_start =
         place.lexically_proximate(std::filesystem::current_path()).generic_string();
@@ -323,6 +333,60 @@ void cases(Bench &bench) {
     removing("wave, hosted", "wave");
     frame.hosted["wave"].file = frame.place / "elsewhere" / "view.vlp";
     removing("wave, a view of that name hosted from elsewhere", "wave");
+  });
+
+  // The view saved, then written into a folder of its own and built there by the build's
+  // export script, which runs apart, cmake from the PATH; one at a time; refused for a
+  // folder inside the view or inside vulpen's own tree, one holding files no export left,
+  // another view's export, and the start view. A name alone counts from where the line
+  // was typed, as ./name does. <place> in a folder named is the row's; the script's
+  // result file, in the system's temporary folder by a hash, shows as <result>.
+  bench.check("Projects.cpp/Projects::export_view", [](Rows &rows) {
+    const auto exporting = [&](std::string_view what,
+                               std::string to,
+                               const auto &setup,
+                               bool twice = false) {
+      Framed frame(rows);
+      if (to.starts_with("<place>"))
+        to = frame.place.string() + to.substr(std::string_view("<place>").size());
+      View addressed = frame.host("wave", frame.place / "projects" / "wave");
+      frame.from = frame.place / "projects" / "wave";
+      setup(frame, addressed);
+      std::string said = frame.ran(exported, {to}, addressed, rows);
+      if (twice)
+        said += " | again: " + frame.ran(exported, {to}, addressed, rows);
+      const std::string results =
+          (std::filesystem::temp_directory_path() / "vulpen-exports").string();
+      for (std::size_t at = said.find(results); at != std::string::npos;
+           at = said.find(results, at)) {
+        const std::size_t end = said.find(".txt", at);
+        said.replace(
+            at, end == std::string::npos ? results.size() : end + 4 - at, "<result>");
+      }
+      rows.row(std::format("{} -> {}", what, said));
+    };
+    const auto none = [](Framed &, View &) {};
+    exporting("a folder of its own", "<place>/exports/wave", none);
+    exporting("a folder of its own, twice", "<place>/exports/wave", none, true);
+    exporting("a folder inside the view", "<place>/projects/wave/out", none);
+    exporting("a folder inside vulpen's own tree", "<place>/vulpen/out", none);
+    exporting("a name alone, typed at the view's folder", "out", none);
+    exporting("a name alone, typed beside the view",
+              "wave-export",
+              [](Framed &frame, View &) { frame.from = frame.place / "projects"; });
+    exporting("a folder holding files", "<place>/stuff", [](Framed &frame, View &) {
+      Files::save(frame.place / "stuff" / "a.txt", "");
+    });
+    exporting("another view's export", "<place>/exp", [](Framed &frame, View &) {
+      Files::save(frame.place / "exp" / "export.txt", "view triangle\n");
+    });
+    exporting("this view's export", "<place>/exp", [](Framed &frame, View &) {
+      Files::save(frame.place / "exp" / "export.txt", "view wave\n");
+      Files::save(frame.place / "exp" / "CMakeLists.txt", "");
+    });
+    exporting("the start view",
+              "<place>/exports/top",
+              [](Framed &frame, View &addressed) { addressed = frame.top; });
   });
 }
 

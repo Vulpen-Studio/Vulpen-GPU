@@ -582,8 +582,7 @@ public:
 
 // A command's call as a case makes it: the command a node registered and its words, the
 // view it addresses and its costs, the views by name, the view unfolded, and the ports a
-// case hands it; each reply kept, and each name kept for the log. A port a case hands
-// none of refused.
+// case hands it; each reply and each name kept. A port a case hands none of refused.
 class FakeCall final : public Call {
 public:
   Command running{};
@@ -597,6 +596,7 @@ public:
   CommandPort *command_port = nullptr;
   FilePort *file_port = nullptr;
   ProcessPort *process_port = nullptr;
+  std::filesystem::path from; // where the line was typed; none set, a path as typed
 
   bool is(Command command) const override {
     return command.index == running.index;
@@ -637,7 +637,7 @@ public:
     return unfolded_view;
   }
   std::string resolved(std::string_view path) const override {
-    return std::string(path);
+    return from.empty() ? std::string(path) : (from / path).lexically_normal().string();
   }
   std::span<const NodePort> ports() const override {
     return {};
