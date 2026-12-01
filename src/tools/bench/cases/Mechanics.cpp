@@ -105,6 +105,16 @@ void cases(Bench &bench) {
     check(result, call.c_str());
   });
 
+  // What a lost device's report calls each address it faulted at, by Vulkan's own name
+  // (VK04); one past them, as a newer driver may send, as none.
+  bench.check("Mechanics.cpp/address_type_named", [](Rows &rows) {
+    for (const int type : {0, 1, 2, 3, 4, 5, 6, 7})
+      rows.row(std::format(
+          "{} -> {}",
+          type,
+          address_type_named(static_cast<VkDeviceFaultAddressTypeEXT>(type))));
+  });
+
   // The device the instance sees, as each helper reads it; the instance's, not the one a
   // Mechanics made, so each helper runs on its own.
   bench.check("Mechanics.cpp/the GPU's facts", [](Rows &rows) {
