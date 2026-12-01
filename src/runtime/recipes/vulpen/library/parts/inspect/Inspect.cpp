@@ -135,9 +135,12 @@ Tree tree_of(std::span<const VP::Cost> costs) {
           tree.parents[at] = other;
     const std::size_t parent = tree.parents[at];
     tree.inside[parent == no_node ? costs.size() : parent].push_back(at);
+  }
+  // Every parent is found before a cost goes up: the schedule may run a node before the
+  // node it is inside, as one with reads of its own waits for their writers.
+  for (std::size_t at = 0; at < costs.size(); ++at)
     for (std::size_t up = at; up != no_node; up = tree.parents[up])
       add(tree.sums[up], costs[at]);
-  }
   return tree;
 }
 

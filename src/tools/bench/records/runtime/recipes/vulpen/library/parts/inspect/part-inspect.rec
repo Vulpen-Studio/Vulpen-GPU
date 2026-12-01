@@ -184,11 +184,11 @@ the project 11: "  D.frag"
 
 ## Inspect.cpp/Inspect::stats
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 01: "ms a frame  cpu                gpu"
-g waiting for w, which g.p reads: g, g.p.c, w, g.p 02: "g        3.000 ####                         "
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 02: "g        7.000 #########                    "
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 03: "  p      6.000 ##########                   "
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 04: "    c    4.000 ##########                   "
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 05: "w        8.000 ##########                   "
-g waiting for w, which g.p reads: g, g.p.c, w, g.p 06: "in all: 11.000 ms on the CPU"
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 06: "in all: 15.000 ms on the CPU"
 names longer than the header 01: "ms a frame       cpu                gpu"
 names longer than the header 02: "ide.menubar.bar    0.188 ##########                   "
 names longer than the header 03: "  items            0.062 ##########                   "
@@ -267,6 +267,6 @@ two blank lines -> 2: 0 code, 0 comment, 2 blank
 a, a.b.c: no a.b between -> a under none, cpu 5; a.b.c under a, cpu 4
 a.b, a, ab: ab is no node inside a -> a.b under a, cpu 2; a under none, cpu 3; ab under none, cpu 8
 g, g.p, g.p.c, w -> g under none, cpu 7; g.p under g, cpu 6; g.p.c under g.p, cpu 4; w under none, cpu 8
-g, g.p.c, w, g.p: g.p waits for w -> g under none, cpu 3; g.p.c under g.p, cpu 4; w under none, cpu 8; g.p under g, cpu 6
-g.p.c, g.p, g: each before its parent -> g.p.c under g.p, cpu 4; g.p under g, cpu 6; g under none, cpu 3
+g, g.p.c, w, g.p: g.p waits for w -> g under none, cpu 7; g.p.c under g.p, cpu 4; w under none, cpu 8; g.p under g, cpu 6
+g.p.c, g.p, g: each before its parent -> g.p.c under g.p, cpu 4; g.p under g, cpu 6; g under none, cpu 7
 none -> 
