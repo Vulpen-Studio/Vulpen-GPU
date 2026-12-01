@@ -168,6 +168,34 @@ the room exactly -> 1048576 bytes, header kept true, last line kept true
 (false) then a warning; printed "<clock>            { ! } a\n"
 (true) then a warning; printed "\r\x1b[K<clock>            { ! } a\n"
 
+## Log.cpp/Log::crashed
+in no node 01 {!!!} crashed: SIGSEGV, a read
+in no node 02       #0 a(+0x1)
+in no node 03       #1 b(+0x2)
+in no node 04 {!!!} the run failed; its last lines, at every level, led there:
+in no node 05       <time> info  {run} <machine>
+in no node 06       <time> info  {run} before
+in no node 07 <rule>
+in no node 08 <credit>
+in node n of the start view 01 {!!!} crashed: SIGSEGV, a read
+in node n of the start view 02       #0 a(+0x1)
+in node n of the start view 03       #1 b(+0x2)
+in node n of the start view 04       in node n
+in node n of the start view 05 {!!!} the run failed; its last lines, at every level, led there:
+in node n of the start view 06       <time> info  {run} <machine>
+in node n of the start view 07       <time> info  {run} before
+in node n of the start view 08 <rule>
+in node n of the start view 09 <credit>
+in node n of view v 01 {!!!} crashed: SIGSEGV, a read
+in node n of view v 02       #0 a(+0x1)
+in node n of view v 03       #1 b(+0x2)
+in node n of view v 04       in node n of view v
+in node n of view v 05 {!!!} the run failed; its last lines, at every level, led there:
+in node n of view v 06       <time> info  {run} <machine>
+in node n of view v 07       <time> info  {run} before
+in node n of view v 08 <rule>
+in node n of view v 09 <credit>
+
 ## Log.cpp/Log::failed
 01 {!!!} the run failed; its last lines, at every level, led there:
 02       <time> info  {run} <machine>
@@ -237,6 +265,9 @@ the room exactly -> 1048576 bytes, header kept true, last line kept true
 ~([], debug, "b") -> true
 ~([], info, "b") -> true
 ~([], info, "ide") -> true
+
+## Log.cpp/Log::last
+3000 debug lines -> 1669 kept, first       <time> debug {run} line 1331 ....., last       <time> debug {run} line 2999 .....
 
 ## Log.cpp/Log::print repeats
 (0, false, "") -> printed ["{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{run} other"]

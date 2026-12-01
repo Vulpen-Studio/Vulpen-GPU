@@ -3,7 +3,11 @@
 #include "runtime/Text.h"
 #include "tools/bench/Bench.h"
 
+#include <array>
+#include <cctype>
+#include <format>
 #include <iostream>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +54,13 @@ struct LogPrinted {
   friend constexpr type reach(LogPrinted);
 };
 template struct Reach<LogPrinted, &Log::printed>;
+struct LogCrashed {
+  using type = std::size_t (*)(const void *,
+                               std::string_view,
+                               std::span<std::string_view>);
+  friend constexpr type reach(LogCrashed);
+};
+template struct Reach<LogCrashed, &Log::crashed>;
 
 namespace domain {
 // What a line of the log says: one line or several, ends of lines, bytes a terminal
@@ -184,6 +195,15 @@ std::vector<std::string> unclocked(std::string_view text) {
                                          : std::string(shown));
   }
   return lines;
+}
+
+// A failure's last lines carry their own clock, HH:MM:SS: <time> for it.
+std::string untimed(std::string line) {
+  for (std::size_t at = 0; at + 8 <= line.size(); ++at)
+    if (line[at + 2] == ':' && line[at + 5] == ':' &&
+        std::isdigit(static_cast<unsigned char>(line[at])) != 0)
+      line.replace(at, 8, "<time>");
+  return line;
 }
 
 // What the log printed past its header, as its file holds it, each line without the
@@ -438,17 +458,61 @@ void cases(Bench &bench) {
     const std::size_t from =
         found == std::string::npos ? 0 : text.rfind('\n', found) + 1; // its line's start
     std::size_t number = 0;
-    for (std::string line : unclocked(std::string_view(text).substr(from))) {
-      for (std::size_t at = 0; at + 8 <= line.size(); ++at)
-        if (line[at + 2] == ':' && line[at + 5] == ':' &&
-            std::isdigit(static_cast<unsigned char>(line[at])) != 0)
-          line.replace(at, 8, "<time>");
-      rows.row(std::format("{:02} {}", ++number, line));
-    }
+    for (const std::string &line : unclocked(std::string_view(text).substr(from)))
+      rows.row(std::format("{:02} {}", ++number, untimed(line)));
   });
   bench.leaves_out("Log.cpp/Log::failed",
                    "threads",
                    "std::cout and std::cerr are the process's, which one Printed holds");
+
+  // Past the ring's room the oldest of the last lines go, the first kept whole, the
+  // newest last: how many a failure leaves, and the first and the last of them.
+  bench.check("Log.cpp/Log::last", [](Rows &rows) {
+    const std::filesystem::path file = fresh(rows);
+    rows.quiet([&] {
+      const Log log(Level::warn, title, file.string());
+      for (int number = 0; number < 3000; ++number)
+        log.write(Level::debug,
+                  Tag::run,
+                  std::format("line {:04} {}", number, std::string(big_line, '.')));
+      log.failed("");
+      return 0;
+    });
+    std::vector<std::string> kept;
+    for (const std::string &line : unclocked(Files::text(file)))
+      if (line.find("{run} line ") != std::string::npos)
+        kept.push_back(untimed(line));
+    rows.row(std::format("3000 debug lines -> {} kept, first {}, last {}",
+                         kept.size(),
+                         kept.empty() ? std::string() : kept.front().substr(0, 40),
+                         kept.empty() ? std::string() : kept.back().substr(0, 40)));
+  });
+
+  // In a crash: what crashed, each further line of it under the first, the node and the
+  // view speaking, the line naming the failure, then the last lines and the footer, the
+  // parts a crash writes whole after the file so far; a line each row, numbered.
+  bench.check("Log.cpp/Log::crashed", [](Rows &rows) {
+    const auto crashing = [&](std::string_view what, const Log::Speaker &speaker) {
+      std::string written;
+      rows.quiet([&] {
+        const Log log(Level::warn, title, fresh(rows).string());
+        log.write(Level::info, Tag::run, "before");
+        const Log::Speaking speaking(log, speaker);
+        std::array<std::string_view, 8> parts{};
+        const std::size_t filled =
+            reach(LogCrashed{})(&log, "SIGSEGV, a read\n#0 a(+0x1)\n#1 b(+0x2)", parts);
+        for (std::size_t at = 1; at < filled; ++at)
+          written += parts[at];
+        return 0;
+      });
+      std::size_t number = 0;
+      for (const std::string &line : unclocked(written))
+        rows.row(std::format("{} {:02} {}", what, ++number, untimed(line)));
+    };
+    crashing("in node n of view v", {.view = "v", .node = "n", .shown = Level::warn});
+    crashing("in node n of the start view", {.node = "n", .shown = Level::warn});
+    crashing("in no node", {.shown = Level::warn});
+  });
 
   bench.holds("Log.cpp/Log::Speaking",
               "the speaker before comes back, however deep",
