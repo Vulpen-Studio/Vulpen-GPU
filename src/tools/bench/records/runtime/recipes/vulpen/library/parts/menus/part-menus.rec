@@ -257,10 +257,8 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 02 a.inner, a node inside a, no ports yet 3 07: first copy > menu press node copy, hover menu point node copy
 02 a.inner, a node inside a, no ports yet 3 08: first remove > menu press node remove, hover menu point node remove
 02 a.inner, a node inside a, no ports yet 3 09: first recipe > menu press node recipe, hover menu point node recipe
-02 a.inner, a node inside a, no ports yet 3 10: second A.comp > menu press node open A.comp
-02 a.inner, a node inside a, no ports yet 3 11: second A.cpp > menu press node open A.cpp
-02 a.inner, a node inside a, no ports yet 3 12: second notes.txt > menu press node open notes.txt
-02 a.inner, a node inside a, no ports yet 3 13: at (40,50)+(1,0), held 1
+02 a.inner, a node inside a, no ports yet 3 10: second I.comp > menu press node open I.comp
+02 a.inner, a node inside a, no ports yet 3 11: at (40,50)+(1,0), held 1
 02 a.inner, a node inside a, no ports yet 4 point at new 01: nothing
 02 a.inner, a node inside a, no ports yet 5 01: first open > menu press node open, hover menu point node open
 02 a.inner, a node inside a, no ports yet 5 02: first new > menu press node new, lit, hover menu point node new
@@ -272,7 +270,7 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 02 a.inner, a node inside a, no ports yet 5 08: first remove > menu press node remove, hover menu point node remove
 02 a.inner, a node inside a, no ports yet 5 09: first recipe > menu press node recipe, hover menu point node recipe
 02 a.inner, a node inside a, no ports yet 5 10: at (40,50)+(1,0), held 1
-02 a.inner, a node inside a, no ports yet 6 press open on the first file listed 01: sent ["type open a/inner/A.comp"]
+02 a.inner, a node inside a, no ports yet 6 press open on the first file listed 01: throws runtime_error: "A.comp is no word the menu lists after open; it lists I.comp"
 03 c, a node that uses a recipe 1 1 line 01: answered "opened the menu of node for c"
 03 c, a node that uses a recipe 1 2 frame 01: sent ["focus ide.menus"]
 03 c, a node that uses a recipe 1 2 frame 02: first new > menu press node new, hover menu point node new

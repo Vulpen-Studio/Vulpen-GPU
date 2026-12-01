@@ -315,10 +315,14 @@ class Menus final : public VP::Operator {
     return values;
   }
 
-  // The node a name pressed is: a node's own, or for a port, as node.port, its node.
+  // The node a name pressed is: a node's own, as the view names it too while it has no
+  // port, as before its first build; or for a port, as node.port, its node.
   static std::string node_of(const Look &look, std::string_view named) {
-    const bool node = std::ranges::any_of(
-        look.ports, [&](const VP::NodePort &port) { return port.node == named; });
+    const bool node =
+        std::ranges::any_of(
+            look.ports, [&](const VP::NodePort &port) { return port.node == named; }) ||
+        (look.view && std::ranges::find(look.view->nodes, named, &VP::Node::name) !=
+                          look.view->nodes.end());
     return node ? std::string(named) : std::string(VP::port_node(named));
   }
 
