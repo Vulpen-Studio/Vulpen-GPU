@@ -127,6 +127,24 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 06 the frame after 10: second remove > menu press ground view remove, hover menu point ground view remove
 06 the frame after 11: second list > menu press ground view list, hover menu point ground view list
 06 the frame after 12: at (40,50)+(1,0), held 1
+07 the start view's ground 1 line 01: answered "opened the menu of ground for <here>/proj"
+07 the start view's ground 2 frame 01: sent ["focus ide.menus"]
+07 the start view's ground 2 frame 02: first new > menu press ground new, hover menu point ground new
+07 the start view's ground 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
+07 the start view's ground 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
+07 the start view's ground 2 frame 05: first view > menu press ground view, hover menu point ground view
+07 the start view's ground 2 frame 06: at (40,50)+(1,0), held 1
+08 point at recipe drop 01: nothing
+09 the frame after 01: sent ["complete recipe drop \"\""]
+09 the frame after 02: first new > menu press ground new, hover menu point ground new
+09 the frame after 03: first recipe > menu press ground recipe, lit, hover menu point ground recipe
+09 the frame after 04: first cd > menu press ground cd, hover menu point ground cd
+09 the frame after 05: first view > menu press ground view, hover menu point ground view
+09 the frame after 06: second drop > menu press ground recipe drop, lit, hover menu point ground recipe drop
+09 the frame after 07: third parts/bar > menu press ground recipe drop parts/bar
+09 the frame after 08: third parts/join > menu press ground recipe drop parts/join
+09 the frame after 09: third components/ > menu press ground recipe drop components/
+09 the frame after 10: at (40,50)+(1,0), held 1
 
 ## Menus.cpp/Menus::follow
 01 menu node for a 01: answered "opened the menu of node for a"
@@ -421,6 +439,16 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 11 the frame after 08: second move > menu press nodes node move, lit, hover menu point nodes node move
 11 the frame after 09: at (40,50)+(1,0), held 1
 12 press node move <node> 01: sent ["type list node move a \"\"", "type list node move b \"\"", "type list node move d \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+13 menu pair for a d, loose taken 1 line 01: answered "opened the menu of pair for a d"
+13 menu pair for a d, loose taken 2 frame 01: sent ["focus ide.menus"]
+13 menu pair for a d, loose taken 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
+13 menu pair for a d, loose taken 2 frame 03: first node > menu press pair node, hover menu point pair node
+13 menu pair for a d, loose taken 2 frame 04: first |
+13 menu pair for a d, loose taken 2 frame 05: first info > menu press pair info, hover menu point pair info
+13 menu pair for a d, loose taken 2 frame 06: first probe > menu press pair probe, hover menu point pair probe
+13 menu pair for a d, loose taken 2 frame 07: first remove > menu press pair remove, hover menu point pair remove
+13 menu pair for a d, loose taken 2 frame 08: at (40,50)+(1,0), held 1
+14 press connect a-loose 01: sent ["type connect a-loose a.loose d.in"]
 
 ## Menus.cpp/Menus::open
 01 menu node for a 1 line 01: answered "opened the menu of node for a"
@@ -727,6 +755,60 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 13 zoom in, muted 2 press 01: sent ["type zoom in"]
 13 zoom in, muted 3 the frame after 01: sent ["focus ide.graph"]
 13 zoom in, muted 3 the frame after 02: at (0,0)+(0,0), held 0
+14 new beside a file, begun in its folder 1 1 line 01: answered "opened the menu of file for <here>/proj/a/A.comp"
+14 new beside a file, begun in its folder 1 2 frame 01: sent ["focus ide.menus"]
+14 new beside a file, begun in its folder 1 2 frame 02: first new > menu press file new, hover menu point file new
+14 new beside a file, begun in its folder 1 2 frame 03: first param > menu press file param, hover menu point file param
+14 new beside a file, begun in its folder 1 2 frame 04: first open > menu press file open, hover menu point file open
+14 new beside a file, begun in its folder 1 2 frame 05: first info > menu press file info, hover menu point file info
+14 new beside a file, begun in its folder 1 2 frame 06: first rename > menu press file rename, hover menu point file rename
+14 new beside a file, begun in its folder 1 2 frame 07: first copy > menu press file copy, hover menu point file copy
+14 new beside a file, begun in its folder 1 2 frame 08: first remove > menu press file remove, hover menu point file remove
+14 new beside a file, begun in its folder 1 2 frame 09: at (40,50)+(1,0), held 1
+14 new beside a file, begun in its folder 2 press 01: sent ["type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+14 new beside a file, begun in its folder 3 the frame after 01: at (0,0)+(0,0), held 0
+15 info of a folder no node names 1 1 line 01: answered "opened the menu of stray for stray"
+15 info of a folder no node names 1 2 frame 01: sent ["focus ide.menus"]
+15 info of a folder no node names 1 2 frame 02: first node > menu press stray node, hover menu point stray node
+15 info of a folder no node names 1 2 frame 03: first info > menu press stray info, hover menu point stray info
+15 info of a folder no node names 1 2 frame 04: first rename > menu press stray rename, hover menu point stray rename
+15 info of a folder no node names 1 2 frame 05: first remove > menu press stray remove, hover menu point stray remove
+15 info of a folder no node names 1 2 frame 06: at (40,50)+(1,0), held 1
+15 info of a folder no node names 2 press 01: sent ["type info ./stray"]
+15 info of a folder no node names 3 the frame after 01: sent ["focus ide.graph"]
+15 info of a folder no node names 3 the frame after 02: at (0,0)+(0,0), held 0
+16 open A.comp, the graph showing nothing 1 1 line 01: answered "opened the menu of node for a"
+16 open A.comp, the graph showing nothing 1 2 frame 01: sent ["focus ide.menus"]
+16 open A.comp, the graph showing nothing 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+16 open A.comp, the graph showing nothing 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+16 open A.comp, the graph showing nothing 1 2 frame 04: first param > menu press node param, hover menu point node param
+16 open A.comp, the graph showing nothing 1 2 frame 05: first open > menu press node open, hover menu point node open
+16 open A.comp, the graph showing nothing 1 2 frame 06: first new > menu press node new, hover menu point node new
+16 open A.comp, the graph showing nothing 1 2 frame 07: first probe > menu press node probe, hover menu point node probe
+16 open A.comp, the graph showing nothing 1 2 frame 08: first cd > menu press node cd, hover menu point node cd
+16 open A.comp, the graph showing nothing 1 2 frame 09: first info > menu press node info, hover menu point node info
+16 open A.comp, the graph showing nothing 1 2 frame 10: first rename > menu press node rename, hover menu point node rename
+16 open A.comp, the graph showing nothing 1 2 frame 11: first copy > menu press node copy, hover menu point node copy
+16 open A.comp, the graph showing nothing 1 2 frame 12: first remove > menu press node remove, hover menu point node remove
+16 open A.comp, the graph showing nothing 1 2 frame 13: first recipe > menu press node recipe, hover menu point node recipe
+16 open A.comp, the graph showing nothing 1 2 frame 14: at (40,50)+(1,0), held 1
+16 open A.comp, the graph showing nothing 2 press 01: sent ["type open <here>/proj/a/A.comp"]
+17 new, begun, no panel named 1 1 line 01: answered "opened the menu of node for a"
+17 new, begun, no panel named 1 2 frame 01: sent ["focus ide.menus"]
+17 new, begun, no panel named 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+17 new, begun, no panel named 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+17 new, begun, no panel named 1 2 frame 04: first param > menu press node param, hover menu point node param
+17 new, begun, no panel named 1 2 frame 05: first open > menu press node open, hover menu point node open
+17 new, begun, no panel named 1 2 frame 06: first new > menu press node new, hover menu point node new
+17 new, begun, no panel named 1 2 frame 07: first probe > menu press node probe, hover menu point node probe
+17 new, begun, no panel named 1 2 frame 08: first cd > menu press node cd, hover menu point node cd
+17 new, begun, no panel named 1 2 frame 09: first info > menu press node info, hover menu point node info
+17 new, begun, no panel named 1 2 frame 10: first rename > menu press node rename, hover menu point node rename
+17 new, begun, no panel named 1 2 frame 11: first copy > menu press node copy, hover menu point node copy
+17 new, begun, no panel named 1 2 frame 12: first remove > menu press node remove, hover menu point node remove
+17 new, begun, no panel named 1 2 frame 13: first recipe > menu press node recipe, hover menu point node recipe
+17 new, begun, no panel named 1 2 frame 14: at (40,50)+(1,0), held 1
+17 new, begun, no panel named 2 press 01: sent ["type begin new a/", "focus ide.terminal.line"]
 
 ## Menus.cpp/Menus::press_for
 01 menu press file remove for two files 01: sent ["type remove a/notes.txt", "type remove a/A.cpp"]

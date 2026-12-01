@@ -213,21 +213,22 @@ struct Framed {
     node.port<VP_VIEW::Typed>("typed").focus = "ide.graph";
     commands.listed = ide_usages();
     commands.now = "proj";
-    // What the terminal completes, as Tab lists it: recipes, one a folder; views; and
-    // more nodes than a column lists.
+    // What the terminal completes, as Tab lists it, at a view's address or none: recipes,
+    // one a folder; views; and more nodes than a column lists.
     commands.answers = [](std::string_view line) -> std::string {
-      if (line == "proj: complete recipe drop \"\"")
+      if (line.starts_with("proj: "))
+        line.remove_prefix(std::string_view("proj: ").size());
+      if (line == "complete recipe drop \"\"")
         return "parts/bar\nparts/join\ncomponents/\n<recipe>";
-      if (line == "proj: complete view switch \"\"" ||
-          line == "proj: complete view close \"\"")
+      if (line == "complete view switch \"\"" || line == "complete view close \"\"")
         return "proj\nshown";
-      if (line == "proj: complete node move \"\"") {
+      if (line == "complete node move \"\"") {
         std::string many;
         for (int at = 1; at <= 17; ++at)
           many += std::format("n{}\n", at);
         return many;
       }
-      return line.starts_with("proj: complete") ? "" : "done";
+      return line.starts_with("complete") ? "" : "done";
     };
   }
   // A path as a person reads it, from where vulpen started, which the cwd context moves,
@@ -515,6 +516,25 @@ void cases(Bench &bench) {
     pressing("13 zoom in, muted",
              {"ground", "project", "for", "<proj>"},
              {"press", "project", "zoom", "in"});
+    pressing("14 new beside a file, begun in its folder",
+             {"file", "for", "<proj>/a/A.comp"},
+             {"press", "file", "new"});
+    pressing("15 info of a folder no node names",
+             {"stray", "for", "stray"},
+             {"press", "stray", "info"});
+    // With the graph showing nothing, a path counts from where vulpen started.
+    Framed nowhere(rows);
+    nowhere.node.port<VP_VIEW::Place>("place").folder.clear();
+    nowhere.opened(
+        rows, "16 open A.comp, the graph showing nothing 1", {"node", "for", "a"});
+    nowhere.menu(rows,
+                 "16 open A.comp, the graph showing nothing 2 press",
+                 {"press", "node", "open", "A.comp"});
+    // A host that names no panel holding the line: the focus alone.
+    Framed unpanelled(rows, {{"line", "ide.terminal.line"}});
+    unpanelled.opened(rows, "17 new, begun, no panel named 1", {"node", "for", "a"});
+    unpanelled.menu(
+        rows, "17 new, begun, no panel named 2 press", {"press", "node", "new"});
   });
 
   // With several pressed: the lines joining them first, then a rule, then those run once
@@ -539,6 +559,12 @@ void cases(Bench &bench) {
     many.frame(rows, "11 the frame after");
     many.menu(
         rows, "12 press node move <node>", {"press", "nodes", "node", "move", "<node>"});
+    // A connection named for the writer's port already: the node's name before it.
+    Framed taken(rows);
+    taken.node.cook.views["proj"].connections.push_back(
+        {.name = "loose", .from = {"b", "out"}, .to = {{"d", "in3"}}});
+    taken.opened(rows, "13 menu pair for a d, loose taken", {"pair", "for", "a", "d"});
+    taken.menu(rows, "14 press connect a-loose", {"press", "pair", "connect", "a-loose"});
   });
 
   // What the menus find for a node pressed: its files, the draw stages they lack, the
@@ -606,6 +632,14 @@ void cases(Bench &bench) {
         rows, "04 the ground, nothing completing", {"ground", "for", "<proj>"});
     headless.menu(rows, "05 point at view switch", {"point", "ground", "view", "switch"});
     headless.frame(rows, "06 the frame after");
+    // Lines going to the view vulpen started with, which no address names.
+    Framed start(rows);
+    start.commands.now = "";
+    start.node.cook.views[""] = start.node.cook.views.at("proj");
+    start.node.cook.view_ports[""] = ports();
+    start.opened(rows, "07 the start view's ground", {"ground", "for", "<proj>"});
+    start.menu(rows, "08 point at recipe drop", {"point", "ground", "recipe", "drop"});
+    start.frame(rows, "09 the frame after");
   });
 
   // menu press, a section, a line's words, for and names: that line run for each, with
