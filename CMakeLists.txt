@@ -63,6 +63,12 @@ if(VULPEN_SANITIZERS)
                       -fno-omit-frame-pointer)
   add_link_options(-fsanitize=${VULPEN_SANITIZERS})
 endif()
+# A crash log names offsets in the program, which only its symbols turn into lines (RC09),
+# so an export built by MSVC keeps them, as its link writes them to a .pdb. /Z7 leaves
+# each object's in the object, where no two compiles write one shared .pdb at once.
+if(VULPEN_EXPORT AND MSVC)
+  add_compile_options(/Z7)
+endif()
 
 # The baseclasses, the GPU layer, are a library of their own, which vulpen and the
 # baseclasses' triangle link, so they build and run without the runtime (RA00). An object
@@ -162,6 +168,13 @@ set_target_properties(vulpen PROPERTIES COMPILE_WARNING_AS_ERROR ON
                                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}$<0:>)
 if(VULPEN_EXPORT)
   set_target_properties(vulpen PROPERTIES OUTPUT_NAME ${exported})
+endif()
+# /DEBUG, which writes the .pdb, turns off what a release link drops and folds, so /OPT
+# turns it on again. The program names its .pdb by the file's name alone, never by the
+# folder it was built in, which may hold a person's name.
+if(VULPEN_EXPORT AND MSVC)
+  set_target_properties(vulpen PROPERTIES PDB_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}$<0:>)
+  target_link_options(vulpen PRIVATE /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%)
 endif()
 
 # Stamped at every build, not at configure: a configure-time stamp keeps naming
@@ -346,7 +359,8 @@ endif()
 # shaders' SPIR-V, where the program looks for them (RP02), and a mark for each C++ file
 # it links in. One folder holds both, as a folder named as the program cannot lie beside
 # it. Where the toolchain strips, the program goes stripped too, so it names none of the
-# code's functions; its symbols stay in the build, which reads a crash log's offsets.
+# code's functions; its symbols stay in the build, which reads a crash log's offsets. An
+# MSVC program holds none to strip: they are in its .pdb, which the build keeps as well.
 if(VULPEN_EXPORT)
   install(TARGETS vulpen RUNTIME DESTINATION .)
   install(DIRECTORY ${VULPEN_EXPORT}/ DESTINATION views/${exported}

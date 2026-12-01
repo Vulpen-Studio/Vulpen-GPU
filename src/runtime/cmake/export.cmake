@@ -127,10 +127,11 @@ and on Windows the same with `windows-x64`. Players get `run/<preset>/`: the pro
 its code. They need a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and
 buffer device address.
 
-On Linux the program in `run/` is stripped; its symbols stay in
-`out/build/linux-x64/${name}.debug`, to read a crash log's offsets with
-`addr2line -f -e out/build/linux-x64/${name}.debug <offset>`. Keep that file; never hand
-it out.
+A crash log names offsets in the program, which its symbols turn into lines. They stay in
+the build, never in `run/`: on Linux in `out/build/linux-x64/${name}.debug`, read with
+`addr2line -f -e out/build/linux-x64/${name}.debug <offset>`, and on Windows in
+`out/build/windows-x64/${name}.pdb`, read with `llvm-symbolizer --relative-address
+--obj=out/build/windows-x64/${name}.exe <offset>`. Keep them; never hand them out.
 ")
 file(WRITE ${marker} "view ${name}\nvulpen ${commit}${state}\n")
 set(done "exported ${name} to ${TO}")
