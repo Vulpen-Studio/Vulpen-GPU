@@ -1,0 +1,272 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/inspect/Inspect.cpp, a call each (src/tools/bench/bench.py).
+
+## Inspect.cpp/Inspect::bind
+graph and folders 01: command ls: lists the view as folders: each node with its files, and each view it hosts; or where the graph in a window is, the folder it shows or the inside of the node it shows
+graph and folders 02: command info [<node>]: shows a node's words, its folder and the files it holds with their lines, or a hosted view's words, and the connections it writes and reads; or by its path a file's node and lines, or a folder's node and what it holds; with none, each the graph has selected under its header
+graph and folders 03: command probe stats [<node>]: prints what each node costs a frame on the CPU and the GPU, in milliseconds smoothed over about a second, as a tree, a node holding others counting theirs, each bar to the costliest beside it; with a node, that node's
+no params 01: command ls: lists the view as folders: each node with its files, and each view it hosts; or where the graph in a window is, the folder it shows or the inside of the node it shows
+no params 02: command info [<node>]: shows a node's words, its folder and the files it holds with their lines, or a hosted view's words, and the connections it writes and reads; or by its path a file's node and lines, or a folder's node and what it holds; with none, each the graph has selected under its header
+no params 03: command probe stats [<node>]: prints what each node costs a frame on the CPU and the GPU, in milliseconds smoothed over about a second, as a tree, a node holding others counting theirs, each bar to the costliest beside it; with a node, that node's
+
+## Inspect.cpp/Inspect::here
+neither sets its param 01: "inner/    view, from <here>/proj/inner/view.vlp"
+neither sets its param 02: "Top.comp  node root"
+neither sets its param 03: "a/"
+neither sets its param 04: "  A.comp"
+neither sets its param 05: "  notes.md"
+neither sets its param 06: "  picture.png"
+neither sets its param 07: "  b/"
+neither sets its param 08: "    B.cpp"
+neither sets its param 09: "c/        recipe parts/bar"
+neither sets its param 10: "d/        recipe bar@0a1b2c3d"
+neither sets its param 11: "  D.frag"
+params naming no node 01: "inner/    view, from <here>/proj/inner/view.vlp"
+params naming no node 02: "Top.comp  node root"
+params naming no node 03: "a/"
+params naming no node 04: "  A.comp"
+params naming no node 05: "  notes.md"
+params naming no node 06: "  picture.png"
+params naming no node 07: "  b/"
+params naming no node 08: "    B.cpp"
+params naming no node 09: "c/        recipe parts/bar"
+params naming no node 10: "d/        recipe bar@0a1b2c3d"
+params naming no node 11: "  D.frag"
+the folders node inside a recipe ide.panel uses 01: "B.cpp"
+the folders node sets it empty, the graph shows inside a 01: "A.comp"
+the folders node sets it empty, the graph shows inside a 02: "notes.md"
+the folders node sets it empty, the graph shows inside a 03: "picture.png"
+the folders node sets it empty, the graph shows inside a 04: "b/"
+the folders node sets it empty, the graph shows inside a 05: "  B.cpp"
+the folders node shows a folder not there 01: "the folder holds nothing"
+the folders node shows an empty folder 01: "the folder holds nothing"
+the folders node shows proj/a 01: "A.comp"
+the folders node shows proj/a 02: "b/"
+the folders node shows proj/a 03: "notes.md"
+the folders node shows proj/a 04: "picture.png"
+the graph shows inside a node the view lacks 01: "inner/    view, from <here>/proj/inner/view.vlp"
+the graph shows inside a node the view lacks 02: "Top.comp  node root"
+the graph shows inside a node the view lacks 03: "a/"
+the graph shows inside a node the view lacks 04: "  A.comp"
+the graph shows inside a node the view lacks 05: "  notes.md"
+the graph shows inside a node the view lacks 06: "  picture.png"
+the graph shows inside a node the view lacks 07: "  b/"
+the graph shows inside a node the view lacks 08: "    B.cpp"
+the graph shows inside a node the view lacks 09: "c/        recipe parts/bar"
+the graph shows inside a node the view lacks 10: "d/        recipe bar@0a1b2c3d"
+the graph shows inside a node the view lacks 11: "  D.frag"
+the graph shows inside c, which uses a recipe 01: "x/"
+the graph shows inside c, which uses a recipe 02: "  X.comp"
+the view ide not running 01: "inner/    view, from <here>/proj/inner/view.vlp"
+the view ide not running 02: "Top.comp  node root"
+the view ide not running 03: "a/"
+the view ide not running 04: "  A.comp"
+the view ide not running 05: "  notes.md"
+the view ide not running 06: "  picture.png"
+the view ide not running 07: "  b/"
+the view ide not running 08: "    B.cpp"
+the view ide not running 09: "c/        recipe parts/bar"
+the view ide not running 10: "d/        recipe bar@0a1b2c3d"
+the view ide not running 11: "  D.frag"
+
+## Inspect.cpp/Inspect::info
+A.comp by its path 01: "path = <here>/proj/a/A.comp"
+A.comp by its path 02: "node = a"
+A.comp by its path 03: "lines = 5: 3 code, 1 comment, 1 blank"
+A.comp by its path 04: "bytes = 42"
+a, a node 01: "param = speed=2"
+a, a node 02: "folder = <here>/proj/a/"
+a, a node 03: "holds A.comp, 5 lines"
+a, a node 04: "holds notes.md, 3 lines"
+a, a node 05: "holds picture.png, 0 lines"
+a, a node 06: "writes out as out"
+a.b, a node inside a 01: "folder = <here>/proj/a/b/"
+a.b, a node inside a 02: "holds B.cpp, 2 lines"
+a.b, a node inside a 03: "reads in from a.out"
+a.typo, a holding no recipe 01: throws runtime_error: "no node, view, file or folder is named a.typo"
+c, a node that uses a recipe 01: "recipe = parts/bar"
+c, a node that uses a recipe 02: "param = x.color=red"
+c, a node that uses a recipe 03: "folder = <here>/library/bar/"
+c.typo, no node of the recipe c uses 01: "inside recipe parts/bar, which node c uses as it is"
+c.x, a node inside the recipe c uses 01: "inside recipe parts/bar, which node c uses as it is"
+c.x, a node inside the recipe c uses 02: "param = color=red"
+d, dropped from a recipe 01: "recipe = bar@0a1b2c3d"
+d, dropped from a recipe 02: "folder = <here>/proj/d/"
+d, dropped from a recipe 03: "holds D.frag, 1 lines"
+d, dropped from a recipe 04: "reads under from inner:"
+gone 01: throws runtime_error: "no node, view, file or folder is named gone"
+inner, a view it hosts 01: "file = <here>/proj/inner/view.vlp"
+inner, a view it hosts 02: "writes its window as window"
+picture.png by its path, no text 01: "path = <here>/proj/a/picture.png"
+picture.png by its path, no text 02: "node = a"
+picture.png by its path, no text 03: "bytes = 4"
+proj by its path, the top's folder 01: "path = <here>/proj/"
+proj by its path, the top's folder 02: "node = root"
+proj by its path, the top's folder 03: "holds Top.comp"
+proj by its path, the top's folder 04: "holds a/"
+proj by its path, the top's folder 05: "holds d/"
+proj by its path, the top's folder 06: "holds inner/"
+proj by its path, the top's folder 07: "holds stray/"
+proj by its path, the top's folder 08: "holds view.vlp"
+proj by its path, the top's folder 09: "lines = 4: 3 code, 1 comment, 0 blank in its 2 files"
+proj/a by its path 01: "path = <here>/proj/a/"
+proj/a by its path 02: "node = a"
+proj/a by its path 03: "holds A.comp"
+proj/a by its path 04: "holds b/"
+proj/a by its path 05: "holds notes.md"
+proj/a by its path 06: "holds picture.png"
+proj/a by its path 07: "lines = 8: 5 code, 1 comment, 2 blank in its 3 files"
+proj/a/ by its path 01: "path = <here>/proj/a/"
+proj/a/ by its path 02: "node = a"
+proj/a/ by its path 03: "holds A.comp"
+proj/a/ by its path 04: "holds b/"
+proj/a/ by its path 05: "holds notes.md"
+proj/a/ by its path 06: "holds picture.png"
+proj/a/ by its path 07: "lines = 8: 5 code, 1 comment, 2 blank in its 3 files"
+proj/stray by its path, a folder no node names 01: "path = <here>/proj/stray/"
+proj/stray by its path, a folder no node names 02: "holds S.comp"
+proj/stray by its path, a folder no node names 03: "lines = 1: 1 code, 0 comment, 0 blank in its 1 file"
+root, the top 01: "folder = <here>/proj/"
+root, the top 02: "holds Top.comp, 2 lines"
+the root of the file system 01: throws runtime_error: "no node, view, file or folder is named /"
+
+## Inspect.cpp/Inspect::info_selected
+a file not there 01: sent ["selected"]
+a file not there 02: throws runtime_error: "nothing is selected; info <node> shows a node, and info <path> a file or a folder"
+a node 01: sent ["selected"]
+a node 02: "[node \"a.b\"]"
+a node 03: "folder = <here>/proj/a/b/"
+a node 04: "holds B.cpp, 2 lines"
+a node 05: "reads in from a.out"
+a view, a file, a folder 01: sent ["selected"]
+a view, a file, a folder 02: "[view \"inner\"]"
+a view, a file, a folder 03: "file = <here>/proj/inner/view.vlp"
+a view, a file, a folder 04: "writes its window as window"
+a view, a file, a folder 05: "[file \"<here>/proj/a/notes.md\"]"
+a view, a file, a folder 06: "path = <here>/proj/a/notes.md"
+a view, a file, a folder 07: "node = a"
+a view, a file, a folder 08: "lines = 3: 2 code, 0 comment, 1 blank"
+a view, a file, a folder 09: "bytes = 14"
+a view, a file, a folder 10: "[folder \"<here>/proj/a/b/\"]"
+a view, a file, a folder 11: "path = <here>/proj/a/b/"
+a view, a file, a folder 12: "node = a.b"
+a view, a file, a folder 13: "holds B.cpp"
+a view, a file, a folder 14: "lines = 2: 1 code, 1 comment, 0 blank in its 1 file"
+c.x and a 01: sent ["selected"]
+c.x and a 02: "[node \"a\"]"
+c.x and a 03: "param = speed=2"
+c.x and a 04: "folder = <here>/proj/a/"
+c.x and a 05: "holds A.comp, 5 lines"
+c.x and a 06: "holds notes.md, 3 lines"
+c.x and a 07: "holds picture.png, 0 lines"
+c.x and a 08: "writes out as out"
+c.x, a node inside the recipe c uses 01: sent ["selected"]
+c.x, a node inside the recipe c uses 02: throws runtime_error: "nothing is selected; info <node> shows a node, and info <path> a file or a folder"
+nothing 01: sent ["selected"]
+nothing 02: throws runtime_error: "nothing is selected; info <node> shows a node, and info <path> a file or a folder"
+nothing here selects 01: throws runtime_error: "nothing here selects nodes; info <node> shows one"
+stray, a folder no node names 01: sent ["selected"]
+stray, a folder no node names 02: throws runtime_error: "nothing is selected; info <node> shows a node, and info <path> a file or a folder"
+
+## Inspect.cpp/Inspect::ls
+a view of nothing 01: "nothing is here: no node, file or view hosted"
+a view of only its top, holding no file 01: "nothing is here: no node, file or view hosted"
+the project 01: "inner/    view, from <here>/proj/inner/view.vlp"
+the project 02: "Top.comp  node root"
+the project 03: "a/"
+the project 04: "  A.comp"
+the project 05: "  notes.md"
+the project 06: "  picture.png"
+the project 07: "  b/"
+the project 08: "    B.cpp"
+the project 09: "c/        recipe parts/bar"
+the project 10: "d/        recipe bar@0a1b2c3d"
+the project 11: "  D.frag"
+
+## Inspect.cpp/Inspect::stats
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 01: "ms a frame  cpu                gpu"
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 02: "g        3.000 ####                         "
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 03: "  p      6.000 ##########                   "
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 04: "    c    4.000 ##########                   "
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 05: "w        8.000 ##########                   "
+g waiting for w, which g.p reads: g, g.p.c, w, g.p 06: "in all: 11.000 ms on the CPU"
+names longer than the header 01: "ms a frame       cpu                gpu"
+names longer than the header 02: "ide.menubar.bar    0.188 ##########                   "
+names longer than the header 03: "  items            0.062 ##########                   "
+names longer than the header 04: "in all: 0.188 ms on the CPU"
+none run yet 01: throws runtime_error: "the view runs no node yet"
+probe stats a 01: "ms a frame  cpu                gpu"
+probe stats a 02: "a      1.500 ##########   2.000 ##########"
+probe stats a 03: "  b    0.500 ##########                   "
+probe stats a 04: "in all: 1.500 ms on the CPU, 2.000 ms on the GPU"
+probe stats c, untimed inside 01: "ms a frame  cpu                gpu"
+probe stats c, untimed inside 02: "c      0.250 ##########       ?           "
+probe stats c, untimed inside 03: "  x                           ?           "
+probe stats c, untimed inside 04: "  y    0.250 ##########                   "
+probe stats c, untimed inside 05: "in all: 0.250 ms on the CPU, 0.000 ms on the GPU, a ? marking a pass the GPU did not time"
+probe stats gone 01: throws runtime_error: "no node named gone runs in the view; probe stats lists them"
+the project 01: "ms a frame  cpu                gpu"
+the project 02: "root    0.100 #                            "
+the project 03: "a       1.500 ##########   2.000 ##########"
+the project 04: "  b     0.500 ##########                   "
+the project 05: "c       0.250 ##               ?           "
+the project 06: "  x                            ?           "
+the project 07: "  y     0.250 ##########                   "
+the project 08: "in all: 1.850 ms on the CPU, 2.000 ms on the GPU, a ? marking a pass the GPU did not time"
+
+## Inspect.cpp/column
+0 of 0 -> "  0.000           "
+0 of 0, none -> "                  "
+0 of 0, untimed -> "      ?           "
+0.05 of 1 -> "  0.050 #         "
+0.5 of 1 -> "  0.500 #####     "
+0.5 of 1, untimed -> "  0.500 #####     "
+1 of 1 -> "  1.000 ##########"
+1 of 2, none -> "                  "
+1000.5 of 2000 -> "1000.500 #####     "
+4e-04 of 1 -> "  0.000           "
+5e-04 of 5e-04 -> "  0.001 ##########"
+nan of 1 -> "    nan           "
+
+## Inspect.cpp/comment_of
+.ini -> ""
+A.CPP -> ""
+A.cpp -> "//"
+A.h -> "//"
+A.inl -> ""
+CMakeLists.txt -> "#"
+Draw.frag -> "//"
+Makefile -> ""
+README.md -> ""
+Sky.glsl -> "//"
+Version.h.in -> "//"
+a.tar.gz -> ""
+export.cmake -> "#"
+menu.ini -> "#"
+run.ps1 -> "#"
+sub/dir/B.comp -> "//"
+view.vlp -> "#"
+
+## Inspect.cpp/lines_of
+# in C++, a directive -> 1: 1 code, 0 comment, 0 blank
+# in a manifest -> 2: 1 code, 1 comment, 0 blank
+Windows line ends -> 3: 1 code, 1 comment, 1 blank
+a // inside a string -> 1: 1 code, 0 comment, 0 blank
+a block comment of three lines, then code -> 4: 4 code, 0 comment, 0 blank
+a comment indented, a tab's blank, a carriage return -> 4: 1 code, 1 comment, 2 blank
+a form feed alone -> 1: 1 code, 0 comment, 0 blank
+a line of code ending in a comment -> 1: 1 code, 0 comment, 0 blank
+a zero byte -> 0: 0 code, 0 comment, 0 blank, no text
+empty -> 0: 0 code, 0 comment, 0 blank
+no comment marker -> 3: 2 code, 0 comment, 1 blank
+one line -> 1: 1 code, 0 comment, 0 blank
+one line, no newline -> 1: 1 code, 0 comment, 0 blank
+two blank lines -> 2: 0 code, 0 comment, 2 blank
+
+## Inspect.cpp/tree_of
+.a, a.: dots at the ends -> .a under none, cpu 1; a. under a, cpu 2; a under none, cpu 6
+a, a.b.c: no a.b between -> a under none, cpu 5; a.b.c under a, cpu 4
+a.b, a, ab: ab is no node inside a -> a.b under a, cpu 2; a under none, cpu 3; ab under none, cpu 8
+g, g.p, g.p.c, w -> g under none, cpu 7; g.p under g, cpu 6; g.p.c under g.p, cpu 4; w under none, cpu 8
+g, g.p.c, w, g.p: g.p waits for w -> g under none, cpu 3; g.p.c under g.p, cpu 4; w under none, cpu 8; g.p under g, cpu 6
+g.p.c, g.p, g: each before its parent -> g.p.c under g.p, cpu 4; g.p under g, cpu 6; g under none, cpu 3
+none -> 

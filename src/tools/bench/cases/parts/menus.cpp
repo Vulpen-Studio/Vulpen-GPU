@@ -1,0 +1,643 @@
+#include "menus/Menus.cpp"
+
+#include "tools/bench/Bench.h"
+#include "tools/bench/Contracts.h"
+#include "tools/bench/Fakes.h"
+#include "tools/bench/Worlds.h"
+
+#include <array>
+#include <filesystem>
+#include <format>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// The library's parts/menus: menu.ini read a line a command, each under the kind of thing
+// pressed; menu <kind> for <names> opens that kind's lines a word a column, where the
+// pointer was, and the sections after it muted; a point opens the words after a word, and
+// a press hands the line it ends to the terminal's type, run, or begun up to the word it
+// wants; escape, or a press anywhere but on a word, shuts it and gives the focus back.
+// A step is a line or a frame; its rows are numbered, as the record sorts its rows, and
+// each step's name starts with its number, so the rows read in the order they ran.
+
+namespace VP::bench {
+
+namespace {
+
+using Params = std::vector<std::pair<std::string, std::string>>;
+
+// The menu command, the one bind registers.
+constexpr std::uint32_t menu_command = 0;
+
+// What the ide's commands port lists: every command a line of the shipped menu.ini
+// sends, and those the menus send themselves.
+std::vector<std::string> ide_usages() {
+  return {"new <file>",
+          "recipe drop <recipe> [<name>]",
+          "recipe make <node> <name>",
+          "recipe sync <node>",
+          "cd [<folder>]",
+          "view new [<name>]",
+          "view load <project>",
+          "view save",
+          "view save as [<name>]",
+          "view switch <view>",
+          "view close [<view>]",
+          "view close force [<view>]",
+          "view remove <project>",
+          "view list",
+          "view show [<image>]",
+          "view rename <name>",
+          "connect <name> <from> <to>",
+          "connect declare <writer> <file> <name>",
+          "disconnect <name>",
+          "param set <node> <key> <value>",
+          "param declare <file> <type> <name>",
+          "open <file>",
+          "probe stats [<node>]",
+          "info [<node>]",
+          "rename <from> <to>",
+          "copy [<from> <to>]",
+          "remove <path>",
+          "remove force <path>",
+          "node move <node> <under>",
+          "node add <node>",
+          "close left <file>",
+          "close right <file>",
+          "close all <file>",
+          "mode edit",
+          "mode perform",
+          "mode toggle",
+          "zoom in",
+          "zoom out",
+          "zoom reset",
+          "help [<command>]",
+          "type <line>",
+          "complete <line>",
+          "focus [<node>]",
+          "panel show <panel>",
+          "menu [<value>...]"};
+}
+
+// A project: a node a with a compute shader, its C++, notes, a hidden file and a folder;
+// a node inside a, a shader its only file, which has no ports yet, as before its first
+// build; a node b with a lone vertex shader; a node c that uses a recipe; a node d with a
+// shader; a view it hosts; a folder no node names; and the library's menu.ini.
+std::filesystem::path tree(const Rows &rows) {
+  const std::filesystem::path place =
+      planted(rows,
+              {"proj/view.vlp=[manifest]\nversion = 1\n",
+               "proj/a/A.comp=void main() {}\n",
+               "proj/a/A.cpp=int a;\n",
+               "proj/a/notes.txt=notes\n",
+               "proj/a/.hidden=x\n",
+               "proj/a/sub",
+               "proj/a/inner/I.comp=void main() {}\n",
+               "proj/b/B.vert=void main() {}\n",
+               "proj/d/D.comp=void main() {}\n",
+               "proj/shown/view.vlp=[manifest]\nversion = 1\n",
+               "proj/stray/S.txt=s\n"});
+  Files::save(place / "menus" / "menu.ini",
+              Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" /
+                          "library" / "parts" / "menus" / "menu.ini"));
+  return place;
+}
+
+View project(const std::filesystem::path &proj) {
+  View view{.name = "proj", .file = proj / "view.vlp"};
+  view.children = {{.name = "shown", .file = proj / "shown" / "view.vlp"}};
+  view.nodes = {{.name = "root"},
+                {.name = "a", .files = {"A.comp", "A.cpp", "notes.txt"}},
+                {.name = "a.inner", .files = {"I.comp"}},
+                {.name = "b", .files = {"B.vert"}},
+                {.name = "c", .recipe = "parts/bar"},
+                {.name = "d", .files = {"D.comp"}}};
+  view.connections = {{.name = "out", .from = {"a", "out"}, .to = {{"b", "in"}}}};
+  return view;
+}
+
+// Its nodes' ports as their binds found them: a's buffer out joined to b's in, a's loose
+// buffer, alike to b's and d's loose ones, its speed, a value a param sets, and a picture
+// it draws; a.inner none yet.
+std::vector<NodePort> ports() {
+  return {
+      {.node = "a",
+       .name = "out",
+       .kind = "buffer",
+       .writes = true,
+       .holds = "Particle",
+       .joined = true},
+      {.node = "a",
+       .name = "loose",
+       .kind = "buffer",
+       .writes = true,
+       .holds = "Particle",
+       .alike = {"b.in2", "d.in"}},
+      {.node = "a", .name = "speed", .kind = "value", .holds = "float"},
+      {.node = "a",
+       .name = "picture",
+       .kind = "image",
+       .writes = true,
+       .holds = "R8G8B8A8_UNORM",
+       .joined = true},
+      {.node = "b", .name = "in", .kind = "buffer", .holds = "Particle", .joined = true},
+      {.node = "b",
+       .name = "in2",
+       .kind = "buffer",
+       .holds = "Particle",
+       .alike = {"a.loose"}},
+      {.node = "d",
+       .name = "in",
+       .kind = "buffer",
+       .holds = "Particle",
+       .alike = {"a.loose"}}};
+}
+
+Event pointer_at(float x, float y) {
+  return {.kind = Event::Kind::pointer, .at = {x, y}};
+}
+Event pressed_down() {
+  return {.kind = Event::Kind::button, .down = true, .name = "left"};
+}
+Event key_down(std::string name) {
+  return {.kind = Event::Kind::key, .down = true, .name = std::move(name)};
+}
+
+// A word a column shows: its label and the line its press sends, lit on the path chosen,
+// muted, and the line the pointer coming onto it sends; | for the rule.
+std::string item_text(const VP_VIEW::Item &item) {
+  if (item.label.empty() && item.command.empty())
+    return "|";
+  std::string text = std::format("{} > {}", item.label, item.command);
+  if (item.current)
+    text += ", lit";
+  if (item.role)
+    text += ", " + std::string(VP_VIEW::role_names.at(*item.role));
+  if (!item.hover.empty())
+    text += ", hover " + item.hover;
+  return text;
+}
+
+// The rows of a step, numbered; none answered says so.
+void told(Rows &rows, std::string_view what, std::vector<std::string> lines) {
+  if (lines.empty())
+    lines.emplace_back("nothing");
+  for (std::size_t at = 0; at < lines.size(); ++at)
+    rows.row(std::format("{} {:02}: {}", what, at + 1, lines[at]));
+}
+
+struct Framed {
+  Running<Menus> node;
+  FakeCommands commands;
+  FakeInput input;
+  std::filesystem::path place;
+  std::filesystem::path proj;
+
+  explicit Framed(const Rows &rows,
+                  Params params = {{"line", "ide.terminal.line"},
+                                   {"shows", "ide.terminal"}})
+      : node(std::move(params)), place(tree(rows)), proj(place / "proj") {
+    node.bind.node_name = "ide.menus";
+    node.bind.view_named = "ide";
+    node.bound();
+    node.files.node_files = {(place / "menus" / "menu.ini").string()};
+    node.cook.file_port = &node.files;
+    node.cook.command_port = &commands;
+    node.cook.input_port = &input;
+    node.cook.views = {{"proj", project(proj)}};
+    node.cook.views["shown"] = View{.name = "shown", .file = proj / "shown" / "view.vlp"};
+    node.cook.view_ports = {{"proj", ports()}};
+    node.port<VP_VIEW::Rect>("area") = {.offset = {5, 6}, .extent = {300, 200}};
+    node.port<VP_VIEW::Place>("place").folder = proj.string();
+    node.port<VP_VIEW::Typed>("typed").focus = "ide.graph";
+    commands.listed = ide_usages();
+    commands.now = "proj";
+    // What the terminal completes, as Tab lists it: recipes, one a folder; views; and
+    // more nodes than a column lists.
+    commands.answers = [](std::string_view line) -> std::string {
+      if (line == "proj: complete recipe drop \"\"")
+        return "parts/bar\nparts/join\ncomponents/\n<recipe>";
+      if (line == "proj: complete view switch \"\"" ||
+          line == "proj: complete view close \"\"")
+        return "proj\nshown";
+      if (line == "proj: complete node move \"\"") {
+        std::string many;
+        for (int at = 1; at <= 17; ++at)
+          many += std::format("n{}\n", at);
+        return many;
+      }
+      return line.starts_with("proj: complete") ? "" : "done";
+    };
+  }
+  // A path as a person reads it, from where vulpen started, which the cwd context moves,
+  // or whole: <here> for the row's folder either way.
+  std::string seen(std::string text) const {
+    const std::string from_start =
+        place.lexically_proximate(std::filesystem::current_path()).generic_string();
+    for (std::size_t at = text.find(from_start);
+         !from_start.empty() && at != std::string::npos;
+         at = text.find(from_start, at))
+      text.replace(at, from_start.size(), "<here>");
+    return VP::bench::here(text, place);
+  }
+  // A menu line, <proj> in its words the project's folder: what it sent, then what it
+  // answered or refused.
+  void menu(Rows &rows, std::string_view what, std::vector<std::string> words) {
+    for (std::string &word : words)
+      if (word.starts_with("<proj>"))
+        word = proj.string() + word.substr(std::string_view("<proj>").size());
+    FakeCall call;
+    call.running = {menu_command};
+    call.words = std::move(words);
+    call.views = node.cook.views;
+    call.command_port = &commands;
+    call.file_port = &node.files;
+    commands.sent.clear();
+    std::vector<std::string> lines;
+    try {
+      node.called(call);
+      for (const std::string &reply : call.replies)
+        lines.push_back("answered " + escaped(reply));
+    } catch (...) {
+      lines.push_back(thrown());
+    }
+    if (!commands.sent.empty())
+      lines.insert(lines.begin(), "sent " + show(commands.sent, rows.names()));
+    for (std::string &line : lines)
+      line = seen(std::move(line));
+    told(rows, what, std::move(lines));
+  }
+  // A frame of these events, and the keys typed to the node in focus: what it sent, each
+  // column's words, where the menus show and whether they hold the pointer.
+  void frame(Rows &rows,
+             std::string_view what,
+             std::vector<Event> events = {},
+             std::vector<Event> typed = {}) {
+    input.given = std::move(events);
+    node.port<VP_VIEW::Typed>("typed").events = std::move(typed);
+    commands.sent.clear();
+    node.cook.held = 0;
+    std::vector<std::string> lines;
+    try {
+      node.cooked();
+    } catch (...) {
+      lines.push_back(thrown());
+    }
+    if (!commands.sent.empty())
+      lines.push_back("sent " + show(commands.sent, rows.names()));
+    for (const std::string_view column : {"first", "second", "third"})
+      for (const VP_VIEW::Item &item : node.port<VP_VIEW::Items>(column))
+        lines.push_back(std::format("{} {}", column, item_text(item)));
+    lines.push_back(std::format("at {}, held {}",
+                                show(node.port<VP_VIEW::Rect>("at"), rows.names()),
+                                node.cook.held));
+    for (std::string &line : lines)
+      line = seen(std::move(line));
+    told(rows, what, std::move(lines));
+  }
+  // menu <section> for <names>, then the frame after it, the pointer there.
+  void opened(Rows &rows, std::string_view what, std::vector<std::string> words) {
+    menu(rows, std::format("{} 1 line", what), std::move(words));
+    frame(rows, std::format("{} 2 frame", what), {pointer_at(40, 50)});
+  }
+};
+
+} // namespace
+
+void cases(Bench &bench) {
+  // Its command, with its usage and help (RV04), its params, its file and its ports.
+  bench.check("Menus.cpp/Menus::bind", [](Rows &rows) {
+    for (const Params &params : {Params{{"line", "t.line"}, {"shows", "t"}},
+                                 Params{{"line", "t.line"}},
+                                 Params{}}) {
+      Running<Menus> node(params);
+      std::vector<std::string> lines;
+      try {
+        node.bound();
+        lines = node.bind.asked;
+      } catch (...) {
+        lines.push_back(thrown());
+      }
+      told(rows, std::format("{} params", params.size()), std::move(lines));
+    }
+  });
+
+  bench.check("Lines.h/words_of", [](Rows &rows) {
+    for (const std::string_view text : {"", "a", "  a  b\t\nc\r\n", " \t\r\n"})
+      rows.row(
+          std::format("{} -> {}", escaped(text), show(::words_of(text), rows.names())));
+  });
+
+  // A word of only marks, which a column never shows.
+  bench.check("Lines.h/only_marks", [](Rows &rows) {
+    for (const std::string_view word : {"{}",
+                                        "{/}",
+                                        "{}:",
+                                        "{/}/<path>",
+                                        "{1}{2}",
+                                        "x{}",
+                                        "{image}",
+                                        "{nope}",
+                                        "",
+                                        "{{}}"})
+      rows.row(std::format("{} -> {}", escaped(word), only_marks(std::string(word))));
+  });
+
+  // A line's columns, the placeholder a column lists, and what the line asks: refused
+  // where no command takes it, or it takes more columns than the menu has.
+  bench.check("Lines.h/line_of", [](Rows &rows) {
+    // A usage's words are views: the strings outlive the rows.
+    const std::vector<std::string> listed = ide_usages();
+    std::vector<Usage> usages;
+    for (const std::string &usage : listed)
+      usages.push_back({.usage = usage, .help = {}});
+    for (const std::string_view text : {"connect <link>",
+                                        "param set {} <key> <value>",
+                                        "new {/}/<start>",
+                                        "new {/}/<name>",
+                                        "{}: view save as <name>",
+                                        "node move {1} {2}",
+                                        "node move {} <node>",
+                                        "view show {image}",
+                                        "recipe drop <recipe> <name>",
+                                        "open {/}/<path",
+                                        "cd ..",
+                                        "copy",
+                                        "help",
+                                        "nothing here",
+                                        "{}:",
+                                        "view save as now <recipe>",
+                                        "zoom in <link>",
+                                        "copy {} <file>"}) {
+      try {
+        const ::Line line = line_of(text, "s", usages);
+        rows.row(std::format(
+            "{} -> columns {}, first {}, listed {} {}{}{}{}{}{}",
+            text,
+            show(std::vector<std::string>(line.columns().begin(), line.columns().end()),
+                 rows.names()),
+            line.first,
+            line.listed,
+            line.kind.empty() ? "none" : line.kind,
+            line.prefix.empty() ? "" : " after " + line.prefix,
+            line.joins() ? ", joins" : "",
+            line.wants() ? ", wants a word" : "",
+            line.names_subject() ? ", names what was pressed" : "",
+            line.names_image() ? ", names an image" : ""));
+      } catch (...) {
+        rows.row(std::format("{} -> {}", text, thrown()));
+      }
+    }
+  });
+
+  // Each line under its section, in order; refused, naming the line, for a line before
+  // a section, a section no name or one the command takes itself, and a line twice.
+  bench.check("Lines.h/lines_of", [](Rows &rows) {
+    // A usage's words are views: the strings outlive the rows.
+    const std::vector<std::string> listed = ide_usages();
+    std::vector<Usage> usages;
+    for (const std::string &usage : listed)
+      usages.push_back({.usage = usage, .help = {}});
+    const std::string shipped =
+        Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" / "library" /
+                    "parts" / "menus" / "menu.ini");
+    std::vector<std::string> sections;
+    for (const ::Line &line : lines_of(shipped, usages))
+      if (sections.empty() || !sections.back().starts_with(line.section + " "))
+        sections.push_back(line.section + " 1");
+      else
+        sections.back() =
+            std::format("{} {}",
+                        line.section,
+                        std::stoi(sections.back().substr(line.section.size())) + 1);
+    rows.row("the library's menu.ini -> " + show(sections, rows.names()));
+    for (const std::string_view text : {"cd ..\n",
+                                        "[]\ncd ..\n",
+                                        "[point]\ncd ..\n",
+                                        "[node\ncd ..\n",
+                                        "[a]\ncd ..\n# c\n\ncd ..\n",
+                                        "[a]\ncd ..\n[b]\ncd ..\n",
+                                        "[a]\ncd .. # back\nnope {}\n"}) {
+      try {
+        std::vector<std::string> read;
+        for (const ::Line &line : lines_of(text, usages))
+          read.push_back(std::format("[{}] {}", line.section, ::joined(line.words)));
+        rows.row(std::format("{} -> {}", escaped(text), show(read, rows.names())));
+      } catch (...) {
+        rows.row(std::format("{} -> {}", escaped(text), thrown()));
+      }
+    }
+  });
+
+  // menu with no words shuts the menus; with sections it opens them, for names too;
+  // refused for a section menu.ini lacks, for with no names or no sections, and a point
+  // or a press while none shows.
+  bench.check("Menus.cpp/Menus::command", [](Rows &rows) {
+    Framed frame(rows);
+    frame.menu(rows, "01 menu", {});
+    frame.menu(rows, "02 menu ground project", {"ground", "project"});
+    frame.menu(rows, "03 menu node for a d", {"node", "for", "a", "d"});
+    frame.menu(rows, "04 menu nope", {"nope"});
+    frame.menu(rows, "05 menu for a", {"for", "a"});
+    frame.menu(rows, "06 menu node for", {"node", "for"});
+    Framed shut(rows);
+    shut.menu(rows, "07 menu point node info, none showing", {"point", "node", "info"});
+    shut.menu(rows, "08 menu press node, too few words", {"press", "node"});
+    shut.menu(rows, "09 menu press node info, none showing", {"press", "node", "info"});
+  });
+
+  // A node's menu: opened where the pointer is, the focus taken, the pointer held; each
+  // word a point opens shows the words after it; a press on a word that ends a line hands
+  // it on, or begins it, showing the terminal's panel and giving it the focus; the menus
+  // shut the frame after, giving the focus back unless a line was begun.
+  bench.check("Menus.cpp/Menus::open", [](Rows &rows) {
+    Framed frame(rows);
+    frame.opened(rows, "01 menu node for a", {"node", "for", "a"});
+    frame.menu(rows, "02 point at connect", {"point", "node", "connect"});
+    frame.frame(rows, "03 the frame after");
+    frame.menu(rows, "04 point at connect loose", {"point", "node", "connect", "loose"});
+    frame.frame(rows, "05 the frame after");
+    frame.menu(rows, "06 point at param set", {"point", "node", "param", "set"});
+    frame.frame(rows, "07 the frame after");
+    frame.menu(rows, "08 point at open", {"point", "node", "open"});
+    frame.frame(rows, "09 the frame after");
+    frame.menu(rows, "10 point at new", {"point", "node", "new"});
+    frame.frame(rows, "11 the frame after");
+    frame.menu(rows, "12 press new, begun", {"press", "node", "new"});
+    frame.frame(rows, "13 the frame after, a line begun: the focus kept");
+    frame.frame(rows, "14 the frame after that");
+  });
+
+  // A press: a line whole run, a value a column listed, a link's two words; a word no
+  // column listed refused, naming those listed; a word that ends no line opens the words
+  // after it and keeps the menus.
+  bench.check("Menus.cpp/Menus::press", [](Rows &rows) {
+    const auto pressing = [&](std::string_view what,
+                              std::vector<std::string> opening,
+                              std::vector<std::string> words) {
+      Framed frame(rows);
+      frame.opened(rows, std::format("{} 1", what), std::move(opening));
+      frame.menu(rows, std::format("{} 2 press", what), std::move(words));
+      frame.frame(rows, std::format("{} 3 the frame after", what));
+    };
+    pressing("01 info", {"node", "for", "a"}, {"press", "node", "info"});
+    pressing("02 open A.comp", {"node", "for", "a"}, {"press", "node", "open", "A.comp"});
+    pressing("03 open gone.txt, no file listed",
+             {"node", "for", "a"},
+             {"press", "node", "open", "gone.txt"});
+    pressing("04 connect loose d.in",
+             {"node", "for", "a"},
+             {"press", "node", "connect", "loose", "d.in"});
+    pressing("05 param set speed, a value wanted",
+             {"node", "for", "a"},
+             {"press", "node", "param", "set", "speed"});
+    pressing(
+        "06 param, which ends no line", {"node", "for", "a"}, {"press", "node", "param"});
+    pressing("07 view show on a's picture",
+             {"port", "for", "a.picture"},
+             {"press", "port", "view", "show"});
+    pressing("08 connect b.in2 on a's loose port",
+             {"port", "for", "a.loose"},
+             {"press", "port", "connect", "b.in2"});
+    pressing("09 view save of the view shown",
+             {"view", "for", "shown"},
+             {"press", "view", "view", "save"});
+    pressing("10 view close of the manifest",
+             {"manifest", "for", "<proj>/view.vlp"},
+             {"press", "manifest", "view", "close"});
+    pressing("11 recipe drop components/, a folder",
+             {"ground", "project", "for", "<proj>"},
+             {"press", "ground", "recipe", "drop", "components/"});
+    pressing("12 view switch shown",
+             {"ground", "project", "for", "<proj>"},
+             {"press", "ground", "view", "switch", "shown"});
+    pressing("13 zoom in, muted",
+             {"ground", "project", "for", "<proj>"},
+             {"press", "project", "zoom", "in"});
+  });
+
+  // With several pressed: the lines joining them first, then a rule, then those run once
+  // for each; a link labelled by its connection's name; node move from the first to the
+  // second; past sixteen nodes the placeholder, whose press lists them.
+  bench.check("Menus.cpp/Menus::links_of", [](Rows &rows) {
+    Framed pair(rows);
+    pair.opened(rows, "01 menu pair for a d", {"pair", "for", "a", "d"});
+    pair.menu(rows, "02 press connect loose", {"press", "pair", "connect", "loose"});
+    Framed moved(rows);
+    moved.opened(rows, "03 menu pair for a d", {"pair", "for", "a", "d"});
+    moved.menu(rows, "04 press node move", {"press", "pair", "node", "move"});
+    Framed each(rows);
+    each.opened(rows, "05 menu pair for a d", {"pair", "for", "a", "d"});
+    each.menu(rows, "06 press info", {"press", "pair", "info"});
+    Framed three(rows);
+    three.opened(rows, "07 menu nodes for a b d", {"nodes", "for", "a", "b", "d"});
+    three.menu(rows, "08 press connect loose", {"press", "nodes", "connect", "loose"});
+    Framed many(rows);
+    many.opened(rows, "09 menu nodes for a b d", {"nodes", "for", "a", "b", "d"});
+    many.menu(rows, "10 point at node move", {"point", "nodes", "node", "move"});
+    many.frame(rows, "11 the frame after");
+    many.menu(
+        rows, "12 press node move <node>", {"press", "nodes", "node", "move", "<node>"});
+  });
+
+  // What the menus find for a node pressed: its files, the draw stages they lack, the
+  // values a param sets, the connections joining it; for a node inside another, as for
+  // any other node, its own folder's.
+  bench.check("Menus.cpp/Menus::found", [](Rows &rows) {
+    const auto found_for = [&](std::string_view what, std::string named) {
+      Framed frame(rows);
+      frame.opened(rows, std::format("{} 1", what), {"node", "for", named});
+      frame.menu(
+          rows, std::format("{} 2 point at open", what), {"point", "node", "open"});
+      frame.frame(rows, std::format("{} 3", what));
+      frame.menu(rows, std::format("{} 4 point at new", what), {"point", "node", "new"});
+      frame.frame(rows, std::format("{} 5", what));
+      frame.menu(rows,
+                 std::format("{} 6 press open on the first file listed", what),
+                 {"press", "node", "open", "A.comp"});
+    };
+    found_for("01 b, a lone vertex shader", "b");
+    found_for("02 a.inner, a node inside a, no ports yet", "a.inner");
+    found_for("03 c, a node that uses a recipe", "c");
+    Framed ground(rows);
+    ground.opened(rows,
+                  "04 the ground of the project, by its folder's path",
+                  {"ground", "project", "for", "<proj>"});
+    ground.menu(rows, "05 point at new", {"point", "ground", "new"});
+    ground.frame(rows, "06 the frame after");
+    Framed file(rows);
+    file.opened(rows, "07 a's A.comp, by its path", {"file", "for", "<proj>/a/A.comp"});
+    file.menu(rows, "08 point at param declare", {"point", "file", "param", "declare"});
+    file.frame(rows, "09 the frame after");
+  });
+
+  // Escape typed to it shuts it, and a press anywhere the frame after the one it opened
+  // in; the press another node opened it for shuts nothing.
+  bench.check("Menus.cpp/Menus::follow", [](Rows &rows) {
+    Framed frame(rows);
+    frame.menu(rows, "01 menu node for a", {"node", "for", "a"});
+    frame.frame(
+        rows, "02 the frame it opens in, the press that opened it", {pressed_down()});
+    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menus";
+    frame.frame(rows, "03 escape typed to it", {}, {key_down("escape")});
+    frame.frame(rows, "04 the frame after");
+    // As the keys part takes the line focus ide.graph, the frame after.
+    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.graph";
+    frame.menu(rows, "05 menu node for a", {"node", "for", "a"});
+    frame.frame(rows, "06 the frame it opens in");
+    frame.frame(rows, "07 a press elsewhere", {pressed_down()});
+    frame.frame(rows, "08 the frame after");
+    frame.frame(rows, "09 a press with none shown", {pressed_down()});
+  });
+
+  // What the terminal completes for a word, as Tab lists it; none where nothing
+  // completes, as headless.
+  bench.check("Menus.cpp/Menus::completed", [](Rows &rows) {
+    Framed frame(rows);
+    frame.opened(rows, "01 the ground", {"ground", "for", "<proj>"});
+    frame.menu(rows, "02 point at recipe drop", {"point", "ground", "recipe", "drop"});
+    frame.frame(rows, "03 the frame after");
+    Framed headless(rows);
+    std::vector<std::string> usages = ide_usages();
+    std::erase(usages, "complete <line>");
+    headless.commands.listed = usages;
+    headless.opened(
+        rows, "04 the ground, nothing completing", {"ground", "for", "<proj>"});
+    headless.menu(rows, "05 point at view switch", {"point", "ground", "view", "switch"});
+    headless.frame(rows, "06 the frame after");
+  });
+
+  // menu press, a section, a line's words, for and names: that line run for each, with
+  // no menu showing, as a key does; refused for a line that wants a word or lists one.
+  bench.check("Menus.cpp/Menus::press_for", [](Rows &rows) {
+    Framed frame(rows);
+    frame.menu(
+        rows,
+        "01 menu press file remove for two files",
+        {"press", "file", "remove", "for", "<proj>/a/notes.txt", "<proj>/a/A.cpp"});
+    frame.menu(
+        rows, "02 menu press node info for a", {"press", "node", "info", "for", "a"});
+    frame.menu(rows,
+               "03 menu press node param set for a, wanting words",
+               {"press", "node", "param", "set", "for", "a"});
+    frame.menu(rows, "04 menu press node for a", {"press", "node", "for", "a"});
+    frame.menu(rows, "05 menu press node info for", {"press", "node", "info", "for"});
+    frame.menu(
+        rows, "06 menu press nope info for a", {"press", "nope", "info", "for", "a"});
+  });
+
+  // menu.ini read again as it changes, while the menus show too; a mistake in it stops
+  // the node, naming the line.
+  bench.check("Menus.cpp/Menus::read", [](Rows &rows) {
+    Framed frame(rows);
+    frame.opened(rows, "01 menu node for a", {"node", "for", "a"});
+    Files::save(frame.place / "menus" / "menu.ini", "[node]\ninfo {}\nprobe stats {}\n");
+    frame.frame(rows, "02 menu.ini of two lines, the frame after");
+    Files::save(frame.place / "menus" / "menu.ini", "[node]\ninfo {}\nnope {}\n");
+    frame.frame(rows, "03 menu.ini naming no command, the frame after");
+    frame.menu(rows, "04 menu node for a, then", {"node", "for", "a"});
+  });
+}
+
+} // namespace VP::bench
