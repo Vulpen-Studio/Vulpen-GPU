@@ -1,11 +1,12 @@
-// The platform: every call to the OS and to GLFW (RA01). It runs past 1000 lines (CPP12),
-// as the files, the terminal, processes, the window and its input, and how a module
-// loads differ by system, and each system's branch reads best beside the other's.
+// The platform: every call to the OS (RA01) but the window's, which each kind of system
+// makes in a file of its own (PlatformDesktop.cpp). It runs past 1000 lines (CPP12), as
+// the files, the terminal, processes, a crash and how a module loads differ by system,
+// and each system's branch reads best beside the other's.
 #include "baseclasses/Platform.h"
 
 #include "baseclasses/Fail.h"
+#include "baseclasses/PlatformInput.h"
 
-#include <GLFW/glfw3.h>
 #define SOKOL_AUDIO_IMPL
 #include <sokol_audio.h>
 #include <time.h>
@@ -63,77 +64,6 @@ constexpr std::size_t input_chunk = 4096;  // bytes of standard input one read t
 constexpr std::size_t common_columns = 80; // as a terminal starts
 // At most this much input a frame, so input that never pauses cannot hold a frame.
 constexpr std::size_t input_per_call = 16 * input_chunk;
-// What the desktop knows the window by, as Wayland's app id and X11's class, so a dock
-// finds it again after a click minimized it; without it GLFW sends none on Wayland.
-constexpr const char *app_id = "vulpen";
-
-[[noreturn]] void glfw_failed(const char *call) {
-  const char *description = nullptr;
-  glfwGetError(&description);
-  fail("{} failed: {}", call, description ? description : "no reason given");
-}
-
-// The keys a layout prints no character for, by GLFW's code; F1 to F12 follow on.
-constexpr std::array<std::pair<int, std::string_view>, 24> named_keys{
-    {{GLFW_KEY_SPACE, "space"},
-     {GLFW_KEY_ENTER, "enter"},
-     {GLFW_KEY_KP_ENTER, "enter"},
-     {GLFW_KEY_ESCAPE, "escape"},
-     {GLFW_KEY_TAB, "tab"},
-     {GLFW_KEY_BACKSPACE, "backspace"},
-     {GLFW_KEY_INSERT, "insert"},
-     {GLFW_KEY_DELETE, "delete"},
-     {GLFW_KEY_LEFT, "left"},
-     {GLFW_KEY_RIGHT, "right"},
-     {GLFW_KEY_UP, "up"},
-     {GLFW_KEY_DOWN, "down"},
-     {GLFW_KEY_PAGE_UP, "page_up"},
-     {GLFW_KEY_PAGE_DOWN, "page_down"},
-     {GLFW_KEY_HOME, "home"},
-     {GLFW_KEY_END, "end"},
-     {GLFW_KEY_LEFT_SHIFT, "shift"},
-     {GLFW_KEY_RIGHT_SHIFT, "shift"},
-     {GLFW_KEY_LEFT_CONTROL, "control"},
-     {GLFW_KEY_RIGHT_CONTROL, "control"},
-     {GLFW_KEY_LEFT_ALT, "alt"},
-     {GLFW_KEY_RIGHT_ALT, "alt"},
-     {GLFW_KEY_LEFT_SUPER, "super"},
-     {GLFW_KEY_RIGHT_SUPER, "super"}}};
-constexpr std::array<std::string_view, 12> function_keys{
-    "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"};
-// GLFW_MOUSE_BUTTON_LEFT, RIGHT and MIDDLE, in that order.
-constexpr std::array<std::string_view, 3> buttons{"left", "right", "middle"};
-// A gamepad's buttons, as keys, in GLFW's order of GLFW_GAMEPAD_BUTTON_A on, so a part
-// binds them as it binds keys; and its sticks and triggers, as axes, by GLFW's names.
-constexpr std::array<std::string_view, GLFW_GAMEPAD_BUTTON_LAST + 1> gamepad_buttons{
-    "gamepad_a",
-    "gamepad_b",
-    "gamepad_x",
-    "gamepad_y",
-    "gamepad_left_bumper",
-    "gamepad_right_bumper",
-    "gamepad_back",
-    "gamepad_start",
-    "gamepad_guide",
-    "gamepad_left_thumb",
-    "gamepad_right_thumb",
-    "gamepad_dpad_up",
-    "gamepad_dpad_right",
-    "gamepad_dpad_down",
-    "gamepad_dpad_left"};
-constexpr std::string_view left_stick = "gamepad_left";
-constexpr std::string_view right_stick = "gamepad_right";
-constexpr std::string_view left_trigger = "gamepad_left_trigger";
-constexpr std::string_view right_trigger = "gamepad_right_trigger";
-
-// A gamepad at rest, as none present reads too: no button down, its sticks centered and
-// its triggers let go, which GLFW reads as -1, so a pad unplugged lets go of all.
-GLFWgamepadstate resting() {
-  GLFWgamepadstate state{};
-  state.axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] = -1.0f;
-  state.axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = -1.0f;
-  return state;
-}
 // UTF-8 (RFC 3629): a character past ASCII takes a first byte that marks how many bytes
 // follow it, each carrying six more bits of the character.
 constexpr std::uint32_t ascii_end = 0x80;
@@ -159,6 +89,16 @@ std::size_t utf8_length(unsigned char first) {
              : 2 + static_cast<std::size_t>(mark - first_marks.begin());
 }
 
+// The folder a file goes in, made when missing; one that cannot be made is left for the
+// file's own open to name.
+void make_folder_of(const std::filesystem::path &file) {
+  std::error_code failed;
+  if (file.has_parent_path())
+    std::filesystem::create_directories(file.parent_path(), failed);
+}
+
+} // namespace
+
 std::string utf8(std::uint32_t point) {
   if (point < ascii_end)
     return std::string(1, static_cast<char>(point));
@@ -173,76 +113,6 @@ std::string utf8(std::uint32_t point) {
   text[0] = static_cast<char>(first_marks[extra - 1] | point);
   return text;
 }
-
-// Empty for a key with no name, which the window hands on no event for.
-std::string key_name(int key, int scancode) {
-  const auto named =
-      std::ranges::find(named_keys, key, &decltype(named_keys)::value_type::first);
-  if (named != named_keys.end())
-    return std::string(named->second);
-  if (key >= GLFW_KEY_F1 && key < GLFW_KEY_F1 + static_cast<int>(function_keys.size()))
-    return std::string(function_keys[static_cast<std::size_t>(key - GLFW_KEY_F1)]);
-  const char *const printed = glfwGetKeyName(key, scancode);
-  return printed ? printed : "";
-}
-
-// Set only while the window polls, so no callback outlives its input (C13).
-WindowInput *input_of(GLFWwindow *window) {
-  return static_cast<WindowInput *>(glfwGetWindowUserPointer(window));
-}
-
-void on_key(GLFWwindow *window, int key, int scancode, int action, int) {
-  const std::string name = key_name(key, scancode);
-  if (WindowInput *const input = input_of(window); input && !name.empty())
-    input->key(name, action != GLFW_RELEASE);
-}
-
-void on_text(GLFWwindow *window, unsigned int point) {
-  if (WindowInput *const input = input_of(window))
-    input->text(utf8(point));
-}
-
-// GLFW places the pointer in screen units, which a scaled display maps to more pixels;
-// the frame block's cursor counts pixels.
-void on_pointer(GLFWwindow *window, double x, double y) {
-  WindowInput *const input = input_of(window);
-  if (!input)
-    return;
-  int width = 0;
-  int height = 0;
-  int pixels_x = 0;
-  int pixels_y = 0;
-  glfwGetWindowSize(window, &width, &height);
-  glfwGetFramebufferSize(window, &pixels_x, &pixels_y);
-  input->pointer(static_cast<float>(width == 0 ? x : x * pixels_x / width),
-                 static_cast<float>(height == 0 ? y : y * pixels_y / height));
-}
-
-void on_button(GLFWwindow *window, int button, int action, int) {
-  WindowInput *const input = input_of(window);
-  if (input && button >= 0 && button < static_cast<int>(buttons.size()))
-    input->button(buttons[static_cast<std::size_t>(button)], action == GLFW_PRESS);
-}
-
-void on_wheel(GLFWwindow *window, double x, double y) {
-  if (WindowInput *const input = input_of(window))
-    input->wheel(static_cast<float>(x), static_cast<float>(y));
-}
-
-void on_focus(GLFWwindow *window, int focused) {
-  if (WindowInput *const input = input_of(window))
-    input->focus(focused == GLFW_TRUE);
-}
-
-// The folder a file goes in, made when missing; one that cannot be made is left for the
-// file's own open to name.
-void make_folder_of(const std::filesystem::path &file) {
-  std::error_code failed;
-  if (file.has_parent_path())
-    std::filesystem::create_directories(file.parent_path(), failed);
-}
-
-} // namespace
 
 // Its message where the build keeps them, else its number, each a value that outlives
 // the run; atomic, as the device's thread sets them while the caller's reads.
@@ -333,16 +203,20 @@ std::string Speakers::trouble() const {
   return message ? message : std::format("sokol_audio's item {}", _trouble->item.load());
 }
 
-// A name of the table, or one printable character, as a layout's key prints it without
+// A name of the lists, or one printable character, as a layout's key prints it without
 // shift, as glfwGetKeyName gives it, so a letter is lower case.
 bool key_named(std::string_view name) {
-  return std::ranges::find(named_keys, name, &decltype(named_keys)::value_type::second) !=
-             named_keys.end() ||
+  return std::ranges::find(unprinted_keys, name) != unprinted_keys.end() ||
          std::ranges::find(function_keys, name) != function_keys.end() ||
          std::ranges::find(gamepad_buttons, name) != gamepad_buttons.end() ||
          (!name.empty() && static_cast<unsigned char>(name.front()) > ' ' &&
           (name.front() < 'A' || name.front() > 'Z') &&
           name.size() == utf8_length(static_cast<unsigned char>(name.front())));
+}
+
+bool axis_named(std::string_view name) {
+  return name == left_stick || name == right_stick || name == left_trigger ||
+         name == right_trigger;
 }
 
 #ifdef _WIN32
@@ -1464,170 +1338,6 @@ Library &Library::operator=(Library &&other) noexcept {
   std::swap(_handle, other._handle);
   std::swap(_copy, other._copy);
   return *this;
-}
-
-Desktop::Desktop() {
-  // GLFW then finds Vulkan through the loader vulpen links, not a second one.
-  glfwInitVulkanLoader(vkGetInstanceProcAddr);
-  if (!glfwInit())
-    glfw_failed("glfwInit");
-}
-
-Desktop::~Desktop() {
-  glfwTerminate();
-}
-
-void Desktop::poll() const {
-  glfwPollEvents();
-}
-
-Window::Window(const Desktop &, const std::string &title, VkExtent2D size)
-    : _pad(std::make_unique<GLFWgamepadstate>(resting())),
-      _placed(std::make_unique<Placed>()) {
-  glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-  // It fills the screen as it opens, as an editor does; size is what it is restored to.
-  glfwWindowHint(GLFW_MAXIMIZED, GLFW_TRUE);
-  glfwWindowHintString(GLFW_WAYLAND_APP_ID, app_id);
-  glfwWindowHintString(GLFW_X11_CLASS_NAME, app_id);
-  glfwWindowHintString(GLFW_X11_INSTANCE_NAME, app_id);
-  _window = glfwCreateWindow(static_cast<int>(size.width),
-                             static_cast<int>(size.height),
-                             title.c_str(),
-                             nullptr,
-                             nullptr);
-  if (!_window)
-    glfw_failed("glfwCreateWindow");
-  glfwSetKeyCallback(_window, on_key);
-  glfwSetCharCallback(_window, on_text);
-  glfwSetCursorPosCallback(_window, on_pointer);
-  glfwSetMouseButtonCallback(_window, on_button);
-  glfwSetScrollCallback(_window, on_wheel);
-  glfwSetWindowFocusCallback(_window, on_focus);
-}
-
-Window::~Window() {
-  glfwDestroyWindow(_window);
-}
-
-void Window::title(const std::string &title) const {
-  glfwSetWindowTitle(_window, title.c_str());
-}
-
-// On the monitor it is on most, the primary as GLFW knows no other way; back where and
-// as large as it was.
-void Window::fullscreen(bool fills) const {
-  const bool fills_now = glfwGetWindowMonitor(_window) != nullptr;
-  if (fills == fills_now)
-    return;
-  if (fills) {
-    glfwGetWindowPos(_window, &_placed->x, &_placed->y);
-    glfwGetWindowSize(_window, &_placed->width, &_placed->height);
-    GLFWmonitor *const monitor = glfwGetPrimaryMonitor();
-    const GLFWvidmode *const mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
-    if (!mode)
-      throw std::runtime_error("the desktop names no monitor to fill");
-    glfwSetWindowMonitor(
-        _window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
-  } else {
-    glfwSetWindowMonitor(_window,
-                         nullptr,
-                         _placed->x,
-                         _placed->y,
-                         _placed->width,
-                         _placed->height,
-                         GLFW_DONT_CARE);
-  }
-}
-
-// Hidden and held in the window, the pointer moves without end, as a camera that turns
-// by it wants; raw where the desktop offers it, so no acceleration bends the moves.
-void Window::lock_pointer(bool locked) const {
-  glfwSetInputMode(
-      _window, GLFW_CURSOR, locked ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
-  if (glfwRawMouseMotionSupported() == GLFW_TRUE)
-    glfwSetInputMode(_window, GLFW_RAW_MOUSE_MOTION, locked ? GLFW_TRUE : GLFW_FALSE);
-}
-
-bool axis_named(std::string_view name) {
-  return name == left_stick || name == right_stick || name == left_trigger ||
-         name == right_trigger;
-}
-
-// The first gamepad present, as GLFW maps it, handed on where it changed since the poll
-// before: a button as a key, a stick as an axis from -1 to 1 each way, y down, and a
-// trigger as one from 0, let go, to 1, as GLFW's -1 to 1 maps to it.
-void Window::poll_gamepad(WindowInput &input) const {
-  // Read into its own state, as GLFW zeroes it before a read that fails, as one of a pad
-  // unplugged meanwhile does.
-  GLFWgamepadstate state = resting();
-  for (int pad = GLFW_JOYSTICK_1; pad <= GLFW_JOYSTICK_LAST; ++pad)
-    if (GLFWgamepadstate read{};
-        glfwJoystickIsGamepad(pad) == GLFW_TRUE && glfwGetGamepadState(pad, &read)) {
-      state = read;
-      break;
-    }
-  for (std::size_t button = 0; button < gamepad_buttons.size(); ++button)
-    if (state.buttons[button] != _pad->buttons[button])
-      input.key(gamepad_buttons[button], state.buttons[button] == GLFW_PRESS);
-  const auto moved = [&](int x, int y) {
-    return state.axes[x] != _pad->axes[x] || state.axes[y] != _pad->axes[y];
-  };
-  if (moved(GLFW_GAMEPAD_AXIS_LEFT_X, GLFW_GAMEPAD_AXIS_LEFT_Y))
-    input.axis(left_stick,
-               state.axes[GLFW_GAMEPAD_AXIS_LEFT_X],
-               state.axes[GLFW_GAMEPAD_AXIS_LEFT_Y]);
-  if (moved(GLFW_GAMEPAD_AXIS_RIGHT_X, GLFW_GAMEPAD_AXIS_RIGHT_Y))
-    input.axis(right_stick,
-               state.axes[GLFW_GAMEPAD_AXIS_RIGHT_X],
-               state.axes[GLFW_GAMEPAD_AXIS_RIGHT_Y]);
-  const auto pulled = [&](int trigger) { return (state.axes[trigger] + 1.0f) / 2.0f; };
-  for (const auto &[trigger, name] :
-       {std::pair{GLFW_GAMEPAD_AXIS_LEFT_TRIGGER, left_trigger},
-        std::pair{GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER, right_trigger}})
-    if (state.axes[trigger] != _pad->axes[trigger])
-      input.axis(name, pulled(trigger), 0.0f);
-  *_pad = state;
-}
-
-bool Window::poll(WindowInput &input) const {
-  glfwSetWindowUserPointer(_window, &input);
-  glfwPollEvents();
-  glfwSetWindowUserPointer(_window, nullptr);
-  poll_gamepad(input);
-  const bool asked = glfwWindowShouldClose(_window) == GLFW_TRUE;
-  glfwSetWindowShouldClose(_window, GLFW_FALSE);
-  return !asked;
-}
-
-void Window::wait(WindowInput &input, std::chrono::nanoseconds most) const {
-  glfwSetWindowUserPointer(_window, &input);
-  glfwWaitEventsTimeout(std::chrono::duration<double>(most).count());
-  glfwSetWindowUserPointer(_window, nullptr);
-}
-
-VkExtent2D Window::size() const {
-  int width = 0;
-  int height = 0;
-  glfwGetFramebufferSize(_window, &width, &height);
-  return {static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)};
-}
-
-std::string Window::clipboard() const {
-  const char *const text = glfwGetClipboardString(_window);
-  if (!text)
-    glfwGetError(nullptr); // an empty clipboard is no failure a later call should report
-  return text ? text : "";
-}
-
-void Window::copy(const std::string &text) const {
-  glfwSetClipboardString(_window, text.c_str());
-}
-
-VkSurfaceKHR Window::surface(VkInstance instance) const {
-  VkSurfaceKHR surface = VK_NULL_HANDLE;
-  if (glfwCreateWindowSurface(instance, _window, nullptr, &surface) != VK_SUCCESS)
-    glfw_failed("glfwCreateWindowSurface");
-  return surface;
 }
 
 bool SharedLock::alone() const {

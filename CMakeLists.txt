@@ -95,6 +95,7 @@ add_library(baseclasses OBJECT
   src/baseclasses/Passes.cpp
   src/baseclasses/Pipelines.cpp
   src/baseclasses/Platform.cpp
+  src/baseclasses/PlatformDesktop.cpp
   src/baseclasses/Resources.cpp
   src/baseclasses/Shader.cpp
   src/baseclasses/Swapchain.cpp)

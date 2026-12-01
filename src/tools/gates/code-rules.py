@@ -59,7 +59,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "src"
 VENDORED = SOURCE / "external-libraries"  # not our code, so not our rules
-PLATFORM = {"src/baseclasses/Platform.h", "src/baseclasses/Platform.cpp"}
+PLATFORM = {"src/baseclasses/Platform.h", "src/baseclasses/Platform.cpp",
+            "src/baseclasses/PlatformDesktop.cpp"}
 # What any file may include; the include map says which files do.
 LIBRARIES = ("vulkan/", "glm/", "vk_mem_alloc.h", "stb_truetype.h", "stb_image.h",
              "stb_image_write.h", "tiny_obj_loader.h", "sokol_audio.h")

@@ -1344,26 +1344,6 @@ the first let go, the second holding it -> beside another
 ## Platform.cpp/Terminal
 colors -> false; columns -> 80
 
-## Platform.cpp/Window
-closed as it waits -> the next poll says so true, the one after false
-copy, then clipboard -> "copied \xc3\xa9"
-made 640x480 -> size 640x480
-poll with nothing sent -> open true
-the device goes -> done
-wait with an event sent -> at once true
-wait with nothing sent -> as long as given true
-
-## Platform.cpp/Window, its desktop calls
-fullscreen false -> done; on a monitor false, size 640x480
-fullscreen false -> done; on a monitor false, size 640x480
-fullscreen true -> done; on a monitor true, size 1280x720
-fullscreen true -> done; on a monitor true, size 1280x720
-lock_pointer false -> cursor normal, raw motion 0 (offered 1)
-lock_pointer true -> cursor disabled, raw motion 1 (offered 1)
-the device goes -> done
-title -> "a title, \xc3\xa9"
-two polls, no gamepad present -> 0 keys or axes handed on
-
 ## Platform.cpp/axis_named
 "" -> axis false, key false
 "gamepad" -> axis false, key false
@@ -1462,9 +1442,6 @@ this build hears sound -> true
 
 ## Platform.cpp/output_as_written
 again, then a\nb\r\n to standard output and c\r\n to standard error; printed "a\nb\r\n"; to stderr "c\r\n"
-
-## Platform.cpp/resting
-buttons 000000000000000; axes 0 0 0 0 -1 -1
 
 ## Platform.cpp/utf8
 (0) -> "\x00"

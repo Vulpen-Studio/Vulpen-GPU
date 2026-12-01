@@ -12,9 +12,6 @@
 #include <string>
 #include <string_view>
 
-struct GLFWgamepadstate;
-struct GLFWwindow;
-
 namespace VP {
 
 // "And did all drink the same spiritual drink: for they drank of that spiritual Rock that
@@ -239,7 +236,8 @@ public:
   void poll() const;
 };
 
-// A desktop window through GLFW. Only a view that draws opens one (V07).
+// A window on the system's display, made by the system's own window file: a desktop's
+// through GLFW (PlatformDesktop.cpp). Only a view that draws opens one (V07).
 class Window {
 public:
   // Maximized, size what restoring it gives, on a desktop that outlives it. Throws,
@@ -272,20 +270,10 @@ public:
   void lock_pointer(bool locked) const;
 
 private:
-  void poll_gamepad(WindowInput &input) const;
-
-  struct Placed {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-  };
-
-  GLFWwindow *_window = nullptr;
-  // What the gamepad held at the poll before, and where the window was before it filled
-  // the monitor, behind pointers, as the window's polls are const.
-  std::unique_ptr<GLFWgamepadstate> _pad;
-  std::unique_ptr<Placed> _placed;
+  // What the system's window holds, in the file that makes it, as each system's differs;
+  // behind a pointer too as the window's polls are const, and change it.
+  struct Held;
+  std::unique_ptr<Held> _held;
 };
 
 // What sokol_audio said went wrong last, set from the device's thread (Platform.cpp).
