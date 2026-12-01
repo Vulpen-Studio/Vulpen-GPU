@@ -439,10 +439,10 @@ void cases(Bench &bench) {
                                                    {"game/view.vlp=version 1",
                                                     "game/n/N.comp=main",
                                                     "game/save.txt=shipped",
-                                                    "player/"});
+                                                    "home/player/"});
       const std::string ran = rows.quiet([&] {
         Rig rig(folder);
-        rig.ports.keep_apart(folder / "game", folder / "player");
+        rig.ports.keep_apart(folder / "game", folder / "home" / "player");
         if (saved)
           rig.file_port().save(std::string_view(in(folder, "save.txt")), "player's");
         return said([&] { call(rig.file_port(), folder); });
@@ -489,6 +489,28 @@ void cases(Bench &bench) {
     });
     kept("a path outside the game", false, [&](FilePort &port, const auto &folder) {
       port.save(std::string_view((folder / "elsewhere.txt").string()), "x");
+    });
+    std::vector<std::string> names;
+    kept("list the game's folder", true, [&](FilePort &port, const auto &folder) {
+      names = port.list(in(folder, ""));
+    });
+    rows.row("list the game's folder, the player's saved first, names " +
+             show(names, rows.names()));
+    // The player's copy of the view starts as the one the program ships, its comments
+    // kept, and a second save writes over the player's own.
+    const auto view_of = [](const std::filesystem::path &folder) {
+      View view{.name = "game", .file = folder / "game" / "view.vlp"};
+      view.nodes.push_back({.name = "n"});
+      return view;
+    };
+    kept("save the view", false, [&](FilePort &port, const auto &folder) {
+      port.save(view_of(folder), in(folder, "view.vlp"));
+    });
+    kept("save the view twice", false, [&](FilePort &port, const auto &folder) {
+      port.save(view_of(folder), in(folder, "view.vlp"));
+      View second = view_of(folder);
+      second.nodes.push_back({.name = "m"});
+      port.save(second, in(folder, "view.vlp"));
     });
   });
 

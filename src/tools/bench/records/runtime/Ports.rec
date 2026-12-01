@@ -1,18 +1,22 @@
 # The rows of src/runtime/Ports.h and src/runtime/Ports.cpp, a call each (src/tools/bench/bench.py).
 
 ## Ports.cpp/a player's files kept apart
-a path outside the game -> done; then [elsewhere.txt=x, game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
-copy save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/copy.txt=player's, player/save.txt=player's]
-make a folder -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/slots/]
-read save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
+a path outside the game -> done; then [elsewhere.txt=x, game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/]
+copy save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/copy.txt=player's, home/player/save.txt=player's]
+list the game's folder, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/save.txt=player's]
+list the game's folder, the player's saved first, names ["n/", "save.txt", "view.vlp"]
+make a folder -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/slots/]
+read save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/]
 read save.txt reads "shipped"
-read save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=player's]
+read save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/save.txt=player's]
 read save.txt, the player's saved first reads "player's"
-remove save.txt -> throws "<here>/game/save.txt: the program ships it, so it stays as it is; only a player's own files go or move"; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
-remove save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1]
-rename save.txt -> throws "<here>/game/save.txt: the program ships it, so it stays as it is; only a player's own files go or move"; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
-rename save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/renamed.txt=player's]
-save save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=x]
+remove save.txt -> throws "<here>/game/save.txt: the program ships it, so it stays as it is; only a player's own files go or move"; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/]
+remove save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/]
+rename save.txt -> throws "<here>/game/save.txt: the program ships it, so it stays as it is; only a player's own files go or move"; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/]
+rename save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/renamed.txt=player's]
+save save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/save.txt=x]
+save the view -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/view.vlp=[manifest]\nversion = 1\n\n[node "n"]\n]
+save the view twice -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, home/, home/player/, home/player/view.vlp=[manifest]\nversion = 1\n\n[node "n"]\n\n[node "m"]\n]
 
 ## Ports.cpp/axes, window lines and sound, with no window
 a frame of 4: 4 frames
