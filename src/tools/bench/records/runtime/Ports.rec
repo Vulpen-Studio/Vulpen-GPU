@@ -1,5 +1,19 @@
 # The rows of src/runtime/Ports.h and src/runtime/Ports.cpp, a call each (src/tools/bench/bench.py).
 
+## Ports.cpp/a player's files kept apart
+a path outside the game -> done; then [elsewhere.txt=x, game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
+copy save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/copy.txt=player's, player/save.txt=player's]
+make a folder -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/slots/]
+read save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
+read save.txt reads "shipped"
+read save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=player's]
+read save.txt, the player's saved first reads "player's"
+remove save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/view.vlp=version 1, player/]
+remove save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1]
+rename save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/renamed.txt=shipped, game/view.vlp=version 1, player/]
+rename save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/renamed.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=player's]
+save save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=x]
+
 ## Ports.cpp/axes, window lines and sound, with no window
 a frame of 4: 4 frames
 input axis gamepad_a 0 0 -> refused: gamepad_a is no axis: an axis is gamepad_left or gamepad_right, a stick, or gamepad_left_trigger or gamepad_right_trigger

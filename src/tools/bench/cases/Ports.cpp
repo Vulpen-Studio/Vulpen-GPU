@@ -425,6 +425,73 @@ void cases(Bench &bench) {
         run(each, false, ", of a copy the build reads no folder of");
   });
 
+  // An exported program's player keeps their own files apart from what it ships: a write
+  // under the shipped folder lands at the same path in the player's, and a read finds it
+  // there first; each call on a fresh tree, a save of the player's made first where the
+  // row says so, what it says and the tree after.
+  bench.check("Ports.cpp/a player's files kept apart", [](Rows &rows) {
+    using Call = std::function<void(FilePort &, const std::filesystem::path &)>;
+    const auto in = [](const std::filesystem::path &folder, std::string_view path) {
+      return (folder / "game" / path).string();
+    };
+    const auto kept = [&](std::string_view what, bool saved, const Call &call) {
+      const std::filesystem::path folder = planted(rows,
+                                                   {"game/view.vlp=version 1",
+                                                    "game/n/N.comp=main",
+                                                    "game/save.txt=shipped",
+                                                    "player/"});
+      const std::string ran = rows.quiet([&] {
+        Rig rig(folder);
+        rig.ports.keep_apart(folder / "game", folder / "player");
+        if (saved)
+          rig.file_port().save(std::string_view(in(folder, "save.txt")), "player's");
+        return said([&] { call(rig.file_port(), folder); });
+      });
+      rows.row(here(std::format("{}{} -> {}; then {}",
+                                what,
+                                saved ? ", the player's saved first" : "",
+                                ran,
+                                tree_of(folder)),
+                    folder));
+    };
+    const auto read_out = [&](std::string_view what, bool saved, std::string_view path) {
+      std::string text;
+      kept(what, saved, [&](FilePort &port, const std::filesystem::path &folder) {
+        text = port.read(in(folder, path));
+      });
+      rows.row(std::format("{}{} reads {}",
+                           what,
+                           saved ? ", the player's saved first" : "",
+                           escaped(text)));
+    };
+    read_out("read save.txt", false, "save.txt");
+    read_out("read save.txt", true, "save.txt");
+    kept("save save.txt", false, [&](FilePort &port, const auto &folder) {
+      port.save(std::string_view(in(folder, "save.txt")), "x");
+    });
+    kept("make a folder", false, [&](FilePort &port, const auto &folder) {
+      port.make(in(folder, "slots"));
+    });
+    kept("copy save.txt", true, [&](FilePort &port, const auto &folder) {
+      port.copy(in(folder, "save.txt"), in(folder, "copy.txt"));
+    });
+    kept("rename save.txt", true, [&](FilePort &port, const auto &folder) {
+      port.rename(in(folder, "save.txt"), in(folder, "renamed.txt"));
+    });
+    kept("rename save.txt", false, [&](FilePort &port, const auto &folder) {
+      port.rename(in(folder, "save.txt"), in(folder, "renamed.txt"));
+    });
+    kept("remove save.txt", true, [&](FilePort &port, const auto &folder) {
+      port.remove(in(folder, "save.txt"));
+    });
+    kept("remove save.txt", false, [&](FilePort &port, const auto &folder) {
+      port.remove(in(folder, "save.txt"));
+    });
+    kept("a path outside the game", false, [&](FilePort &port, const auto &folder) {
+      port.save(std::string_view((folder / "elsewhere.txt").string()), "x");
+    });
+  });
+
   // With no window, copy and paste keep to the port, for a node reading the input whole
   // and for one outside a hold alike.
   bench.check("Ports.cpp/the clipboard, with no window", [](Rows &rows) {
