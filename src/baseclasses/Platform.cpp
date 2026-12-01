@@ -406,8 +406,10 @@ std::filesystem::path Files::user_folder(std::string_view program) {
 namespace {
 
 constexpr std::size_t registry_text_size = 256;
+constexpr int first_windows_11_build = 22000;
 
-// A text value the registry holds under the machine's key; empty when it holds none.
+// A text value the registry holds under the machine's key, without the blanks around it,
+// as a CPU pads its name to a fixed length; empty when it holds none.
 std::string registry_text(const char *key, const char *value) {
   std::array<char, registry_text_size> text{};
   DWORD size = static_cast<DWORD>(text.size());
@@ -415,13 +417,29 @@ std::string registry_text(const char *key, const char *value) {
           HKEY_LOCAL_MACHINE, key, value, RRF_RT_REG_SZ, nullptr, text.data(), &size) !=
       ERROR_SUCCESS)
     return {};
-  return text.data();
+  const std::string_view held = text.data();
+  const std::size_t start = held.find_first_not_of(' ');
+  if (start == std::string_view::npos)
+    return {};
+  return std::string(held.substr(start, held.find_last_not_of(' ') - start + 1));
+}
+
+// Windows 11 keeps Windows 10 as its product name; its build, 22000 and on, tells them
+// apart.
+std::string windows_name(const char *version, std::string_view build) {
+  constexpr std::string_view ten = "Windows 10";
+  std::string name = registry_text(version, "ProductName");
+  int number = 0;
+  const bool parsed =
+      std::from_chars(build.data(), build.data() + build.size(), number).ec ==
+      std::errc{};
+  if (parsed && number >= first_windows_11_build && name.starts_with(ten))
+    name.replace(0, ten.size(), "Windows 11");
+  return name;
 }
 
 } // namespace
 
-// Windows 11 keeps Windows 10 as its product name; its build, 22000 and on, tells them
-// apart.
 std::string describe_machine() {
   constexpr const char *version = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
   constexpr const char *processor = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
@@ -433,10 +451,11 @@ std::string describe_machine() {
       system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM64   ? "arm64"
       : system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 ? "x86_64"
                                                                       : "x86";
+  const std::string build = registry_text(version, "CurrentBuildNumber");
   return std::format("{} {} build {} {}; {} with {} threads; {:.1f} GiB of memory",
-                     registry_text(version, "ProductName"),
+                     windows_name(version, build),
                      registry_text(version, "DisplayVersion"),
-                     registry_text(version, "CurrentBuildNumber"),
+                     build,
                      architecture,
                      registry_text(processor, "ProcessorNameString"),
                      system.dwNumberOfProcessors,
