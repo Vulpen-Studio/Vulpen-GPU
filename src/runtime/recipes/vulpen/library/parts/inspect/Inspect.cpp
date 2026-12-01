@@ -500,11 +500,13 @@ class Inspect final : public VP::Operator {
     Rows rows;
     for (const std::size_t root : roots)
       cost_rows(costs, tree, root, roots, 0, rows);
-    std::size_t width = 0;
+    // The names' column as wide as its heading at least, so each time stands under its.
+    constexpr std::string_view heading = "ms a frame";
+    std::size_t width = heading.size();
     for (const auto &[name, columns] : rows)
       width = std::max(width, name.size());
-    call.reply(std::format(
-        "{:<{}}  {:<{}} {}", "ms a frame", width, "cpu", 8 + bar_room, "gpu"));
+    call.reply(
+        std::format("{:<{}}  {:<{}} {}", heading, width, "cpu", 8 + bar_room, "gpu"));
     for (const auto &[name, columns] : rows)
       call.reply(std::format("{:<{}}  {}", name, width, columns));
     Weight frame;
