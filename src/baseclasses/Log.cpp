@@ -168,18 +168,18 @@ Log::Speaking::~Speaking() {
 }
 
 // Kept to the views a part showing the log keeps to, as a node's info lines are, since a
-// print is no problem.
+// print is no problem. An error's write remembers it, as every write does.
 void Log::printed(std::string_view text, bool error) const {
-  remember(error ? Level::error : Level::info, Tag::out, _speaker.node, text);
   if (error)
-    write(Level::error, _speaker.shown, Tag::out, _speaker.view, _speaker.node, text);
-  else
-    print(Level::info,
-          Tag::out,
-          _speaker.view,
-          _speaker.node,
-          text,
-          Level::warn <= _speaker.shown && kept(Level::info, _speaker.view));
+    return write(
+        Level::error, _speaker.shown, Tag::out, _speaker.view, _speaker.node, text);
+  remember(Level::info, Tag::out, _speaker.node, text);
+  print(Level::info,
+        Tag::out,
+        _speaker.view,
+        _speaker.node,
+        text,
+        Level::warn <= _speaker.shown && kept(Level::info, _speaker.view));
 }
 
 // Unbuffered, so a line goes to the log as it ends, and no character waits in the stream

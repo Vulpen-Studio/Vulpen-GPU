@@ -173,14 +173,13 @@ the room exactly -> 1048576 bytes, header kept true, last line kept true
 02       <time> info  {run} <machine>
 03       <time> info  {out} n: said
 04       <time> error {!!!} n: broke
-05       <time> info  {rep} previous line repeated 1x
-06       <time> info  {run} after
-07       <time> info  {rep} previous line repeated 1x
-08       <time> debug {run} last
-09 {run} the session's lines, which source replays:
-10       node add n
-11 <rule>
-12 <credit>
+05       <time> info  {run} after
+06       <time> info  {rep} previous line repeated 1x
+07       <time> debug {run} last
+08 {run} the session's lines, which source replays:
+09       node add n
+10 <rule>
+11 <credit>
 
 ## Log.cpp/Log::kept
 ([""], debug, "") -> true
