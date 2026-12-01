@@ -241,6 +241,7 @@ class Inspect final : public VP::Operator {
       throw std::runtime_error("nothing here selects nodes; info <node> shows one");
     const std::string selected = call.commands().send("selected");
     const VP::View &view = call.view();
+    const VP::View &running = call.unfolded();
     bool shown = false;
     for (std::size_t at = 0; at < selected.size();) {
       const std::size_t end = std::min(selected.find('\n', at), selected.size());
@@ -248,15 +249,23 @@ class Inspect final : public VP::Operator {
       at = end + 1;
       const bool hosted =
           std::ranges::find(view.children, node, &VP::Child::name) != view.children.end();
+      // A node inside a recipe a node uses too, as the graph shows such a node's inside,
+      // which only the view as it runs holds.
       const bool named =
-          std::ranges::find(view.nodes, node, &VP::Node::name) != view.nodes.end();
+          std::ranges::find(view.nodes, node, &VP::Node::name) != view.nodes.end() ||
+          std::ranges::find(running.nodes, node, &VP::Node::name) != running.nodes.end();
       if (hosted || named) {
         call.reply(std::format("[{} \"{}\"]", hosted ? "view" : "node", node));
         info(call, view, node);
         shown = true;
-      } else if (node.find('/') != std::string::npos) {
-        // Named from where vulpen started, as the graph names what it sends.
-        shown = info_path(call, view, std::filesystem::absolute(node), true) || shown;
+      } else {
+        // Named from where vulpen started, as the graph names what it sends; or a folder
+        // no node names yet by the node it would be, as the graph names a stray (RV08).
+        const std::filesystem::path path =
+            node.find('/') != std::string::npos
+                ? std::filesystem::absolute(node)
+                : view.file.parent_path() / VP::folder_in(view, node);
+        shown = info_path(call, view, path, true) || shown;
       }
     }
     if (!shown)
