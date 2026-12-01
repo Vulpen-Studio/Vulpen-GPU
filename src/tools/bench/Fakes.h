@@ -336,10 +336,11 @@ public:
   // What the GPU wrote to the node's readback the frame before, as a case sets it; none
   // set, refused.
   std::optional<std::vector<std::byte>> readback;
-  // Each view's costs by its name, as a case sets them: none set, refused; each pointer
-  // handed to a view, as a line, and how often the node held it; and the images
+  // Each view's costs and ports by its name, as a case sets them: none set, refused; each
+  // pointer handed to a view, as a line, and how often the node held it; and the images
   // uploaded, which an empty one is none of.
   std::map<std::string, std::vector<Cost>, std::less<>> view_costs;
+  std::map<std::string, std::vector<NodePort>, std::less<>> view_ports;
   std::vector<std::string> handed;
   std::size_t held = 0;
   std::set<std::uint32_t> filled;
@@ -412,8 +413,11 @@ public:
   void hold_pointer() override {
     ++held;
   }
-  std::span<const NodePort> ports(std::string_view) const override {
-    unanswered("cook", "ports");
+  std::span<const NodePort> ports(std::string_view name) const override {
+    if (view_ports.empty())
+      unanswered("cook", "ports");
+    const auto found = view_ports.find(name);
+    return found == view_ports.end() ? std::span<const NodePort>() : found->second;
   }
   void hand_pointer(std::string_view view, glm::vec2 at, glm::vec2 extent) override {
     handed.push_back(std::format("{} at ({} {}) size ({} {})",
@@ -577,8 +581,9 @@ public:
 };
 
 // A command's call as a case makes it: the command a node registered and its words, the
-// view it addresses, the views by name, the view unfolded, and the ports a case hands it;
-// each reply kept, and each name kept for the log. A port a case hands none of refused.
+// view it addresses and its costs, the views by name, the view unfolded, and the ports a
+// case hands it; each reply kept, and each name kept for the log. A port a case hands
+// none of refused.
 class FakeCall final : public Call {
 public:
   Command running{};
@@ -586,6 +591,7 @@ public:
   std::vector<std::string> replies;
   std::vector<std::string> kept;
   View addressed;
+  std::vector<Cost> addressed_costs;
   View unfolded_view;
   std::map<std::string, View, std::less<>> views;
   CommandPort *command_port = nullptr;
@@ -615,7 +621,7 @@ public:
     return found == views.end() ? nullptr : &found->second;
   }
   std::span<const Cost> costs() const override {
-    return {};
+    return addressed_costs;
   }
   FilePort &files() override {
     if (!file_port)
