@@ -183,6 +183,18 @@ std::size_t key(std::string_view bytes, std::vector<Event> &events) {
   return 1;
 }
 
+// Kept apart, a rename or a remove changes the player's own copy, kept; a file only the
+// program ships is refused, as a player's run leaves what it ships as it is (A02).
+void check_owned(const std::filesystem::path &shipped,
+                 const std::filesystem::path &kept) {
+  std::error_code none;
+  if (kept != shipped && !std::filesystem::exists(kept, none) &&
+      std::filesystem::exists(shipped, none))
+    fail("{}: the program ships it, so it stays as it is; only a player's own files go "
+         "or move",
+         shipped.string());
+}
+
 } // namespace
 
 void Ports::keep_apart(const std::filesystem::path &from,
@@ -291,13 +303,16 @@ void Ports::save(std::string_view file, std::string_view text) {
 
 // A folder's files go one by one, its last taking it, as a delete is undone a file at a
 // time, so what goes of a view is known only after: the whole view once its manifest
-// went, as nothing then builds it, else the highest folder the remove left gone.
+// went, as nothing then builds it, else the highest folder the remove left gone. Kept
+// apart, the player's copy goes, and what the program ships shows again.
 void Ports::remove(std::string_view file) {
   const std::filesystem::path path = normal(absolute(file));
   const std::filesystem::path view = view_of(path);
   std::error_code none;
   const bool folder = std::filesystem::is_directory(path, none);
-  Files::remove(readable(absolute(file)));
+  const std::filesystem::path player = written(absolute(file));
+  check_owned(absolute(file), player);
+  Files::remove(player);
   _moved.push_back({absolute(file).lexically_normal().string(), {}});
   listing_changed(absolute(file));
   if (view.empty())
@@ -342,13 +357,16 @@ void Ports::copy(std::string_view from, std::string_view to) {
 
 // A move into a hidden folder, past those its old place is in, as remove's into a trash
 // under .vulpen/, takes the path out of sight: what follows moves lets it go, as at a
-// delete, so an editor holding it never writes into the trash.
+// delete, so an editor holding it never writes into the trash. Kept apart, the player's
+// copy moves, in the player's folder.
 void Ports::rename(std::string_view from, std::string_view to) {
   const std::filesystem::path path = normal(absolute(from));
   const std::filesystem::path view = view_of(path);
   std::error_code none;
   const bool folder = std::filesystem::is_directory(path, none);
-  Files::rename(absolute(from), absolute(to));
+  const std::filesystem::path player = written(absolute(from));
+  check_owned(absolute(from), player);
+  Files::rename(player, written(absolute(to)));
   const std::filesystem::path moved = absolute(to).lexically_normal();
   const bool hides =
       std::ranges::any_of(moved.lexically_relative(path.parent_path()),

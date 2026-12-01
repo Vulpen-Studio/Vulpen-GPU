@@ -8,10 +8,10 @@ read save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=s
 read save.txt reads "shipped"
 read save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=player's]
 read save.txt, the player's saved first reads "player's"
-remove save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/view.vlp=version 1, player/]
+remove save.txt -> throws "<here>/game/save.txt: the program ships it, so it stays as it is; only a player's own files go or move"; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
 remove save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1]
-rename save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/renamed.txt=shipped, game/view.vlp=version 1, player/]
-rename save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/renamed.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=player's]
+rename save.txt -> throws "<here>/game/save.txt: the program ships it, so it stays as it is; only a player's own files go or move"; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/]
+rename save.txt, the player's saved first -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/renamed.txt=player's]
 save save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=version 1, player/, player/save.txt=x]
 
 ## Ports.cpp/axes, window lines and sound, with no window
