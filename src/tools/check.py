@@ -39,6 +39,9 @@ install-hook: a git pre-push hook running quick, which stops a push it fails (op
 
 Each step runs unless the step it needs did not pass, once that step ended, and the run
 fails unless every step passed: one that raised failed, and one never reached is skipped.
+Each configure and build holds its build folder's build.lock, as run.sh, run.ps1 and a
+running vulpen's builds hold it, so a build of the tree another started is waited for,
+and the run says so; the tests that follow let it go, as their vulpens build too.
 What each said is kept in out/check/<tier>-<time>/, with a report of each step's result
 and, for one that failed, its errors and its last lines.
 full, nightly and release run the Linux presets (asan, tsan) and Linux's tools.
@@ -85,6 +88,12 @@ BESIDE = str(max(1, (os.cpu_count() or 1) // 4))
 # this tree: as many as each of full's copies draws with, so the runs beside it keep the
 # rest. A sweep's rows are the same on any count.
 SWEEP_THREADS = str(max(1, (os.cpu_count() or 1) // int(COPIES)))
+# What a build of the tree holds while it builds, as run.sh, run.ps1 and a running
+# vulpen's builds do (Live.cpp's build_lock): two builds at once corrupt the tree.
+BUILD_LOCK = "build.lock"
+LOCK_RETRY = 0.1  # seconds between tries on Windows, as run.ps1's and vulpen's
+OPEN_ALWAYS = 4  # Windows' CreateFile: open the file, or make it
+SHARING_VIOLATION = 32  # Windows' error while another holds the file unshared
 TAIL = 30  # lines of a failed step's log the report shows, after those naming an error
 MUTANTS = 30  # of the day's engine file, nightly
 HOOK = """#!/bin/sh
@@ -97,21 +106,22 @@ exec python3 "$(git rev-parse --show-toplevel)/src/tools/check.py" quick
 class Step:
     """A command, or a function given the log, run once the step it needs passed; env: the
     command's environment, if not this one's; chain: the steps that run one after another
-    beside the other chains, once every step of no chain ran."""
+    beside the other chains, once every step of no chain ran; lock: the preset whose build
+    folder it holds while it runs."""
 
-    def __init__(self, name, run, needs=None, env=None, chain=None):
+    def __init__(self, name, run, needs=None, env=None, chain=None, lock=None):
         self.name, self.run, self.needs, self.env = name, run, needs, env
-        self.chain = chain
+        self.chain, self.lock = chain, lock
         self.result, self.seconds = "skipped", 0.0
         self.ended = threading.Event()
 
 
 def preset(name: str, window: dict[str, str] | None = None, jobs: str = JOBS,
            chain: str | None = None) -> list[Step]:
-    return [Step(f"configure {name}", ["cmake", "--preset", name], chain=chain),
+    return [Step(f"configure {name}", ["cmake", "--preset", name], chain=chain, lock=name),
             Step(f"build {name}",
                  ["cmake", "--build", "--preset", name, "--parallel", jobs],
-                 f"configure {name}", chain=chain),
+                 f"configure {name}", chain=chain, lock=name),
             Step(f"test {name}", ["ctest", "--preset", name], f"build {name}", window,
                  chain)]
 
@@ -155,6 +165,66 @@ def screen(wanted: bool):
     finally:
         server.terminate()
         server.wait()
+
+
+@contextmanager
+def held(step: Step, log, alone: bool):
+    """The step's build folder's lock while it runs, if it names one; a wait for another
+    build that holds it said in the step's log and where its result is printed."""
+    if not step.lock:
+        yield
+        return
+    lock = ROOT / "out" / "build" / step.lock / BUILD_LOCK
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    said = (f"waiting for {lock.relative_to(ROOT).as_posix()}, which another build of this "
+            "tree holds")
+    waited = False
+
+    def waits() -> None:
+        nonlocal waited
+        if not waited:
+            waited = True
+            log.write(said + "\n")
+            log.flush()
+            print(f"{said}; " if alone else f"{step.name}: {said}", end="" if alone else "\n",
+                  flush=True)
+
+    with (unshared if sys.platform == "win32" else flocked)(lock, waits):
+        yield
+
+
+@contextmanager
+def unshared(lock: Path, waits):
+    """Windows: the file opened with no sharing, as run.ps1 and vulpen open it, tried again
+    while another holds it."""
+    import _winapi
+    while True:
+        try:
+            handle = _winapi.CreateFile(str(lock), _winapi.GENERIC_READ | _winapi.GENERIC_WRITE,
+                                        0, _winapi.NULL, OPEN_ALWAYS, 0, _winapi.NULL)
+            break
+        except OSError as error:
+            if error.winerror != SHARING_VIOLATION:
+                raise
+            waits()
+            time.sleep(LOCK_RETRY)
+    try:
+        yield
+    finally:
+        _winapi.CloseHandle(handle)
+
+
+@contextmanager
+def flocked(lock: Path, waits):
+    """flock, as run.sh's flock command and vulpen take it, which waits by itself."""
+    import fcntl
+    with lock.open("a") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            waits()
+            fcntl.flock(file, fcntl.LOCK_EX)
+        yield
 
 
 def ran(log, command, cwd=ROOT) -> bool:
@@ -436,7 +506,7 @@ def take(step: Step, out: Path, by_name: dict[str, Step], alone: bool) -> None:
             return
         print(f"{step.name}: " + ("" if alone else "started\n"), end="", flush=True)
         try:
-            run(step, out)
+            run(step, out, alone)
         except Exception:
             step.result = "failed"
             with log_of(step, out).open("a") as log:
@@ -452,9 +522,9 @@ def chained(chain: list[Step], out: Path, by_name: dict[str, Step]) -> None:
         take(step, out, by_name, alone=False)
 
 
-def run(step: Step, out: Path) -> None:
+def run(step: Step, out: Path, alone: bool) -> None:
     started = time.monotonic()
-    with log_of(step, out).open("w") as log:
+    with log_of(step, out).open("w") as log, held(step, log, alone):
         if callable(step.run):
             passed = step.run(log)
         else:
