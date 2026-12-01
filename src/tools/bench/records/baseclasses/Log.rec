@@ -168,6 +168,18 @@ the room exactly -> 1048576 bytes, header kept true, last line kept true
 (false) then a warning; printed "<clock>            { ! } a\n"
 (true) then a warning; printed "\r\x1b[K<clock>            { ! } a\n"
 
+## Log.cpp/Log::failed
+01 {!!!} the run failed; its last lines, at every level, led there:
+02       <time> info  {run} <machine>
+03       <time> info  {out} n: said
+04       <time> error {!!!} n: broke
+05       <time> info  {rep} previous line repe                         <time> info  {run} after
+06       <time> info  {rep} previous line repe                         <time> debug {run} last
+07 {run} the session's lines, which source replays:
+08       node add n
+09 <rule>
+10 <credit>
+
 ## Log.cpp/Log::kept
 ([""], debug, "") -> true
 ([""], error, "") -> true

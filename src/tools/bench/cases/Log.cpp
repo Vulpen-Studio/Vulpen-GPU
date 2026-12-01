@@ -414,6 +414,42 @@ void cases(Bench &bench) {
                    "threads",
                    "std::cout and std::cerr are the process's, which one Printed holds");
 
+  // A run that fails leaves in its file its last lines at every level, each once, a
+  // repeat counted, then the session's lines; a line each row, numbered, as the record
+  // sorts its rows, their clock as <time>.
+  bench.check("Log.cpp/Log::failed", [](Rows &rows) {
+    const std::filesystem::path file = fresh(rows);
+    rows.quiet([&] {
+      const Log log(Level::warn, title, file.string());
+      {
+        const Printed printed(log);
+        const Log::Speaking speaking(log, {.node = "n", .shown = Level::warn});
+        std::cout << "said" << std::endl;
+        std::cerr << "broke" << std::endl;
+      }
+      log.write(Level::info, Tag::run, "after");
+      log.write(Level::info, Tag::run, "after");
+      log.write(Level::debug, Tag::run, "last");
+      log.failed("node add n\n");
+      return 0;
+    });
+    const std::string text = Files::text(file);
+    const std::size_t found = text.find(failed_line);
+    const std::size_t from =
+        found == std::string::npos ? 0 : text.rfind('\n', found) + 1; // its line's start
+    std::size_t number = 0;
+    for (std::string line : unclocked(std::string_view(text).substr(from))) {
+      for (std::size_t at = 0; at + 8 <= line.size(); ++at)
+        if (line[at + 2] == ':' && line[at + 5] == ':' &&
+            std::isdigit(static_cast<unsigned char>(line[at])) != 0)
+          line.replace(at, 8, "<time>");
+      rows.row(std::format("{:02} {}", ++number, line));
+    }
+  });
+  bench.leaves_out("Log.cpp/Log::failed",
+                   "threads",
+                   "std::cout and std::cerr are the process's, which one Printed holds");
+
   bench.holds("Log.cpp/Log::Speaking",
               "the speaker before comes back, however deep",
               [](const Rows &rows, std::uint8_t depth) {
