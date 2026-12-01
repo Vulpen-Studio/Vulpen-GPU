@@ -409,17 +409,18 @@ void Log::remember(Level level,
     return;
   }
   if (_last_repeats != 0) {
+    // Its columns go in as a line's do, so the room holds the count alone, as the
+    // file's.
     std::array<char, count_capacity> counted{};
-    const char *const end =
-        std::format_to_n(counted.data(),
-                         counted.size(),
-                         "{}{}{}{} previous line repeated {}x\n",
-                         text_indent,
-                         std::string_view(_last_time.data()),
-                         level_columns[static_cast<std::size_t>(Level::info)],
-                         repeat.text,
-                         std::exchange(_last_repeats, 0))
-            .out;
+    const char *const end = std::format_to_n(counted.data(),
+                                             counted.size(),
+                                             "{} previous line repeated {}x\n",
+                                             repeat.text,
+                                             std::exchange(_last_repeats, 0))
+                                .out;
+    to_last(text_indent);
+    to_last(_last_time.data());
+    to_last(level_columns[static_cast<std::size_t>(Level::info)]);
     to_last({counted.data(), end});
   }
   if (const std::time_t now = std::time(nullptr); now != _last_second) {
