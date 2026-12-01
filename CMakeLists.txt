@@ -171,10 +171,12 @@ if(VULPEN_EXPORT)
 endif()
 # /DEBUG, which writes the .pdb, turns off what a release link drops and folds, so /OPT
 # turns it on again. The program names its .pdb by the file's name alone, never by the
-# folder it was built in, which may hold a person's name.
+# folder it was built in, which may hold a person's name. The .pdb takes the program's
+# name, written out here: Visual Studio's generator escapes the % of the linker's own
+# %_PDB%, so the program would name %%%wave.pdb%%%.
 if(VULPEN_EXPORT AND MSVC)
   set_target_properties(vulpen PROPERTIES PDB_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}$<0:>)
-  target_link_options(vulpen PRIVATE /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%)
+  target_link_options(vulpen PRIVATE /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:${exported}.pdb)
 endif()
 
 # Stamped at every build, not at configure: a configure-time stamp keeps naming
