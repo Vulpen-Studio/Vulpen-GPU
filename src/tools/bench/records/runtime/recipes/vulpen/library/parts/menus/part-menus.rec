@@ -87,6 +87,24 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 07 menu point node info, none showing 01: throws runtime_error: "menu point takes a section and its words, while a menu shows"
 08 menu press node, too few words 01: throws runtime_error: "menu press takes a section and its words, while a menu shows"
 09 menu press node info, none showing 01: throws runtime_error: "menu press takes a section and its words, while a menu shows"
+10 menu node for a 1 line 01: answered "opened the menu of node for a"
+10 menu node for a 2 frame 01: sent ["focus ide.menus"]
+10 menu node for a 2 frame 02: first connect > menu press node connect, hover menu point node connect
+10 menu node for a 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+10 menu node for a 2 frame 04: first param > menu press node param, hover menu point node param
+10 menu node for a 2 frame 05: first open > menu press node open, hover menu point node open
+10 menu node for a 2 frame 06: first new > menu press node new, hover menu point node new
+10 menu node for a 2 frame 07: first probe > menu press node probe, hover menu point node probe
+10 menu node for a 2 frame 08: first cd > menu press node cd, hover menu point node cd
+10 menu node for a 2 frame 09: first info > menu press node info, hover menu point node info
+10 menu node for a 2 frame 10: first rename > menu press node rename, hover menu point node rename
+10 menu node for a 2 frame 11: first copy > menu press node copy, hover menu point node copy
+10 menu node for a 2 frame 12: first remove > menu press node remove, hover menu point node remove
+10 menu node for a 2 frame 13: first recipe > menu press node recipe, hover menu point node recipe
+10 menu node for a 2 frame 14: at (40,50)+(1,0), held 1
+11 menu 01: answered "shut the menus"
+12 the frame after 01: sent ["focus ide.graph"]
+12 the frame after 02: at (0,0)+(0,0), held 0
 
 ## Menus.cpp/Menus::completed
 01 the ground 1 line 01: answered "opened the menu of ground for <here>/proj"
@@ -1007,6 +1025,72 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 17 new, begun, no panel named 1 2 frame 13: first recipe > menu press node recipe, hover menu point node recipe
 17 new, begun, no panel named 1 2 frame 14: at (40,50)+(1,0), held 1
 17 new, begun, no panel named 2 press 01: sent ["type begin new a/", "focus ide.terminal.line"]
+18 new in c, which uses a recipe 1 1 line 01: answered "opened the menu of node for c"
+18 new in c, which uses a recipe 1 2 frame 01: sent ["focus ide.menus"]
+18 new in c, which uses a recipe 1 2 frame 02: first new > menu press node new, hover menu point node new
+18 new in c, which uses a recipe 1 2 frame 03: first probe > menu press node probe, hover menu point node probe
+18 new in c, which uses a recipe 1 2 frame 04: first cd > menu press node cd, hover menu point node cd
+18 new in c, which uses a recipe 1 2 frame 05: first info > menu press node info, hover menu point node info
+18 new in c, which uses a recipe 1 2 frame 06: first rename > menu press node rename, hover menu point node rename
+18 new in c, which uses a recipe 1 2 frame 07: first copy > menu press node copy, hover menu point node copy
+18 new in c, which uses a recipe 1 2 frame 08: first remove > menu press node remove, hover menu point node remove
+18 new in c, which uses a recipe 1 2 frame 09: first recipe > menu press node recipe, hover menu point node recipe
+18 new in c, which uses a recipe 1 2 frame 10: at (40,50)+(1,0), held 1
+18 new in c, which uses a recipe 2 press 01: sent ["type begin new c/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+18 new in c, which uses a recipe 3 the frame after 01: at (0,0)+(0,0), held 0
+19 open A.comp on a's loose port 1 1 line 01: answered "opened the menu of port for a.loose"
+19 open A.comp on a's loose port 1 2 frame 01: sent ["focus ide.menus"]
+19 open A.comp on a's loose port 1 2 frame 02: first connect > menu press port connect, hover menu point port connect
+19 open A.comp on a's loose port 1 2 frame 03: first open > menu press port open, hover menu point port open
+19 open A.comp on a's loose port 1 2 frame 04: first info > menu press port info, hover menu point port info
+19 open A.comp on a's loose port 1 2 frame 05: at (40,50)+(1,0), held 1
+19 open A.comp on a's loose port 2 press 01: sent ["type open ./a/A.comp"]
+19 open A.comp on a's loose port 3 the frame after 01: sent ["focus ide.graph"]
+19 open A.comp on a's loose port 3 the frame after 02: at (0,0)+(0,0), held 0
+20 open, whose line lists the files 1 1 line 01: answered "opened the menu of node for a"
+20 open, whose line lists the files 1 2 frame 01: sent ["focus ide.menus"]
+20 open, whose line lists the files 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+20 open, whose line lists the files 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+20 open, whose line lists the files 1 2 frame 04: first param > menu press node param, hover menu point node param
+20 open, whose line lists the files 1 2 frame 05: first open > menu press node open, hover menu point node open
+20 open, whose line lists the files 1 2 frame 06: first new > menu press node new, hover menu point node new
+20 open, whose line lists the files 1 2 frame 07: first probe > menu press node probe, hover menu point node probe
+20 open, whose line lists the files 1 2 frame 08: first cd > menu press node cd, hover menu point node cd
+20 open, whose line lists the files 1 2 frame 09: first info > menu press node info, hover menu point node info
+20 open, whose line lists the files 1 2 frame 10: first rename > menu press node rename, hover menu point node rename
+20 open, whose line lists the files 1 2 frame 11: first copy > menu press node copy, hover menu point node copy
+20 open, whose line lists the files 1 2 frame 12: first remove > menu press node remove, hover menu point node remove
+20 open, whose line lists the files 1 2 frame 13: first recipe > menu press node recipe, hover menu point node recipe
+20 open, whose line lists the files 1 2 frame 14: at (40,50)+(1,0), held 1
+20 open, whose line lists the files 2 press 01: nothing
+20 open, whose line lists the files 3 the frame after 01: first connect > menu press node connect, hover menu point node connect
+20 open, whose line lists the files 3 the frame after 02: first disconnect > menu press node disconnect, hover menu point node disconnect
+20 open, whose line lists the files 3 the frame after 03: first param > menu press node param, hover menu point node param
+20 open, whose line lists the files 3 the frame after 04: first open > menu press node open, lit, hover menu point node open
+20 open, whose line lists the files 3 the frame after 05: first new > menu press node new, hover menu point node new
+20 open, whose line lists the files 3 the frame after 06: first probe > menu press node probe, hover menu point node probe
+20 open, whose line lists the files 3 the frame after 07: first cd > menu press node cd, hover menu point node cd
+20 open, whose line lists the files 3 the frame after 08: first info > menu press node info, hover menu point node info
+20 open, whose line lists the files 3 the frame after 09: first rename > menu press node rename, hover menu point node rename
+20 open, whose line lists the files 3 the frame after 10: first copy > menu press node copy, hover menu point node copy
+20 open, whose line lists the files 3 the frame after 11: first remove > menu press node remove, hover menu point node remove
+20 open, whose line lists the files 3 the frame after 12: first recipe > menu press node recipe, hover menu point node recipe
+20 open, whose line lists the files 3 the frame after 13: second A.comp > menu press node open A.comp
+20 open, whose line lists the files 3 the frame after 14: second A.cpp > menu press node open A.cpp
+20 open, whose line lists the files 3 the frame after 15: second notes.txt > menu press node open notes.txt
+20 open, whose line lists the files 3 the frame after 16: at (40,50)+(1,0), held 1
+21 new, opened for nothing 1 1 line 01: answered "opened the menu of ground project"
+21 new, opened for nothing 1 2 frame 01: sent ["focus ide.menus"]
+21 new, opened for nothing 1 2 frame 02: first new > menu press ground new, hover menu point ground new
+21 new, opened for nothing 1 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
+21 new, opened for nothing 1 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
+21 new, opened for nothing 1 2 frame 05: first view > menu press ground view, hover menu point ground view
+21 new, opened for nothing 1 2 frame 06: first mode > menu press project mode, muted, hover menu point project mode
+21 new, opened for nothing 1 2 frame 07: first zoom > menu press project zoom, muted, hover menu point project zoom
+21 new, opened for nothing 1 2 frame 08: first help > menu press project help, muted, hover menu point project help
+21 new, opened for nothing 1 2 frame 09: at (5,6)+(1,0), held 1
+21 new, opened for nothing 2 press 01: sent ["type begin new \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+21 new, opened for nothing 3 the frame after 01: at (0,0)+(0,0), held 0
 
 ## Menus.cpp/Menus::press_for
 01 menu press file remove for two files 01: sent ["type remove a/notes.txt", "type remove a/A.cpp"]

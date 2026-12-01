@@ -428,6 +428,13 @@ void cases(Bench &bench) {
               stats_line,
               {},
               {cost("ide.menubar.bar", 0.125f), cost("ide.menubar.bar.items", 0.0625f)});
+    // A node that cooked in no time the clock could tell: 0.000, which only an untimed
+    // pass shows as ?.
+    frame.ran(rows,
+              "a node that cooked in no measurable time",
+              stats_line,
+              {},
+              {Cost{.node = "z", .cooks = true}, cost("y", 1.0f)});
   });
 }
 

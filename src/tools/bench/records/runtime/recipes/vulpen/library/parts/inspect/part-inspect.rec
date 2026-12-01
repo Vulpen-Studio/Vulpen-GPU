@@ -201,6 +201,10 @@ the project 10: "d/        recipe bar@0a1b2c3d"
 the project 11: "  D.frag"
 
 ## Inspect.cpp/Inspect::stats
+a node that cooked in no measurable time 01: "ms a frame  cpu                gpu"
+a node that cooked in no measurable time 02: "z             0.000                              "
+a node that cooked in no measurable time 03: "y             1.000 ##########                   "
+a node that cooked in no measurable time 04: "in all: 1.000 ms on the CPU"
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 01: "ms a frame  cpu                gpu"
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 02: "g             7.000 #########                    "
 g waiting for w, which g.p reads: g, g.p.c, w, g.p 03: "  p           6.000 ##########                   "

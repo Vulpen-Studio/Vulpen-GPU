@@ -467,6 +467,11 @@ void cases(Bench &bench) {
     shut.menu(rows, "07 menu point node info, none showing", {"point", "node", "info"});
     shut.menu(rows, "08 menu press node, too few words", {"press", "node"});
     shut.menu(rows, "09 menu press node info, none showing", {"press", "node", "info"});
+    // menu alone while menus show: they shut the frame after, the focus given back.
+    Framed shown(rows);
+    shown.opened(rows, "10 menu node for a", {"node", "for", "a"});
+    shown.menu(rows, "11 menu", {});
+    shown.frame(rows, "12 the frame after");
   });
 
   // A node's menu: opened where the pointer is, the focus taken, the pointer held; each
@@ -556,6 +561,22 @@ void cases(Bench &bench) {
     unpanelled.opened(rows, "17 new, begun, no panel named 1", {"node", "for", "a"});
     unpanelled.menu(
         rows, "17 new, begun, no panel named 2 press", {"press", "node", "new"});
+    // A node that uses a recipe, which has no folder of its own yet: its folder by the
+    // node's path all the same.
+    pressing("18 new in c, which uses a recipe",
+             {"node", "for", "c"},
+             {"press", "node", "new"});
+    // A port pressed: its node's folder.
+    pressing("19 open A.comp on a's loose port",
+             {"port", "for", "a.loose"},
+             {"press", "port", "open", "A.comp"});
+    // A word whose line lists what follows it ends no line: it opens the files.
+    pressing("20 open, whose line lists the files",
+             {"node", "for", "a"},
+             {"press", "node", "open"});
+    // Opened for nothing: a line naming what was pressed begun up to its mark.
+    pressing(
+        "21 new, opened for nothing", {"ground", "project"}, {"press", "ground", "new"});
   });
 
   // With several pressed: the lines joining them first, then a rule, then those run once
