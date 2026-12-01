@@ -83,21 +83,25 @@ std::vector<std::string> ide_usages() {
 // A project: a node a with a compute shader, its C++, notes, a hidden file and a folder;
 // a node inside a, a shader its only file, which has no ports yet, as before its first
 // build; a node b with a lone vertex shader; a node c that uses a recipe; a node d with a
-// shader; a view it hosts; a folder no node names; and the library's menu.ini.
+// shader of two pass block fields and C++ that takes one; a view it hosts; a folder no
+// node names, a shader in it; and the library's menu.ini.
 std::filesystem::path tree(const Rows &rows) {
-  const std::filesystem::path place =
-      planted(rows,
-              {"proj/view.vlp=[manifest]\nversion = 1\n",
-               "proj/a/A.comp=void main() {}\n",
-               "proj/a/A.cpp=int a;\n",
-               "proj/a/notes.txt=notes\n",
-               "proj/a/.hidden=x\n",
-               "proj/a/sub",
-               "proj/a/inner/I.comp=void main() {}\n",
-               "proj/b/B.vert=void main() {}\n",
-               "proj/d/D.comp=void main() {}\n",
-               "proj/shown/view.vlp=[manifest]\nversion = 1\n",
-               "proj/stray/S.txt=s\n"});
+  const std::filesystem::path place = planted(
+      rows,
+      {"proj/view.vlp=[manifest]\nversion = 1\n",
+       "proj/a/A.comp=void main() {}\n",
+       "proj/a/A.cpp=int a;\n",
+       "proj/a/notes.txt=notes\n",
+       "proj/a/.hidden=x\n",
+       "proj/a/sub",
+       "proj/a/inner/I.comp=void main() {}\n",
+       "proj/b/B.vert=void main() {}\n",
+       "proj/d/D.comp=layout(set = 1, binding = 0) uniform Pass { float speed; float "
+       "gain; };\nvoid main() {}\n",
+       "proj/d/D.cpp=const float speed = node.value<float>(\"speed\");\n",
+       "proj/shown/view.vlp=[manifest]\nversion = 1\n",
+       "proj/stray/S.txt=s\n",
+       "proj/stray/S.comp=void main() {}\n"});
   Files::save(place / "menus" / "menu.ini",
               Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" /
                           "library" / "parts" / "menus" / "menu.ini"));
@@ -112,14 +116,16 @@ View project(const std::filesystem::path &proj) {
                 {.name = "a.inner", .files = {"I.comp"}},
                 {.name = "b", .files = {"B.vert"}},
                 {.name = "c", .recipe = "parts/bar"},
-                {.name = "d", .files = {"D.comp"}}};
+                {.name = "d", .files = {"D.comp", "D.cpp"}},
+                {.name = "b.sub"}};
   view.connections = {{.name = "out", .from = {"a", "out"}, .to = {{"b", "in"}}}};
   return view;
 }
 
 // Its nodes' ports as their binds found them: a's buffer out joined to b's in, a's loose
-// buffer, alike to b's and d's loose ones, its speed, a value a param sets, and a picture
-// it draws; a.inner none yet.
+// buffer, alike to b's and d's loose ones, its speed, a value a param sets, a picture it
+// draws and an object its C++ writes; b's buffer of no type named; b.sub's loose buffer,
+// alike to d's; a.inner none yet.
 std::vector<NodePort> ports() {
   return {
       {.node = "a",
@@ -151,7 +157,15 @@ std::vector<NodePort> ports() {
        .name = "in",
        .kind = "buffer",
        .holds = "Particle",
-       .alike = {"a.loose"}}};
+       .alike = {"a.loose"}},
+      {.node = "a", .name = "state", .kind = "object", .writes = true, .holds = "State"},
+      {.node = "b", .name = "raw", .kind = "buffer", .writes = true, .joined = true},
+      {.node = "b.sub",
+       .name = "loose",
+       .kind = "buffer",
+       .writes = true,
+       .holds = "Particle",
+       .alike = {"d.in"}}};
 }
 
 Event pointer_at(float x, float y) {
@@ -193,6 +207,9 @@ struct Framed {
   FakeInput input;
   std::filesystem::path place;
   std::filesystem::path proj;
+  // How many recipes and nodes the terminal completes, past the three recipes it has.
+  int recipes_listed = 3;
+  int nodes_listed = 17;
 
   explicit Framed(const Rows &rows,
                   Params params = {{"line", "ide.terminal.line"},
@@ -215,20 +232,24 @@ struct Framed {
     commands.now = "proj";
     // What the terminal completes, as Tab lists it, at a view's address or none: recipes,
     // one a folder; views; and more nodes than a column lists.
-    commands.answers = [](std::string_view line) -> std::string {
+    commands.answers = [this](std::string_view line) -> std::string {
       if (line.starts_with("proj: "))
         line.remove_prefix(std::string_view("proj: ").size());
-      if (line == "complete recipe drop \"\"")
-        return "parts/bar\nparts/join\ncomponents/\n<recipe>";
-      if (line == "complete view switch \"\"" || line == "complete view close \"\"")
-        return "proj\nshown";
-      if (line == "complete node move \"\"") {
-        std::string many;
-        for (int at = 1; at <= 17; ++at)
+      std::string many;
+      if (line == "complete recipe drop \"\"") {
+        many = "parts/bar\nparts/join\ncomponents/\n<recipe>\n";
+        for (int at = 4; at <= recipes_listed; ++at)
+          many += std::format("r{}\n", at);
+      } else if (line == "complete view switch \"\"" ||
+                 line == "complete view close \"\"") {
+        many = "proj\nshown";
+      } else if (line == "complete node move \"\"") {
+        for (int at = 1; at <= nodes_listed; ++at)
           many += std::format("n{}\n", at);
-        return many;
+      } else if (!line.starts_with("complete")) {
+        many = "done";
       }
-      return line.starts_with("complete") ? "" : "done";
+      return many;
     };
   }
   // A path as a person reads it, from where vulpen started, which the cwd context moves,
@@ -565,6 +586,15 @@ void cases(Bench &bench) {
         {.name = "loose", .from = {"b", "out"}, .to = {{"d", "in3"}}});
     taken.opened(rows, "13 menu pair for a d, loose taken", {"pair", "for", "a", "d"});
     taken.menu(rows, "14 press connect a-loose", {"press", "pair", "connect", "a-loose"});
+    // A writer inside another node, its port's name taken too: the last of its node's
+    // path before it.
+    Framed nested(rows);
+    nested.node.cook.views["proj"].connections.push_back(
+        {.name = "loose", .from = {"b", "out"}, .to = {{"d", "in3"}}});
+    nested.opened(
+        rows, "15 menu pair for b.sub d, loose taken", {"pair", "for", "b.sub", "d"});
+    nested.menu(
+        rows, "16 press connect sub-loose", {"press", "pair", "connect", "sub-loose"});
   });
 
   // What the menus find for a node pressed: its files, the draw stages they lack, the
@@ -640,6 +670,30 @@ void cases(Bench &bench) {
     start.opened(rows, "07 the start view's ground", {"ground", "for", "<proj>"});
     start.menu(rows, "08 point at recipe drop", {"point", "ground", "recipe", "drop"});
     start.frame(rows, "09 the frame after");
+    // Sixteen recipes, which a column lists whole; past sixteen, nothing pressed, the
+    // placeholder, whose press lists them in the terminal through one line; two nodes
+    // pressed past sixteen nodes, none, as the line runs for each.
+    Framed sixteen(rows);
+    sixteen.recipes_listed = 16;
+    sixteen.opened(
+        rows, "10 sixteen recipes, the ground for nothing", {"ground", "project"});
+    sixteen.menu(rows, "11 point at recipe drop", {"point", "ground", "recipe", "drop"});
+    sixteen.frame(rows, "12 the frame after");
+    Framed seventeen(rows);
+    seventeen.recipes_listed = 17;
+    seventeen.opened(
+        rows, "13 seventeen recipes, the ground for nothing", {"ground", "project"});
+    seventeen.menu(
+        rows, "14 point at recipe drop", {"point", "ground", "recipe", "drop"});
+    seventeen.frame(rows, "15 the frame after");
+    seventeen.menu(rows,
+                   "16 press recipe drop <recipe>",
+                   {"press", "ground", "recipe", "drop", "<recipe>"});
+    Framed two(rows);
+    two.opened(
+        rows, "17 menu nodes for a d, seventeen nodes", {"nodes", "for", "a", "d"});
+    two.menu(rows, "18 point at node move", {"point", "nodes", "node", "move"});
+    two.frame(rows, "19 the frame after");
   });
 
   // menu press, a section, a line's words, for and names: that line run for each, with
@@ -671,6 +725,53 @@ void cases(Bench &bench) {
     Files::save(frame.place / "menus" / "menu.ini", "[node]\ninfo {}\nnope {}\n");
     frame.frame(rows, "03 menu.ini naming no command, the frame after");
     frame.menu(rows, "04 menu node for a, then", {"node", "for", "a"});
+  });
+
+  // A rebuild while the menus show binds the node again, which writes the columns anew
+  // from the ports as they are then; opened for nothing, only the lines that address
+  // nothing; a section muted after the kind's, its lines whole, with several pressed;
+  // two pressed in a node's section, the lines that want a word left out.
+  bench.check("Menus.cpp/Menus::write", [](Rows &rows) {
+    Framed rebuilt(rows);
+    rebuilt.opened(rows, "01 menu node for a", {"node", "for", "a"});
+    rebuilt.menu(rows, "02 point at connect", {"point", "node", "connect"});
+    rebuilt.frame(rows, "03 the frame after");
+    for (NodePort &port : rebuilt.node.cook.view_ports.at("proj"))
+      if (port.node == "a" && port.name == "loose") {
+        port.joined = true;
+        port.alike.clear();
+      }
+    rebuilt.node.bound();
+    rebuilt.node.files.node_files.assign(rebuilt.node.bind.files.size(),
+                                         (rebuilt.place / "menus" / "menu.ini").string());
+    rebuilt.frame(rows, "04 a.loose joined, the node bound again, the frame after");
+    Framed nothing(rows);
+    nothing.opened(rows, "05 menu ground project, for nothing", {"ground", "project"});
+    Framed muted(rows);
+    muted.opened(rows,
+                 "06 menu nodes project for a b d",
+                 {"nodes", "project", "for", "a", "b", "d"});
+    Framed two(rows);
+    two.opened(rows, "07 menu node for a d", {"node", "for", "a", "d"});
+  });
+
+  // What a file pressed may declare: a .cpp's fields of its node's shaders that nothing
+  // fills, and the C++ outputs the view's other nodes write; a shader's images and typed
+  // buffers they write; a shader no node holds, nothing.
+  bench.check("Menus.cpp/Menus::declarable", [](Rows &rows) {
+    const auto declaring =
+        [&](std::string_view what, std::string file, std::vector<std::string> point) {
+          Framed frame(rows);
+          frame.opened(rows, std::format("{} 1", what), {"file", "for", std::move(file)});
+          std::vector<std::string> words{"point", "file"};
+          words.insert(words.end(), point.begin(), point.end());
+          frame.menu(rows, std::format("{} 2 point", what), std::move(words));
+          frame.frame(rows, std::format("{} 3", what));
+        };
+    declaring("01 D.cpp's fields", "<proj>/d/D.cpp", {"param", "declare"});
+    declaring("02 D.cpp's writers", "<proj>/d/D.cpp", {"connect", "declare"});
+    declaring("03 D.comp's writers", "<proj>/d/D.comp", {"connect", "declare"});
+    declaring("04 a shader no node holds", "<proj>/stray/S.comp", {"connect", "declare"});
   });
 }
 

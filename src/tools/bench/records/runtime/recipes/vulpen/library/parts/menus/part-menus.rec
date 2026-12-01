@@ -145,6 +145,191 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 09 the frame after 08: third parts/join > menu press ground recipe drop parts/join
 09 the frame after 09: third components/ > menu press ground recipe drop components/
 09 the frame after 10: at (40,50)+(1,0), held 1
+10 sixteen recipes, the ground for nothing 1 line 01: answered "opened the menu of ground project"
+10 sixteen recipes, the ground for nothing 2 frame 01: sent ["focus ide.menus"]
+10 sixteen recipes, the ground for nothing 2 frame 02: first new > menu press ground new, hover menu point ground new
+10 sixteen recipes, the ground for nothing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
+10 sixteen recipes, the ground for nothing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
+10 sixteen recipes, the ground for nothing 2 frame 05: first view > menu press ground view, hover menu point ground view
+10 sixteen recipes, the ground for nothing 2 frame 06: first mode > menu press project mode, muted, hover menu point project mode
+10 sixteen recipes, the ground for nothing 2 frame 07: first zoom > menu press project zoom, muted, hover menu point project zoom
+10 sixteen recipes, the ground for nothing 2 frame 08: first help > menu press project help, muted, hover menu point project help
+10 sixteen recipes, the ground for nothing 2 frame 09: at (5,6)+(1,0), held 1
+11 point at recipe drop 01: nothing
+12 the frame after 01: sent ["proj: complete recipe drop \"\""]
+12 the frame after 02: first new > menu press ground new, hover menu point ground new
+12 the frame after 03: first recipe > menu press ground recipe, lit, hover menu point ground recipe
+12 the frame after 04: first cd > menu press ground cd, hover menu point ground cd
+12 the frame after 05: first view > menu press ground view, hover menu point ground view
+12 the frame after 06: first mode > menu press project mode, muted, hover menu point project mode
+12 the frame after 07: first zoom > menu press project zoom, muted, hover menu point project zoom
+12 the frame after 08: first help > menu press project help, muted, hover menu point project help
+12 the frame after 09: second drop > menu press ground recipe drop, lit, hover menu point ground recipe drop
+12 the frame after 10: third parts/bar > menu press ground recipe drop parts/bar
+12 the frame after 11: third parts/join > menu press ground recipe drop parts/join
+12 the frame after 12: third components/ > menu press ground recipe drop components/
+12 the frame after 13: third r4 > menu press ground recipe drop r4
+12 the frame after 14: third r5 > menu press ground recipe drop r5
+12 the frame after 15: third r6 > menu press ground recipe drop r6
+12 the frame after 16: third r7 > menu press ground recipe drop r7
+12 the frame after 17: third r8 > menu press ground recipe drop r8
+12 the frame after 18: third r9 > menu press ground recipe drop r9
+12 the frame after 19: third r10 > menu press ground recipe drop r10
+12 the frame after 20: third r11 > menu press ground recipe drop r11
+12 the frame after 21: third r12 > menu press ground recipe drop r12
+12 the frame after 22: third r13 > menu press ground recipe drop r13
+12 the frame after 23: third r14 > menu press ground recipe drop r14
+12 the frame after 24: third r15 > menu press ground recipe drop r15
+12 the frame after 25: third r16 > menu press ground recipe drop r16
+12 the frame after 26: at (5,6)+(1,0), held 1
+13 seventeen recipes, the ground for nothing 1 line 01: answered "opened the menu of ground project"
+13 seventeen recipes, the ground for nothing 2 frame 01: sent ["focus ide.menus"]
+13 seventeen recipes, the ground for nothing 2 frame 02: first new > menu press ground new, hover menu point ground new
+13 seventeen recipes, the ground for nothing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
+13 seventeen recipes, the ground for nothing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
+13 seventeen recipes, the ground for nothing 2 frame 05: first view > menu press ground view, hover menu point ground view
+13 seventeen recipes, the ground for nothing 2 frame 06: first mode > menu press project mode, muted, hover menu point project mode
+13 seventeen recipes, the ground for nothing 2 frame 07: first zoom > menu press project zoom, muted, hover menu point project zoom
+13 seventeen recipes, the ground for nothing 2 frame 08: first help > menu press project help, muted, hover menu point project help
+13 seventeen recipes, the ground for nothing 2 frame 09: at (5,6)+(1,0), held 1
+14 point at recipe drop 01: nothing
+15 the frame after 01: sent ["proj: complete recipe drop \"\""]
+15 the frame after 02: first new > menu press ground new, hover menu point ground new
+15 the frame after 03: first recipe > menu press ground recipe, lit, hover menu point ground recipe
+15 the frame after 04: first cd > menu press ground cd, hover menu point ground cd
+15 the frame after 05: first view > menu press ground view, hover menu point ground view
+15 the frame after 06: first mode > menu press project mode, muted, hover menu point project mode
+15 the frame after 07: first zoom > menu press project zoom, muted, hover menu point project zoom
+15 the frame after 08: first help > menu press project help, muted, hover menu point project help
+15 the frame after 09: second drop > menu press ground recipe drop, lit, hover menu point ground recipe drop
+15 the frame after 10: third <recipe> > menu press ground recipe drop <recipe>
+15 the frame after 11: at (5,6)+(1,0), held 1
+16 press recipe drop <recipe> 01: sent ["type list recipe drop \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+17 menu nodes for a d, seventeen nodes 1 line 01: answered "opened the menu of nodes for a d"
+17 menu nodes for a d, seventeen nodes 2 frame 01: sent ["focus ide.menus"]
+17 menu nodes for a d, seventeen nodes 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
+17 menu nodes for a d, seventeen nodes 2 frame 03: first |
+17 menu nodes for a d, seventeen nodes 2 frame 04: first node > menu press nodes node, hover menu point nodes node
+17 menu nodes for a d, seventeen nodes 2 frame 05: first info > menu press nodes info, hover menu point nodes info
+17 menu nodes for a d, seventeen nodes 2 frame 06: first probe > menu press nodes probe, hover menu point nodes probe
+17 menu nodes for a d, seventeen nodes 2 frame 07: first remove > menu press nodes remove, hover menu point nodes remove
+17 menu nodes for a d, seventeen nodes 2 frame 08: at (40,50)+(1,0), held 1
+18 point at node move 01: nothing
+19 the frame after 01: sent ["proj: complete node move \"\""]
+19 the frame after 02: first connect > menu press nodes connect, hover menu point nodes connect
+19 the frame after 03: first |
+19 the frame after 04: first node > menu press nodes node, lit, hover menu point nodes node
+19 the frame after 05: first info > menu press nodes info, hover menu point nodes info
+19 the frame after 06: first probe > menu press nodes probe, hover menu point nodes probe
+19 the frame after 07: first remove > menu press nodes remove, hover menu point nodes remove
+19 the frame after 08: second move > menu press nodes node move, lit, hover menu point nodes node move
+19 the frame after 09: at (40,50)+(1,0), held 1
+
+## Menus.cpp/Menus::declarable
+01 D.cpp's fields 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.cpp"
+01 D.cpp's fields 1 2 frame 01: sent ["focus ide.menus"]
+01 D.cpp's fields 1 2 frame 02: first new > menu press file new, hover menu point file new
+01 D.cpp's fields 1 2 frame 03: first param > menu press file param, hover menu point file param
+01 D.cpp's fields 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
+01 D.cpp's fields 1 2 frame 05: first open > menu press file open, hover menu point file open
+01 D.cpp's fields 1 2 frame 06: first info > menu press file info, hover menu point file info
+01 D.cpp's fields 1 2 frame 07: first rename > menu press file rename, hover menu point file rename
+01 D.cpp's fields 1 2 frame 08: first copy > menu press file copy, hover menu point file copy
+01 D.cpp's fields 1 2 frame 09: first remove > menu press file remove, hover menu point file remove
+01 D.cpp's fields 1 2 frame 10: at (40,50)+(1,0), held 1
+01 D.cpp's fields 2 point 01: nothing
+01 D.cpp's fields 3 01: first new > menu press file new, hover menu point file new
+01 D.cpp's fields 3 02: first param > menu press file param, lit, hover menu point file param
+01 D.cpp's fields 3 03: first connect > menu press file connect, hover menu point file connect
+01 D.cpp's fields 3 04: first open > menu press file open, hover menu point file open
+01 D.cpp's fields 3 05: first info > menu press file info, hover menu point file info
+01 D.cpp's fields 3 06: first rename > menu press file rename, hover menu point file rename
+01 D.cpp's fields 3 07: first copy > menu press file copy, hover menu point file copy
+01 D.cpp's fields 3 08: first remove > menu press file remove, hover menu point file remove
+01 D.cpp's fields 3 09: second declare > menu press file param declare, lit, hover menu point file param declare
+01 D.cpp's fields 3 10: third float > menu press file param declare float
+01 D.cpp's fields 3 11: third vec2 > menu press file param declare vec2
+01 D.cpp's fields 3 12: third vec3 > menu press file param declare vec3
+01 D.cpp's fields 3 13: third vec4 > menu press file param declare vec4
+01 D.cpp's fields 3 14: third int > menu press file param declare int
+01 D.cpp's fields 3 15: third uint > menu press file param declare uint
+01 D.cpp's fields 3 16: third ivec2 > menu press file param declare ivec2
+01 D.cpp's fields 3 17: third ivec3 > menu press file param declare ivec3
+01 D.cpp's fields 3 18: third ivec4 > menu press file param declare ivec4
+01 D.cpp's fields 3 19: third uvec2 > menu press file param declare uvec2
+01 D.cpp's fields 3 20: third uvec3 > menu press file param declare uvec3
+01 D.cpp's fields 3 21: third uvec4 > menu press file param declare uvec4
+01 D.cpp's fields 3 22: third string > menu press file param declare string
+01 D.cpp's fields 3 23: third gain > menu press file param declare gain
+01 D.cpp's fields 3 24: at (40,50)+(1,0), held 1
+02 D.cpp's writers 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.cpp"
+02 D.cpp's writers 1 2 frame 01: sent ["focus ide.menus"]
+02 D.cpp's writers 1 2 frame 02: first new > menu press file new, hover menu point file new
+02 D.cpp's writers 1 2 frame 03: first param > menu press file param, hover menu point file param
+02 D.cpp's writers 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
+02 D.cpp's writers 1 2 frame 05: first open > menu press file open, hover menu point file open
+02 D.cpp's writers 1 2 frame 06: first info > menu press file info, hover menu point file info
+02 D.cpp's writers 1 2 frame 07: first rename > menu press file rename, hover menu point file rename
+02 D.cpp's writers 1 2 frame 08: first copy > menu press file copy, hover menu point file copy
+02 D.cpp's writers 1 2 frame 09: first remove > menu press file remove, hover menu point file remove
+02 D.cpp's writers 1 2 frame 10: at (40,50)+(1,0), held 1
+02 D.cpp's writers 2 point 01: nothing
+02 D.cpp's writers 3 01: first new > menu press file new, hover menu point file new
+02 D.cpp's writers 3 02: first param > menu press file param, hover menu point file param
+02 D.cpp's writers 3 03: first connect > menu press file connect, lit, hover menu point file connect
+02 D.cpp's writers 3 04: first open > menu press file open, hover menu point file open
+02 D.cpp's writers 3 05: first info > menu press file info, hover menu point file info
+02 D.cpp's writers 3 06: first rename > menu press file rename, hover menu point file rename
+02 D.cpp's writers 3 07: first copy > menu press file copy, hover menu point file copy
+02 D.cpp's writers 3 08: first remove > menu press file remove, hover menu point file remove
+02 D.cpp's writers 3 09: second declare > menu press file connect declare, lit, hover menu point file connect declare
+02 D.cpp's writers 3 10: third a.state > menu press file connect declare a.state
+02 D.cpp's writers 3 11: at (40,50)+(1,0), held 1
+03 D.comp's writers 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.comp"
+03 D.comp's writers 1 2 frame 01: sent ["focus ide.menus"]
+03 D.comp's writers 1 2 frame 02: first new > menu press file new, hover menu point file new
+03 D.comp's writers 1 2 frame 03: first param > menu press file param, hover menu point file param
+03 D.comp's writers 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
+03 D.comp's writers 1 2 frame 05: first open > menu press file open, hover menu point file open
+03 D.comp's writers 1 2 frame 06: first info > menu press file info, hover menu point file info
+03 D.comp's writers 1 2 frame 07: first rename > menu press file rename, hover menu point file rename
+03 D.comp's writers 1 2 frame 08: first copy > menu press file copy, hover menu point file copy
+03 D.comp's writers 1 2 frame 09: first remove > menu press file remove, hover menu point file remove
+03 D.comp's writers 1 2 frame 10: at (40,50)+(1,0), held 1
+03 D.comp's writers 2 point 01: nothing
+03 D.comp's writers 3 01: first new > menu press file new, hover menu point file new
+03 D.comp's writers 3 02: first param > menu press file param, hover menu point file param
+03 D.comp's writers 3 03: first connect > menu press file connect, lit, hover menu point file connect
+03 D.comp's writers 3 04: first open > menu press file open, hover menu point file open
+03 D.comp's writers 3 05: first info > menu press file info, hover menu point file info
+03 D.comp's writers 3 06: first rename > menu press file rename, hover menu point file rename
+03 D.comp's writers 3 07: first copy > menu press file copy, hover menu point file copy
+03 D.comp's writers 3 08: first remove > menu press file remove, hover menu point file remove
+03 D.comp's writers 3 09: second declare > menu press file connect declare, lit, hover menu point file connect declare
+03 D.comp's writers 3 10: third a.out > menu press file connect declare a.out
+03 D.comp's writers 3 11: third a.loose > menu press file connect declare a.loose
+03 D.comp's writers 3 12: third a.picture > menu press file connect declare a.picture
+03 D.comp's writers 3 13: third b.sub.loose > menu press file connect declare b.sub.loose
+03 D.comp's writers 3 14: at (40,50)+(1,0), held 1
+04 a shader no node holds 1 1 line 01: answered "opened the menu of file for <here>/proj/stray/S.comp"
+04 a shader no node holds 1 2 frame 01: sent ["focus ide.menus"]
+04 a shader no node holds 1 2 frame 02: first new > menu press file new, hover menu point file new
+04 a shader no node holds 1 2 frame 03: first param > menu press file param, hover menu point file param
+04 a shader no node holds 1 2 frame 04: first open > menu press file open, hover menu point file open
+04 a shader no node holds 1 2 frame 05: first info > menu press file info, hover menu point file info
+04 a shader no node holds 1 2 frame 06: first rename > menu press file rename, hover menu point file rename
+04 a shader no node holds 1 2 frame 07: first copy > menu press file copy, hover menu point file copy
+04 a shader no node holds 1 2 frame 08: first remove > menu press file remove, hover menu point file remove
+04 a shader no node holds 1 2 frame 09: at (40,50)+(1,0), held 1
+04 a shader no node holds 2 point 01: nothing
+04 a shader no node holds 3 01: first new > menu press file new, hover menu point file new
+04 a shader no node holds 3 02: first param > menu press file param, hover menu point file param
+04 a shader no node holds 3 03: first open > menu press file open, hover menu point file open
+04 a shader no node holds 3 04: first info > menu press file info, hover menu point file info
+04 a shader no node holds 3 05: first rename > menu press file rename, hover menu point file rename
+04 a shader no node holds 3 06: first copy > menu press file copy, hover menu point file copy
+04 a shader no node holds 3 07: first remove > menu press file remove, hover menu point file remove
+04 a shader no node holds 3 08: at (40,50)+(1,0), held 1
 
 ## Menus.cpp/Menus::follow
 01 menu node for a 01: answered "opened the menu of node for a"
@@ -344,39 +529,41 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 07 a's A.comp, by its path 2 frame 01: sent ["focus ide.menus"]
 07 a's A.comp, by its path 2 frame 02: first new > menu press file new, hover menu point file new
 07 a's A.comp, by its path 2 frame 03: first param > menu press file param, hover menu point file param
-07 a's A.comp, by its path 2 frame 04: first open > menu press file open, hover menu point file open
-07 a's A.comp, by its path 2 frame 05: first info > menu press file info, hover menu point file info
-07 a's A.comp, by its path 2 frame 06: first rename > menu press file rename, hover menu point file rename
-07 a's A.comp, by its path 2 frame 07: first copy > menu press file copy, hover menu point file copy
-07 a's A.comp, by its path 2 frame 08: first remove > menu press file remove, hover menu point file remove
-07 a's A.comp, by its path 2 frame 09: at (40,50)+(1,0), held 1
+07 a's A.comp, by its path 2 frame 04: first connect > menu press file connect, hover menu point file connect
+07 a's A.comp, by its path 2 frame 05: first open > menu press file open, hover menu point file open
+07 a's A.comp, by its path 2 frame 06: first info > menu press file info, hover menu point file info
+07 a's A.comp, by its path 2 frame 07: first rename > menu press file rename, hover menu point file rename
+07 a's A.comp, by its path 2 frame 08: first copy > menu press file copy, hover menu point file copy
+07 a's A.comp, by its path 2 frame 09: first remove > menu press file remove, hover menu point file remove
+07 a's A.comp, by its path 2 frame 10: at (40,50)+(1,0), held 1
 08 point at param declare 01: nothing
 09 the frame after 01: first new > menu press file new, hover menu point file new
 09 the frame after 02: first param > menu press file param, lit, hover menu point file param
-09 the frame after 03: first open > menu press file open, hover menu point file open
-09 the frame after 04: first info > menu press file info, hover menu point file info
-09 the frame after 05: first rename > menu press file rename, hover menu point file rename
-09 the frame after 06: first copy > menu press file copy, hover menu point file copy
-09 the frame after 07: first remove > menu press file remove, hover menu point file remove
-09 the frame after 08: second declare > menu press file param declare, lit, hover menu point file param declare
-09 the frame after 09: third float > menu press file param declare float
-09 the frame after 10: third vec2 > menu press file param declare vec2
-09 the frame after 11: third vec3 > menu press file param declare vec3
-09 the frame after 12: third vec4 > menu press file param declare vec4
-09 the frame after 13: third int > menu press file param declare int
-09 the frame after 14: third uint > menu press file param declare uint
-09 the frame after 15: third ivec2 > menu press file param declare ivec2
-09 the frame after 16: third ivec3 > menu press file param declare ivec3
-09 the frame after 17: third ivec4 > menu press file param declare ivec4
-09 the frame after 18: third uvec2 > menu press file param declare uvec2
-09 the frame after 19: third uvec3 > menu press file param declare uvec3
-09 the frame after 20: third uvec4 > menu press file param declare uvec4
-09 the frame after 21: third Texture > menu press file param declare Texture
-09 the frame after 22: third Image > menu press file param declare Image
-09 the frame after 23: third FloatsIn > menu press file param declare FloatsIn
-09 the frame after 24: third FloatsOut > menu press file param declare FloatsOut
-09 the frame after 25: third Floats > menu press file param declare Floats
-09 the frame after 26: at (40,50)+(1,0), held 1
+09 the frame after 03: first connect > menu press file connect, hover menu point file connect
+09 the frame after 04: first open > menu press file open, hover menu point file open
+09 the frame after 05: first info > menu press file info, hover menu point file info
+09 the frame after 06: first rename > menu press file rename, hover menu point file rename
+09 the frame after 07: first copy > menu press file copy, hover menu point file copy
+09 the frame after 08: first remove > menu press file remove, hover menu point file remove
+09 the frame after 09: second declare > menu press file param declare, lit, hover menu point file param declare
+09 the frame after 10: third float > menu press file param declare float
+09 the frame after 11: third vec2 > menu press file param declare vec2
+09 the frame after 12: third vec3 > menu press file param declare vec3
+09 the frame after 13: third vec4 > menu press file param declare vec4
+09 the frame after 14: third int > menu press file param declare int
+09 the frame after 15: third uint > menu press file param declare uint
+09 the frame after 16: third ivec2 > menu press file param declare ivec2
+09 the frame after 17: third ivec3 > menu press file param declare ivec3
+09 the frame after 18: third ivec4 > menu press file param declare ivec4
+09 the frame after 19: third uvec2 > menu press file param declare uvec2
+09 the frame after 20: third uvec3 > menu press file param declare uvec3
+09 the frame after 21: third uvec4 > menu press file param declare uvec4
+09 the frame after 22: third Texture > menu press file param declare Texture
+09 the frame after 23: third Image > menu press file param declare Image
+09 the frame after 24: third FloatsIn > menu press file param declare FloatsIn
+09 the frame after 25: third FloatsOut > menu press file param declare FloatsOut
+09 the frame after 26: third Floats > menu press file param declare Floats
+09 the frame after 27: at (40,50)+(1,0), held 1
 
 ## Menus.cpp/Menus::links_of
 01 menu pair for a d 1 line 01: answered "opened the menu of pair for a d"
@@ -449,6 +636,16 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 13 menu pair for a d, loose taken 2 frame 07: first remove > menu press pair remove, hover menu point pair remove
 13 menu pair for a d, loose taken 2 frame 08: at (40,50)+(1,0), held 1
 14 press connect a-loose 01: sent ["type connect a-loose a.loose d.in"]
+15 menu pair for b.sub d, loose taken 1 line 01: answered "opened the menu of pair for b.sub d"
+15 menu pair for b.sub d, loose taken 2 frame 01: sent ["focus ide.menus"]
+15 menu pair for b.sub d, loose taken 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
+15 menu pair for b.sub d, loose taken 2 frame 03: first node > menu press pair node, hover menu point pair node
+15 menu pair for b.sub d, loose taken 2 frame 04: first |
+15 menu pair for b.sub d, loose taken 2 frame 05: first info > menu press pair info, hover menu point pair info
+15 menu pair for b.sub d, loose taken 2 frame 06: first probe > menu press pair probe, hover menu point pair probe
+15 menu pair for b.sub d, loose taken 2 frame 07: first remove > menu press pair remove, hover menu point pair remove
+15 menu pair for b.sub d, loose taken 2 frame 08: at (40,50)+(1,0), held 1
+16 press connect sub-loose 01: sent ["type connect sub-loose b.sub.loose d.in"]
 
 ## Menus.cpp/Menus::open
 01 menu node for a 1 line 01: answered "opened the menu of node for a"
@@ -759,12 +956,13 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 14 new beside a file, begun in its folder 1 2 frame 01: sent ["focus ide.menus"]
 14 new beside a file, begun in its folder 1 2 frame 02: first new > menu press file new, hover menu point file new
 14 new beside a file, begun in its folder 1 2 frame 03: first param > menu press file param, hover menu point file param
-14 new beside a file, begun in its folder 1 2 frame 04: first open > menu press file open, hover menu point file open
-14 new beside a file, begun in its folder 1 2 frame 05: first info > menu press file info, hover menu point file info
-14 new beside a file, begun in its folder 1 2 frame 06: first rename > menu press file rename, hover menu point file rename
-14 new beside a file, begun in its folder 1 2 frame 07: first copy > menu press file copy, hover menu point file copy
-14 new beside a file, begun in its folder 1 2 frame 08: first remove > menu press file remove, hover menu point file remove
-14 new beside a file, begun in its folder 1 2 frame 09: at (40,50)+(1,0), held 1
+14 new beside a file, begun in its folder 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
+14 new beside a file, begun in its folder 1 2 frame 05: first open > menu press file open, hover menu point file open
+14 new beside a file, begun in its folder 1 2 frame 06: first info > menu press file info, hover menu point file info
+14 new beside a file, begun in its folder 1 2 frame 07: first rename > menu press file rename, hover menu point file rename
+14 new beside a file, begun in its folder 1 2 frame 08: first copy > menu press file copy, hover menu point file copy
+14 new beside a file, begun in its folder 1 2 frame 09: first remove > menu press file remove, hover menu point file remove
+14 new beside a file, begun in its folder 1 2 frame 10: at (40,50)+(1,0), held 1
 14 new beside a file, begun in its folder 2 press 01: sent ["type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 14 new beside a file, begun in its folder 3 the frame after 01: at (0,0)+(0,0), held 0
 15 info of a folder no node names 1 1 line 01: answered "opened the menu of stray for stray"
@@ -842,3 +1040,78 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 03 menu.ini naming no command, the frame after 03: first probe > menu press node probe, hover menu point node probe
 03 menu.ini naming no command, the frame after 04: at (40,50)+(1,0), held 0
 04 menu node for a, then 01: throws runtime_error: "menu.ini:3: no command takes nope {}"
+
+## Menus.cpp/Menus::write
+01 menu node for a 1 line 01: answered "opened the menu of node for a"
+01 menu node for a 2 frame 01: sent ["focus ide.menus"]
+01 menu node for a 2 frame 02: first connect > menu press node connect, hover menu point node connect
+01 menu node for a 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+01 menu node for a 2 frame 04: first param > menu press node param, hover menu point node param
+01 menu node for a 2 frame 05: first open > menu press node open, hover menu point node open
+01 menu node for a 2 frame 06: first new > menu press node new, hover menu point node new
+01 menu node for a 2 frame 07: first probe > menu press node probe, hover menu point node probe
+01 menu node for a 2 frame 08: first cd > menu press node cd, hover menu point node cd
+01 menu node for a 2 frame 09: first info > menu press node info, hover menu point node info
+01 menu node for a 2 frame 10: first rename > menu press node rename, hover menu point node rename
+01 menu node for a 2 frame 11: first copy > menu press node copy, hover menu point node copy
+01 menu node for a 2 frame 12: first remove > menu press node remove, hover menu point node remove
+01 menu node for a 2 frame 13: first recipe > menu press node recipe, hover menu point node recipe
+01 menu node for a 2 frame 14: at (40,50)+(1,0), held 1
+02 point at connect 01: nothing
+03 the frame after 01: first connect > menu press node connect, lit, hover menu point node connect
+03 the frame after 02: first disconnect > menu press node disconnect, hover menu point node disconnect
+03 the frame after 03: first param > menu press node param, hover menu point node param
+03 the frame after 04: first open > menu press node open, hover menu point node open
+03 the frame after 05: first new > menu press node new, hover menu point node new
+03 the frame after 06: first probe > menu press node probe, hover menu point node probe
+03 the frame after 07: first cd > menu press node cd, hover menu point node cd
+03 the frame after 08: first info > menu press node info, hover menu point node info
+03 the frame after 09: first rename > menu press node rename, hover menu point node rename
+03 the frame after 10: first copy > menu press node copy, hover menu point node copy
+03 the frame after 11: first remove > menu press node remove, hover menu point node remove
+03 the frame after 12: first recipe > menu press node recipe, hover menu point node recipe
+03 the frame after 13: second loose > menu press node connect loose, hover menu point node connect loose
+03 the frame after 14: at (40,50)+(1,0), held 1
+04 a.loose joined, the node bound again, the frame after 01: first disconnect > menu press node disconnect, hover menu point node disconnect
+04 a.loose joined, the node bound again, the frame after 02: first param > menu press node param, hover menu point node param
+04 a.loose joined, the node bound again, the frame after 03: first open > menu press node open, hover menu point node open
+04 a.loose joined, the node bound again, the frame after 04: first new > menu press node new, hover menu point node new
+04 a.loose joined, the node bound again, the frame after 05: first probe > menu press node probe, hover menu point node probe
+04 a.loose joined, the node bound again, the frame after 06: first cd > menu press node cd, hover menu point node cd
+04 a.loose joined, the node bound again, the frame after 07: first info > menu press node info, hover menu point node info
+04 a.loose joined, the node bound again, the frame after 08: first rename > menu press node rename, hover menu point node rename
+04 a.loose joined, the node bound again, the frame after 09: first copy > menu press node copy, hover menu point node copy
+04 a.loose joined, the node bound again, the frame after 10: first remove > menu press node remove, hover menu point node remove
+04 a.loose joined, the node bound again, the frame after 11: first recipe > menu press node recipe, hover menu point node recipe
+04 a.loose joined, the node bound again, the frame after 12: at (40,50)+(1,0), held 1
+05 menu ground project, for nothing 1 line 01: answered "opened the menu of ground project"
+05 menu ground project, for nothing 2 frame 01: sent ["focus ide.menus"]
+05 menu ground project, for nothing 2 frame 02: first new > menu press ground new, hover menu point ground new
+05 menu ground project, for nothing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
+05 menu ground project, for nothing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
+05 menu ground project, for nothing 2 frame 05: first view > menu press ground view, hover menu point ground view
+05 menu ground project, for nothing 2 frame 06: first mode > menu press project mode, muted, hover menu point project mode
+05 menu ground project, for nothing 2 frame 07: first zoom > menu press project zoom, muted, hover menu point project zoom
+05 menu ground project, for nothing 2 frame 08: first help > menu press project help, muted, hover menu point project help
+05 menu ground project, for nothing 2 frame 09: at (5,6)+(1,0), held 1
+06 menu nodes project for a b d 1 line 01: answered "opened the menu of nodes project for a b d"
+06 menu nodes project for a b d 2 frame 01: sent ["focus ide.menus"]
+06 menu nodes project for a b d 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
+06 menu nodes project for a b d 2 frame 03: first |
+06 menu nodes project for a b d 2 frame 04: first node > menu press nodes node, hover menu point nodes node
+06 menu nodes project for a b d 2 frame 05: first info > menu press nodes info, hover menu point nodes info
+06 menu nodes project for a b d 2 frame 06: first probe > menu press nodes probe, hover menu point nodes probe
+06 menu nodes project for a b d 2 frame 07: first remove > menu press nodes remove, hover menu point nodes remove
+06 menu nodes project for a b d 2 frame 08: first mode > menu press project mode, muted, hover menu point project mode
+06 menu nodes project for a b d 2 frame 09: first zoom > menu press project zoom, muted, hover menu point project zoom
+06 menu nodes project for a b d 2 frame 10: first help > menu press project help, muted, hover menu point project help
+06 menu nodes project for a b d 2 frame 11: at (40,50)+(1,0), held 1
+07 menu node for a d 1 line 01: answered "opened the menu of node for a d"
+07 menu node for a d 2 frame 01: sent ["focus ide.menus"]
+07 menu node for a d 2 frame 02: first connect > menu press node connect, hover menu point node connect
+07 menu node for a d 2 frame 03: first |
+07 menu node for a d 2 frame 04: first probe > menu press node probe, hover menu point node probe
+07 menu node for a d 2 frame 05: first cd > menu press node cd, hover menu point node cd
+07 menu node for a d 2 frame 06: first info > menu press node info, hover menu point node info
+07 menu node for a d 2 frame 07: first remove > menu press node remove, hover menu point node remove
+07 menu node for a d 2 frame 08: at (40,50)+(1,0), held 1
