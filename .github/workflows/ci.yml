@@ -22,8 +22,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Linux on x64 and on arm64 (C10), each on GitHub's own runner. Each is a check of its
+  # own, and main's branch rule requires the x64 one by the name linux, so it keeps that
+  # name. Without fail-fast, one failing leaves the other to finish and report.
   linux:
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            runner: ubuntu-24.04
+          - name: linux-arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
