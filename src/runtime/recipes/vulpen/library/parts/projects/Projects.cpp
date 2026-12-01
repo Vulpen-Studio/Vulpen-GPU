@@ -185,7 +185,9 @@ class Projects final : public VP::Operator {
     const std::string hosted = hosted_name(call);
     check_project(call, hosted);
     const std::filesystem::path folder = call.view().file.parent_path();
-    const std::string to(call.arguments().front());
+    // A name alone counts from where the line was typed, as ./name does, which the line
+    // hands on resolved: so the checks below and the script read one folder.
+    const std::string to = call.resolved(call.arguments().front());
     check_export_to(call, folder, to);
     const std::filesystem::path results =
         std::filesystem::temp_directory_path() / export_results;
