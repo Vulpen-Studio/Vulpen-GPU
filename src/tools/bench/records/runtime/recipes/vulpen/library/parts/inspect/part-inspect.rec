@@ -93,9 +93,13 @@ d, dropped from a recipe 01: "recipe = bar@0a1b2c3d"
 d, dropped from a recipe 02: "folder = <here>/proj/d/"
 d, dropped from a recipe 03: "holds D.frag, 1 lines"
 d, dropped from a recipe 04: "reads under from inner:"
+d.used.y, inside the recipe d.used uses, d using none 01: "inside recipe parts/join, which node d.used uses as it is"
+d.used.y, inside the recipe d.used uses, d using none 02: "param = k=v"
 gone 01: throws runtime_error: "no node, view, file or folder is named gone"
 inner, a view it hosts 01: "file = <here>/proj/inner/view.vlp"
 inner, a view it hosts 02: "writes its window as window"
+inner, beside another view writing a window 01: "file = <here>/proj/inner/view.vlp"
+inner, beside another view writing a window 02: "writes its window as window"
 picture.png by its path, no text 01: "path = <here>/proj/a/picture.png"
 picture.png by its path, no text 02: "node = a"
 picture.png by its path, no text 03: "bytes = 4"
@@ -128,6 +132,7 @@ proj/stray by its path, a folder no node names 03: "lines = 1: 1 code, 0 comment
 root, the top 01: "folder = <here>/proj/"
 root, the top 02: "holds Top.comp, 2 lines"
 the root of the file system 01: throws runtime_error: "no node, view, file or folder is named /"
+zz, which only the view as it runs holds 01: throws runtime_error: "no node, view, file or folder is named zz"
 
 ## Inspect.cpp/Inspect::info_selected
 a file not there 01: sent ["selected"]
@@ -137,6 +142,11 @@ a node 02: "[node \"a.b\"]"
 a node 03: "folder = <here>/proj/a/b/"
 a node 04: "holds B.cpp, 2 lines"
 a node 05: "reads in from a.out"
+a node, the answer ending in a line break, as each reply does 01: sent ["selected"]
+a node, the answer ending in a line break, as each reply does 02: "[node \"a.b\"]"
+a node, the answer ending in a line break, as each reply does 03: "folder = <here>/proj/a/b/"
+a node, the answer ending in a line break, as each reply does 04: "holds B.cpp, 2 lines"
+a node, the answer ending in a line break, as each reply does 05: "reads in from a.out"
 a view, a file, a folder 01: sent ["selected"]
 a view, a file, a folder 02: "[view \"inner\"]"
 a view, a file, a folder 03: "file = <here>/proj/inner/view.vlp"

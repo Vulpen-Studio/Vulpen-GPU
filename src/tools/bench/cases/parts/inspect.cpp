@@ -350,6 +350,29 @@ void cases(Bench &bench) {
     informed("proj by its path, the top's folder", frame.proj.string());
     informed("gone", "gone");
     informed("the root of the file system", "/");
+    // A view hosted beside another that writes its window too: its own connection alone.
+    Framed beside(rows);
+    beside.view.children.push_back(
+        {.name = "other", .file = beside.proj / "other" / "view.vlp"});
+    beside.view.connections.push_back(
+        {.name = "window2", .from = {"other", ""}, .to = {{"a", "under"}}});
+    beside.ran(rows, "inner, beside another view writing a window", info_line, {"inner"});
+    // A node inside the recipe a node inside d uses: d, dropped, uses none, so the name
+    // goes on to d.used.
+    Framed nested(rows);
+    nested.view.nodes.push_back(
+        {.name = "d.used", .recipe = "parts/join", .params = {{"y.k", "v"}}});
+    nested.unfolded.nodes.push_back(
+        {.name = "d.used.y", .folder = nested.place / "library" / "join" / "y"});
+    nested.ran(rows,
+               "d.used.y, inside the recipe d.used uses, d using none",
+               info_line,
+               {"d.used.y"});
+    // A node the view as it runs holds, which no recipe a node uses brings, as one the
+    // manifest no longer names.
+    Framed running(rows);
+    running.unfolded.nodes.push_back({.name = "zz", .folder = running.proj / "zz"});
+    running.ran(rows, "zz, which only the view as it runs holds", info_line, {"zz"});
   });
 
   // With no name, each the graph has selected, under a header of its own: a node, a view
@@ -365,6 +388,7 @@ void cases(Bench &bench) {
     frame.commands.listed = std::vector<std::string>{"select <node>"};
     frame.ran(rows, "nothing here selects", info_line);
     selected("a node", "a.b");
+    selected("a node, the answer ending in a line break, as each reply does", "a.b\n");
     selected("a view, a file, a folder",
              std::format("inner\n{}\n{}/",
                          (frame.proj / "a" / "notes.md").string(),
