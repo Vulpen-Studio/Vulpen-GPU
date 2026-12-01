@@ -123,7 +123,6 @@ bool listed(std::string_view name) {
          name != manifest_file;
 }
 
-// A folder that is not there holds no files.
 // An exported program's players get none of its view's code: a file built from one stands
 // for it, as a shader's SPIR-V or the mark of a C++ file it links in (CMakeLists.txt).
 std::string_view source_of(std::string_view name) {
@@ -136,6 +135,7 @@ std::string_view source_of(std::string_view name) {
   return name;
 }
 
+// A folder that is not there holds no files.
 std::vector<std::string> files_in(const std::filesystem::path &folder) {
   std::vector<std::string> files;
   std::error_code missing;
