@@ -31,9 +31,11 @@ constexpr std::size_t no_node = static_cast<std::size_t>(-1);
 // the folder is, empty for none.
 using Rows = std::vector<std::pair<std::string, std::string>>;
 
-// A file's lines, as docs/statistics counts them: one holding any code counts as code,
-// one a comment starts as comment, and one of blanks as blank; a file holding a zero byte
-// is no text, and has none.
+// A file's lines, as docs/statistics counts those of a file with no block comment: one
+// holding any code counts as code, one a line comment starts as comment, and one of
+// blanks as blank. A block comment's lines count as code here, which the statistics
+// count as comment, as Vulpen's own files hold none. A file holding a zero byte is no
+// text, and has none.
 struct Lines {
   std::size_t code = 0;
   std::size_t comment = 0;
