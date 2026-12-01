@@ -207,6 +207,8 @@ the next frame: done, reads "2"
 
 ## Ports.cpp/frames of input
 a frame after: v a pointer false
+handed over a picture of no height, the pointer moved: menu.items.b reads [pointer (7,7)]; other reads [pointer (7,7)]; game's reads [pointer (7,7)]
+handed over a picture of no width, the pointer moved: menu.items.b reads [pointer (6,6)]; other reads [pointer (6,6)]; game's reads [pointer (6,6)]
 handed over a picture, the pointer a quarter in: menu.items.b reads [pointer (150,75)]; other reads [pointer (150,75)]; game's reads [pointer (200,100)]
 handed over a picture, the pointer past it: menu.items.b reads [pointer (400,300)]; other reads [pointer (400,300)]; game's reads [pointer (799,399)]
 handed to game: menu.items.b reads [button down "right" x1]; other reads []; game's reads [button down "right" x1]

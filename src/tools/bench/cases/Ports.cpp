@@ -206,6 +206,19 @@ void cases(Bench &bench) {
       rig.ports.hand_pointer("game", "v", "menu.items.a", Ports::Shown{});
       rig.commands.run("input pointer 5 5");
       frame("handed with no picture, the pointer moved");
+      // A picture of no width, or of no height, shows nowhere to be over either.
+      rig.ports.hand_pointer("game",
+                             "v",
+                             "menu.items.a",
+                             {.size = {0.0f, 100.0f}, .window = {800.0f, 400.0f}});
+      rig.commands.run("input pointer 6 6");
+      frame("handed over a picture of no width, the pointer moved");
+      rig.ports.hand_pointer("game",
+                             "v",
+                             "menu.items.a",
+                             {.size = {200.0f, 0.0f}, .window = {800.0f, 400.0f}});
+      rig.commands.run("input pointer 7 7");
+      frame("handed over a picture of no height, the pointer moved");
       // A GUI hands the pointer each frame, with where it shows game's window: a picture
       // of 200 by 100 at 100,50 of a window of 800 by 400.
       const Ports::Shown shown{
