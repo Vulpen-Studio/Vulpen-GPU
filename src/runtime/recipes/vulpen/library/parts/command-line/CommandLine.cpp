@@ -49,9 +49,9 @@ constexpr std::string_view clear_screen = "\x1b[2J\x1b[H"; // ANSI: erase it, th
 constexpr std::string_view column_gap = "  ";
 constexpr std::size_t help_depth = 2; // words a group's head holds at most: input key
 constexpr std::string_view help_word = "help";
-// What help says each command does, in a blue apart from the commands' own words, so the
-// column of commands reads at a glance.
-constexpr std::uint32_t does_role = VP_VIEW::role("highlight");
+// What help says each command does, in the accent's blue apart from the commands' own
+// words, so the column of commands reads at a glance.
+constexpr std::uint32_t does_role = VP_VIEW::role("accent");
 constexpr std::string_view prompt_end = "> ";
 // What complete reads as a word not begun, since a line's words cannot be empty.
 constexpr std::string_view no_word = "\"\"";
@@ -513,7 +513,8 @@ enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
 
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
-// before its words ends, or for a row of help where what the command does starts, how
+// before its words ends, or for a row of help where what the command does starts, for an
+// answer in columns where its last starts, which the pieces it wraps to hang under, how
 // many bytes of its words a sticky word takes, and the role of its > once its answer is
 // known, the accent's until then.
 struct Shown {
@@ -521,6 +522,7 @@ struct Shown {
   std::uint32_t role = 0;
   std::uint32_t indent = 0;
   std::size_t lead = 0;
+  std::size_t hang = 0;
   std::size_t head = 0;
   Look look = Look::plain;
   std::uint32_t mark = VP_VIEW::role("accent");
@@ -747,14 +749,15 @@ struct Piece {
 };
 
 // A row as pieces as wide as the columns, the newest last, its words kept whole. The
-// pieces after its first hang under its words, past a line's prompt or a step's dot,
-// while that leaves them half the columns, so a wrapped line still reads as one.
+// pieces after its first hang under its words, past a line's prompt or a step's dot, or
+// under an answer's last column, while that leaves them half the columns, so a wrapped
+// line still reads as one, and columns as columns.
 void wrap_row(const Shown &row,
               std::size_t kept,
               std::size_t columns,
               std::deque<Piece> &pieces) {
   const std::string_view text = row.text;
-  const std::size_t words = row.indent + row.lead;
+  const std::size_t words = row.indent + std::max(row.lead, row.hang);
   const std::size_t hang = words < columns / 2 ? words : row.indent;
   for (std::size_t from = 0, indent = row.indent;; indent = hang) {
     const std::size_t room = columns > indent ? columns - indent : 1;
@@ -764,6 +767,17 @@ void wrap_row(const Shown &row,
     pieces.push_back({kept, {from, to, false}, indent});
     from = to;
   }
+}
+
+// Where a row's last column starts, past a gap of blanks after its first words, as an
+// answer lines its columns up, the card of ai or ls; none for a row of no columns.
+std::size_t last_column(std::string_view line) {
+  const std::size_t words = std::min(line.find_first_not_of(' '), line.size());
+  const std::string_view kept = line.substr(0, line.find_last_not_of(' ') + 1);
+  const std::size_t gap = kept.rfind(column_gap);
+  return gap == std::string_view::npos || gap < words
+             ? 0
+             : std::min(kept.find_first_not_of(' ', gap), kept.size());
 }
 
 // A run of words at a place, a cell a character, in a role; none for no words.
@@ -1706,7 +1720,9 @@ class CommandLine final : public VP::Operator {
   }
 
   // As a shell does: the word at the caret takes what every candidate shares, a word
-  // only one candidate fits is finished, and several are listed. A placeholder, as
+  // only one candidate fits is finished, as is a word begun that only one word to type
+  // fits, a placeholder beside it, as ai's words, notwithstanding, and several are
+  // listed. A placeholder, as
   // <name>, shows what may come but is never typed in. A folder is finished with no
   // blank, so Tab again lists what it holds, and so is a node's word up to its =, as
   // log=, so Tab again lists its values. With no word begun where a node or a view
@@ -1716,10 +1732,11 @@ class CommandLine final : public VP::Operator {
     const std::string_view before = std::string_view(_line).substr(0, _caret);
     const std::size_t start = before.find_last_of(' ') + 1; // 0 when there is none
     const std::string_view word = before.substr(start);
-    const std::string answer = frame.commands().send_typed(
-        address(std::format(
-            "complete {}{}", before.substr(0, start), word.empty() ? no_word : word)),
-        _folder);
+    const std::string answer =
+        frame.commands().send_typed(address(std::format("complete {}{}",
+                                                        untagged(before.substr(0, start)),
+                                                        word.empty() ? no_word : word)),
+                                    _folder);
     std::vector<std::string_view> candidates = lines_of(answer);
     const std::vector<VP::Usage> usages = frame.commands().usages();
     std::vector<std::string_view> given = words_of(before.substr(0, start));
@@ -1740,19 +1757,30 @@ class CommandLine final : public VP::Operator {
           return !placeholder(candidate);
         });
     // Read before the line changes, since a word not completed points into it.
+    const bool begun = !word.empty();
     const std::string_view shared = typeable.empty() ? word : shared_start(typeable);
     const std::size_t typed = shared.size(); // the word at the caret, as completed
     const std::size_t name = shared.find_last_of(separators) + 1; // 0 for no folder
     const bool goes_on = shared.ends_with('/') || shared.ends_with(word_equals);
     _line.insert(_caret, shared.substr(word.size()));
     _caret += typed - word.size();
-    if (candidates.size() == 1 && typeable.size() == 1) {
+    if (typeable.size() == 1 && (candidates.size() == 1 || begun)) {
       if (!goes_on)
         _line.insert(_caret++, 1, ' ');
       return;
     }
     if (!candidates.empty())
       list(candidates, name);
+  }
+
+  // The words before the one completed, a sticky word's #tag gone, as ai #3's names the
+  // conversation, which no usage holds, so Tab lists what may come after ai.
+  std::string untagged(std::string_view words) const {
+    const std::size_t head = sticky_head(words);
+    const std::size_t tag = words.find(tag_start);
+    return head == 0 || tag == std::string_view::npos || tag > head
+               ? std::string(words)
+               : std::string(words.substr(0, tag)).append(words.substr(head));
   }
 
   // As a shell lists them, under the line as typed, which shows the newest rows: in
@@ -1787,9 +1815,9 @@ class CommandLine final : public VP::Operator {
     }
   }
 
-  // Each line of the text a row, in from the lines typed, as what a line answers. A step
-  // answered, as ai's receipt, stands apart from the line it answers by a blank row, as
-  // the rows it brings come under it.
+  // Each line of the text a row, in from the lines typed, as what a line answers, a row
+  // in columns wrapping under its last. A step answered, as ai's receipt, stands apart
+  // from the line it answers by a blank row, as the rows it brings come under it.
   void show(std::string_view text, std::uint32_t role) {
     if (_terminal) { // printed in place of the line typed, which is drawn again after
       if (!text.empty())
@@ -1802,30 +1830,36 @@ class CommandLine final : public VP::Operator {
       if (row.look == Look::step && !_scrollback.empty() &&
           _scrollback.back().look != Look::step)
         keep({});
+      if (row.look == Look::plain)
+        row.hang = last_column(line);
       keep(std::move(row));
     }
   }
 
-  // help's answer, each row a command and what it does, which help lines up in a column
-  // past a gap: that column in its own role, and the rows a row wraps to hanging under
-  // it, so it reads as a column still; a group's head, with nothing past it, as text.
+  // help's answer, typed here or run by a node, as Claude runs it.
   void show_help(std::string_view text) {
     if (_terminal)
       return show(text, VP_VIEW::role("text"));
     _printing = false;
-    for (const std::string_view line : lines_of(text)) {
-      const std::size_t words = std::min(line.find_first_not_of(' '), line.size());
-      const std::size_t gap = line.find(column_gap, words);
-      const std::size_t does =
-          gap == std::string_view::npos
-              ? line.size()
-              : std::min(line.find_first_not_of(' ', gap), line.size());
-      keep({.text = std::string(line),
+    for (const std::string_view line : lines_of(text))
+      keep(help_row(line));
+  }
+
+  // A row of help: a command and what it does, which help lines up in a column past a
+  // gap, that column in its own role, and the rows it wraps to hanging under it, so it
+  // reads as a column still; a group's head, with nothing past it, as text.
+  static Shown help_row(std::string_view line) {
+    const std::size_t words = std::min(line.find_first_not_of(' '), line.size());
+    const std::size_t gap = line.find(column_gap, words);
+    const std::size_t does =
+        gap == std::string_view::npos
+            ? line.size()
+            : std::min(line.find_first_not_of(' ', gap), line.size());
+    return {.text = std::string(line),
             .role = does_role,
             .indent = answer_indent,
             .lead = does,
-            .look = Look::help});
-    }
+            .look = Look::help};
   }
 
   // Whether a line asks help, past a view it addresses.
@@ -1893,14 +1927,20 @@ class CommandLine final : public VP::Operator {
 
   // A row a node printed, its mark and name gone: the name shows over what it prints once
   // another spoke last, and a blank row parts what it prints from any other row; a row
-  // that starts as a line it ran, or a step it took, shows as one.
+  // that starts as a line it ran, or a step it took, shows as one, and the rows a line of
+  // help it ran answers, up to a blank row, as help.
   void output(std::string_view node, std::string_view text) {
+    if (node != _speaker || text.empty())
+      _helping = false;
     speak(node);
     if (node == _waited)
       _waited_since = _frame;
     const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
+    if (_helping)
+      return keep(help_row(text));
     if (!text.substr(blanks).starts_with(ran_mark))
       return keep(step_or(text, VP_VIEW::role("text")));
+    _helping = asks_help(text.substr(blanks + ran_mark.size()));
     keep({.text = std::string(text),
           .role = VP_VIEW::role("highlight"),
           .indent = answer_indent,
@@ -2857,12 +2897,27 @@ class CommandLine final : public VP::Operator {
     for (const auto &[words, help] : rows)
       if (!help.empty())
         width = std::max(width, words.size());
-    for (const auto &[words, help] : rows)
+    // A blank row before each command of its own, not before the commands under a group's
+    // head, so each command reads as a block.
+    for (bool first = true; const auto &[words, help] : rows) {
+      if (!std::exchange(first, false) && !words.starts_with(' '))
+        call.reply("");
       call.reply(help.empty() ? words
                               : std::string(words)
                                     .append(width - words.size(), ' ')
                                     .append(column_gap)
-                                    .append(help));
+                                    .append(sentence(help)));
+    }
+  }
+
+  // What a command does, as help shows it: a sentence, a capital first and a stop last.
+  static std::string sentence(std::string_view help) {
+    std::string said(help);
+    said.front() =
+        static_cast<char>(std::toupper(static_cast<unsigned char>(said.front())));
+    if (!said.ends_with('.') && !said.ends_with('?') && !said.ends_with('!'))
+      said.push_back('.');
+    return said;
   }
 
   // The words a usage starts with that may head a group: its first and its first two,
@@ -2944,6 +2999,7 @@ class CommandLine final : public VP::Operator {
   // row is one it printed.
   std::string _speaker;
   bool _printing = false;
+  bool _helping = false; // the newest rows it printed answer a line of help it ran
   // The node whose next row the dots wait for, none for none, and the frame it last
   // printed, or the wait began, from which they count.
   std::string _waited;
