@@ -189,8 +189,11 @@ recipe = menus
 param  = line=ide.terminal.command-line
 param  = shows=ide.terminal.command-line
 
+# A line starting with ai leaves ai typed for the next, so a conversation with Claude goes
+# on until a line without it is sent.
 [node "ide.terminal"]
 recipe = terminal
+param  = command-line.sticky=ai
 
 [node "ide.terminal-panel"]
 recipe = panel

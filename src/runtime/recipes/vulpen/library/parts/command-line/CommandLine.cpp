@@ -567,6 +567,15 @@ class CommandLine final : public VP::Operator {
     check_word("on", on, {"terminal", "window", "find"});
     _window = on != "terminal";
     _finder = on == "find";
+    // The words a line may start with that stay typed for the next line, as ai, whose
+    // words are to someone: so a conversation goes on without typing its word again.
+    _sticky.clear();
+    if (node.sets("sticky")) {
+      std::string words = node.param<std::string>("sticky");
+      std::ranges::replace(words, ',', ' ');
+      for (const std::string_view word : words_of(words))
+        _sticky.emplace_back(word);
+    }
     // Only the one on the terminal registers help, complete and clear, as a command has
     // one owner; a terminal in a window sends them as it sends any line.
     if (!_window) {
@@ -1264,6 +1273,21 @@ class CommandLine final : public VP::Operator {
       show_typed(each);
       show(run(frame, each), VP_VIEW::role("text"));
     }
+    if (const std::size_t head = sticky_head(line); head > 0) {
+      _line = line.substr(0, head) + ' ';
+      _caret = _line.size();
+    }
+  }
+
+  // How many bytes of a line its sticky word takes, which the next line starts with
+  // again; none for a line starting with no sticky word, or in a search.
+  std::size_t sticky_head(std::string_view line) const {
+    const std::vector<std::string_view> words = words_of(line);
+    if (_finding || _finder || words.empty() ||
+        std::ranges::find(_sticky, words.front()) == _sticky.end())
+      return 0;
+    return static_cast<std::size_t>(words.front().data() - line.data()) +
+           words.front().size();
   }
 
   // The lines type brought since the frame before, with room or not, as no key is
@@ -1300,12 +1324,15 @@ class CommandLine final : public VP::Operator {
     _brought.push_back({.text = std::move(text), .way = way});
   }
 
-  // Up steps back through the lines sent, down forward, past the newest to a new line.
+  // Up steps back through the lines sent, down forward, past the newest to the line
+  // being typed before, as a sticky word left it.
   void recall(bool back) {
     if (back ? _recalled == 0 : _recalled >= _history.size())
       return;
+    if (back && _recalled == _history.size())
+      _draft = _line;
     _recalled = back ? _recalled - 1 : _recalled + 1;
-    _line = _recalled < _history.size() ? _history[_recalled] : std::string();
+    _line = _recalled < _history.size() ? _history[_recalled] : _draft;
     _caret = _line.size();
   }
 
@@ -1411,13 +1438,17 @@ class CommandLine final : public VP::Operator {
       return _terminal->print(start + std::string(line));
     _printing = false;
     keep({});
+    const std::size_t head = sticky_head(line);
+    const std::uint32_t role =
+        head > 0 ? VP_VIEW::role("text") : VP_VIEW::role("highlight");
     const std::vector<std::string_view> lines = lines_of(line);
     for (std::size_t at = 0; at < std::max<std::size_t>(lines.size(), 1); ++at) {
       const std::string_view each = at < lines.size() ? lines[at] : std::string_view();
       keep({.text = at == 0 ? start + std::string(each) : std::string(each),
-            .role = VP_VIEW::role("highlight"),
+            .role = role,
             .indent = at == 0 ? 0 : static_cast<std::uint32_t>(start.size()),
             .lead = at == 0 ? start.size() : 0,
+            .head = at == 0 ? head : 0,
             .look = Look::typed});
     }
   }
@@ -1710,14 +1741,31 @@ class CommandLine final : public VP::Operator {
     _first = _caret < columns ? 0 : _caret - columns + 1;
     const std::int32_t typed = left + static_cast<std::int32_t>(start.size()) * cell.x;
     _line_left = typed;
-    text.add({.offset = {left, line},
-              .extent = glm::uvec2(static_cast<std::uint32_t>(typed - left), cell.y),
-              .role = VP_VIEW::role("accent")},
-             start);
-    text.add({.offset = {typed, line},
-              .extent = glm::uvec2(static_cast<std::uint32_t>(room * cell.x), cell.y),
-              .role = VP_VIEW::role("text")},
-             std::string_view(_line).substr(_first, columns));
+    const std::size_t mark =
+        start.ends_with(prompt_end) ? start.size() - prompt_end.size() : 0;
+    const auto add = [&](std::string_view words, std::int32_t from, std::uint32_t role) {
+      if (!words.empty())
+        text.add({.offset = {from, line},
+                  .extent = glm::uvec2(static_cast<std::uint32_t>(words.size()) *
+                                           static_cast<std::uint32_t>(cell.x),
+                                       static_cast<std::uint32_t>(cell.y)),
+                  .role = role},
+                 words);
+    };
+    add(start.substr(0, mark), left, VP_VIEW::role("muted"));
+    add(start.substr(mark),
+        left + static_cast<std::int32_t>(mark) * cell.x,
+        VP_VIEW::role("accent"));
+    // As the line shows once sent: a search's words as words, a sticky word as a line to
+    // type and its words as words, any other line as a line to type.
+    const std::string_view shown = std::string_view(_line).substr(_first, columns);
+    const std::size_t head = sticky_head(_line);
+    const std::size_t split = std::clamp(head, _first, _first + shown.size()) - _first;
+    const bool prose = _finding || _finder || head > 0;
+    add(shown.substr(0, split), typed, VP_VIEW::role("highlight"));
+    add(shown.substr(split),
+        typed + static_cast<std::int32_t>(split) * cell.x,
+        prose ? VP_VIEW::role("text") : VP_VIEW::role("highlight"));
     const auto caret = static_cast<std::int32_t>(_caret - _first);
     return {.offset = {typed + caret * cell.x, line},
             .extent = {Caret::width, static_cast<std::uint32_t>(cell.y)},
@@ -2080,6 +2128,8 @@ class CommandLine final : public VP::Operator {
   std::size_t _first = 0; // the first character of the line shown
   std::vector<std::string> _history;
   std::size_t _recalled = 0; // the line recalled; past the history for a new one
+  std::string _draft;        // the line being typed when up first recalled one
+  std::vector<std::string> _sticky; // the words that stay typed, from its sticky param
   // A search: whether the line is one, the line typed it set aside, the words searched
   // for last, and where they were found last, which the next find goes on from.
   bool _finding = false;

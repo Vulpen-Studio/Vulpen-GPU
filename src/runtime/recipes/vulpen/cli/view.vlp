@@ -8,8 +8,10 @@ version = 1
 
 [node "cli"]
 
+# A line starting with ai leaves ai typed for the next, as the ide's terminal does.
 [node "cli.command-line"]
 recipe = command-line
+param  = sticky=ai
 
 # ls lists where the ide's graph is, while the ide runs: the folder it shows, or the
 # inside of the node it shows.
