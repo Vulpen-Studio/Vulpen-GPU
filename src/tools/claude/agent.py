@@ -29,7 +29,6 @@ import re
 import shutil
 import subprocess
 import sys
-import textwrap
 import threading
 import time
 from pathlib import Path
@@ -45,7 +44,7 @@ FOUND_SECONDS = 6
 QUESTION_LINES = 40  # of a question's details, as the terminal shows them
 POLL_SECONDS = 0.05
 RUN_WAIT_SECONDS = 30  # a line answers within a frame or two
-WIDTH = 100  # a line of Claude's prose wraps at this, as Vulpen's terminal shows it
+STEP_MOST = 80  # a step's characters shown, so a long command stays one row
 # How long Claude Code lets a tool run, in milliseconds: a question waits on the person.
 QUESTION_WAIT_MS = 24 * 60 * 60 * 1000
 # Left out of Claude Code's environment, as it takes either before the person's login:
@@ -369,7 +368,9 @@ def shown(event: dict, box: Path, start: str) -> dict | None:
         lines = []
         for block in event.get("message", {}).get("content", []):
             if block.get("type") == "text":
-                lines += wrapped(block.get("text", ""))
+                # Each line whole: the terminal wraps it to its panel's width, and anew
+                # as that changes, where a break made here would stay.
+                lines += block.get("text", "").translate(ASCII).splitlines()
             elif block.get("type") == "tool_use":
                 use = described(block.get("name", ""), block.get("input") or {}, start)
                 lines += [f"· {third_person(use)}"] if use else []
@@ -415,24 +416,9 @@ def shortened(path: str, start: str) -> str:
         return path
 
 
-def clipped(text: str, most: int = WIDTH - 20) -> str:
+def clipped(text: str, most: int = STEP_MOST) -> str:
     line = text.strip().splitlines()[0].translate(ASCII) if text.strip() else ""
     return line if len(line) <= most else line[:most - 3] + "..."
-
-
-def wrapped(text: str) -> list[str]:
-    """Prose wraps; code, in a fence or indented, keeps its lines."""
-    lines, fenced = [], False
-    for line in text.translate(ASCII).splitlines():
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        if fenced or line.startswith((" ", "\t")) or len(line) <= WIDTH:
-            lines.append(line)
-        else:
-            # A path or a name stays whole, past the width if it must.
-            lines += textwrap.wrap(line, WIDTH, break_long_words=False,
-                                   break_on_hyphens=False)
-    return lines
 
 
 def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
