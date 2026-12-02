@@ -6,24 +6,6 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
-  
-</p>
-
-<p align="center">
-  <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0" /></a>
-</p>
-
-
-
-<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#features">Features</a> ·
@@ -34,11 +16,25 @@
   <a href="#license">License</a>
 </p>
 
-
 <picture>
   <source srcset="docs/images/hero.avif" type="image/avif" />
   <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
 </picture>
+
+<p align="center">
+  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0" /></a>
+</p>
 
 ## What you get
 
