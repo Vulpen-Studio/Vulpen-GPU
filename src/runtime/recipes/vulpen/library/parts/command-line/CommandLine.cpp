@@ -1385,12 +1385,12 @@ class CommandLine final : public VP::Operator {
   // sent before, completes the word at the caret, or with control copies, pastes or
   // clears, sending clear from here, so what it answers comes back here, or takes the
   // word before the caret with backspace, or after it with delete, and moves the caret
-  // as far with left and right, taking nothing; escape lets go of the
-  // selection, and with none of the focus. In a window, a key that moves the caret with
-  // shift held selects in the line, as control with a selects all of it and a drag
-  // over it does, which what is typed or pasted next replaces, backspace or delete
-  // takes, and control with c copies and with x cuts; a key that types leaves it for
-  // the text that follows the key, and any other lets go of it.
+  // as far with left and right, taking nothing; escape lets go of one thing, as escaped
+  // says. In a window, a key that moves the caret with shift held selects in the line,
+  // as control with a selects all of it and a drag over it does, which what is typed or
+  // pasted next replaces, backspace or delete takes, and control with c copies and with
+  // x cuts; a key that types leaves it for the text that follows the key, and any other
+  // lets go of it.
   void change(VP::Cook &frame, const VP::Event &event) {
     if (event.kind == VP::Event::Kind::text) {
       take_selected();
@@ -1426,10 +1426,8 @@ class CommandLine final : public VP::Operator {
     }
     if (key == "tab")
       return complete_word(frame);
-    if (key == "escape" && _window && _anchor == _end)
-      frame.commands().send("focus"); // the next escape reaches what takes the rest
-    else if (key == "escape")
-      _anchor = _end;
+    if (key == "escape")
+      return escaped(frame);
     if (_control && key == "c" && _anchor != _end)
       frame.input().copy(selected());
     else if (_control && key == "v")
@@ -1449,6 +1447,22 @@ class CommandLine final : public VP::Operator {
       _caret = *to;
     else if ((key == "up" || key == "down") && !step_row(key == "up"))
       recall(key == "up");
+  }
+
+  // Escape lets go of one thing a press, the nearest first: the rows' selection, then a
+  // sticky word begun, as ai #3, so what is typed after it goes as a line of its own,
+  // then in a window the focus, so the next escape reaches what takes the rest.
+  void escaped(VP::Cook &frame) {
+    if (_anchor != _end) {
+      _anchor = _end;
+    } else if (const std::size_t head = sticky_head(_line); head > 0) {
+      const std::size_t words =
+          std::min(_line.find_first_not_of(' ', head), _line.size());
+      _line.erase(0, words);
+      _caret = _caret > words ? _caret - words : 0;
+    } else if (_window) {
+      frame.commands().send("focus");
+    }
   }
 
   // Where left and right move the caret, a character over or with control a word, and
