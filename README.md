@@ -26,6 +26,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-you-get">What you get</a> ·
+  <a href="#features">Features</a> ·
   <a href="#the-language">The language</a> ·
   <a href="#the-ide">The ide</a> ·
   <a href="#the-cli">The cli</a> ·
@@ -52,11 +53,29 @@
 <b>C++ and GLSL meet by name.</b> A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
 </td>
 <td width="33%" valign="top">
-<img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays on the ray-cubes example" /><br />
+<img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" /><br />
 <b>Every action is a command.</b> The ide's presses and drags included: anything it does can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
 </td>
 </tr>
 </table>
+
+## Features
+
+- **Live code.** Save a node's C++ or GLSL while the project runs, and the change swaps in without a restart.
+- **Compute and graphics in one graph.** Compute passes and draws, depth testing, multisampling, indirect draws, images of a set size and format, and mip levels. Vulpen places the Vulkan barriers between passes, and data stays on the GPU until C++ reads it back.
+- **A library of parts**, each added with `recipe drop <name>`: a camera, OBJ models (`mesh-file`, `mesh`), pictures (PNG, JPEG, BMP, TGA, GIF), WAV sound to play or record, text in a TrueType font of your choice, and `snapshot`, which saves a frame or a run of frames as PNGs.
+- **Input.** Keyboard, mouse and gamepads, whose buttons arrive as keys and whose sticks and triggers arrive as axes. `input` lines stand in for any of them with no window open.
+- **The window.** `window` commands for fullscreen, vsync, multisampling, the title and the pointer.
+- **Headless and scriptable.** The cli runs every command with no window. A `--source` script replays lines, and a session saved with `log save` replays to the same graph. [`AGENTS.md`](AGENTS.md) explains how coding agents build, test and drive Vulpen.
+- **Measured.** `probe stats` shows what each node costs per frame on the CPU and the GPU.
+- **Export.** `view export <folder>` builds a project as a program of its own, on Linux or Windows. Players get its data and compiled shaders but none of its code, and on Windows they need no Visual C++ Redistributable.
+- **Logs that explain a failure.** A run's log names the system, the GPU's driver and its memory. A run that fails ends its log with its last lines and the session's commands, ready to replay, and a crash also writes its stack.
+- **Tested without a GPU.** The tests run on lavapipe, Mesa's Vulkan driver on the CPU, on Linux x64 and arm64 in CI. Windows builds with MSVC.
+
+**Coming in a later release:**
+
+- **Claude in the terminal.** `ai <question>` asks Claude Code from inside a running Vulpen. It reads the run's log, and the lines it types run as commands you can undo.
+- **Export to Android phones.**
 
 ## Quick start
 
