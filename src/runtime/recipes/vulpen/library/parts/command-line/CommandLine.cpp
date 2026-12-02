@@ -59,8 +59,9 @@ constexpr std::string_view node_end = ": ";       // after the node a log line n
 // the rows it brought hang under.
 constexpr std::uint32_t answer_indent = 2;
 // What a row a node prints starts with, past its blanks, to show as a line it ran, as a
-// line typed shows, or as a step it took, a dot before it, as the agent part prints them;
-// the dot is two bytes the font has no glyph for, so the row keeps * in their place.
+// line typed shows, or as a step it took, a dot before it, as the agent part prints them
+// and answers ai; the dot is two bytes the font has no glyph for, so the row keeps * in
+// their place.
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
@@ -1759,7 +1760,9 @@ class CommandLine final : public VP::Operator {
     }
   }
 
-  // Each line of the text a row, in from the lines typed, as what a line answers.
+  // Each line of the text a row, in from the lines typed, as what a line answers. A step
+  // answered, as ai's receipt, stands apart from the line it answers by a blank row, as
+  // the rows it brings come under it.
   void show(std::string_view text, std::uint32_t role) {
     if (_terminal) { // printed in place of the line typed, which is drawn again after
       if (!text.empty())
@@ -1767,8 +1770,29 @@ class CommandLine final : public VP::Operator {
       return;
     }
     _printing = false;
-    for (const std::string_view line : lines_of(text))
-      keep({.text = std::string(line), .role = role, .indent = answer_indent});
+    for (const std::string_view line : lines_of(text)) {
+      Shown row = step_or(line, role);
+      if (row.look == Look::step && !_scrollback.empty() &&
+          _scrollback.back().look != Look::step)
+        keep({});
+      keep(std::move(row));
+    }
+  }
+
+  // A row as a step when it starts as one past its blanks, muted, its dot's two bytes
+  // kept as the * the dot is drawn over; any other in the role given.
+  static Shown step_or(std::string_view text, std::uint32_t role) {
+    const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
+    const std::string_view words = text.substr(blanks);
+    if (!words.starts_with(step_mark))
+      return {.text = std::string(text), .role = role, .indent = answer_indent};
+    return {.text = std::string(blanks, ' ')
+                        .append(step_kept)
+                        .append(words.substr(step_mark.size())),
+            .role = VP_VIEW::role("muted"),
+            .indent = answer_indent,
+            .lead = blanks + step_kept.size(),
+            .look = Look::step};
   }
 
   // A line typed, flush with the rows' left past a blank row, so each starts a block; its
@@ -1826,26 +1850,13 @@ class CommandLine final : public VP::Operator {
     }
     _printing = true;
     const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
-    const std::string_view words = text.substr(blanks);
-    Shown row{.text = std::string(text),
-              .role = VP_VIEW::role("text"),
-              .indent = answer_indent};
-    if (words.starts_with(ran_mark)) {
-      row = {.text = std::string(text),
-             .role = VP_VIEW::role("highlight"),
-             .indent = answer_indent,
-             .lead = blanks + ran_mark.size(),
-             .look = Look::ran};
-    } else if (words.starts_with(step_mark)) {
-      row = {.text = std::string(blanks, ' ')
-                         .append(step_kept)
-                         .append(words.substr(step_mark.size())),
-             .role = VP_VIEW::role("muted"),
-             .indent = answer_indent,
-             .lead = blanks + step_kept.size(),
-             .look = Look::step};
-    }
-    keep(std::move(row));
+    if (!text.substr(blanks).starts_with(ran_mark))
+      return keep(step_or(text, VP_VIEW::role("text")));
+    keep({.text = std::string(text),
+          .role = VP_VIEW::role("highlight"),
+          .indent = answer_indent,
+          .lead = blanks + ran_mark.size(),
+          .look = Look::ran});
   }
 
   // The line waiting for its answer: its > in the role of how it went, a refusal's red

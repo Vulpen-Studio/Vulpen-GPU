@@ -423,14 +423,15 @@ def clipped(text: str, most: int = STEP_MOST) -> str:
 
 def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
             seconds: float) -> str:
+    """The turn's last line, past a blank one, so it stands apart as ai's receipt does."""
     ended = time.strftime("%H:%M:%S")  # the person's own clock, as the ask's answer
     if stopped:
-        return f"· stopped at {ended}"
+        return f"\n· stopped at {ended}"
     if result and not result.get("is_error"):
-        return f"· done at {ended}, in {round(seconds)} s"
+        return f"\n· done at {ended}, in {round(seconds)} s"
     said = (result or {}).get("errors") or [(result or {}).get("result") or ""]
     said = [line for line in said if line] or [line.strip() for line in errors[-3:]]
-    return "claude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")
+    return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")
 
 
 # The MCP server.

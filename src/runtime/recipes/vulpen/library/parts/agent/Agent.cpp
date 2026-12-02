@@ -50,6 +50,9 @@ constexpr std::size_t log_given = 40; // the newest of them, handed over with ea
 // and before each line it answered, so the answer hangs under the line.
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view answer_indent = "  ";
+// What ai's receipts start with, as the bridge marks Claude's steps, so a terminal shows
+// them muted, as steps of the turn, apart from what Claude says.
+constexpr std::string_view step_mark = "\xc2\xb7 ";
 // A bridge that said nothing this long after ai is taken as never started, as its own
 // errors go nowhere a person reads (A02).
 constexpr auto heard_within = std::chrono::seconds(60);
@@ -379,7 +382,8 @@ class Agent final : public VP::Operator {
     _began = std::chrono::steady_clock::now();
     _asked = first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     begin(call);
-    call.reply(std::format("asked claude in #{} at {}{}",
+    call.reply(std::format("{}asked claude in #{} at {}{}",
+                           step_mark,
                            _number,
                            clock_now(),
                            _session.empty() ? ", a new conversation" : ""));
@@ -422,7 +426,7 @@ class Agent final : public VP::Operator {
     call.files().save((_mailbox / to_agent / (turn_name() + ".stop")).string(), "");
     _answering = false;
     _question.clear();
-    call.reply(std::format("stopped claude's answer to \"{}\"", _asked));
+    call.reply(std::format("{}stopped claude's answer to \"{}\"", step_mark, _asked));
   }
 
   // A new conversation takes the next number now, so the line begun shows it.
@@ -444,7 +448,8 @@ class Agent final : public VP::Operator {
   void answer(VP::Call &call, std::span<const std::string_view> words) {
     call.files().save((_mailbox / to_agent / (_question + ".answer")).string(),
                       joined(words));
-    call.reply(std::format("{} claude to {}",
+    call.reply(std::format("{}{} claude to {}",
+                           step_mark,
                            words.front() == "yes" ? "allowed" : "did not allow",
                            _asking));
     _question.clear();
