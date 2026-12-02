@@ -45,4 +45,4 @@ python3 src/tools/check.py quick   # configure, build, test, and the names MSVC 
 
 ## License
 
-Vulpen is licensed under the [Mozilla Public License 2.0](LICENSE). A pull request is offered under the same license.
+Vulpen is licensed under the [Apache License 2.0](LICENSE). A pull request is offered under the same license.

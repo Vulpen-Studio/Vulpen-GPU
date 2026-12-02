@@ -6,26 +6,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
-  
-</p>
-
-<p align="center">
-  <a href="https://github.com/CorrelateVisuals/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/CorrelateVisuals/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux tests on lavapipe, Windows build" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0" /></a>
-</p>
-
-
-
-<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-you-get">What you get</a> ·
+  <a href="#features">Features</a> ·
   <a href="#the-language">The language</a> ·
   <a href="#the-ide">The ide</a> ·
   <a href="#the-cli">The cli</a> ·
@@ -33,8 +16,25 @@
   <a href="#license">License</a>
 </p>
 
+<picture>
+  <source srcset="docs/images/hero.avif" type="image/avif" />
+  <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
+</picture>
 
-![The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces](docs/images/hero.png)
+<p align="center">
+  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0" /></a>
+</p>
 
 ## What you get
 
@@ -49,18 +49,31 @@
 <b>C++ and GLSL meet by name.</b> A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
 </td>
 <td width="33%" valign="top">
-<img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays on the ray-cubes example" /><br />
+<img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" /><br />
 <b>Every action is a command.</b> The ide's presses and drags included: anything it does can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
 </td>
 </tr>
 </table>
+
+## Features
+
+- **Realtime.** Live code edits: save C++ or GLSL while the project runs, and it swaps in.
+- **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels. Vulpen places every Vulkan barrier.
+- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy.
+- **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
+- **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
+- **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
+- **Exportable.** `view export` builds a program of its own for Linux or Windows, shipping none of the project's code. Android soon.
+- **Extensive logging.** Every run's log names the machine and its GPU driver. A failure leaves its last lines and a session to replay, a crash its stack.
+- **Broad hardware support.** Vulkan 1.1 and up, on Linux (x64 and arm64) and Windows. Tested on NVIDIA and AMD GPUs, and on the CPU with lavapipe.
+- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make it fast to build with coding agents, as [`AGENTS.md`](AGENTS.md) shows. Claude in the terminal soon.
 
 ## Quick start
 
 With the [prerequisites](#prerequisites) below installed, on Linux:
 
 ```bash
-git clone https://github.com/CorrelateVisuals/Vulpen-GPU.git Vulpen
+git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
 cd Vulpen
 ./run.sh                 # builds the debug preset and opens the ide
 ```
@@ -68,7 +81,7 @@ cd Vulpen
 On Windows, in PowerShell:
 
 ```powershell
-git clone https://github.com/CorrelateVisuals/Vulpen-GPU.git Vulpen
+git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
 cd Vulpen
 .\run.ps1                # builds the debug preset and opens the ide
 ```
@@ -93,7 +106,7 @@ new sway/Sway.cpp sway/Sway.vert sway/Sway.frag
 Every other way data can take is already in the files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment a number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
 
 > [!NOTE]
-> Vulpen needs a GPU and driver with Vulkan 1.2, descriptor indexing and buffer device address.
+> Vulpen needs a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
 
 <a id="prerequisites"></a>
 <details>
@@ -101,11 +114,11 @@ Every other way data can take is already in the files, commented out and numbere
 
 On every system: CMake 3.24 or newer, Python 3, and the Vulkan headers and loader with `glslangValidator` and `spirv-val`, as the [LunarG Vulkan SDK](https://vulkan.lunarg.com/) installs them.
 
-**Linux:** GCC 13 or newer, or Clang with a standard library that has `std::format`, and the X11 and Wayland headers the bundled GLFW builds against. On Ubuntu 24.04 and Debian 13 or newer, the distribution's packages hold all of it:
+**Linux:** GCC 13 or newer, or Clang with a standard library that has `std::format`, the X11 and Wayland headers the bundled GLFW builds against, and PulseAudio's headers for sound, which PipeWire desktops play too; without those, Vulpen builds and runs silent. On Ubuntu 24.04 and Debian 13 or newer, the distribution's packages hold all of it:
 
 ```bash
 sudo apt install build-essential cmake python3 libvulkan-dev glslang-tools spirv-tools \
-                 libwayland-dev libxkbcommon-dev xorg-dev
+                 libwayland-dev libxkbcommon-dev xorg-dev libpulse-dev
 ```
 
 `sudo apt install vulkan-validationlayers` adds Vulkan's validation, which a debug build turns on when it finds it.
@@ -120,7 +133,7 @@ pip3 install --user cmake    # then cmake --version names 3.24 or newer
 
 **Windows:** Visual Studio 2022, or its Build Tools, with the C++ workload, and the LunarG Vulkan SDK; CMake and Python on the `PATH`. If PowerShell refuses to run `run.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
-GLFW, GLM, stb, tinyobjloader and the Vulkan Memory Allocator come with the repository, pinned in [`src/external-libraries/`](src/external-libraries) ([licenses](docs/licenses/README.md)).
+GLFW, GLM, stb, tinyobjloader, sokol_audio and the Vulkan Memory Allocator come with the repository, pinned in [`src/external-libraries/`](src/external-libraries) ([licenses](docs/licenses/README.md)).
 
 </details>
 
@@ -188,7 +201,7 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 | `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; `engine seed` sows them anew |
 | `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | mirror cubes ray traced in compute shaders, three bounces deep: the project in the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
-| `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, as one in a repository of its own: the build compiles it as one in `projects/` from then on |
+| `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, as one in a repository of its own: the build compiles it as one in `projects/` from then on. It holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
 | `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, in place of `debug` |
 | `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, where `./run.sh` builds vulpen and the projects it opens |
 | `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, as lavapipe cannot run it), and on Linux `asan` and `tsan` |
@@ -205,8 +218,16 @@ The tests run headless on lavapipe, Mesa's Vulkan on the CPU, so a machine witho
 
 [Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design; the [include map](docs/architecture/include-map.md) is the engine on one page. [Statistics](docs/statistics) keep the line counts, start-up times and soak results.
 
+## Versions
+
+Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
+
 ## License
 
-Vulpen is licensed under the [Mozilla Public License 2.0](LICENSE): use it in any project, open or closed source, and when you distribute changes to Vulpen's own files, share those files under the same license. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
+*"Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."* Matthew 5:16
 
-<sub>Every release build takes these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open.</sub>
+Copyright 2026 Vulpen Studio, to the glory of Jesus Christ our Lord.
+
+Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any project, open or closed source, changed or not. Whoever passes Vulpen on, or a program built with it, gives its license and its [NOTICE](NOTICE) with it, and marks the files they changed; `view export` puts both beside the program. Versions before 0.2.0 were released under the Mozilla Public License 2.0. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
+
+<sub>Every release build takes these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`.</sub>
