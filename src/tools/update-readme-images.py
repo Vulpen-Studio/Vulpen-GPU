@@ -60,10 +60,10 @@ class Run:
 
 @dataclass(frozen=True)
 class Animation:
-    """Pictures one run took, joined into an animated PNG that loops, each shown delay_ms;
-    they show there alone, as no file of their own."""
+    """Pictures one run took, joined into an animated PNG that loops, each shown delay_ms,
+    or each its own of them; they show there alone, as no file of their own."""
     frames: tuple[str, ...]
-    delay_ms: int
+    delay_ms: int | tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -78,6 +78,19 @@ class Pictures:
 def typed(line: str) -> list[str]:
     """A line typed into the ide's terminal, so the terminal shows it as a person's."""
     return [f"input text {line}", "input key down enter", "input key up enter"]
+
+
+def strokes(text: str) -> list[str]:
+    """The text as a hand types it, a character a step. input text joins its words by
+    single blanks and drops blanks at either end, so a blank goes in one step with the
+    characters on both sides of it."""
+    out: list[str] = []
+    at = 0
+    while at < len(text):
+        step = 3 if at + 2 < len(text) and text[at + 1] == " " else 1
+        out.append(text[at:at + step])
+        at += step
+    return out
 
 
 def graph(folder: str) -> list[str]:
@@ -166,6 +179,40 @@ HERO = {
              *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
              "ide: param set ide.panes interact yes", "ide: focus"],
 }
+
+
+# The terminal tile moves, the one of the three that does: from a cleared prompt, each line
+# typed a stroke a picture and answered, the last answer held, and then the loop starts
+# again at the cleared prompt, as control+l would clear it. The caret stays: it shows whole
+# for 30 frames after a key moves it (Caret.h), so these pictures are taken 12 frames
+# after their line, not the run's 300, which also keeps the release build's pictures
+# step short. They are the last of their run, so no scene after them takes that wait.
+TYPING_WAIT = 12
+STROKE_MS = 120          # a key a picture, about as fast as a hand types
+BEFORE_ENTER_MS = 600
+ANSWERED_MS = 2000       # an answer read before the next line is typed
+HELD_MS = 5000           # the last answer, before the loop clears it
+CLEARED_MS = 1200
+
+
+def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
+    """The terminal's pictures, each a stroke or an enter, and how long each shows."""
+    scenes = {"terminal-0": [*panels("maximize", "editor"), *panels("maximize", "terminal"),
+                             "ide: focus ide.terminal.command-line", *CLEAR,
+                             f": param set cli.snapshot wait {TYPING_WAIT}"]}
+    delays = [CLEARED_MS]
+    for line in lines:
+        for stroke in strokes(line):
+            scenes[f"terminal-{len(scenes)}"] = [f"input text {stroke}"]
+            delays.append(STROKE_MS)
+        delays[-1] = BEFORE_ENTER_MS
+        scenes[f"terminal-{len(scenes)}"] = ["input key down enter", "input key up enter"]
+        delays.append(ANSWERED_MS)
+    delays[-1] = HELD_MS
+    return scenes, tuple(delays)
+
+
+TERMINAL, TERMINAL_DELAYS = typing(["ls", "info rays"])
 # Three squares side by side: the graph, a shader and the terminal, each given the window.
 TILES = {
     "tile-graph": [*CLEAR, "view load ray-cubes", *HELD, "cd bounce1",
@@ -173,9 +220,7 @@ TILES = {
                    "ide: zoom reset", *zoom(9), "ide: focus"],
     "tile-code": [*panels("maximize", "graph"), "cd ..", "open Rays.comp",
                   *panels("maximize", "editor"), "ide: focus"],
-    "tile-terminal": [*panels("maximize", "editor"), *panels("maximize", "terminal"),
-                      "ide: focus ide.terminal.command-line", *typed("ls"),
-                      *typed("info rays"), "ide: focus"],
+    **TERMINAL,
 }
 # The sections' pictures: the manifest beside its graph, the project in the whole window,
 # the command line, the repository's top in the graph, and the ide inside its own graph.
@@ -220,7 +265,8 @@ DIVE = {
 }
 README = Pictures(IMAGES, (Run(HERO, size="2400x860"), Run(TILES, size="1200x1200"),
                            Run(DETAILS), Run(DIVE, size="2400x860")),
-                  {"dive": Animation(tuple(DIVE), 2200)})
+                  {"tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
+                   "dive": Animation(tuple(DIVE), 2200)})
 
 
 def copy_tree(into: Path) -> None:
@@ -314,24 +360,104 @@ def chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def animated(pictures: list[bytes], delay_ms: int) -> bytes:
-    """The pictures as the frames of an animated PNG that loops: each frame's image data is
-    its picture's own, copied, so nothing is decoded again and the bytes follow from the
-    pictures' alone (C01). One run takes them, so they share a size and a format."""
+def unfiltered(found: list[tuple[bytes, bytes]], width: int, size: int) -> list[bytes]:
+    """A picture's rows of pixels, its image data inflated and each row's filter undone,
+    as the PNG format defines its five, for size bytes a pixel."""
+    data = zlib.decompress(b"".join(data for kind, data in found if kind == b"IDAT"))
+    stride = width * size
+    rows: list[bytes] = []
+    above = bytearray(stride)
+    for at in range(0, len(data), stride + 1):
+        how, line = data[at], bytearray(data[at + 1:at + 1 + stride])
+        if how == 2:  # up, the most common, at C speed
+            line = bytearray(map(lambda this, over: (this + over) & 255, line, above))
+        elif how in (1, 3, 4):  # sub, average, Paeth
+            for i in range(stride):
+                left = line[i - size] if i >= size else 0
+                corner = above[i - size] if i >= size else 0
+                if how == 1:
+                    guess = left
+                elif how == 3:
+                    guess = (left + above[i]) // 2
+                else:  # whichever of the three is nearest left + above - corner
+                    to_left, to_above = abs(above[i] - corner), abs(left - corner)
+                    to_corner = abs(left + above[i] - 2 * corner)
+                    if to_left <= to_above and to_left <= to_corner:
+                        guess = left
+                    elif to_above <= to_corner:
+                        guess = above[i]
+                    else:
+                        guess = corner
+                line[i] = (line[i] + guess) & 255
+        rows.append(bytes(line))
+        above = line
+    return rows
+
+
+def changed(before: list[bytes], after: list[bytes], size: int) -> tuple[int, int, int, int]:
+    """The smallest box holding every pixel that differs, as x, y, width and height; a
+    pixel's box where none does, as a frame is never empty."""
+    rows = [y for y, (old, new) in enumerate(zip(before, after)) if old != new]
+    if not rows:
+        return 0, 0, 1, 1
+    first, last = len(after[0]), 0
+    for y in rows:
+        old, new = before[y], after[y]
+        first = min(first, next(i for i in range(len(new)) if old[i] != new[i]))
+        last = max(last, next(i for i in reversed(range(len(new))) if old[i] != new[i]))
+    x = first // size
+    return x, rows[0], last // size + 1 - x, rows[-1] + 1 - rows[0]
+
+
+def stored(data: bytes) -> bytes:
+    """Data as a zlib stream that compresses nothing, its blocks stored as they are."""
+    blocks = [data[at:at + 0xFFFF] for at in range(0, len(data), 0xFFFF)] or [b""]
+    out = [b"\x78\x01"]
+    for index, block in enumerate(blocks):
+        final = 1 if index == len(blocks) - 1 else 0
+        out.append(struct.pack("<BHH", final, len(block), len(block) ^ 0xFFFF) + block)
+    return b"".join(out) + struct.pack(">I", zlib.adler32(data))
+
+
+# A frame of an animation that differs from the one before in a box of at most this many
+# bytes of pixels is that box alone, stored uncompressed, so a frame where a key was typed
+# costs a few kilobytes, not its picture's hundred. Any other frame is its picture's own
+# image data, copied.
+BOX_BYTES = 64 * 1024
+
+
+def animated(pictures: list[bytes], delay_ms: int | tuple[int, ...]) -> bytes:
+    """The pictures as the frames of an animated PNG that loops. A frame's image data is its
+    picture's own or the box of it that changed, stored, so no compressor's choices enter
+    and the bytes follow from the pictures' alone (C01). One run takes them, so they share
+    a size and a format."""
+    delays = (delay_ms,) * len(pictures) if isinstance(delay_ms, int) else delay_ms
+    if len(delays) != len(pictures):
+        sys.exit("an animation names a delay for each of its pictures, or one for all")
     read = [chunks(picture) for picture in pictures]
     header = read[0][0][1]  # IHDR, which a PNG holds first
     if any(found[0][1] != header for found in read):
         sys.exit("an animation's pictures differ in size or format")
-    width, height = struct.unpack(">II", header[:8])
+    width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", header)
+    if depth != 8 or color not in (2, 6) or interlace:
+        sys.exit("an animation's pictures are RGB or RGBA, 8 bits a channel, not interlaced")
+    size = 3 if color == 2 else 4
+    rows = [unfiltered(found, width, size) for found in read]
     out = [PNG, chunk(b"IHDR", header), chunk(b"acTL", struct.pack(">II", len(read), 0))]
     sequence = itertools.count()  # fcTL and fdAT count in one sequence
-    for index, found in enumerate(read):
-        out.append(chunk(b"fcTL", struct.pack(">IIIIIHHBB", next(sequence), width, height,
-                                              0, 0, delay_ms, 1000, 0, 0)))
-        for kind, data in found:
-            if kind == b"IDAT":
-                out.append(chunk(b"IDAT", data) if index == 0 else
-                           chunk(b"fdAT", struct.pack(">I", next(sequence)) + data))
+    for index, (found, delay) in enumerate(zip(read, delays)):
+        x, y, across, down = (changed(rows[index - 1], rows[index], size) if index else
+                              (0, 0, width, height))
+        if index and across * down * size <= BOX_BYTES:
+            data = [stored(b"".join(b"\0" + row[x * size:(x + across) * size]
+                                    for row in rows[index][y:y + down]))]
+        else:
+            x, y, across, down = 0, 0, width, height
+            data = [data for kind, data in found if kind == b"IDAT"]
+        out.append(chunk(b"fcTL", struct.pack(">IIIIIHHBB", next(sequence), across, down,
+                                              x, y, delay, 1000, 0, 0)))
+        out += [chunk(b"IDAT", part) if index == 0 else
+                chunk(b"fdAT", struct.pack(">I", next(sequence)) + part) for part in data]
     out.append(chunk(b"IEND", b""))
     return b"".join(out)
 
