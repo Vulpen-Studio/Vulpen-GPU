@@ -69,6 +69,13 @@ constexpr std::uint32_t answer_indent = 2;
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
+// While a node works on what it prints next, as the agent part while claude thinks, dots
+// run where its next row lands: none, then one more each dot_frames up to three, and
+// again, counted from the frame it last printed, so rows that come close together show
+// none between them. Frames count, as the caret's blink does, so a replay draws them
+// alike (C01).
+constexpr std::string_view waiting_dots = "...";
+constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a second
 // A span of a row between two of these shows as a line to type, as answers quote them.
 constexpr char quote_mark = '`';
 // Beside the blues of lines to type, two of the graph's layer colors: the build's orange
@@ -500,8 +507,9 @@ struct Grid {
 };
 
 // What a row of the scrollback is, which its colors follow: a line typed, a node's name
-// over what it printed, a line a node ran, a step it took, a row of help, or any other.
-enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help };
+// over what it printed, a line a node ran, a step it took, a row of help, the dots that
+// wait for a node's next row, or any other.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
 
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
@@ -853,6 +861,10 @@ class CommandLine final : public VP::Operator {
     _list = node.command("type list <value>...",
                          "types a line here as type begin does, and lists the words that "
                          "may come next, as Tab lists them");
+    _wait = node.command("type wait [<node>]",
+                         "shows dots running where the node's next row lands here, while "
+                         "it works on it, as the agent part sends while claude thinks; "
+                         "alone, takes them away");
     // A graph's place, which the prompt shows, when a connection brings it.
     _place = reached(node, "place") ? &node.input<VP_VIEW::Place>("place") : nullptr;
     _followed = false;
@@ -997,6 +1009,9 @@ class CommandLine final : public VP::Operator {
     if (grid().room)
       for (const VP::Event &event : _typed->to(_name))
         edit(frame, event);
+    if (!_waited.empty() &&
+        (_scrollback.empty() || _scrollback.back().look != Look::wait))
+      keep_dots();
     lay_out(frame);
   }
 
@@ -1880,6 +1895,22 @@ class CommandLine final : public VP::Operator {
   // another spoke last, and a blank row parts what it prints from any other row; a row
   // that starts as a line it ran, or a step it took, shows as one.
   void output(std::string_view node, std::string_view text) {
+    speak(node);
+    if (node == _waited)
+      _waited_since = _frame;
+    const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
+    if (!text.substr(blanks).starts_with(ran_mark))
+      return keep(step_or(text, VP_VIEW::role("text")));
+    keep({.text = std::string(text),
+          .role = VP_VIEW::role("highlight"),
+          .indent = answer_indent,
+          .lead = blanks + ran_mark.size(),
+          .look = Look::ran});
+  }
+
+  // Before a node's row: a blank row once another row came between, and the node's name
+  // once another node spoke last.
+  void speak(std::string_view node) {
     if (!_printing || node != _speaker)
       keep({});
     if (node != _speaker) {
@@ -1890,14 +1921,33 @@ class CommandLine final : public VP::Operator {
             .look = Look::speaker});
     }
     _printing = true;
-    const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
-    if (!text.substr(blanks).starts_with(ran_mark))
-      return keep(step_or(text, VP_VIEW::role("text")));
-    keep({.text = std::string(text),
-          .role = VP_VIEW::role("highlight"),
+  }
+
+  // The dots, where the node waited for prints its next row: past the blank row and its
+  // name that row would bring, so the row takes the dots' place as it comes.
+  void keep_dots() {
+    speak(_waited);
+    keep({.text = std::string(waiting_dots),
+          .role = VP_VIEW::role("muted"),
           .indent = answer_indent,
-          .lead = blanks + ran_mark.size(),
-          .look = Look::ran});
+          .look = Look::wait});
+  }
+
+  // The dots give their place to the row that comes, as the newest row, with their
+  // pieces.
+  void drop_dots() {
+    if (_scrollback.empty() || _scrollback.back().look != Look::wait)
+      return;
+    const std::size_t row = _dropped + _scrollback.size() - 1;
+    _scrollback.pop_back();
+    while (!_pieces.empty() && _pieces.back().row == row)
+      _pieces.pop_back();
+  }
+
+  // How many of the dots show this frame.
+  std::size_t dots_shown() const {
+    return (_frame - std::min(_frame, _waited_since)) / dot_frames %
+           (waiting_dots.size() + 1);
   }
 
   // The line waiting for its answer: its > in the role of how it went, a refusal's red
@@ -1909,8 +1959,11 @@ class CommandLine final : public VP::Operator {
   }
 
   // A row, wrapped to the columns, the oldest dropped past the scrollback's room with
-  // their pieces. A blank row first or after a blank row is none, so blocks part by one.
+  // their pieces, in the dots' place while they wait, which the frame's end puts back
+  // after it. A blank row first or after a blank row is none, so blocks part by one.
   void keep(Shown row) {
+    if (row.look != Look::wait)
+      drop_dots();
     if (row.text.empty() && (_scrollback.empty() || _scrollback.back().text.empty()))
       return;
     if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
@@ -2233,7 +2286,9 @@ class CommandLine final : public VP::Operator {
     Tints runs;
     const std::size_t made = runs_of(row, _ids, runs);
     const std::size_t first = piece.bytes.from;
-    const std::size_t past = shown_end(piece);
+    const std::size_t past = row.look == Look::wait
+                                 ? std::min(shown_end(piece), first + dots_shown())
+                                 : shown_end(piece);
     for (std::size_t at_run = 0; at_run < made; ++at_run) {
       const std::size_t end = at_run + 1 < made ? runs[at_run + 1].from : row.text.size();
       const std::size_t from = std::max(runs[at_run].from, first);
@@ -2722,6 +2777,20 @@ class CommandLine final : public VP::Operator {
       bring(call, Way::begin);
     else if (call.is(_list))
       bring(call, Way::list);
+    else if (call.is(_wait))
+      wait_for(call);
+  }
+
+  // The node the dots wait for, from this frame on, which the next frame shows; or alone
+  // none, the dots gone at once.
+  void wait_for(VP::Call &call) {
+    const std::span<const std::string_view> words = call.arguments();
+    _waited = words.empty() ? std::string() : std::string(words.front());
+    _waited_since = _frame;
+    if (!_waited.empty())
+      return call.reply(std::format("dots wait where {}'s next row lands", _waited));
+    drop_dots();
+    call.reply("no dots wait here");
   }
 
   // Its rows dropped as the oldest are, so a selection made before selects nothing.
@@ -2848,6 +2917,7 @@ class CommandLine final : public VP::Operator {
   VP::Command _type;
   VP::Command _begin;
   VP::Command _list;
+  VP::Command _wait;
   std::vector<Brought> _brought; // since the frame before, in the order they came
   std::string _view;             // the current view, as last found; empty for the host
   std::string _folder; // that view's, or the graph's place, as the prompt shows it
@@ -2874,6 +2944,10 @@ class CommandLine final : public VP::Operator {
   // row is one it printed.
   std::string _speaker;
   bool _printing = false;
+  // The node whose next row the dots wait for, none for none, and the frame it last
+  // printed, or the wait began, from which they count.
+  std::string _waited;
+  std::uint64_t _waited_since = 0;
   // The line typed or run last whose answer is not known yet, by its row counted from
   // the first ever kept, and the frame it came in, as a refusal comes in the log the
   // frame after; and the frame now.

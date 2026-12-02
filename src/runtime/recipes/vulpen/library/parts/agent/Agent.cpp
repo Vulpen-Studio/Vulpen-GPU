@@ -75,6 +75,9 @@ constexpr std::size_t words_shown = 60; // of the words that began one, on its r
 constexpr std::string_view ai_word = "ai";
 constexpr char number_mark = '#';
 constexpr std::string_view begin_usage = "type begin";
+// What a terminal in a window takes to show dots where claude's next lines land while it
+// works, and alone to take them away.
+constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
 // The ways ai is used, as its card lists them.
@@ -170,7 +173,8 @@ class Agent final : public VP::Operator {
   }
 
   void command(VP::Call &call) override {
-    open(call.files());
+    if (open(call.files()))
+      waits(call.commands(), false);
     const std::span<const std::string_view> words = call.arguments();
     const std::string line = joined(words);
     if (words.empty())
@@ -315,7 +319,8 @@ class Agent final : public VP::Operator {
   }
 
   void look(VP::Cook &frame, std::chrono::steady_clock::time_point now) {
-    open(frame.files());
+    if (open(frame.files()))
+      waits(frame.commands(), false);
     if (now - _beaten >= beat_every) {
       _beaten = now;
       beat(frame.files());
@@ -330,7 +335,7 @@ class Agent final : public VP::Operator {
                         _bridge,
                         _mailbox.string(),
                         turn_name()));
-      ended(frame.files(), turn_name());
+      ended(frame, turn_name());
     }
   }
 
@@ -382,6 +387,7 @@ class Agent final : public VP::Operator {
     _began = std::chrono::steady_clock::now();
     _asked = first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     begin(call);
+    waits(call.commands(), true);
     call.reply(std::format("{}asked claude in #{} at {}{}",
                            step_mark,
                            _number,
@@ -426,6 +432,7 @@ class Agent final : public VP::Operator {
     call.files().save((_mailbox / to_agent / (turn_name() + ".stop")).string(), "");
     _answering = false;
     _question.clear();
+    waits(call.commands(), false);
     call.reply(std::format("{}stopped claude's answer to \"{}\"", step_mark, _asked));
   }
 
@@ -454,18 +461,32 @@ class Agent final : public VP::Operator {
                            _asking));
     _question.clear();
     _details.clear();
+    waits(call.commands(), true);
   }
 
   // The mailbox comes at the first cook or command, as a script's lines may run before
-  // the first frame.
-  void open(VP::FilePort &files) {
+  // the first frame; whether it came now, as a swap of this part's module starts anew,
+  // its dots in a terminal waiting on an answer the old one held.
+  bool open(VP::FilePort &files) {
     if (!_mailbox.empty())
-      return;
+      return false;
     _mailbox = std::filesystem::path(_home) / mailboxes / random_name();
     _inbox = (_mailbox / to_vulpen).string();
     _since = seconds_now();
     beat(files);
     clear_silent(files);
+    return true;
+  }
+
+  // Where a terminal in a window takes type wait, dots run there where claude's next
+  // lines land while it works, and go once it asks the person or ends.
+  void waits(VP::CommandPort &commands, bool works) const {
+    const std::vector<VP::Usage> usages = commands.usages();
+    if (std::ranges::any_of(usages, [](const VP::Usage &usage) {
+          return usage.usage.starts_with(wait_usage);
+        }))
+      commands.send(works ? std::format("{} {}", wait_usage, _name)
+                          : std::string(wait_usage));
   }
 
   // Where vulpen started, which the plugin's server matches with its own folder to find
@@ -537,11 +558,11 @@ class Agent final : public VP::Operator {
     else if (kind == ".log")
       frame.files().save(reply(stem, ".logged"), log_text());
     else if (kind == ".ask")
-      asked(frame.files(), stem, text);
+      asked(frame, stem, text);
     else if (kind == ".session")
       _session = first_line(text);
     else if (kind == ".end")
-      ended(frame.files(), first_line(text));
+      ended(frame, first_line(text));
     else
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
@@ -648,14 +669,16 @@ class Agent final : public VP::Operator {
   // One at a time: a second, as parallel tools may send, is answered no at once. The
   // details after the question, all it would do, show whole, as the person approves what
   // they read (A00).
-  void asked(VP::FilePort &files, const std::string &stem, std::string_view text) {
+  void asked(VP::Cook &frame, const std::string &stem, std::string_view text) {
     const std::size_t named = std::min(text.find('\n'), text.size());
     if (!_answering || text.substr(0, named) != turn_name() || !_question.empty()) {
-      files.save(reply(stem, ".answer"),
-                 _question.empty() ? "no that turn was stopped"
-                                   : "no one question at a time: ask it again after");
+      frame.files().save(reply(stem, ".answer"),
+                         _question.empty()
+                             ? "no that turn was stopped"
+                             : "no one question at a time: ask it again after");
       return;
     }
+    waits(frame.commands(), false);
     _question = stem;
     const std::size_t from = std::min(named + 1, text.size());
     const std::size_t asks_end = std::min(text.find('\n', from), text.size());
@@ -672,13 +695,14 @@ class Agent final : public VP::Operator {
       print(detail);
   }
 
-  void ended(VP::FilePort &files, const std::string &turn) {
+  void ended(VP::Cook &frame, const std::string &turn) {
     if (turn != turn_name())
       return;
     _answering = false;
     _question.clear();
     _details.clear();
-    remember(files);
+    remember(frame.files());
+    waits(frame.commands(), false);
   }
 
   // A line the agent ran that answered nothing, and how many log lines were kept then.
