@@ -158,6 +158,20 @@ if(VULPEN_LIVE AND WIN32)
   set_target_properties(engine PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON
                                           RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}$<0:>)
   target_link_libraries(vulpen PRIVATE engine)
+  # Every module's link builds the engine first, and quit restart links vulpen as well, so
+  # a run's build relinks a file the run holds once one went stale: each goes aside first.
+  set(link_inputs ${CMAKE_BINARY_DIR}/link-inputs/$<CONFIG>)
+  file(GENERATE OUTPUT ${link_inputs}/engine.txt
+       CONTENT "$<JOIN:$<TARGET_OBJECTS:runtime>;$<TARGET_OBJECTS:baseclasses>,\n>\n")
+  file(GENERATE OUTPUT ${link_inputs}/vulpen.txt
+       CONTENT "$<JOIN:$<TARGET_OBJECTS:vulpen>;$<TARGET_LINKER_FILE:engine>,\n>\n")
+  foreach(held IN ITEMS engine vulpen)
+    add_custom_command(TARGET ${held} PRE_LINK
+                       COMMAND ${CMAKE_COMMAND} -DFILE=$<TARGET_FILE:${held}>
+                               -DINPUTS=${link_inputs}/${held}.txt
+                               -P ${PROJECT_SOURCE_DIR}/src/runtime/cmake/set-aside.cmake
+                       VERBATIM)
+  endforeach()
 else()
   target_link_libraries(vulpen PRIVATE runtime baseclasses)
   set_target_properties(vulpen PROPERTIES ENABLE_EXPORTS ${VULPEN_LIVE})
