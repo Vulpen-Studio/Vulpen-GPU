@@ -53,6 +53,7 @@
 "ERROR: /r/projects/wave/wave/wave.comp:7: '' : syntax error, unexpected IDENTIFIER\nERROR: 1 compilation errors.  No code generated.\n" -> "wave/wave.comp:7: syntax error, unexpected IDENTIFIER"
 "Error: could not load cache\n" -> "Error: could not load cache\n"
 "In file included from /r/projects/wave/wave/Wave.cpp:3:\n/r/src/runtime/Operator.h:100:3: error: an engine header's\n" -> "In file included from /r/projects/wave/wave/Wave.cpp:3:\n/r/src/runtime/Operator.h:100:3: error: an engine header's\n"
+"LINK : fatal error LNK1168: cannot open engine.dll for writing\r\n" -> "LINK : fatal error LNK1168: cannot open engine.dll for writing\n"
 "make[2]: *** [CMakeFiles/x.dir/build.make:76: x] Error 1\n/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n" -> "make[2]: *** [CMakeFiles/x.dir/build.make:76: x] Error 1\n/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n"
 no folders, one error -> "/r/a.cpp:1:1: error: x\n"
 

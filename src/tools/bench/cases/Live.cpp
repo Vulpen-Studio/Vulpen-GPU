@@ -181,6 +181,8 @@ void cases(Bench &bench) {
         "/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n",
         "/r/projects/wave/wave/Wave.cpp error without a line\n",
         "/r/projects/wave/wave/Wave.cpp:1:1: error: crlf\r\n",
+        // MSVC's linker on a file of no view's folder: all of it, without the \r.
+        "LINK : fatal error LNK1168: cannot open engine.dll for writing\r\n",
         "/r/projects/wave/:1: error: the folder itself\n",
         // An error whose words name a file of another view's folder, deeper or as deep:
         // the file it is in comes first in its line.

@@ -112,7 +112,11 @@ std::string first_errors(std::string_view said, const std::vector<std::string> &
       text.erase(token, text.find_first_not_of(' ', token + no_token.size()) - token);
     errors.append(errors.empty() ? "" : "\n").append(text);
   }
-  return errors.empty() ? std::string(said) : errors;
+  if (!errors.empty())
+    return errors;
+  std::string all(said);
+  std::erase(all, '\r'); // as a Windows build ends each line, which the log shows escaped
+  return all;
 }
 
 // A build of the tree off the frame thread, which takes the tree's build.lock first, and

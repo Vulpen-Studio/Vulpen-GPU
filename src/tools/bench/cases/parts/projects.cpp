@@ -460,6 +460,7 @@ void cases(Bench &bench) {
     cooking("built", "built <here>/exports/wave\n", 60);
     cooking("refused", "refused: a reason\n", 60);
     cooking("built, its line breaks after", "built\n\n\n", 60);
+    cooking("built, as CMake ends a line on Windows", "built\r\n", 60);
     cooking("none yet", "", 59);
     cooking("none yet", "", 60);
     cooking("none in half an hour", "", std::uint64_t{30} * 60 * 60);

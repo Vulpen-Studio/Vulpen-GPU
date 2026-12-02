@@ -142,7 +142,7 @@ class Projects final : public VP::Operator {
       return;
     }
     std::string said = frame.files().read(_result.string());
-    said.erase(said.find_last_not_of('\n') + 1);
+    said.erase(said.find_last_not_of("\r\n") + 1); // CMake ends it with \r\n on Windows
     (said.starts_with("refused") ? std::cerr : std::cout)
         << "view export: " << said << '\n';
     frame.files().remove(_result.string());

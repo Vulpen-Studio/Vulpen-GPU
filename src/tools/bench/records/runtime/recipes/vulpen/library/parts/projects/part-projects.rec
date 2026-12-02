@@ -11,6 +11,7 @@ command view save as [<name>]: copies the view, its edits too, into a new projec
 
 ## Projects.cpp/Projects::cook
 built, 60 frames -> printed at frame 60: out "view export: built <here>/exports/wave\n", err ""; the result left false; a next export starts
+built, as CMake ends a line on Windows, 60 frames -> printed at frame 60: out "view export: built\n", err ""; the result left false; a next export starts
 built, its line breaks after, 60 frames -> printed at frame 60: out "view export: built\n", err ""; the result left false; a next export starts
 none in half an hour, 108000 frames -> printed at frame 108000: out "", err "view export: export.cmake said nothing for half an hour, so the export to <here>/exports/wave is taken as failed; see its build.log\n"; the result left false; a next export starts
 none yet, 59 frames -> printed at frame 0: out "", err ""; the result left false; a next export refused
