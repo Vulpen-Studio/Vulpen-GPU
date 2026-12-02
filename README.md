@@ -224,6 +224,10 @@ Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public 
 
 ## License
 
+*"Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."* Matthew 5:16
+
+Copyright 2026 Vulpen Studio, to the glory of Jesus Christ our Lord.
+
 Vulpen is licensed under the [Mozilla Public License 2.0](LICENSE): use it in any project, open or closed source, and when you distribute changes to Vulpen's own files, share those files under the same license. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
 
 <sub>Every release build takes these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`.</sub>
