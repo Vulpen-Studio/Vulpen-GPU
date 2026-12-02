@@ -33,7 +33,7 @@
 
 <p align="center">
   <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0" /></a>
 </p>
 
 ## What you get
@@ -228,6 +228,6 @@ Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public 
 
 Copyright 2026 Vulpen Studio, to the glory of Jesus Christ our Lord.
 
-Vulpen is licensed under the [Mozilla Public License 2.0](LICENSE): use it in any project, open or closed source, and when you distribute changes to Vulpen's own files, share those files under the same license. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
+Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any project, open or closed source, changed or not. Whoever passes Vulpen on, or a program built with it, gives its license and its [NOTICE](NOTICE) with it, and marks the files they changed; `view export` puts both beside the program. Versions before 0.2.0 were released under the Mozilla Public License 2.0. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
 
 <sub>Every release build takes these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`.</sub>
