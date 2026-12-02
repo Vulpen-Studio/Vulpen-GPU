@@ -28,6 +28,7 @@
 #include <deque>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -481,8 +482,8 @@ std::uint32_t role_of(const VP::Logged &line) {
 
 // Where a terminal's text goes in its area, in pixels: the columns of text, where text
 // starts, the top of the line typed, the rule above it, the bottom of the scrollback's
-// rows, clear of the bar across, and their room. It has room for the prompt, a column to
-// type in and a row of scrollback, or it shows nothing, as without a font.
+// rows, and their room. It has room for the prompt, a column to type in and a row of
+// scrollback, or it shows nothing, as without a font.
 struct Grid {
   std::int32_t columns = 0;
   std::int32_t left = 0;
@@ -712,6 +713,35 @@ void wrap(std::string_view text, std::size_t columns, std::vector<Wrapped> &rows
 // character a wrap ends it with, which the next row's start stands for.
 std::size_t last_place(const Wrapped &row) {
   return row.ends || row.to == row.from ? row.to : row.to - 1;
+}
+
+// A row of the scrollback as the area shows it, which wraps it to fit: the row, counted
+// from the first ever kept, the bytes of it this piece shows, and how many columns in
+// from the rows' left they start.
+struct Piece {
+  std::size_t row = 0;
+  Wrapped bytes;
+  std::size_t indent = 0;
+};
+
+// A row as pieces as wide as the columns, the newest last, each full to the area's
+// edge, as a terminal wraps, so a row ends short only where its text broke the line.
+// The pieces after its first hang under its words, past a line's prompt or a step's
+// dot, while that leaves them half the columns, so a wrapped line still reads as one.
+void wrap_row(const Shown &row,
+              std::size_t kept,
+              std::size_t columns,
+              std::deque<Piece> &pieces) {
+  const std::string_view text = row.text;
+  const std::size_t words = row.indent + row.lead;
+  const std::size_t hang = words < columns / 2 ? words : row.indent;
+  for (std::size_t from = 0, indent = row.indent;; indent = hang) {
+    const std::size_t room = columns > indent ? columns - indent : 1;
+    if (text.size() - from <= room)
+      return pieces.push_back({kept, {from, text.size(), true}, indent});
+    pieces.push_back({kept, {from, from + room, false}, indent});
+    from += room;
+  }
 }
 
 // A run of words at a place, a cell a character, in a role; none for no words.
@@ -997,7 +1027,6 @@ class CommandLine final : public VP::Operator {
     _pointer = at;
     const VP_VIEW::Rect rows = rows_area(grid);
     _scroll.drag(_pointer, _scroll.track(rows));
-    _columns.drag(_pointer, _columns.track(rows));
     _field.drag(_pointer, _field.track(field_area(grid)));
     if (_dividing)
       divide();
@@ -1008,14 +1037,12 @@ class CommandLine final : public VP::Operator {
     _hovered = reference_at(grid);
   }
 
-  // Over the field the wheel scrolls its rows; over the rows, theirs, across as it turns
-  // sideways or with shift held.
+  // Over the field the wheel scrolls its rows; over the rows, theirs, which wrap, so
+  // none scroll across.
   void wheeled(glm::vec2 turn, const Grid &grid) {
     if (_pointer.y >= static_cast<float>(grid.rule))
       return _field.wheel(turn.y);
-    const glm::vec2 along = _shift_held ? glm::vec2(turn.y, 0.0f) : turn;
-    _scroll.wheel(along.y);
-    _columns.wheel(along.x);
+    _scroll.wheel(turn.y);
   }
 
   // A press on a bar only scrolls, and one on the rule above the field holds it; else a
@@ -1024,7 +1051,6 @@ class CommandLine final : public VP::Operator {
     const VP_VIEW::Rect rows = rows_area(grid);
     if (inside && grid.room &&
         (_scroll.press(_pointer, _scroll.track(rows)) ||
-         _columns.press(_pointer, _columns.track(rows)) ||
          _field.press(_pointer, _field.track(field_area(grid)))))
       return;
     _dividing = inside && grid.room && on_rule(grid);
@@ -1055,7 +1081,6 @@ class CommandLine final : public VP::Operator {
   // replay leaves the field as tall (V08).
   void let_go(VP::Cook &frame) {
     _scroll.release();
-    _columns.release();
     _field.release();
     _line_pressed.reset();
     _selecting = false;
@@ -1088,23 +1113,21 @@ class CommandLine final : public VP::Operator {
         std::clamp(rows, 1.0f, static_cast<float>(field_most())));
   }
 
-  // Each frame a drag selects with the pointer past the rows or the columns shown, they
+  // Each frame a drag selects with the pointer above or below the rows shown, they
   // scroll on, as the editor's do, and the selection with them.
   void drift() {
     const Grid grid = this->grid();
     const std::size_t shown = rows_from_first(grid);
     if (!grid.room || shown == 0)
       return;
-    const glm::vec2 cell(_font->font.cell);
-    const auto top = static_cast<float>(grid.bottom) - static_cast<float>(shown) * cell.y;
-    const glm::vec2 from(static_cast<float>(grid.left), top);
-    const glm::vec2 room(static_cast<float>(grid.columns), static_cast<float>(shown));
-    const glm::vec2 cells = (_pointer - from) / cell;
-    const glm::vec2 past = glm::min(cells, 0.0f) + glm::max(cells - room, 0.0f);
-    if (past == glm::vec2(0.0f))
+    const auto cell = static_cast<float>(_font->font.cell.y);
+    const float bottom = static_cast<float>(grid.bottom);
+    const float cells = (_pointer.y - bottom) / cell + static_cast<float>(shown);
+    const float past =
+        std::min(cells, 0.0f) + std::max(cells - static_cast<float>(shown), 0.0f);
+    if (past == 0.0f)
       return;
-    _scroll.drift(past.y);
-    _columns.drift(past.x);
+    _scroll.drift(past);
     _end = mark_at(grid);
   }
 
@@ -1121,8 +1144,9 @@ class CommandLine final : public VP::Operator {
   }
 
   // The place nearest the pointer in the rows shown: the row it is on, or the nearest,
-  // and the boundary between characters closest to it, as a press puts the editor's
-  // caret; or with character, the start of the character it is on.
+  // and the boundary between characters closest to it in the piece of it shown there, as
+  // a press puts the editor's caret; or with character, the start of the character it is
+  // on.
   Mark mark_at(const Grid &grid, bool character = false) const {
     const glm::vec2 cell(_font->font.cell);
     const std::size_t shown = rows_from_first(grid);
@@ -1135,28 +1159,26 @@ class CommandLine final : public VP::Operator {
     const float down = std::isfinite(cells.y) ? std::floor(cells.y) : 0.0f;
     const auto row =
         static_cast<std::size_t>(std::clamp(down, 0.0f, static_cast<float>(shown - 1)));
-    const std::size_t index = _scroll.first() + row;
-    const float across = character ? std::floor(cells.x) : std::round(cells.x);
+    const Piece &piece = _pieces[_scroll.first() + row];
+    const float across = (character ? std::floor(cells.x) : std::round(cells.x)) -
+                         static_cast<float>(piece.indent);
     const std::size_t column =
-        _columns.first() + static_cast<std::size_t>(std::max(0.0f, across));
-    const Shown &pressed = _scrollback[index];
-    return {_dropped + index,
-            std::min(column - std::min<std::size_t>(column, pressed.indent),
-                     pressed.text.size())};
+        piece.bytes.from + static_cast<std::size_t>(std::max(0.0f, across));
+    return {piece.row, std::min(column, last_place(piece.bytes))};
   }
 
   // Of the scrollback, as many of its newest rows as fit above the line, and as Labels
   // the line leaves.
   std::size_t rows_shown(const Grid &grid) const {
     const auto rows = grid.above / static_cast<std::int32_t>(_font->font.cell.y);
-    return std::min({static_cast<std::size_t>(rows), _scrollback.size(), rows_most});
+    return std::min({static_cast<std::size_t>(rows), _pieces.size(), rows_most});
   }
 
   // Of those, the ones from the first the scroll shows: the scroll was fit to the rows
   // and the area as they were, and a row past the newest is none to point at or draw.
   std::size_t rows_from_first(const Grid &grid) const {
-    const std::size_t first = std::min(_scroll.first(), _scrollback.size());
-    return std::min(rows_shown(grid), _scrollback.size() - first);
+    const std::size_t first = std::min(_scroll.first(), _pieces.size());
+    return std::min(rows_shown(grid), _pieces.size() - first);
   }
 
   // The selection as text, a break between its rows; what the scrollback dropped since
@@ -1268,7 +1290,7 @@ class CommandLine final : public VP::Operator {
     return _finding ? std::string(find_prompt) : _folder + std::string(prompt_end);
   }
 
-  // As the area, the font and the prompt are now, the text clear of the scroll bars, and
+  // As the area, the font and the prompt are now, the text clear of the scroll bar, and
   // of a strip as wide as a bar at its left, so it sits as far in from either side.
   Grid grid() const {
     const glm::ivec2 size(_area->extent);
@@ -1278,7 +1300,7 @@ class CommandLine final : public VP::Operator {
               .left = _area->offset.x + Scroll::width + margin,
               .line = _area->offset.y + size.y - margin - field_rows() * cell.y};
     grid.rule = grid.line - margin;
-    grid.bottom = grid.rule - Scroll::width - margin;
+    grid.bottom = grid.rule - margin;
     grid.above = grid.bottom - _area->offset.y - margin;
     grid.room =
         grid.columns > static_cast<std::int32_t>(_folder.size() + prompt_end.size()) &&
@@ -1549,7 +1571,7 @@ class CommandLine final : public VP::Operator {
     ++_sent;
     const std::string line = std::exchange(_line, {});
     _caret = 0;
-    _scroll.move(static_cast<float>(_scrollback.size()));
+    _scroll.move(static_cast<float>(_pieces.size()));
     if (line.find_first_not_of(" \n") == std::string::npos)
       return show_typed(line.substr(0, line.find('\n')));
     if (line.find('\n') != std::string::npos && sticky_head(line) == 0) {
@@ -1704,7 +1726,7 @@ class CommandLine final : public VP::Operator {
     const std::size_t across =
         std::max<std::size_t>(1, (room + column_gap.size()) / width);
     const std::size_t down = (candidates.size() + across - 1) / across;
-    _scroll.move(static_cast<float>(_scrollback.size()));
+    _scroll.move(static_cast<float>(_pieces.size()));
     show_typed(_line);
     for (std::size_t row = 0; row < down; ++row) {
       std::string text;
@@ -1815,8 +1837,8 @@ class CommandLine final : public VP::Operator {
     _pending.reset();
   }
 
-  // A row, the oldest dropped past the scrollback's room, which may take the widest
-  // along. A blank row first or after a blank row is none, so blocks part by one.
+  // A row, wrapped to the columns, the oldest dropped past the scrollback's room with
+  // their pieces. A blank row first or after a blank row is none, so blocks part by one.
   void keep(Shown row) {
     if (row.text.empty() && (_scrollback.empty() || _scrollback.back().text.empty()))
       return;
@@ -1826,35 +1848,62 @@ class CommandLine final : public VP::Operator {
       _pending = _dropped + _scrollback.size();
       _pending_frame = _frame;
     }
-    const std::size_t dropped = _dropped;
-    _widest = std::max(_widest, row.indent + row.text.size());
+    if (_wrapped_to > 0)
+      wrap_row(row, _dropped + _scrollback.size(), _wrapped_to, _pieces);
     _scrollback.push_back(std::move(row));
     for (; _scrollback.size() > scrollback_rows; ++_dropped)
       _scrollback.pop_front();
-    if (_dropped != dropped) {
-      _widest = 0;
-      for (const Shown &each : _scrollback)
-        _widest = std::max(_widest, each.indent + each.text.size());
-    }
-    fit(_dropped - dropped);
+    std::size_t dropped = 0;
+    for (; !_pieces.empty() && _pieces.front().row < _dropped; ++dropped)
+      _pieces.pop_front();
+    fit(dropped);
   }
 
   // The scroll, as the scrollback and the area are now. While the newest rows showed,
-  // they still do, as a shell's do while its output comes; else rows dropped from the
-  // front move it by as many, so the rows shown stay.
+  // they still do, as a shell's do while its output comes; else pieces dropped from the
+  // front move it by as many, so the rows shown stay, as the row shown first does when
+  // the columns changed and every row wraps anew.
   void fit(std::size_t dropped) {
     const bool newest = _scroll.at_end();
     const Grid grid = this->grid();
-    const std::size_t shown = grid.room ? rows_shown(grid) : 0;
-    _scroll.fit(_scrollback.size(), shown, _scrollback.size() - shown);
-    _scroll.move(newest ? static_cast<float>(_scrollback.size())
-                        : -static_cast<float>(dropped));
     const auto columns = grid.room ? static_cast<std::size_t>(grid.columns) : 0;
-    _columns.fit(_widest, columns, _widest - std::min(_widest, columns));
+    std::optional<std::size_t> top; // the piece to show first, once wrapped anew
+    if (columns != _wrapped_to) {
+      const std::size_t first = _scroll.first();
+      const std::size_t row = first < _pieces.size() ? _pieces[first].row : _dropped;
+      rewrap_rows(columns);
+      top = piece_of({row, 0});
+    }
+    const std::size_t shown = grid.room ? rows_shown(grid) : 0;
+    const auto all = static_cast<float>(_pieces.size());
+    _scroll.fit(_pieces.size(), shown, _pieces.size() - shown);
+    if (newest || !top)
+      return _scroll.move(newest ? all : -static_cast<float>(dropped));
+    _scroll.move(-all);
+    _scroll.move(static_cast<float>(*top));
   }
 
-  // The rows above the rule, down whose right edge and across whose bottom edge the
-  // scroll bars run.
+  // Every row wrapped anew to the columns; none with no room, until it has room again.
+  void rewrap_rows(std::size_t columns) {
+    _wrapped_to = columns;
+    _pieces.clear();
+    for (std::size_t index = 0; columns > 0 && index < _scrollback.size(); ++index)
+      wrap_row(_scrollback[index], _dropped + index, columns, _pieces);
+  }
+
+  // The piece that shows a place: of the place's row, the last that starts at it or
+  // before.
+  std::size_t piece_of(const Mark &place) const {
+    const auto after =
+        std::ranges::upper_bound(_pieces, place, std::less{}, [](const Piece &piece) {
+          return Mark{piece.row, piece.bytes.from};
+        });
+    return after == _pieces.begin()
+               ? 0
+               : static_cast<std::size_t>(after - _pieces.begin()) - 1;
+  }
+
+  // The rows above the rule, down whose right edge the scroll bar runs.
   VP_VIEW::Rect rows_area(const Grid &grid) const {
     const auto above =
         static_cast<std::uint32_t>(std::max(0, grid.rule - _area->offset.y));
@@ -1862,7 +1911,7 @@ class CommandLine final : public VP::Operator {
   }
 
   // The scrollback fills the area down to the line typed, its newest row last, as a
-  // shell's does. A row wider than the area is cut, and the line typed scrolls to keep
+  // shell's does. A row wider than the area wraps, and the line typed scrolls to keep
   // the caret in view.
   void lay_out(VP::Cook &frame) {
     rewrap();
@@ -1902,9 +1951,8 @@ class CommandLine final : public VP::Operator {
         caret && focused() && _blink.shows(frame.index(), caret->offset, typed))
       rects[count++] = *caret;
     const VP_VIEW::Rect region = rows_area(grid);
-    for (const Scroll *scroll : {&_scroll, &_columns})
-      if (const std::optional<VP_VIEW::Rect> thumb = scroll->thumb(scroll->track(region)))
-        rects[count++] = *thumb;
+    if (const std::optional<VP_VIEW::Rect> thumb = _scroll.thumb(_scroll.track(region)))
+      rects[count++] = *thumb;
     frame.write(_rects, count);
     frame.write(_labels, text.label_count);
     frame.write(_characters, text.character_count);
@@ -1934,21 +1982,19 @@ class CommandLine final : public VP::Operator {
     return std::nullopt;
   }
 
-  // A line under the reference pointed at, as much of it as the columns shown hold.
-  std::optional<VP_VIEW::Rect> underline(const Shown &row,
-                                         const Reference &reference,
-                                         glm::ivec2 at,
-                                         const Grid &grid,
-                                         glm::ivec2 cell) const {
-    const std::size_t first = _columns.first();
-    const std::size_t from = std::max(row.indent + reference.from, first);
-    const std::size_t to = std::min(row.indent + reference.to,
-                                    first + static_cast<std::size_t>(grid.columns));
+  // A line under the reference pointed at, as much of it as a piece shows.
+  static std::optional<VP_VIEW::Rect> underline(const Piece &piece,
+                                                const Reference &reference,
+                                                glm::ivec2 at,
+                                                glm::ivec2 cell) {
+    const std::size_t from = std::max(reference.from, piece.bytes.from);
+    const std::size_t to = std::min(reference.to, piece.bytes.to);
     if (from >= to)
       return std::nullopt;
     return VP_VIEW::Rect{
-        .offset = at + glm::ivec2(static_cast<std::int32_t>(from - first) * cell.x,
-                                  cell.y - static_cast<std::int32_t>(rule_width)),
+        .offset =
+            at + glm::ivec2(static_cast<std::int32_t>(from - piece.bytes.from) * cell.x,
+                            cell.y - static_cast<std::int32_t>(rule_width)),
         .extent = glm::uvec2(static_cast<std::uint32_t>(to - from) * cell.x, rule_width),
         .role = VP_VIEW::role("accent")};
   }
@@ -2072,96 +2118,95 @@ class CommandLine final : public VP::Operator {
     }
   }
 
-  // The rows shown, from the scroll's first, the newest at the bottom: each behind what
-  // of it is selected, its runs, and a step's dot.
+  // The pieces shown, from the scroll's first, the newest at the bottom: each behind what
+  // of it is selected, its runs, and a step's dot; each at its indent, so a place in it
+  // lies its bytes from the piece's first along.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
     const std::size_t shown = rows_from_first(grid);
     for (std::size_t row = 0; row < shown; ++row) {
-      const std::size_t index = _scroll.first() + row;
-      const Shown &kept = _scrollback[index];
+      const Piece &piece = _pieces[_scroll.first() + row];
+      const Shown &kept = _scrollback[piece.row - _dropped];
       const auto from_bottom = static_cast<std::int32_t>(shown - row) * cell.y;
-      const glm::ivec2 at{grid.left, grid.bottom - from_bottom};
-      if (const auto selection = select(_dropped + index, kept, at, grid.columns, cell))
+      const glm::ivec2 at{grid.left + static_cast<std::int32_t>(piece.indent) * cell.x,
+                          grid.bottom - from_bottom};
+      if (const auto selection = select(piece, kept, at, cell))
         rects[count++] = *selection;
-      lay_out_row(text, kept, at, grid.columns, cell);
-      if (const auto dot = dot_of(kept, at, grid.columns, cell))
+      lay_out_row(text, kept, piece, at, cell);
+      if (const auto dot = dot_of(kept, piece, at, cell))
         rects[count++] = *dot;
-      if (_hovered && _hovered->row == _dropped + index)
-        if (const auto under = underline(kept, _hovered->reference, at, grid, cell))
+      if (_hovered && _hovered->row == piece.row)
+        if (const auto under = underline(piece, _hovered->reference, at, cell))
           rects[count++] = *under;
-      const std::size_t column = kept.indent + _anchor.column;
-      if (_marked && _anchor == _end && _anchor.row == _dropped + index &&
-          column >= _columns.first() &&
-          column < _columns.first() + static_cast<std::size_t>(grid.columns))
+      const std::size_t column = _anchor.column;
+      if (_marked && _anchor == _end && _anchor.row == piece.row &&
+          column >= piece.bytes.from &&
+          (column < piece.bytes.to || (piece.bytes.ends && column == piece.bytes.to)))
         rects[count++] = {
             .offset =
                 at +
-                glm::ivec2(static_cast<std::int32_t>(column - _columns.first()) * cell.x,
+                glm::ivec2(static_cast<std::int32_t>(column - piece.bytes.from) * cell.x,
                            0),
             .extent = {Caret::width, static_cast<std::uint32_t>(cell.y)},
             .role = VP_VIEW::role("muted")};
     }
   }
 
-  // A row's runs of color, each as much of it as the columns shown hold, past its
-  // indent.
+  // A row's runs of color, each as much of it as a piece shows.
   void lay_out_row(Labels &text,
                    const Shown &row,
+                   const Piece &piece,
                    glm::ivec2 at,
-                   std::int32_t columns,
                    glm::ivec2 cell) const {
     Tints runs;
     const std::size_t made = runs_of(row, _ids, runs);
-    const std::size_t first = _columns.first();
-    const std::size_t past = first + static_cast<std::size_t>(columns);
+    const std::size_t first = piece.bytes.from;
+    const std::size_t past = piece.bytes.to;
     for (std::size_t at_run = 0; at_run < made; ++at_run) {
       const std::size_t end = at_run + 1 < made ? runs[at_run + 1].from : row.text.size();
-      const std::size_t from = std::max(row.indent + runs[at_run].from, first);
-      const std::size_t to = std::min(row.indent + end, past);
+      const std::size_t from = std::max(runs[at_run].from, first);
+      const std::size_t to = std::min(end, past);
       if (runs[at_run].role == no_role || from >= to)
         continue;
       text.add(
           {.offset = at + glm::ivec2(static_cast<std::int32_t>(from - first) * cell.x, 0),
            .extent = glm::uvec2(static_cast<std::uint32_t>(to - from) * cell.x, cell.y),
            .role = runs[at_run].role},
-          std::string_view(row.text).substr(from - row.indent, to - from));
+          std::string_view(row.text).substr(from, to - from));
     }
   }
 
-  // A step's dot, a square in the middle of the cell its * keeps, while that shows.
-  std::optional<VP_VIEW::Rect>
-  dot_of(const Shown &row, glm::ivec2 at, std::int32_t columns, glm::ivec2 cell) const {
-    const std::size_t first = _columns.first();
-    const std::size_t column = row.indent + row.lead - step_kept.size();
-    if (row.look != Look::step || column < first ||
-        column >= first + static_cast<std::size_t>(columns))
+  // A step's dot, a square in the middle of the cell its * keeps, in the piece showing
+  // it.
+  static std::optional<VP_VIEW::Rect>
+  dot_of(const Shown &row, const Piece &piece, glm::ivec2 at, glm::ivec2 cell) {
+    if (row.look != Look::step)
+      return std::nullopt;
+    const std::size_t byte = row.lead - step_kept.size();
+    if (byte < piece.bytes.from || byte >= piece.bytes.to)
       return std::nullopt;
     const std::int32_t side = std::max(dot_least, cell.x / dot_share);
     return VP_VIEW::Rect{
-        .offset = at + glm::ivec2(static_cast<std::int32_t>(column - first) * cell.x +
-                                      (cell.x - side) / 2,
-                                  (cell.y - side) / 2),
+        .offset =
+            at + glm::ivec2(static_cast<std::int32_t>(byte - piece.bytes.from) * cell.x +
+                                (cell.x - side) / 2,
+                            (cell.y - side) / 2),
         .extent = glm::uvec2(static_cast<std::uint32_t>(side)),
         .role = VP_VIEW::role("accent")};
   }
 
-  // Behind what is selected of a row shown, cut at the columns the area shows.
-  std::optional<VP_VIEW::Rect> select(std::size_t row,
-                                      const Shown &shown,
-                                      glm::ivec2 at,
-                                      std::int32_t columns,
-                                      glm::ivec2 cell) const {
+  // Behind what is selected of a piece shown.
+  std::optional<VP_VIEW::Rect>
+  select(const Piece &piece, const Shown &shown, glm::ivec2 at, glm::ivec2 cell) const {
     const auto [from, to] = std::minmax(_anchor, _end);
+    const std::size_t row = piece.row;
     if (from == to || row < from.row || row > to.row)
       return std::nullopt;
-    const std::size_t left = _columns.first();
-    const std::size_t first =
-        std::max(shown.indent + (row == from.row ? from.column : 0), left);
+    const std::size_t left = piece.bytes.from;
+    const std::size_t first = std::max(row == from.row ? from.column : 0, left);
     const std::size_t end =
-        std::min(shown.indent + (row == to.row ? to.column : shown.text.size()),
-                 left + static_cast<std::size_t>(columns));
+        std::min(row == to.row ? to.column : shown.text.size(), piece.bytes.to);
     if (first >= end)
       return std::nullopt;
     return VP_VIEW::Rect{
@@ -2477,8 +2522,7 @@ class CommandLine final : public VP::Operator {
       _found = Mark{_dropped + index, at};
       _anchor = *_found;
       _end = {_found->row, at + _line.size()};
-      _scroll.show(index);
-      _columns.show(_scrollback[index].indent + at);
+      _scroll.show(piece_of(*_found));
       return;
     }
   }
@@ -2609,7 +2653,7 @@ class CommandLine final : public VP::Operator {
     _marked = false;
     _speaker.clear();
     _printing = false;
-    _widest = 0;
+    _pieces.clear();
     _anchor = _end;
     fit(0);
   }
@@ -2759,9 +2803,10 @@ class CommandLine final : public VP::Operator {
   std::uint64_t _pending_frame = 0;
   std::uint64_t _frame = 0;
   std::size_t _dropped = 0; // rows the scrollback dropped from its front, or clear took
-  std::size_t _widest = 0;  // its widest row's bytes
-  Scroll _scroll;           // the rows of it shown
-  Scroll _columns{Scroll::Axis::across};
+  // Its rows as the area shows them, wrapped to the columns they were wrapped to last.
+  std::deque<Piece> _pieces;
+  std::size_t _wrapped_to = 0;
+  Scroll _scroll;          // the pieces shown
   Mark _anchor;            // where a drag over the scrollback started
   Mark _end;               // where it is now; the anchor itself for no selection
   bool _selecting = false; // from a press on the scrollback until it is let go
@@ -2807,8 +2852,8 @@ class CommandLine final : public VP::Operator {
   Caret _blink;           // the caret's mark, as it blinks
   std::size_t _first = 0; // the first character of the line shown
   std::vector<std::string> _history;
-  std::size_t _recalled = 0; // the line recalled; past the history for a new one
-  std::string _draft;        // the line being typed when up first recalled one
+  std::size_t _recalled = 0;        // the line recalled; past the history for a new one
+  std::string _draft;               // the line being typed when up first recalled one
   std::vector<std::string> _sticky; // the words that stay typed, from its sticky param
   // A search: whether the line is one, the line typed it set aside, the words searched
   // for last, and where they were found last, which the next find goes on from.
