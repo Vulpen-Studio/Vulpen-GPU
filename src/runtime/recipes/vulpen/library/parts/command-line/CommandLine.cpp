@@ -686,9 +686,16 @@ struct Wrapped {
   bool ends = true;
 };
 
-// The line typed as the field's rows, each of its lines wrapped after the last blank
-// that fits so many columns, or cut where none does, as a field for words wraps them;
-// into rows, whose room is reused (CPP10).
+// Where a row of text from a byte on ends that shows no more than its room: after the
+// last blank in it or just past it, so a word that fills the row keeps it and the blank
+// after it ends the row unseen; cut where no blank is, as in a word longer than a row.
+std::size_t wrap_end(std::string_view text, std::size_t from, std::size_t room) {
+  const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
+  return blank == std::string_view::npos || blank == 0 ? from + room : from + blank + 1;
+}
+
+// The line typed as the field's rows, each of its lines wrapped to so many columns, as a
+// field for words wraps them; into rows, whose room is reused (CPP10).
 void wrap(std::string_view text, std::size_t columns, std::vector<Wrapped> &rows) {
   rows.clear();
   const std::size_t room = std::max<std::size_t>(columns, 1);
@@ -696,9 +703,7 @@ void wrap(std::string_view text, std::size_t columns, std::vector<Wrapped> &rows
     const std::size_t end = std::min(text.find('\n', at), text.size());
     std::size_t from = at;
     while (end - from > room) {
-      const std::size_t blank = text.substr(from, room).find_last_of(' ');
-      const std::size_t to =
-          blank == std::string_view::npos || blank == 0 ? from + room : from + blank + 1;
+      const std::size_t to = wrap_end(text, from, room);
       rows.push_back({from, to, false});
       from = to;
     }
@@ -724,10 +729,9 @@ struct Piece {
   std::size_t indent = 0;
 };
 
-// A row as pieces as wide as the columns, the newest last, each full to the area's
-// edge, as a terminal wraps, so a row ends short only where its text broke the line.
-// The pieces after its first hang under its words, past a line's prompt or a step's
-// dot, while that leaves them half the columns, so a wrapped line still reads as one.
+// A row as pieces as wide as the columns, the newest last, its words kept whole. The
+// pieces after its first hang under its words, past a line's prompt or a step's dot,
+// while that leaves them half the columns, so a wrapped line still reads as one.
 void wrap_row(const Shown &row,
               std::size_t kept,
               std::size_t columns,
@@ -739,8 +743,9 @@ void wrap_row(const Shown &row,
     const std::size_t room = columns > indent ? columns - indent : 1;
     if (text.size() - from <= room)
       return pieces.push_back({kept, {from, text.size(), true}, indent});
-    pieces.push_back({kept, {from, from + room, false}, indent});
-    from += room;
+    const std::size_t to = wrap_end(text, from, room);
+    pieces.push_back({kept, {from, to, false}, indent});
+    from = to;
   }
 }
 
@@ -2162,7 +2167,7 @@ class CommandLine final : public VP::Operator {
     Tints runs;
     const std::size_t made = runs_of(row, _ids, runs);
     const std::size_t first = piece.bytes.from;
-    const std::size_t past = piece.bytes.to;
+    const std::size_t past = shown_end(piece);
     for (std::size_t at_run = 0; at_run < made; ++at_run) {
       const std::size_t end = at_run + 1 < made ? runs[at_run + 1].from : row.text.size();
       const std::size_t from = std::max(runs[at_run].from, first);
@@ -2196,6 +2201,13 @@ class CommandLine final : public VP::Operator {
         .role = VP_VIEW::role("accent")};
   }
 
+  // The end of the bytes a piece shows: the blank a wrap ends it with past the area's
+  // edge shows nothing, nor behind it a selection.
+  std::size_t shown_end(const Piece &piece) const {
+    const std::size_t room = _wrapped_to > piece.indent ? _wrapped_to - piece.indent : 1;
+    return std::min(piece.bytes.to, piece.bytes.from + room);
+  }
+
   // Behind what is selected of a piece shown.
   std::optional<VP_VIEW::Rect>
   select(const Piece &piece, const Shown &shown, glm::ivec2 at, glm::ivec2 cell) const {
@@ -2206,7 +2218,7 @@ class CommandLine final : public VP::Operator {
     const std::size_t left = piece.bytes.from;
     const std::size_t first = std::max(row == from.row ? from.column : 0, left);
     const std::size_t end =
-        std::min(row == to.row ? to.column : shown.text.size(), piece.bytes.to);
+        std::min(row == to.row ? to.column : shown.text.size(), shown_end(piece));
     if (first >= end)
       return std::nullopt;
     return VP_VIEW::Rect{
