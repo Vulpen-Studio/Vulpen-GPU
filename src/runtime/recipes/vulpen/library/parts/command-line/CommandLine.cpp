@@ -64,6 +64,15 @@ constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
 // A span of a row between two of these shows as a line to type, as answers quote them.
 constexpr char quote_mark = '`';
+// Beside the blues of lines to type, two of the graph's layer colors: the build's orange
+// for who speaks, a sticky word and its #tag, as ai #3, and a node's name over what it
+// prints; and the docs' green for the > of a line that worked, as the error's red marks
+// one refused.
+constexpr std::uint32_t sticky_role = VP_VIEW::role("number");
+constexpr std::uint32_t speaker_role = VP_VIEW::role("number");
+constexpr std::uint32_t worked_role = VP_VIEW::role("string");
+constexpr std::uint32_t refused_role = VP_VIEW::role("error");
+constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
 constexpr std::int32_t dot_share = 3;
@@ -489,7 +498,8 @@ enum class Look : std::uint8_t { plain, typed, speaker, ran, step };
 
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
-// before its words ends, and how many bytes of its words show as a line to type first.
+// before its words ends, how many bytes of its words a sticky word takes, and the role
+// of its > once its answer is known, the accent's until then.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -497,6 +507,7 @@ struct Shown {
   std::size_t lead = 0;
   std::size_t head = 0;
   Look look = Look::plain;
+  std::uint32_t mark = VP_VIEW::role("accent");
 };
 
 // A run of a row's color: the byte of its text it starts at, and its role; no_role draws
@@ -524,10 +535,10 @@ std::size_t runs_of(const Shown &row, Tints &runs) {
   if (row.look == Look::typed || row.look == Look::ran) {
     if (row.lead >= prompt_end.size()) {
       add(0, muted);
-      add(row.lead - prompt_end.size(), VP_VIEW::role("accent"));
+      add(row.lead - prompt_end.size(), row.mark);
     }
     if (row.head > 0)
-      add(row.lead, command);
+      add(row.lead, sticky_role);
     add(row.lead + row.head, row.role);
     return count;
   }
@@ -812,8 +823,12 @@ class CommandLine final : public VP::Operator {
   // go while another part had the focus never came, so out of focus control counts as up.
   void in_window(VP::Cook &frame) {
     fit(0);
+    _frame = frame.index();
     for (const VP::Logged &line : frame.commands().log())
       show_logged(line);
+    // No refusal in the log of the frame after it: the line worked.
+    if (_pending && _pending_frame != _frame)
+      settle(worked_role);
     take(frame);
     point(frame);
     if (_selecting)
@@ -1439,15 +1454,19 @@ class CommandLine final : public VP::Operator {
     }
   }
 
-  // How many bytes of a line its sticky word takes, which the next line starts with
-  // again; none for a line starting with no sticky word, or in a search.
+  // How many bytes of a line its sticky word takes, with a #tag a blank after it, as
+  // ai #3, the conversation the line goes on in, which the next line starts with again;
+  // none for a line starting with no sticky word, or in a search.
   std::size_t sticky_head(std::string_view line) const {
     const std::vector<std::string_view> words = words_of(line);
     if (_finding || _finder || words.empty() ||
         std::ranges::find(_sticky, words.front()) == _sticky.end())
       return 0;
-    return static_cast<std::size_t>(words.front().data() - line.data()) +
-           words.front().size();
+    const std::size_t end = static_cast<std::size_t>(words.front().data() - line.data()) +
+                            words.front().size();
+    if (!line.substr(end).starts_with(tag_start))
+      return end;
+    return std::min(line.find_first_of(" \n", end + tag_start.size()), line.size());
   }
 
   // The lines type brought since the frame before, with room or not, as no key is
@@ -1615,6 +1634,8 @@ class CommandLine final : public VP::Operator {
 
   // A log line as rows: what a node prints apart, the rest as answers in its role.
   void show_logged(const VP::Logged &line) {
+    if (line.level == VP::Level::error)
+      settle(refused_role);
     const std::string_view text = line.text;
     const std::size_t named = text.find(node_end);
     const std::size_t node = output_mark.size() + 1;
@@ -1637,7 +1658,7 @@ class CommandLine final : public VP::Operator {
     if (node != _speaker) {
       _speaker = node;
       keep({.text = _speaker,
-            .role = VP_VIEW::role("muted"),
+            .role = speaker_role,
             .indent = answer_indent,
             .look = Look::speaker});
     }
@@ -1665,11 +1686,25 @@ class CommandLine final : public VP::Operator {
     keep(std::move(row));
   }
 
+  // The line waiting for its answer: its > in the role of how it went, a refusal's red
+  // or the green of one that worked, while its row is kept.
+  void settle(std::uint32_t role) {
+    if (_pending && *_pending >= _dropped && *_pending - _dropped < _scrollback.size())
+      _scrollback[*_pending - _dropped].mark = role;
+    _pending.reset();
+  }
+
   // A row, the oldest dropped past the scrollback's room, which may take the widest
   // along. A blank row first or after a blank row is none, so blocks part by one.
   void keep(Shown row) {
     if (row.text.empty() && (_scrollback.empty() || _scrollback.back().text.empty()))
       return;
+    if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
+        row.text.size() > row.lead) {
+      settle(worked_role);
+      _pending = _dropped + _scrollback.size();
+      _pending_frame = _frame;
+    }
     const std::size_t dropped = _dropped;
     _widest = std::max(_widest, row.indent + row.text.size());
     _scrollback.push_back(std::move(row));
@@ -2056,11 +2091,7 @@ class CommandLine final : public VP::Operator {
     const std::size_t head = sticky_head(_line);
     const std::size_t split = std::clamp(head, row.from, row.to);
     const std::string_view line = _line;
-    add_words(text,
-              line.substr(row.from, split - row.from),
-              at,
-              cell,
-              VP_VIEW::role("highlight"));
+    add_words(text, line.substr(row.from, split - row.from), at, cell, sticky_role);
     add_words(text,
               line.substr(split, row.to - split),
               at + glm::ivec2(static_cast<std::int32_t>(split - row.from) * cell.x, 0),
@@ -2435,6 +2466,12 @@ class CommandLine final : public VP::Operator {
   // row is one it printed.
   std::string _speaker;
   bool _printing = false;
+  // The line typed or run last whose answer is not known yet, by its row counted from
+  // the first ever kept, and the frame it came in, as a refusal comes in the log the
+  // frame after; and the frame now.
+  std::optional<std::size_t> _pending;
+  std::uint64_t _pending_frame = 0;
+  std::uint64_t _frame = 0;
   std::size_t _dropped = 0; // rows the scrollback dropped from its front, or clear took
   std::size_t _widest = 0;  // its widest row's bytes
   Scroll _scroll;           // the rows of it shown
