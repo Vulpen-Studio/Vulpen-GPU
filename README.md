@@ -57,21 +57,16 @@
 
 ## Features
 
-- **Live code.** Save a node's C++ or GLSL while the project runs, and the change swaps in without a restart.
-- **Compute and graphics in one graph.** Compute passes and draws, depth testing, multisampling, indirect draws, images of a set size and format, and mip levels. Vulpen places the Vulkan barriers between passes, and data stays on the GPU until C++ reads it back.
-- **A library of parts**, each added with `recipe drop <name>`: a camera, OBJ models (`mesh-file`, `mesh`), pictures (PNG, JPEG, BMP, TGA, GIF), WAV sound to play or record, text in a TrueType font of your choice, and `snapshot`, which saves a frame or a run of frames as PNGs.
-- **Input.** Keyboard, mouse and gamepads, whose buttons arrive as keys and whose sticks and triggers arrive as axes. `input` lines stand in for any of them with no window open.
-- **The window.** `window` commands for fullscreen, vsync, multisampling, the title and the pointer.
-- **Headless and scriptable.** The cli runs every command with no window. A `--source` script replays lines, and a session saved with `log save` replays to the same graph. [`AGENTS.md`](AGENTS.md) explains how coding agents build, test and drive Vulpen.
-- **Measured.** `probe stats` shows what each node costs per frame on the CPU and the GPU.
-- **Export.** `view export <folder>` builds a project as a program of its own, on Linux or Windows. Players get its data and compiled shaders but none of its code, and on Windows they need no Visual C++ Redistributable.
-- **Logs that explain a failure.** A run's log names the system, the GPU's driver and its memory. A run that fails ends its log with its last lines and the session's commands, ready to replay, and a crash also writes its stack.
-- **Tested without a GPU.** The tests run on lavapipe, Mesa's Vulkan driver on the CPU, on Linux x64 and arm64 in CI. Windows builds with MSVC.
-
-**Coming in a later release:**
-
-- **Claude in the terminal.** `ai <question>` asks Claude Code from inside a running Vulpen. It reads the run's log, and the lines it types run as commands you can undo.
-- **Export to Android phones.**
+- **Realtime.** Live code edits: save C++ or GLSL while the project runs, and it swaps in.
+- **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels. Vulpen places every Vulkan barrier.
+- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy.
+- **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
+- **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
+- **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
+- **Exportable.** `view export` builds a program of its own for Linux or Windows, shipping none of the project's code. Android soon.
+- **Extensive logging.** Every run's log names the machine and its GPU driver. A failure leaves its last lines and a session to replay, a crash its stack.
+- **Broad hardware support.** Vulkan 1.1 and up, on Linux (x64 and arm64) and Windows. Tested on NVIDIA and AMD GPUs, and on the CPU with lavapipe.
+- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make it fast to build with coding agents, as [`AGENTS.md`](AGENTS.md) shows. Claude in the terminal soon.
 
 ## Quick start
 
