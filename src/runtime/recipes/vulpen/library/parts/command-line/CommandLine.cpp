@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -109,9 +110,9 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 // A row's runs of color, a Label each, and the prompt's and each field row's two.
 constexpr std::uint32_t label_room = 6 * rows_most + 8;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
-// pressed in the rows, a row shown's selection and its step's dot, and a field row's
-// selection.
-constexpr std::uint32_t rect_room = 8 + 3 * rows_most;
+// pressed in the rows, the line under the reference pointed at, a row shown's selection
+// and its step's dot, and a field row's selection.
+constexpr std::uint32_t rect_room = 9 + 3 * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -519,12 +520,111 @@ struct Tint {
 constexpr std::uint32_t no_role = ~std::uint32_t{0};
 using Tints = std::array<Tint, runs_most>;
 
+// What a reference in a row is, which a press on it opens: a path, as src/x.cpp:12, an ID
+// the ids param's files define, as V07, or a span between backticks, which a press tells
+// apart as it opens it: a line to type, a path or a name.
+enum class Points : std::uint8_t { path, id, quoted };
+
+// A reference's bytes in its row, and what it is.
+struct Reference {
+  std::size_t from = 0;
+  std::size_t to = 0;
+  Points kind = Points::path;
+
+  bool operator==(const Reference &) const = default;
+};
+constexpr std::size_t references_most = 16; // in a row; past them, none
+using References = std::array<Reference, references_most>;
+// Where the ids param's files define each ID: the file, and its row counted from one.
+struct Defined {
+  std::string file;
+  std::size_t row = 0;
+};
+using Ids = std::map<std::string, Defined, std::less<>>;
+// A reference in the scrollback, by its row counted from the first ever kept.
+struct Pointed {
+  std::size_t row = 0;
+  Reference reference;
+
+  bool operator==(const Pointed &) const = default;
+};
+// An ID's capitals, as V, RV or GLSL, and the two digits after them.
+constexpr std::size_t id_letters_most = 4;
+constexpr std::size_t id_digits = 2;
+constexpr std::string_view capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+constexpr std::string_view digits = "0123456789";
+constexpr std::string_view bold = "**"; // around an ID where a file defines it
+
+// What a path, an ID or the row and column after a path are made of.
+bool path_byte(char byte) {
+  const auto code = static_cast<unsigned char>(byte);
+  return std::isalnum(code) != 0 || byte == '_' || byte == '.' || byte == '/' ||
+         byte == '-' || byte == '~' || byte == ':';
+}
+
+// Whether a word names a file as a path does: a name with an extension after a folder,
+// as src/x.cpp, or alone between backticks, then maybe :row and :column. A word with any
+// other colon, as an address's https:, is none.
+bool path_like(std::string_view word, bool quoted) {
+  for (std::size_t colon = word.rfind(':'); colon != std::string_view::npos;
+       colon = word.rfind(':')) {
+    const std::string_view after = word.substr(colon + 1);
+    if (after.empty() || after.find_first_not_of(digits) != std::string_view::npos)
+      return false;
+    word = word.substr(0, colon);
+  }
+  const std::size_t slash = word.rfind('/');
+  if (slash == std::string_view::npos && !quoted)
+    return false;
+  const std::string_view name = word.substr(slash + 1); // npos + 1 is 0
+  const std::size_t dot = name.rfind('.');
+  return dot != std::string_view::npos && dot > 0 && dot + 1 < name.size();
+}
+
+// Whether a word is an ID, as V07 or RV10: capitals, then two digits.
+bool id_like(std::string_view word) {
+  const std::size_t letters = std::min(word.find_first_not_of(capitals), word.size());
+  return letters >= 1 && letters <= id_letters_most &&
+         word.size() == letters + id_digits &&
+         word.substr(letters).find_first_not_of(digits) == std::string_view::npos;
+}
+
+// The references a row holds, in order: each span between backticks, whole; past them,
+// each word that names a file as a path does, or an ID the ids define, as V07 in (V07).
+// A stop or a colon a sentence ends with goes with the sentence.
+std::size_t references_of(std::string_view text, const Ids &ids, References &found) {
+  std::size_t count = 0;
+  for (std::size_t at = 0; at < text.size() && count < found.size();) {
+    if (text[at] == quote_mark) {
+      const std::size_t close = text.find(quote_mark, at + 1);
+      if (close == std::string_view::npos)
+        break;
+      if (close > at + 1)
+        found[count++] = {at, close + 1, Points::quoted};
+      at = close + 1;
+      continue;
+    }
+    std::size_t end = at;
+    while (end < text.size() && path_byte(text[end]))
+      ++end;
+    std::string_view word = text.substr(at, end - at);
+    while (!word.empty() && (word.back() == '.' || word.back() == ':'))
+      word.remove_suffix(1);
+    if (path_like(word, false))
+      found[count++] = {at, at + word.size(), Points::path};
+    else if (id_like(word) && ids.contains(word))
+      found[count++] = {at, at + word.size(), Points::id};
+    at = std::max(end, at + 1);
+  }
+  return count;
+}
+
 // A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
 // its head as a line to type and the rest in its role, and a line a node ran alike from
 // its >; a step leaves its * to the dot drawn over it; then, in any row but those, a
 // span between backticks shows as a line to type, its ticks muted, while room is left
 // for the whole span, so its color never runs on past it.
-std::size_t runs_of(const Shown &row, Tints &runs) {
+std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   std::size_t count = 0;
   const auto add = [&](std::size_t from, std::uint32_t role) {
     if (count < runs.size() && from <= row.text.size())
@@ -545,16 +645,18 @@ std::size_t runs_of(const Shown &row, Tints &runs) {
   if (row.look == Look::step)
     add(row.lead - step_kept.size(), no_role);
   add(row.lead, row.role);
-  const std::size_t spans = row.look == Look::speaker ? std::string::npos : row.lead;
-  for (std::size_t open = row.text.find(quote_mark, spans); open != std::string::npos;) {
-    const std::size_t close = row.text.find(quote_mark, open + 1);
-    if (close == std::string::npos || count + 4 > runs.size())
-      break;
-    add(open, muted);
-    add(open + 1, command);
-    add(close, muted);
-    add(close + 1, row.role);
-    open = row.text.find(quote_mark, close + 1);
+  if (row.look == Look::speaker)
+    return count;
+  References found;
+  const std::size_t made =
+      references_of(std::string_view(row.text).substr(row.lead), ids, found);
+  for (std::size_t at = 0; at < made && count + 4 <= runs.size(); ++at) {
+    const auto [from, to, kind] = found[at];
+    const bool quoted = kind == Points::quoted;
+    add(row.lead + from, quoted ? muted : command);
+    add(row.lead + from + (quoted ? 1 : 0), command);
+    add(row.lead + to - (quoted ? 1 : 0), quoted ? muted : row.role);
+    add(row.lead + to, row.role);
   }
   return count;
 }
@@ -677,6 +779,17 @@ class CommandLine final : public VP::Operator {
       return;
     }
     _title = node.param<std::string>("title");
+    // The files whose rows define IDs, as **V07**, from the node's folder, which a press
+    // on an ID opens at its row; read at the next cook.
+    _id_files.clear();
+    if (node.sets("ids")) {
+      std::string files = node.param<std::string>("ids");
+      std::ranges::replace(files, ',', ' ');
+      for (const std::string_view file : words_of(files))
+        _id_files.push_back(
+            (std::filesystem::path(node.folder()) / file).lexically_normal().string());
+    }
+    _ids_read = false;
     // The least rows the field keeps, as a drag of the rule above it sets them.
     _rows = node.sets("rows") ? node.param<std::uint32_t>("rows") : 1;
     if (_rows == 0)
@@ -824,6 +937,8 @@ class CommandLine final : public VP::Operator {
   void in_window(VP::Cook &frame) {
     fit(0);
     _frame = frame.index();
+    if (!std::exchange(_ids_read, true))
+      read_ids(frame);
     for (const VP::Logged &line : frame.commands().log())
       show_logged(line);
     // No refusal in the log of the frame after it: the line worked.
@@ -890,6 +1005,7 @@ class CommandLine final : public VP::Operator {
       _end = mark_at(grid);
     if (_line_pressed)
       drag_line();
+    _hovered = reference_at(grid);
   }
 
   // Over the field the wheel scrolls its rows; over the rows, theirs, across as it turns
@@ -928,6 +1044,8 @@ class CommandLine final : public VP::Operator {
     }
     if (_selecting && presses > 1)
       select_run(grid, presses);
+    _pressed_on =
+        _selecting && presses == 1 && !_shift_held ? reference_at(grid) : std::nullopt;
     if (inside && !focused())
       frame.commands().send(std::format("focus {}", _name));
   }
@@ -941,6 +1059,9 @@ class CommandLine final : public VP::Operator {
     _field.release();
     _line_pressed.reset();
     _selecting = false;
+    if (const auto on = std::exchange(_pressed_on, std::nullopt);
+        on && _anchor == _end && reference_at(grid()) == on)
+      open_reference(frame, *on);
     if (std::exchange(_dividing, false) && _rows != _rows_held)
       frame.commands().send(
           std::format("{}: param set {} rows {}", _own_view, _name, _rows));
@@ -1789,6 +1910,168 @@ class CommandLine final : public VP::Operator {
     frame.write(_characters, text.character_count);
   }
 
+  // The reference the pointer is over in the rows, by its row counted from the first
+  // ever kept; none off the rows or their text.
+  std::optional<Pointed> reference_at(const Grid &grid) const {
+    const VP_VIEW::Rect rows = rows_area(grid);
+    if (!grid.room || _scrollback.empty() || !VP_VIEW::contains(rows, _pointer) ||
+        _pointer.y >= static_cast<float>(grid.bottom) ||
+        _pointer.x < static_cast<float>(grid.left))
+      return std::nullopt;
+    const Mark at = mark_at(grid, true);
+    const Shown &row = _scrollback[at.row - _dropped];
+    if (row.look == Look::typed || row.look == Look::ran || row.look == Look::speaker)
+      return std::nullopt;
+    References found;
+    const std::size_t made =
+        references_of(std::string_view(row.text).substr(row.lead), _ids, found);
+    for (std::size_t each = 0; each < made; ++each)
+      if (row.lead + found[each].from <= at.column &&
+          at.column < row.lead + found[each].to)
+        return Pointed{
+            at.row,
+            {row.lead + found[each].from, row.lead + found[each].to, found[each].kind}};
+    return std::nullopt;
+  }
+
+  // A line under the reference pointed at, as much of it as the columns shown hold.
+  std::optional<VP_VIEW::Rect> underline(const Shown &row,
+                                         const Reference &reference,
+                                         glm::ivec2 at,
+                                         const Grid &grid,
+                                         glm::ivec2 cell) const {
+    const std::size_t first = _columns.first();
+    const std::size_t from = std::max(row.indent + reference.from, first);
+    const std::size_t to = std::min(row.indent + reference.to,
+                                    first + static_cast<std::size_t>(grid.columns));
+    if (from >= to)
+      return std::nullopt;
+    return VP_VIEW::Rect{
+        .offset = at + glm::ivec2(static_cast<std::int32_t>(from - first) * cell.x,
+                                  cell.y - static_cast<std::int32_t>(rule_width)),
+        .extent = glm::uvec2(static_cast<std::uint32_t>(to - from) * cell.x, rule_width),
+        .role = VP_VIEW::role("accent")};
+  }
+
+  // A press let go where it began, on a reference, opens it through type's way in, so
+  // each line shows and is kept as typed (V06): a path at its row by jump, or whole by
+  // open; an ID at the row defining it; a line to type begun in the field, up to the word
+  // it wants, for the person to finish and send; else a name, by jump, from the path
+  // nearest it in its block when one is. Paths count from where vulpen started, as
+  // answers and Claude name them, so each is named from the folder the prompt shows.
+  void open_reference(VP::Cook &frame, const Pointed &pointed) {
+    if (pointed.row < _dropped || pointed.row - _dropped >= _scrollback.size())
+      return;
+    const Reference &reference = pointed.reference;
+    std::string_view word = std::string_view(_scrollback[pointed.row - _dropped].text)
+                                .substr(reference.from, reference.to - reference.from);
+    if (reference.kind == Points::id) {
+      if (const auto found = _ids.find(word); found != _ids.end())
+        bring_line(std::format("jump {}:{}",
+                               from_prompt(std::filesystem::path(found->second.file)
+                                               .lexically_proximate(
+                                                   std::filesystem::current_path())
+                                               .generic_string()),
+                               found->second.row),
+                   Way::run);
+      return;
+    }
+    const bool quoted = reference.kind == Points::quoted;
+    if (quoted)
+      word = word.substr(1, word.size() - 2);
+    if (path_like(word, quoted))
+      return bring_line(place_line(word), Way::run);
+    if (quoted && names_command(frame, word))
+      return bring_line(std::string(word.substr(0, word.find(" <"))) +
+                            (word.find(" <") == std::string_view::npos ? "" : " "),
+                        Way::begin);
+    if (const std::optional<std::string> near = path_near(pointed.row))
+      bring_line(place_line(*near), Way::run);
+    bring_line(std::format("jump {}", word), Way::run);
+  }
+
+  // A path's line: jump to the row after its colon, or open the file whole.
+  std::string place_line(std::string_view path) const {
+    return std::format("{} {}",
+                       path.find(':') != std::string_view::npos ? "jump" : "open",
+                       from_prompt(path));
+  }
+
+  // A path from where vulpen started, as the folder the prompt shows names it.
+  std::string from_prompt(std::string_view path) const {
+    return _folder.empty() ? std::string(path)
+                           : std::filesystem::path(path)
+                                 .lexically_proximate(_folder)
+                                 .generic_string();
+  }
+
+  // Whether quoted words are a line to type: their first word, past a view they
+  // address, starts a command.
+  static bool names_command(VP::Cook &frame, std::string_view words) {
+    std::vector<std::string_view> each = words_of(words);
+    if (!each.empty() && each.front().ends_with(':'))
+      each.erase(each.begin());
+    if (each.empty())
+      return false;
+    const std::vector<VP::Usage> usages = frame.commands().usages();
+    return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
+      return words_of(usage.usage).front() == each.front();
+    });
+  }
+
+  // The path nearest a row in its block, the rows a blank row bounds: on it or after it
+  // first, then before it; a step past the first row wraps past the last, which ends it.
+  std::optional<std::string> path_near(std::size_t row) const {
+    for (const bool after : {true, false})
+      for (std::size_t index = row - _dropped;
+           index < _scrollback.size() && !_scrollback[index].text.empty();
+           index = after ? index + 1 : index - 1) {
+        const std::string_view text = _scrollback[index].text;
+        References found;
+        const std::size_t made = references_of(text, _ids, found);
+        for (std::size_t each = 0; each < made; ++each) {
+          const bool quoted = found[each].kind == Points::quoted;
+          const std::string_view word =
+              text.substr(found[each].from + (quoted ? 1 : 0),
+                          found[each].to - found[each].from - (quoted ? 2 : 0));
+          if (found[each].kind != Points::id && path_like(word, quoted))
+            return std::string(word);
+        }
+      }
+    return std::nullopt;
+  }
+
+  void bring_line(std::string line, Way way) {
+    _brought.push_back({.text = std::move(line), .way = way});
+  }
+
+  // The IDs the ids files define, each where a row's first bold words start with it, as
+  // the principles and requirements define theirs as **V07**; a file that cannot be
+  // read warns, naming why (A02).
+  void read_ids(VP::Cook &frame) {
+    _ids.clear();
+    for (const std::string &file : _id_files) {
+      std::string text;
+      try {
+        text = frame.files().read(file);
+      } catch (const std::runtime_error &failure) {
+        frame.log(VP::Level::warn, std::format("param ids: {}", failure.what()));
+        continue;
+      }
+      const std::vector<std::string_view> lines = lines_of(text);
+      for (std::size_t row = 0; row < lines.size(); ++row) {
+        const std::size_t open = lines[row].find(bold);
+        if (open == std::string_view::npos)
+          continue;
+        const std::string_view after = lines[row].substr(open + bold.size());
+        const std::string_view id =
+            after.substr(0, std::min(after.find_first_of(" *"), after.size()));
+        if (id_like(id))
+          _ids.try_emplace(std::string(id), Defined{file, row + 1});
+      }
+    }
+  }
+
   // The rows shown, from the scroll's first, the newest at the bottom: each behind what
   // of it is selected, its runs, and a step's dot.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
@@ -1805,6 +2088,9 @@ class CommandLine final : public VP::Operator {
       lay_out_row(text, kept, at, grid.columns, cell);
       if (const auto dot = dot_of(kept, at, grid.columns, cell))
         rects[count++] = *dot;
+      if (_hovered && _hovered->row == _dropped + index)
+        if (const auto under = underline(kept, _hovered->reference, at, grid, cell))
+          rects[count++] = *under;
       const std::size_t column = kept.indent + _anchor.column;
       if (_marked && _anchor == _end && _anchor.row == _dropped + index &&
           column >= _columns.first() &&
@@ -1827,7 +2113,7 @@ class CommandLine final : public VP::Operator {
                    std::int32_t columns,
                    glm::ivec2 cell) const {
     Tints runs;
-    const std::size_t made = runs_of(row, runs);
+    const std::size_t made = runs_of(row, _ids, runs);
     const std::size_t first = _columns.first();
     const std::size_t past = first + static_cast<std::size_t>(columns);
     for (std::size_t at_run = 0; at_run < made; ++at_run) {
@@ -2484,6 +2770,13 @@ class CommandLine final : public VP::Operator {
   // and a press stretches a selection.
   bool _shift_held = false;
   bool _marked = false; // a press left a place in the rows, shown as a caret
+  // The IDs the ids param's files define, those files, and whether they were read since
+  // named; the reference the pointer is over, and the one a press began on.
+  Ids _ids;
+  std::vector<std::string> _id_files;
+  bool _ids_read = true;
+  std::optional<Pointed> _hovered;
+  std::optional<Pointed> _pressed_on;
   std::string _line;
   std::size_t _caret = 0;
   // Where the selection of the line starts, the caret at its other end; none for none.

@@ -190,10 +190,12 @@ param  = line=ide.terminal.command-line
 param  = shows=ide.terminal.command-line
 
 # A line starting with ai leaves ai typed for the next, so a conversation with Claude goes
-# on until a line without it is sent.
+# on until a line without it is sent. An ID in what it shows, as V07, opens where the
+# principles or the requirements define it, from the command-line part's folder.
 [node "ide.terminal"]
 recipe = terminal
 param  = command-line.sticky=ai
+param  = command-line.ids=../../../../../../../docs/architecture/principles.md,../../../../../../../docs/architecture/requirements.md
 
 [node "ide.terminal-panel"]
 recipe = panel
