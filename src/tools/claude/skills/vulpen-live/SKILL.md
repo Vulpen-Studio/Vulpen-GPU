@@ -12,7 +12,7 @@ The vulpen tools reach the Vulpen that runs from this folder. Use them to see th
 
 ## How to work
 
-1. Find the command. `help` lists them all, and `help <word>` lists one group, as `help view` or `help param`. Every action is a line (V06), so look for one before editing a view.vlp by hand.
+1. Find the command. [interface.md](interface.md) names the line each control of the ide sends, so an ask to use the interface is one line. `help` lists them all, and `help <word>` lists one group, as `help view` or `help param`. Every action is a line (V06), so look for one before editing a view.vlp by hand.
 2. Read the graph. `ls` lists the view as folders: each node with its files. `info <node>` shows a node's words, its folder and its files. `view list` names every hosted view. A line addresses another view as `<name>: <line>`.
 3. Change it with lines: `param set <node> <key> <value>`, `node add`, `node set`, `connect`, `recipe drop`. Each answers one line naming what changed.
 4. Change code in files. A node's C++ and shaders are in its folder (RV08), which `info <node>` names. Once you save one, the running Vulpen builds it and swaps it in. Read `log` for the build's errors, and `probe stats` for what each node costs.

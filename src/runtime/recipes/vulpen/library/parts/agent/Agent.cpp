@@ -15,6 +15,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -53,6 +55,25 @@ constexpr auto heard_within = std::chrono::seconds(60);
 // decides what Claude does (A00).
 constexpr std::array<std::string_view, 6> modes{
     "auto", "manual", "default", "acceptEdits", "plan", "dontAsk"};
+// How hard Claude thinks, as Claude Code's --effort takes it; default leaves it, as it
+// leaves the model, to Claude Code.
+constexpr std::array<std::string_view, 6> efforts{
+    "default", "low", "medium", "high", "xhigh", "max"};
+constexpr std::string_view left_to_claude = "default";
+// The conversations held here, kept beside the mailboxes so they outlast a run, newest
+// first, as many as a card lists (A03).
+constexpr std::string_view conversations_file = "conversations";
+constexpr std::size_t conversations_most = 8;
+constexpr std::size_t words_shown = 60; // of the words that began one, on its row
+constexpr std::size_t id_shown = 8;     // of a conversation's id, as a state names it
+// The ways ai is used, as its card lists them.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 6> forms{
+    {{"ai <words>", "asks claude, which answers here"},
+     {"ai stop", "ends its answer"},
+     {"ai new", "starts a new conversation"},
+     {"ai resume <n>", "goes on with a conversation listed below"},
+     {"ai yes", "lets it do what it asks to"},
+     {"ai no <words>", "does not, and tells it what to do instead"}}};
 
 // A mailbox's name: random, as nothing a replay compares holds it (C01).
 std::string random_name() {
@@ -95,6 +116,60 @@ std::int64_t beat_of(std::string_view text) {
   return seconds;
 }
 
+// A conversation held here: Claude Code's id for it, when its last answer ended, in
+// seconds since the epoch, its turns, and the first line of the words that began it.
+struct Conversation {
+  std::string session;
+  std::int64_t ended = 0;
+  std::size_t turns = 0;
+  std::string words;
+};
+
+// The conversations file's lines, newest first, each its id, when, turns and words; a
+// line that is none of them is passed over, as a hand may have edited the file.
+std::vector<Conversation> conversations_in(std::string_view text) {
+  std::vector<Conversation> held;
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = std::min(text.find('\n', at), text.size());
+    const std::string_view line = text.substr(at, end - at);
+    at = end + 1;
+    const std::size_t first = line.find(' ');
+    const std::size_t second = line.find(' ', first + 1);
+    const std::size_t third = line.find(' ', second + 1);
+    Conversation each{.session = std::string(line.substr(0, first))};
+    if (third == std::string_view::npos ||
+        std::from_chars(line.data() + first + 1, line.data() + second, each.ended).ec !=
+            std::errc() ||
+        std::from_chars(line.data() + second + 1, line.data() + third, each.turns).ec !=
+            std::errc())
+      continue;
+    each.words = line.substr(third + 1);
+    held.push_back(std::move(each));
+  }
+  return held;
+}
+
+std::string text_of(std::span<const Conversation> held) {
+  std::string text;
+  for (const Conversation &each : held)
+    text.append(
+        std::format("{} {} {} {}\n", each.session, each.ended, each.turns, each.words));
+  return text;
+}
+
+// How long ago a moment was, as a person says it.
+std::string ago(std::int64_t moment) {
+  using namespace std::chrono;
+  const seconds past{seconds_now() - moment};
+  if (past < minutes(1))
+    return "just now";
+  if (past < hours(1))
+    return std::format("{} min ago", duration_cast<minutes>(past).count());
+  if (past < days(1))
+    return std::format("{} h ago", duration_cast<hours>(past).count());
+  return std::format("{} days ago", duration_cast<days>(past).count());
+}
+
 // Through the port, which takes a folder along once its last file goes.
 void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
   for (const std::string &name : files.list(folder.string()))
@@ -125,6 +200,11 @@ class Agent final : public VP::Operator {
       throw std::runtime_error(std::format(
           "mode {} is none of auto, manual, default, acceptEdits, plan or dontAsk",
           _mode));
+    _effort = node.param<std::string>("effort");
+    if (std::ranges::find(efforts, _effort) == efforts.end())
+      throw std::runtime_error(std::format(
+          "effort {} is none of default, low, medium, high, xhigh or max", _effort));
+    _model = node.param<std::string>("model");
     _home = node.folder();
     _name = node.name();
     _own = std::format("{{out}} {}: ", _name);
@@ -132,26 +212,111 @@ class Agent final : public VP::Operator {
         "ai [<value>...]",
         "asks Claude Code the words, on the person's own login: it answers here and may "
         "run lines here as typed, each a step undo takes back; ai alone says what it "
-        "does, ai stop ends its answer, ai new forgets the conversation, and ai yes, or "
-        "ai no with what to do instead, answers what it asks before it acts");
+        "does, every way to use it, its settings and the conversations held here; ai "
+        "stop ends its answer, ai new starts a new conversation, ai resume <n> goes on "
+        "with one listed, and ai yes, or ai no with what to do instead, answers what it "
+        "asks before it acts");
   }
 
   void command(VP::Call &call) override {
     open(call.files());
     const std::span<const std::string_view> words = call.arguments();
     const std::string line = joined(words);
-    if (words.empty()) {
-      call.reply(state());
-      for (const std::string &detail : _details)
-        call.reply(detail);
-    } else if (!_question.empty() && (words.front() == "yes" || words.front() == "no"))
+    std::size_t number = 0;
+    if (words.empty())
+      card(call);
+    else if (!_question.empty() && (words.front() == "yes" || words.front() == "no"))
       answer(call, words);
     else if (line == "stop")
       stop(call);
     else if (line == "new")
       forget(call);
+    else if (words.size() == 2 && words.front() == "resume" &&
+             std::from_chars(words[1].data(), words[1].data() + words[1].size(), number)
+                     .ptr == words[1].data() + words[1].size())
+      resume(call, number);
     else
       ask(call, line);
+  }
+
+  // ai alone: what claude does now, each way to use it, each setting with the line that
+  // changes it, and the conversations held here, the one going on marked.
+  void card(VP::Call &call) const {
+    call.reply(state());
+    for (const std::string &detail : _details)
+      call.reply(detail);
+    call.reply("");
+    for (const auto &[form, does] : forms)
+      call.reply(std::format("{:<15}{}", form, does));
+    call.reply("");
+    call.reply(std::format(
+        "mode    {:<9}`param set {} mode manual` asks before each edit and line",
+        _mode,
+        _name));
+    call.reply(std::format(
+        "effort  {:<9}`param set {} effort low` answers sooner, high thinks longer",
+        _effort,
+        _name));
+    call.reply(std::format(
+        "model   {:<9}`param set {} model sonnet` picks the model", _model, _name));
+    const std::vector<Conversation> held = conversations(call.files());
+    if (held.empty())
+      return;
+    call.reply("");
+    for (std::size_t at = 0; at < held.size(); ++at)
+      call.reply(std::format("{} {}  {:<12}{:<{}}  {} turn{}",
+                             held[at].session == _session ? '*' : ' ',
+                             at + 1,
+                             ago(held[at].ended),
+                             held[at].words.substr(0, words_shown),
+                             words_shown,
+                             held[at].turns,
+                             held[at].turns == 1 ? "" : "s"));
+  }
+
+  // The conversations held here, newest first; none before the first answer ends.
+  std::vector<Conversation> conversations(VP::FilePort &files) const {
+    const std::filesystem::path file = conversations_path();
+    const std::vector<std::string> names = files.list(file.parent_path().string());
+    if (std::ranges::find(names, conversations_file) == names.end())
+      return {};
+    return conversations_in(files.read(file.string()));
+  }
+
+  std::filesystem::path conversations_path() const {
+    return std::filesystem::path(_home) / mailboxes / conversations_file;
+  }
+
+  // An answer ended: its conversation goes first among those held, a turn more.
+  void remember(VP::FilePort &files) const {
+    if (_session.empty())
+      return;
+    std::vector<Conversation> held = conversations(files);
+    const auto found = std::ranges::find(held, _session, &Conversation::session);
+    Conversation now =
+        found == held.end() ? Conversation{.session = _session, .words = _asked} : *found;
+    if (found != held.end())
+      held.erase(found);
+    now.ended = seconds_now();
+    ++now.turns;
+    held.insert(held.begin(), std::move(now));
+    held.resize(std::min(held.size(), conversations_most));
+    files.save(conversations_path().string(), text_of(held));
+  }
+
+  // The next ai goes on with a conversation the card lists, by its number there.
+  void resume(VP::Call &call, std::size_t number) {
+    if (_answering)
+      throw std::runtime_error(
+          std::format("claude still answers \"{}\"; ai stop ends it first", _asked));
+    const std::vector<Conversation> held = conversations(call.files());
+    if (number == 0 || number > held.size())
+      throw std::runtime_error(
+          std::format("no conversation {} is held here; ai lists them", number));
+    _session = held[number - 1].session;
+    call.reply(std::format("went back to conversation {}, \"{}\"; ai <words> goes on",
+                           number,
+                           held[number - 1].words));
   }
 
   // The log comes every frame, as each frame's lasts one frame; the mailbox only now and
@@ -186,7 +351,7 @@ class Agent final : public VP::Operator {
                         _bridge,
                         _mailbox.string(),
                         turn_name()));
-      ended(turn_name());
+      ended(frame.files(), turn_name());
     }
   }
 
@@ -199,7 +364,7 @@ class Agent final : public VP::Operator {
     return _session.empty()
                ? "claude holds no conversation here yet; ai <words> starts one"
                : std::format("claude waits; ai <words> goes on with conversation {}",
-                             _session);
+                             _session.substr(0, id_shown));
   }
 
   // One turn at a time, as two would write to one conversation. The bridge runs apart,
@@ -245,16 +410,18 @@ class Agent final : public VP::Operator {
     std::string log;
     for (std::size_t at = _logged - std::min(_log.size(), log_given); at < _logged; ++at)
       log.append(kept(at).text).append("\n");
-    return std::format(
-        "session {}\nmode {}\nstart {}\nfolder {}\nview {}\nlog {}\n{}words\n{}",
-        _session,
-        _mode,
-        std::filesystem::current_path().string(),
-        _folder,
-        call.view().file.string(),
-        std::ranges::count(log, '\n'),
-        log,
-        words);
+    return std::format("session {}\nmode {}\neffort {}\nmodel {}\nstart {}\nfolder "
+                       "{}\nview {}\nlog {}\n{}words\n{}",
+                       _session,
+                       _mode,
+                       _effort,
+                       _model,
+                       std::filesystem::current_path().string(),
+                       _folder,
+                       call.view().file.string(),
+                       std::ranges::count(log, '\n'),
+                       log,
+                       words);
   }
 
   // The bridge ends Claude's run when it reads the stop; what it said by then still
@@ -374,7 +541,7 @@ class Agent final : public VP::Operator {
     else if (kind == ".session")
       _session = first_line(text);
     else if (kind == ".end")
-      ended(first_line(text));
+      ended(frame.files(), first_line(text));
     else
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
@@ -505,12 +672,13 @@ class Agent final : public VP::Operator {
       print(detail);
   }
 
-  void ended(const std::string &turn) {
+  void ended(VP::FilePort &files, const std::string &turn) {
     if (turn != turn_name())
       return;
     _answering = false;
     _question.clear();
     _details.clear();
+    remember(files);
   }
 
   // A line the agent ran that answered nothing, and how many log lines were kept then.
@@ -522,6 +690,8 @@ class Agent final : public VP::Operator {
   std::string _program;
   std::string _bridge;
   std::string _mode;
+  std::string _effort;
+  std::string _model;
   std::string _name;
   std::string _own; // how the log marks this node's lines
   VP::Command _ai;

@@ -1,0 +1,14 @@
+# The ide, as lines
+
+What each control of Vulpen's ide sends, so an ask to use it is one line. Every button sends the line its label names (V06), and a line typed at the cli's prompt reaches the ide by `ide:` before it. `help <word>` lists the rest of a group, as `help panel`.
+
+- Panels, the buttons along the top: `ide: panel show ide.graph-panel`, `ide: panel hide ide.graph-panel`, `ide: panel maximize ide.graph-panel`, `ide: panel restore`; the panels are `ide.editor-panel`, `ide.graph-panel`, `ide.perform-panel` and `ide.terminal-panel`.
+- Modes, edit and run: `ide: mode edit`, `ide: mode perform`, `ide: mode toggle`. The gpu button: `ide: gpu toggle`, which the next launch takes.
+- Text size: `ide: zoom in`, `ide: zoom out`, `ide: zoom reset`.
+- The graph's layers, the buttons along its bottom (flow, structure, code, build, docs, engine): `ide: param set ide.graph.graph relations structure,code,build,docs,engine` shows those named, joined by commas; `ide: param unset ide.graph.graph relations` shows every layer again, and `relations none` none.
+- The graph's heat, gpu and cpu: `ide: param set ide.graph.graph heat gpu`, or `heat cpu`; `ide: param unset ide.graph.graph heat` shows none.
+- The graph's curves, manhattan: `ide: param set ide.graph.graph manhattan no` draws them straight, `ide: param unset ide.graph.graph manhattan` in their lanes again; `ide: arrange` lays the boxes out anew.
+- Where the graph is: `ide: cd <folder>` shows a folder, or a node's inside; `ide: cd ..` goes up. `ide: select <node>` selects a box, `ide: select find <words>` the next whose name holds them.
+- The editor: `ide: open <file>`, `ide: close`, `ide: write`, `ide: find <words>`.
+- Views and projects: `view list`, `view switch <view>`, `view load <project>`, `view save`.
+- `undo` and `redo` take a line back and make it again.

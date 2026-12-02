@@ -1,7 +1,9 @@
 # The agent part: one node whose operator is Agent, which owns ai. Its program param names
 # what runs its bridge; its bridge param the bridge, from this folder: the Claude Code
 # plugin's agent.py, which runs the person's own Claude Code; its mode param the
-# permission mode Claude Code works in, whose questions come here, for ai yes or ai no.
+# permission mode Claude Code works in, whose questions come here, for ai yes or ai no;
+# its effort and model params how hard Claude thinks and which model answers, default
+# leaving either to Claude Code.
 [manifest]
 version = 1
 
@@ -12,3 +14,5 @@ version = 1
 param = program=python3
 param = bridge=../../../../../../tools/claude/agent.py
 param = mode=auto
+param = effort=default
+param = model=default
