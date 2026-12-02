@@ -16,8 +16,11 @@ else()
                   COMMAND_ERROR_IS_FATAL ANY)
   # -dirty when a file the build or a run reads differs from the commit. The documents are
   # neither, so a note deleted from docs/ and the statistics each build rewrites leave the
-  # stamp the commit's; git diff exits 1 for a difference, and higher for a failure.
+  # stamp the commit's; nor is what a run keeps in a .vulpen/ folder, as the graph its
+  # boxes' places, which an example commits but a person's run rewrites. git diff exits 1
+  # for a difference, and higher for a failure.
   execute_process(COMMAND git diff --quiet HEAD -- . ":(exclude)docs" ":(exclude)*.md"
+                          ":(exclude)*/.vulpen/*"
                   WORKING_DIRECTORY ${SOURCE_DIR}
                   RESULT_VARIABLE changed)
   if(changed EQUAL 1)
