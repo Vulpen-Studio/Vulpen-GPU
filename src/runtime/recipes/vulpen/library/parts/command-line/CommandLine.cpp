@@ -100,8 +100,9 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 // A row's runs of color, a Label each, and the prompt and the line typed's.
 constexpr std::uint32_t label_room = 4 * rows_most + 8;
 // The ground, the rule above the line, the line selected whole, the caret, the scroll
-// bars' thumbs, and a row shown's selection and its step's dot.
-constexpr std::uint32_t rect_room = 6 + 2 * rows_most;
+// bars' thumbs, the place pressed in the rows, and a row shown's selection and its
+// step's dot.
+constexpr std::uint32_t rect_room = 7 + 2 * rows_most;
 constexpr std::uint32_t character_room = 65536;
 
 // A usage's words, split at its blanks as the command port splits a line.
@@ -763,11 +764,12 @@ class CommandLine final : public VP::Operator {
   }
 
   // A press in its area gives it the focus, so typing goes where the pointer was, and one
-  // on the rows above the line starts a selection there, which a drag stretches; in the
-  // order the events came, so a press is tested where the pointer was then. A press on
-  // a scroll bar only scrolls; a right press with text selected opens the menus'
-  // selection. The wheel scrolls across as it turns sideways, or with
-  // shift held, which the window says whatever part has the focus.
+  // on the rows above the line starts a selection there, which a drag stretches, or with
+  // shift held stretches the one from the place pressed before, however far the rows
+  // scrolled since; in the order the events came, so a press is tested where the pointer
+  // was then. A press on a scroll bar only scrolls; a right press with text selected
+  // opens the menus' selection. The wheel scrolls across as it turns sideways, or with
+  // shift held.
   void point(VP::Cook &frame) {
     const Grid grid = this->grid();
     const VP_VIEW::Rect rows = rows_area(grid);
@@ -782,7 +784,7 @@ class CommandLine final : public VP::Operator {
         if (_line_pressed)
           drag_line();
       } else if (event.kind == VP::Event::Kind::wheel && inside && grid.room) {
-        const glm::vec2 turn = _sideways ? glm::vec2(event.turn.y, 0.0f) : event.turn;
+        const glm::vec2 turn = _shift_held ? glm::vec2(event.turn.y, 0.0f) : event.turn;
         _scroll.wheel(turn.y);
         _columns.wheel(turn.x);
       } else if (event.kind == VP::Event::Kind::button && event.name == "right" &&
@@ -793,9 +795,9 @@ class CommandLine final : public VP::Operator {
           frame.commands().send(std::format("focus {}", _name));
         frame.commands().send(std::format("menu selection for {}", _name));
       } else if (event.kind == VP::Event::Kind::key && event.name == "shift") {
-        _sideways = event.down;
+        _shift_held = event.down;
       } else if (event.kind == VP::Event::Kind::focus && !event.down) {
-        _sideways = false; // let go while the window had no focus, which no event says
+        _shift_held = false; // let go while the window had no focus, which no event says
       } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
         if (!event.down) {
           _scroll.release();
@@ -810,8 +812,13 @@ class CommandLine final : public VP::Operator {
           press_line(event.presses);
         _selecting = event.down && inside && grid.room && !_scrollback.empty() &&
                      _pointer.y < static_cast<float>(grid.rule);
-        if (event.down && inside)
-          _anchor = _end = _selecting ? mark_at(grid) : _end;
+        if (event.down && inside) {
+          const Mark pressed = _selecting ? mark_at(grid) : _end;
+          if (!(_selecting && _shift_held && _marked))
+            _anchor = pressed;
+          _end = pressed;
+          _marked = _selecting;
+        }
         if (_selecting && event.presses > 1)
           select_run(grid, event.presses);
         if (event.down && inside && !focused())
@@ -1611,6 +1618,17 @@ class CommandLine final : public VP::Operator {
       lay_out_row(text, kept, at, grid.columns, cell);
       if (const auto dot = dot_of(kept, at, grid.columns, cell))
         rects[count++] = *dot;
+      const std::size_t column = kept.indent + _anchor.column;
+      if (_marked && _anchor == _end && _anchor.row == _dropped + index &&
+          column >= _columns.first() &&
+          column < _columns.first() + static_cast<std::size_t>(grid.columns))
+        rects[count++] = {
+            .offset =
+                at +
+                glm::ivec2(static_cast<std::int32_t>(column - _columns.first()) * cell.x,
+                           0),
+            .extent = {Caret::width, static_cast<std::uint32_t>(cell.y)},
+            .role = VP_VIEW::role("muted")};
     }
   }
 
@@ -1711,9 +1729,11 @@ class CommandLine final : public VP::Operator {
   // line.
   void press_line(std::uint32_t presses) {
     const std::size_t at = column_at(_pointer.x);
-    _from.reset();
+    // With shift held, from the caret, or from where the selection started.
+    const std::size_t start = _shift_held && presses < 2 ? _from.value_or(_caret) : at;
+    _from = start == at ? std::nullopt : std::optional(start);
     _caret = at;
-    _line_pressed = at;
+    _line_pressed = start;
     if (presses < 2)
       return;
     _line_pressed.reset();
@@ -1952,6 +1972,7 @@ class CommandLine final : public VP::Operator {
   void clear() {
     _dropped += _scrollback.size();
     _scrollback.clear();
+    _marked = false;
     _speaker.clear();
     _printing = false;
     _widest = 0;
@@ -2105,7 +2126,10 @@ class CommandLine final : public VP::Operator {
   Mark _end;               // where it is now; the anchor itself for no selection
   bool _selecting = false; // from a press on the scrollback until it is let go
   bool _control = false;   // held, so c copies the selection and v pastes
-  bool _sideways = false;  // shift held, as the window says, so the wheel scrolls across
+  // Shift held, as the window says whatever part has the focus: the wheel scrolls across,
+  // and a press stretches a selection.
+  bool _shift_held = false;
+  bool _marked = false; // a press left a place in the rows, shown as a caret
   std::string _line;
   std::size_t _caret = 0;
   // Where the selection of the line starts, the caret at its other end; none for none.
