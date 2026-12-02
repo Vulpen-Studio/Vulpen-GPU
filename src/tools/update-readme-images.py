@@ -11,7 +11,10 @@ animation joins pictures a run took into one animated PNG. A picture is written 
 its bytes changed. The build runs it on the driver its tests take, where it names one, so
 every machine takes the same bytes; run by hand, it takes the caller's (VK_DRIVER_FILES).
 
-Usage: python3 src/tools/update-readme-images.py [--binary PATH]
+With --hero-avif, run by hand, it records the hero's animation instead: the hero scene
+with the cubes turning, frame by frame, encoded by ffmpeg into docs/images/hero.avif.
+
+Usage: python3 src/tools/update-readme-images.py [--binary PATH [--hero-avif]]
 """
 import argparse
 import itertools
@@ -169,16 +172,28 @@ HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
 # it fills the panel's width, so no bars show beside it, the cubes kept in view. With
 # interact on, the project takes the wheel, so the scene turns it off for that, as the
 # button under the panel does, and on again. The editor's wheel moves 3 rows a step, so
-# -49.67 steps bring Camera.cpp's class, at row 150, to the top. docs/images/hero.avif is
-# this scene with the cubes turning, recorded by hand until the clips join this tool.
-HERO = {
-    "hero": [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.cpp"),
-             *typed("info camera"), *panels("hide", "terminal"), *ratio("top", 0.4),
-             *ratio("side", 0.46), *zoom_out(7), *fit(1682, 193, 13, 2400),
-             "ide: zoom reset", *zoom(5), "ide: param unset ide.panes interact",
-             *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
-             "ide: param set ide.panes interact yes", "ide: focus"],
-}
+# -49.67 steps bring Camera.cpp's class, at row 150, to the top.
+WIDE = "2400x860"
+HERO_LINES = [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.cpp"),
+              *typed("info camera"), *panels("hide", "terminal"), *ratio("top", 0.4),
+              *ratio("side", 0.46), *zoom_out(7), *fit(1682, 193, 13, 2400),
+              "ide: zoom reset", *zoom(5), "ide: param unset ide.panes interact",
+              *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
+              "ide: param set ide.panes interact yes"]
+HERO = {"hero": [*HERO_LINES, "ide: focus"]}
+# The hero's animation, docs/images/hero.avif, which the README shows over hero.png where
+# a browser plays AVIF: the same scene with the cubes turning at the speed ray-cubes'
+# manifest gives them, recorded a frame at a time for the loop and a seam after it. The
+# seam crossfades into the loop's start, as the cubes' turns share no period to end it
+# on. Its bytes differ from run to run, as the recording starts at a frame the lines'
+# timing sets, and an AV1 encoder's differ by its version and the CPU. So no build makes
+# it: a person runs --hero-avif when the hero's scene, or what it shows, changes.
+HERO_LOOP = {"hero": [*HERO_LINES, "param set spin speed 1", "ide: focus"]}
+LOOP_RATE = 60                # frames a second, as a project runs by default
+LOOP_FRAMES = 6 * LOOP_RATE
+SEAM_FRAMES = LOOP_RATE
+AV1_CRF = 30                  # about 1.2 MB for the loop
+AV1_PRESET = 6                # SVT-AV1's trade of time for size
 
 
 # The terminal tile moves, the one of the three that does: from a cleared prompt, each line
@@ -263,8 +278,8 @@ DIVE = {
     "level-6": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/parts/graph/", 1)],
     "level-7": [*INSIDE_IDE, *pause(5), "ide: focus"],
 }
-README = Pictures(IMAGES, (Run(HERO, size="2400x860"), Run(TILES, size="1200x1200"),
-                           Run(DETAILS), Run(DIVE, size="2400x860")),
+README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"),
+                           Run(DETAILS), Run(DIVE, size=WIDE)),
                   {"tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
                    "dive": Animation(tuple(DIVE), 2200)})
 
@@ -282,9 +297,16 @@ def copy_tree(into: Path) -> None:
     (into / ".git").mkdir()
 
 
+def recorded(picture: Path, frames: int) -> str:
+    """The files the snapshot part records a picture into, as a printf pattern: its name,
+    then each frame's number from 1, as wide as the count."""
+    return str(picture.with_name(f"{picture.stem}-%0{len(str(frames))}d{picture.suffix}"))
+
+
 # The copy is the run's working folder, and what the run writes for this script stays in
-# the folder holding it, out of the graph of the repository.
-def take(binary: Path, run: Run, into: Path) -> dict[str, Path]:
+# the folder holding it, out of the graph of the repository. With frames above 1, each
+# scene is recorded: that many frames in a row, into the files recorded() names.
+def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]:
     tree = into / NAME
     copy_tree(tree)
     if run.theme:
@@ -323,13 +345,19 @@ def take(binary: Path, run: Run, into: Path) -> dict[str, Path]:
                 wait_for(file, line)
 
         pictures = {}
+        if frames > 1:
+            send(f": param set cli.snapshot frames {frames}")
         for name, lines in run.scenes.items():
             for line in lines:
                 send(line)
             pictures[name] = into / f"{name}.png"
             vulpen.stdin.write(f": param set cli.snapshot file {pictures[name]}\n")
             vulpen.stdin.flush()
-            wait_for(pictures[name], name)
+            # A frame at a time, so each waits TIMEOUT_S at most, however long it records.
+            for file in ([pictures[name]] if frames == 1 else
+                         [Path(recorded(pictures[name], frames) % count)
+                          for count in range(1, frames + 1)]):
+                wait_for(file, name)
         # The scenes hold ray-cubes still by params no view save keeps, which plain quit
         # refuses to lose; the copy goes once the run ends, so nothing is lost.
         vulpen.stdin.write("quit force\n")
@@ -476,23 +504,62 @@ def write(binary: Path, pictures: Pictures) -> None:
     frames = {frame for animation in pictures.animations.values() for frame in animation.frames}
     pictures.folder.mkdir(parents=True, exist_ok=True)
     for name, data in taken.items():
-        if name in frames:
-            continue  # it shows in its animation alone
-        image = pictures.folder / f"{name}.png"
-        if image.exists() and image.read_bytes() == data:
-            continue
-        temporary = image.with_name(f"{image.name}.tmp")
-        temporary.write_bytes(data)
-        temporary.replace(image)  # a killed run never leaves half a file
-        print(f"wrote {image.relative_to(ROOT).as_posix()}")
+        if name not in frames:  # a frame shows in its animation alone
+            save(pictures.folder / f"{name}.png", data)
+
+
+def save(image: Path, data: bytes) -> None:
+    """The file written only when its bytes changed, through a temp file renamed over it,
+    so a killed run never leaves half a file (RA04)."""
+    if image.exists() and image.read_bytes() == data:
+        return
+    temporary = image.with_name(f"{image.name}.tmp")
+    temporary.write_bytes(data)
+    temporary.replace(image)
+    print(f"wrote {image.relative_to(ROOT).as_posix()}")
+
+
+def avif(picture: Path, into: Path) -> bytes:
+    """The recorded frames as an animated AVIF that loops. It starts a seam's length in,
+    and over its last seam the frames recorded past the loop crossfade into the first
+    ones, after which it starts again, so its end meets its start."""
+    if shutil.which("ffmpeg") is None:
+        sys.exit("--hero-avif needs ffmpeg, built with SVT-AV1 (libsvtav1), on the PATH")
+    pattern, seam_s = recorded(picture, LOOP_FRAMES + SEAM_FRAMES), SEAM_FRAMES / LOOP_RATE
+    out = into / "hero.avif"
+    encoded = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y",
+         "-framerate", f"{LOOP_RATE}", "-start_number", f"{SEAM_FRAMES + 1}", "-i", pattern,
+         "-framerate", f"{LOOP_RATE}", "-start_number", "1", "-t", f"{seam_s}", "-i", pattern,
+         "-filter_complex", f"xfade=transition=fade:duration={seam_s}:"
+         f"offset={(LOOP_FRAMES - SEAM_FRAMES) / LOOP_RATE},format=yuv420p",
+         "-c:v", "libsvtav1", "-preset", f"{AV1_PRESET}", "-crf", f"{AV1_CRF}",
+         "-loop", "0", out], capture_output=True, text=True)
+    if encoded.returncode != 0:
+        sys.exit(f"ffmpeg could not encode the hero's loop:\n{encoded.stderr}")
+    return out.read_bytes()
+
+
+def write_hero_avif(binary: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="vulpen-images-") as folder:
+        picture = take(binary, Run(HERO_LOOP, size=WIDE), Path(folder),
+                       LOOP_FRAMES + SEAM_FRAMES)["hero"]
+        save(IMAGES / "hero.avif", avif(picture, Path(folder)))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--binary", type=Path, help="the release build's vulpen, to run")
-    binary = parser.parse_args().binary
-    if binary:
-        write(binary.resolve(), README)
+    parser.add_argument("--hero-avif", action="store_true",
+                        help="record the hero's animation into docs/images/hero.avif, by "
+                             "hand, in place of the pictures: needs ffmpeg with SVT-AV1")
+    arguments = parser.parse_args()
+    if arguments.hero_avif and not arguments.binary:
+        parser.error("--hero-avif records with the vulpen --binary names")
+    if arguments.hero_avif:
+        write_hero_avif(arguments.binary.resolve())
+    elif arguments.binary:
+        write(arguments.binary.resolve(), README)
 
 
 if __name__ == "__main__":
