@@ -25,6 +25,6 @@ void main() {
   normal = (corner == 0   ? triangle.normal_a
             : corner == 1 ? triangle.normal_b
                           : triangle.normal_c).xyz;
-  tint = triangle.color * pass.color;
+  tint = triangle.color * pass.tint;
   gl_Position = seen(at.xyz);
 }
