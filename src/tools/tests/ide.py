@@ -58,11 +58,11 @@ A run opens the menu a right press on a file opens, for a file, by its line, at 
 pointer, moves onto its file, which opens the words after it, and presses remove, which
 the terminal runs as typed, so the file must be gone. Another moves the graph's panel below the Perform panel by panel
 move, hides both, so their dock hides too, shows the graph's again, which the Perform
-panel must not follow, moves the Perform panel into the graph's, which then holds both,
-and out again, the one it shows, into a panel of its own right of the terminal, and drags
-the terminal's tab strip onto the editor's right edge, so the ide's docks are edited over
-and over, and must rebuild with no line refused. No node of any run may stop, as one
-whose menu.ini or keymap names a line no command takes would.
+panel must not follow, moves the Perform panel right of the terminal, and drags the
+terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
+over, and must rebuild with no line refused but one typed then: the Perform panel into the
+graph's, which must be refused naming both kinds, as a panel holds one kind. No node of
+any run may stop, as one whose menu.ini or keymap names a line no command takes would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
 starts from the manifest's panels. Each run's script first sends window pointer ignore,
@@ -150,6 +150,10 @@ EDITED = "first line!\nScond \n  x line\nthird\n"
 REFUSED = "quit would lose what nodes hold"
 HELD = re.compile(r"ide\.editor\.text: \S+/note\.txt\* has changes")
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode
+# Typed once the panels moved: the Perform panel into the graph's, of another kind, which
+# panel move refuses, naming both.
+INTO = "ide: panel move ide.perform-panel ide.graph-panel middle"
+KINDS = "ide.perform-panel holds perform and ide.graph-panel holds graph"
 
 
 def clicks(x: int, y: int) -> list[str]:
@@ -280,8 +284,7 @@ def docked(width: int, height: int) -> list[str]:
         "ide: panel hide ide.graph-panel",
         "ide: panel hide ide.perform-panel",  # their dock hides in the top row
         "ide: panel show ide.graph-panel",  # their dock shows again, the graph's alone
-        "ide: panel move ide.perform-panel ide.graph-panel middle",  # one strip, two tabs
-        "ide: panel move ide.graph-panel ide.terminal-panel right",  # Perform, its own
+        "ide: panel move ide.perform-panel ide.terminal-panel right",
         f"input pointer {width // 4} {strip}",
         "input button down left",
         f"input pointer {editor - 10} {MENUBAR + row // 2}",
@@ -462,9 +465,11 @@ def test() -> None:
         if gone.exists():
             sys.exit(f"ide: expected the file menu's remove to delete {gone}, got:\n"
                      f"{removing}")
-        if "{!!!}" in (moved := drive(folder, "docked", docked(width, height))):
-            sys.exit(f"ide: expected the panels to move with no line refused, got:\n"
-                     f"{moved}")
+        moved = drive(folder, "docked", docked(width, height), typed=f"{INTO}\n")
+        refused = [line for line in moved.splitlines() if "{!!!}" in line]
+        if len(refused) != 1 or KINDS not in refused[0]:
+            sys.exit(f"ide: expected the panels to move with no line refused but {INTO}, "
+                     f"naming {KINDS!r}, got:\n{moved}")
         performed = drive(folder, "performed view", PERFORM)
         if "{!!!}" in performed:
             sys.exit(f"ide: expected the chord to give the triangle the window, got:\n"

@@ -103,12 +103,14 @@ constexpr std::uint32_t close_room = 32; // panels seated whose marks show, at m
 constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects;
 
 // A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
-// where the view lists its bar, which orders the buttons.
+// where the view lists its bar, which orders the buttons; and what kind it holds, so a
+// drag offers a drop into it only to a panel of that kind.
 struct Seated {
   std::string panel;
   VP_VIEW::Rect area;
   VP_VIEW::Rect strip;
   std::size_t listed = 0;
+  std::string kind;
 };
 
 // The bar the docking part's area is the rest of, as the menubar's, when a seam parts its
@@ -361,10 +363,10 @@ class Docking final : public VP::Operator {
     _typed = connected(typed_port) ? &node.input<VP_VIEW::Typed>(typed_port) : nullptr;
     _move = node.command("panel move <node> <node> <value>",
                          "moves a panel beside another, at its left, right, top or "
-                         "bottom, or into it, middle, which then holds both; of a panel "
-                         "holding several, the one it shows, beside itself too, which "
-                         "splits it in two; of a deck, the view it shows, which keeps "
-                         "its pane");
+                         "bottom, or into one of its kind, middle, which then holds "
+                         "both; of a panel holding several, the one it shows, beside "
+                         "itself too, which splits it in two; of a deck, the view it "
+                         "shows, which keeps its pane");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows");
@@ -565,18 +567,26 @@ class Docking final : public VP::Operator {
   // again once the manifest changed, as view save writes it. Whether it could be read; a
   // manifest with a mistake is named, and the file kept as it is until it reads.
   bool read_manifest(VP::Cook &frame) {
-    const std::string_view text = frame.files().text(_manifest_file);
+    if (const std::optional<std::string> mistake = read_written(frame.files()))
+      frame.log(VP::Level::warn, *mistake);
+    return _written_read;
+  }
+
+  // The mistake that kept the manifest from reading; none once it read. A command reads
+  // it too, as a line before the first frame comes before start.
+  std::optional<std::string> read_written(VP::FilePort &files) {
+    const std::string_view text = files.text(_manifest_file);
     if (_written_read && text == _written_text)
-      return true;
+      return std::nullopt;
     try {
-      _written = frame.files().manifest(_manifest);
+      _written = files.manifest(_manifest);
       _written_text = text;
       _written_read = true;
+      return std::nullopt;
     } catch (const std::runtime_error &mistake) {
-      frame.log(VP::Level::warn, mistake.what());
       _written_read = false;
+      return mistake.what();
     }
-    return _written_read;
   }
 
   // The panels as the view holds them now, saved once they changed: a panel moved, hidden
@@ -647,9 +657,50 @@ class Docking final : public VP::Operator {
       for (const std::string &name : added)
         remove_editor(call, name);
     }
+    const std::vector<std::string> parted = unmix(call);
     order_docks(call);
+    const std::string apart =
+        parted.empty()
+            ? std::string()
+            : std::format("{} kept panels holding two kinds, which panel move no longer "
+                          "makes: {}, into a panel of its own at its right",
+                          _kept,
+                          joined(parted));
     if (stopped)
-      throw std::runtime_error(*stopped);
+      throw std::runtime_error(apart.empty() ? *stopped : *stopped + "; " + apart);
+    if (!apart.empty())
+      call.reply(apart);
+  }
+
+  // A file kept before panel move kept kinds apart may have a panel hold two: what went
+  // into it last, its stack's second half, as join adds one, goes into a panel of its
+  // own at its right, as a move beside it puts one, until each panel holds one kind; each
+  // round takes a stack away, so they end. Returns what went, by kind, and from where.
+  std::vector<std::string> unmix(VP::Call &call) {
+    std::vector<std::string> parted;
+    for (;;) {
+      const VP::View &view = *call.view(_view);
+      const auto mixed = std::ranges::find_if(view.nodes, [&](const VP::Node &node) {
+        return node.recipe == panel_recipe &&
+               seating_of(view, node.name + std::string(bar_node)) &&
+               kinds_of(view, node.name).size() > 1;
+      });
+      if (mixed == view.nodes.end())
+        return parted;
+      // Copied first: each edit replaces the view these point into.
+      const std::string panel = mixed->name;
+      const std::string stack = stack_of(view, *content_of(view, panel));
+      if (param_of(*std::ranges::find(view.nodes, stack, &VP::Node::name),
+                   shown_switch) != half_ports[1])
+        send(call,
+             std::format(
+                 "param set {}{} {} {}", stack, switch_node, shown_param, half_ports[1]));
+      const Content going = unstack(call, panel);
+      std::vector<std::string> kind;
+      kinds_in(*call.view(_view), going, kind);
+      parted.push_back(std::format("{} left {}", joined(kind), panel));
+      seat_new(call, going, panel, panel, "right");
+    }
   }
 
   // Whether a kept line has an editor show a file, `param set <node> file <path>`.
@@ -814,7 +865,8 @@ class Docking final : public VP::Operator {
       _seated.push_back({.panel = std::string(panel),
                          .area = area,
                          .strip = strip,
-                         .listed = static_cast<std::size_t>(node - view.nodes.begin())});
+                         .listed = static_cast<std::size_t>(node - view.nodes.begin()),
+                         .kind = joined(kinds_of(view, panel))});
     }
   }
 
@@ -881,7 +933,8 @@ class Docking final : public VP::Operator {
 
   // The panel a drag would drop the one taken on, by the edge the pointer is nearest;
   // onto itself only a panel holding several, at an edge, which the one it shows leaves,
-  // but never on its own strip, where a tab let go on another moves among them.
+  // but never on its own strip, where a tab let go on another moves among them; into
+  // another's middle only one of its kind, as panel move refuses the rest.
   std::optional<std::pair<std::size_t, std::string_view>> dropped() const {
     if (!_dragging || !_grabbed)
       return std::nullopt;
@@ -896,6 +949,8 @@ class Docking final : public VP::Operator {
           *nearest > middle_from ? middle : sides[nearest - near.begin()];
       if (at == *_grabbed &&
           (!_splits || side == middle || VP_VIEW::contains(_seated[at].strip, _pointer)))
+        return std::nullopt;
+      if (side == middle && _seated[at].kind != _seated[*_grabbed].kind)
         return std::nullopt;
       return std::pair(at, side);
     }
@@ -916,6 +971,38 @@ class Docking final : public VP::Operator {
     if (const VP_VIEW::Editor *const editor = editor_of(*held))
       return editor->count() > 1;
     return !stack_of(view, *held).empty();
+  }
+
+  // The kinds a panel holds, each once: one, as a move into it of another refused keeps
+  // it, but in a panel a file kept before that holds two (unmix).
+  std::vector<std::string> kinds_of(const VP::View &view, std::string_view panel) const {
+    std::vector<std::string> kinds;
+    if (const std::optional<Content> held = content_of(view, panel))
+      kinds_in(view, *held, kinds);
+    return kinds;
+  }
+
+  // The kinds a content holds, each once: a stack's, both halves'; another's, the kind of
+  // the manifest's panel seating it, wherever moves took it since, as ide.perform-bar's
+  // is perform; or, for one a move added, an editor or a deck, its own name less the
+  // number a second one takes, as ide.editor2's is editor.
+  void kinds_in(const VP::View &view,
+                const Content &content,
+                std::vector<std::string> &kinds) const {
+    if (content.area.empty())
+      return;
+    if (const std::string stack = stack_of(view, content); !stack.empty()) {
+      for (std::size_t half = 0; half < half_ports.size(); ++half)
+        if (const std::optional<Content> inside = half_of(view, stack, half))
+          kinds_in(view, *inside, kinds);
+      return;
+    }
+    const std::optional<Holder> seated =
+        _written_read ? holder_of(_written, content.area.front().node) : std::nullopt;
+    std::string kind(
+        kind_of(seated ? std::string_view(seated->panel) : content_name(content)));
+    if (std::ranges::find(kinds, kind) == kinds.end())
+      kinds.push_back(std::move(kind));
   }
 
   // The deck a panel's content reaches, as the Rect its bar leaves reaches it, as the
@@ -1203,7 +1290,8 @@ class Docking final : public VP::Operator {
   // names that view, in one group. A panel holding one content moves whole: beside the
   // target, or into it, which then holds both; a panel holding several, as a stack, lets
   // go of the one it shows, which goes into the target, or into a panel of its own
-  // beside it.
+  // beside it. Into a panel goes only what is of its kind, so no strip shows the tabs of
+  // two kinds, as a project's beside the graph's.
   void move(VP::Call &call) {
     const std::string panel(call.arguments()[0]);
     const std::string target(call.arguments()[1]);
@@ -1220,6 +1308,20 @@ class Docking final : public VP::Operator {
           "nodes",
           panel,
           target));
+    if (side == middle && panel != target) {
+      // A manifest that reads not leaves each panel its name's kind, as start names it.
+      read_written(call.files());
+      const std::string kind = joined(kinds_of(view, panel));
+      const std::string into = joined(kinds_of(view, target));
+      if (!kind.empty() && kind != into)
+        throw std::runtime_error(std::format("{} holds {} and {} holds {}, and a panel "
+                                             "holds one kind: it goes beside, left, "
+                                             "right, top or bottom, not into it",
+                                             panel,
+                                             kind,
+                                             target,
+                                             into));
+    }
     if (const std::string deck = deck_in(view, panel); !deck.empty()) {
       const bool into_deck =
           panel != target && side == middle && !deck_in(view, target).empty();

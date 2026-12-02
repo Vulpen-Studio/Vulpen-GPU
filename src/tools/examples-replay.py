@@ -573,8 +573,10 @@ def examples(scratch: Path) -> list[Example]:
     every.append(e)
 
     # wave: two nodes by new; the words from a file of lines, sourced; the panels moved
-    # about, the Perform panel into the graph's and a project made while it is there, then
-    # out again; the modes switched, the graph zoomed and arranged.
+    # about: the Perform panel refused into the graph's, as a panel holds one kind, and
+    # beside it, a project made while it is there; a file the editor shows into an editor
+    # beside it, that editor's panel into the first's, which then holds both, and out
+    # again; the modes switched, the graph zoomed and arranged.
     e = Example("wave")
     lines = scratch / "wave-words.txt"
     # A file's lines go to the start view, unless they name one, as a log's.
@@ -596,13 +598,21 @@ def examples(scratch: Path) -> list[Example]:
         ok("ide: panel hide ide.editor-panel"),
         ok("ide: panel show ide.editor-panel"),
         no("ide: panel move ide.perform-panel ide.side bottom", "not ide.side"),
-        ok("ide: panel move ide.perform-panel ide.graph-panel middle"),
+        no("ide: panel move ide.perform-panel ide.graph-panel middle", "holds one kind"),
+        ok("ide: panel move ide.perform-panel ide.graph-panel right"),
         ok(f"view new {e.copy}-two"),
         gone(f"{e.copy}-two"),
         ok(f"view switch {e.copy}"),
-        no("ide: panel move ide.perform-panel ide.graph-panel bottom", "ide.perform-panel"),
-        ok("ide: panel move ide.graph-panel ide.graph-panel bottom"),
+        ok(f"open {at(e.copy, 'wave', 'Wave.comp')}"),
+        ok(f"open {at(e.copy, 'probe', 'Probe.comp')}"),
+        ok("ide: panel move ide.editor-panel ide.editor-panel right"),
+        no("ide: panel move ide.editor2-panel ide.graph-panel middle", "holds one kind"),
+        ok("ide: panel move ide.editor2-panel ide.editor-panel middle"),
+        no("ide: panel move ide.graph-panel ide.graph-panel bottom", "holding several"),
+        ok("ide: panel move ide.editor-panel ide.editor-panel bottom"),
         ok("ide: panel restore"),
+        ok(f"close {at(e.copy, 'probe', 'Probe.comp')}",
+           f"close {at(e.copy, 'wave', 'Wave.comp')}"),
         ok("zoom in", "zoom out", "zoom reset"),
         ok("mode toggle"),
         ok("mode edit"),
