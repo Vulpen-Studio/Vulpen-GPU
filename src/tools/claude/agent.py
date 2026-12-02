@@ -58,7 +58,11 @@ PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
 SYSTEM = """\
 You were asked from Vulpen's own terminal: the person typed `ai <words>` in a running \
 Vulpen, and your answer prints there as plain text, a message at a time. Answer in short \
-plain lines: no tables, no headings, little markdown.
+plain lines: no tables, no headings, little markdown. Write plain ASCII: the terminal's \
+font has no other characters, so no em dashes, curly quotes, arrows or bullets. Quote a \
+line to type in backticks, as `undo`: the terminal shows it as one. The person sees each \
+line you run, with what it answered under it, and each file you read or change, so say \
+what came of it in a sentence; never repeat the line.
 
 That Vulpen runs live from this folder. The vulpen tools act on it: run sends lines as if \
 the person typed them (help lists the commands; each line is a step undo takes back), and \
@@ -94,6 +98,13 @@ USES = {
     f"{TOOL_PREFIX}run": ("run in vulpen", "line"),
 }
 UNSHOWN = {"TodoWrite", "ToolSearch"}  # Claude's own bookkeeping, no act on the tree
+# What the terminal's font, printable ASCII, shows in place of what Claude may still
+# write; any other character it draws as nothing.
+ASCII = str.maketrans({
+    "\u2014": "--", "\u2013": "-", "\u2018": "'", "\u2019": "'", "\u201c": '"',
+    "\u201d": '"', "\u2026": "...", "\u2192": "->", "\u2190": "<-", "\u21d2": "=>",
+    "\u2022": "*", "\u00b7": "-", "\u00a0": " ", "\u00d7": "x", "\u2264": "<=",
+    "\u2265": ">=", "\u2260": "!=", "\u2248": "~", "\u2713": "ok", "\u2717": "x"})
 
 
 def stem() -> str:
@@ -332,7 +343,7 @@ def details(given: dict) -> list[str]:
     text = given.get("command") or given.get("plan") or json.dumps(given, indent=1)
     lines = str(text).splitlines()
     if len(lines) > QUESTION_LINES:
-        lines = lines[:QUESTION_LINES] + [f"… {len(lines) - QUESTION_LINES} lines more"]
+        lines = lines[:QUESTION_LINES] + [f"... {len(lines) - QUESTION_LINES} lines more"]
     return [f"    {line}" for line in lines]
 
 
@@ -351,14 +362,14 @@ def shortened(path: str, start: str) -> str:
 
 
 def clipped(text: str, most: int = WIDTH - 20) -> str:
-    line = text.strip().splitlines()[0] if text.strip() else ""
-    return line if len(line) <= most else line[:most - 1] + "…"
+    line = text.strip().splitlines()[0].translate(ASCII) if text.strip() else ""
+    return line if len(line) <= most else line[:most - 3] + "..."
 
 
 def wrapped(text: str) -> list[str]:
     """Prose wraps; code, in a fence or indented, keeps its lines."""
     lines, fenced = [], False
-    for line in text.splitlines():
+    for line in text.translate(ASCII).splitlines():
         if line.lstrip().startswith("```"):
             fenced = not fenced
         if fenced or line.startswith((" ", "\t")) or len(line) <= WIDTH:

@@ -42,8 +42,10 @@ constexpr auto beat_every = std::chrono::seconds(2);
 constexpr auto silent_most = std::chrono::minutes(10);
 constexpr std::size_t log_room = 300; // log lines kept for the agent's log tool (A03)
 constexpr std::size_t log_given = 40; // the newest of them, handed over with each ask
-// What a line the agent runs shows before it, as a person's shows the prompt.
-constexpr std::string_view agent_prompt = "claude> ";
+// What a line the agent runs shows before it, as the terminal shows a line a node ran,
+// and before each line it answered, so the answer hangs under the line.
+constexpr std::string_view ran_mark = "> ";
+constexpr std::string_view answer_indent = "  ";
 // A bridge that said nothing this long after ai is taken as never started, as its own
 // errors go nowhere a person reads (A02).
 constexpr auto heard_within = std::chrono::seconds(60);
@@ -178,14 +180,12 @@ class Agent final : public VP::Operator {
     for (const std::string &name : frame.files().list(_inbox))
       take(frame, name);
     if (_answering && !_heard && now - _began > heard_within) {
-      std::cout << std::format(
-                       "claude's bridge said nothing in a minute, so ai takes the "
-                       "next words; {} {} ask {} {} shows why",
-                       _program,
-                       _bridge,
-                       _mailbox.string(),
-                       turn_name())
-                << '\n';
+      print(std::format("claude's bridge said nothing in a minute, so ai takes the next "
+                        "words; {} {} ask {} {} shows why",
+                        _program,
+                        _bridge,
+                        _mailbox.string(),
+                        turn_name()));
       ended(turn_name());
     }
   }
@@ -381,30 +381,45 @@ class Agent final : public VP::Operator {
     return (_mailbox / to_agent / (stem + std::string(kind))).string();
   }
 
-  // Blank lines too, which part Claude's paragraphs.
-  static void say(std::string_view text) {
+  // Each line of the text, with indent before each but a blank one; blank lines too,
+  // which part Claude's paragraphs.
+  void say(std::string_view text, std::string_view indent = {}) {
     for (std::size_t at = 0; at < text.size();) {
       const std::size_t end = std::min(text.find('\n', at), text.size());
-      std::cout << text.substr(at, end - at) << '\n';
+      const std::string_view line = text.substr(at, end - at);
+      print(line.empty() ? std::string() : std::string(indent).append(line));
       at = end + 1;
     }
   }
 
-  // As if typed where the person typed ai, so its relative paths count from there. A line
-  // refused answers nothing and says why in the log, which a later frame reads. The first
-  // line names the turn that sent it, none from a person's own Claude Code.
+  // A line as the node's, to the log; a blank line after a blank line is none, so what
+  // it prints parts by one.
+  void print(std::string_view line) {
+    if (line.empty() && _blank)
+      return;
+    _blank = line.empty();
+    std::cout << line << '\n';
+  }
+
+  // As if typed where the person typed ai, so its relative paths count from there; shown
+  // apart by a blank line on either side, what it answered under it. A line refused
+  // answers nothing and says why in the log, which a later frame reads. The first line
+  // names the turn that sent it, none from a person's own Claude Code.
   void run(VP::Cook &frame, const std::string &stem, std::string_view text) {
     const std::size_t named = std::min(text.find('\n'), text.size());
     const std::string line = first_line(text.substr(std::min(named + 1, text.size())));
-    std::cout << agent_prompt << line << '\n';
+    print({});
+    print(std::string(ran_mark).append(line));
     if (const std::string refusal = refused(text.substr(0, named), line);
         !refusal.empty()) {
-      std::cout << refusal << '\n';
+      say(refusal, answer_indent);
+      print({});
       frame.files().save(reply(stem, ".ran"), "refused: " + refusal);
       return;
     }
     const std::string answered = frame.commands().send_typed(line, _folder);
-    say(answered);
+    say(answered, answer_indent);
+    print({});
     if (answered.empty())
       _waiting.push_back({stem, _logged});
     else
@@ -481,9 +496,10 @@ class Agent final : public VP::Operator {
       _details.emplace_back(text.substr(at, end - at));
       at = end + 1;
     }
-    std::cout << state() << '\n';
+    print({});
+    print(state());
     for (const std::string &detail : _details)
-      std::cout << detail << '\n';
+      print(detail);
   }
 
   void ended(const std::string &turn) {
@@ -518,6 +534,7 @@ class Agent final : public VP::Operator {
   std::string _asking;   // and what it asks to do
   std::vector<std::string> _details; // and all it would do, as the question showed it
   bool _heard = false;               // whether the turn's bridge said anything yet
+  bool _blank = true;                // whether the line printed last was blank, or none
   std::chrono::steady_clock::time_point _began;
   std::string _folder;          // where the person typed ai, from which its lines count
   std::vector<VP::Logged> _log; // a ring of log_room once full

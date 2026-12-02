@@ -20,6 +20,7 @@
 #include <glm/common.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -51,6 +52,22 @@ constexpr std::string_view no_word = "\"\"";
 // After a usage's last placeholder: it takes one argument or more.
 constexpr std::string_view one_or_more = "...";
 constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log marks them
+constexpr std::string_view node_end = ": ";       // after the node a log line names
+// How far in from a line typed the rows after it sit, so each line typed starts a block
+// the rows it brought hang under.
+constexpr std::uint32_t answer_indent = 2;
+// What a row a node prints starts with, past its blanks, to show as a line it ran, as a
+// line typed shows, or as a step it took, a dot before it, as the agent part prints them;
+// the dot is two bytes the font has no glyph for, so the row keeps * in their place.
+constexpr std::string_view ran_mark = "> ";
+constexpr std::string_view step_mark = "\xc2\xb7 ";
+constexpr std::string_view step_kept = "* ";
+// A span of a row between two of these shows as a line to type, as answers quote them.
+constexpr char quote_mark = '`';
+constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
+// A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
+constexpr std::int32_t dot_share = 3;
+constexpr std::int32_t dot_least = 2;
 constexpr std::string_view find_prompt =
     "find: "; // the line a search's words are typed on
 // The command a find bar sends its words to, unless its finds param names another.
@@ -79,11 +96,12 @@ constexpr std::string_view undo_line = "undo";
 constexpr std::string_view redo_line = "redo";
 constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
-constexpr std::uint32_t label_room = 256;
-constexpr std::size_t rows_most = label_room - 2; // the prompt and the line take two
+constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
+// A row's runs of color, a Label each, and the prompt and the line typed's.
+constexpr std::uint32_t label_room = 4 * rows_most + 8;
 // The ground, the rule above the line, the line selected whole, the caret, the scroll
-// bars' thumbs, and the selection a row shown.
-constexpr std::uint32_t rect_room = 6 + rows_most;
+// bars' thumbs, and a row shown's selection and its step's dot.
+constexpr std::uint32_t rect_room = 6 + 2 * rows_most;
 constexpr std::uint32_t character_room = 65536;
 
 // A usage's words, split at its blanks as the command port splits a line.
@@ -458,11 +476,70 @@ struct Grid {
   bool room = false;
 };
 
-// A row of the scrollback, and the role it shows in.
+// What a row of the scrollback is, which its colors follow: a line typed, a node's name
+// over what it printed, a line a node ran, a step it took, or any other row.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step };
+
+// A row of the scrollback: its text, the role its words show in, how many columns in from
+// the rows' left it starts, and for a line typed, a line ran or a step, where the mark
+// before its words ends, and how many bytes of its words show as a line to type first.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
+  std::uint32_t indent = 0;
+  std::size_t lead = 0;
+  std::size_t head = 0;
+  Look look = Look::plain;
 };
+
+// A run of a row's color: the byte of its text it starts at, and its role; no_role draws
+// nothing, as the * a step's dot is drawn over.
+struct Tint {
+  std::size_t from = 0;
+  std::uint32_t role = 0;
+};
+constexpr std::uint32_t no_role = ~std::uint32_t{0};
+using Tints = std::array<Tint, runs_most>;
+
+// A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
+// its head as a line to type and the rest in its role, and a line a node ran alike from
+// its >; a step leaves its * to the dot drawn over it; then, in any row but those, a
+// span between backticks shows as a line to type, its ticks muted, while room is left
+// for the whole span, so its color never runs on past it.
+std::size_t runs_of(const Shown &row, Tints &runs) {
+  std::size_t count = 0;
+  const auto add = [&](std::size_t from, std::uint32_t role) {
+    if (count < runs.size() && from <= row.text.size())
+      runs[count++] = {from, role};
+  };
+  const std::uint32_t muted = VP_VIEW::role("muted");
+  const std::uint32_t command = VP_VIEW::role("highlight");
+  if (row.look == Look::typed || row.look == Look::ran) {
+    if (row.lead >= prompt_end.size()) {
+      add(0, muted);
+      add(row.lead - prompt_end.size(), VP_VIEW::role("accent"));
+    }
+    if (row.head > 0)
+      add(row.lead, command);
+    add(row.lead + row.head, row.role);
+    return count;
+  }
+  if (row.look == Look::step)
+    add(row.lead - step_kept.size(), no_role);
+  add(row.lead, row.role);
+  const std::size_t spans = row.look == Look::speaker ? std::string::npos : row.lead;
+  for (std::size_t open = row.text.find(quote_mark, spans); open != std::string::npos;) {
+    const std::size_t close = row.text.find(quote_mark, open + 1);
+    if (close == std::string::npos || count + 4 > runs.size())
+      break;
+    add(open, muted);
+    add(open + 1, command);
+    add(close, muted);
+    add(close + 1, row.role);
+    open = row.text.find(quote_mark, close + 1);
+  }
+  return count;
+}
 
 // A line typed, as an edit found it: its text and where its caret was.
 struct Line {
@@ -663,7 +740,7 @@ class CommandLine final : public VP::Operator {
   void in_window(VP::Cook &frame) {
     fit(0);
     for (const VP::Logged &line : frame.commands().log())
-      show(line.text, role_of(line));
+      show_logged(line);
     take(frame);
     point(frame);
     if (_selecting)
@@ -785,7 +862,10 @@ class CommandLine final : public VP::Operator {
     const float across = character ? std::floor(cells.x) : std::round(cells.x);
     const std::size_t column =
         _columns.first() + static_cast<std::size_t>(std::max(0.0f, across));
-    return {_dropped + index, std::min(column, _scrollback[index].text.size())};
+    const Shown &pressed = _scrollback[index];
+    return {_dropped + index,
+            std::min(column - std::min<std::size_t>(column, pressed.indent),
+                     pressed.text.size())};
   }
 
   // Of the scrollback, as many of its newest rows as fit above the line, and as Labels
@@ -954,7 +1034,7 @@ class CommandLine final : public VP::Operator {
       if (!(_shift ? _redone : _undone).empty())
         return undo(_shift);
       const std::string line(_shift ? redo_line : undo_line);
-      show(prompt() + line, VP_VIEW::role("accent"));
+      show_typed(line);
       show(run(frame, line), VP_VIEW::role("text"));
       return;
     }
@@ -1174,14 +1254,14 @@ class CommandLine final : public VP::Operator {
     _caret = 0;
     _scroll.move(static_cast<float>(_scrollback.size()));
     if (line.find_first_not_of(' ') == std::string::npos)
-      return show(prompt() + line, VP_VIEW::role("accent"));
+      return show_typed(line);
     if (_history.empty() || _history.back() != line)
       _history.push_back(line);
     if (_history.size() > history_lines)
       _history.erase(_history.begin());
     _recalled = _history.size();
     for (const std::string &each : filled(frame, line)) {
-      show(prompt() + each, VP_VIEW::role("accent"));
+      show_typed(each);
       show(run(frame, each), VP_VIEW::role("text"));
     }
   }
@@ -1290,13 +1370,15 @@ class CommandLine final : public VP::Operator {
     for (const std::string_view candidate : candidates)
       widest = std::max(widest, shown(candidate).size());
     const std::size_t width = widest + column_gap.size();
-    const auto room = _terminal ? _terminal->columns()
-                                : static_cast<std::size_t>(std::max(grid().columns, 0));
+    const auto room =
+        _terminal ? _terminal->columns()
+                  : static_cast<std::size_t>(std::max(
+                        grid().columns - static_cast<std::int32_t>(answer_indent), 0));
     const std::size_t across =
         std::max<std::size_t>(1, (room + column_gap.size()) / width);
     const std::size_t down = (candidates.size() + across - 1) / across;
     _scroll.move(static_cast<float>(_scrollback.size()));
-    show(prompt() + _line, VP_VIEW::role("accent"));
+    show_typed(_line);
     for (std::size_t row = 0; row < down; ++row) {
       std::string text;
       for (std::size_t at = row; at < candidates.size(); at += down) {
@@ -1309,25 +1391,103 @@ class CommandLine final : public VP::Operator {
     }
   }
 
-  // Each line of the text a row, the oldest dropped past the scrollback's room, which may
-  // take the widest along.
+  // Each line of the text a row, in from the lines typed, as what a line answers.
   void show(std::string_view text, std::uint32_t role) {
     if (_terminal) { // printed in place of the line typed, which is drawn again after
       if (!text.empty())
         _terminal->print(text);
       return;
     }
-    const std::size_t dropped = _dropped;
-    for (const std::string_view line : lines_of(text)) {
-      _scrollback.push_back({std::string(line), role});
-      _widest = std::max(_widest, line.size());
+    _printing = false;
+    for (const std::string_view line : lines_of(text))
+      keep({.text = std::string(line), .role = role, .indent = answer_indent});
+  }
+
+  // A line typed, flush with the rows' left past a blank row, so each starts a block; its
+  // prompt before it, and each further line of it under the first's words.
+  void show_typed(std::string_view line) {
+    const std::string start = prompt();
+    if (_terminal)
+      return _terminal->print(start + std::string(line));
+    _printing = false;
+    keep({});
+    const std::vector<std::string_view> lines = lines_of(line);
+    for (std::size_t at = 0; at < std::max<std::size_t>(lines.size(), 1); ++at) {
+      const std::string_view each = at < lines.size() ? lines[at] : std::string_view();
+      keep({.text = at == 0 ? start + std::string(each) : std::string(each),
+            .role = VP_VIEW::role("highlight"),
+            .indent = at == 0 ? 0 : static_cast<std::uint32_t>(start.size()),
+            .lead = at == 0 ? start.size() : 0,
+            .look = Look::typed});
     }
+  }
+
+  // A log line as rows: what a node prints apart, the rest as answers in its role.
+  void show_logged(const VP::Logged &line) {
+    const std::string_view text = line.text;
+    const std::size_t named = text.find(node_end);
+    const std::size_t node = output_mark.size() + 1;
+    if (line.level <= VP::Level::warn || !text.starts_with(output_mark) ||
+        named == std::string_view::npos || named <= node)
+      return show(text, role_of(line));
+    const std::string_view printed = text.substr(named + node_end.size());
+    if (printed.empty())
+      return output(text.substr(node, named - node), printed);
+    for (const std::string_view each : lines_of(printed))
+      output(text.substr(node, named - node), each);
+  }
+
+  // A row a node printed, its mark and name gone: the name shows over what it prints once
+  // another spoke last, and a blank row parts what it prints from any other row; a row
+  // that starts as a line it ran, or a step it took, shows as one.
+  void output(std::string_view node, std::string_view text) {
+    if (!_printing || node != _speaker)
+      keep({});
+    if (node != _speaker) {
+      _speaker = node;
+      keep({.text = _speaker,
+            .role = VP_VIEW::role("muted"),
+            .indent = answer_indent,
+            .look = Look::speaker});
+    }
+    _printing = true;
+    const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
+    const std::string_view words = text.substr(blanks);
+    Shown row{.text = std::string(text),
+              .role = VP_VIEW::role("text"),
+              .indent = answer_indent};
+    if (words.starts_with(ran_mark)) {
+      row = {.text = std::string(text),
+             .role = VP_VIEW::role("highlight"),
+             .indent = answer_indent,
+             .lead = blanks + ran_mark.size(),
+             .look = Look::ran};
+    } else if (words.starts_with(step_mark)) {
+      row = {.text = std::string(blanks, ' ')
+                         .append(step_kept)
+                         .append(words.substr(step_mark.size())),
+             .role = VP_VIEW::role("muted"),
+             .indent = answer_indent,
+             .lead = blanks + step_kept.size(),
+             .look = Look::step};
+    }
+    keep(std::move(row));
+  }
+
+  // A row, the oldest dropped past the scrollback's room, which may take the widest
+  // along. A blank row first or after a blank row is none, so blocks part by one.
+  void keep(Shown row) {
+    if (row.text.empty() && (_scrollback.empty() || _scrollback.back().text.empty()))
+      return;
+    const std::size_t dropped = _dropped;
+    _widest = std::max(_widest, row.indent + row.text.size());
+    _scrollback.push_back(std::move(row));
     for (; _scrollback.size() > scrollback_rows; ++_dropped)
       _scrollback.pop_front();
     if (_dropped != dropped) {
       _widest = 0;
-      for (const Shown &row : _scrollback)
-        _widest = std::max(_widest, row.text.size());
+      for (const Shown &each : _scrollback)
+        _widest = std::max(_widest, each.indent + each.text.size());
     }
     fit(_dropped - dropped);
   }
@@ -1386,22 +1546,7 @@ class CommandLine final : public VP::Operator {
     Labels text{frame.write(_labels),
                 frame.write(_characters),
                 static_cast<float>(_font->font.cell.x)};
-    const std::size_t shown = rows_from_first(grid());
-    const glm::uvec2 row_extent(static_cast<std::uint32_t>(columns * cell.x), cell.y);
-    const std::size_t first = _columns.first();
-    for (std::size_t row = 0; row < shown; ++row) {
-      const std::size_t index = _scroll.first() + row;
-      const Shown &kept = _scrollback[index];
-      const auto from_bottom = static_cast<std::int32_t>(shown - row) * cell.y;
-      const glm::ivec2 at{left, bottom - from_bottom};
-      if (const std::optional<VP_VIEW::Rect> selection =
-              select(_dropped + index, kept.text.size(), at, columns, cell))
-        rects[count++] = *selection;
-      const std::string_view whole = kept.text;
-      const std::size_t from = std::min(first, whole.size());
-      text.add({.offset = at, .extent = row_extent, .role = kept.role},
-               whole.substr(from, static_cast<std::size_t>(columns)));
-    }
+    lay_out_rows(text, rects, count);
     const VP_VIEW::Rect caret =
         lay_out_line(text, start, left, columns - prompt_columns, cell, line);
     if (const auto chosen = line_selected(columns - prompt_columns, cell, line))
@@ -1419,9 +1564,70 @@ class CommandLine final : public VP::Operator {
     frame.write(_characters, text.character_count);
   }
 
+  // The rows shown, from the scroll's first, the newest at the bottom: each behind what
+  // of it is selected, its runs, and a step's dot.
+  void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
+    const Grid grid = this->grid();
+    const glm::ivec2 cell(_font->font.cell);
+    const std::size_t shown = rows_from_first(grid);
+    for (std::size_t row = 0; row < shown; ++row) {
+      const std::size_t index = _scroll.first() + row;
+      const Shown &kept = _scrollback[index];
+      const auto from_bottom = static_cast<std::int32_t>(shown - row) * cell.y;
+      const glm::ivec2 at{grid.left, grid.bottom - from_bottom};
+      if (const auto selection = select(_dropped + index, kept, at, grid.columns, cell))
+        rects[count++] = *selection;
+      lay_out_row(text, kept, at, grid.columns, cell);
+      if (const auto dot = dot_of(kept, at, grid.columns, cell))
+        rects[count++] = *dot;
+    }
+  }
+
+  // A row's runs of color, each as much of it as the columns shown hold, past its
+  // indent.
+  void lay_out_row(Labels &text,
+                   const Shown &row,
+                   glm::ivec2 at,
+                   std::int32_t columns,
+                   glm::ivec2 cell) const {
+    Tints runs;
+    const std::size_t made = runs_of(row, runs);
+    const std::size_t first = _columns.first();
+    const std::size_t past = first + static_cast<std::size_t>(columns);
+    for (std::size_t at_run = 0; at_run < made; ++at_run) {
+      const std::size_t end = at_run + 1 < made ? runs[at_run + 1].from : row.text.size();
+      const std::size_t from = std::max(row.indent + runs[at_run].from, first);
+      const std::size_t to = std::min(row.indent + end, past);
+      if (runs[at_run].role == no_role || from >= to)
+        continue;
+      text.add(
+          {.offset = at + glm::ivec2(static_cast<std::int32_t>(from - first) * cell.x, 0),
+           .extent = glm::uvec2(static_cast<std::uint32_t>(to - from) * cell.x, cell.y),
+           .role = runs[at_run].role},
+          std::string_view(row.text).substr(from - row.indent, to - from));
+    }
+  }
+
+  // A step's dot, a square in the middle of the cell its * keeps, while that shows.
+  std::optional<VP_VIEW::Rect>
+  dot_of(const Shown &row, glm::ivec2 at, std::int32_t columns, glm::ivec2 cell) const {
+    const std::size_t first = _columns.first();
+    const std::size_t column = row.indent + row.lead - step_kept.size();
+    if (row.look != Look::step || column < first ||
+        column >= first + static_cast<std::size_t>(columns))
+      return std::nullopt;
+    const std::int32_t side = std::max(dot_least, cell.x / dot_share);
+    return VP_VIEW::Rect{
+        .offset = at + glm::ivec2(static_cast<std::int32_t>(column - first) * cell.x +
+                                      (cell.x - side) / 2,
+                                  (cell.y - side) / 2),
+        .extent = glm::uvec2(static_cast<std::uint32_t>(side)),
+        .role = VP_VIEW::role("accent")};
+  }
+
   // Behind what is selected of a row shown, cut at the columns the area shows.
   std::optional<VP_VIEW::Rect> select(std::size_t row,
-                                      std::size_t size,
+                                      const Shown &shown,
                                       glm::ivec2 at,
                                       std::int32_t columns,
                                       glm::ivec2 cell) const {
@@ -1429,9 +1635,11 @@ class CommandLine final : public VP::Operator {
     if (from == to || row < from.row || row > to.row)
       return std::nullopt;
     const std::size_t left = _columns.first();
-    const std::size_t first = std::max(row == from.row ? from.column : 0, left);
-    const std::size_t end = std::min(row == to.row ? to.column : size,
-                                     left + static_cast<std::size_t>(columns));
+    const std::size_t first =
+        std::max(shown.indent + (row == from.row ? from.column : 0), left);
+    const std::size_t end =
+        std::min(shown.indent + (row == to.row ? to.column : shown.text.size()),
+                 left + static_cast<std::size_t>(columns));
     if (first >= end)
       return std::nullopt;
     return VP_VIEW::Rect{
@@ -1568,7 +1776,7 @@ class CommandLine final : public VP::Operator {
       _anchor = *_found;
       _end = {_found->row, at + _line.size()};
       _scroll.show(index);
-      _columns.show(at);
+      _columns.show(_scrollback[index].indent + at);
       return;
     }
   }
@@ -1696,6 +1904,8 @@ class CommandLine final : public VP::Operator {
   void clear() {
     _dropped += _scrollback.size();
     _scrollback.clear();
+    _speaker.clear();
+    _printing = false;
     _widest = 0;
     _anchor = _end;
     fit(0);
@@ -1835,6 +2045,10 @@ class CommandLine final : public VP::Operator {
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;
   std::deque<Shown> _scrollback;
+  // The node that printed last, whose name shows over its rows, and whether the newest
+  // row is one it printed.
+  std::string _speaker;
+  bool _printing = false;
   std::size_t _dropped = 0; // rows the scrollback dropped from its front, or clear took
   std::size_t _widest = 0;  // its widest row's bytes
   Scroll _scroll;           // the rows of it shown
