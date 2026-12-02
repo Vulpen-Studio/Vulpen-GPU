@@ -196,11 +196,16 @@ def version(folder: str) -> tuple[int, ...]:
 
 
 def read_turn(path: Path) -> tuple[dict[str, str], list[str]]:
-    """The fields the part wrote, a line each, then the log's lines to the end."""
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    """The fields the part wrote, a line each; the log's lines, as many as its log field
+    counts; then the words to the end, line breaks and all."""
+    lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
     path.unlink(missing_ok=True)
-    end = lines.index("log") if "log" in lines else len(lines)
-    return fields_of(lines[:end]), lines[end + 1:]
+    at = next((i for i, line in enumerate(lines) if line.startswith("log ")), len(lines))
+    fields = fields_of(lines[:at])
+    count = int(lines[at][len("log "):] or 0) if at < len(lines) else 0
+    rest = lines[at + 1 + count:]
+    fields["words"] = "\n".join(rest[1:]) if rest[:1] == ["words"] else ""
+    return fields, lines[at + 1:at + 1 + count]
 
 
 def claude_command(program: str, fields: dict[str, str], box: Path) -> list[str]:

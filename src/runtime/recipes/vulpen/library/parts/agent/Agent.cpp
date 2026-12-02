@@ -234,24 +234,27 @@ class Agent final : public VP::Operator {
     _answering = true;
     _heard = false;
     _began = std::chrono::steady_clock::now();
-    _asked = words;
+    _asked = first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     call.reply(_session.empty() ? "asked claude, in a new conversation" : "asked claude");
   }
 
-  // What the bridge reads: a field a line, then the log's newest lines, as the terminal
-  // showed them, to the end.
+  // What the bridge reads: a field a line; the log's newest lines, as the terminal showed
+  // them, after a line counting them, as a log line may hold breaks; then the words to
+  // the end, as a line typed in the field may hold breaks too.
   std::string turn_text(VP::Call &call, const std::string &words) const {
-    std::string text =
-        std::format("session {}\nmode {}\nstart {}\nfolder {}\nview {}\nwords {}\nlog\n",
-                    _session,
-                    _mode,
-                    std::filesystem::current_path().string(),
-                    _folder,
-                    call.view().file.string(),
-                    words);
+    std::string log;
     for (std::size_t at = _logged - std::min(_log.size(), log_given); at < _logged; ++at)
-      text.append(kept(at).text).append("\n");
-    return text;
+      log.append(kept(at).text).append("\n");
+    return std::format(
+        "session {}\nmode {}\nstart {}\nfolder {}\nview {}\nlog {}\n{}words\n{}",
+        _session,
+        _mode,
+        std::filesystem::current_path().string(),
+        _folder,
+        call.view().file.string(),
+        std::ranges::count(log, '\n'),
+        log,
+        words);
   }
 
   // The bridge ends Claude's run when it reads the stop; what it said by then still

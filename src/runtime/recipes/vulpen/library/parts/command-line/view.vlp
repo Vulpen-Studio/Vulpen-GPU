@@ -3,7 +3,11 @@
 # the Rect its area gives, through rects and glyphs, printing what Tab completes among the
 # rows it shows, and hands a panel its tab, named by the title param a window needs. As a
 # find bar, on=find, its host param names the node whose control+f opens it, and its finds
-# param, which it may go without, the command its words go to, find unless set.
+# param, which it may go without, the command its words go to, find unless set. Its
+# sticky param, which it may go without, names words a line may start with that stay
+# typed for the next line, as sticky=ai. In a window, the field it is typed in takes
+# several lines, shift+enter a break, and its rows param, one unless set, is the least
+# rows the field keeps, as a drag of the rule above it sets it.
 [manifest]
 version = 1
 
