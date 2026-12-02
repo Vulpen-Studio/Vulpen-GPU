@@ -15,7 +15,7 @@
 ## Live.cpp/Live::poll
 01. nothing written -> only none; failed []; built []; building false; errors ""
 02. a file in v's .vulpen written -> only none; failed []; built []; building false; errors ""
-03. a hidden file new in v's node folder -> started, failed; failed [v]; built [v]; building false; errors "Error: could not load cache\n"
+03. a hidden file new in v's node folder -> only none; failed []; built []; building false; errors ""
 04. a file of v written -> started, failed; failed [v]; built [v]; building false; errors "Error: could not load cache\n"
 05. a file of w written -> started; failed [v]; built [w]; building true; errors "Error: could not load cache\n"
 06. written again while it builds -> unsettled; failed [w]; built [w]; building false; errors "Error: could not load cache\n"
@@ -57,12 +57,13 @@
 "make[2]: *** [CMakeFiles/x.dir/build.make:76: x] Error 1\n/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n" -> "make[2]: *** [CMakeFiles/x.dir/build.make:76: x] Error 1\n/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n"
 no folders, one error -> "/r/a.cpp:1:1: error: x\n"
 
-## Live.cpp/newest
-1. all at base: newest is base + 0 s
-2. .hidden/d ahead 50 s: newest is base + 0 s
-3. .hidden ahead 45 s: newest is base + 0 s
-4. b/.e ahead 40 s: newest is base + 0 s
-5. b/c ahead 10 s: newest is base + 10 s
-6. f ahead 20 s: newest is base + 20 s
-7. a ahead 30 s: newest is base + 30 s
-8. no such folder: the earliest time there is true
+## Live.cpp/inputs
+1. view.vlp written: same
+2. b/.e made: same
+3. b's own time moved: same
+4. b/c written: moved
+5. a renamed d: moved
+6. d removed: moved
+7. folder f made: moved
+8. f/view.vlp made: moved
+9. no such folder, as an empty one: true

@@ -40,7 +40,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `runtime/Commands.h` | `runtime/Operator.h` |
 | `runtime/Edits.cpp` | `baseclasses/Fail.h` `runtime/Commands.h` `runtime/Edits.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Edits.h` | `runtime/Operator.h` |
-| `runtime/Live.cpp` | `baseclasses/Log.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Live.h` `runtime/Text.h` |
+| `runtime/Live.cpp` | `baseclasses/Log.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Live.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Live.h` | `runtime/Operator.h` |
 | `runtime/Manifest.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Edits.h` `runtime/Manifest.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Manifest.h` | — |
