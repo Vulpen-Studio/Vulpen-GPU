@@ -82,11 +82,21 @@ or off, wants one line: find it in the map below, or with `help <word>`, run it 
 and say what changed in a sentence. Read no code for such an ask. Asks to write code or \
 wire nodes take the time they need.
 
-Before changing code, read AGENTS.md and the principles and requirements it links, and \
+Before changing code, read AGENTS.md. The principles and requirements below decide every \
+design, the lower ID winning a conflict, and the include map shows the engine's files; \
 ask before adding a module, an include edge or an engine command (A00)."""
 # What each control of the ide sends, which the skill keeps for any Claude Code session
 # and every ai turn hands Claude with the rest of what it is told.
 INTERFACE = PLUGIN / "skills" / "vulpen-live" / "interface.md"
+# What Claude is told beside Claude Code's own, steadiest first: the principles and
+# requirements, the include map, then the interface map; the commands, as the part hands
+# them, come last. Claude Code records it at a conversation's first request and sends
+# the same with every turn after, so it stays cached (--system-prompt-snapshot).
+REPOSITORY = PLUGIN.parents[2]
+TOLD = [REPOSITORY / "docs" / "architecture" / name
+        for name in ("principles.md", "requirements.md", "include-map.md")] + [INTERFACE]
+# What the part writes as a count of lines, then the lines, before the words.
+BLOCKS = ("log", "help")
 # What the agent part's effort and model params leave to Claude Code.
 LEFT_TO_CLAUDE = "default"
 
@@ -205,20 +215,28 @@ def version(folder: str) -> tuple[int, ...]:
     return tuple(int(number) for number in found.groups()) if found else ()
 
 
-def read_turn(path: Path) -> tuple[dict[str, str], list[str]]:
-    """The fields the part wrote, a line each; the log's lines, as many as its log field
-    counts; then the words to the end, line breaks and all."""
+def read_turn(path: Path) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """The fields the part wrote, a line each; each block as its count, then as many
+    lines, as a log line may hold breaks; then the words to the end, breaks and all."""
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
     path.unlink(missing_ok=True)
-    at = next((i for i, line in enumerate(lines) if line.startswith("log ")), len(lines))
-    fields = fields_of(lines[:at])
-    count = int(lines[at][len("log "):] or 0) if at < len(lines) else 0
-    rest = lines[at + 1 + count:]
-    fields["words"] = "\n".join(rest[1:]) if rest[:1] == ["words"] else ""
-    return fields, lines[at + 1:at + 1 + count]
+    fields: dict[str, str] = {}
+    blocks: dict[str, list[str]] = {name: [] for name in BLOCKS}
+    at = 0
+    while at < len(lines) and lines[at] != "words":
+        key, _, value = lines[at].partition(" ")
+        at += 1
+        if key in BLOCKS:
+            count = int(value or 0)
+            blocks[key], at = lines[at:at + count], at + count
+        else:
+            fields[key] = value
+    fields["words"] = "\n".join(lines[at + 1:])
+    return fields, blocks
 
 
-def claude_command(program: str, fields: dict[str, str], box: Path) -> list[str]:
+def claude_command(program: str, fields: dict[str, str], box: Path,
+                   help_lines: list[str]) -> list[str]:
     """Each option as one word with =, as the variadic ones would take the next word too.
     The plugin brings the skill; its server comes by --mcp-config alone, named vulpen,
     so the tool names hold whether or not the person installed the plugin too."""
@@ -232,7 +250,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path) -> list[str]
                "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
                f"--permission-prompt-tool={TOOL_PREFIX}ask",
                f"--allowedTools={allowed(fields.get('mode', ''))}",
-               f"--append-system-prompt={told()}"]
+               f"--append-system-prompt-file={told(box, help_lines)}"]
     for option in ("effort", "model"):
         if fields.get(option, LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
             command.append(f"--{option}={fields[option]}")
@@ -241,13 +259,22 @@ def claude_command(program: str, fields: dict[str, str], box: Path) -> list[str]
     return command
 
 
-def told() -> str:
-    """What Claude is told beside Claude Code's own: how the terminal shows it, and the
-    interface map, the same each turn, so it stays cached."""
-    try:
-        return SYSTEM + "\n\n" + INTERFACE.read_text(encoding="utf-8")
-    except OSError:
-        return SYSTEM
+def told(box: Path, help_lines: list[str]) -> Path:
+    """What Claude is told, in a file of the mailbox, as it outgrows a command line: how
+    the terminal shows it, then TOLD's files, then every command as help lists them. A
+    file a copy of the tree lacks is left out, as Claude can read what AGENTS.md links."""
+    parts = [SYSTEM]
+    for path in TOLD:
+        try:
+            parts.append(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+    if help_lines:
+        parts.append("Every command of the running Vulpen, as `help` lists them:\n\n" +
+                     "\n".join(help_lines))
+    file = box / ".told"
+    file.write_text("\n\n".join(parts), encoding="utf-8")
+    return file
 
 
 def allowed(mode: str) -> str:
@@ -278,7 +305,7 @@ def ask(box: Path, turn: str) -> None:
 
 
 def answer(box: Path, turn: str) -> str:
-    fields, log = read_turn(box / ".agent" / f"{turn}.turn")
+    fields, blocks = read_turn(box / ".agent" / f"{turn}.turn")
     fields["turn"] = turn
     try:
         program = claude_program()
@@ -287,7 +314,7 @@ def answer(box: Path, turn: str) -> str:
     environment = {key: value for key, value in os.environ.items() if key not in API_KEYS}
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     began = time.monotonic()
-    process = subprocess.Popen(claude_command(program, fields, box),
+    process = subprocess.Popen(claude_command(program, fields, box, blocks["help"]),
                                cwd=fields.get("start") or None, env=environment,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -299,7 +326,7 @@ def answer(box: Path, turn: str) -> str:
     threading.Thread(target=watch, args=(process, box, turn, stopped), daemon=True).start()
     try:
         try:
-            process.stdin.write(prompt(fields, log))
+            process.stdin.write(prompt(fields, blocks["log"]))
             process.stdin.close()
         except BrokenPipeError:
             pass  # Claude Code ended at once, and says why below
