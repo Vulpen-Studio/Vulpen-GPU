@@ -1,0 +1,84 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <format>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Only Agent.cpp includes this header, so what it holds stays in the unnamed namespace of
+// the one file that builds the part, as the class does: each way to use ai and what it
+// does, as its usages register them, help lists them and its card shows them.
+namespace {
+
+// "And thine ears shall hear a word behind thee, saying, This is the way, walk ye in it,
+// when ye turn to the right hand, and when ye turn to the left." Isaiah 30:21
+
+// What ai does, each way to use it a row of its card, as a usage and what it does. Its
+// options are usages of their own, so help lists them and Tab completes them: the
+// person's, then Claude Code's own commands, which pass to it as its own, but model and
+// effort, which a turn forgets as it ends, so they set this node's params instead. The
+// words and a conversation's number come within ai [<value>...], as does any other of
+// Claude Code's commands, after a /.
+struct Form {
+  std::string_view usage;
+  std::string_view does;
+};
+constexpr std::array<Form, 2> forms{
+    {{"ai <words>", "asks claude, which answers here"},
+     {"ai #<n> [<words>]", "asks in conversation n; alone, goes back to it"}}};
+constexpr std::array<Form, 9> options{
+    {{"ai new", "starts a new conversation, as /clear does in claude code"},
+     {"ai stop", "ends claude's answer; the conversation keeps what it said"},
+     {"ai yes [<value>...]",
+      "lets claude do what it asks to; with nothing asked, says yes and the words to it"},
+     {"ai no [<value>...]", "does not let claude, and tells it what to do instead"},
+     {"ai usage", "shows the plan's use: the session's five hours, and the week's"},
+     {"ai context", "shows how full the conversation's context is, and with what"},
+     {"ai compact [<value>...]",
+      "compacts the conversation into a summary; words after it say what to keep"},
+     {"ai model <value>",
+      "sets the model for every turn after: sonnet, opus, haiku, a full name, or "
+      "default"},
+     {"ai effort <value>",
+      "sets how hard claude thinks for every turn after: low, medium, high, xhigh, max, "
+      "or default"}}};
+constexpr Form any_own{"ai /<command>", "runs any other of claude code's own commands"};
+// Claude Code's own commands among the options, which pass to it after a /, and its
+// settings, which this part's params of the same names keep.
+constexpr std::array<std::string_view, 3> passed{"usage", "context", "compact"};
+constexpr std::array<std::string_view, 2> kept_settings{"model", "effort"};
+constexpr char own_mark = '/';      // before one of Claude Code's own commands
+constexpr std::size_t form_gap = 2; // between the widest usage and what it does
+
+// What a way to use ai does, as the card shows it, alike help: a sentence, a capital
+// first and a stop last.
+std::string sentence(std::string_view does) {
+  std::string said(does);
+  said.front() =
+      static_cast<char>(std::toupper(static_cast<unsigned char>(said.front())));
+  if (!said.ends_with('.'))
+    said.push_back('.');
+  return said;
+}
+
+// Each way to use ai and what it does, a row each, what it does lined up past the widest.
+std::vector<std::string> form_rows() {
+  const std::array<std::span<const Form>, 3> all{forms, options, std::span(&any_own, 1)};
+  std::size_t widest = 0;
+  for (const std::span<const Form> each : all)
+    for (const Form &form : each)
+      widest = std::max(widest, form.usage.size());
+  std::vector<std::string> rows;
+  for (const std::span<const Form> each : all)
+    for (const Form &form : each)
+      rows.push_back(
+          std::format("{:<{}}{}", form.usage, widest + form_gap, sentence(form.does)));
+  return rows;
+}
+
+} // namespace

@@ -19,11 +19,16 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai <words>` | asks Claude; the first starts a conversation, and each one after goes on with it |
 | `ai` | says what Claude does now, every way to use it, its settings, and the conversations held |
 | `ai #<n> [<words>]` | asks in conversation n; alone, goes back to it |
+| `ai new` | forgets the conversation, so the next `ai` starts a new one |
 | `ai stop` | ends the answer that runs; the conversation keeps what it said so far |
-| `ai new`, `ai /clear` | forgets the conversation, so the next `ai` starts a new one |
 | `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above; the words after `no` tell it what to do instead |
-| `ai /<command>` | runs one of Claude Code's own commands in the conversation: `/usage` (the plan's session and weekly use), `/context`, `/compact [<what to keep>]` |
-| `ai /model <name>`, `ai /effort <level>` | runs the `param set` line that keeps it for every turn, as a turn of Claude Code forgets either as it ends |
+| `ai usage` | the plan's use: the five-hour session's and the week's |
+| `ai context` | how full the conversation's context is, and with what |
+| `ai compact [<words>]` | compacts the conversation into a summary; the words say what to keep |
+| `ai model <name>`, `ai effort <level>` | runs the `param set` line that keeps it for every turn, as a turn of Claude Code forgets either as it ends |
+| `ai /<command>` | any other of Claude Code's own commands, as typed; `ai /usage` and the rest work too |
+
+Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them.
 
 Claude's text prints as the `{out}` lines of `cli.agent`, and each turn ends with how full its context is, as `done at 15:39:51, in 5 s, context 47.7k / 1m (5%)`. Each line it runs shows as `> <line>`, with its answer below. Such a line is a step `undo` takes back. The session log keeps its edits but never `ai` itself, so a replay rebuilds what Claude did without asking it again.
 

@@ -1,9 +1,11 @@
 #include "Conversations.h"
+#include "Forms.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -11,6 +13,7 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <random>
 #include <span>
@@ -81,19 +84,6 @@ constexpr std::string_view type_usage = "type <value>...";
 constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
-// The ways ai is used, as its card lists them.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 7> forms{
-    {{"ai <words>", "asks claude, which answers here"},
-     {"ai #<n> <words>", "asks in conversation n; ai #<n> alone goes back to it"},
-     {"ai new", "starts a new conversation, as ai /clear does"},
-     {"ai stop", "ends its answer"},
-     {"ai yes", "lets it do what it asks to"},
-     {"ai no <words>", "does not, and tells it what to do instead"},
-     {"ai /<command>", "runs one of claude code's own: /usage, /context, /compact"}}};
-// Claude Code's own settings that a turn forgets as it ends, each turn a run of its own:
-// this part's params of the same names keep them for every turn after.
-constexpr std::array<std::string_view, 2> kept_settings{"model", "effort"};
-constexpr char own_mark = '/'; // before one of Claude Code's own commands
 
 // A mailbox's name: random, as nothing a replay compares holds it (C01).
 std::string random_name() {
@@ -174,35 +164,55 @@ class Agent final : public VP::Operator {
         "run lines here as typed, each a step undo takes back; ai alone says what it "
         "does, every way to use it, its settings and the conversations held here, each "
         "by its number; ai #<n> with words asks in conversation n, and alone goes back "
-        "to it; ai new starts a new one, ai stop ends its answer, and ai yes, or ai no "
-        "with what to do instead, answers what it asks before it acts; ai /<command> "
-        "runs one of Claude Code's own in the conversation, as /usage, /context or "
-        "/compact, where /model and /effort set this node's params");
+        "to it; ai /<command> runs any of Claude Code's own commands");
+    for (std::size_t at = 0; at < options.size(); ++at)
+      _options[at] = node.command(options[at].usage, options[at].does);
   }
 
+  // An option's word first, as a line after ai holds it, then the words after it.
   void command(VP::Call &call) override {
     if (open(call.files()))
       waits(call.commands(), false);
-    const std::span<const std::string_view> words = call.arguments();
-    const std::string line = joined(words);
+    std::vector<std::string_view> words;
+    for (std::size_t at = 0; at < options.size(); ++at)
+      if (call.is(_options[at]))
+        words.push_back(option_word(at));
+    std::ranges::copy(call.arguments(), std::back_inserter(words));
+    act(call, words);
+  }
+
+  // An option's word, after ai in its usage.
+  static std::string_view option_word(std::size_t at) {
+    const std::string_view usage = options[at].usage.substr(ai_word.size() + 1);
+    return usage.substr(0, usage.find(' '));
+  }
+
+  // What the words after ai ask: none the card; an option, alike after a / as Claude
+  // Code spells its own; a conversation by its number, and what the words after it ask
+  // there; any other of Claude Code's commands after a /; else claude, the words.
+  void act(VP::Call &call, std::span<const std::string_view> words) {
     if (words.empty())
-      card(call);
-    else if (!_question.empty() && (words.front() == "yes" || words.front() == "no"))
-      answer(call, words);
-    else if (line == "stop")
-      stop(call);
-    else if (line == "new" || line == "/clear")
-      forget(call);
-    else if (words.size() == 2 && words.front().starts_with(own_mark) &&
-             std::ranges::find(kept_settings, words.front().substr(1)) !=
-                 kept_settings.end())
-      keep_setting(call, words.front().substr(1), words.back());
-    else if (const auto number = words.front().starts_with(number_mark)
-                                     ? number_of<std::size_t>(words.front().substr(1))
-                                     : std::nullopt)
-      go_to(call, *number, joined(words.subspan(1)));
-    else
-      ask(call, line);
+      return card(call);
+    const std::string_view head = words.front();
+    const std::string_view word = head.substr(head.starts_with(own_mark) ? 1 : 0);
+    const std::span<const std::string_view> rest = words.subspan(1);
+    if (!_question.empty() && (word == "yes" || word == "no"))
+      return answer(call, words);
+    if (rest.empty() && word == "stop")
+      return stop(call);
+    if (rest.empty() && (word == "new" || head == "/clear"))
+      return forget(call);
+    if (const auto number = head.starts_with(number_mark)
+                                ? number_of<std::size_t>(head.substr(1))
+                                : std::nullopt)
+      return go_to(call, *number, rest);
+    if (rest.size() == 1 && std::ranges::find(kept_settings, word) != kept_settings.end())
+      return keep_setting(call, word, rest.front());
+    if (std::ranges::find(passed, word) != passed.end())
+      return ask(
+          call,
+          std::format("{}{}{}{}", own_mark, word, rest.empty() ? "" : " ", joined(rest)));
+    ask(call, joined(words));
   }
 
   // ai alone: what claude does now, each way to use it, each setting with the line that
@@ -213,32 +223,34 @@ class Agent final : public VP::Operator {
     for (const std::string &detail : _details)
       call.reply(detail);
     call.reply("");
-    for (const auto &[form, does] : forms)
-      call.reply(std::format("{:<18}{}", form, does));
+    for (const std::string &row : form_rows())
+      call.reply(row);
     call.reply("");
+    call.reply(std::format("mode    {:<9}`param set {} mode manual` asks before each "
+                           "edit and line.",
+                           _mode,
+                           _name));
     call.reply(std::format(
-        "mode    {:<9}`param set {} mode manual` asks before each edit and line",
-        _mode,
-        _name));
-    call.reply(std::format(
-        "effort  {:<9}`param set {} effort low` answers sooner, high thinks longer",
-        _effort,
-        _name));
-    call.reply(std::format(
-        "model   {:<9}`param set {} model sonnet` picks the model", _model, _name));
+        "effort  {:<9}`ai effort low` answers sooner, high thinks longer.", _effort));
+    call.reply(std::format("model   {:<9}`ai model sonnet` picks the model.", _model));
+    list_held(call);
+  }
+
+  // Each held conversation: its columns as wide whatever they hold, and its first words
+  // last, so as the terminal narrows only they wrap, under themselves.
+  void list_held(VP::Call &call) const {
     const std::vector<Conversation> held = conversations(call.files());
-    if (held.empty())
-      return;
-    call.reply("");
+    if (!held.empty())
+      call.reply("");
     for (const Conversation &each : held)
-      call.reply(std::format("{} #{:<3} {:<12}{:<{}}  {} turn{}",
-                             each.number == _number ? '*' : ' ',
-                             each.number,
-                             ago(each.ended),
-                             each.words.substr(0, words_shown),
-                             words_shown,
-                             each.turns,
-                             each.turns == 1 ? "" : "s"));
+      call.reply(std::format(
+          "{} #{:<3} {:<12}{:<9}{}",
+          each.number == _number ? '*' : ' ',
+          each.number,
+          ago(each.ended),
+          std::format("{} turn{}", each.turns, each.turns == 1 ? "" : "s"),
+          each.words.size() > words_shown ? each.words.substr(0, words_shown) + "..."
+                                          : each.words));
   }
 
   // The number a new conversation takes: one past every number held, so none is given
@@ -295,7 +307,8 @@ class Agent final : public VP::Operator {
 
   // ai #<n>: the conversation numbered so, the one going on or one the card lists, which
   // the words after the number are asked in, and without them the next ai goes on in.
-  void go_to(VP::Call &call, std::size_t number, const std::string &words) {
+  void
+  go_to(VP::Call &call, std::size_t number, std::span<const std::string_view> words) {
     if (number != _number) {
       if (_answering)
         throw std::runtime_error(
@@ -309,7 +322,7 @@ class Agent final : public VP::Operator {
       _number = number;
     }
     if (!words.empty())
-      return ask(call, words);
+      return act(call, words);
     begin(call);
     call.reply(std::format("went to #{}; `ai <words>` goes on in it", _number));
   }
@@ -448,19 +461,21 @@ class Agent final : public VP::Operator {
     call.reply(std::format("{}stopped claude's answer to \"{}\"", step_mark, _asked));
   }
 
-  // ai /model <name> and ai /effort <level>: a turn forgets either as it ends, so this
-  // node's param keeps it for every turn after, set by the line a person would type,
-  // which a terminal in a window runs as typed, so it shows and undo takes it back;
-  // with none, the refusal names it.
+  // ai model and ai effort, alike after a /: a turn of Claude Code forgets either as it
+  // ends, so this node's param keeps it for every turn after, set by the line a person
+  // would type, which a terminal in a window runs as typed, so it shows and undo takes
+  // it back; with none, the refusal names it.
   void keep_setting(VP::Call &call, std::string_view key, std::string_view value) const {
     const std::string line = std::format("param set {} {} {}", _name, key, value);
     const std::vector<VP::Usage> usages = call.commands().usages();
     if (std::ranges::find(usages, type_usage, &VP::Usage::usage) == usages.end())
       throw std::runtime_error(std::format(
-          "a turn forgets /{} as it ends; `{}` keeps it for every turn", key, line));
+          "a turn of claude code forgets its {} as it ends; `{}` keeps it for every turn",
+          key,
+          line));
     call.commands().send(std::format("type {}", line));
     begin(call);
-    call.reply(std::format("{}runs `{}`, as a turn forgets /{}", step_mark, line, key));
+    call.reply(std::format("{}runs `{}`, which every turn after takes", step_mark, line));
   }
 
   // A new conversation takes the next number now, so the line begun shows it.
@@ -746,6 +761,7 @@ class Agent final : public VP::Operator {
   std::string _name;
   std::string _own; // how the log marks this node's lines
   VP::Command _ai;
+  std::array<VP::Command, options.size()> _options;
   std::string _home;              // the node's folder, beside whose manifest it lives
   std::filesystem::path _mailbox; // none until the first cook or command
   std::string _inbox;             // its folder of what the agent hands vulpen
