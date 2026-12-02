@@ -9,7 +9,8 @@ source, contracts/ or shared/, as the SPIR-V and a mark for each C++ file stand 
 and none of the program's symbols, which the build keeps to read a crash log by (RC09):
 on Linux the program goes stripped, its symbols in wave.debug; on Windows they are in
 wave.pdb, which the program names by the file's name alone, and the program needs none
-of Microsoft's C++ runtime, which a player's PC may lack. The installed program,
+of Microsoft's C++ runtime, which a player's PC may lack. Beside the program lie
+Vulpen's LICENSE and NOTICE, as the Apache License asks. The installed program,
 started with no manifest from another folder, must find its view beside it and print
 wave's golden, as tests/golden.py holds vulpen to it, bit for bit on
 the device that made it and within its tolerance on any other: as tested in vulpen, so
@@ -77,6 +78,15 @@ def without_code(program: Path) -> list[str]:
     if not (shipped.parent.parent / "out" / "build" / PRESET / SYMBOLS).exists():
         found.append(f"the program's symbols are not kept in the build as {SYMBOLS}")
     return found
+
+
+def with_notices(program: Path) -> list[str]:
+    """Which of Vulpen's LICENSE and NOTICE its players miss beside the program, or get
+    otherwise than the repository holds them."""
+    return [f"its players get no {name} beside the program as the repository holds it"
+            for name in ("LICENSE", "NOTICE")
+            if not (program.parent / name).is_file()
+            or (program.parent / name).read_bytes() != (ROOT / name).read_bytes()]
 
 
 def windows_program(image: bytes) -> tuple[list[str], str]:
@@ -184,7 +194,7 @@ def main() -> int:
         if program is None:
             print(why)
             return 1
-        found = without_code(program)
+        found = without_code(program) + with_notices(program)
         if WINDOWS:
             found += starts_anywhere(program)
         if "--build-only" not in sys.argv:

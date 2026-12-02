@@ -74,7 +74,7 @@ endif()
 # Written anew each time, so a file the view or the engine dropped since goes too; its
 # builds in out/ and run/ stay, as a build goes on from them.
 file(REMOVE_RECURSE ${TO}/src ${TO}/${name})
-file(COPY ${root}/CMakeLists.txt DESTINATION ${TO})
+file(COPY ${root}/CMakeLists.txt ${root}/LICENSE ${root}/NOTICE DESTINATION ${TO})
 file(COPY ${root}/src/main.cpp ${root}/src/external-libraries DESTINATION ${TO}/src)
 file(COPY ${root}/src/baseclasses DESTINATION ${TO}/src PATTERN examples EXCLUDE)
 file(COPY ${root}/src/runtime DESTINATION ${TO}/src PATTERN recipes EXCLUDE)
@@ -123,8 +123,9 @@ Build it on each system its players use, with the prerequisites Vulpen's README 
     cmake --install out/build/linux-x64 --prefix run/linux-x64
 
 and on Windows the same with `windows-x64`. Players get `run/<preset>/`: the program
-`${name}`, and `views/${name}/`, the view's files with its compiled shaders, but none of
-its code. They need a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and
+`${name}`, Vulpen's LICENSE and NOTICE, which whoever hands the program on keeps with
+it, and `views/${name}/`, the view's files with its compiled shaders, but none of its
+code. They need a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and
 buffer device address.
 
 A crash log names offsets in the program, which its symbols turn into lines. They stay in

@@ -355,8 +355,9 @@ if(NOT archived AND NOT VULPEN_EXPORT)
   add_dependencies(images statistics)
 endif()
 
-# What an exported view's players get, as `cmake --install` lays it out: the program, and
-# beside it in views/ the view's folder, but what each machine keeps of it, its .vulpen/
+# What an exported view's players get, as `cmake --install` lays it out: the program and
+# Vulpen's LICENSE and NOTICE, which the Apache License asks to go along with it, and
+# beside them in views/ the view's folder, but what each machine keeps of it, its .vulpen/
 # and its saves, and none of its code, with what the code was built into in its place: the
 # shaders' SPIR-V, where the program looks for them (RP02), and a mark for each C++ file
 # it links in. One folder holds both, as a folder named as the program cannot lie beside
@@ -365,6 +366,7 @@ endif()
 # MSVC program holds none to strip: they are in its .pdb, which the build keeps as well.
 if(VULPEN_EXPORT)
   install(TARGETS vulpen RUNTIME DESTINATION .)
+  install(FILES ${PROJECT_SOURCE_DIR}/LICENSE ${PROJECT_SOURCE_DIR}/NOTICE DESTINATION .)
   install(DIRECTORY ${VULPEN_EXPORT}/ DESTINATION views/${exported}
           PATTERN .vulpen EXCLUDE PATTERN .saves EXCLUDE
           PATTERN contracts EXCLUDE PATTERN shared EXCLUDE
