@@ -48,6 +48,10 @@ constexpr std::string_view clear_screen = "\x1b[2J\x1b[H"; // ANSI: erase it, th
 // Between the columns the terminal prints: a usage and what it does, or candidates.
 constexpr std::string_view column_gap = "  ";
 constexpr std::size_t help_depth = 2; // words a group's head holds at most: input key
+constexpr std::string_view help_word = "help";
+// What help says each command does, in a blue apart from the commands' own words, so the
+// column of commands reads at a glance.
+constexpr std::uint32_t does_role = VP_VIEW::role("highlight");
 constexpr std::string_view prompt_end = "> ";
 // What complete reads as a word not begun, since a line's words cannot be empty.
 constexpr std::string_view no_word = "\"\"";
@@ -496,13 +500,14 @@ struct Grid {
 };
 
 // What a row of the scrollback is, which its colors follow: a line typed, a node's name
-// over what it printed, a line a node ran, a step it took, or any other row.
-enum class Look : std::uint8_t { plain, typed, speaker, ran, step };
+// over what it printed, a line a node ran, a step it took, a row of help, or any other.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help };
 
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
-// before its words ends, how many bytes of its words a sticky word takes, and the role
-// of its > once its answer is known, the accent's until then.
+// before its words ends, or for a row of help where what the command does starts, how
+// many bytes of its words a sticky word takes, and the role of its > once its answer is
+// known, the accent's until then.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -623,9 +628,10 @@ std::size_t references_of(std::string_view text, const Ids &ids, References &fou
 
 // A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
 // its head as a line to type and the rest in its role, and a line a node ran alike from
-// its >; a step leaves its * to the dot drawn over it; then, in any row but those, a
-// span between backticks shows as a line to type, its ticks muted, while room is left
-// for the whole span, so its color never runs on past it.
+// its >; a step leaves its * to the dot drawn over it, and a row of help shows its
+// command as text; then, in any row but those first two, a span between backticks shows
+// as a line to type, its ticks muted, while room is left for the whole span, so its
+// color never runs on past it.
 std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   std::size_t count = 0;
   const auto add = [&](std::size_t from, std::uint32_t role) {
@@ -646,6 +652,8 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   }
   if (row.look == Look::step)
     add(row.lead - step_kept.size(), no_role);
+  if (row.look == Look::help)
+    add(0, VP_VIEW::role("text"));
   add(row.lead, row.role);
   if (row.look == Look::speaker)
     return count;
@@ -1609,7 +1617,11 @@ class CommandLine final : public VP::Operator {
     _recalled = _history.size();
     for (const std::string &each : filled(frame, line)) {
       show_typed(each);
-      show(run(frame, each), VP_VIEW::role("text"));
+      const std::string answer = run(frame, each);
+      if (asks_help(each))
+        show_help(answer);
+      else
+        show(answer, VP_VIEW::role("text"));
     }
     if (const std::size_t head = sticky_head(line); head > 0) {
       _line = line.substr(0, head) + ' ';
@@ -1777,6 +1789,35 @@ class CommandLine final : public VP::Operator {
         keep({});
       keep(std::move(row));
     }
+  }
+
+  // help's answer, each row a command and what it does, which help lines up in a column
+  // past a gap: that column in its own role, and the rows a row wraps to hanging under
+  // it, so it reads as a column still; a group's head, with nothing past it, as text.
+  void show_help(std::string_view text) {
+    if (_terminal)
+      return show(text, VP_VIEW::role("text"));
+    _printing = false;
+    for (const std::string_view line : lines_of(text)) {
+      const std::size_t words = std::min(line.find_first_not_of(' '), line.size());
+      const std::size_t gap = line.find(column_gap, words);
+      const std::size_t does =
+          gap == std::string_view::npos
+              ? line.size()
+              : std::min(line.find_first_not_of(' ', gap), line.size());
+      keep({.text = std::string(line),
+            .role = does_role,
+            .indent = answer_indent,
+            .lead = does,
+            .look = Look::help});
+    }
+  }
+
+  // Whether a line asks help, past a view it addresses.
+  static bool asks_help(std::string_view line) {
+    const std::vector<std::string_view> words = words_of(line);
+    const std::size_t first = !words.empty() && words.front().ends_with(':') ? 1 : 0;
+    return words.size() > first && words[first] == help_word;
   }
 
   // A row as a step when it starts as one past its blanks, muted, its dot's two bytes
