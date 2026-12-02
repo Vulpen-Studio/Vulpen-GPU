@@ -203,8 +203,9 @@ std::vector<std::string> ran(const Rows &rows,
       return said.find(part) != std::string::npos;
     };
     if (said.starts_with("+--") || holds("V U L P E N") ||
-        holds("<< Correlate Visuals >>") || said.starts_with("{gpu} runs on ") ||
-        said.starts_with("{gpu} driver ") ||
+        holds("Copyright 2026 Vulpen Studio,") ||
+        holds("to the glory of Jesus Christ our Lord.") ||
+        said.starts_with("{gpu} runs on ") || said.starts_with("{gpu} driver ") ||
         said.starts_with("{gpu} Vulkan validation") || holds("meets the floor") ||
         said == "{run} vulpen bench" ||
         holds("a build runs: the window and the GPU go now"))

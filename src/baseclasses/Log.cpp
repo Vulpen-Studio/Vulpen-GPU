@@ -27,7 +27,9 @@ constexpr int time_width = 19;
 constexpr std::string_view rule =
     "+---------------------------------------------------------+";
 constexpr std::string_view banner = "              . - < < { V U L P E N } > > - .";
-constexpr std::string_view credit = "           << Correlate Visuals >>";
+constexpr std::string_view credit = "               Copyright 2026 Vulpen Studio,";
+constexpr std::string_view dedication =
+    "          to the glory of Jesus Christ our Lord.";
 // What a run that failed or crashed says before its last lines.
 constexpr std::string_view failed_line =
     "the run failed; its last lines, at every level, led there:";
@@ -134,7 +136,7 @@ Log::Log(Level level, std::string_view title, std::string_view file)
 
 Log::~Log() {
   print_repeats();
-  for (const std::string_view line : {rule, credit})
+  for (const std::string_view line : {rule, credit, dedication})
     emit({}, plain, line);
   save();
 }
@@ -517,7 +519,7 @@ Log::crashed(const void *log, std::string_view what, std::span<std::string_view>
   put("\n");
   const std::string_view crash{head, static_cast<std::size_t>(at - head)};
   const char *const foot = at;
-  for (const std::string_view line : {rule, credit}) {
+  for (const std::string_view line : {rule, credit, dedication}) {
     put(column);
     put(line);
     put("\n");

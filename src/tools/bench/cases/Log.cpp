@@ -199,10 +199,11 @@ std::vector<std::string> unclocked(std::string_view text) {
   for (const std::string_view line : lines_in(text)) {
     const std::string_view shown =
         line.substr(std::min(line.size(), std::size_t{time_width}));
-    lines.emplace_back(shown == rule     ? "<rule>"
-                       : shown == banner ? "<banner>"
-                       : shown == credit ? "<credit>"
-                                         : std::string(shown));
+    lines.emplace_back(shown == rule         ? "<rule>"
+                       : shown == banner     ? "<banner>"
+                       : shown == credit     ? "<credit>"
+                       : shown == dedication ? "<dedication>"
+                                             : std::string(shown));
   }
   return lines;
 }
@@ -495,7 +496,7 @@ void cases(Bench &bench) {
       bool past = false;
       for (const std::string &line : unclocked(
                std::string_view(text).substr(found == std::string::npos ? 0 : found))) {
-        if (past && line != "<rule>" && line != "<credit>")
+        if (past && line != "<rule>" && line != "<credit>" && line != "<dedication>")
           kept.push_back(untimed(line).substr(0, 40));
         past = true;
       }
