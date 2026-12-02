@@ -98,6 +98,11 @@ TOLD = [REPOSITORY / "docs" / "architecture" / name
 BLOCKS = ("log", "help")
 # What the agent part's effort and model params leave to Claude Code.
 LEFT_TO_CLAUDE = "default"
+# Words that start with one of Claude Code's own commands, as /compact or /usage, which it
+# runs in the conversation when they come bare, no <vulpen> block before them.
+OWN_COMMAND = re.compile(r"/[a-z][a-z0-9-]*(\s|$)")
+# What a request holds of the context, as Claude Code's /context counts it.
+HELD = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 
 # How a tool use shows: a verb, and the input it names. The vulpen tools' lines the part
 # shows itself, as it runs them.
@@ -286,6 +291,8 @@ def allowed(mode: str) -> str:
 
 
 def prompt(fields: dict[str, str], log: list[str]) -> str:
+    if OWN_COMMAND.match(fields.get("words", "")):
+        return fields["words"]
     return "\n".join(["<vulpen>",
                       f"view: {fields.get('view', '')}",
                       f"the prompt shows: {fields.get('folder', '')}",
@@ -330,19 +337,20 @@ def answer(box: Path, turn: str) -> str:
         except BrokenPipeError:
             pass  # Claude Code ended at once, and says why below
         result = None
+        seen = {"own": bool(OWN_COMMAND.match(fields.get("words", "")))}
         for line in process.stdout:
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            result = shown(event, box, fields.get("start", "")) or result
+            result = shown(event, box, fields.get("start", ""), seen) or result
         process.wait()
     finally:
         if process.poll() is None:
             process.terminate()  # a failure here must not leave Claude acting alone
     reader.join(timeout=1)
     return closing(result, stopped.is_set(), errors, process.returncode,
-                   time.monotonic() - began)
+                   time.monotonic() - began, held(result, seen))
 
 
 def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):
@@ -356,21 +364,32 @@ def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Ev
         time.sleep(POLL_SECONDS * 4)
 
 
-def shown(event: dict, box: Path, start: str) -> dict | None:
+def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:
     """Hands on what the person reads of an event: a helper's own steps stay inside it.
-    Returns the result, which ends the run."""
-    kind = event.get("type")
+    Keeps in seen the model and what the context held last. Returns the result, which
+    ends the run."""
+    kind, subtype = event.get("type"), event.get("subtype")
     if event.get("parent_tool_use_id"):
         return None
-    if kind == "system" and event.get("subtype") == "init":
+    if kind == "system" and subtype == "init":
+        seen["model"] = event.get("model", "")
         post(box, "session", event.get("session_id", ""))
+    elif kind == "system" and subtype == "compact_boundary":
+        counts = event.get("compact_metadata") or {}
+        seen["held"] = counts.get("post_tokens") or 0
+        post(box, "say", f"· compacted the conversation from "
+                         f"{tokens(counts.get('pre_tokens') or 0)} tokens to "
+                         f"{tokens(seen['held'])}")
     elif kind == "assistant":
+        usage = event.get("message", {}).get("usage") or {}
+        seen["held"] = sum(usage.get(key) or 0 for key in HELD) or seen.get("held", 0)
         lines = []
         for block in event.get("message", {}).get("content", []):
             if block.get("type") == "text":
                 # Each line whole: the terminal wraps it to its panel's width, and anew
                 # as that changes, where a break made here would stay.
-                lines += block.get("text", "").translate(ASCII).splitlines()
+                text = block.get("text", "").translate(ASCII)
+                lines += plain(text) if seen.get("own") else text.splitlines()
             elif block.get("type") == "tool_use":
                 use = described(block.get("name", ""), block.get("input") or {}, start)
                 lines += [f"· {third_person(use)}"] if use else []
@@ -421,14 +440,58 @@ def clipped(text: str, most: int = STEP_MOST) -> str:
     return line if len(line) <= most else line[:most - 3] + "..."
 
 
+def plain(text: str) -> list[str]:
+    """Claude Code's own commands answer in markdown, which the terminal shows as typed:
+    headings and bold without their marks, and a table's cells in columns, its rule
+    left out."""
+    lines, table = [], []
+    for line in text.splitlines() + [""]:
+        if line.startswith("|"):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if any(set(cell) - set("-: ") for cell in cells):
+                table.append(cells)
+            continue
+        if table:
+            widths = [max(len(row[at]) for row in table if at < len(row))
+                      for at in range(max(map(len, table)))]
+            lines += ["  ".join(cell.ljust(width) for cell, width in zip(row, widths))
+                      .rstrip() for row in table]
+            table = []
+        lines.append(line.lstrip("#").strip() if line.startswith("#")
+                     else line.replace("**", "").rstrip())
+    return lines[:-1]
+
+
+def tokens(count: float) -> str:
+    """As Claude Code's /context counts them: 950, 22.8k, 1m."""
+    for size, unit in ((1_000_000, "m"), (1_000, "k")):
+        if count >= size:
+            return f"{count / size:.1f}".rstrip("0").rstrip(".") + unit
+    return str(round(count))
+
+
+def held(result: dict | None, seen: dict) -> str:
+    """How full the conversation's context is after the turn, as /context says it: what
+    the last request held, of the model's window; nothing when either is unknown."""
+    models = (result or {}).get("modelUsage") or {}
+    usage = models.get(seen.get("model", "")) or max(
+        models.values(), key=lambda each: each.get("cacheReadInputTokens") or 0,
+        default={})
+    window, count = usage.get("contextWindow"), seen.get("held")
+    if not window or not count:
+        return ""
+    return f", context {tokens(count)} / {tokens(window)} ({round(100 * count / window)}%)"
+
+
 def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
-            seconds: float) -> str:
-    """The turn's last line, past a blank one, so it stands apart as ai's receipt does."""
+            seconds: float, context: str = "") -> str:
+    """The turn's last line, past a blank one, so it stands apart as ai's receipt does,
+    with how full the context is then."""
     ended = time.strftime("%H:%M:%S")  # the person's own clock, as the ask's answer
     if stopped:
-        return f"\n· stopped at {ended}"
+        return f"\n· stopped at {ended}{context}"
     if result and not result.get("is_error"):
-        return f"\n· done at {ended}, in {round(seconds)} s"
+        return f"\n· done at {ended}, in {round(seconds)} s{context}"
     said = (result or {}).get("errors") or [(result or {}).get("result") or ""]
     said = [line for line in said if line] or [line.strip() for line in errors[-3:]]
     return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")

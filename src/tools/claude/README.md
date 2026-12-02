@@ -17,12 +17,15 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | Line | What it does |
 |---|---|
 | `ai <words>` | asks Claude; the first starts a conversation, and each one after goes on with it |
-| `ai` | says what Claude does now: answers, asks, or waits |
+| `ai` | says what Claude does now, every way to use it, its settings, and the conversations held |
+| `ai #<n> [<words>]` | asks in conversation n; alone, goes back to it |
 | `ai stop` | ends the answer that runs; the conversation keeps what it said so far |
-| `ai new` | forgets the conversation, so the next `ai` starts a new one |
+| `ai new`, `ai /clear` | forgets the conversation, so the next `ai` starts a new one |
 | `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above; the words after `no` tell it what to do instead |
+| `ai /<command>` | runs one of Claude Code's own commands in the conversation: `/usage` (the plan's session and weekly use), `/context`, `/compact [<what to keep>]` |
+| `ai /model <name>`, `ai /effort <level>` | runs the `param set` line that keeps it for every turn, as a turn of Claude Code forgets either as it ends |
 
-Claude's text prints as the `{out}` lines of `cli.agent`. Each line it runs shows as `claude> <line>`, with its answer below. Such a line is a step `undo` takes back. The session log keeps its edits but never `ai` itself, so a replay rebuilds what Claude did without asking it again.
+Claude's text prints as the `{out}` lines of `cli.agent`, and each turn ends with how full its context is, as `done at 15:39:51, in 5 s, context 47.7k / 1m (5%)`. Each line it runs shows as `> <line>`, with its answer below. Such a line is a step `undo` takes back. The session log keeps its edits but never `ai` itself, so a replay rebuilds what Claude did without asking it again.
 
 The part's `mode` param is Claude Code's permission mode, which decides what Claude does without asking. It is `auto` by default: Claude Code's auto mode decides, as in an interactive session. `: param set cli.agent mode manual` makes Claude ask before every edit and command, the lines it runs in Vulpen included; `acceptEdits` lets edits through and asks before commands; `plan` only plans.
 

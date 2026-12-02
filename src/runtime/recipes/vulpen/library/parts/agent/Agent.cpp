@@ -75,19 +75,25 @@ constexpr std::size_t words_shown = 60; // of the words that began one, on its r
 constexpr std::string_view ai_word = "ai";
 constexpr char number_mark = '#';
 constexpr std::string_view begin_usage = "type begin";
+constexpr std::string_view type_usage = "type <value>...";
 // What a terminal in a window takes to show dots where claude's next lines land while it
 // works, and alone to take them away.
 constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
 // The ways ai is used, as its card lists them.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 6> forms{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 7> forms{
     {{"ai <words>", "asks claude, which answers here"},
      {"ai #<n> <words>", "asks in conversation n; ai #<n> alone goes back to it"},
-     {"ai new", "starts a new conversation"},
+     {"ai new", "starts a new conversation, as ai /clear does"},
      {"ai stop", "ends its answer"},
      {"ai yes", "lets it do what it asks to"},
-     {"ai no <words>", "does not, and tells it what to do instead"}}};
+     {"ai no <words>", "does not, and tells it what to do instead"},
+     {"ai /<command>", "runs one of claude code's own: /usage, /context, /compact"}}};
+// Claude Code's own settings that a turn forgets as it ends, each turn a run of its own:
+// this part's params of the same names keep them for every turn after.
+constexpr std::array<std::string_view, 2> kept_settings{"model", "effort"};
+constexpr char own_mark = '/'; // before one of Claude Code's own commands
 
 // A mailbox's name: random, as nothing a replay compares holds it (C01).
 std::string random_name() {
@@ -169,7 +175,9 @@ class Agent final : public VP::Operator {
         "does, every way to use it, its settings and the conversations held here, each "
         "by its number; ai #<n> with words asks in conversation n, and alone goes back "
         "to it; ai new starts a new one, ai stop ends its answer, and ai yes, or ai no "
-        "with what to do instead, answers what it asks before it acts");
+        "with what to do instead, answers what it asks before it acts; ai /<command> "
+        "runs one of Claude Code's own in the conversation, as /usage, /context or "
+        "/compact, where /model and /effort set this node's params");
   }
 
   void command(VP::Call &call) override {
@@ -183,8 +191,12 @@ class Agent final : public VP::Operator {
       answer(call, words);
     else if (line == "stop")
       stop(call);
-    else if (line == "new")
+    else if (line == "new" || line == "/clear")
       forget(call);
+    else if (words.size() == 2 && words.front().starts_with(own_mark) &&
+             std::ranges::find(kept_settings, words.front().substr(1)) !=
+                 kept_settings.end())
+      keep_setting(call, words.front().substr(1), words.back());
     else if (const auto number = words.front().starts_with(number_mark)
                                      ? number_of<std::size_t>(words.front().substr(1))
                                      : std::nullopt)
@@ -434,6 +446,21 @@ class Agent final : public VP::Operator {
     _question.clear();
     waits(call.commands(), false);
     call.reply(std::format("{}stopped claude's answer to \"{}\"", step_mark, _asked));
+  }
+
+  // ai /model <name> and ai /effort <level>: a turn forgets either as it ends, so this
+  // node's param keeps it for every turn after, set by the line a person would type,
+  // which a terminal in a window runs as typed, so it shows and undo takes it back;
+  // with none, the refusal names it.
+  void keep_setting(VP::Call &call, std::string_view key, std::string_view value) const {
+    const std::string line = std::format("param set {} {} {}", _name, key, value);
+    const std::vector<VP::Usage> usages = call.commands().usages();
+    if (std::ranges::find(usages, type_usage, &VP::Usage::usage) == usages.end())
+      throw std::runtime_error(std::format(
+          "a turn forgets /{} as it ends; `{}` keeps it for every turn", key, line));
+    call.commands().send(std::format("type {}", line));
+    begin(call);
+    call.reply(std::format("{}runs `{}`, as a turn forgets /{}", step_mark, line, key));
   }
 
   // A new conversation takes the next number now, so the line begun shows it.
