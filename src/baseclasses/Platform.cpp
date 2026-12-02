@@ -352,6 +352,64 @@ std::filesystem::path loaded_copy(const std::filesystem::path &file) {
                      file.extension().string());
 }
 
+// Beside a copy, the file it was copied from, which a crash's frames name in its place, as
+// Linux's name the build's own module.
+constexpr std::string_view copied_from_suffix = ".from";
+constexpr std::size_t process_digits = 9; // at most, in a copy's name; no id has more
+
+std::filesystem::path copied_from(const std::filesystem::path &copy) {
+  return std::filesystem::path(copy).concat(copied_from_suffix);
+}
+
+// The process a copy's name, or its .from's, says made it; none for another file.
+std::optional<DWORD> made_by(std::wstring_view name) {
+  constexpr std::wstring_view prefix = L"vulpen-";
+  if (!name.starts_with(prefix))
+    return std::nullopt;
+  name.remove_prefix(prefix.size());
+  const std::size_t digits = name.find_first_not_of(L"0123456789");
+  if (digits == 0 || digits > process_digits || digits == std::wstring_view::npos ||
+      name[digits] != L'-')
+    return std::nullopt;
+  std::array<char, process_digits> id{};
+  for (std::size_t at = 0; at < digits; ++at)
+    id[at] = static_cast<char>(name[at]);
+  DWORD process = 0;
+  if (std::from_chars(id.data(), id.data() + digits, process).ec != std::errc{})
+    return std::nullopt;
+  return process;
+}
+
+// Whether the process of that id runs; one a person may not open runs too.
+bool running(DWORD process) {
+  const HANDLE handle = OpenProcess(SYNCHRONIZE, FALSE, process);
+  if (handle == nullptr)
+    return GetLastError() == ERROR_ACCESS_DENIED;
+  const bool runs = WaitForSingleObject(handle, 0) == WAIT_TIMEOUT;
+  CloseHandle(handle);
+  return runs;
+}
+
+// The copies earlier runs left, and their .from: a run removes its own as each Library
+// goes, but not one the OS still maps then, as a thread its module started keeps it, nor
+// any once the run crashed. A copy's name says which process made it, so one whose
+// process ended is no one's. Looked for at each load, as nothing may keep that it was done
+// (C13).
+void remove_left(const std::filesystem::path &folder) {
+  WIN32_FIND_DATAW found{};
+  const HANDLE search = FindFirstFileW((folder / L"vulpen-*").c_str(), &found);
+  if (search == INVALID_HANDLE_VALUE)
+    return;
+  do {
+    const std::optional<DWORD> process = made_by(found.cFileName);
+    if (process && *process != GetCurrentProcessId() && !running(*process)) {
+      std::error_code held; // one some process still maps stays, for a later load
+      std::filesystem::remove(folder / found.cFileName, held);
+    }
+  } while (FindNextFileW(search, &found));
+  FindClose(search);
+}
+
 unsigned long process_id() {
   return GetCurrentProcessId();
 }
@@ -593,13 +651,20 @@ bool Terminal::colors() {
 }
 
 Library::Library(const std::filesystem::path &file) : _copy(loaded_copy(file)) {
+  remove_left(_copy.parent_path());
   std::filesystem::copy_file(
       file, _copy, std::filesystem::copy_options::overwrite_existing);
+  // In UTF-8, as the log is; one not written leaves a crash naming the copy.
+  const std::u8string from = file.u8string();
+  std::ofstream(copied_from(_copy), std::ios::binary)
+      .write(reinterpret_cast<const char *>(from.data()),
+             static_cast<std::streamsize>(from.size()));
   _handle = LoadLibraryW(_copy.c_str());
   if (!_handle) {
     const std::system_error failure = last_error(file.string());
     std::error_code ignored; // the load's error is the one to report
     std::filesystem::remove(_copy, ignored);
+    std::filesystem::remove(copied_from(_copy), ignored);
     throw failure;
   }
 }
@@ -608,9 +673,11 @@ Library::~Library() {
   if (!_handle)
     return;
   FreeLibrary(static_cast<HMODULE>(_handle));
-  // Fails while the OS still maps the copy, which the next load of the module reports.
+  // Fails while the OS still maps the copy, which the next load of the module reports, and
+  // a load in a later run removes; its .from stays beside it until then.
   std::error_code mapped;
-  std::filesystem::remove(_copy, mapped);
+  if (std::filesystem::remove(_copy, mapped))
+    std::filesystem::remove(copied_from(_copy), mapped);
 }
 
 void *Library::symbol(const char *name) const {
@@ -1345,6 +1412,31 @@ std::string_view exception_named(DWORD code) {
   }
 }
 
+// The file a frame's module stands for: for a Library's copy, the file it copied, which the
+// .from beside the copy holds, so a node's frame names its build's module; else the
+// module's own. By system calls alone, as a crash allows no more.
+std::string_view copied_file(const std::array<char, MAX_PATH> &module,
+                             std::array<char, MAX_PATH> &read) {
+  std::array<char, MAX_PATH + copied_from_suffix.size()> named{};
+  char *const end = named.data() + named.size() - 1; // the 0 CreateFileA reads to stays
+  put(put(named.data(), end, module.data()), end, copied_from_suffix);
+  const HANDLE from = CreateFileA(named.data(),
+                                  GENERIC_READ,
+                                  FILE_SHARE_READ | FILE_SHARE_DELETE,
+                                  nullptr,
+                                  OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL,
+                                  nullptr);
+  if (from == INVALID_HANDLE_VALUE)
+    return module.data();
+  DWORD got = 0;
+  const bool whole =
+      ReadFile(from, read.data(), static_cast<DWORD>(read.size()), &got, nullptr) != 0;
+  CloseHandle(from);
+  return whole && got != 0 ? std::string_view(read.data(), got)
+                           : std::string_view(module.data());
+}
+
 // Each frame as the file of code it ran in and the offset there, which the build's
 // symbols (its .pdb) turn into a line.
 char *put_frames(char *at, char *end) {
@@ -1364,7 +1456,8 @@ char *put_frames(char *at, char *end) {
       at = put_hex(at, end, address);
       continue;
     }
-    at = put(put(at, end, name.data()), end, "(+");
+    std::array<char, MAX_PATH> copied{};
+    at = put(put(at, end, copied_file(name, copied)), end, "(+");
     at = put(
         put_hex(at, end, address - reinterpret_cast<std::uintptr_t>(module)), end, ")");
   }
