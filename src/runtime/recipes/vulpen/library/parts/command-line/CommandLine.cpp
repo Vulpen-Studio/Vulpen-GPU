@@ -167,12 +167,6 @@ Kind kind_of(std::string_view word) {
   return {word, more};
 }
 
-// Whether a line names the view it addresses, as `<name>: …` or `: …`.
-bool addressed(std::string_view line) {
-  const std::vector<std::string_view> words = words_of(line);
-  return words.empty() || words.front().ends_with(':');
-}
-
 // Where a line one word short of its usage lacks a node, or a view hosted: that word's
 // place among the line's words, the first the usage may not leave out being of that
 // kind; none for any other line. The usage is the one whose command words start the

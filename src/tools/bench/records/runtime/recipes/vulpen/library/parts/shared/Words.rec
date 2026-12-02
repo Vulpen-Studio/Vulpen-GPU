@@ -1,5 +1,88 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/shared/Words.h, a call each (src/tools/bench/bench.py).
 
+## Words.h/addressed
+"  wave: info" -> true
+": view list" -> true
+":" -> true
+"a:b c" -> false
+"info wave:" -> false
+"info" -> false
+"wave :info" -> false
+"wave: info" -> true
+"wave:" -> true
+(" ") -> true
+(" a") -> false
+("") -> true
+("#") -> false
+(",") -> false
+("-1") -> false
+(".") -> false
+("..") -> false
+("/") -> false
+("1") -> false
+("\"") -> false
+("\\") -> false
+("\n") -> false
+("\na") -> false
+("\r") -> false
+("\t") -> false
+("\x00") -> false
+("\xc3\xa9") -> false
+("\xff") -> false
+("a ") -> false
+("a b") -> false
+("a") -> false
+("a.b") -> false
+("a=b") -> false
+("a\n") -> false
+("a\nb") -> false
+("a\r\n") -> false
+("a\x00b") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("ab") -> false
+~("## #") -> false
+~("#-\n\x00\t") -> false
+~(",/\r#\x00") -> false
+~(",0,\"a_a-\xa9z") -> false
+~(",=-\"\xa9A9.,\xff") -> false
+~("-0\xa9\xc3,") -> false
+~(".,A\\a#\t\n\xc3\xc3") -> false
+~(".-9\n\t") -> false
+~(".\\_\xa9#9\xff\n") -> false
+~("/ 0\xa9") -> false
+~("/#- ") -> false
+~("0") -> false
+~("0,//,\\aa9") -> false
+~("0Az\xff_,\n/") -> false
+~("9") -> false
+~("9\r\xff9 \tz\t\xc3") -> false
+~("=/0\n") -> false
+~("=\n") -> false
+~("A\\_") -> false
+~("A\na\xc3.\\\\#.a\\") -> false
+~("\"#,") -> false
+~("\\.") -> false
+~("\\\r\xff=_#/0") -> false
+~("\\_\n\\\".9\t") -> false
+~("\n,\x009.9\t9") -> false
+~("\t.A") -> false
+~("\t9,") -> false
+~("\tA\xff\xa9z=") -> false
+~("\t\x00-\t\t\"") -> false
+~("\x00\"/.Az\\\n#") -> false
+~("\x00\t/#_#-9A") -> false
+~("\x00\xc3\"\xa9\t\xa9#") -> false
+~("\xa9a.9") -> false
+~("\xc3") -> false
+~("\xff \n") -> false
+~("\xff\rz,9..,z\xff0") -> false
+~("_A=\rz") -> false
+~("_\"/") -> false
+~("_\xc3/\r\r9#= z") -> false
+~("a0\xa9\xc3\x00.#") -> false
+~("a9,\r\n//#.\\") -> false
+~("z\t_A\x00#") -> false
+
 ## Words.h/class_of
 ("") -> ""
 ("-") -> ""

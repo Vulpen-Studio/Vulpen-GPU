@@ -2,6 +2,7 @@
 #include "Forms.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <array>
@@ -393,6 +394,7 @@ class Agent final : public VP::Operator {
                       _bridge,
                       _name));
     _folder = std::filesystem::path(call.resolved(".")).lexically_normal().string();
+    _view = call.commands().current();
     if (_number == 0)
       _number = next_number(call.files());
     ++_turns;
@@ -634,10 +636,10 @@ class Agent final : public VP::Operator {
     std::cout << line << '\n';
   }
 
-  // As if typed where the person typed ai, so its relative paths count from there; shown
-  // apart by a blank line on either side, what it answered under it. A line refused
-  // answers nothing and says why in the log, which a later frame reads. The first line
-  // names the turn that sent it, none from a person's own Claude Code.
+  // As if typed where the person typed ai, shown apart by a blank line on either side,
+  // what it answered under it. A line refused answers nothing and says why in the log,
+  // which a later frame reads. The first line names the turn that sent it, none from a
+  // person's own Claude Code.
   void run(VP::Cook &frame, const std::string &stem, std::string_view text) {
     const std::size_t named = std::min(text.find('\n'), text.size());
     const std::string line = first_line(text.substr(std::min(named + 1, text.size())));
@@ -650,7 +652,14 @@ class Agent final : public VP::Operator {
       frame.files().save(reply(stem, ".ran"), "refused: " + refusal);
       return;
     }
-    const std::string answered = frame.commands().send_typed(line, _folder);
+    // As a terminal sends it: to the view lines go to now, which a line before may have
+    // moved, as view load does, its paths from that view's folder once they moved.
+    const std::string now(frame.commands().current());
+    const VP::View *const view = now == _view || now.empty() ? nullptr : frame.view(now);
+    const std::string from =
+        view ? view->file.parent_path().string() : (now == _view ? _folder : "");
+    const std::string answered = frame.commands().send_typed(
+        now.empty() || addressed(line) ? line : std::format("{}: {}", now, line), from);
     say(answered, answer_indent);
     print({});
     if (answered.empty())
@@ -778,6 +787,7 @@ class Agent final : public VP::Operator {
   bool _blank = true;                // whether the line printed last was blank, or none
   std::chrono::steady_clock::time_point _began;
   std::string _folder;          // where the person typed ai, from which its lines count
+  std::string _view;            // where lines went then; empty for the start view
   std::vector<VP::Logged> _log; // a ring of log_room once full
   std::size_t _logged = 0;      // log lines kept since the run began
   std::vector<Waiting> _waiting;
