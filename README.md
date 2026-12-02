@@ -5,6 +5,11 @@
   A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows.
 </p>
 
+<picture>
+  <source srcset="docs/images/hero.avif" type="image/avif" />
+  <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
+</picture>
+
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-you-get">What you get</a> ·
@@ -15,11 +20,6 @@
   <a href="#build-and-test">Build and test</a> ·
   <a href="#license">License</a>
 </p>
-
-<picture>
-  <source srcset="docs/images/hero.avif" type="image/avif" />
-  <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
-</picture>
 
 <p align="center">
   <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
