@@ -352,8 +352,8 @@ std::filesystem::path loaded_copy(const std::filesystem::path &file) {
                      file.extension().string());
 }
 
-// Beside a copy, the file it was copied from, which a crash's frames name in its place, as
-// Linux's name the build's own module.
+// Beside a copy, the file it was copied from, which a crash's frames name in its place,
+// as Linux's name the build's own module.
 constexpr std::string_view copied_from_suffix = ".from";
 constexpr std::size_t process_digits = 9; // at most, in a copy's name; no id has more
 
@@ -393,8 +393,8 @@ bool running(DWORD process) {
 // The copies earlier runs left, and their .from: a run removes its own as each Library
 // goes, but not one the OS still maps then, as a thread its module started keeps it, nor
 // any once the run crashed. A copy's name says which process made it, so one whose
-// process ended is no one's. Looked for at each load, as nothing may keep that it was done
-// (C13).
+// process ended is no one's. Looked for at each load, as nothing may keep that it was
+// done (C13).
 void remove_left(const std::filesystem::path &folder) {
   WIN32_FIND_DATAW found{};
   const HANDLE search = FindFirstFileW((folder / L"vulpen-*").c_str(), &found);
@@ -673,8 +673,8 @@ Library::~Library() {
   if (!_handle)
     return;
   FreeLibrary(static_cast<HMODULE>(_handle));
-  // Fails while the OS still maps the copy, which the next load of the module reports, and
-  // a load in a later run removes; its .from stays beside it until then.
+  // Fails while the OS still maps the copy, which the next load of the module reports,
+  // and a load in a later run removes; its .from stays beside it until then.
   std::error_code mapped;
   if (std::filesystem::remove(_copy, mapped))
     std::filesystem::remove(copied_from(_copy), mapped);
@@ -1412,8 +1412,8 @@ std::string_view exception_named(DWORD code) {
   }
 }
 
-// The file a frame's module stands for: for a Library's copy, the file it copied, which the
-// .from beside the copy holds, so a node's frame names its build's module; else the
+// The file a frame's module stands for: for a Library's copy, the file it copied, which
+// the .from beside the copy holds, so a node's frame names its build's module; else the
 // module's own. By system calls alone, as a crash allows no more.
 std::string_view copied_file(const std::array<char, MAX_PATH> &module,
                              std::array<char, MAX_PATH> &read) {
