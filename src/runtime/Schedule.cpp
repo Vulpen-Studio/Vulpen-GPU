@@ -227,8 +227,9 @@ Schedule::Schedule(const Wiring &wiring,
 // Each error and warning names the line that last added or changed the node, if a file
 // holds it, else the view's file, in its folder as the lines are. The view as the
 // schedule it replaces ran it, rebuilt for the build's new code or for where its draws
-// go, says only what that one did not, so each is said once until the view changes
-// (A02): a project loaded, which the build swaps into right after, says it once.
+// go, says only what that one did not say as loud, so each is said once until the view
+// changes (A02): a project loaded, which the build swaps into right after, says it once,
+// and a mistake said quietly while its node waited for that build is said loud then.
 void Schedule::say_messages(const Schedule *replaced) const {
   const std::string file =
       (_view.file.parent_path().filename() / _view.file.filename()).generic_string();
@@ -236,6 +237,13 @@ void Schedule::say_messages(const Schedule *replaced) const {
   // What a node says: its errors, or its warnings when it has none.
   const auto says = [](const Bound &bound) -> const std::vector<std::string> & {
     return bound.errors.empty() ? bound.warnings : bound.errors;
+  };
+  // How loud: a node only waiting for the build says so quietly, as the build says why
+  // if it fails.
+  const auto level_of = [](const Bound &bound) {
+    return bound.errors.empty() ? Level::warn
+           : bound.only_waits() ? Level::info
+                                : Level::error;
   };
   // The node of that name in the schedule replaced, if it ran the view as it is.
   const auto before = [&](std::string_view node) -> const Bound * {
@@ -246,18 +254,15 @@ void Schedule::say_messages(const Schedule *replaced) const {
   };
   for (const Bound &bound : _bound) {
     const Bound *const was = before(bound.node->name);
+    const Level level = level_of(bound);
     const auto said = [&](const std::string &message) {
-      return was && was->errors.empty() == bound.errors.empty() &&
+      return was && level_of(*was) == level &&
              std::ranges::find(says(*was), message) != says(*was).end();
     };
     const std::string named =
         std::format("{} node {}",
                     bound.node->where.empty() ? file : bound.node->where,
                     bound.node->name);
-    // A node only waiting for the build says so quietly: the build says why if it fails.
-    const Level level = bound.errors.empty() ? Level::warn
-                        : bound.only_waits() ? Level::info
-                                             : Level::error;
     for (const std::string &message : says(bound))
       if (!said(message))
         _wiring.log.write(level, Tag::nod, std::format("{}: {}", named, message));
