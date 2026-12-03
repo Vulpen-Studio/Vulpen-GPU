@@ -1,3 +1,6 @@
+// Undo and redo. It runs past 800 lines (CPP12): recording a step, the checks that refuse
+// what would lose a change, and taking back and making again all read the private Step,
+// so each step's record has one owner (A01).
 #include "runtime/Undo.h"
 
 #include "baseclasses/Fail.h"
@@ -46,6 +49,15 @@ Brought brought_by(const std::filesystem::path &copy) {
   return brought;
 }
 
+// Each named view's folder, which a step keeps by the view's name.
+using Homes = std::map<std::string, std::filesystem::path>;
+
+void add_homes(Homes &homes, const std::vector<std::string> &names, ViewLookup &views) {
+  for (const std::string &name : names)
+    if (const View *const found = views.find(name))
+      homes.try_emplace(name, found->file.parent_path());
+}
+
 } // namespace
 
 // A line a person ran: each view it changed as it was before the line and after, and each
@@ -86,6 +98,8 @@ struct Undo::Step {
   std::optional<Groups> groups;     // of the session log, which its primitives joined
   std::vector<std::string> hosted;  // the views hosted as the line began
   std::vector<std::string> left;    // and as it ended
+  // Each of those views' folders, whose files one the line hosted or let go relies on.
+  Homes homes;
   std::string went;                 // the view lines went to as the line began
   std::string goes;                 // and as it ended
   std::vector<Viewed> views;
@@ -226,6 +240,7 @@ void Undo::begin(std::string_view line, std::string_view view) {
                                       .named = std::string(view),
                                       .hosted = _views.names(),
                                       .went = std::string(_port.current())});
+  add_homes(_step->homes, _step->hosted, _views);
 }
 
 void Undo::note(std::string_view name, bool project, const View &before) {
@@ -267,6 +282,7 @@ void Undo::end(std::optional<Groups> groups) {
       viewed.after = *found;
   step->groups = groups;
   step->left = _views.names();
+  add_homes(step->homes, step->left, _views);
   step->goes = std::string(_port.current());
   if (step->views.empty() && step->changes.empty() && step->joined.empty())
     return;
@@ -287,13 +303,15 @@ void Undo::end(std::optional<Groups> groups) {
 }
 
 // A new step leaves its view nothing to redo, nor another view a step taken back that
-// changed what it changed, which could never come back over it; and with each step
-// dropped, every one taken back that was done after it, of its view or changing what it
-// changed, as it ran over that one and would bring it back.
+// changed what it changed or would rely on what it changed, which could never come back
+// over it; and with each step dropped, every one taken back that was done after it, of
+// its view, changing what it changed or relying on it, as it ran over that one and would
+// bring it back.
 void Undo::drop_undone(const Step &step) {
   std::vector<bool> drops(_undone.size());
   for (std::size_t index = 0; index < _undone.size(); ++index)
-    drops[index] = _undone[index].view == step.view || shared(_undone[index], step);
+    drops[index] = _undone[index].view == step.view || shared(_undone[index], step) ||
+                   relies(_undone[index], step);
   for (bool more = true; more;) {
     more = false;
     for (std::size_t later = 0; later < _undone.size(); ++later)
@@ -302,7 +320,7 @@ void Undo::drop_undone(const Step &step) {
         const Step &one = _undone[dropped];
         const Step &after = _undone[later];
         if (drops[dropped] && after.order > one.order &&
-            (after.view == one.view || shared(after, one)))
+            (after.view == one.view || shared(after, one) || relies(after, one)))
           more = drops[later] = true;
       }
   }
@@ -334,16 +352,30 @@ bool there(const std::filesystem::path &path) {
   return std::filesystem::exists(path, unread);
 }
 
+// How a refusal names the view whose name is empty.
+constexpr std::string_view start_view = "the view vulpen started with";
+
 // A line as a refusal names it: one a hosted view was sent, as first: new x, by its words
 // and then the view, so its view's name never reads as the time it ran.
 std::string line_of(std::string_view line, const std::vector<std::string> &hosted) {
   constexpr std::string_view mark = ": ";
   const std::size_t colon = line.find(mark);
-  if (colon == std::string_view::npos ||
-      std::ranges::find(hosted, line.substr(0, colon)) == hosted.end())
+  const std::string_view view = line.substr(0, colon);
+  if (colon == std::string_view::npos || std::ranges::find(hosted, view) == hosted.end())
     return std::string(line);
   return std::format(
-      "{} (in {})", line.substr(colon + mark.size()), line.substr(0, colon));
+      "{} (in {})", line.substr(colon + mark.size()), view.empty() ? start_view : view);
+}
+
+// What either list holds that the other does not, as a line added or took it.
+template <class Item>
+std::vector<Item> differ(const std::vector<Item> &one, const std::vector<Item> &other) {
+  std::vector<Item> items;
+  for (const auto &[from, to] : {std::pair(&one, &other), std::pair(&other, &one)})
+    for (const Item &item : *from)
+      if (std::ranges::find(*to, item) == to->end())
+        items.push_back(item);
+  return items;
 }
 
 // The path moved along with from to to: the same path under to; none when it is neither
@@ -390,8 +422,7 @@ bool inside(const std::filesystem::path &path, const std::filesystem::path &fold
 // another view, as view new's is its host's while lines go to the new view.
 void Undo::nothing(std::string_view view, bool again) const {
   const std::vector<Step> &from = again ? _undone : _done;
-  const std::string where =
-      view.empty() ? std::string("the view vulpen started with") : std::string(view);
+  const std::string where = std::string(view.empty() ? start_view : view);
   const std::string other =
       from.empty() ? std::string()
                    : std::format("; `{}: {}` {} {}",
@@ -412,38 +443,55 @@ void Undo::nothing(std::string_view view, bool again) const {
                           other));
 }
 
-// Of two steps of different views that changed the same view or file, the later goes back
-// first and the earlier comes again first, so neither undo nor redo brings back a view or
-// a file over the other's change: undo waits on a later one still done, and redo on an
-// earlier one taken back. The refusal names the step to take back or run again first.
+// Of two steps of different views that changed the same view or file, or of which the
+// later relies on what the earlier left, the later goes back first and the earlier comes
+// again first, so neither undo nor redo pulls a view or a file from under the other:
+// undo waits on a later one still done, and redo on an earlier one taken back. The
+// refusal names the step to take back or run again first, and how often undo or redo in
+// its view runs to get there, each taking its latest.
 void Undo::check_others(const Step &step, bool again) const {
+  const std::vector<Step> &steps = again ? _undone : _done;
   const Step *first = nullptr;
   std::string what;
-  for (const Step &other : again ? _undone : _done) {
+  bool relied = false;
+  for (const Step &other : steps) {
     const bool waits = again ? other.order < step.order : other.order > step.order;
     if (other.view == step.view || !waits ||
         (first && (again ? other.order > first->order : other.order < first->order)))
       continue;
-    if (std::optional<std::string> both = shared(step, other)) {
+    std::optional<std::string> both = shared(step, other);
+    const bool relying = !both;
+    if (!both)
+      both = again ? relies(step, other) : relies(other, step);
+    if (both) {
       first = &other;
       what = std::move(*both);
+      relied = relying;
     }
   }
   if (!first)
     return;
-  if (again)
-    fail("{} changed before the line {}, by the line {}, which undo took back since; "
-         "`{}: redo` runs it again first; nothing changed",
-         what,
-         line_of(step.line, step.hosted),
-         line_of(first->line, first->hosted),
-         first->view);
-  fail("{} changed since the line {}, by the line {}, which undo would lose; `{}: undo` "
-       "takes it back first; nothing changed",
-       what,
-       line_of(step.line, step.hosted),
-       line_of(first->line, first->hosted),
-       first->view);
+  const auto runs = 1 + std::ranges::count_if(
+                            steps.begin() + (first - steps.data()) + 1,
+                            steps.end(),
+                            [&](const Step &later) { return later.view == first->view; });
+  const Step &later = again ? step : *first;
+  const Step &earlier = again ? *first : step;
+  fail("{}, which undo {}; `{}: {}`{} {} first; nothing changed",
+       relied ? std::format("the line {} relies on {} as the line {} left it",
+                            line_of(later.line, later.hosted),
+                            what,
+                            line_of(earlier.line, earlier.hosted))
+              : std::format("{} changed {} the line {}, by the line {}",
+                            what,
+                            again ? "before" : "since",
+                            line_of(step.line, step.hosted),
+                            line_of(first->line, first->hosted)),
+       again ? "took back since" : "would lose",
+       first->view,
+       again ? "redo" : "undo",
+       runs == 1 ? "" : std::format(", run {} times,", runs),
+       again ? "runs it again" : "takes it back");
 }
 
 // What both steps changed, as a refusal names it: a view, one a step hosted or let go
@@ -451,21 +499,15 @@ void Undo::check_others(const Step &step, bool again) const {
 // a folder holding it. None for nothing.
 std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
   const auto views = [](const Step &step) {
-    std::vector<std::string> names;
+    std::vector<std::string> names = differ(step.hosted, step.left);
     for (const Step::Viewed &viewed : step.views)
       names.push_back(viewed.name);
-    for (const auto &[from, to] :
-         {std::pair(&step.hosted, &step.left), std::pair(&step.left, &step.hosted)})
-      for (const std::string &name : *from)
-        if (std::ranges::find(*to, name) == to->end())
-          names.push_back(name);
     return names;
   };
   const std::vector<std::string> theirs = views(other);
   for (const std::string &name : views(one))
     if (std::ranges::find(theirs, name) != theirs.end())
-      return name.empty() ? std::string("the view vulpen started with")
-                          : std::format("the view {}", name);
+      return name.empty() ? std::string(start_view) : std::format("the view {}", name);
   const auto files = [](const Step &step) {
     std::vector<std::filesystem::path> paths;
     for (const Step::Change &change : step.changes)
@@ -479,6 +521,34 @@ std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
     for (const std::filesystem::path &their : their_paths)
       if (inside(path, their) || inside(their, path))
         return (inside(path, their) ? path : their).string();
+  return std::nullopt;
+}
+
+// What the later step relies on as the earlier one left it, as a refusal names it, so
+// undo of the earlier waits on the later and redo of the later on the earlier: a file the
+// earlier wrote in the folder of a view the later hosted or let go, or a folder holding
+// it, as undo of a copy deletes the files of a view loaded from it; or a view the earlier
+// hosted or let go whose window a connection the later made or took reads, as undo of
+// view load lets the connection go. None for nothing.
+std::optional<std::string> Undo::relies(const Step &later, const Step &earlier) {
+  for (const std::string &name : differ(later.hosted, later.left)) {
+    const auto home = later.homes.find(name);
+    for (const Step::Change &change : earlier.changes)
+      for (const std::filesystem::path *const path :
+           {change.kind == Step::Change::Kind::copy ? &change.to : &change.path,
+            &change.to})
+        if (home != later.homes.end() && !path->empty() &&
+            (inside(*path, home->second) || inside(home->second, *path)))
+          return path->string();
+  }
+  const std::vector<std::string> hosting = differ(earlier.hosted, earlier.left);
+  const std::vector<Connection> none;
+  for (const Step::Viewed &viewed : later.views)
+    for (const Connection &connection : differ(
+             viewed.before.connections, viewed.after ? viewed.after->connections : none))
+      if (connection.from.view() &&
+          std::ranges::find(hosting, connection.from.node) != hosting.end())
+        return std::format("the view {}", connection.from.node);
   return std::nullopt;
 }
 

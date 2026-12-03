@@ -56,7 +56,8 @@ public:
   void joins(std::function<void(bool again)> change);
   // The file port the lines reach files through, which keeps each change of a step.
   FilePort &files();
-  // How many steps undo can take back now in the view, by its name.
+  // How many steps of the view, by its name, undo keeps, those a later step of another
+  // view holds back for now too.
   std::size_t done(std::string_view view) const;
   // undo, or redo when again, of the view, by its name, answering what it took back or
   // ran again.
@@ -71,6 +72,7 @@ private:
   [[noreturn]] void nothing(std::string_view view, bool again) const;
   void check_others(const Step &step, bool again) const;
   static std::optional<std::string> shared(const Step &one, const Step &other);
+  static std::optional<std::string> relies(const Step &later, const Step &earlier);
   void check(const Step &step, bool again);
   static void check_renames(const Step &step, bool again);
   void check_kept(const Step &step, std::size_t index, bool again);

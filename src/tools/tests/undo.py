@@ -18,6 +18,10 @@ behind would refuse and its force put back the file taken back. Each undo and re
 answer, nothing may be refused, and the project's folder must hold each file with its
 text, but the one taken back, and its manifest each node, but the param taken back.
 
+Each view keeps its own steps, so one view's undo must not take back what another's later
+step relies on: a project copied, with a file, and the copy loaded by the start view, the
+copy's undo must be refused, naming the load, and the copy keep its file.
+
 Usage: python3 src/tools/tests/undo.py VULPEN
 """
 import sys
@@ -57,6 +61,13 @@ undo
 view close
 """
 UNDID, REDID = 9, 3  # the answers the script's lines give
+SHARED = """\
+view new {project}
+copy {seed} seed.txt
+copy {project} {copy}
+: view load {copy}
+{name}: undo
+"""
 # The speeds the sourced file's lines set, each its own group of the session log. The
 # file's lines name the project, as a file's lines naming none go to the start view.
 SOURCED = ("731", "732", "733")
@@ -100,6 +111,16 @@ def main() -> None:
         if any(f'[node "{node}"]' not in manifest for node in ("a", "b", "g")) or \
                 "speed" in manifest:
             failures.append(f"the manifest is not the graph undo left:\n{manifest}")
+        script = SHARED.format(project=folder / "shared", seed=folder / "seed.txt",
+                               copy=folder / "copied", name="shared")
+        code, said = run(vulpen, [CLI, "--fps", "0"], typed=script, timeout=120)
+        copied = folder / "copied" / "seed.txt"
+        if said.count("{!!!}") != 1 or "`: undo` takes it back first" not in said:
+            failures.append("undo of a copy another view loaded was not refused naming "
+                            "the load")
+        if not copied.is_file() or copied.read_text(encoding="utf-8") != SEED:
+            failures.append("the copy another view loaded lost its file to undo")
+        output += said
     if failures:
         sys.exit("undo: " + "; ".join(failures) + f"\n{output}")
 
