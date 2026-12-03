@@ -77,7 +77,7 @@ constexpr std::string_view editors_port = "editors";
 // The keys part's, whose focus names the node the panel framed holds.
 constexpr std::string_view typed_port = "typed";
 // A deck a view goes into, as one of a panel holding several leaves for a panel of its
-// own, named so its panel's button reads as the Perform panel's do.
+// own, named for the Perform panel's kind, which is its kind and names its panel.
 constexpr std::string_view deck_name = "perform";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
@@ -297,13 +297,15 @@ std::string_view parent_of(std::string_view node) {
   return node.substr(0, std::min(node.rfind('.'), node.size()));
 }
 
-// The node name wanted, or with a number after it while a node has it.
-std::string free_node(const VP::View &view, std::string_view wanted) {
-  std::string name(wanted);
+// The node name wanted, or with a number after it while a node has it; given an end, the
+// number goes before it, as ide.perform2-panel.
+std::string
+free_node(const VP::View &view, std::string_view wanted, std::string_view end = {}) {
+  std::string name = std::format("{}{}", wanted, end);
   for (std::size_t count = 2;
        std::ranges::find(view.nodes, name, &VP::Node::name) != view.nodes.end();
        ++count)
-    name = std::format("{}{}", wanted, count);
+    name = std::format("{}{}{}", wanted, count, end);
   return name;
 }
 
@@ -1118,11 +1120,14 @@ class Docking final : public VP::Operator {
     const VP::View &view = *call.view(_view);
     std::vector<std::size_t> kind;
     std::vector<std::string> kinds;
+    // By the kind it holds, as panel move tells kinds, not by its name: a layout kept
+    // before split panels were named for their kind names one for its content, as
+    // ide.perform-bar-panel.
     for (std::size_t at = 0; at < _seated.size(); ++at) {
-      const std::string named(kind_of(_seated[at].panel));
+      const std::string &named = _seated[at].kind;
       if (_seated[at].panel == word || named == word)
         kind.push_back(at);
-      if (std::ranges::find(kinds, named) == kinds.end())
+      if (!named.empty() && std::ranges::find(kinds, named) == kinds.end())
         kinds.push_back(named);
     }
     if (kind.empty())
@@ -1558,7 +1563,9 @@ class Docking final : public VP::Operator {
   // before what draws over the panels, the dock before the target, so its ground draws
   // first; the panel takes what the one the content left takes, its theme, its font and
   // its atlas, but its room and its tabs, and the dock the theme that panel's ground
-  // took.
+  // took. It is named for the kind it holds, numbered while a panel has that name, as
+  // ide.perform2-panel, not for the node its content is, as ide.perform-bar, so its
+  // button reads as the manifest's panels' do and panel focus finds it by its kind.
   void seat_new(VP::Call &call,
                 const Content &content,
                 const std::string &source,
@@ -1566,8 +1573,15 @@ class Docking final : public VP::Operator {
                 std::string_view side) {
     const VP::View &view = *call.view(_view);
     const std::string parent(parent_of(target));
-    const std::string panel =
-        free_node(view, std::format("{}.{}-panel", parent, content_name(content)));
+    // As move reads it, since a line before the first frame comes before start.
+    read_written(call.files());
+    std::vector<std::string> kinds;
+    kinds_in(view, content, kinds);
+    const std::string panel = free_node(
+        view,
+        std::format(
+            "{}.{}", parent, kinds.empty() ? content_name(content) : kinds.front()),
+        panel_suffix);
     const std::string dock = free_node(view, std::format("{}.{}", parent, dock_recipe));
     const std::string own = source + ".";
     std::vector<VP::Connection> grown;
