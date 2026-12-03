@@ -85,6 +85,9 @@ constexpr std::string_view switch_param = "switch";
 constexpr float even = 0.5f;      // a moved dock's ratio: half its place for each panel
 constexpr float drag_from = 8.0f; // pixels the pointer goes from a press before it drags
 constexpr std::int32_t ring = 2;  // how wide the frame where a drop puts a panel is
+// How clear the accent filling that frame is: a fifth of it tints the panels under it,
+// which show through, so the place reads at a glance and what it covers still reads.
+constexpr float drop_clear = 0.8f;
 constexpr std::uint32_t frame_rects = 4;
 // The frame round the panel holding the node in focus: two pixels wide, inside the panel,
 // so it never covers the seams between panels, in the text's color faded halfway toward
@@ -99,8 +102,9 @@ constexpr float focus_fade = 0.5f;
 constexpr std::uint32_t close_cells = 2;
 constexpr std::string_view close_text = "x";
 constexpr std::uint32_t close_room = 32; // panels seated whose marks show, at most
-// A divider, then a frame round each panel shown, as many as show marks, then a drop's.
-constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects;
+// A divider, then a frame round each panel shown, as many as show marks, then a drop's,
+// and its fill.
+constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects + 1;
 
 // A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
 // where the view lists its bar, which orders the buttons; and what kind it holds, so a
@@ -459,10 +463,8 @@ class Docking final : public VP::Operator {
                              .blend_role = VP_VIEW::role("background"),
                              .blend = focus_fade});
     if (const auto drop = dropped())
-      written += ring_round(rects.subspan(written),
-                            half_at(_seated[drop->first].area, drop->second),
-                            ring,
-                            {.role = VP_VIEW::role("accent")});
+      written += drop_at(rects.subspan(written),
+                         half_at(_seated[drop->first].area, drop->second));
     frame.write(_rects, written);
     write_marks(frame, cell);
   }
@@ -1071,6 +1073,18 @@ class Docking final : public VP::Operator {
       edge.blend = colors.blend;
     }
     return frame_rects;
+  }
+
+  // Where a drop would put the panel dragged: filled faintly in the accent, and framed in
+  // it. Returns how many Rects it took.
+  static std::uint32_t drop_at(std::span<VP_VIEW::Rect> rects,
+                               const VP_VIEW::Rect &place) {
+    rects[0] = {.offset = place.offset,
+                .extent = place.extent,
+                .role = VP_VIEW::role("accent"),
+                .clear = drop_clear};
+    return 1 +
+           ring_round(rects.subspan(1), place, ring, {.role = VP_VIEW::role("accent")});
   }
 
   // The panel shown whose content holds the node in focus, found again only as the focus

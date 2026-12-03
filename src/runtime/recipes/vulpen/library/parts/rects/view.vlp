@@ -1,5 +1,6 @@
 # The rects part: one shader node with no C++; it draws every Rect it is given in its
-# palette color, or between two, a quad an instance, as many as the Rects' writer wrote.
+# palette color, or between two, as clear as the Rect says, a quad an instance, as many
+# as the Rects' writer wrote.
 [manifest]
 version = 1
 
