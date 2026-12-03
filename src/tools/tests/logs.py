@@ -10,9 +10,13 @@ last lines at every level, and the session's lines, which source replays.
 Then, where a signal can be sent (not Windows), wave runs till its probe has printed and
 is sent SIGSEGV, as a fault in a node's code would meet one: the run must end, and its
 file must name the crash and a frame of its stack, then its last lines. A sanitizer's
-report of that crash is no problem here, as it is the crash asked for.
+report of that crash is no problem here, as it is the crash asked for. A run that has
+not ended a minute after the signal is killed, so no later test finds it running.
+--no-crash leaves the crash out, as tests.cmake gives it to the tsan build:
+ThreadSanitizer holds a signal sent from outside back till a call it intercepts, where
+the handler can wait on a lock that thread holds.
 
-Usage: python3 src/tools/tests/logs.py VULPEN
+Usage: python3 src/tools/tests/logs.py VULPEN [--no-crash]
 """
 import os
 import signal
@@ -83,7 +87,13 @@ def crashed_run(vulpen: str, folder: Path) -> list[str]:
             break
     stuck.cancel()
     process.send_signal(signal.SIGSEGV)
-    rest, _ = process.communicate(timeout=STARTED_S)
+    try:
+        rest, _ = process.communicate(timeout=STARTED_S)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        rest, _ = process.communicate()
+        return [f"a run sent SIGSEGV had not ended {STARTED_S} s later:\n"
+                f"{''.join(printed)}{rest}"]
     output = "".join(printed) + rest
     found = []
     if process.returncode == 0:
@@ -97,7 +107,7 @@ def crashed_run(vulpen: str, folder: Path) -> list[str]:
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         found = failed_run(sys.argv[1], Path(folder))
-        if os.name != "nt":
+        if os.name != "nt" and "--no-crash" not in sys.argv[2:]:
             found += crashed_run(sys.argv[1], Path(folder))
     for problem in found:
         print(problem)

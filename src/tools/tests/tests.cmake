@@ -69,7 +69,13 @@ vulpen_test(restart ${python} ${tests}/restart.py ${vulpen_file})
 # undo and redo bring files back with their text, which nobody sees go wrong till needed.
 vulpen_test(undo ${python} ${tests}/undo.py ${vulpen_file})
 # A run that fails leaves in its log what it failed by, which nobody reads till then (RC09).
-vulpen_test(logs ${python} ${tests}/logs.py ${vulpen_file})
+# ThreadSanitizer holds a signal sent from outside back till a call it intercepts, where
+# the crash's handler can wait on a lock the thread holds, so tsan leaves the crash out.
+set(logs_crash "")
+if(VULPEN_SANITIZERS MATCHES thread)
+  set(logs_crash --no-crash)
+endif()
+vulpen_test(logs ${python} ${tests}/logs.py ${vulpen_file} ${logs_crash})
 # An exported view builds from its folder alone and prints its golden, as players run it.
 # It builds a release program of its own, so a sanitizer's build skips it.
 if(NOT VULPEN_SANITIZERS)
