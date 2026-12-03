@@ -1,0 +1,62 @@
+# The file-tree component: folders, list, rects, glyphs and hit: the folders and files
+# under a folder as a tree, a row each, where a press on a folder opens or shuts it and a
+# press on a file opens it. Its host connects the Rect it fills to folders.area, a font's
+# metrics to folders.font and list.font, a palette to rects and glyphs, and a font and its
+# atlas to glyphs; and may connect a text part's editors to folders.editors and the keys
+# part's typed to folders.typed, so the file the editor in focus shows is lit. Its
+# folders' tabs name the folder at the top, for a panel's tab strip, so a file tree is
+# this in a panel.
+[manifest]
+version = 1
+
+# "He that hath an ear, let him hear what the Spirit saith unto the churches; To him that
+# overcometh will I give to eat of the tree of life, which is in the midst of the paradise
+# of God." Revelation 2:7
+
+[node "file-tree"]
+
+[node "file-tree.folders"]
+recipe = folders
+
+[node "file-tree.list"]
+recipe = list
+
+[node "file-tree.rects"]
+recipe = rects
+
+[node "file-tree.glyphs"]
+recipe = glyphs
+
+[node "file-tree.hit"]
+recipe = hit
+
+# The rows in view, and where they show, so a press on one sends its line, through the
+# terminal while one is there to type it.
+[connection "rows"]
+from = file-tree.folders.rows
+to   = file-tree.list.items
+to   = file-tree.hit.items
+
+[connection "place"]
+from = file-tree.folders.place
+to   = file-tree.list.place
+
+[connection "rects"]
+from = file-tree.list.rects
+to   = file-tree.rects.rects
+
+[connection "labels"]
+from = file-tree.list.labels
+to   = file-tree.glyphs.labels
+
+[connection "characters"]
+from = file-tree.list.characters
+to   = file-tree.glyphs.characters
+
+[connection "shown"]
+from = file-tree.list.shown
+to   = file-tree.hit.rects
+
+[connection "marks"]
+from = file-tree.list.marks
+to   = file-tree.hit.marks

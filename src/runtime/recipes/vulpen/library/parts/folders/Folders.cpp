@@ -1,0 +1,309 @@
+#include "contracts/Editors.h"
+#include "contracts/Font.h"
+#include "contracts/Item.h"
+#include "contracts/Palette.h"
+#include "contracts/Rect.h"
+#include "contracts/Typed.h"
+#include "runtime/Operator.h"
+#include "shared/Kinds.h"
+#include "shared/Paths.h"
+#include "shared/Presented.h"
+#include "shared/Scroll.h"
+
+#include <glm/common.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+// "For every one that asketh receiveth; and he that seeketh findeth; and to him that
+// knocketh it shall be opened." Luke 11:10
+
+// What a row starts with: a folder shut, a folder open, or a file, whose name then lines
+// up with a folder's beside it, in ASCII, as the font draws only that.
+constexpr std::string_view shut_mark = "+ ";
+constexpr std::string_view open_mark = "- ";
+constexpr std::string_view file_mark = "  ";
+constexpr std::size_t level_cells = 2; // blanks a level further down the tree
+// Frames between listings of the folders shown, so a file another program makes or
+// removes shows within two seconds at 60 a second, as the relations part reads anew.
+constexpr std::uint64_t every = 120;
+// Rows listed at most, so a folder of many thousand files keeps the part bounded (A03).
+constexpr std::size_t row_room = 4096;
+// Pixels the rows keep from the area's edges: the room a list's column draws its frame
+// in, round the place it is handed, so the frame stays inside the area.
+constexpr std::int32_t edge_room = 4;
+constexpr std::string_view root_param = "root";
+constexpr std::string_view open_param = "open";
+
+// A row of the tree, a folder or a file: its path from the root, by /, a folder's with no
+// / at its end, and how far down the tree it is.
+struct Row {
+  std::string path;
+  std::size_t depth = 0;
+  bool folder = false;
+
+  bool operator==(const Row &) const = default;
+};
+
+std::string_view name_of(std::string_view path) {
+  return path.substr(path.rfind('/') + 1);
+}
+
+// The folders and files under a root folder as rows of a tree, for a list to show and a
+// hit to press: under a folder its open param names, the folders and files it holds, a
+// level further in, folders first. A press on a folder sends the line that opens or
+// shuts it, a param set of the folders open, so a save keeps them and a replay opens
+// them again (V08); on a file, open, whose owner hands it to the editor holding it, or
+// to the preview of an image, so a file shows in one tab (V06). It lists the folders
+// shown again every two seconds, and as a line moves or removes a file, so what another
+// program changes shows too. The wheel scrolls it; it hands the list the rows in view
+// alone, as many as a list shows. The file the editor in focus shows is lit, as current.
+class Folders final : public VP::Operator {
+  void bind(VP::Bind &node) override {
+    const std::string name = node.name();
+    const auto connected = [&](std::string_view port) {
+      return std::ranges::any_of(
+          node.view().connections, [&](const VP::Connection &connection) {
+            return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
+              return to.node == name && to.port == port;
+            });
+          });
+    };
+    _root = rooted(node);
+    _open = node.sets(open_param) ? split_names(node.param<std::string>(open_param))
+                                  : std::vector<std::string>();
+    std::ranges::sort(_open);
+    _name = name;
+    _view = node.view_name();
+    _area = &node.input<VP_VIEW::Rect>("area");
+    _font = &node.input<VP_VIEW::Metrics>("font");
+    _editors = connected("editors") ? &node.input<VP_VIEW::Editors>("editors") : nullptr;
+    _typed = connected("typed") ? &node.input<VP_VIEW::Typed>("typed") : nullptr;
+    _items = &node.output<VP_VIEW::Items>("rows");
+    _place = &node.output<VP_VIEW::Rect>("place");
+    node.output<VP_VIEW::Items>("tabs") = {
+        {.label = std::format("{}/", _root.filename().string()), .current = true}};
+    // The open folders may differ, which a row's mark shows even where the rows are the
+    // same: listed again, checked, and handed on.
+    _listed_at.reset();
+    _checked = false;
+    _dirty = true;
+  }
+
+  void cook(VP::Cook &frame) override {
+    if (!_listed_at || frame.index() - *_listed_at >= every ||
+        !frame.files().moved().empty())
+      relist(frame);
+    scroll(frame);
+    light();
+    if (std::exchange(_dirty, false))
+      hand_rows();
+  }
+
+  // The root param's folder, from the node's folder (RP02), or with none the folder of
+  // the view the node runs in; whole, so its name names the tab.
+  static std::filesystem::path rooted(VP::Bind &node) {
+    std::filesystem::path root =
+        node.sets(root_param)
+            ? std::filesystem::path(node.folder()) / node.param<std::string>(root_param)
+            : node.view().file.parent_path();
+    root = root.lexically_normal();
+    return root.has_filename() ? root : root.parent_path();
+  }
+
+  // The rows as the folders hold them now. Once a bind, a root that shows nothing and an
+  // open folder that no row shows are named, as a param set by hand may misspell one
+  // (A02).
+  void relist(VP::Cook &frame) {
+    _listed_at = frame.index();
+    _listing.clear();
+    _listed_open.clear();
+    walk(frame.files(), {}, 0);
+    std::ranges::sort(_listed_open);
+    if (_listing != _rows) {
+      std::swap(_listing, _rows);
+      _dirty = true;
+    }
+    if (std::exchange(_checked, true))
+      return;
+    if (_rows.empty())
+      frame.log(VP::Level::warn,
+                std::format("{} holds no file and no folder to show: param {} names "
+                            "the folder, from the node's folder",
+                            _root.generic_string(),
+                            root_param));
+    for (const std::string &folder : _open)
+      if (!std::ranges::binary_search(_listed_open, folder))
+        frame.log(VP::Level::warn,
+                  std::format("param {} names {}, which is no folder under {} that "
+                              "shows: a folder shows while the folders it is in are open",
+                              open_param,
+                              folder,
+                              _root.generic_string()));
+  }
+
+  // A folder's rows, folders first, each kind in the order the file port lists them,
+  // and under each open folder its own, a level further in.
+  void walk(VP::FilePort &files, const std::string &from, std::size_t depth) {
+    std::vector<std::string> names =
+        names_in(files, (from.empty() ? _root : _root / from).string());
+    std::ranges::stable_partition(
+        names, [](const std::string &name) { return name.ends_with('/'); });
+    for (std::string &name : names) {
+      if (_listing.size() >= row_room)
+        return;
+      const bool folder = name.ends_with('/');
+      if (folder)
+        name.pop_back();
+      std::string path =
+          from.empty() ? std::move(name) : std::format("{}/{}", from, name);
+      const bool open = folder && std::ranges::binary_search(_open, path);
+      _listing.push_back({.path = path, .depth = depth, .folder = folder});
+      if (!open)
+        continue;
+      _listed_open.push_back(path);
+      walk(files, path, depth + 1);
+    }
+  }
+
+  // The rows keep clear of the area's edges, as many showing as fit, and as a list
+  // shows; the wheel over the area scrolls them, never past the last.
+  void scroll(VP::Cook &frame) {
+    const VP_VIEW::Rect &area = *_area;
+    const glm::uvec2 room(2 * edge_room);
+    *_place = {.offset = area.offset + edge_room,
+               .extent = glm::max(area.extent, room) - room};
+    const std::uint32_t cell = _font->font.cell.y;
+    const std::size_t fit =
+        cell == 0 ? 0 : std::min(_place->extent.y / cell, VP_VIEW::list_rows);
+    _scroll.fit(_rows.size(), fit, _rows.size() - std::min(_rows.size(), fit));
+    for (const VP::Event &event : frame.input().events())
+      if (event.kind == VP::Event::Kind::pointer)
+        _pointer = event.at;
+      else if (event.kind == VP::Event::Kind::wheel && VP_VIEW::contains(area, _pointer))
+        _scroll.wheel(event.turn.y);
+    if (_scroll.first() == _first && fit == _fit)
+      return;
+    _first = _scroll.first();
+    _fit = fit;
+    _dirty = true;
+  }
+
+  // The file the editor in focus shows, or the editor in focus last, or with neither
+  // the first of the chain; none without editors.
+  void light() {
+    if (!_editors || _editors->empty())
+      return;
+    const auto named = [&](std::string_view name) -> const VP_VIEW::Editor * {
+      const auto found =
+          std::ranges::find_if(*_editors, [&](const VP_VIEW::Editor *editor) {
+            return editor->name() == name;
+          });
+      return found == _editors->end() ? nullptr : *found;
+    };
+    if (_typed && _typed->focus != _last && named(_typed->focus))
+      _last = _typed->focus;
+    const VP_VIEW::Editor *const editor = named(_last);
+    const std::string_view shown = (editor ? editor : _editors->back())->shown();
+    if (shown == _shown)
+      return;
+    _shown = shown;
+    _lit = std::filesystem::path(_shown).lexically_normal();
+    _dirty = true;
+  }
+
+  // Only as they change, so a frame allocates nothing for them (CPP10).
+  void hand_rows() {
+    VP_VIEW::Items items;
+    const std::size_t last = std::min(_rows.size(), _first + _fit);
+    for (std::size_t at = _first; at < last; ++at)
+      items.push_back(item_of(_rows[at]));
+    if (items != *_items)
+      *_items = std::move(items);
+  }
+
+  // A row as the list shows it: two blanks a level, its mark and its name, in its kind's
+  // role, a folder's warm or muted when hidden; a press on it sends its line.
+  VP_VIEW::Item item_of(const Row &row) const {
+    const std::string_view name = name_of(row.path);
+    const bool open = row.folder && std::ranges::binary_search(_listed_open, row.path);
+    const std::string_view mark = !row.folder ? file_mark : open ? open_mark : shut_mark;
+    const std::filesystem::path whole = (_root / row.path).lexically_normal();
+    const std::uint32_t hidden = VP_VIEW::role("hidden");
+    return {.label = std::format("{}{}{}{}",
+                                 std::string(row.depth * level_cells, ' '),
+                                 mark,
+                                 name,
+                                 row.folder ? "/" : ""),
+            .command = row.folder ? toggled(row.path, open)
+                                  : std::format("open {}", whole.generic_string()),
+            .current = !row.folder && whole == _lit,
+            .role = !row.folder             ? file_role(name)
+                    : name.starts_with('.') ? hidden
+                                            : VP_VIEW::role("folder")};
+  }
+
+  // The line that opens a folder shut, or shuts one open with every folder in it, so the
+  // param names only folders that show; with none left, the param goes.
+  std::string toggled(const std::string &path, bool open) const {
+    std::vector<std::string> folders;
+    const std::string inside = path + '/';
+    for (const std::string &folder : _listed_open)
+      if (!open || (folder != path && !folder.starts_with(inside)))
+        folders.push_back(folder);
+    if (!open)
+      folders.insert(std::ranges::upper_bound(folders, path), path);
+    return folders.empty()
+               ? std::format("{}: param unset {} {}", _view, _name, open_param)
+               : std::format("{}: param set {} {} {}",
+                             _view,
+                             _name,
+                             open_param,
+                             joined_names(folders));
+  }
+
+  std::filesystem::path _root;
+  std::vector<std::string> _open; // as the param names them, sorted
+  std::string _name;              // as a line names the node
+  std::string _view;              // the one it runs in, where its lines go
+  const VP_VIEW::Rect *_area = nullptr;
+  const VP_VIEW::Metrics *_font = nullptr;
+  const VP_VIEW::Editors *_editors = nullptr; // a connection's; none for none
+  const VP_VIEW::Typed *_typed = nullptr;     // a connection's; none for none
+  VP_VIEW::Items *_items = nullptr;           // the rows in view, for the list
+  VP_VIEW::Rect *_place = nullptr;            // where the list shows them
+  // The rows, and the open folders that show, sorted, as last listed, the frame it was
+  // listed in, none before a bind's first, and whether those the param names were
+  // checked since the bind; the listing under way, kept so a listing allocates less.
+  std::vector<Row> _rows;
+  std::vector<std::string> _listed_open;
+  std::optional<std::uint64_t> _listed_at;
+  bool _checked = false;
+  std::vector<Row> _listing;
+  // The first row in view and how many fit, as the rows handed on hold them, and the
+  // pointer, as the events so far left it.
+  Scroll _scroll;
+  std::size_t _first = 0;
+  std::size_t _fit = 0;
+  glm::vec2 _pointer{};
+  // The editor in focus last, the file it shows, as it gave it and whole, and whether the
+  // rows handed on differ from what they would be now.
+  std::string _last;
+  std::string _shown;
+  std::filesystem::path _lit;
+  bool _dirty = true;
+};
+
+} // namespace
+
+VP_OPERATOR(Folders);
