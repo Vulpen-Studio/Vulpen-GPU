@@ -179,8 +179,9 @@ public:
     return name == "game" ? std::optional<std::string>("") : std::nullopt;
   }
   void check(std::string_view, const View &) override {}
-  void begin_step(std::string_view line) override {
-    asked.push_back("begin step " + escaped(line));
+  void begin_step(std::string_view line, std::string_view view) override {
+    asked.push_back("begin step " + escaped(line) +
+                    (view.empty() ? std::string() : " in " + std::string(view)));
   }
   void end_step(std::optional<std::size_t> group) override {
     asked.push_back(group ? std::format("end step, group {}", *group)
@@ -189,7 +190,7 @@ public:
   FilePort &files() override {
     return _files;
   }
-  std::size_t done() const override {
+  std::size_t done(std::string_view) const override {
     return 0;
   }
   bool played() override {

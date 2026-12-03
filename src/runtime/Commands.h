@@ -55,14 +55,14 @@ public:
   // view runs.
   virtual void check(std::string_view name, const View &view) = 0;
   // Around a line a person runs, which undo takes back as one step: begun before the
-  // line runs, and ended after it, with the group of the session log its primitives
-  // joined, none for none.
-  virtual void begin_step(std::string_view line) = 0;
+  // line runs, with the view it names, empty for none, as the start view's, and ended
+  // after it, with the group of the session log its primitives joined, none for none.
+  virtual void begin_step(std::string_view line, std::string_view view) = 0;
   virtual void end_step(std::optional<std::size_t> group) = 0;
   // The file port the lines reach files through, which keeps each change of a step.
   virtual FilePort &files() = 0;
-  // How many steps undo can take back now.
-  virtual std::size_t done() const = 0;
+  // How many steps undo can take back now in a view, by its name.
+  virtual std::size_t done(std::string_view view) const = 0;
   // Whether every view hosted is a project, no app as the cli or the ide: a run that
   // plays them, as a project vulpen started with alone, rather than edits them.
   virtual bool played() = 0;

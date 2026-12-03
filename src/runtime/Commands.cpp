@@ -66,6 +66,14 @@ std::vector<std::string_view> words_of(std::string_view line) {
   return words;
 }
 
+// The name of the view a line's words name, as `<name>: …`; empty for none, as a line
+// naming none goes to the start view, and so does `: …`.
+std::string_view view_in(const std::vector<std::string_view> &words) {
+  return !words.empty() && words.front().ends_with(':')
+             ? words.front().substr(0, words.front().size() - 1)
+             : std::string_view();
+}
+
 // Why a line's words name no command, which lists the commands they could have meant: a
 // word=value, as a line going on from node set, those taking one; the words a group of
 // commands starts with, as view alone, that group's; any other word, every command.
@@ -717,10 +725,11 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   if (typed)
     _log.apart();
   // A step of its own, refused or not, as a refused line may have run edits before the
-  // one refused; a line a step's line runs is part of that step.
+  // one refused; a line a step's line runs is part of that step. It is the view's the
+  // line names, as each view keeps its own.
   const bool steps = typed && _depth == 0 && _views;
   if (steps)
-    _views->begin_step(line);
+    _views->begin_step(line, view_in(words_of(line)));
   // A part's line of the frame a person's line ran, or of the few after it, as a part
   // answers at its next cook and another answers that, is part of what that line did.
   const bool answers =
@@ -754,8 +763,14 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   }
 }
 
+// The current view's, found as current() finds it, without moving it.
 std::size_t Commands::done() const {
-  return _views ? _views->done() : 0;
+  if (!_views)
+    return 0;
+  std::string_view view = _current;
+  for (auto held = _holding.begin(); !view.empty() && !_views->find(view);)
+    view = held == _holding.end() ? std::string_view() : std::string_view(*held++);
+  return _views->done(view);
 }
 
 // A line taken back hides the answers that joined it, and a redo brings them back, so

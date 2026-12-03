@@ -52,7 +52,7 @@ struct Session {
   std::string run(const std::filesystem::path &folder,
                   const Change &change,
                   const std::function<void()> &between = {}) {
-    undo.begin("the line");
+    undo.begin("the line", "");
     std::string said;
     try {
       change(undo.files(), folder);
@@ -67,7 +67,7 @@ struct Session {
     for (const bool again : {false, true}) {
       ReplyCall call;
       said += again ? "; redo " : "; undo ";
-      said += after(folder, [&] { undo.take_back(call, again); });
+      said += after(folder, [&] { undo.take_back(call, "", again); });
     }
     return said;
   }
@@ -262,6 +262,74 @@ void cases(Bench &bench) {
     };
     for (const Case &each : cases)
       rows.row(std::format("{} -> {}", each.said, stepped(rows, each.tree, each.change)));
+  });
+
+  // Each view keeps its own steps, so undo in one takes back none of another's; of two
+  // steps of different views that changed the same file, the later goes back first and
+  // the earlier comes again first, so neither brings a file back over the other's change.
+  bench.check("Undo.cpp/each view's own", [](Rows &rows) {
+    struct Case {
+      std::string_view said;
+      // Each `<view>: save <file> <text>`, as a step of that view, or `<view>: undo` or
+      // `<view>: redo`.
+      std::vector<std::string_view> lines;
+    };
+    const std::vector<Case> cases{
+        {"two views, a file each",
+         {"a: save x 1", "b: save y 2", "a: undo", "b: undo", "a: redo"}},
+        {"two views, one file",
+         {"a: save x 1",
+          "b: save x 2",
+          "a: undo",
+          "b: undo",
+          "a: undo",
+          "b: redo",
+          "a: redo",
+          "b: redo"}},
+        {"nothing in a view", {"b: save x 1", "a: undo", "b: undo", "a: redo"}},
+        {"a step over one taken back",
+         {"a: save x 1", "a: undo", "b: save x 2", "a: redo", "b: undo", "a: redo"}},
+        {"a step over the first of two taken back",
+         {"a: save x 1",
+          "a: save y 2",
+          "a: undo",
+          "a: undo",
+          "b: save x 3",
+          "a: redo",
+          "b: undo",
+          "a: redo"}},
+    };
+    for (const Case &each : cases) {
+      const std::filesystem::path folder = planted(rows, {"x=0"});
+      rows.row(std::format("{} -> {}", each.said, rows.quiet([&] {
+        Session session;
+        std::string said;
+        for (const std::string_view line : each.lines) {
+          const std::size_t colon = line.find(": ");
+          const std::string view(line.substr(0, colon));
+          const std::string_view command = line.substr(colon + 2);
+          ReplyCall call;
+          const std::string answered = after(folder, [&] {
+            if (command == "undo" || command == "redo")
+              return session.undo.take_back(call, view, command == "redo");
+            const std::size_t blank = command.rfind(' ');
+            session.undo.begin(line, view);
+            session.undo.files().save((folder / command.substr(5, blank - 5)).string(),
+                                      command.substr(blank + 1));
+            session.undo.end(std::nullopt);
+          });
+          said += std::format("{}{}: {}{}",
+                              said.empty() ? "" : " / ",
+                              line,
+                              call.replies.empty() ? "" : call.replies.front() + ", ",
+                              answered);
+        }
+        return std::format("{}; a can undo {}, b {}",
+                           said,
+                           session.undo.done("a"),
+                           session.undo.done("b"));
+      })));
+    }
   });
 
   for (const char *const id : {"Undo.cpp/a save",

@@ -299,14 +299,20 @@ Views::Views(const Wiring &wiring, View view, Commands &commands, Recipes &recip
                         "drops the pixels of an image a node's C++ fills, named by that "
                         "port or one that samples it, until the node fills it again",
                         *this);
-  _undo =
-      commands.add("undo",
-                   "takes back the last line a person ran that changed a project or "
-                   "its files, typed, picked from a menu or sent by the graph's keys: "
-                   "its graph edits and the files it made, removed, moved, copied or "
-                   "wrote",
-                   *this);
-  _redo = commands.add("redo", "runs again what undo took back last", *this);
+  _undo = commands.add(
+      "undo",
+      "takes back the last line a person ran to the view, typed, picked from a menu or "
+      "sent by the graph's keys, that changed a project, the app it named, or files: its "
+      "graph edits and the files it made, removed, moved, copied or wrote; each view "
+      "keeps its own lines, and a line that hosted a view or let one go, as view load "
+      "and view close, is its host's; refused while a later line of another view that "
+      "changed the same view or file is not taken back",
+      *this);
+  _redo = commands.add("redo",
+                       "runs again what undo took back last in the view; refused while "
+                       "an earlier line of another view that changed the same view or "
+                       "file is taken back",
+                       *this);
 }
 
 Views::~Views() = default;
@@ -804,7 +810,7 @@ std::optional<std::string> Views::host_of(std::string_view name) {
 
 void Views::command(Call &call) {
   if (call.is(_undo) || call.is(_redo)) {
-    _steps->take_back(call, call.is(_redo));
+    _steps->take_back(call, _port.addressed(), call.is(_redo));
   } else if (call.is(_save) || call.is(_save_force)) {
     Hosted *const found = hosted(_port.addressed());
     if (!found)
@@ -1064,8 +1070,8 @@ void Views::moves_with_step(const std::string &name,
   });
 }
 
-void Views::begin_step(std::string_view line) {
-  _steps->begin(line);
+void Views::begin_step(std::string_view line, std::string_view view) {
+  _steps->begin(line, view);
 }
 
 void Views::end_step(std::optional<std::size_t> group) {
@@ -1076,8 +1082,8 @@ FilePort &Views::files() {
   return _steps->files();
 }
 
-std::size_t Views::done() const {
-  return _steps->done();
+std::size_t Views::done(std::string_view view) const {
+  return _steps->done(view);
 }
 
 } // namespace VP

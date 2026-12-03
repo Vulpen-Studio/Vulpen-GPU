@@ -116,10 +116,10 @@ private:
   void put_back(std::string_view name) override;
   void replace(std::string_view name, View view) override;
   std::optional<std::string> host_of(std::string_view name) override;
-  void begin_step(std::string_view line) override;
+  void begin_step(std::string_view line, std::string_view view) override;
   void end_step(std::optional<std::size_t> group) override;
   FilePort &files() override;
-  std::size_t done() const override;
+  std::size_t done(std::string_view view) const override;
   bool played() override;
   void command(Call &call) override;
   Hosted *hosted(std::string_view name) const;

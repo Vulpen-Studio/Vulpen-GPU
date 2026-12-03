@@ -217,9 +217,9 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("file open a b") -> "answers \"\"; handed nothing; asked begin step \"file open a b\"...lank\"; log \"\"" (222 characters, hash a36d3d5654c2cafe)
 ("file open a/b.txt") -> "answers \"ran\\n\"; handed [\"<here>/a/b.txt\"]; asked begin step \"file open a/b.txt\"; end step, nothing kept; log \"\""
 ("files copy a b/c") -> "answers \"ran\\n\"; handed [\"a\", \"<here>/b/c\"]; asked begin step \"files copy a b/c\"; write the start view; end step, group 0; log \"files copy a b/c\\n\""
-("game: echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \"game: echo hi\"; end step, nothing kept; log \"\""
-("game: shared x") -> "answers \"ran for game\\n\"; handed [\"x\"]; asked begin step \"game: shared x\"; write game; end step, group 0; log \"game: shared x\\n\""
-("game:") -> "answers \"\"; handed nothing; asked begin step \"game:\"; end step, nothing kept; log \"\""
+("game: echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \"game: echo hi\" in game; end step, nothing kept; log \"\""
+("game: shared x") -> "answers \"ran for game\\n\"; handed [\"x\"]; asked begin step \"game: shared x\" in game; write game; end step, group 0; log \"game: shared x\\n\""
+("game:") -> "answers \"\"; handed nothing; asked begin step \"game:\" in game; end step, nothing kept; log \"\""
 ("log save") -> "answers \"\"; handed nothing; asked begin step \"log save\"; end...le>`\"; log \"\"" (161 characters, hash fcd04fc244058cee)
 ("nest echo inner") -> "answers \"nested: ran\\nran\\n\"; handed [\"inner\"] [\"echo\", ... echo inner\\n\"" (181 characters, hash 6aafd2167266de87)
 ("nest nope") -> "answers \"\"; handed [\"nope\"]; asked begin step \"nest nope\";...lue>\"; log \"\"" (479 characters, hash afd84a2fad0a1c37)
@@ -231,7 +231,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("node set a x=1 y=2") -> "answers \"ran\\n\"; handed [\"a\", \"x=1\", \"y=2\"]; asked begi...t a x=1 y=2\\n\"" (165 characters, hash e08305e3377086e1)
 ("node set a") -> "answers \"\"; handed nothing; asked begin step \"node set a\"; e......`\"; log \"\"" (181 characters, hash 013ad6e4f750c9db)
 ("node") -> "answers \"\"; handed nothing; asked begin step \"node\"; end ste...>...\"; log \"\"" (218 characters, hash 7cc1450e0d0d9b36)
-("nogame: echo hi") -> "answers \"\"; handed nothing; asked begin step \"nogame: echo hi...osts\"; log \"\"" (178 characters, hash 06e8c0443d905cc2)
+("nogame: echo hi") -> "answers \"\"; handed nothing; asked begin step \"nogame: echo hi...osts\"; log \"\"" (188 characters, hash fcd0a125b59922e6)
 ("nope") -> "answers \"\"; handed nothing; asked begin step \"nope\"; end ste...lue>\"; log \"\"" (471 characters, hash 4668f27154cc249e)
 ("refuse now") -> "answers \"ran\\n\"; handed [\"now\"]; asked begin step \"refuse now\"; write the start view; end step, group 0; log \"refuse now\\n\""
 ("shared x") -> "answers \"ran\\n\"; handed [\"x\"]; asked begin step \"shared x\"; write the start view; end step, group 0; log \"shared x\\n\""
@@ -253,7 +253,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("echo hi aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (308 characters, hash 6b49cfc912ff1769)) -> "answers \"ran\\n\"; handed [\"hi\", \"aaaaaaaaaaaaaaaaaaaaaaaaaa...g kept; log \"\"" (706 characters, hash 1e02d3eb4059de67)
 ~("file open /abs/x echo-x") -> "answers \"\"; handed nothing; asked begin step \"file open /abs/...lank\"; log \"\"" (247 characters, hash dc4d746149c263fa)
 ~("file open a b echo\thi") -> "answers \"\"; handed nothing; asked begin step \"file open a b e...lank\"; log \"\"" (250 characters, hash f9ec09eb97e00e50)
-~("game: echo hi view save p/q") -> "answers \"ran\\n\"; handed [\"hi\", \"view\", \"save\", \"p/q\"]; asked begin step \"game: echo hi view save p/q\"; end step, nothing kept; log \"\""
+~("game: echo hi view save p/q") -> "answers \"ran\\n\"; handed [\"hi\", \"view\", \"save\", \"p/q\"]; asked begin step \"game: echo hi view save p/q\" in game; end step, nothing kept; log \"\""
 ~("nest nope log save") -> "answers \"\"; handed [\"nope\", \"log\", \"save\"]; asked begin ...lue>\"; log \"\"" (507 characters, hash 86b0a1e51d6faf09)
 ~("nest refuse echo-x") -> "answers \"\"; handed [\"refuse\", \"echo-x\"]; asked begin step ...dler\"; log \"\"" (161 characters, hash 462ee330fa27a970)
 ~("node add a lamp node set a x=1 y=2") -> "answers \"\"; handed nothing; asked begin step \"node add a lamp...many\"; log \"\"" (265 characters, hash 5c0e5850377ec3e9)

@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -27,9 +28,10 @@ inline constexpr std::uintmax_t kept_most = 16 * 1024 * 1024;
 
 // The lines a person ran, as steps undo takes back and redo runs again: each view a line
 // changed as it was before the line and after, and each change it made to files through
-// the port the lines reach files through. The hosted views are the views', which a step
-// reaches through the port's lookup (A01), so a step brings back what it changed and
-// nothing else.
+// the port the lines reach files through. Each view keeps its own steps, the lines that
+// named it, so undo in one takes back none of another's; a line that hosted a view or
+// let one go is its host's. The hosted views are the views', which a step reaches through
+// the port's lookup (A01), so a step brings back what it changed and nothing else.
 class Undo final {
 public:
   // files: the command port's own; views: the hosted views, which a step comes back to;
@@ -39,11 +41,13 @@ public:
   Undo(const Undo &) = delete;
   Undo &operator=(const Undo &) = delete;
 
-  // Around a line a person runs, as the port's lookup says (ViewLookup::begin_step).
-  void begin(std::string_view line);
+  // Around a line a person runs, with the view it names, as the port's lookup says
+  // (ViewLookup::begin_step).
+  void begin(std::string_view line, std::string_view view);
   void end(std::optional<std::size_t> group);
   // A view the line runs changes, as it was before its first change, and whether it is a
-  // project, as a step keeps an app's view only while the line changed what is hosted.
+  // project, as a step keeps an app's view whole only when the line named it, and else
+  // only what it hosts, while the line changed what is hosted.
   void note(std::string_view name, bool project, const View &before);
   // A change of the line running that neither its views nor its files hold, as a
   // project's save point moving, which its owner makes again through the function: false
@@ -51,16 +55,21 @@ public:
   void joins(std::function<void(bool again)> change);
   // The file port the lines reach files through, which keeps each change of a step.
   FilePort &files();
-  // How many steps undo can take back now.
-  std::size_t done() const;
-  // undo, or redo when again, answering what it took back or ran again.
-  void take_back(Call &call, bool again);
+  // How many steps undo can take back now in the view, by its name.
+  std::size_t done(std::string_view view) const;
+  // undo, or redo when again, of the view, by its name, answering what it took back or
+  // ran again.
+  void take_back(Call &call, std::string_view view, bool again);
 
 private:
   // A line a person ran, and the port that keeps its changes to files.
   struct Step;
   class Recorded;
 
+  void drop_undone(const Step &step);
+  [[noreturn]] void nothing(std::string_view view, bool again) const;
+  void check_others(const Step &step, bool again) const;
+  static std::optional<std::string> shared(const Step &one, const Step &other);
   void check(const Step &step, bool again);
   static void check_renames(const Step &step, bool again);
   void check_kept(const Step &step, std::size_t index, bool again);
@@ -85,6 +94,7 @@ private:
   std::unique_ptr<Step> _step;         // the line a person runs now; null for none
   std::vector<Step> _done;             // the steps undo takes back, the newest last
   std::vector<Step> _undone;           // those it took back, which redo runs again
+  std::uint64_t _steps = 0;            // the steps done so far, which orders them
 };
 
 } // namespace VP

@@ -335,15 +335,15 @@ void cases(Bench &bench) {
              "view list"});
   });
   // Undo of a line that moved no lines leaves them where they go now: a line typed in
-  // tri, lines switched back to the view vulpen started with, then undo, and they stay
-  // there.
+  // tri, lines switched back to the view vulpen started with, then undo in tri, as the
+  // line is tri's, and they stay there.
   bench.check("Views.cpp/undo of a line that moved no lines", [](Rows &rows) {
     session(rows,
             {"view add tri ../triangle/view.vlp",
              "view switch tri",
              "tri: node add b",
              "view switch",
-             "undo",
+             "tri: undo",
              "view list"});
   });
   bench.check("Views.cpp/view save", [](Rows &rows) {

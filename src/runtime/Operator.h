@@ -232,9 +232,10 @@ public:
   // do; a line sent counts them from where vulpen started, and a script's from beside the
   // script (RP02). An empty folder is where vulpen started.
   virtual std::string send_typed(std::string_view line, std::string_view folder) = 0;
-  // How many lines undo can take back now: one fewer after each undo, one more after each
-  // redo. A part that takes back changes of its own, as the graph does its boxes' places,
-  // compares it to take back whichever came last.
+  // How many lines undo can take back now in the current view, as each view keeps its
+  // own: one fewer after each undo there, one more after each redo. A part that takes
+  // back changes of its own, as the graph does its boxes' places, compares it to take
+  // back whichever came last.
   virtual std::size_t done() const = 0;
 
 protected:

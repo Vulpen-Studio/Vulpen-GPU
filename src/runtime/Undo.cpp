@@ -55,6 +55,7 @@ struct Undo::Step {
   struct Viewed {
     std::string name;
     bool project = false;
+    bool whole = false; // all of it comes back, else only which views it hosts
     View before;
     std::optional<View> after; // none once the line closed it
   };
@@ -77,6 +78,11 @@ struct Undo::Step {
     bool there = false;
   };
   std::string line;
+  std::string named; // the view the line named, empty for the start view
+  // Whose step it is: the view's whose hosting it changed, as view load's and view
+  // close's are the host's, or else the view's it named.
+  std::string view;
+  std::uint64_t order = 0;          // its place among the steps, as first done
   std::optional<std::size_t> group; // of the session log, which its primitives joined
   std::vector<std::string> hosted;  // the views hosted as the line began
   std::vector<std::string> left;    // and as it ended
@@ -215,8 +221,9 @@ Undo::Undo(FilePort &files, ViewLookup &views, Commands &port)
 
 Undo::~Undo() = default;
 
-void Undo::begin(std::string_view line) {
+void Undo::begin(std::string_view line, std::string_view view) {
   _step = std::make_unique<Step>(Step{.line = std::string(line),
+                                      .named = std::string(view),
                                       .hosted = _views.names(),
                                       .went = std::string(_port.current())});
 }
@@ -229,16 +236,32 @@ void Undo::note(std::string_view name, bool project, const View &before) {
         {.name = std::string(name), .project = project, .before = before});
 }
 
-// What the line changed, as it left it. An app's view counts only while the line changed
-// which views are hosted, so a line that only moved what a GUI shows, as cd and select
-// do, is no step, nor is one that changed nothing; a new step leaves nothing to redo.
+namespace {
+
+// Whether the two views host the same views, by name and file.
+bool same_hosts(const View &one, const View &other) {
+  return std::ranges::equal(
+      one.children, other.children, [](const Child &mine, const Child &theirs) {
+        return mine.name == theirs.name && mine.file == theirs.file;
+      });
+}
+
+} // namespace
+
+// What the line changed, as it left it. A project counts, and so does an app's view the
+// line named, as a line to the ide changes the ide; another app's view counts only while
+// the line changed which views are hosted, and then only in what it hosts, so a line that
+// only moved what a GUI shows, as cd and select do in a project, is no step, nor is one
+// that changed nothing.
 void Undo::end(std::optional<std::size_t> group) {
   std::unique_ptr<Step> step = std::move(_step);
   if (!step)
     return;
   const bool hosting = _views.names() != step->hosted;
+  for (Step::Viewed &viewed : step->views)
+    viewed.whole = viewed.project || viewed.name == step->named;
   std::erase_if(step->views,
-                [&](const Step::Viewed &viewed) { return !viewed.project && !hosting; });
+                [&](const Step::Viewed &viewed) { return !viewed.whole && !hosting; });
   for (Step::Viewed &viewed : step->views)
     if (const View *const found = _views.find(viewed.name))
       viewed.after = *found;
@@ -247,10 +270,47 @@ void Undo::end(std::optional<std::size_t> group) {
   step->goes = std::string(_port.current());
   if (step->views.empty() && step->changes.empty() && step->joined.empty())
     return;
+  const auto host = std::ranges::find_if(step->views, [](const Step::Viewed &viewed) {
+    return viewed.after && !same_hosts(viewed.before, *viewed.after);
+  });
+  step->view = host != step->views.end() ? host->name : step->named;
+  step->order = ++_steps;
+  drop_undone(*step);
   _done.push_back(std::move(*step));
-  if (_done.size() > undo_room)
-    _done.erase(_done.begin());
-  _undone.clear();
+  // Past the room, what redo could run goes first, the latest first, as no step waits on
+  // that, and then the step done first, so memory stays bounded (A03).
+  while (_done.size() + _undone.size() > undo_room)
+    if (!_undone.empty())
+      _undone.erase(std::ranges::max_element(_undone, {}, &Step::order));
+    else
+      _done.erase(std::ranges::min_element(_done, {}, &Step::order));
+}
+
+// A new step leaves its view nothing to redo, nor another view a step taken back that
+// changed what it changed, which could never come back over it; and with each step
+// dropped, every one taken back that was done after it, of its view or changing what it
+// changed, as it ran over that one and would bring it back.
+void Undo::drop_undone(const Step &step) {
+  std::vector<bool> drops(_undone.size());
+  for (std::size_t index = 0; index < _undone.size(); ++index)
+    drops[index] = _undone[index].view == step.view || shared(_undone[index], step);
+  for (bool more = true; more;) {
+    more = false;
+    for (std::size_t later = 0; later < _undone.size(); ++later)
+      for (std::size_t dropped = 0; dropped < _undone.size() && !drops[later];
+           ++dropped) {
+        const Step &one = _undone[dropped];
+        const Step &after = _undone[later];
+        if (drops[dropped] && after.order > one.order &&
+            (after.view == one.view || shared(after, one)))
+          more = drops[later] = true;
+      }
+  }
+  std::vector<Step> kept;
+  for (std::size_t index = 0; index < _undone.size(); ++index)
+    if (!drops[index])
+      kept.push_back(std::move(_undone[index]));
+  _undone = std::move(kept);
 }
 
 void Undo::joins(std::function<void(bool again)> change) {
@@ -262,8 +322,9 @@ FilePort &Undo::files() {
   return *_recorded;
 }
 
-std::size_t Undo::done() const {
-  return _done.size();
+std::size_t Undo::done(std::string_view view) const {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(_done, [&](const Step &step) { return step.view == view; }));
 }
 
 namespace {
@@ -325,29 +386,126 @@ bool inside(const std::filesystem::path &path, const std::filesystem::path &fold
 
 } // namespace
 
-// The files first, so a view the line closed comes back with its manifest there, then the
-// views; each project written, as a typed line's are. What would lose a change made since
-// is refused before anything changes.
-void Undo::take_back(Call &call, bool again) {
+// Nothing of the view's to take back or run again. The refusal names the last step of
+// another view, as view new's is its host's while lines go to the new view.
+void Undo::nothing(std::string_view view, bool again) const {
+  const std::vector<Step> &from = again ? _undone : _done;
+  const std::string where =
+      view.empty() ? std::string("the view vulpen started with") : std::string(view);
+  const std::string other =
+      from.empty() ? std::string()
+                   : std::format("; `{}: {}` {} {}",
+                                 from.back().view,
+                                 again ? "redo" : "undo",
+                                 again ? "runs again" : "takes back",
+                                 line_of(from.back().line, from.back().hosted));
+  throw std::runtime_error(
+      again ? std::format("nothing to redo in {}: redo runs again what undo took back "
+                          "last there, until another line runs there or changes what it "
+                          "changed{}",
+                          where,
+                          other)
+            : std::format("nothing to undo in {}: undo takes back the last line typed to "
+                          "it, picked from a menu or sent by the graph's keys, that "
+                          "changed a project, the app it named, or files{}",
+                          where,
+                          other));
+}
+
+// Of two steps of different views that changed the same view or file, the later goes back
+// first and the earlier comes again first, so neither undo nor redo brings back a view or
+// a file over the other's change: undo waits on a later one still done, and redo on an
+// earlier one taken back. The refusal names the step to take back or run again first.
+void Undo::check_others(const Step &step, bool again) const {
+  const Step *first = nullptr;
+  std::string what;
+  for (const Step &other : again ? _undone : _done) {
+    const bool waits = again ? other.order < step.order : other.order > step.order;
+    if (other.view == step.view || !waits ||
+        (first && (again ? other.order > first->order : other.order < first->order)))
+      continue;
+    if (std::optional<std::string> both = shared(step, other)) {
+      first = &other;
+      what = std::move(*both);
+    }
+  }
+  if (!first)
+    return;
+  if (again)
+    fail("{} changed before the line {}, by the line {}, which undo took back since; "
+         "`{}: redo` runs it again first; nothing changed",
+         what,
+         line_of(step.line, step.hosted),
+         line_of(first->line, first->hosted),
+         first->view);
+  fail("{} changed since the line {}, by the line {}, which undo would lose; `{}: undo` "
+       "takes it back first; nothing changed",
+       what,
+       line_of(step.line, step.hosted),
+       line_of(first->line, first->hosted),
+       first->view);
+}
+
+// What both steps changed, as a refusal names it: a view, one a step hosted or let go
+// too, as undo of view load closes the view another step changed; or a file, the same or
+// a folder holding it. None for nothing.
+std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
+  const auto views = [](const Step &step) {
+    std::vector<std::string> names;
+    for (const Step::Viewed &viewed : step.views)
+      names.push_back(viewed.name);
+    for (const auto &[from, to] :
+         {std::pair(&step.hosted, &step.left), std::pair(&step.left, &step.hosted)})
+      for (const std::string &name : *from)
+        if (std::ranges::find(*to, name) == to->end())
+          names.push_back(name);
+    return names;
+  };
+  const std::vector<std::string> theirs = views(other);
+  for (const std::string &name : views(one))
+    if (std::ranges::find(theirs, name) != theirs.end())
+      return name.empty() ? std::string("the view vulpen started with")
+                          : std::format("the view {}", name);
+  const auto files = [](const Step &step) {
+    std::vector<std::filesystem::path> paths;
+    for (const Step::Change &change : step.changes)
+      for (const std::filesystem::path *const path : {&change.path, &change.to})
+        if (!path->empty())
+          paths.push_back(*path);
+    return paths;
+  };
+  const std::vector<std::filesystem::path> their_paths = files(other);
+  for (const std::filesystem::path &path : files(one))
+    for (const std::filesystem::path &their : their_paths)
+      if (inside(path, their) || inside(their, path))
+        return (inside(path, their) ? path : their).string();
+  return std::nullopt;
+}
+
+// The view's last step, done for undo or taken back for redo. The files first, so a view
+// the line closed comes back with its manifest there, then the views; each project
+// written, as a typed line's are. What would lose a change made since is refused before
+// anything changes.
+void Undo::take_back(Call &call, std::string_view view, bool again) {
   _step.reset(); // undo and redo are no steps of their own
   std::vector<Step> &from = again ? _undone : _done;
-  if (from.empty())
-    throw std::runtime_error(
-        again ? "nothing to redo: redo runs again what undo took back last, until "
-                "another line changes a project"
-              : "nothing to undo: undo takes back a line typed, picked from a menu or "
-                "sent by the graph's keys, that changed a project or its files");
-  if (!from.back().too_large.empty())
+  const auto last = std::ranges::find_if(
+      from.rbegin(), from.rend(), [&](const Step &step) { return step.view == view; });
+  if (last == from.rend())
+    nothing(view, again);
+  const auto at = std::prev(last.base());
+  if (!at->too_large.empty())
     fail("{} is past the {} MB a step keeps of a file, so {} cannot bring it back; "
          "nothing changed",
-         from.back().too_large.string(),
+         at->too_large.string(),
          kept_most >> 20,
          again ? "redo" : "undo");
-  check(from.back(), again);
+  check_others(*at, again);
+  check(*at, again);
   if (!again)
-    check_made(from.back());
-  Step step = std::move(from.back());
-  from.pop_back();
+    check_made(*at);
+  Step step = std::move(*at);
+  from.erase(at);
   if (again)
     bring_files_again(step);
   else
@@ -598,16 +756,17 @@ void Undo::remove_tree(const std::filesystem::path &path) {
     files.remove(path.string());
 }
 
-// The views that host others first, so a view the line closed is hosted again before its
-// own state comes back; an app's view only in what it hosts.
+// The apps first, as they host the projects, so a view the line closed is hosted again
+// before its own state comes back; a view whole when the step keeps all of it, else only
+// in what it hosts.
 void Undo::restore_views(const Step &step, bool again) {
-  for (const bool whole : {false, true})
+  for (const bool project : {false, true})
     for (const Step::Viewed &viewed : step.views) {
       const View *const found = _views.find(viewed.name);
-      if (viewed.project != whole || !found || (again && !viewed.after))
+      if (viewed.project != project || !found || (again && !viewed.after))
         continue;
-      View back = whole ? (again ? *viewed.after : viewed.before) : *found;
-      if (!whole)
+      View back = viewed.whole ? (again ? *viewed.after : viewed.before) : *found;
+      if (!viewed.whole)
         back.children = (again ? *viewed.after : viewed.before).children;
       _views.replace(viewed.name, std::move(back));
     }
