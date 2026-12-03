@@ -127,8 +127,8 @@ NAME = STRIP + 4 + CELL // 2
 # The menubar's strip, along the window's top, and the divider of 4 pixels under it,
 # over the dock's area.
 MENUBAR = STRIP + 4
-# The close mark of the editor's first tab, the dock's top left: a cell in, the label, a
-# blank, then the mark, a cell wide, as wave/Wave.comp's.
+# The close mark of the editor's first tab, from the editor's top left: a cell in, the
+# label, a blank, then the mark, a cell wide, as wave/Wave.comp's.
 MARK = (CELL_WIDE * (1 + len("wave/Wave.comp") + 1) + CELL_WIDE // 2,
         MENUBAR + STRIP // 2)
 # A line opens a file's menu at the pointer, its first column past a frame of 4 pixels:
@@ -154,6 +154,14 @@ UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying i
 # panel move refuses, naming both.
 INTO = "ide: panel move ide.perform-panel ide.graph-panel middle"
 KINDS = "ide.perform-panel holds perform and ide.graph-panel holds graph"
+
+
+def editor_left(width: int) -> int:
+    """The editor's left edge, past the files panel: a quarter of the room the dock's left
+    half leaves beside its seam, rounded half away from zero as the dock's halves round,
+    then that seam of 4 pixels."""
+    half = round((width - 4) * 0.5)
+    return int((half - 4) * 0.25 + 0.5) + 4
 
 
 def clicks(x: int, y: int) -> list[str]:
@@ -216,6 +224,7 @@ def typed(width: int, height: int) -> list[str]:
 
 
 def edits(width: int) -> list[str]:
+    left = editor_left(width)
     bar = round((width - 4) * 0.5) - 4  # the editor's scroll bar, left of the dock's seam
     return [
         "find line",  # selects it, which the end key then leaves
@@ -240,17 +249,17 @@ def edits(width: int) -> list[str]:
         "input key up s",
         "input key up control",
         # After the write, so a press that misses in a small window changes nothing the
-        # file holds.
-        "input pointer 300 200",
+        # file holds; within the editor in a window 1280 pixels wide.
+        f"input pointer {left + 200} 200",
         "input button down left",
-        "input pointer 500 260",
+        f"input pointer {left + 400} 260",
         "input button up left",
         "input wheel 0 -1",  # past the note's end, so the bar shows
         f"input pointer {bar} 260",
         "input button down left",
         f"input pointer {bar} 100",
         "input button up left",
-        *clicks(100, 70),  # a word of the note's top rows, then its row
+        *clicks(left + 100, 70),  # a word of the note's top rows, then its row
         "input key down control",
         "input key down =",  # the chord: zoom in, so the font bakes a larger atlas
         "input key up =",
@@ -353,7 +362,7 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
         "input key down space",  # let go
         "input key up space",
         "input key down space",  # and held again
-        f"input pointer {MARK[0]} {MARK[1]}",
+        f"input pointer {editor_left(width) + MARK[0]} {MARK[1]}",
         "input button down left",  # on Wave.comp's close mark, which closes it, unchanged
         "input button up left",
     ]
