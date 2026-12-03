@@ -67,7 +67,9 @@ The zoom a person keeps in the library's font folder, and the panels as they lef
 beside the ide's manifest, are set aside while it runs, and put back after; every run
 starts from the manifest's panels. Each run's script first sends window pointer ignore,
 so a person's mouse over its window, which on Windows opens over the whole screen, presses
-nothing between the script's. Where no display exists it is skipped (V07).
+nothing between the script's. Where no display exists it is skipped (V07). A build
+without the live build, as the release preset's, ends before the two that host the
+copy: --live says it has one, as only a live build makes the copy's code.
 
 Usage: python3 src/tools/tests/ide.py VULPEN
 """
@@ -81,6 +83,7 @@ from harness import display, problems, run
 from soak import SWAP_TIMEOUT, Run  # a run whose lines are read as they come
 
 RUNTIME = Path(__file__).resolve().parents[2] / "runtime"
+LIVE = "--live" in sys.argv[2:]  # the build has the live build, as tests.cmake says
 CLI = RUNTIME / "recipes" / "vulpen" / "cli" / "view.vlp"
 IDE = RUNTIME / "recipes" / "vulpen" / "ide" / "view.vlp"
 # The ide's font is the library's part, so it keeps its zoom in the library's folder;
@@ -452,6 +455,9 @@ def test() -> None:
         if REFUSED not in edited or not HELD.search(edited):
             sys.exit(f"ide: expected quit to be refused while the note has changes, "
                      f"naming it, got:\n{edited}")
+        # As bytes, so a character split in two shows as what it left.
+        if (held := note.read_bytes()) != EDITED.encode("utf-8"):
+            sys.exit(f"ide: expected the editor to write {EDITED!r}, got {held!r}")
         zoomed = ZOOMED.read_text(encoding="utf-8") if ZOOMED.exists() else ""
         if numbers(zoomed) != {"zoom": [1]}:
             sys.exit(f"ide: expected the font to keep zoom = 1 after zooming in and out, "
@@ -478,6 +484,8 @@ def test() -> None:
         if not ran or int(ran[-1]) >= FRAMES:
             sys.exit(f"ide: expected escape to end the run before {FRAMES} frames, "
                      f"it ran {ran}")
+        if not LIVE:
+            return
         # A copy, as the graph writes beside it, under a name of its own, as view load
         # refuses one named like the example, built before the runs. Without the .vulpen
         # a person's run left there, so the graph reads only the layout put beside it.
@@ -517,9 +525,6 @@ def test() -> None:
         if not FOLLOWED.search(deleted):
             sys.exit(f"ide: expected ls on standard input to answer for the copy "
                      f"presented, {FOLLOWED.pattern}, got:\n{deleted}")
-        # As bytes, so a character split in two shows as what it left.
-        if (held := note.read_bytes()) != EDITED.encode("utf-8"):
-            sys.exit(f"ide: expected the editor to write {EDITED!r}, got {held!r}")
 
 
 if __name__ == "__main__":

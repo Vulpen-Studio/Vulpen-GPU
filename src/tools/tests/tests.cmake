@@ -87,8 +87,13 @@ set_tests_properties(triangle PROPERTIES SKIP_REGULAR_EXPRESSION "glfwInit faile
 set_tests_properties(vulpen triangle PROPERTIES
   FAIL_REGULAR_EXPRESSION "Validation (Error|Warning|Performance Warning):")
 
-# The ide app's terminal, driven by typed keys; with no display, it is skipped (V07).
-vulpen_test(ide ${python} ${tests}/ide.py ${vulpen_file})
+# The ide app's terminal, driven by typed keys; with no display, it is skipped (V07). Its
+# copy of wave runs on the code a live build makes of it, so only a live build hosts it.
+set(ide_live "")
+if(VULPEN_LIVE)
+  set(ide_live --live)
+endif()
+vulpen_test(ide ${python} ${tests}/ide.py ${vulpen_file} ${ide_live})
 set_tests_properties(ide PROPERTIES SKIP_REGULAR_EXPRESSION "no display")
 # A person typing at the CLI's terminal, in a pseudo-terminal, which Windows has not.
 if(NOT WIN32)
