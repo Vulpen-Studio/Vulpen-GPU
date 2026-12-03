@@ -3,10 +3,13 @@
 
 undo takes back the last line a person ran, and redo runs it again: the graph's edits
 and the files the line made, removed, moved or copied. Gone wrong, a person finds out only
-when the file they wanted back is not there, or a node comes back without its folder.
+when the file they wanted back is not there, or a node comes back without its folder, or a
+restart brings back the lines undo took.
 
 The CLI takes the lines on standard input, as typed, in a project made in a temporary
-folder: a node holding a file of known text is removed with it and brought back; a copy
+folder: a file of three lines, sourced, is taken back as the one step it is, so the
+session log saved after it holds none of them, as a restart replays that log (V08); a
+node holding a file of known text is removed with it and brought back; a copy
 of it, moved into a group, is taken back step by step and run again; a param set is taken
 back; a file copied alone is taken back and copied again. Then a file copied and saved
 is taken back with its save, so the project's save point goes back with it: view close
@@ -28,6 +31,9 @@ SEED = "the text undo must bring back\n"
 SCRIPT = """\
 view new {project}
 new a/ g/
+source {sourced}
+undo
+log save {log}
 copy {seed} a/seed.txt
 remove force a/
 undo
@@ -50,7 +56,10 @@ undo
 undo
 view close
 """
-UNDID, REDID = 8, 3  # the answers the script's lines give
+UNDID, REDID = 9, 3  # the answers the script's lines give
+# The speeds the sourced file's lines set, each its own group of the session log. The
+# file's lines name the project, as a file's lines naming none go to the start view.
+SOURCED = ("731", "732", "733")
 
 
 def main() -> None:
@@ -59,7 +68,12 @@ def main() -> None:
         folder = Path(temporary)
         project = folder / "undone"
         (folder / "seed.txt").write_text(SEED, encoding="utf-8")
-        script = SCRIPT.format(project=project, seed=folder / "seed.txt")
+        (folder / "sourced.txt").write_text(
+            "".join(f"undone: param set a speed {speed}\n" for speed in SOURCED),
+            encoding="utf-8")
+        log = folder / "sourced.log"
+        script = SCRIPT.format(project=project, seed=folder / "seed.txt",
+                               sourced=folder / "sourced.txt", log=log)
         code, output = run(vulpen, [CLI, "--fps", "0"], typed=script, timeout=120)
         failures = []
         if code != 0 or problems(output) or "{!!!}" in output:
@@ -72,6 +86,11 @@ def main() -> None:
             file = project / kept
             if not file.is_file() or file.read_text(encoding="utf-8") != SEED:
                 failures.append(f"{kept} is not there with its text")
+        logged = log.read_text(encoding="utf-8") if log.is_file() else ""
+        if not log.is_file():
+            failures.append("log save wrote no sourced.log")
+        elif any(f"speed {speed}" in logged for speed in SOURCED):
+            failures.append(f"the session log keeps sourced lines undo took back:\n{logged}")
         if (project / "a" / "third.txt").exists():
             failures.append("a/third.txt is there, which undo took back")
         if (project / "g" / "b").exists() or not (project / "g").is_dir():

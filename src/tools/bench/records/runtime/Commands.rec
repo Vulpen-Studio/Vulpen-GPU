@@ -308,6 +308,9 @@ view switch game -> answers "lines go to game now\n"; handed nothing; asked noth
 view switch game -> answers "lines go to game now\n"; handed nothing; asked nothing; log "", then zoom x -> answers "ran for the app\n"; handed nothing; asked nothing; log ""
 zoom x -> answers "ran for the app\n"; handed nothing; asked nothing; log ""
 
+## Commands.cpp/a typed source, one step
+answers "ran\n"; handed ["one"] ["a", "x=1"] ["two"] ["a", "lamp"] ["b", "lamp"]; asked begin step "source s"; write the start view; end step, groups 0 to 1; begin step "node add b lamp"; write the start view; end step, group 2; log "node add a lamp\nnode set a x=1\nnode add b lamp\n"
+
 ## Commands.cpp/command_word
 (" 1") -> false
 ("") -> false

@@ -16,6 +16,7 @@ class Call;
 class Commands;
 class FilePort;
 class ViewLookup;
+struct Groups;
 struct View;
 
 // "But that ye may know that the Son of man hath power on earth to forgive sins, (he
@@ -35,7 +36,7 @@ inline constexpr std::uintmax_t kept_most = 16 * 1024 * 1024;
 class Undo final {
 public:
   // files: the command port's own; views: the hosted views, which a step comes back to;
-  // port: the session log, whose group a step's primitives joined.
+  // port: the session log, whose groups a step's primitives joined.
   Undo(FilePort &files, ViewLookup &views, Commands &port);
   ~Undo();
   Undo(const Undo &) = delete;
@@ -44,7 +45,7 @@ public:
   // Around a line a person runs, with the view it names, as the port's lookup says
   // (ViewLookup::begin_step).
   void begin(std::string_view line, std::string_view view);
-  void end(std::optional<std::size_t> group);
+  void end(std::optional<Groups> groups);
   // A view the line runs changes, as it was before its first change, and whether it is a
   // project, as a step keeps an app's view whole only when the line named it, and else
   // only what it hosts, while the line changed what is hosted.

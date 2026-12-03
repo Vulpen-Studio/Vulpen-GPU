@@ -183,9 +183,12 @@ public:
     asked.push_back("begin step " + escaped(line) +
                     (view.empty() ? std::string() : " in " + std::string(view)));
   }
-  void end_step(std::optional<std::size_t> group) override {
-    asked.push_back(group ? std::format("end step, group {}", *group)
-                          : std::string("end step, nothing kept"));
+  void end_step(std::optional<Groups> groups) override {
+    asked.push_back(
+        !groups ? std::string("end step, nothing kept")
+        : groups->first == groups->last
+            ? std::format("end step, group {}", groups->last)
+            : std::format("end step, groups {} to {}", groups->first, groups->last));
   }
   FilePort &files() override {
     return _files;
@@ -542,6 +545,23 @@ void cases(Bench &bench) {
     for (const auto piece : std::views::split(said, '\n'))
       if (const std::string_view line(piece.begin(), piece.end()); !line.empty())
         rows.row(here(std::string(line), folder));
+  });
+
+  // A line typed that runs lines opening groups of their own, as source runs a file's,
+  // is one step over all of them, but for a group its last line opened and left empty,
+  // which the next line typed takes: an undo of the one then hides none of the other.
+  bench.check("Commands.cpp/a typed source, one step", [](Rows &rows) {
+    const std::filesystem::path folder =
+        planted(rows, {"s=node add a lamp\necho one\nnode set a x=1\necho two\n"});
+    rows.row(rows.quiet([&] {
+      Port port;
+      return port.run(
+          [&] {
+            std::string said = port.port.send_typed("source s", folder.string());
+            return said + port.port.send_typed("node add b lamp", folder.string());
+          },
+          folder);
+    }));
   });
 
   // quit: refused while a node holds work or a project's files differ from its last

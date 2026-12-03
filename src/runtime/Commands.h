@@ -14,6 +14,13 @@ namespace VP {
 // "Teaching them to observe all things whatsoever I have commanded you: and, lo, I am
 // with you alway, even unto the end of the world. Amen." Matthew 28:20
 
+// The groups of the session log a line's primitives joined: the one the line opened, and
+// each that a line it ran opened after it, as each line of a file source runs opens one.
+struct Groups {
+  std::size_t first = 0;
+  std::size_t last = 0;
+};
+
 // Finds the view a command addresses by name (`triangle: node add …`). The views' owner
 // implements it, so the port reaches a view without including its owner.
 class ViewLookup {
@@ -56,9 +63,9 @@ public:
   virtual void check(std::string_view name, const View &view) = 0;
   // Around a line a person runs, which undo takes back as one step: begun before the
   // line runs, with the view it names, empty for none, as the start view's, and ended
-  // after it, with the group of the session log its primitives joined, none for none.
+  // after it, with the groups of the session log its primitives joined, none for none.
   virtual void begin_step(std::string_view line, std::string_view view) = 0;
-  virtual void end_step(std::optional<std::size_t> group) = 0;
+  virtual void end_step(std::optional<Groups> groups) = 0;
   // The file port the lines reach files through, which keeps each change of a step.
   virtual FilePort &files() = 0;
   // How many steps undo can take back now in a view, by its name.
@@ -103,8 +110,8 @@ private:
   friend class Commands;
 
   // A line from outside the port, typed or read from a file: the primitives it runs
-  // join one group.
-  void open();
+  // join one group, the one it answers. A group a line left empty is the next one's.
+  std::size_t open();
   // A line a part sends in answer to a group's line joins that group in place of one of
   // its own, until the next open, so what hides the line hides its answers too.
   void join(std::size_t group);
@@ -118,7 +125,8 @@ private:
   // from the folder the log is saved in, where source resolves it, so a log moves with
   // the files it names (V08).
   std::string text(const std::filesystem::path &folder) const;
-  // The group the primitives of the line running join.
+  // The group the primitives of the line that ran last joined, not one it opened and
+  // left empty for the next line, as the last line of a file source ran may.
   std::size_t group() const;
   // A group undo took back, or redo brought back: what the log hands on passes over a
   // group taken back, as if its line never ran.

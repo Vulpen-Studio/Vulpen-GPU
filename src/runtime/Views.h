@@ -117,7 +117,7 @@ private:
   void replace(std::string_view name, View view) override;
   std::optional<std::string> host_of(std::string_view name) override;
   void begin_step(std::string_view line, std::string_view view) override;
-  void end_step(std::optional<std::size_t> group) override;
+  void end_step(std::optional<Groups> groups) override;
   FilePort &files() override;
   std::size_t done(std::string_view view) const override;
   bool played() override;

@@ -687,7 +687,7 @@ public:
   }
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view, std::string_view) override {}
-  void end_step(std::optional<std::size_t>) override {}
+  void end_step(std::optional<Groups>) override {}
   FilePort &files() override {
     return _files;
   }

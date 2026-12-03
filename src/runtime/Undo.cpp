@@ -83,7 +83,7 @@ struct Undo::Step {
   // close's are the host's, or else the view's it named.
   std::string view;
   std::uint64_t order = 0;          // its place among the steps, as first done
-  std::optional<std::size_t> group; // of the session log, which its primitives joined
+  std::optional<Groups> groups;     // of the session log, which its primitives joined
   std::vector<std::string> hosted;  // the views hosted as the line began
   std::vector<std::string> left;    // and as it ended
   std::string went;                 // the view lines went to as the line began
@@ -253,7 +253,7 @@ bool same_hosts(const View &one, const View &other) {
 // the line changed which views are hosted, and then only in what it hosts, so a line that
 // only moved what a GUI shows, as cd and select do in a project, is no step, nor is one
 // that changed nothing.
-void Undo::end(std::optional<std::size_t> group) {
+void Undo::end(std::optional<Groups> groups) {
   std::unique_ptr<Step> step = std::move(_step);
   if (!step)
     return;
@@ -265,7 +265,7 @@ void Undo::end(std::optional<std::size_t> group) {
   for (Step::Viewed &viewed : step->views)
     if (const View *const found = _views.find(viewed.name))
       viewed.after = *found;
-  step->group = group;
+  step->groups = groups;
   step->left = _views.names();
   step->goes = std::string(_port.current());
   if (step->views.empty() && step->changes.empty() && step->joined.empty())
@@ -527,8 +527,9 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   if (const std::string &to = again ? step.goes : step.went;
       step.goes != step.went && (to.empty() || _views.find(to)))
     _port.switch_to(to);
-  if (step.group)
-    _port.take_back(*step.group, !again);
+  if (step.groups)
+    for (std::size_t group = step.groups->first; group <= step.groups->last; ++group)
+      _port.take_back(group, !again);
   call.reply(std::format("{} {}", again ? "redid" : "undid", step.line));
   (again ? _done : _undone).push_back(std::move(step));
 }

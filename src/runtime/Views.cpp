@@ -1074,8 +1074,8 @@ void Views::begin_step(std::string_view line, std::string_view view) {
   _steps->begin(line, view);
 }
 
-void Views::end_step(std::optional<std::size_t> group) {
-  _steps->end(group);
+void Views::end_step(std::optional<Groups> groups) {
+  _steps->end(groups);
 }
 
 FilePort &Views::files() {

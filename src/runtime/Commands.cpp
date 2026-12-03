@@ -273,12 +273,13 @@ private:
 
 } // namespace
 
-void CommandLog::open() {
+std::size_t CommandLog::open() {
   _joined.reset();
   if (_groups.empty() || !_groups.back().empty()) {
     _groups.emplace_back();
     _taken.push_back(false);
   }
+  return _groups.size() - 1;
 }
 
 void CommandLog::join(std::size_t group) {
@@ -308,7 +309,8 @@ std::size_t CommandLog::size() const {
 }
 
 std::size_t CommandLog::group() const {
-  return _joined.value_or(_groups.size() - 1);
+  const bool left_empty = _groups.size() > 1 && _groups.back().empty();
+  return _joined.value_or(_groups.size() - (left_empty ? 2 : 1));
 }
 
 void CommandLog::take_back(std::size_t group, bool taken) {
@@ -728,8 +730,13 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   // one refused; a line a step's line runs is part of that step. It is the view's the
   // line names, as each view keeps its own.
   const bool steps = typed && _depth == 0 && _views;
-  if (steps)
+  // The group the line opens, which run opens again, as it does for each line: those of
+  // a file source runs open theirs after it, and the step spans them all.
+  std::size_t first = 0;
+  if (steps) {
+    first = _session.open();
     _views->begin_step(line, view_in(words_of(line)));
+  }
   // A part's line of the frame a person's line ran, or of the few after it, as a part
   // answers at its next cook and another answers that, is part of what that line did.
   const bool answers =
@@ -739,14 +746,16 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
     _session.join(*_answered);
   const Restore discarding(_discarding, _discarding || (answers && _answers_undo));
   const auto end_step = [&] {
-    if (steps && _session.size() > from) {
-      _answered = _session.group();
+    if (!steps)
+      return;
+    std::optional<Groups> spanned;
+    if (_session.size() > from) {
+      spanned = Groups{.first = first, .last = _session.group()};
+      _answered = spanned->last;
       _answered_frame = _frames;
       _answers_undo = false;
     }
-    if (steps)
-      _views->end_step(_session.size() > from ? std::optional(_session.group())
-                                              : std::nullopt);
+    _views->end_step(spanned);
   };
   try {
     std::string answered = run(line, folder);
