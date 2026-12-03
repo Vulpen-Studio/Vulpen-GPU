@@ -197,9 +197,11 @@ public:
   // a node held it this frame or the one before, naming the node and what.
   void hold(std::string_view node, std::string_view what);
   // Runs a file's lines in turn until one quits, each in a group of its own, so undo
-  // after a replay steps back one command at a time, and prints what each answers.
-  // Throws naming the file and line of the first that fails, and runs none after it, so
-  // a script never goes on from a state it did not expect.
+  // after a replay steps back one command at a time, and prints what each answers. A
+  // line naming no view goes to the start view until a line of the file moves where
+  // lines go, then where typed lines go, as the same lines typed would. Throws naming
+  // the file and line of the first that fails, and runs none after it, so a script never
+  // goes on from a state it did not expect.
   void source(const std::filesystem::path &file, bool past_refusals = false);
   // Lines the log kept already, run again, as the edits a manifest read again does not
   // hold are replayed over it: the log keeps none of them twice, so a replay of the log
@@ -255,6 +257,7 @@ private:
   struct Source {
     std::filesystem::path file;
     std::size_t line = 0;
+    bool moved = false; // a line of it moved where lines go, which its next ones follow
   };
   // A frame's holds, `node: what` a line, or readers of the terminal. The first count are
   // the frame's, and the rest are written over next, so a hold each frame allocates

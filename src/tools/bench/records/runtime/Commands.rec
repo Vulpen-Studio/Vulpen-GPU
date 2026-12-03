@@ -267,11 +267,13 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("x=1 view save p") -> "answers \"\"; handed nothing; asked begin step \"x=1 view save p...>...\"; log \"\"" (221 characters, hash 3fe0bf442d6aa797)
 
 ## Commands.cpp/Commands::source
+a file it sources after a view switch -> answers ""; handed ["two"] ["one"]; asked nothing; log "game: shared one\nshared two\n"
 a folder -> throws "<here>/d: cannot be read"; handed nothing; asked nothing; log ""
 a path from its folder -> answers ""; handed ["<here>/d/x/y.txt"]; asked nothing; log ""
 a refusal in the middle -> throws "<here>/s:2: unknown command nope; the commands are quit, quit fo..., shared <value>" (375 characters, hash 0578d73b7b2b3ab1); handed ["one"]; asked nothing; log ""
 a refusal not passed over -> throws "<here>/s:2: refused by its handler"; handed ["one"] ["refuse"]; asked nothing; log ""
 a refusal passed over -> answers ""; handed ["one"] ["refuse"] ["three"]; asked nothing; logged "{!!!} <here>/s:2: refused by its handler; the lines after it of game are passed over"; log ""
+a view switch it ran -> answers ""; handed ["one"] ["three"] ["two"]; asked nothing; log "shared one\ngame: shared two\nshared three\n"
 another that sources it -> throws "<here>/s:1: <here>/t:1: <here>/s is running already, so sourcing it again would never end"; handed nothing; asked nothing; log ""
 blank lines -> answers ""; handed ["one"]; asked nothing; log ""
 empty -> answers ""; handed nothing; asked nothing; log ""

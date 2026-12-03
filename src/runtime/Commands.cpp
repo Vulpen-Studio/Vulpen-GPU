@@ -432,8 +432,9 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
                       *this)),
       _source(add("source <file>",
                   "runs a file's commands, one a line, and stops at the first that "
-                  "fails; its lines go to the view vulpen started with, but those "
-                  "naming another, as `<view>: <command>`",
+                  "fails; its lines go to the view vulpen started with until one of "
+                  "them moves where lines go, as view new does, and then there, but "
+                  "those naming another, as `<view>: <command>`",
                   *this)),
       _log_save(add("log save <file>",
                     "writes the session's edits to a file, which source replays; a log "
@@ -639,7 +640,7 @@ std::string_view Commands::current() {
 }
 
 // It changes no view, so the log keeps none of it, and every line it keeps names its
-// view (V08).
+// view (V08). Each file running follows it from its next line, as a log holds none.
 void Commands::switch_to(std::string_view name) {
   if (!name.empty() && (!_views || !_views->find(name)))
     fail("no view is named {}; view list lists those a view hosts", name);
@@ -649,6 +650,8 @@ void Commands::switch_to(std::string_view name) {
        host && !host->empty();
        host = _views->host_of(*host))
     _holding.push_back(*host);
+  for (Source &running : _sourcing)
+    running.moved = true;
 }
 
 void Commands::frame() {
@@ -783,7 +786,10 @@ void Commands::source(const std::filesystem::path &file, bool past_refusals) {
   std::ifstream in(path);
   if (!in || !std::filesystem::is_regular_file(path))
     fail("{}: cannot be read", path.string());
-  _sourcing.push_back({path});
+  // A file a file sources follows where that one's lines go, as its lines run in its
+  // place.
+  _sourcing.push_back(
+      {.file = path, .moved = !_sourcing.empty() && _sourcing.back().moved});
   // Each line stands alone, as a log's must (V08): a group of its own, addressing the
   // view it names.
   const Restore depth(_depth, std::size_t{0});
@@ -792,18 +798,22 @@ void Commands::source(const std::filesystem::path &file, bool past_refusals) {
   std::vector<std::string> refused; // the views whose lines past_refusals passes over
   for (std::string line; !_quitting && std::getline(in, line);) {
     _sourcing.back().line = ++number;
-    // The view the line names, as written, which a refusal may be that it is none.
+    // The view the line names, as written, which a refusal may be that it is none; one
+    // naming none goes where a line of the file moved lines to, as view new does, as the
+    // same lines typed go, else to the view vulpen started with.
     const std::vector<std::string_view> words = words_of(line);
+    const bool named = !words.empty() && words.front().ends_with(':');
     const std::string address =
-        !words.empty() && words.front().ends_with(':')
-            ? std::string(words.front().substr(0, words.front().size() - 1))
-            : std::string();
+        named ? std::string(words.front().substr(0, words.front().size() - 1))
+        : !words.empty() && _sourcing.back().moved ? std::string(current())
+                                                   : std::string();
     if (std::ranges::find(refused, address) != refused.end())
       continue;
     // A logic_error is a bug in vulpen, not a mistake in the file, so it keeps its own
     // message, and ends the run.
     try {
-      const std::string reply = run(line);
+      const std::string reply =
+          run(named || address.empty() ? line : std::format("{}: {}", address, line));
       std::fwrite(reply.data(), 1, reply.size(), stdout);
       std::fflush(stdout);
     } catch (const std::runtime_error &failure) {

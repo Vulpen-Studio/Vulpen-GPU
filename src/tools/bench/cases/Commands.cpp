@@ -401,6 +401,14 @@ void cases(Bench &bench) {
         {"empty", {"s="}, "s"},
         {"quit in the middle", {"s=echo one\nquit\necho three\n"}, "s"},
         {"blank lines", {"s=\n\n   \necho one\n"}, "s"},
+        // As the same lines typed: a line naming no view goes where one of the file's
+        // moved lines to, and a file it sources starts there too.
+        {"a view switch it ran",
+         {"s=shared one\nview switch game\nshared two\nview switch\nshared three\n"},
+         "s"},
+        {"a file it sources after a view switch",
+         {"s=view switch game\nsource t\nshared two\n", "t=shared one\nview switch\n"},
+         "s"},
     };
     for (const Case &each : cases) {
       const std::filesystem::path folder = planted(rows, each.tree);
