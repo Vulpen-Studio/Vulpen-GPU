@@ -157,7 +157,7 @@ KINDS = "ide.perform-panel holds perform and ide.graph-panel holds graph"
 
 
 def editor_left(width: int) -> int:
-    """The editor's left edge, past the files panel: a quarter of the room the dock's left
+    """The editor's left edge, past the tree panel: a quarter of the room the dock's left
     half leaves beside its seam, rounded half away from zero as the dock's halves round,
     then that seam of 4 pixels."""
     half = round((width - 4) * 0.5)

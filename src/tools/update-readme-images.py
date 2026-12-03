@@ -167,7 +167,7 @@ HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
 # absolute path, which names the copy, a new folder each run. The sizes and the text's
 # zoom are for the README's column, about 880 pixels wide, so the text reads there.
 # The cover: a node's C++, its class from the top, beside the project's graph and what it
-# draws, wide, the files panel hidden. The text small enough that a narrow editor shows
+# draws, wide, the tree panel hidden. The text small enough that a narrow editor shows
 # the code's width, the graph and the project wider; the wheel over the Perform panel
 # zooms the project in until it fills the panel's width, so no bars show beside it, the
 # cubes kept in view. With interact on, the project takes the wheel, so the scene turns
@@ -175,7 +175,7 @@ HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
 # moves 3 rows a step, so -49.67 steps bring Camera.cpp's class, at row 150, to the top.
 WIDE = "2400x860"
 HERO_LINES = [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.cpp"),
-              *typed("info camera"), *panels("hide", "terminal", "files"),
+              *typed("info camera"), *panels("hide", "terminal", "tree"),
               *ratio("top", 0.4), *ratio("side", 0.46), *zoom_out(7),
               *fit(1682, 193, 13, 2400), "ide: zoom reset", *zoom(5),
               "ide: param unset ide.panes interact",
@@ -245,7 +245,7 @@ TILES = {
 # home fits each, and the ide's picture has the text three steps smaller, for its bars.
 DETAILS = {
     "manifest": [*CLEAR, "view load ray-cubes", "open",
-                 *panels("hide", "perform", "terminal", "files"), *zoom(5), "ide: focus"],
+                 *panels("hide", "perform", "terminal", "tree"), *zoom(5), "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
     "cli": ["ide: mode edit", *panels("maximize", "terminal"),
             "ide: focus ide.terminal.command-line", *CLEAR, *typed("help"), *typed("ls"),

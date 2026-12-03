@@ -84,7 +84,7 @@ constexpr std::string_view deck_name = "perform";
 constexpr std::string_view switch_param = "switch";
 constexpr float even = 0.5f; // a moved dock's ratio: half its place for each panel
 // The share of a dock's room a panel moved beside it takes, as one beside every panel at
-// a side of the docks' area does: a quarter, as the ide's files panel beside its editor.
+// a side of the docks' area does: a quarter, as the ide's tree panel beside its editor.
 constexpr float edge_share = 0.25f;
 // How near an edge of the docks' area, in rows of text, a drop goes beside the outermost
 // dock, so beside every panel at that side, rather than beside the panel there.

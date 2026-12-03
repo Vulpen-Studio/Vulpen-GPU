@@ -106,7 +106,7 @@ struct Framed {
   FakeInput input;
 
   explicit Framed(Params params) : node(std::move(params)) {
-    node.bind.node_name = "ide.files.folders";
+    node.bind.node_name = "ide.tree.folders";
     node.bind.view_named = "ide";
     area({200, 82});
     node.port<VP_VIEW::Metrics>("font").font.cell = {8, 16};
@@ -118,8 +118,8 @@ struct Framed {
   // lit.
   void connected() {
     node.bind.in_view.connections = {
-        connection("editors", "ide.editor.text.editors", {"ide.files.folders.editors"}),
-        connection("typed", "ide.keys.typed", {"ide.files.folders.typed"})};
+        connection("editors", "ide.editor.text.editors", {"ide.tree.folders.editors"}),
+        connection("typed", "ide.keys.typed", {"ide.tree.folders.typed"})};
   }
   void bound() {
     node.bound();
@@ -164,7 +164,7 @@ void cases(Bench &bench) {
   bench.check("Folders.cpp/Folders::bind", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, tree());
     const auto bound = [&](Framed &frame, std::string_view what) {
-      frame.node.bind.folder_path = (folder / "ide" / "files").string();
+      frame.node.bind.folder_path = (folder / "ide" / "tree").string();
       frame.node.bind.in_view.file = folder / "views" / "ide" / "view.vlp";
       frame.bound();
       rows.row(
