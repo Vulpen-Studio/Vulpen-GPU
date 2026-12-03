@@ -284,7 +284,6 @@ void Graph::bind(VP::Bind &node) {
   _name = node.name();
   _view = node.view_name();
   _inside = node.sets("inside") ? node.param<std::string>("inside") : std::string();
-  _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
   _relations = &node.input<VP_VIEW::Relations>("relations");
   _layers = node.sets("relations") ? layers_of(node.param<std::string>("relations"))
                                    : every_layer;
@@ -1240,9 +1239,8 @@ void Graph::release(VP::Cook &frame, bool room) {
 // node uses, that of a view where it is hosted from, a file's own box, or a row of what
 // lies outside naming what a relation reaches, a folder showing in the graph; a box's
 // name and its ports open none, nor the rest of a row past its name, which is the box's,
-// as a second press there goes into a node. Whether one was opened. A file goes on to the
-// panel its shows param names, which shows again if it was hidden, as a person who opens
-// a file looks at it.
+// as a second press there goes into a node. Whether one was opened. open shows the panel
+// it hands the file to, as it does for a line typed.
 bool Graph::open(VP::Cook &frame, std::size_t at) {
   const std::size_t row = row_under(at);
   const std::filesystem::path opened =
@@ -1252,8 +1250,6 @@ bool Graph::open(VP::Cook &frame, std::size_t at) {
   if (opened.empty() || (row != title_row && !on_text(at, rows_in(_boxes, at)[row].text)))
     return false;
   frame.commands().send(std::format("open {}", opened.generic_string()));
-  if (!_shows.empty() && !folder_named(frame.files(), opened))
-    frame.commands().send(std::format("{}: panel show {}", _view, _shows));
   return true;
 }
 

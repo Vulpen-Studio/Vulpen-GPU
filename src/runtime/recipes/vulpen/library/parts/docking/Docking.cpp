@@ -255,7 +255,8 @@ std::string stack_of(const VP::View &view, const Content &held) {
 // The panel whose room a node takes, through what hands the room on, as a find bar's rest
 // and a stack's switch, and each stack it is in with the half holding it, innermost
 // first; none for a node no panel's room reaches. A node a panel holds follows it through
-// moves, as its panel may go.
+// moves, as its panel may go. A panel is a node using the panel recipe, which the view
+// says with its recipes unfolded too, so the bar inside a graph-editor is no panel's.
 struct Holder {
   std::string panel;
   std::vector<std::pair<std::string, std::size_t>> halves;
@@ -269,8 +270,12 @@ std::optional<Holder> holder_of(const VP::View &view, std::string_view node) {
       return std::nullopt;
     const std::string &from = into->from.node;
     if (from.ends_with(bar_node) && into->from.port == rest_port) {
-      holder.panel = from.substr(0, from.size() - bar_node.size());
-      return holder;
+      std::string panel = from.substr(0, from.size() - bar_node.size());
+      const auto owner = std::ranges::find(view.nodes, panel, &VP::Node::name);
+      if (owner != view.nodes.end() && owner->recipe == panel_recipe) {
+        holder.panel = std::move(panel);
+        return holder;
+      }
     }
     const std::string stack = from.substr(0, from.size() - switch_node.size());
     const auto found = std::ranges::find(view.nodes, stack, &VP::Node::name);
@@ -279,6 +284,21 @@ std::optional<Holder> holder_of(const VP::View &view, std::string_view node) {
       holder.halves.emplace_back(stack, into->from.port == half_ports[0] ? 0 : 1);
     at = from;
   }
+}
+
+// The panel holding a node in the view as it runs, each recipe unfolded, where a
+// component's nodes hand rooms and ports on inside it: the one its room reaches, as the
+// graph's in a graph-editor, or for a node no room reaches, as an image-file part or the
+// relations part a graph shows a folder from, the first holding a node it feeds.
+std::optional<Holder> holder_unfolded(const VP::View &unfolded, std::string_view node) {
+  if (std::optional<Holder> holder = holder_of(unfolded, node))
+    return holder;
+  for (const VP::Connection &connection : unfolded.connections)
+    if (connection.from.node == node)
+      for (const VP::Endpoint &to : connection.to)
+        if (std::optional<Holder> holder = holder_of(unfolded, to.node))
+          return holder;
+  return std::nullopt;
 }
 
 // The node a content is, past the node the view's nodes are inside: terminal for
@@ -373,7 +393,8 @@ class Docking final : public VP::Operator {
     _show = node.command("panel show <node>",
                          "gives a panel hidden its room again, as its docks' ratios were "
                          "before it hid, or halved; given a node a panel holds, as "
-                         "ide.perform, the panel holding it now, its tab in front");
+                         "ide.perform, or one handing it a port, as ide.preview-file, "
+                         "the panel holding it now, its tab in front");
     _restore = node.command("panel restore",
                             "arranges the panels as a person left them, as .vulpen/"
                             "layout.log beside the view's manifest keeps them");
@@ -1247,7 +1268,9 @@ class Docking final : public VP::Operator {
   // gave none, or halved; but a dock that a dock above it hid gives the panel's half all
   // of it, as what else it holds was hidden before. A node a panel holds shows that
   // panel, each stack it is in showing the half holding it, so a part naming what it
-  // shows in finds it after a move took it into another panel.
+  // shows in finds it after a move took it into another panel. A line to this view, as
+  // open's naming where a file goes, finds it in the view as it runs too: a node inside
+  // a component, or one handing a port to a node a panel holds.
   void show(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     std::vector<Seating> way; // from the panel up, read before a line changes the view
@@ -1255,8 +1278,10 @@ class Docking final : public VP::Operator {
          seating;
          seating = seating_of(view, seating->split))
       way.push_back(*seating);
-    if (const std::optional<Holder> holder =
-            way.empty() ? holder_of(view, panel) : std::nullopt) {
+    std::optional<Holder> holder = way.empty() ? holder_of(view, panel) : std::nullopt;
+    if (way.empty() && !holder && &call.view() == &view)
+      holder = holder_unfolded(call.unfolded(), panel);
+    if (holder) {
       std::vector<std::string> fronts; // read before a line changes the view
       for (const auto &[stack, half] : holder->halves)
         if (param_of(*std::ranges::find(view.nodes, stack, &VP::Node::name),

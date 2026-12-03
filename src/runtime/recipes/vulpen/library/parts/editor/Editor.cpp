@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <filesystem>
 #include <format>
@@ -30,6 +31,35 @@ bool image(const std::filesystem::path &path) {
     return static_cast<char>(std::tolower(letter));
   });
   return std::ranges::find(image_endings, ending) != image_endings.end();
+}
+
+// A file's first bytes, which tell whether it is text, as many as git reads to tell.
+constexpr std::size_t sniffed_bytes = 8000;
+// UTF-8 (RFC 3629): a byte that goes on a character starts with one 1 bit, and a
+// character's first byte with none, for ASCII's one byte, or as many as the bytes it
+// takes, two to four.
+constexpr int going_on = 1;
+constexpr int longest_character = 4;
+
+// Where a file's first bytes show it is not text: a zero byte, or a byte that starts no
+// UTF-8 character where one starts, or goes on none where one goes on; none for text. A
+// character the sniffed bytes cut off counts as text, as its rest lies past them, and
+// one the file's end cuts off does not.
+std::optional<std::size_t> not_text_at(std::string_view bytes) {
+  const std::string_view head = bytes.substr(0, sniffed_bytes);
+  for (std::size_t at = 0; at < head.size();) {
+    const auto first = static_cast<unsigned char>(head[at]);
+    const int ones = std::countl_one(first);
+    if (first == 0 || ones == going_on || ones > longest_character)
+      return at;
+    const std::size_t end = at + (ones == 0 ? 1 : static_cast<std::size_t>(ones));
+    if (end > bytes.size())
+      return at;
+    for (++at; at < std::min(end, head.size()); ++at)
+      if (std::countl_one(static_cast<unsigned char>(head[at])) != going_on)
+        return at;
+  }
+  return std::nullopt;
 }
 
 // Whether a file or a folder is there, as its folder lists it; normal first, so ./ names
@@ -93,7 +123,9 @@ std::string shown(const std::filesystem::path &path) {
 // param, as the relations part the graph shows a folder from, and while the view its
 // images param names runs, an image file to the node there, through its file param, as
 // an image-file part previews one. So open is one command with one owner, whichever
-// takes the file or the folder (V06).
+// takes the file or the folder (V06). In a window, the panel holding the node it goes to
+// shows too, by that view's panel show, as a person who opens a file looks at it, and
+// whatever sent the line, a press, a menu or a script, shows it the same way.
 class Editor final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _program = node.param<std::string>("program");
@@ -104,9 +136,10 @@ class Editor final : public VP::Operator {
     _images = node.sets("images") ? node.param<std::string>("images") : std::string();
     _name = node.name();
     _open = node.command("open [<path>]",
-                         "opens a file in the editor in a window while one runs, and a "
-                         "folder in the graph there, else either in the person's editor; "
-                         "with none, the view's manifest there, or its folder here");
+                         "opens a text file in the editor in a window while one runs, a "
+                         "folder in the graph there and a picture as a preview, showing "
+                         "the panel it goes to, else either in the person's editor; with "
+                         "none, the view's manifest there, or its folder here");
   }
 
   // A word that names no folder names a file the view holds, as a project's name does
@@ -122,15 +155,15 @@ class Editor final : public VP::Operator {
     const std::string named =
         shown(path.empty() ? call.view().file : std::filesystem::path(path));
     if (folders && !path.empty() && folder(call.files(), path)) {
-      call.commands().send(std::format(
-          "{}: param set {} folder {}", folders->first, folders->second, path));
+      handed(call, *folders, "folder", path);
       call.reply(std::format("opened {} in the graph", named));
     } else if (images && !path.empty() && image(path)) {
-      call.commands().send(
-          std::format("{}: param set {} file {}", images->first, images->second, path));
+      handed(call, *images, "file", path);
       call.reply(std::format("opened {} as a preview", named));
     } else if (window) {
-      in_window(call, window->first, window->second, path);
+      const std::string file = path.empty() ? call.view().file.string() : path;
+      readable(call, file);
+      handed(call, *window, "file", file);
       call.reply(std::format("opened {} in the editor", named));
     } else {
       in_program(call, path);
@@ -175,15 +208,14 @@ class Editor final : public VP::Operator {
     return word;
   }
 
-  // The editor in the window opens files, so a folder, or a file it cannot read, is
-  // refused here, naming the program's way, before the editor's param names it.
-  void in_window(VP::Call &call,
-                 std::string_view view,
-                 std::string_view editor,
-                 const std::string &path) const {
-    const std::string file = path.empty() ? call.view().file.string() : path;
+  // The editor in the window opens text files, so a folder or a file it cannot read is
+  // refused here, naming the program's way, before the editor's param names it; and so is
+  // a file that is not text, as a picture, a font or a video, which it would show as
+  // noise, and a save could write back broken (A02).
+  void readable(VP::Call &call, const std::string &file) const {
+    std::string bytes;
     try {
-      call.files().read(file);
+      bytes = call.files().read(file);
     } catch (const std::runtime_error &failure) {
       throw std::runtime_error(
           std::format("{}; the editor in the window opens files, and `: param unset {} "
@@ -192,7 +224,24 @@ class Editor final : public VP::Operator {
                       _name,
                       _program));
     }
-    call.commands().send(std::format("{}: param set {} file {}", view, editor, file));
+    if (const std::optional<std::size_t> at = not_text_at(bytes))
+      throw std::runtime_error(
+          std::format("{} is not text: {} at offset {}; the editor in the window opens "
+                      "text files",
+                      shown(file),
+                      bytes[*at] == '\0' ? "a zero byte" : "no UTF-8",
+                      *at));
+  }
+
+  // A file or a folder handed to the node a param names, through its param, after the
+  // panel holding that node shows, so a line the docking part refuses changes nothing.
+  static void handed(VP::Call &call,
+                     const std::pair<std::string, std::string> &node,
+                     std::string_view param,
+                     const std::string &path) {
+    call.commands().send(std::format("{}: panel show {}", node.first, node.second));
+    call.commands().send(
+        std::format("{}: param set {} {} {}", node.first, node.second, param, path));
   }
 
   void in_program(VP::Call &call, const std::string &path) const {

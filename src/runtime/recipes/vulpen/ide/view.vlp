@@ -116,11 +116,9 @@ recipe = find-bar
 param  = command-line.host=ide.graph.graph
 param  = command-line.finds=select,find
 
-# The graph of the view the terminal's lines go to, under a tab naming it; a file a press
-# opens shows the panel holding the editor.
+# The graph of the view the terminal's lines go to, under a tab naming it.
 [node "ide.graph"]
 recipe = graph-editor
-param  = graph.shows=ide.editor.text
 
 [node "ide.graph-panel"]
 recipe = panel
