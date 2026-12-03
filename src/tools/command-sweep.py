@@ -912,7 +912,7 @@ def variants(usage: Usage, words: Words) -> list[tuple[str, list[str], str]]:
 # Usages that change nothing a later line reads, but the ide's look: the state stays.
 LOOKS = ("help", "ls", "info", "complete", "view list", "recipe list", "selected", "probe",
          "gpu", "clear", "menu", "find", "jump", "focus", "zoom", "mode", "select", "cd",
-         "panel", "input", "image clear", "tab move", "arrange")
+         "panel", "input", "image clear", "tab move", "arrange", "graph show")
 
 
 def names_nothing(error: str, word: str) -> bool:

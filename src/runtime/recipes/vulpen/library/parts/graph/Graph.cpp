@@ -165,6 +165,13 @@ std::string typed_path(const std::filesystem::path &path) {
   return (typed.has_parent_path() ? typed : "." / typed).generic_string();
 }
 
+// Whether two paths name one place, each from where vulpen started or whole, as a line
+// gives a path either way.
+bool same_place(const std::filesystem::path &one, const std::filesystem::path &other) {
+  return std::filesystem::absolute(one).lexically_normal() ==
+         std::filesystem::absolute(other).lexically_normal();
+}
+
 // The folders of a view's level no node names: at its top, but the folders of what its
 // nodes share, the hidden ones and its hosted views', or in a node's inside; each shows
 // as a box, which a right press makes a node, as every folder in a view is a node's
@@ -315,6 +322,10 @@ void Graph::bind(VP::Bind &node) {
                      "folder's, as a second press on it does, or into a folder by its "
                      "path; .. goes up a level, as , does, and / to the top; with none, "
                      "says where the graph is, as the terminal's prompt shows it");
+  _show = node.command("graph show <path>",
+                       "goes to the folder holding a file or a folder, by its path, as "
+                       "cd goes to a folder, and selects the box showing it there, in "
+                       "focus, showing the graph's panel");
   _place = &node.output<VP_VIEW::Place>("place");
   _arrange = node.command("arrange",
                           "lays out the boxes the graph shows as it does alone, letting "
@@ -388,6 +399,8 @@ void Graph::cook(VP::Cook &frame) {
     }
   };
   lay_out();
+  if (!_at_home && !_homing)
+    _showing.clear(); // a person moved the graph, which stays where they moved it
   // Home again as the area changes size while at home, as the window is maximized.
   if (room && (std::exchange(_homing, false) || (_at_home && _area->extent != _homed))) {
     home();
@@ -395,6 +408,8 @@ void Graph::cook(VP::Cook &frame) {
     _at_home = _left.empty();
     if (!_left.empty())
       focus(std::exchange(_left, {}));
+    else if (!_showing.empty())
+      show_asked(frame);
   }
   // A press may send a line that edits the view shown, as open does the ide's own, or
   // closes it; the boxes, built from the view before, stay until the next frame.
@@ -440,6 +455,10 @@ void Graph::command(VP::Call &call) {
   }
   if (call.is(_cd)) {
     cd(call);
+    return;
+  }
+  if (call.is(_show)) {
+    show_path(call);
     return;
   }
   const std::string shown(call.commands().current());
@@ -546,28 +565,50 @@ void Graph::go_in(VP::Cook &frame) {
     enter(frame, at);
 }
 
+// The box graph show asked for in focus, kept there as home is kept: again as each
+// reading lays the level out anew, as a folder's files and relations come frames after
+// its folders, until a person moves the graph. Selected the first time a box shows it.
+void Graph::show_asked(VP::Cook &frame) {
+  const std::size_t at = focus(_showing);
+  if (at == no_box || std::exchange(_showing_selected, true))
+    return;
+  select(frame.commands(), std::span(&_boxes.boxes[at].name, 1));
+}
+
+// The box a level shows a thing in: a node's or a view's by its name, a folder's or a
+// file's by its path, and a file paired with its header by the header's box, which
+// shows it in a row; no_box for none.
+std::size_t Graph::box_of(std::string_view left) const {
+  const bool folders = !_relations->folder.empty();
+  const auto names = [&](const std::filesystem::path &file) {
+    return !file.empty() && same_place(file, left);
+  };
+  for (std::size_t at = 0; at < _boxes.boxes.size(); ++at)
+    if ((folders ? same_place(folder_of(at), left) : _boxes.boxes[at].name == left) ||
+        names(_boxes.boxes[at].opens) ||
+        std::ranges::any_of(rows_in(_boxes, at), names, &BoxRow::opens))
+      return at;
+  return no_box;
+}
+
 // The box left shown in the middle of the pointer, or of the area with the pointer out
 // of it, as near as two steps of the wheel short of going into it, but never farther
 // than home. Home stays as near as home was, so the steps to go up again stay as many.
-void Graph::focus(std::string_view left) {
-  const bool folders = !_relations->folder.empty();
-  for (std::size_t at = 0; at < _layout.placed().size(); ++at) {
-    if (folders ? folder_of(at) != std::filesystem::path(left).lexically_normal()
-                : _boxes.boxes[at].name != left)
-      continue;
-    const Placed &placed = _layout.placed()[at];
-    _pan_zoom.zoom =
-        std::max(std::min(enter_zoom, PanZoom::most) * _drawn /
-                     std::pow(PanZoom::step, static_cast<float>(focus_steps)),
-                 _home_zoom);
-    const glm::vec2 middle =
-        inside(*_area, _pointer)
-            ? _pointer
-            : glm::vec2(_area->offset) + glm::vec2(_area->extent) / 2.0f;
-    const glm::vec2 centre = glm::vec2(placed.at) + glm::vec2(placed.extent) / 2.0f;
-    _pan_zoom.pan = middle - glm::vec2(_area->offset) - centre * _pan_zoom.zoom;
-    return;
-  }
+// The box, or no_box for none laid out.
+std::size_t Graph::focus(std::string_view left) {
+  const std::size_t at = box_of(left);
+  if (at >= _layout.placed().size())
+    return no_box;
+  const Placed &placed = _layout.placed()[at];
+  _pan_zoom.zoom = std::max(std::min(enter_zoom, PanZoom::most) * _drawn /
+                                std::pow(PanZoom::step, static_cast<float>(focus_steps)),
+                            _home_zoom);
+  const glm::vec2 middle = inside(*_area, _pointer) ? _pointer
+                                                    : glm::vec2(_area->offset) +
+                                                          glm::vec2(_area->extent) / 2.0f;
+  const glm::vec2 centre = glm::vec2(placed.at) + glm::vec2(placed.extent) / 2.0f;
+  _pan_zoom.pan = middle - glm::vec2(_area->offset) - centre * _pan_zoom.zoom;
+  return at;
 }
 
 // A box as a line names it, as its menu's lines do: a node, a view or a folder no node
@@ -1308,6 +1349,7 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
 // hosts is, that view; and from the name of what lies outside, which has no role, a
 // level up. False for a box with no inside.
 template <class Port> bool Graph::enter(Port &port, std::size_t at) {
+  _showing.clear(); // another level, where the box asked for stays out of focus
   const Box &entered = _boxes.boxes[at];
   if (!entered.role) {
     if (row_under(at) != title_row)
@@ -1355,6 +1397,7 @@ void Graph::into_folder(Port &port, const std::filesystem::path &folder) {
 // comes frames after the folder asked: a press before it, as , pressed fast, finds none
 // yet or another repository's, and goes no further up, so it never leaves the repository.
 template <class Port> void Graph::leave(Port &port) {
+  _showing.clear();
   if (!_built_flat)
     return;
   if (const std::filesystem::path folder(_relations->asked); !folder.empty()) {
@@ -1478,6 +1521,7 @@ void Graph::cd(VP::Call &call) {
                    .generic_string());
     return;
   }
+  _showing.clear();
   const std::string_view to = call.arguments().front();
   const std::string &folder = _relations->asked;
   // A folder shown at the top goes no further up, so the line says why, and where else.
@@ -1547,6 +1591,45 @@ void Graph::cd(VP::Call &call) {
       throw std::runtime_error(std::format("{} holds nothing to go into", to));
     call.reply(std::format("went into {}", to));
   }
+}
+
+// The folder holding a file or a folder, by its path, as cd goes to a folder, and there
+// the box showing it, selected and in focus once the level is laid out, as a press on a
+// box selects it; and the graph's panel, as a person asking for a box looks at it. The
+// level the graph shows already is homed again, so the box shows there too. A path that
+// names nothing is refused (A02).
+void Graph::show_path(VP::Call &call) {
+  std::filesystem::path path =
+      std::filesystem::path(call.arguments().front()).lexically_normal();
+  if (path.filename().empty())
+    path = path.parent_path();
+  if (!path.has_parent_path())
+    path = "." / path;
+  const std::filesystem::path holding = path.parent_path();
+  const std::vector<std::string> names = call.files().list(holding.string());
+  const std::string name = path.filename().string();
+  if (std::ranges::find(names, name) == names.end() &&
+      std::ranges::find(names, name + '/') == names.end())
+    throw std::runtime_error(std::format("{} is no file or folder", typed_path(path)));
+  call.commands().send(std::format("{}: panel show {}", _view, _name));
+  const bool there = at_level(call, holding);
+  if (!there)
+    into_folder(call, holding);
+  _left.clear();
+  _showing = path.generic_string();
+  _showing_selected = false;
+  _at_home = true;
+  _homing = _homing || there;
+  call.reply(std::format("showed {} in the graph", typed_path(path)));
+}
+
+// Whether the boxes shown are a folder's level, as into_folder goes to it: the folder's
+// own, once read, or the top of the view whose folder it is.
+bool Graph::at_level(VP::Call &call, const std::filesystem::path &folder) const {
+  if (const std::optional<std::string> view = view_in(call, folder))
+    return *view == _shown && _relations->asked.empty() && _inside.empty();
+  return !_built_folder.empty() && _built_folder == _relations->asked &&
+         same_place(_relations->asked, folder);
 }
 
 // The folder of what shows, as it changes: the folder asked, as soon as a line asks it,
