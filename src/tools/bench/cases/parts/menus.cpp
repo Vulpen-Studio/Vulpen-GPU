@@ -77,6 +77,7 @@ std::vector<std::string> ide_usages() {
           "complete <line>",
           "focus [<node>]",
           "panel show <panel>",
+          "graph show <path>",
           "menu [<value>...]"};
 }
 

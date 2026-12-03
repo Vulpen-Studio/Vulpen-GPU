@@ -23,8 +23,9 @@
 // column in view, as it scrolls them across, turned sideways or with shift held; the
 // thumbs of the bars while a row, or a row's end, does not show, which a press on a
 // track holds; listed again every 120 frames; the file the editor in focus shows lit;
-// and a root that shows nothing, or a folder the open param names that shows nowhere,
-// named in the log.
+// on each row the menu a right press opens, a file's or a folder's, by its whole path,
+// none for a path holding a blank; and a root that shows nothing, or a folder the open
+// param names that shows nowhere, named in the log.
 
 namespace VP::bench {
 
@@ -85,16 +86,17 @@ private:
   std::string _file;
 };
 
-// The rows handed on, each its label, its role, whether lit, and its line.
+// The rows handed on, each its label, its role, whether lit, its line, and its menu's.
 std::string rows_of(const VP_VIEW::Items &items) {
   std::string text;
   for (const VP_VIEW::Item &item : items)
     text.append(text.empty() ? "" : " | ")
-        .append(std::format("{} ({}{}) {}",
+        .append(std::format("{} ({}{}) {}; {}",
                             escaped(item.label),
                             item.role ? VP_VIEW::role_names[*item.role] : "no role",
                             item.current ? ", lit" : "",
-                            item.command));
+                            item.command,
+                            item.menu.empty() ? "no menu" : item.menu));
   return text.empty() ? "no rows" : text;
 }
 
@@ -263,6 +265,10 @@ void cases(Bench &bench) {
     Framed gone({{"root", (folder / "gone").string()}});
     gone.bound();
     step(gone, 0, "a root not there");
+    Files::save(folder / "spaced" / "a b.txt", "");
+    Framed spaced({{"root", (folder / "spaced").string()}});
+    spaced.bound();
+    step(spaced, 0, "a file whose name holds a blank");
     // More files than it lists: scrolled as far as it goes, the last row is the 4096th.
     for (std::size_t index = 0; index < 4100; ++index)
       Files::save(folder / "many" / std::format("f{:04}", index), "");

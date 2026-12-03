@@ -28,7 +28,7 @@ zoom in <link> -> throws runtime_error: "zoom in <link> takes more columns than 
 "[node\ncd ..\n" -> throws runtime_error: "menu.ini:1: a section is a kind of thing pressed in brackets, as [node]"
 "[point]\ncd ..\n" -> throws runtime_error: "menu.ini:1: [point] is a word the menu command takes itself"
 "cd ..\n" -> throws runtime_error: "menu.ini:1: a line comes under a section, as [node]"
-the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dropped 15", "port 4", "joined 4", "manifest 9", ..., "relation 1", "selection 1", "tab 3", "project 7"] (21 items, those between #bf9737f77ed233ec)
+the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dropped 15", "port 4", "joined 4", "manifest 9", ..., "relation 1", "selection 1", "tab 3", "project 7"] (23 items, those between #64ff5b966f561987)
 
 ## Lines.h/only_marks
 "" -> true
@@ -81,7 +81,7 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 01 menu 01: answered "shut the menus"
 02 menu ground project 01: answered "opened the menu of ground project"
 03 menu node for a d 01: answered "opened the menu of node for a d"
-04 menu nope 01: throws runtime_error: "no section of menu.ini is named nope; it gives [ground], [inside...[tab], [project]" (261 characters, hash 34a0a322abca1e92)
+04 menu nope 01: throws runtime_error: "no section of menu.ini is named nope; it gives [ground], [inside...[tab], [project]" (289 characters, hash 0576a2a5c8b7a4de)
 05 menu for a 01: throws runtime_error: "menu takes sections, then for and the names of what it opens for, or no for"
 06 menu node for 01: throws runtime_error: "menu takes sections, then for and the names of what it opens for, or no for"
 07 menu point node info, none showing 01: throws runtime_error: "menu point takes a section and its words, while a menu shows"
@@ -1095,10 +1095,10 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 14", "dro
 ## Menus.cpp/Menus::press_for
 01 menu press file remove for two files 01: sent ["type remove a/notes.txt", "type remove a/A.cpp"]
 02 menu press node info for a 01: sent ["type info a"]
-03 menu press node param set for a, wanting words 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (395 characters, hash b5a361e93fc2d83e)
-04 menu press node for a 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (395 characters, hash b5a361e93fc2d83e)
-05 menu press node info for 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (395 characters, hash b5a361e93fc2d83e)
-06 menu press nope info for a 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (395 characters, hash b5a361e93fc2d83e)
+03 menu press node param set for a, wanting words 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (423 characters, hash 989ca8d9fa59989a)
+04 menu press node for a 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (423 characters, hash 989ca8d9fa59989a)
+05 menu press node info for 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (423 characters, hash 989ca8d9fa59989a)
+06 menu press nope info for a 01: throws runtime_error: "menu press takes a section, the words of one of its lines that n...[tab], [project]" (423 characters, hash 989ca8d9fa59989a)
 
 ## Menus.cpp/Menus::read
 01 menu node for a 1 line 01: answered "opened the menu of node for a"

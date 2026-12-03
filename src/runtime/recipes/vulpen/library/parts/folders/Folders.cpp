@@ -79,7 +79,9 @@ std::size_t cells_of(const Row &row) {
 // program changes shows too. The wheel scrolls it, and the thumbs of a bar down its
 // right edge and one across its bottom, which show while a row, or a row's end, does not;
 // it hands the list the rows in view alone, as many as a list shows, from the first
-// column in view. The file the editor in focus shows is lit, as current.
+// column in view. The file the editor in focus shows is lit, as current. A right press
+// on a row opens the menu menu.ini gives a file or a folder of the tree, which hit sends
+// as a tab's.
 class Folders final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
@@ -293,13 +295,16 @@ class Folders final : public VP::Operator {
 
   // A row as the list shows it: past the margin, two blanks a level, its mark and its
   // name, but the columns scrolled past, in its kind's role, a folder's warm or muted
-  // when hidden; a press on it sends its line. A row scrolled past whole keeps a blank,
-  // as a list draws an Item with no label as a rule.
+  // when hidden; a press on it sends its line, and a right press its menu, by its whole
+  // path, which the menus give the terminal from its prompt's folder; none for a path
+  // holding a blank, which a line would take for two names. A row scrolled past whole
+  // keeps a blank, as a list draws an Item with no label as a rule.
   VP_VIEW::Item item_of(const Row &row) const {
     const std::string_view name = name_of(row.path);
     const bool open = row.folder && std::ranges::binary_search(_listed_open, row.path);
     const std::string_view mark = !row.folder ? file_mark : open ? open_mark : shut_mark;
     const std::filesystem::path whole = (_root / row.path).lexically_normal();
+    const std::string path = whole.generic_string();
     const std::uint32_t hidden = VP_VIEW::role("hidden");
     const std::string label =
         std::format("{}{}{}{}",
@@ -308,9 +313,14 @@ class Folders final : public VP::Operator {
                     name,
                     row.folder ? "/" : "");
     return {.label = label.size() > _left ? label.substr(_left) : std::string(1, ' '),
-            .command = row.folder ? toggled(row.path, open)
-                                  : std::format("open {}", whole.generic_string()),
+            .command =
+                row.folder ? toggled(row.path, open) : std::format("open {}", path),
             .current = !row.folder && whole == _lit,
+            .menu = path.find_first_of(" \t") != std::string::npos
+                        ? std::string()
+                        : std::format("menu {} for {}",
+                                      row.folder ? "tree-folder" : "tree-file",
+                                      path),
             .role = !row.folder             ? file_role(name)
                     : name.starts_with('.') ? hidden
                                             : VP_VIEW::role("folder")};
