@@ -212,12 +212,16 @@ class Folders final : public VP::Operator {
         _widest = std::max(_widest, cells_of(row));
       _dirty = true;
     }
-    if (!std::exchange(_checked, true))
+    if (!std::exchange(_checked, true)) {
       check(frame);
+      _checked_open = _open;
+    }
   }
 
-  // Once a bind, a root that shows nothing and an open folder that no row shows are
-  // named, as a param set by hand may misspell one (A02).
+  // Once a bind, a root that shows nothing, and a folder the open param names anew that
+  // no row shows, are named, as a param set by hand may misspell one (A02). One it named
+  // at the check before, which a rename or a remove took since, is no misspelling: a
+  // press on a folder's row, or tree show, sets the param without it.
   void check(VP::Cook &frame) const {
     if (_rows.empty())
       frame.log(VP::Level::warn,
@@ -225,7 +229,9 @@ class Folders final : public VP::Operator {
                             "the folder, from the node's folder",
                             _root.generic_string(),
                             root_param));
-    for (const std::string &folder : _open)
+    std::vector<std::string> anew;
+    std::ranges::set_difference(_open, _checked_open, std::back_inserter(anew));
+    for (const std::string &folder : anew)
       if (!std::ranges::binary_search(_listed_open, folder))
         frame.log(VP::Level::warn,
                   std::format("param {} names {}, which is no folder under {} that "
@@ -436,13 +442,15 @@ class Folders final : public VP::Operator {
   VP_VIEW::Rect *_place = nullptr;            // where the list shows them
   VP::Upload<VP_VIEW::Rect> _thumbs;          // the bars', while they show
   // The rows, and the open folders that show, sorted, as last listed, the frame it was
-  // listed in, none before a bind's first, and whether those the param names were
-  // checked since the bind; the listing under way, kept so a listing allocates less.
+  // listed in, none before a bind's first, whether those the param names were checked
+  // since the bind, and those it named at the check, sorted; the listing under way, kept
+  // so a listing allocates less.
   std::vector<Row> _rows;
   std::size_t _widest = 0; // cells
   std::vector<std::string> _listed_open;
   std::optional<std::uint64_t> _listed_at;
   bool _checked = false;
+  std::vector<std::string> _checked_open;
   std::vector<Row> _listing;
   // The first row in view and how many fit, and the first column, as the rows handed on
   // hold them; the pointer, as the events so far left it, and whether shift is held, so

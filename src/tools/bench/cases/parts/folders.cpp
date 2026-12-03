@@ -283,6 +283,19 @@ void cases(Bench &bench) {
     Framed many({{"root", (folder / "many").string()}});
     many.bound();
     step(many, 0, "4100 files, scrolled to the end", {pointer({50, 50}), wheel(-2000)});
+    // Bound again once src/old went, as a rename or a remove binds a view again, the
+    // param still names it, which no hand misspelled: no warning names it. A name the
+    // param gives anew that no row shows, one does.
+    Files::save(folder / "src" / "old" / "a.txt", "");
+    Framed went({{"root", folder.string()}, {"open", "src,src/old"}});
+    went.bound();
+    step(went, 0, "src and src/old open");
+    Files::remove(folder / "src" / "old" / "a.txt"); // and src/old, left empty
+    went.bound();
+    step(went, 1, "src/old gone, bound again");
+    set(went.node.bind.params, "open", "src,src/old,typo");
+    went.bound();
+    step(went, 2, "typo named anew");
   });
 
   // tree show with a word, typed where given: what it sent and answered, or what it
