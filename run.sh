@@ -141,16 +141,18 @@ shown() {
   done
   [[ ! -t 2 ]] || printf '\r\033[K' >&2
 }
-said=
-if $verbose; then
-  { build vulpen || { echo "$retry"; build vulpen clean; }; } 2>&1 | tee -a "$log"
-  for target in "${opened[@]}"; do (build "$target") 2>&1 | tee -a "$log" || true; done
-else
+built() {
+  said=
+  if $verbose; then
+    { build vulpen || { echo "$retry"; build vulpen clean; }; } 2>&1 | tee -a "$log" || return
+    for target in "${opened[@]}"; do (build "$target") 2>&1 | tee -a "$log" || true; done
+    return
+  fi
   if ! build vulpen 2>&1 | shown; then
     printf '%s' "$said" >>"$log" # the first failure too, as what a clean tree mended
     echo "$retry" | tee -a "$log" >&2
     said=
-    build vulpen clean 2>&1 | shown || { printf '%s' "$said" | tee -a "$log" >&2; exit 1; }
+    build vulpen clean 2>&1 | shown || { printf '%s' "$said" | tee -a "$log" >&2; return 1; }
   fi
   for target in "${opened[@]}"; do
     said=
@@ -159,5 +161,29 @@ else
     printf '%s failed to build, so its nodes say why as vulpen starts; the build said it in %s\n' \
       "${target#vulpen_view_}" "$log" >&2
   done
-fi
-exec "$root/out/build/$preset/vulpen" "${arguments[@]}"
+}
+# A vulpen that cannot build or ends by a fault leaves no vulpen to ask ai from, so at a
+# terminal, with Claude Code installed, the person is offered Claude Code there, told what
+# failed and where the run's log is, and once it ends the build and the run start again.
+# Any other caller, as a script or a test, gets vulpen in this shell's place, as before. A
+# quit ends with 0, an interrupt or a kill with 128 and its signal, which a person sent.
+aboard=false
+[[ -t 0 && -t 2 ]] && python3 "$root/src/tools/claude/agent.py" where >/dev/null 2>&1 && aboard=true
+lifeboat() {
+  $aboard || return 1
+  stty sane 2>/dev/null || true # a vulpen that fell may have left the terminal raw
+  printf '%s\nAsk Claude Code to mend it here? [y/N] ' "$1" >&2
+  local reply
+  read -r reply && [[ $reply == [yY]* ]] || return 1
+  python3 "$root/src/tools/claude/agent.py" lifeboat "$1 The run's log is $log." || true
+}
+interrupted=130
+killed=143
+while :; do
+  until built; do lifeboat "Vulpen's engine failed to build, so Vulpen cannot start." || exit 1; done
+  $aboard || exec "$root/out/build/$preset/vulpen" "${arguments[@]}"
+  status=0
+  "$root/out/build/$preset/vulpen" "${arguments[@]}" || status=$?
+  ((status == 0 || status == interrupted || status == killed)) && exit "$status"
+  lifeboat "Vulpen ended with exit code $status." || exit "$status"
+done

@@ -10,6 +10,12 @@
       under ask, ask, which asks the person in Vulpen's terminal before Claude acts. The
       plugin's .mcp.json starts it in a person's own Claude Code, which then drives the
       Vulpen that runs from its folder.
+  agent.py where
+      Names the Claude Code ask runs, or exits naming why there is none.
+  agent.py lifeboat WORDS
+      Claude Code at the person's terminal, in this repository, asked WORDS: what run.sh
+      offers when Vulpen cannot build or ends by a fault, as no Vulpen then runs to ask
+      from.
 
 The part and this file talk through files in a mailbox, one per Vulpen run, in
 .vulpen/agent/ beside the part's manifest. Each side writes a file whole under another name, then
@@ -639,11 +645,28 @@ def safely(message: dict, asks: bool) -> dict:
         return {"error": {"code": -32603, "message": f"vulpen: {failure}"}}
 
 
+def lifeboat(words: str) -> None:
+    """Claude Code, as the person runs it, on their login as ask's is, told that no Vulpen
+    runs, so its vulpen tools have nothing to act on until run.sh starts one again."""
+    told = (f"{words} No Vulpen runs now, so the vulpen tools have nothing to act on. Find "
+            "the cause in the log and the tree, and mend it here; once you end, run.sh "
+            "builds Vulpen and runs it again.")
+    environment = {key: value for key, value in os.environ.items() if key not in API_KEYS}
+    subprocess.call([claude_program(), told], cwd=PLUGIN.parents[2], env=environment)
+
+
 def main() -> None:
     if len(sys.argv) == 4 and sys.argv[1] == "ask":
         ask(Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
         serve()
+    elif len(sys.argv) == 2 and sys.argv[1] == "where":
+        try:
+            print(claude_program())
+        except LookupError as missing:
+            sys.exit(str(missing))
+    elif len(sys.argv) == 3 and sys.argv[1] == "lifeboat":
+        lifeboat(sys.argv[2])
     else:
         sys.exit(__doc__)
 
