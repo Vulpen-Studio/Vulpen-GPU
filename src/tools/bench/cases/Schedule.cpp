@@ -338,10 +338,64 @@ void cases(Bench &bench) {
       });
     });
   });
+  // A mistake is said once until the view changes (A02): the fail-loud view says its own
+  // as it starts, nothing more while it is rebuilt as it was, as a build's swap and new
+  // window samples rebuild it, and all of them again once a line changes it. A row a
+  // step: how many lines it said at warn and error, and the first.
+  bench.check("Schedule.cpp/a mistake said once until the view changes", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    copy_built(rows.repo() / "src/tools/tests/mistakes", folder / "mistakes");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::info); });
+      const std::vector<std::string> said = rows.quiet([&] {
+        std::vector<std::string> lines;
+        Session session(*stage, debug_mirror(rows));
+        session.start(*stage, folder / "mistakes" / "view.vlp");
+        const auto step = [&](std::string_view what, auto &&change) {
+          change();
+          stage->engine.wait();
+          session.views->rebuild();
+          session.commands.frame();
+          std::size_t problems = 0;
+          std::string first;
+          for (const Logged &each : session.commands.log())
+            if (each.level <= Level::warn && ++problems == 1)
+              first = each.text;
+          lines.push_back(std::format("{} {}: says {}{}",
+                                      lines.size() + 1,
+                                      what,
+                                      problems,
+                                      first.empty() ? "" : ", first " + first));
+        };
+        const std::vector<std::string> mistakes{"mistakes"};
+        step("started", [] {});
+        step("loaded again as it was, as a build swaps in",
+             [&] { session.views->reload(mistakes); });
+        step("its draws made again, as for new window samples",
+             [&] { session.views->refit(); });
+        step("node set paint log=warn", [&] {
+          session.commands.send_typed("node set paint log=warn",
+                                      (folder / "mistakes").string());
+        });
+        step("loaded again as it was, once more",
+             [&] { session.views->reload(mistakes); });
+        stage->engine.wait();
+        return lines;
+      });
+      for (const std::string &each : said)
+        rows.row(here(each, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   for (const char *const id :
        {"Schedule.cpp/every project",
         "Schedule.cpp/the fail-loud view",
         "Schedule.cpp/a rebuild keeps what it can",
+        "Schedule.cpp/a mistake said once until the view changes",
         "Schedule.cpp/the fail-loud view, more mistakes",
         "Schedule.cpp/a draw counted on the GPU, its depth kept"}) {
     carries_layer(bench, id);

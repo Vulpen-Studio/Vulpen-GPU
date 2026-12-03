@@ -230,6 +230,7 @@ private:
   void size_stored(Stored &stored, VkExtent2D size);
   void make_passes();
   void cost_from(const Schedule *replaced);
+  void say_messages(const Schedule *replaced) const;
   void upload(const Bound &writer,
               std::uint32_t texture,
               std::span<const std::byte> pixels,

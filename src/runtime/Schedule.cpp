@@ -217,27 +217,50 @@ Schedule::Schedule(const Wiring &wiring,
     keep_stored(*replaced);
   make_passes();
   cost_from(replaced);
-  // Each error and warning names the line that last added or changed the node, if a file
-  // holds it, else the view's file, in its folder as the lines are. A node left out
-  // answers no command either.
-  const std::string file =
-      (view.file.parent_path().filename() / view.file.filename()).generic_string();
-  for (Bound &bound : _bound) {
+  // A node left out answers no command either.
+  for (Bound &bound : _bound)
     if (!bound.errors.empty())
       drop_commands(bound);
+  say_messages(replaced);
+}
+
+// Each error and warning names the line that last added or changed the node, if a file
+// holds it, else the view's file, in its folder as the lines are. The view as the
+// schedule it replaces ran it, rebuilt for the build's new code or for where its draws
+// go, says only what that one did not, so each is said once until the view changes
+// (A02): a project loaded, which the build swaps into right after, says it once.
+void Schedule::say_messages(const Schedule *replaced) const {
+  const std::string file =
+      (_view.file.parent_path().filename() / _view.file.filename()).generic_string();
+  const bool same = replaced && replaced->_view == _view;
+  // What a node says: its errors, or its warnings when it has none.
+  const auto says = [](const Bound &bound) -> const std::vector<std::string> & {
+    return bound.errors.empty() ? bound.warnings : bound.errors;
+  };
+  // The node of that name in the schedule replaced, if it ran the view as it is.
+  const auto before = [&](std::string_view node) -> const Bound * {
+    if (!same)
+      return nullptr;
+    const auto found = replaced->_places.find(node);
+    return found == replaced->_places.end() ? nullptr : &replaced->_bound[found->second];
+  };
+  for (const Bound &bound : _bound) {
+    const Bound *const was = before(bound.node->name);
+    const auto said = [&](const std::string &message) {
+      return was && was->errors.empty() == bound.errors.empty() &&
+             std::ranges::find(says(*was), message) != says(*was).end();
+    };
     const std::string named =
         std::format("{} node {}",
                     bound.node->where.empty() ? file : bound.node->where,
                     bound.node->name);
     // A node only waiting for the build says so quietly: the build says why if it fails.
-    const bool waiting = bound.only_waits();
-    for (const std::string &error : bound.errors)
-      _wiring.log.write(waiting ? Level::info : Level::error,
-                        Tag::nod,
-                        std::format("{}: {}", named, error));
-    if (bound.errors.empty())
-      for (const std::string &warning : bound.warnings)
-        _wiring.log.write(Level::warn, Tag::nod, std::format("{}: {}", named, warning));
+    const Level level = bound.errors.empty() ? Level::warn
+                        : bound.only_waits() ? Level::info
+                                             : Level::error;
+    for (const std::string &message : says(bound))
+      if (!said(message))
+        _wiring.log.write(level, Tag::nod, std::format("{}: {}", named, message));
   }
 }
 

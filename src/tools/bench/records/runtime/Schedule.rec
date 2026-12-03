@@ -24,6 +24,14 @@ port seen.depth: image read Texture, joined
 the device goes -> done
 three frames -> done
 
+## Schedule.cpp/a mistake said once until the view changes
+1 started: says 19, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
+2 loaded again as it was, as a build swaps in: says 0
+3 its draws made again, as for new window samples: says 0
+4 node set paint log=warn: says 12, first {!!!} mistakes/view.vlp:15 node wrong: the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin WrongName WrongType, so its node names the one it runs, as operator = <name>; VP_OPERATOR(<class>) registers one
+5 loaded again as it was, once more: says 0
+the device goes -> done
+
 ## Schedule.cpp/a rebuild keeps what it can
 mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} fill: values of 256 bytes on the GPU

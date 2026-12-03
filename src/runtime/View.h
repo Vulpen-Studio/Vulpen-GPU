@@ -95,12 +95,16 @@ inline bool within(std::string_view node, std::string_view other) {
 struct Param {
   std::string key;
   std::string value;
+
+  bool operator==(const Param &) const = default;
 };
 
 // The format of an image its C++ fills, as Vulkan names it (VK04): an image word.
 struct ImagePort {
   std::string port;
   std::string format;
+
+  bool operator==(const ImagePort &) const = default;
 };
 
 // One manifest section. A node is the folder its name names (RV08): ui.panel is ui/panel/
@@ -136,6 +140,7 @@ struct Node {
   std::filesystem::path folder;
   std::filesystem::path module;
 
+  bool operator==(const Node &) const = default;
   // Whether it uses a recipe of the library as it is, as only the library's own nodes
   // do, or, unfolded, became one; a drop's copy names its recipe with an @ and its
   // fingerprint.
@@ -204,6 +209,7 @@ struct Endpoint {
   std::string node;
   std::string port;
 
+  bool operator==(const Endpoint &) const = default;
   bool view() const {
     return port.empty();
   }
@@ -218,6 +224,8 @@ struct Connection {
   std::string name;
   Endpoint from;
   std::vector<Endpoint> to;
+
+  bool operator==(const Connection &) const = default;
 };
 
 // One word of a section and its value, as a save writes it.
@@ -257,6 +265,8 @@ struct Child {
   std::string name;
   std::filesystem::path file; // absolute
   std::string where;          // as a node's
+
+  bool operator==(const Child &) const = default;
 };
 
 // A view is a project: the views it hosts, its nodes and their connections. The model
@@ -267,6 +277,8 @@ struct View {
   std::vector<Child> children;
   std::vector<Node> nodes;
   std::vector<Connection> connections;
+
+  bool operator==(const View &) const = default;
 };
 
 // The node of a port as a line names it, node.port, and the whole for a name with no dot.
