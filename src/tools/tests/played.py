@@ -19,7 +19,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from harness import ROOT, problems
+from harness import ROOT, problems, unmount
 from soak import SWAP_TIMEOUT, Run  # a run whose lines are read as they come
 
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
@@ -58,33 +58,36 @@ def main() -> None:
     vulpen = sys.argv[1]
     with tempfile.TemporaryDirectory() as temporary:
         view = Path(temporary) / f"played-{os.getpid()}"
-        (view / "ender").mkdir(parents=True)
-        (view / "view.vlp").write_text(VIEW, encoding="utf-8")
-        (view / "ender" / "Ender.cpp").write_text(ENDER, encoding="utf-8")
-        notes = view / "notes.txt"
-        notes.write_text("as hosted\n", encoding="utf-8")
-        # The CLI hosts it once, which builds its module, as run.sh builds a project it
-        # starts; that run may end at the node's quit, as nothing changed yet.
-        cli = Run(vulpen, [CLI, "--fps", 60, "--log", "info"], headless=True, listen=True,
-                  typed=True)
-        cli.type(f"view load {view}")
-        if "{!!!}" in (line := cli.wait_for("and swapped", SWAP_TIMEOUT)):
-            sys.exit(f"hosting the project was refused: {line.strip()}")
-        if cli.process.poll() is None:
-            cli.process.terminate()
-            cli.process.wait()
-        alone = Run(vulpen, [view / "view.vlp", "--fps", 60, "--frames", FRAMES, "--log",
-                             "info"], headless=True, listen=True)
-        alone.wait_for("live code:", SWAP_TIMEOUT)
-        with notes.open("a", encoding="utf-8") as file:
-            file.write(CHANGE)
-        said = alone.wait_for("quit:", ENDED_S)
-        end = time.monotonic() + ENDED_S
-        while alone.process.poll() is None and time.monotonic() < end:
-            time.sleep(0.1)
-        kept = notes.read_text(encoding="utf-8")
-        if alone.process.poll() is None:
-            alone.process.kill()
+        try:
+            (view / "ender").mkdir(parents=True)
+            (view / "view.vlp").write_text(VIEW, encoding="utf-8")
+            (view / "ender" / "Ender.cpp").write_text(ENDER, encoding="utf-8")
+            notes = view / "notes.txt"
+            notes.write_text("as hosted\n", encoding="utf-8")
+            # The CLI hosts it once, which builds its module, as run.sh builds a project
+            # it starts; that run may end at the node's quit, as nothing changed yet.
+            cli = Run(vulpen, [CLI, "--fps", 60, "--log", "info"], headless=True,
+                      listen=True, typed=True)
+            cli.type(f"view load {view}")
+            if "{!!!}" in (line := cli.wait_for("and swapped", SWAP_TIMEOUT)):
+                sys.exit(f"hosting the project was refused: {line.strip()}")
+            if cli.process.poll() is None:
+                cli.process.terminate()
+                cli.process.wait()
+            alone = Run(vulpen, [view / "view.vlp", "--fps", 60, "--frames", FRAMES,
+                                 "--log", "info"], headless=True, listen=True)
+            alone.wait_for("live code:", SWAP_TIMEOUT)
+            with notes.open("a", encoding="utf-8") as file:
+                file.write(CHANGE)
+            said = alone.wait_for("quit:", ENDED_S)
+            end = time.monotonic() + ENDED_S
+            while alone.process.poll() is None and time.monotonic() < end:
+                time.sleep(0.1)
+            kept = notes.read_text(encoding="utf-8")
+            if alone.process.poll() is None:
+                alone.process.kill()
+        finally:
+            unmount(vulpen, view)
     failures = [problem for problem in problems("\n".join(alone.problems))]
     if PLAYED not in said:
         failures.append(f"quit did not end the run as played: {said.strip()}")

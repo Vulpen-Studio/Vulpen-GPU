@@ -41,6 +41,22 @@ def run(vulpen: str, arguments: list, headless: bool = True,
     return done.returncode, done.stdout + done.stderr
 
 
+def unmount(vulpen: str, folder: Path) -> None:
+    """Takes the line of a view hosted from outside projects/ out of the build's
+    mounted-views again (CMakeLists.txt), so a test leaves the build as it found it.
+    vulpen drops a gone folder's line only as it next writes the file, and until then a
+    Visual Studio build keeps the folder's project and fails on its gone files (C1083);
+    the file changed, the next build configures anew."""
+    mounts = Path(vulpen).resolve().parent / "mounted-views"
+    if not mounts.is_file():
+        return
+    lines = mounts.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if Path(line) != folder]
+    if kept != lines:
+        mounts.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8",
+                          newline="\n")
+
+
 def problems(output: str) -> list[str]:
     return [line for line in output.splitlines() if PROBLEM.search(line)]
 
