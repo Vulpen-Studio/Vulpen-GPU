@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,6 +35,8 @@ constexpr std::string_view shut_mark = "+ ";
 constexpr std::string_view open_mark = "- ";
 constexpr std::string_view file_mark = "  ";
 constexpr std::size_t level_cells = 2; // blanks a level further down the tree
+// Blanks before every row, so the tree starts clear of the panel's left edge.
+constexpr std::size_t margin_cells = 2;
 // Frames between listings of the folders shown, so a file another program makes or
 // removes shows within two seconds at 60 a second, as the relations part reads anew.
 constexpr std::uint64_t every = 120;
@@ -59,6 +62,13 @@ std::string_view name_of(std::string_view path) {
   return path.substr(path.rfind('/') + 1);
 }
 
+// The cells a row's label takes, a byte each, as a list counts them: the margin, its
+// level's blanks, its mark and its name, a folder's with a / after it.
+std::size_t cells_of(const Row &row) {
+  return margin_cells + row.depth * level_cells + shut_mark.size() +
+         name_of(row.path).size() + (row.folder ? 1 : 0);
+}
+
 // The folders and files under a root folder as rows of a tree, for a list to show and a
 // hit to press: under a folder its open param names, the folders and files it holds, a
 // level further in, folders first. A press on a folder sends the line that opens or
@@ -66,8 +76,10 @@ std::string_view name_of(std::string_view path) {
 // them again (V08); on a file, open, whose owner hands it to the editor holding it, or
 // to the preview of an image, so a file shows in one tab (V06). It lists the folders
 // shown again every two seconds, and as a line moves or removes a file, so what another
-// program changes shows too. The wheel scrolls it; it hands the list the rows in view
-// alone, as many as a list shows. The file the editor in focus shows is lit, as current.
+// program changes shows too. The wheel scrolls it, and the thumbs of a bar down its
+// right edge and one across its bottom, which show while a row, or a row's end, does not;
+// it hands the list the rows in view alone, as many as a list shows, from the first
+// column in view. The file the editor in focus shows is lit, as current.
 class Folders final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
@@ -91,6 +103,7 @@ class Folders final : public VP::Operator {
     _typed = connected("typed") ? &node.input<VP_VIEW::Typed>("typed") : nullptr;
     _items = &node.output<VP_VIEW::Items>("rows");
     _place = &node.output<VP_VIEW::Rect>("place");
+    _thumbs = node.upload<VP_VIEW::Rect>("thumbs", 2);
     node.output<VP_VIEW::Items>("tabs") = {
         {.label = std::format("{}/", _root.filename().string()), .current = true}};
     // The open folders may differ, which a row's mark shows even where the rows are the
@@ -121,9 +134,7 @@ class Folders final : public VP::Operator {
     return root.has_filename() ? root : root.parent_path();
   }
 
-  // The rows as the folders hold them now. Once a bind, a root that shows nothing and an
-  // open folder that no row shows are named, as a param set by hand may misspell one
-  // (A02).
+  // The rows as the folders hold them now, and the cells the widest takes.
   void relist(VP::Cook &frame) {
     _listed_at = frame.index();
     _listing.clear();
@@ -132,10 +143,18 @@ class Folders final : public VP::Operator {
     std::ranges::sort(_listed_open);
     if (_listing != _rows) {
       std::swap(_listing, _rows);
+      _widest = 0;
+      for (const Row &row : _rows)
+        _widest = std::max(_widest, cells_of(row));
       _dirty = true;
     }
-    if (std::exchange(_checked, true))
-      return;
+    if (!std::exchange(_checked, true))
+      check(frame);
+  }
+
+  // Once a bind, a root that shows nothing and an open folder that no row shows are
+  // named, as a param set by hand may misspell one (A02).
+  void check(VP::Cook &frame) const {
     if (_rows.empty())
       frame.log(VP::Level::warn,
                 std::format("{} holds no file and no folder to show: param {} names "
@@ -176,27 +195,67 @@ class Folders final : public VP::Operator {
     }
   }
 
-  // The rows keep clear of the area's edges, as many showing as fit, and as a list
-  // shows; the wheel over the area scrolls them, never past the last.
+  // The rows keep clear of the area's edges and of the bars down its right edge and
+  // across its bottom, as many showing as fit, and as a list shows, never scrolled past
+  // the last; across, as many columns as fit of those the widest row takes.
   void scroll(VP::Cook &frame) {
     const VP_VIEW::Rect &area = *_area;
-    const glm::uvec2 room(2 * edge_room);
+    const glm::uvec2 room(2 * edge_room + Scroll::width);
     *_place = {.offset = area.offset + edge_room,
                .extent = glm::max(area.extent, room) - room};
-    const std::uint32_t cell = _font->font.cell.y;
+    const glm::uvec2 cell = _font->font.cell;
     const std::size_t fit =
-        cell == 0 ? 0 : std::min(_place->extent.y / cell, VP_VIEW::list_rows);
+        cell.y == 0 ? 0 : std::min(_place->extent.y / cell.y, VP_VIEW::list_rows);
+    const std::size_t across = cell.x == 0 ? 0 : _place->extent.x / cell.x;
     _scroll.fit(_rows.size(), fit, _rows.size() - std::min(_rows.size(), fit));
-    for (const VP::Event &event : frame.input().events())
-      if (event.kind == VP::Event::Kind::pointer)
-        _pointer = event.at;
-      else if (event.kind == VP::Event::Kind::wheel && VP_VIEW::contains(area, _pointer))
-        _scroll.wheel(event.turn.y);
-    if (_scroll.first() == _first && fit == _fit)
+    _columns.fit(_widest, across, _widest - std::min(_widest, across));
+    pointed(frame, area);
+    thumbs(frame, area);
+    if (_scroll.first() == _first && fit == _fit && _columns.first() == _left)
       return;
     _first = _scroll.first();
     _fit = fit;
+    _left = _columns.first();
     _dirty = true;
+  }
+
+  // The wheel over the area turns the rows, or the columns as it turns sideways or with
+  // shift held, as the editor's, and a press on a bar's track holds its thumb, which the
+  // pointer then moves until the press lets go. A press elsewhere is a row's, which hit
+  // sends.
+  void pointed(VP::Cook &frame, const VP_VIEW::Rect &area) {
+    for (const VP::Event &event : frame.input().events())
+      if (event.kind == VP::Event::Kind::pointer) {
+        _pointer = event.at;
+        _scroll.drag(_pointer, _scroll.track(area));
+        _columns.drag(_pointer, _columns.track(area));
+      } else if (event.kind == VP::Event::Kind::wheel &&
+                 VP_VIEW::contains(area, _pointer)) {
+        const glm::vec2 turn = _sideways ? glm::vec2(event.turn.y, 0.0f) : event.turn;
+        _scroll.wheel(turn.y);
+        _columns.wheel(turn.x);
+      } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
+        if (!event.down) {
+          _scroll.release();
+          _columns.release();
+        } else if (!_scroll.press(_pointer, _scroll.track(area))) {
+          _columns.press(_pointer, _columns.track(area));
+        }
+      } else if (event.kind == VP::Event::Kind::key && event.name == "shift") {
+        _sideways = event.down;
+      } else if (event.kind == VP::Event::Kind::focus && !event.down) {
+        _sideways = false; // let go while the window had no focus, which no event says
+      }
+  }
+
+  // Each bar's thumb, while a row, or a row's end, does not show.
+  void thumbs(VP::Cook &frame, const VP_VIEW::Rect &area) {
+    const std::span<VP_VIEW::Rect> drawn = frame.write(_thumbs);
+    std::size_t count = 0;
+    for (const Scroll *bar : {&_scroll, &_columns})
+      if (const std::optional<VP_VIEW::Rect> thumb = bar->thumb(bar->track(area)))
+        drawn[count++] = *thumb;
+    frame.write(_thumbs, count);
   }
 
   // The file the editor in focus shows, or the editor in focus last, or with neither
@@ -232,19 +291,23 @@ class Folders final : public VP::Operator {
       *_items = std::move(items);
   }
 
-  // A row as the list shows it: two blanks a level, its mark and its name, in its kind's
-  // role, a folder's warm or muted when hidden; a press on it sends its line.
+  // A row as the list shows it: past the margin, two blanks a level, its mark and its
+  // name, but the columns scrolled past, in its kind's role, a folder's warm or muted
+  // when hidden; a press on it sends its line. A row scrolled past whole keeps a blank,
+  // as a list draws an Item with no label as a rule.
   VP_VIEW::Item item_of(const Row &row) const {
     const std::string_view name = name_of(row.path);
     const bool open = row.folder && std::ranges::binary_search(_listed_open, row.path);
     const std::string_view mark = !row.folder ? file_mark : open ? open_mark : shut_mark;
     const std::filesystem::path whole = (_root / row.path).lexically_normal();
     const std::uint32_t hidden = VP_VIEW::role("hidden");
-    return {.label = std::format("{}{}{}{}",
-                                 std::string(row.depth * level_cells, ' '),
-                                 mark,
-                                 name,
-                                 row.folder ? "/" : ""),
+    const std::string label =
+        std::format("{}{}{}{}",
+                    std::string(margin_cells + row.depth * level_cells, ' '),
+                    mark,
+                    name,
+                    row.folder ? "/" : "");
+    return {.label = label.size() > _left ? label.substr(_left) : std::string(1, ' '),
             .command = row.folder ? toggled(row.path, open)
                                   : std::format("open {}", whole.generic_string()),
             .current = !row.folder && whole == _lit,
@@ -282,20 +345,26 @@ class Folders final : public VP::Operator {
   const VP_VIEW::Typed *_typed = nullptr;     // a connection's; none for none
   VP_VIEW::Items *_items = nullptr;           // the rows in view, for the list
   VP_VIEW::Rect *_place = nullptr;            // where the list shows them
+  VP::Upload<VP_VIEW::Rect> _thumbs;          // the bars', while they show
   // The rows, and the open folders that show, sorted, as last listed, the frame it was
   // listed in, none before a bind's first, and whether those the param names were
   // checked since the bind; the listing under way, kept so a listing allocates less.
   std::vector<Row> _rows;
+  std::size_t _widest = 0; // cells
   std::vector<std::string> _listed_open;
   std::optional<std::uint64_t> _listed_at;
   bool _checked = false;
   std::vector<Row> _listing;
-  // The first row in view and how many fit, as the rows handed on hold them, and the
-  // pointer, as the events so far left it.
+  // The first row in view and how many fit, and the first column, as the rows handed on
+  // hold them; the pointer, as the events so far left it, and whether shift is held, so
+  // the wheel scrolls across.
   Scroll _scroll;
+  Scroll _columns{Scroll::Axis::across};
   std::size_t _first = 0;
   std::size_t _fit = 0;
+  std::size_t _left = 0;
   glm::vec2 _pointer{};
+  bool _sideways = false;
   // The editor in focus last, the file it shows, as it gave it and whole, and whether the
   // rows handed on differ from what they would be now.
   std::string _last;

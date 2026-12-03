@@ -1,11 +1,12 @@
-# The file-tree component: folders, list, rects, glyphs and hit: the folders and files
-# under a folder as a tree, a row each, where a press on a folder opens or shuts it and a
-# press on a file opens it. Its host connects the Rect it fills to folders.area, a font's
-# metrics to folders.font and list.font, a palette to rects and glyphs, and a font and its
-# atlas to glyphs; and may connect a text part's editors to folders.editors and the keys
-# part's typed to folders.typed, so the file the editor in focus shows is lit. Its
-# folders' tabs name the folder at the top, for a panel's tab strip, so a file tree is
-# this in a panel.
+# The file-tree component: folders, list, rects, glyphs, thumbs and hit: the folders and
+# files under a folder as a tree, a row each, where a press on a folder opens or shuts it
+# and a press on a file opens it, and the thumbs of scroll bars down its right edge and
+# across its bottom while a row, or a row's end, does not show. Its host connects the Rect
+# it fills to folders.area, a font's metrics to folders.font and list.font, a palette to
+# rects, glyphs and thumbs, and a font and its atlas to glyphs; and may connect a text
+# part's editors to folders.editors and the keys part's typed to folders.typed, so the
+# file the editor in focus shows is lit. Its folders' tabs name the folder at the top,
+# for a panel's tab strip, so a file tree is this in a panel.
 [manifest]
 version = 1
 
@@ -26,6 +27,9 @@ recipe = rects
 
 [node "file-tree.glyphs"]
 recipe = glyphs
+
+[node "file-tree.thumbs"]
+recipe = rects
 
 [node "file-tree.hit"]
 recipe = hit
@@ -60,3 +64,7 @@ to   = file-tree.hit.rects
 [connection "marks"]
 from = file-tree.list.marks
 to   = file-tree.hit.marks
+
+[connection "thumbs"]
+from = file-tree.folders.thumbs
+to   = file-tree.thumbs.rects

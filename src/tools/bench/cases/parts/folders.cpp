@@ -19,9 +19,12 @@
 // tree, folders first, under an open folder what it holds a level further in, each in
 // its kind's role; on a folder the line that opens it, or shuts it with the folders in
 // it, on a file open with its whole path; only the rows in view, inside the area by the
-// list's frame, as the wheel over the area scrolls them; listed again every 120 frames;
-// the file the editor in focus shows lit; and a root that shows nothing, or a folder the
-// open param names that shows nowhere, named in the log.
+// list's frame and the bars, as the wheel over the area scrolls them, and from the first
+// column in view, as it scrolls them across, turned sideways or with shift held; the
+// thumbs of the bars while a row, or a row's end, does not show, which a press on a
+// track holds; listed again every 120 frames; the file the editor in focus shows lit;
+// and a root that shows nothing, or a folder the open param names that shows nowhere,
+// named in the log.
 
 namespace VP::bench {
 
@@ -96,7 +99,8 @@ std::string rows_of(const VP_VIEW::Items &items) {
 }
 
 // The node as the ide's view names it, its font's cell 8 by 16 pixels, and its area 200
-// by 72 at 10, 20, so its rows keep 4 pixels from each edge and 4 of them fit.
+// by 82 at 10, 20, so its rows keep 4 pixels from each edge, and the bars' 10 more from
+// the right and the bottom: 4 rows fit, and 22 columns.
 struct Framed {
   Running<Folders> node;
   FakeInput input;
@@ -104,7 +108,7 @@ struct Framed {
   explicit Framed(Params params) : node(std::move(params)) {
     node.bind.node_name = "ide.files.folders";
     node.bind.view_named = "ide";
-    area({200, 72});
+    area({200, 82});
     node.port<VP_VIEW::Metrics>("font").font.cell = {8, 16};
   }
   void area(glm::uvec2 extent) {
@@ -122,6 +126,13 @@ struct Framed {
     node.cook.file_port = &node.files;
     node.cook.input_port = &input;
   }
+  // The thumbs the frame drew, as the upload holds them.
+  std::vector<VP_VIEW::Rect> thumbs() {
+    const std::span<const std::byte> bytes =
+        std::span(node.cook.written[0]).first(node.cook.used[0] * sizeof(VP_VIEW::Rect));
+    const auto *first = reinterpret_cast<const VP_VIEW::Rect *>(bytes.data());
+    return {first, first + node.cook.used[0]};
+  }
 };
 
 Event pointer(glm::vec2 at) {
@@ -130,6 +141,18 @@ Event pointer(glm::vec2 at) {
 
 Event wheel(float turn) {
   return {.kind = Event::Kind::wheel, .turn = {0.0f, turn}};
+}
+
+Event sideways(float turn) {
+  return {.kind = Event::Kind::wheel, .turn = {turn, 0.0f}};
+}
+
+Event shift(bool down) {
+  return {.kind = Event::Kind::key, .down = down, .name = "shift"};
+}
+
+Event left(bool down) {
+  return {.kind = Event::Kind::button, .down = down, .name = "left"};
 }
 
 } // namespace
@@ -171,10 +194,11 @@ void cases(Bench &bench) {
       frame.node.cook.said.clear();
       frame.node.cooked();
       rows.row(
-          here(std::format("{} -> {}; place {}; logged {}",
+          here(std::format("{} -> {}; place {}; thumbs {}; logged {}",
                            what,
                            rows_of(frame.node.port<VP_VIEW::Items>("rows")),
                            show(frame.node.port<VP_VIEW::Rect>("place"), rows.names()),
+                           show(frame.thumbs(), rows.names()),
                            show(frame.node.cook.said, rows.names())),
                folder));
     };
@@ -190,6 +214,29 @@ void cases(Bench &bench) {
     step(open, 2, "the wheel turned off the area", {pointer({0, 0}), wheel(-1)});
     step(open, 3, "a step down over it", {pointer({50, 50}), wheel(-1)});
     step(open, 4, "two more", {wheel(-1), wheel(-1)});
+    // Five columns of the widest row's 15 fit: turned sideways, the wheel scrolls 3, with
+    // shift held a step down does, and two more go as far as the row's end shows, where
+    // a row scrolled past whole keeps a blank. A press on the track before the thumb
+    // takes the thumb's middle there, and a drag moves it; let go, it stays.
+    Framed narrow({{"root", folder.string()}, {"open", "src/runtime,src"}});
+    narrow.area({60, 82});
+    narrow.bound();
+    step(narrow, 0, "5 of 15 columns fit");
+    step(narrow,
+         1,
+         "the wheel turned sideways over it",
+         {pointer({30, 50}), sideways(-1)});
+    step(
+        narrow, 2, "a step down with shift held", {shift(true), wheel(-1), shift(false)});
+    step(narrow, 3, "two more across", {sideways(-1), sideways(-1)});
+    step(narrow,
+         4,
+         "a press on the across track's start",
+         {pointer({12, 95}), left(true)});
+    step(narrow, 5, "dragged right", {pointer({35, 95})});
+    step(narrow, 6, "let go, then moved", {left(false), pointer({58, 95})});
+    step(narrow, 7, "a press low on the down track", {pointer({65, 100}), left(true)});
+    step(narrow, 8, "let go", {left(false)});
     Files::save(folder / "src" / "new.h", "");
     step(open, 119, "a file made, before the next listing");
     step(open, 120, "at the next listing");

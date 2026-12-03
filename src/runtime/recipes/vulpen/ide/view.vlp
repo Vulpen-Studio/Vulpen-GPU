@@ -496,6 +496,7 @@ to   = ide.files-panel.rects.palette
 to   = ide.files-panel.glyphs.palette
 to   = ide.files.rects.palette
 to   = ide.files.glyphs.palette
+to   = ide.files.thumbs.palette
 to   = ide.editor-panel.rects.palette
 to   = ide.editor-panel.glyphs.palette
 to   = ide.editor.rects.palette
