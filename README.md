@@ -66,7 +66,7 @@
 - **Exportable.** `view export` builds a program of its own for Linux or Windows, shipping none of the project's code. Android soon.
 - **Extensive logging.** Every run's log names the machine and its GPU driver. A failure leaves its last lines and a session to replay, a crash its stack.
 - **Broad hardware support.** Vulkan 1.1 and up, on Linux (x64 and arm64) and Windows. Tested on NVIDIA and AMD GPUs, and on the CPU with lavapipe.
-- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make it fast to build with coding agents, as [`AGENTS.md`](AGENTS.md) shows. Claude in the terminal soon.
+- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make it fast to build with coding agents, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
 
 ## Quick start
 
