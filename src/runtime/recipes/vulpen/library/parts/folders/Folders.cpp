@@ -17,8 +17,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -81,7 +83,8 @@ std::size_t cells_of(const Row &row) {
 // it hands the list the rows in view alone, as many as a list shows, from the first
 // column in view. The file the editor in focus shows is lit, as current. A right press
 // on a row opens the menu menu.ini gives a file or a folder of the tree, which hit sends
-// as a tab's.
+// as a tab's. tree show opens the folders down to a path, as presses on them would, and
+// brings its row into view, lit.
 class Folders final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
@@ -106,6 +109,11 @@ class Folders final : public VP::Operator {
     _items = &node.output<VP_VIEW::Items>("rows");
     _place = &node.output<VP_VIEW::Rect>("place");
     _thumbs = node.upload<VP_VIEW::Rect>("thumbs", 2);
+    _show =
+        node.command("tree show <path>",
+                     "opens the folders holding a file or a folder in the tree, by its "
+                     "path, as presses on them do, and brings its row into view, lit, "
+                     "showing the tree's panel");
     node.output<VP_VIEW::Items>("tabs") = {
         {.label = std::format("{}/", _root.filename().string()), .current = true}};
     // The open folders may differ, which a row's mark shows even where the rows are the
@@ -125,6 +133,56 @@ class Folders final : public VP::Operator {
       hand_rows();
   }
 
+  // The folders holding a file or a folder open, by the line a press on each sends, so a
+  // save keeps them (V08), and the tree's panel shown, as a person asking for a row looks
+  // at it; the row lit at once, and brought into view once the rows list it, after the
+  // bind the line brings.
+  void command(VP::Call &call) override {
+    std::filesystem::path path(call.resolved(call.arguments().front()));
+    if (path.filename().empty())
+      path = path.parent_path();
+    const std::filesystem::path below = below_root(call.files(), path);
+    std::vector<std::string> folders = _listed_open;
+    std::filesystem::path holding;
+    for (auto step = below.begin(); std::next(step) != below.end(); ++step) {
+      holding /= *step;
+      if (const std::string folder = holding.generic_string();
+          !std::ranges::binary_search(folders, folder))
+        folders.insert(std::ranges::upper_bound(folders, folder), folder);
+    }
+    if (folders != _listed_open)
+      call.commands().send(std::format(
+          "{}: param set {} {} {}", _view, _name, open_param, joined_names(folders)));
+    call.commands().send(std::format("{}: panel show {}", _view, _name));
+    _revealing = below.generic_string();
+    _revealing_listed = false;
+    _lit = path;
+    _dirty = true;
+    call.reply(std::format("showed {} in the tree", _revealing));
+  }
+
+  // A path tree show takes, from the root: a file or a folder under it. The root, a path
+  // outside it, or one naming nothing is refused (A02).
+  std::filesystem::path below_root(VP::FilePort &files,
+                                   const std::filesystem::path &path) const {
+    const std::filesystem::path below = path.lexically_relative(_root);
+    if (below.empty() || *below.begin() == "..")
+      throw std::runtime_error(std::format("{} is outside {}, the folder the tree shows",
+                                           path.generic_string(),
+                                           _root.generic_string()));
+    if (below == ".")
+      throw std::runtime_error(std::format(
+          "{} is the folder the tree shows, its tab: tree show takes what it holds",
+          path.generic_string()));
+    const std::vector<std::string> names = names_in(files, path.parent_path().string());
+    const std::string name = path.filename().string();
+    if (std::ranges::find(names, name) == names.end() &&
+        std::ranges::find(names, name + '/') == names.end())
+      throw std::runtime_error(
+          std::format("{} is no file or folder", path.generic_string()));
+    return below;
+  }
+
   // The root param's folder, from the node's folder (RP02), or with none the folder of
   // the view the node runs in; whole, so its name names the tab.
   static std::filesystem::path rooted(VP::Bind &node) {
@@ -139,6 +197,10 @@ class Folders final : public VP::Operator {
   // The rows as the folders hold them now, and the cells the widest takes.
   void relist(VP::Cook &frame) {
     _listed_at = frame.index();
+    // A row the listing after its folders opened still lacks never shows, as one past
+    // row_room: its ask goes.
+    if (!_revealing.empty() && std::exchange(_revealing_listed, true))
+      _revealing.clear();
     _listing.clear();
     _listed_open.clear();
     walk(frame.files(), {}, 0);
@@ -211,6 +273,7 @@ class Folders final : public VP::Operator {
     const std::size_t across = cell.x == 0 ? 0 : _place->extent.x / cell.x;
     _scroll.fit(_rows.size(), fit, _rows.size() - std::min(_rows.size(), fit));
     _columns.fit(_widest, across, _widest - std::min(_widest, across));
+    reveal(fit);
     pointed(frame, area);
     thumbs(frame, area);
     if (_scroll.first() == _first && fit == _fit && _columns.first() == _left)
@@ -248,6 +311,21 @@ class Folders final : public VP::Operator {
       } else if (event.kind == VP::Event::Kind::focus && !event.down) {
         _sideways = false; // let go while the window had no focus, which no event says
       }
+  }
+
+  // The row tree show asked for, in view once the rows list it and a row fits, as its
+  // panel shown again gives the area room: down, and across as far as its name shows,
+  // from its start where it fits no more, which a deep row in a narrow tree needs.
+  void reveal(std::size_t fit) {
+    if (_revealing.empty() || fit == 0)
+      return;
+    const auto row = std::ranges::find(_rows, _revealing, &Row::path);
+    if (row == _rows.end())
+      return;
+    _scroll.show(static_cast<std::size_t>(row - _rows.begin()));
+    _columns.show(cells_of(*row) - 1);
+    _columns.show(margin_cells + row->depth * level_cells + shut_mark.size());
+    _revealing.clear();
   }
 
   // Each bar's thumb, while a row, or a row's end, does not show.
@@ -315,7 +393,7 @@ class Folders final : public VP::Operator {
     return {.label = label.size() > _left ? label.substr(_left) : std::string(1, ' '),
             .command =
                 row.folder ? toggled(row.path, open) : std::format("open {}", path),
-            .current = !row.folder && whole == _lit,
+            .current = whole == _lit,
             .menu = path.find_first_of(" \t") != std::string::npos
                         ? std::string()
                         : std::format("menu {} for {}",
@@ -347,6 +425,7 @@ class Folders final : public VP::Operator {
 
   std::filesystem::path _root;
   std::vector<std::string> _open; // as the param names them, sorted
+  VP::Command _show;
   std::string _name;              // as a line names the node
   std::string _view;              // the one it runs in, where its lines go
   const VP_VIEW::Rect *_area = nullptr;
@@ -375,11 +454,16 @@ class Folders final : public VP::Operator {
   std::size_t _left = 0;
   glm::vec2 _pointer{};
   bool _sideways = false;
-  // The editor in focus last, the file it shows, as it gave it and whole, and whether the
+  // The editor in focus last, the file it shows, as it gave it, and what is lit, whole:
+  // that file, or what tree show asked for, until the editor shows another; whether the
   // rows handed on differ from what they would be now.
   std::string _last;
   std::string _shown;
   std::filesystem::path _lit;
+  // The row tree show asked for, by its path from the root, until it shows or is given
+  // up, and whether a listing came since the ask.
+  std::string _revealing;
+  bool _revealing_listed = false;
   bool _dirty = true;
 };
 

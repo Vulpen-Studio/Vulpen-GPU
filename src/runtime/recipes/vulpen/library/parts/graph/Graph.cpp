@@ -1599,12 +1599,9 @@ void Graph::cd(VP::Call &call) {
 // level the graph shows already is homed again, so the box shows there too. A path that
 // names nothing is refused (A02).
 void Graph::show_path(VP::Call &call) {
-  std::filesystem::path path =
-      std::filesystem::path(call.arguments().front()).lexically_normal();
+  std::filesystem::path path(call.resolved(call.arguments().front()));
   if (path.filename().empty())
     path = path.parent_path();
-  if (!path.has_parent_path())
-    path = "." / path;
   const std::filesystem::path holding = path.parent_path();
   const std::vector<std::string> names = call.files().list(holding.string());
   const std::string name = path.filename().string();

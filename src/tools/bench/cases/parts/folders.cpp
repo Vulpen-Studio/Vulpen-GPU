@@ -24,8 +24,10 @@
 // thumbs of the bars while a row, or a row's end, does not show, which a press on a
 // track holds; listed again every 120 frames; the file the editor in focus shows lit;
 // on each row the menu a right press opens, a file's or a folder's, by its whole path,
-// none for a path holding a blank; and a root that shows nothing, or a folder the open
-// param names that shows nowhere, named in the log.
+// none for a path holding a blank; a root that shows nothing, or a folder the open param
+// names that shows nowhere, named in the log; and tree show, which opens the folders
+// down to a path by the line a press sends, shows the panel, and lights the row, in
+// view once the bind the line brings lists it.
 
 namespace VP::bench {
 
@@ -157,6 +159,12 @@ Event left(bool down) {
   return {.kind = Event::Kind::button, .down = down, .name = "left"};
 }
 
+// A param given anew, as a line sets it, in place of the one given before.
+void set(Params &params, std::string key, std::string value) {
+  std::erase_if(params, [&](const auto &param) { return param.first == key; });
+  params.emplace_back(std::move(key), std::move(value));
+}
+
 } // namespace
 
 void cases(Bench &bench) {
@@ -275,6 +283,67 @@ void cases(Bench &bench) {
     Framed many({{"root", (folder / "many").string()}});
     many.bound();
     step(many, 0, "4100 files, scrolled to the end", {pointer({50, 50}), wheel(-2000)});
+  });
+
+  // tree show with a word, typed where given: what it sent and answered, or what it
+  // refused; then, the open param its line set bound as the engine binds it, the rows a
+  // frame shows.
+  bench.check("Folders.cpp/Folders::command", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, tree());
+    Framed frame({{"root", folder.string()}});
+    frame.bound();
+    frame.node.cooked();
+    FakeCommands commands;
+    std::uint64_t at = 0;
+    const auto cooked = [&](std::string_view what, std::string_view said) {
+      frame.node.cook.frame = ++at;
+      frame.node.cooked();
+      rows.row(here(std::format("{} -> {}; rows {}",
+                                what,
+                                said,
+                                rows_of(frame.node.port<VP_VIEW::Items>("rows"))),
+                    folder));
+    };
+    const auto shown =
+        [&](std::string_view what, std::string word, std::filesystem::path from = {}) {
+          FakeCall call;
+          call.words = {std::move(word)};
+          call.from = std::move(from);
+          call.command_port = &commands;
+          call.file_port = &frame.node.files;
+          commands.sent.clear();
+          std::string said;
+          try {
+            frame.node.called(call);
+            said = std::format("sent {}; answered {}",
+                               show(commands.sent, rows.names()),
+                               show(call.replies, rows.names()));
+          } catch (...) {
+            said = thrown();
+          }
+          constexpr std::string_view open_line = "ide: param set ide.tree.folders open ";
+          for (const std::string &line : commands.sent)
+            if (line.starts_with(open_line)) {
+              set(frame.node.bind.params, "open", line.substr(open_line.size()));
+              frame.bound();
+            }
+          cooked(what, said);
+        };
+    shown("a file two shut folders down",
+          (folder / "src" / "runtime" / "Run.cpp").string());
+    shown("the last row, its folder the root", (folder / "run.sh").string());
+    shown("a folder, typed where it is", "runtime", folder / "src");
+    shown("a path outside the root", (folder / ".." / "elsewhere").string());
+    shown("the root", folder.string());
+    shown("a path naming nothing", (folder / "src" / "nope.cpp").string());
+    // Narrow, the row's name brought into view across too; with no room for a row, as a
+    // panel hidden, it waits for room.
+    frame.area({60, 82});
+    shown("narrow, a file deep down", (folder / "src" / "runtime" / "Run.cpp").string());
+    frame.area({6, 6});
+    shown("no room, a folder at the top", (folder / "docs").string());
+    frame.area({200, 82});
+    cooked("room again", "nothing called");
   });
 }
 

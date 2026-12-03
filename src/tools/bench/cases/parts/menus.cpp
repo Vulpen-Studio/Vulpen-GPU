@@ -30,8 +30,7 @@ using Params = std::vector<std::pair<std::string, std::string>>;
 // The menu command, the one bind registers.
 constexpr std::uint32_t menu_command = 0;
 
-// What the ide's commands port lists: every command a line of the shipped menu.ini
-// sends, and those the menus send themselves.
+// What the ide's commands port lists: each a line of menu.ini sends, and the menus' own.
 std::vector<std::string> ide_usages() {
   return {"new <file>",
           "recipe drop <recipe> [<name>]",
@@ -78,6 +77,7 @@ std::vector<std::string> ide_usages() {
           "focus [<node>]",
           "panel show <panel>",
           "graph show <path>",
+          "tree show <path>",
           "menu [<value>...]"};
 }
 
