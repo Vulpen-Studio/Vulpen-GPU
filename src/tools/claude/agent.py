@@ -87,19 +87,37 @@ or off, wants one line: find it in the map below, or with `help <word>`, run it 
 and say what changed in a sentence. Read no code for such an ask. Asks to write code or \
 wire nodes take the time they need.
 
+A question of how to make something, as how to wire two nodes, pass data to a shader or \
+write a loop, is answered from "Making things in Vulpen" below and the library's list: \
+answer at once with the lines to type or the code to write, in Vulpen's own words (a \
+node's folder, its pass block, a connection), and read a file only to check a detail, \
+at most the example the map names. Give a GLSL or C++ snippet the person can paste.
+
 Before changing code, read AGENTS.md. The principles and requirements below decide every \
 design, the lower ID winning a conflict, and the include map shows the engine's files; \
 ask before adding a module, an include edge or an engine command (A00)."""
-# What each control of the ide sends, which the skill keeps for any Claude Code session
-# and every ai turn hands Claude with the rest of what it is told.
-INTERFACE = PLUGIN / "skills" / "vulpen-live" / "interface.md"
-# What Claude is told beside Claude Code's own, steadiest first: the principles and
-# requirements, the include map, then the interface map; the commands, as the part hands
+# What each control of the ide sends, and how a person makes things with nodes, which
+# the skill keeps for any Claude Code session and every ai turn hands Claude with the
+# rest of what it is told.
+SKILL = PLUGIN / "skills" / "vulpen-live"
+INTERFACE = SKILL / "interface.md"
+COMPOSING = SKILL / "composing.md"
+# What Claude is told beside Claude Code's own, steadiest first: how to make things,
+# the library, and the interface map, which every ask may need, then the principles,
+# requirements and include map, which code work needs; the commands, as the part hands
 # them, come last. Claude Code records it at a conversation's first request and sends
 # the same with every turn after, so it stays cached (--system-prompt-snapshot).
 REPOSITORY = PLUGIN.parents[2]
-TOLD = [REPOSITORY / "docs" / "architecture" / name
-        for name in ("principles.md", "requirements.md", "include-map.md")] + [INTERFACE]
+LIBRARY = REPOSITORY / "src" / "runtime" / "recipes" / "vulpen" / "library"
+TOLD = [COMPOSING, LIBRARY, INTERFACE] + [
+    REPOSITORY / "docs" / "architecture" / name
+    for name in ("principles.md", "requirements.md", "include-map.md")]
+# Of what each recipe's manifest says of it first, this many characters, cut at a
+# sentence: enough to pick one; its view.vlp holds the rest.
+RECIPE_SAID = 420
+# How a recipe's manifest names itself first, which the list's own name says already.
+BOILERPLATE = re.compile(r"^The [a-z-]+ (part|component): (one (shader )?node( whose "
+                         r"operator is \w+| with no C\+\+)?[;,.:]? ?)?")
 # What the part writes as a count of lines, then the lines, before the words.
 BLOCKS = ("log", "help")
 # What the agent part's effort and model params leave to Claude Code.
@@ -269,6 +287,26 @@ def claude_command(program: str, fields: dict[str, str], box: Path,
     return command
 
 
+def library() -> str:
+    """Each part and component of the library with what its manifest says of it first,
+    as each recipe's own view.vlp is the one place that says what it does (C02)."""
+    rows = ["# The library\n\nWhat each recipe does, as its view.vlp says first; "
+            "`recipe drop <name>` copies one into the view. Its folder's view.vlp says "
+            "the rest: its params, and what its host connects."]
+    for kind in ("parts", "components"):
+        rows.append(f"\n## {kind.capitalize()}\n")
+        for manifest in sorted((LIBRARY / kind).glob("*/view.vlp")):
+            lines = manifest.read_text(encoding="utf-8").splitlines()
+            head = lines[:next((at for at, line in enumerate(lines)
+                                if line.startswith("[")), len(lines))]
+            said = " ".join(line.lstrip("#").strip() for line in head if line.startswith("#"))
+            said = BOILERPLATE.sub("", said)
+            if len(said) > RECIPE_SAID:
+                said = said[:said.rfind(". ", 0, RECIPE_SAID) + 1] or said[:RECIPE_SAID]
+            rows.append(f"- `{manifest.parent.name}`: {said}")
+    return "\n".join(rows)
+
+
 def told(box: Path, help_lines: list[str]) -> Path:
     """What Claude is told, in a file of the mailbox, as it outgrows a command line: how
     the terminal shows it, then TOLD's files, then every command as help lists them. A
@@ -276,7 +314,7 @@ def told(box: Path, help_lines: list[str]) -> Path:
     parts = [SYSTEM]
     for path in TOLD:
         try:
-            parts.append(path.read_text(encoding="utf-8"))
+            parts.append(library() if path == LIBRARY else path.read_text(encoding="utf-8"))
         except OSError:
             continue
     if help_lines:
