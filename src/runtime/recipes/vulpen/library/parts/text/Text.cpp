@@ -22,6 +22,7 @@
 #include <limits>
 #include <map>
 #include <stdexcept>
+#include <system_error>
 
 namespace {
 
@@ -495,7 +496,8 @@ void Text::bind(VP::Bind &node) {
         "jump [<value>]",
         "shows where the name at the caret of the editor in focus comes from, or the "
         "name given: the file a path there names, else the next place the file, those it "
-        "includes or those beside it declare or define the name, as F12 does");
+        "includes or those beside it declare or define the name, as F12 does; or a "
+        "place given as path:row, the file there, the caret at the row's start");
   }
   _area = &node.input<VP_VIEW::Rect>("area");
   _font = &node.input<VP_VIEW::Metrics>("font");
@@ -1018,6 +1020,36 @@ void Text::reveal(VP::FilePort &files,
   document.caret = at(document, row, column + length);
 }
 
+// A place given as path:row, or path:row:column, as jump answers one and a build's errors
+// name one, the row counted from one, the path from where the line was typed; none for
+// a word of any other form. A path naming no file there is refused, naming it, as a
+// line typed at a place no file is.
+std::optional<Source> place_given(VP::Call &call, std::string_view word) {
+  std::array<std::size_t, 2> numbers{};
+  std::size_t given = 0;
+  for (; given < numbers.size(); ++given) {
+    const std::size_t colon = word.rfind(':');
+    if (colon == std::string_view::npos)
+      break;
+    const std::string_view digits = word.substr(colon + 1);
+    const auto [past, failed] =
+        std::from_chars(digits.data(), digits.data() + digits.size(), numbers[given]);
+    if (digits.empty() || failed != std::errc() || past != digits.data() + digits.size())
+      break;
+    word = word.substr(0, colon);
+  }
+  if (given == 0 || word.empty() || numbers[given - 1] == 0)
+    return std::nullopt;
+  const std::filesystem::path path(call.resolved(word));
+  const std::vector<std::string> beside = call.files().list(path.parent_path().string());
+  if (std::ranges::find(beside, path.filename().string()) == beside.end())
+    throw std::runtime_error(std::format("no file {} is there", word));
+  return Source{.file = path.string(),
+                .row = numbers[given - 1] - 1,
+                .column =
+                    given == 2 ? numbers[0] - std::min<std::size_t>(numbers[0], 1) : 0};
+}
+
 // What a word given, or the caret of the editor in focus, or in focus last, stands in: a
 // path, as an include's or a link's, the file it names, from the file's folder or one
 // holding it, as an include reaches, else from this part's folder or one holding it, as
@@ -1031,6 +1063,9 @@ void Text::reveal(VP::FilePort &files,
 // goes on among those, so jump again steps through the sources found from where it began.
 void Text::jump(VP::Call &call) {
   VP_VIEW::Editor &editor = target();
+  if (!call.arguments().empty())
+    if (const std::optional<Source> place = place_given(call, call.arguments().front()))
+      return show_source(call, editor, *place);
   const std::string file(editor.shown());
   if (file.empty())
     throw std::runtime_error("no file is open");

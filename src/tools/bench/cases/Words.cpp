@@ -140,6 +140,23 @@ void cases(Bench &bench) {
       },
       domain::Name{});
 
+  bench.sweep("Words.h/addressed", addressed);
+  // The lines the terminal and the agent send as they are, which no sweep's text names: a
+  // first word that ends in :, as <name>: and :, wherever it starts. Any other line goes
+  // to the view lines go to, a : later in it too.
+  bench.check("Words.h/addressed", [](Rows &rows) {
+    for (const std::string_view sent : {"wave: info",
+                                        ": view list",
+                                        "  wave: info",
+                                        "wave:",
+                                        ":",
+                                        "info wave:",
+                                        "wave :info",
+                                        "a:b c",
+                                        "info"})
+      rows.row(std::format("{} -> {}", escaped(sent), addressed(sent)));
+  });
+
   bench.sweep("Words.h/lacking", lacking);
   bench.check("Words.h/lacking", [](Rows &rows) {
     const std::vector<std::vector<std::string>> folders{{},

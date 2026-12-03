@@ -694,12 +694,16 @@ int Shell::run(const std::string &command) {
 }
 
 // where finds the program as cmd does, and start runs it on its own and returns at once;
-// start's first quoted word is a title, so an empty one comes first.
+// start's first quoted word is a title, so an empty one comes first. /b opens no window
+// of its own, which a console program would get, and leaves it deaf to Ctrl+C, as a
+// background job on Linux is; its streams go to nul, as there to /dev/null.
 void Shell::start(const std::string &program, std::span<const std::string> arguments) {
   std::string line = std::format("\"{}\"", program);
   for (const std::string &argument : arguments)
     line.append(std::format(" \"{}\"", argument));
-  if (run(std::format("where /q \"{}\" && start \"\" {}", program, line)) != 0)
+  const std::string command =
+      std::format("where /q \"{}\" && start \"\" /b {} <nul >nul 2>&1", program, line);
+  if (run(command) != 0)
     fail("{} is not on the PATH", program);
 }
 

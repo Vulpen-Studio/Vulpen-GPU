@@ -75,9 +75,8 @@ std::string polled(Live &live,
   }
 }
 
-// A folder no row of this process used yet, holding the files given, as bench/Worlds.h's
-// planted does, which this case cannot include: Worlds.h includes runtime/View.h, whose
-// library_view meets Live.cpp's own of that name.
+// A folder no row of this process used yet, holding the files given, each a path and its
+// text, as bench/Worlds.h's planted does.
 std::filesystem::path
 planted(const Rows &rows, const std::vector<std::pair<std::string, std::string>> &files) {
   std::filesystem::path folder;
@@ -198,38 +197,40 @@ void cases(Bench &bench) {
                          escaped(first_errors("/r/a.cpp:1:1: error: x\n", {}))));
   });
 
-  // A folder's newest time, as the scan reads it: a file's, a folder's, one hidden never;
-  // the earliest there is where there is no folder. Each row's change stays for the next.
-  bench.check("Live.cpp/newest", [](Rows &rows) {
+  // What the scan reads of a folder: a file written, made, moved or gone moves it, and a
+  // folder made; a hidden file never, nor a manifest written, nor a folder's own time; no
+  // folder reads as an empty one. Each row's change stays for the next.
+  bench.check("Live.cpp/inputs", [](Rows &rows) {
     const std::filesystem::path folder =
-        planted(rows, {{"a", "1"}, {"b/c", "2"}, {".hidden/d", "3"}, {"b/.e", "4"}});
-    Files::make(folder / "f");
-    const auto base =
-        std::filesystem::file_time_type::clock::now() - std::chrono::hours(1);
-    const auto seconds = [&] {
-      return std::chrono::duration_cast<std::chrono::seconds>(newest(folder) - base)
-          .count();
+        planted(rows, {{"a", "1"}, {"b/c", "2"}, {"view.vlp", "x"}});
+    std::size_t seen = inputs(folder);
+    std::size_t step = 0;
+    const auto row = [&](std::string_view what) {
+      const std::size_t before = std::exchange(seen, inputs(folder));
+      rows.row(
+          std::format("{}. {}: {}", ++step, what, seen == before ? "same" : "moved"));
     };
-    for (const char *const each :
-         {"a", "b/c", ".hidden/d", "b/.e", "f", "b", ".hidden", ""})
-      std::filesystem::last_write_time(folder / each, base);
-    rows.row(std::format("1. all at base: newest is base + {} s", seconds()));
-    std::size_t step = 1;
-    for (const auto &[file, ahead] :
-         std::vector<std::pair<const char *, int>>{{".hidden/d", 50},
-                                                   {".hidden", 45},
-                                                   {"b/.e", 40},
-                                                   {"b/c", 10},
-                                                   {"f", 20},
-                                                   {"a", 30}}) {
-      std::filesystem::last_write_time(folder / file, base + std::chrono::seconds(ahead));
-      rows.row(std::format(
-          "{}. {} ahead {} s: newest is base + {} s", ++step, file, ahead, seconds()));
-    }
-    rows.row(
-        std::format("{}. no such folder: the earliest time there is {}",
-                    ++step,
-                    newest(folder / "none") == std::filesystem::file_time_type::min()));
+    written_now(folder / "view.vlp");
+    row("view.vlp written");
+    written_now(folder / "b" / ".e");
+    row("b/.e made");
+    std::filesystem::last_write_time(folder / "b",
+                                     std::filesystem::file_time_type::clock::now() +
+                                         std::chrono::hours(1));
+    row("b's own time moved");
+    written_now(folder / "b" / "c");
+    row("b/c written");
+    Files::rename(folder / "a", folder / "d");
+    row("a renamed d");
+    Files::remove(folder / "d");
+    row("d removed");
+    Files::make(folder / "f");
+    row("folder f made");
+    Files::save(folder / "f" / "view.vlp", "y");
+    row("f/view.vlp made");
+    rows.row(std::format("{}. no such folder, as an empty one: {}",
+                         ++step,
+                         inputs(folder / "none") == inputs(planted(rows, {}))));
   });
 
   // A session's saves under the views, each a step polled to its end, then what the live

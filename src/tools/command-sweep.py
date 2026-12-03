@@ -612,8 +612,8 @@ def held(folder: Path) -> dict[str, str]:
 def copy_tree(to: Path, jobs: str = JOBS) -> None:
     """The tree's files as they are, committed or not, but what it ignores, as a git
     repository of their own, which the build stamps its commit from and the graph finds
-    the top by; the editor's program a stand-in; the projects of SANDBOX; built, with
-    jobs compiles at once, fewer where copies build side by side."""
+    the top by; the editor's and the agent's programs stand-ins; the projects of
+    SANDBOX; built, with jobs compiles at once, fewer where copies build side by side."""
     listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"],
                             cwd=ROOT, capture_output=True, check=True).stdout
     for name in filter(None, listed.decode().split("\0")):
@@ -623,6 +623,12 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
             shutil.copy2(source, to / name)
     editor = to / "src/runtime/recipes/vulpen/library/parts/editor/view.vlp"
     editor.write_text(editor.read_text().replace("program=code", "program=true"))
+    # The sweep's ai lines would ask the person's own Claude Code, on their account, so a
+    # param that no longer reads so stops the sweep rather than letting one through.
+    agent = to / "src/runtime/recipes/vulpen/library/parts/agent/view.vlp"
+    if "program=python3" not in agent.read_text():
+        sys.exit(f"{agent}: no program=python3 to stand in for, so ai would ask Claude")
+    agent.write_text(agent.read_text().replace("program=python3", "program=true"))
     git = ["git", "-c", "user.name=command-sweep", "-c", "user.email=sweep@localhost"]
     for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "copy"]):
         subprocess.run(git + command, cwd=to, check=True)

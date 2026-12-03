@@ -160,7 +160,7 @@ class Projects final : public VP::Operator {
     else if (call.is(_new))
       host(call, folder_of(call, word), true);
     else if (call.is(_load))
-      host(call, view_in(call, folder_of(call, word)), false);
+      host(call, loaded(call, word), false);
     else if (call.is(_save_as))
       save_as(call);
     else if (call.is(_rename))
@@ -274,6 +274,21 @@ class Projects final : public VP::Operator {
           inside.size(),
           named));
     return inside.empty() ? folder : folder / inside.front();
+  }
+
+  // The folder view load hosts: as view_in finds it, or, where that holds no view, the
+  // project named as view list projects lists it, from the projects' folder, as
+  // triangles/triangle-params, which the line took for a path, as it takes every word
+  // holding a /: the listed name the line would have resolved to that path, so a path
+  // that only ends in one, as nope/triangle-params, is still refused.
+  std::filesystem::path loaded(VP::Call &call, std::string_view word) const {
+    const std::filesystem::path folder = view_in(call, folder_of(call, word));
+    if (!holds_view(call, folder))
+      for (const std::string &project : projects(call))
+        if (std::filesystem::path(call.resolved(project)).lexically_normal() ==
+            folder.lexically_normal())
+          return _folder / project;
+    return folder;
   }
 
   // The projects, each by its folder from the projects' folder: one there holding a view,

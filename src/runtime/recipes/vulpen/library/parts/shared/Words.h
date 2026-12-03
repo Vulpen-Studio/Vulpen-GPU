@@ -135,4 +135,13 @@ inline std::vector<std::string> lacking(const std::vector<std::string> &files) {
   return words;
 }
 
+// Whether a line names the view it addresses by its first word, as `<name>: …` or `: …`,
+// or holds no word: a part that sends lines as typed, as the terminal and the agent do,
+// sends such a line as it is, and any other to the view lines go to (RV09).
+inline bool addressed(std::string_view line) {
+  const std::size_t first = line.find_first_not_of(' ');
+  return first == std::string_view::npos ||
+         line.substr(first, line.find(' ', first) - first).ends_with(':');
+}
+
 } // namespace

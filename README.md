@@ -191,6 +191,10 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 
 ![The terminal: help, then ls and info on a project](docs/images/cli.png)
 
+## Claude in the terminal
+
+`ai` and your words, at either terminal, ask Claude Code on your own Claude login. It answers there, and can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
+
 ## Build and test
 
 | Linux | Windows | What it does |
