@@ -48,12 +48,42 @@ constexpr std::array<Form, 9> options{
       "sets how hard claude thinks for every turn after: low, medium, high, xhigh, max, "
       "or default"}}};
 constexpr Form any_own{"ai /<command>", "runs any other of claude code's own commands"};
+// Each value Tab offers after ai model and ai effort, a usage of its own, as a variant of
+// a command is (V06), so a person picks from what claude code takes; ai model <value>
+// still takes any model's full name.
+constexpr std::array<Form, 11> choices{
+    {{"ai model default", "leaves the model to claude code"},
+     {"ai model haiku", "picks haiku, the fastest, for questions and small changes"},
+     {"ai model sonnet", "picks sonnet, quick and able, for most work"},
+     {"ai model opus", "picks opus, for large changes and the engine"},
+     {"ai model fable", "picks fable"},
+     {"ai effort default", "leaves how hard claude thinks to claude code"},
+     {"ai effort low", "thinks least, so answers soonest"},
+     {"ai effort medium", "thinks a little longer"},
+     {"ai effort high", "thinks longer"},
+     {"ai effort xhigh", "thinks longer still"},
+     {"ai effort max", "thinks longest"}}};
+// Claude Code's permission modes but the one that skips every question, as the person
+// decides what Claude does (A00).
+constexpr std::array<std::string_view, 6> modes{
+    "auto", "manual", "default", "acceptEdits", "plan", "dontAsk"};
+// How hard Claude thinks, as Claude Code's --effort takes it; default leaves it, as it
+// leaves the model, to Claude Code.
+constexpr std::array<std::string_view, 6> efforts{
+    "default", "low", "medium", "high", "xhigh", "max"};
 // Claude Code's own commands among the options, which pass to it after a /, and its
 // settings, which this part's params of the same names keep.
 constexpr std::array<std::string_view, 3> passed{"usage", "context", "compact"};
 constexpr std::array<std::string_view, 2> kept_settings{"model", "effort"};
 constexpr char own_mark = '/';      // before one of Claude Code's own commands
 constexpr std::size_t form_gap = 2; // between the widest usage and what it does
+
+// The words of a choice's usage after ai: its setting, then its value.
+std::array<std::string_view, 2> chosen(std::string_view usage) {
+  const std::string_view words = usage.substr(usage.find(' ') + 1);
+  const std::size_t blank = words.find(' ');
+  return {words.substr(0, blank), words.substr(blank + 1)};
+}
 
 // What a way to use ai does, as the card shows it, alike help: a sentence, a capital
 // first and a stop last.

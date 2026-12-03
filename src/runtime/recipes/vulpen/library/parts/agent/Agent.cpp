@@ -60,14 +60,6 @@ constexpr std::string_view step_mark = "\xc2\xb7 ";
 // A bridge that said nothing this long after ai is taken as never started, as its own
 // errors go nowhere a person reads (A02).
 constexpr auto heard_within = std::chrono::seconds(60);
-// Claude Code's permission modes but the one that skips every question, as the person
-// decides what Claude does (A00).
-constexpr std::array<std::string_view, 6> modes{
-    "auto", "manual", "default", "acceptEdits", "plan", "dontAsk"};
-// How hard Claude thinks, as Claude Code's --effort takes it; default leaves it, as it
-// leaves the model, to Claude Code.
-constexpr std::array<std::string_view, 6> efforts{
-    "default", "low", "medium", "high", "xhigh", "max"};
 constexpr std::string_view left_to_claude = "default";
 // The conversations held here, kept beside the mailboxes so they outlast a run, newest
 // first, as many as a card lists (A03).
@@ -168,9 +160,12 @@ class Agent final : public VP::Operator {
         "to it; ai /<command> runs any of Claude Code's own commands");
     for (std::size_t at = 0; at < options.size(); ++at)
       _options[at] = node.command(options[at].usage, options[at].does);
+    for (std::size_t at = 0; at < choices.size(); ++at)
+      _choices[at] = node.command(choices[at].usage, choices[at].does);
   }
 
-  // An option's word first, as a line after ai holds it, then the words after it.
+  // An option's word first, as a line after ai holds it, then the words after it; for a
+  // value Tab offered, its setting's word and the value, both in its usage.
   void command(VP::Call &call) override {
     if (open(call.files()))
       waits(call.commands(), false);
@@ -178,6 +173,9 @@ class Agent final : public VP::Operator {
     for (std::size_t at = 0; at < options.size(); ++at)
       if (call.is(_options[at]))
         words.push_back(option_word(at));
+    for (std::size_t at = 0; at < choices.size(); ++at)
+      if (call.is(_choices[at]))
+        std::ranges::copy(chosen(choices[at].usage), std::back_inserter(words));
     std::ranges::copy(call.arguments(), std::back_inserter(words));
     act(call, words);
   }
@@ -771,6 +769,7 @@ class Agent final : public VP::Operator {
   std::string _own; // how the log marks this node's lines
   VP::Command _ai;
   std::array<VP::Command, options.size()> _options;
+  std::array<VP::Command, choices.size()> _choices;
   std::string _home;              // the node's folder, beside whose manifest it lives
   std::filesystem::path _mailbox; // none until the first cook or command
   std::string _inbox;             // its folder of what the agent hands vulpen
