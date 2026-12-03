@@ -1,0 +1,101 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/shared/Kinds.h, a call each (src/tools/bench/bench.py).
+
+## Kinds.h/file_role
+"" -> file
+".gitignore" -> hidden
+".h" -> hidden
+"A.comp" -> comp
+"A.frag" -> frag
+"A.geom" -> geom
+"A.glsl" -> glsl
+"A.tesc" -> tesc
+"A.tese" -> tese
+"A.vert" -> vert
+"CMakeLists.txt" -> cmake
+"LICENSE" -> file
+"README.md" -> markdown
+"Run.CPP" -> file
+"Run.cpp" -> cpp
+"Run.h" -> header
+"Run.hpp" -> header
+"a.md.txt" -> file
+"run.ps1" -> shell
+"run.sh" -> shell
+"theme.ini" -> ini
+"tool.py" -> python
+"view.vlp" -> manifest
+"x.cmake" -> cmake
+(" ") -> 23
+(" a") -> 23
+("") -> 23
+("#") -> 23
+(",") -> 23
+("-1") -> 23
+(".") -> 24
+("..") -> 24
+("/") -> 23
+("1") -> 23
+("\"") -> 23
+("\\") -> 23
+("\n") -> 23
+("\na") -> 23
+("\r") -> 23
+("\t") -> 23
+("\x00") -> 23
+("\xc3\xa9") -> 23
+("\xff") -> 23
+("a ") -> 23
+("a b") -> 23
+("a") -> 23
+("a.b") -> 23
+("a=b") -> 23
+("a\n") -> 23
+("a\nb") -> 23
+("a\r\n") -> 23
+("a\x00b") -> 23
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> 23
+("ab") -> 23
+~(" -") -> 23
+~(" \x00\xc3a_\\\n") -> 23
+~(",\\#\xa9 a\xa9z\t_=") -> 23
+~(",\n.\xa9/9") -> 23
+~("-") -> 23
+~("-=") -> 23
+~("-\r#\r0\x00 =-") -> 23
+~("./-a\xff#z\n\xffa.") -> 24
+~(".9=") -> 24
+~("/#Az\n") -> 23
+~("/\x00\"\xff#z=\r/-") -> 23
+~("9az\x00\\.9a") -> 23
+~("=") -> 23
+~("=/\n z") -> 23
+~("=z\t\r") -> 23
+~("A#9#\xc3\xa9\t=") -> 23
+~("A,# -z") -> 23
+~("A\r\t9=_") -> 23
+~("Aa/=_\xff-") -> 23
+~("\\/\\A#,\n\"\n") -> 23
+~("\n- ") -> 23
+~("\n\xffz,") -> 23
+~("\r,9\n\"\xc3") -> 23
+~("\r\r") -> 23
+~("\r\x00=\x00a=,a,= ") -> 23
+~("\t/\r") -> 23
+~("\t\xa9\xc3_\r\r\"") -> 23
+~("\t_\xff\\,\xff\n\xc3\xff=") -> 23
+~("\x00._.\n.") -> 23
+~("\x00=\t\rA#0.") -> 23
+~("\x00\\") -> 23
+~("\x00\tA.\x00a.9\"//") -> 23
+~("\xa9") -> 23
+~("\xa9,-\xc39zz\xff.\xa9") -> 23
+~("\xa9.\"0-0") -> 23
+~("\xc3 ") -> 23
+~("\xc3=\xff_") -> 23
+~("\xc3z_\\\xa9.") -> 23
+~("\xff\xff/\n\\ /\"A") -> 23
+~("_\xa9/#\xff_") -> 23
+~("a.\r=-\"") -> 23
+~("a\r\t0_") -> 23
+~("zA\x00#") -> 23
+~("z\x00\",0_--0_.") -> 23
