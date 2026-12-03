@@ -49,3 +49,8 @@ param  = images=ide:ide.preview-file
 # as typed and edit the code a live build swaps in.
 [node "cli.agent"]
 recipe = agent
+
+# diff lists the files changed since the last commit, each a reference a press jumps
+# to, and opens the whole diff in the editor, so a person reads a change before it lands.
+[node "cli.changes"]
+recipe = changes
