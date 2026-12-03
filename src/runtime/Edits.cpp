@@ -912,6 +912,16 @@ void Edits::add(View &view, Node node) {
 
 void Edits::child(View &view, Child child) {
   check_name("view", child.name);
+  // A view's file is its manifest: a path ending in a slash names a folder, which no
+  // view save can write and a replay of the line refuses.
+  if (!child.file.has_filename()) {
+    const std::string folder =
+        child.file.lexically_proximate(std::filesystem::current_path()).generic_string();
+    fail("view {} would be saved to {}, a folder; name its file, as {}view.vlp",
+         child.name,
+         folder,
+         folder);
+  }
   if (node_named(view, child.name) ||
       std::ranges::find(view.children, child.name, &Child::name) != view.children.end())
     fail("two nodes or views are named {}", child.name);
