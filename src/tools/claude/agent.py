@@ -133,7 +133,7 @@ ARCHITECTURE = [
 # The tools of Claude Code's own a turn has: what reading and changing files takes. The
 # others, as web search, helpers and notebooks, cost every request their descriptions,
 # some 14k tokens (measured 12-04).
-TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
+CLAUDE_TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
 # Of what each recipe's manifest says of it first, this many characters, cut at a
 # sentence: enough to pick one; its view.vlp holds the rest.
 RECIPE_SAID = 420
@@ -305,7 +305,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path,
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
                f"--permission-mode={fields.get('mode') or 'manual'}",
-               f"--plugin-dir={PLUGIN}", f"--tools={TOOLS}",
+               f"--plugin-dir={PLUGIN}", f"--tools={CLAUDE_TOOLS}",
                "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
                f"--permission-prompt-tool={TOOL_PREFIX}ask",
                f"--allowedTools={allowed(fields.get('mode', ''))}",
