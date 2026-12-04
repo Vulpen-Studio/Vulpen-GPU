@@ -4,10 +4,13 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -32,6 +35,9 @@ constexpr std::string_view hex_digits = "0123456789abcdef";
 constexpr std::string_view to_vulpen = ".vulpen";
 constexpr std::string_view to_agent = ".agent";
 constexpr std::string_view about = ".about";
+// A run that starts clears the mailboxes whose beat stopped ten minutes ago, as every run
+// that ended leaves one, so they stay as few as the runs of those minutes (A03).
+constexpr auto silent_most = std::chrono::minutes(10);
 
 // A mailbox's name: random, as nothing a replay compares holds it (C01).
 std::string random_name() {
@@ -64,6 +70,43 @@ void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
       remove_all(files, folder / std::string_view(name).substr(0, name.size() - 1));
     else
       files.remove((folder / name).string());
+}
+
+// Where vulpen started, which the plugin's server matches with its own folder to find
+// this run; since when, as the newest run wins; and now, in seconds since the epoch.
+void beat(VP::FilePort &files,
+          const std::filesystem::path &mailbox,
+          std::int64_t since,
+          std::int64_t now) {
+  files.save((mailbox / about).string(),
+             std::format("folder {}\nsince {}\nbeat {}\n",
+                         std::filesystem::current_path().string(),
+                         since,
+                         now));
+}
+
+// The mailboxes beside this run's whose beat stopped; the files beside them, as the
+// conversations held, are none.
+void clear_silent(VP::FilePort &files,
+                  const std::filesystem::path &mailbox,
+                  std::int64_t now) {
+  const std::filesystem::path all = mailbox.parent_path();
+  const std::int64_t oldest =
+      now - std::chrono::duration_cast<std::chrono::seconds>(silent_most).count();
+  for (const std::string &name : files.list(all.string())) {
+    const std::filesystem::path folder =
+        all / std::string_view(name).substr(0, name.size() - 1);
+    if (!name.ends_with('/') || folder == mailbox)
+      continue;
+    std::int64_t beaten = 0;
+    try {
+      beaten = beat_of(files.read((folder / about).string()));
+    } catch (const std::runtime_error &) {
+      continue; // no .about yet: a run still making its mailbox
+    }
+    if (beaten < oldest)
+      remove_all(files, folder);
+  }
 }
 
 } // namespace

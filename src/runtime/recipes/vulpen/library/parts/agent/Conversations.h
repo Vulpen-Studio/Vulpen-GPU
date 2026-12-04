@@ -1,11 +1,15 @@
 #pragma once
 
+#include "runtime/Operator.h"
+#include "shared/Words.h"
+
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
@@ -13,15 +17,32 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 // Only Agent.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: the conversations held here, a
-// line each in a file beside the mailboxes, each by its number, and the times a row says.
+// line each in a file beside the mailboxes, each by its number, the log of each, and the
+// times a row says.
 namespace {
 
 // "And they said one to another, Did not our heart burn within us, while he talked with
 // us by the way, and while he opened to us the scriptures?" Luke 24:32
+
+// A conversation stays 30 days after it was last asked in, as Claude Code keeps its own
+// transcripts by default, and its log the last of what the terminal showed of it, fewer
+// rows than a terminal keeps, so a log shown again leaves rows above it (A03).
+constexpr auto held_for = std::chrono::days(30);
+constexpr std::size_t said_most = 500;
+// Beside the mailboxes, which are folders: the conversations held, newest first, the one
+// going on, and each one's log, as <number>.log.
+constexpr std::string_view conversations_file = "conversations";
+constexpr std::string_view current_file = "current";
+constexpr std::string_view log_extension = ".log";
+// The card lists the newest each a row, and the rest by their numbers.
+constexpr std::size_t listed_most = 8;
+constexpr std::size_t words_shown = 60; // of the words that began one, on its row
+constexpr char number_mark = '#';       // before a conversation's number, as ai #3
 
 std::int64_t seconds_now() {
   return std::chrono::duration_cast<std::chrono::seconds>(
@@ -30,12 +51,12 @@ std::int64_t seconds_now() {
 }
 
 // A conversation held here: its number, which stays its own, Claude Code's id for it,
-// when its last answer ended, in seconds since the epoch, its turns, and the first line
-// of the words that began it.
+// when it was last asked in or answered, in seconds since the epoch, its turns, and the
+// first line of the words that began it.
 struct Conversation {
   std::size_t number = 0;
   std::string session;
-  std::int64_t ended = 0;
+  std::int64_t used = 0;
   std::size_t turns = 0;
   std::string words;
 };
@@ -48,6 +69,11 @@ template <class Number> std::optional<Number> number_of(std::string_view word) {
   if (failed != std::errc() || past != word.data() + word.size())
     return std::nullopt;
   return number;
+}
+
+// A conversation's number as a word names it, after a # or not.
+std::optional<std::size_t> number_named(std::string_view word) {
+  return number_of<std::size_t>(word.substr(word.starts_with(number_mark) ? 1 : 0));
 }
 
 // The conversations file's lines, newest first, each its number, id, when, turns and
@@ -66,13 +92,13 @@ std::vector<Conversation> conversations_in(std::string_view text) {
       from = start + field.size() + 1;
     }
     const auto number = number_of<std::size_t>(fields[0]);
-    const auto ended = number_of<std::int64_t>(fields[2]);
+    const auto used = number_of<std::int64_t>(fields[2]);
     const auto turns = number_of<std::size_t>(fields[3]);
-    if (!number || !ended || !turns || from > line.size())
+    if (!number || !used || !turns || from > line.size())
       continue;
     held.push_back({.number = *number,
                     .session = std::string(fields[1]),
-                    .ended = *ended,
+                    .used = *used,
                     .turns = *turns,
                     .words = std::string(line.substr(from))});
   }
@@ -85,7 +111,7 @@ std::string text_of(std::span<const Conversation> held) {
     text.append(std::format("{} {} {} {} {}\n",
                             each.number,
                             each.session,
-                            each.ended,
+                            each.used,
                             each.turns,
                             each.words));
   return text;
@@ -116,5 +142,184 @@ std::string ago(std::int64_t moment) {
     return std::format("{} h ago", duration_cast<hours>(past).count());
   return std::format("{} days ago", duration_cast<days>(past).count());
 }
+
+// The card's rows of the conversations held, the current one marked: the newest a row
+// each, their columns as wide whatever they hold and their first words last, so as the
+// terminal narrows only they wrap, under themselves; the rest by their numbers.
+std::vector<std::string> rows_of(std::span<const Conversation> held,
+                                 std::size_t current) {
+  std::vector<std::string> rows;
+  const std::size_t listed = std::min(held.size(), listed_most);
+  for (const Conversation &each : held.first(listed))
+    rows.push_back(std::format(
+        "{} #{:<3} {:<12}{:<9}{}",
+        each.number == current ? '*' : ' ',
+        each.number,
+        ago(each.used),
+        std::format("{} turn{}", each.turns, each.turns == 1 ? "" : "s"),
+        each.words.size() > words_shown ? each.words.substr(0, words_shown) + "..."
+                                        : each.words));
+  std::string older;
+  for (const Conversation &each : held.subspan(listed))
+    older.append(std::format(" {}#{}", each.number == current ? "*" : "", each.number));
+  if (!older.empty())
+    rows.push_back("  older:" + older);
+  return rows;
+}
+
+// Numbers as a person lists them: #3, #3 and #5, #3, #5 and #7.
+std::string named(std::span<const std::size_t> numbers) {
+  std::string text;
+  for (std::size_t at = 0; at < numbers.size(); ++at)
+    text.append(at == 0                    ? ""
+                : at + 1 == numbers.size() ? " and "
+                                           : ", ")
+        .append(std::format("{}{}", number_mark, numbers[at]));
+  return text;
+}
+
+// The conversations held here, the one going on and each one's log, in the folder of the
+// mailboxes, so they outlast a run, through the file port, as the mailboxes are.
+class Conversations {
+public:
+  explicit Conversations(std::filesystem::path folder = {})
+      : _folder(std::move(folder)) {}
+
+  // Newest first; none before the first ai.
+  std::vector<Conversation> held(VP::FilePort &files) const {
+    return there(files, conversations_file)
+               ? conversations_in(files.read(path(conversations_file)))
+               : std::vector<Conversation>{};
+  }
+
+  std::optional<Conversation> find(VP::FilePort &files, std::size_t number) const {
+    const std::vector<Conversation> held = this->held(files);
+    const auto found = std::ranges::find(held, number, &Conversation::number);
+    return found == held.end() ? std::nullopt : std::optional(*found);
+  }
+
+  // The numbers the words name, each once; refused naming one none holds.
+  std::vector<std::size_t> numbers(VP::FilePort &files,
+                                   std::span<const std::string_view> words) const {
+    const std::vector<Conversation> held = this->held(files);
+    std::vector<std::size_t> numbers;
+    for (const std::string_view word : words) {
+      const std::size_t number = number_named(word).value_or(0);
+      if (std::ranges::find(held, number, &Conversation::number) == held.end())
+        throw std::runtime_error(
+            std::format("no conversation #{} is held here; `ai` lists them", number));
+      if (std::ranges::find(numbers, number) == numbers.end())
+        numbers.push_back(number);
+    }
+    return numbers;
+  }
+
+  // The conversations numbered so go, with their logs.
+  void drop(VP::FilePort &files, std::span<const std::size_t> numbers) const {
+    std::vector<Conversation> held = this->held(files);
+    std::erase_if(held, [numbers](const Conversation &each) {
+      return std::ranges::find(numbers, each.number) != numbers.end();
+    });
+    keep(files, std::move(held));
+  }
+
+  // The number a new conversation takes: one past every number held, so none is given
+  // twice while its conversation is held.
+  std::size_t next(VP::FilePort &files) const {
+    std::size_t most = 0;
+    for (const Conversation &each : held(files))
+      most = std::max(most, each.number);
+    return most + 1;
+  }
+
+  // A conversation as it is asked in or answered goes first, newest; a turn more once an
+  // answer ends; the words that began it stay its first.
+  void remember(VP::FilePort &files, Conversation now, bool turned) const {
+    std::vector<Conversation> held = this->held(files);
+    if (const auto found = std::ranges::find(held, now.number, &Conversation::number);
+        found != held.end()) {
+      now.turns = found->turns;
+      now.words = found->words;
+      held.erase(found);
+    }
+    now.used = seconds_now();
+    now.turns += turned ? 1 : 0;
+    held.insert(held.begin(), std::move(now));
+    keep(files, std::move(held));
+  }
+
+  // The rows given, but those last asked in 30 days ago; a log goes with its row, as ai
+  // remove takes one away or as it ages, and a log of none, as a hand removed its row.
+  void keep(VP::FilePort &files, std::vector<Conversation> held) const {
+    const std::int64_t oldest =
+        seconds_now() -
+        std::chrono::duration_cast<std::chrono::seconds>(held_for).count();
+    std::erase_if(held,
+                  [oldest](const Conversation &each) { return each.used < oldest; });
+    files.save(path(conversations_file), text_of(held));
+    for (const std::string &name : files.list(_folder.string()))
+      if (const auto number = log_number(name);
+          number && std::ranges::find(held, *number, &Conversation::number) == held.end())
+        files.remove(path(name));
+  }
+
+  // As a run starts, what aged past its 30 days goes, as a run may end before any ai.
+  void expire(VP::FilePort &files) const {
+    if (std::vector<Conversation> held = this->held(files); !held.empty())
+      keep(files, std::move(held));
+  }
+
+  // The rows the terminal showed of a conversation, oldest first.
+  std::vector<std::string> log(VP::FilePort &files, std::size_t number) const {
+    const std::string name = std::format("{}{}", number, log_extension);
+    if (!there(files, name))
+      return {};
+    std::vector<std::string> rows = rows_of_text(files.read(path(name)));
+    if (!rows.empty() && rows.back().empty())
+      rows.pop_back(); // after the last row's break
+    return rows;
+  }
+
+  void keep_log(VP::FilePort &files,
+                std::size_t number,
+                std::span<const std::string> rows) const {
+    std::string text;
+    for (const std::string &row : rows)
+      text.append(row).append("\n");
+    files.save(path(std::format("{}{}", number, log_extension)), text);
+  }
+
+  // The conversation going on, which a run that counts its frames on from this one goes
+  // on in; 0 for none.
+  std::size_t current(VP::FilePort &files) const {
+    return there(files, current_file)
+               ? number_of<std::size_t>(files.read(path(current_file))).value_or(0)
+               : 0;
+  }
+
+  void keep_current(VP::FilePort &files, std::size_t number) const {
+    files.save(path(current_file), std::to_string(number));
+  }
+
+private:
+  // Listed first, as a read of a file that is not there fails.
+  bool there(VP::FilePort &files, std::string_view name) const {
+    const std::vector<std::string> names = files.list(_folder.string());
+    return std::ranges::find(names, name) != names.end();
+  }
+
+  std::string path(std::string_view name) const {
+    return (_folder / name).string();
+  }
+
+  // The number a log's file name holds; none for any other file.
+  static std::optional<std::size_t> log_number(std::string_view name) {
+    return name.ends_with(log_extension) ? number_of<std::size_t>(name.substr(
+                                               0, name.size() - log_extension.size()))
+                                         : std::nullopt;
+  }
+
+  std::filesystem::path _folder;
+};
 
 } // namespace

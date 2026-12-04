@@ -30,9 +30,14 @@ struct Form {
 };
 constexpr std::array<Form, 2> forms{
     {{"ai <words>", "asks claude, which answers here"},
-     {"ai #<n> [<words>]", "asks in conversation n; alone, goes back to it"}}};
-constexpr std::array<Form, 9> options{
+     {"ai #<n> [<words>]",
+      "asks in conversation n; alone, goes back to it and shows its log; a number none "
+      "holds starts one"}}};
+constexpr std::array<Form, 10> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
+     {"ai remove <value>...",
+      "removes conversations by their numbers, as #3, with their logs; each goes by "
+      "itself 30 days after it was last asked in"},
      {"ai stop", "ends claude's answer; the conversation keeps what it said"},
      {"ai yes [<value>...]",
       "lets claude do what it asks to; with nothing asked, says yes and the words to it"},
@@ -83,6 +88,13 @@ constexpr std::array<std::string_view, 1> passed{"compact"};
 constexpr std::array<std::string_view, 2> kept_settings{"model", "effort"};
 constexpr char own_mark = '/';      // before one of Claude Code's own commands
 constexpr std::size_t form_gap = 2; // between the widest usage and what it does
+
+// An option's word, after ai in its usage.
+std::string_view option_word(std::size_t at) {
+  const std::string_view usage =
+      options[at].usage.substr(options[at].usage.find(' ') + 1);
+  return usage.substr(0, usage.find(' '));
+}
 
 // The words of a choice's usage after ai: its setting, then its value.
 std::array<std::string_view, 2> chosen(std::string_view usage) {
