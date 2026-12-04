@@ -8,6 +8,7 @@
 #include "contracts/Palette.h"
 #include "contracts/Place.h"
 #include "contracts/Rect.h"
+#include "contracts/Terminals.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
@@ -37,6 +38,8 @@ namespace {
 constexpr std::string_view here = "./";
 // The terminal's command a pressed line goes through.
 constexpr std::string_view type_word = "type";
+// The port the terminals come to, by which a begun line's terminal is found.
+constexpr std::string_view terminals_port = "terminals";
 // The most words such a column lists; for more, it shows the placeholder, whose press
 // lists them in the terminal, as Tab does, which scrolls as a menu does not.
 constexpr std::size_t listed_most = 16;
@@ -122,6 +125,17 @@ class Menus final : public VP::Operator {
                 &node.output<VP_VIEW::Items>("third")};
     _at = &node.output<VP_VIEW::Rect>("at");
     _place = &node.input<VP_VIEW::Place>("place");
+    const std::string_view name = _name;
+    _terminals =
+        std::ranges::any_of(node.view().connections,
+                            [&](const VP::Connection &connection) {
+                              return std::ranges::any_of(
+                                  connection.to, [&](const VP::Endpoint &to) {
+                                    return to.node == name && to.port == terminals_port;
+                                  });
+                            })
+            ? &node.input<VP_VIEW::Terminals>(terminals_port)
+            : nullptr;
     _written = false;
   }
 
@@ -734,10 +748,24 @@ class Menus final : public VP::Operator {
         send(named);
     if (!begun)
       return;
-    if (!_shows.empty())
-      call.commands().send(std::format("{}: panel show {}", _view, _shows));
-    call.commands().send(std::format("focus {}", _line));
+    const std::string terminal = here_terminal();
+    if (!terminal.empty() || !_shows.empty())
+      call.commands().send(
+          std::format("{}: panel show {}", _view, terminal.empty() ? _shows : terminal));
+    call.commands().send(std::format("focus {}", terminal.empty() ? _line : terminal));
     _begun = true;
+  }
+
+  // The terminal of the graph the lines act on, which runs a line the menus hand it, as
+  // a view seats several; empty for none.
+  std::string here_terminal() const {
+    if (!_terminals)
+      return {};
+    const auto found =
+        std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *terminal) {
+          return terminal->graph() == _place->graph;
+        });
+    return found == _terminals->end() ? std::string() : (*found)->name();
   }
 
   // A section's line that names what it is for and wants no word more, by its words, run
@@ -835,6 +863,8 @@ class Menus final : public VP::Operator {
   std::optional<std::string> _read; // the file the lines are from
   std::vector<Line> _lines;
   const VP_VIEW::Typed *_typed = nullptr;
+  const VP_VIEW::Terminals *_terminals =
+      nullptr; // as its host connects them; null where it connects none
   const VP_VIEW::Rect *_area =
       nullptr; // where a line opening it shows it, at its top left
   std::array<VP_VIEW::Items *, column_count> _columns{};

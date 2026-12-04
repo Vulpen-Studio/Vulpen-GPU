@@ -7,7 +7,10 @@
 # default, and the panel holding it, or that node, with shows, which it shows for one,
 # as panel show finds it, and connects the keys part's typed to its typed, so escape
 # shuts the menus, and the graph's place to its place, where the terminal's prompt is, so
-# a path in a line handed counts from there, as the terminal takes it.
+# a path in a line handed counts from there, as the terminal takes it. Where a view seats
+# several graphs, their chain's here goes to its place, and the terminals' chain to its
+# terminals, so a begun line's terminal is the one of the graph the lines act on, which it
+# shows and gives the keys in place of the line param's.
 [manifest]
 version = 1
 

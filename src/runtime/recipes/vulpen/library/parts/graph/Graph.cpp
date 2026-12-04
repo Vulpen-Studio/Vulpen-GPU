@@ -317,6 +317,8 @@ void Graph::bind(VP::Bind &node) {
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   manhattan_button(*_buttons, _manhattan, _view, _name);
   _place = &node.output<VP_VIEW::Place>(place_port);
+  _place->graph = _name;
+  _here = &node.output<VP_VIEW::Place>("here");
   chain(node);
   _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
   _labels = node.upload<VP_VIEW::Label>("labels", label_room);
@@ -391,8 +393,15 @@ void Graph::chain(VP::Bind &node) {
 // the folder the relations part reads in its place, until a view is switched to. The keys
 // once it is known, and before it is read for the frame, as a removal changes it.
 void Graph::cook(VP::Cook &frame) {
-  if (_head && focused_graph(_typed->focus))
-    _last = _typed->focus;
+  if (_head) {
+    share(frame);
+    if (focused_graph(_typed->focus))
+      _last = _typed->focus;
+    // Read by the menus, whose lines the terminal of that graph runs, from its place.
+    if (const VP_VIEW::Place &at = target().place();
+        _here->folder != at.folder || _here->graph != at.graph)
+      *_here = at;
+  }
   _lines = frame.commands().done();
   const std::string shown(frame.commands().current());
   const bool folder = !_relations->folder.empty();
@@ -516,6 +525,10 @@ const std::string &Graph::name() const {
 void Graph::arrange(VP::Call &call) {
   arrange_anew(call.files());
   call.reply("laid the boxes shown out anew, from the graph alone");
+}
+
+const VP_VIEW::Place &Graph::place() const {
+  return *_place;
 }
 
 bool Graph::focused(std::string_view focus) const {
@@ -1829,6 +1842,49 @@ void Graph::keep(VP::FilePort &files) {
   if (_ini.empty() || _refused)
     return;
   files.save(_ini, text_of(_arranged));
+  _saved = true;
+}
+
+const std::string &Graph::ini() const {
+  return _ini;
+}
+
+bool Graph::saved() {
+  return std::exchange(_saved, false);
+}
+
+// What another graph saved of the file this one shows, laid out anew. Its own steps on
+// the file go, since taking one back would take back what the other graph moved too.
+void Graph::take(std::string_view text) {
+  try {
+    _arranged = arranged_of(text);
+  } catch (const std::runtime_error &) {
+    return; // a mistake the graph that saved it refused too
+  }
+  _histories.erase(_ini);
+  _laid = false;
+}
+
+// A save by any graph of the chain reaches the others showing that file, read once as it
+// was saved, a frame later at most, and read only when another graph shows it. A file the
+// disk will not give back by then is named in the log, and the others keep what they
+// show, which their next save writes.
+void Graph::share(VP::Cook &frame) {
+  for (VP_VIEW::Graph *const graph : *_graphs) {
+    if (!graph->saved() || graph->ini().empty())
+      continue;
+    std::string text;
+    try {
+      for (VP_VIEW::Graph *const other : *_graphs)
+        if (other != graph && other->ini() == graph->ini()) {
+          if (text.empty())
+            text = frame.files().read(graph->ini());
+          other->take(text);
+        }
+    } catch (const std::runtime_error &failure) {
+      frame.log(VP::Level::error, failure.what());
+    }
+  }
 }
 
 // A rename of the frame before, of a node's folder or of a file in one, renames its box

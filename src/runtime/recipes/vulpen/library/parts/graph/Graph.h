@@ -101,6 +101,11 @@ public:
 private:
   const std::string &name() const override;
   bool focused(std::string_view focus) const override;
+  const VP_VIEW::Place &place() const override;
+  const std::string &ini() const override;
+  bool saved() override;
+  void take(std::string_view text) override;
+  void share(VP::Cook &frame);
   void select(VP::Call &call) override;
   void selected(VP::Call &call) override;
   void arrange(VP::Call &call) override;
@@ -233,6 +238,7 @@ private:
       _last; // the graph in focus last, or its terminal, which the commands act on
   std::vector<std::string> _prompts; // the terminals its place reaches, as named
   VP_VIEW::Place *_place = nullptr;  // where it is, for a terminal's prompt
+  VP_VIEW::Place *_here = nullptr;   // the last's: where the graph lines act on is
   std::string _placed;               // the folder asked as the place last followed it
   VP::Upload<VP_VIEW::Rect> _ground; // its area, which its own shaders draw lines on
   VP::Value<glm::vec2> _pan;
@@ -296,6 +302,7 @@ private:
   std::string _more;  // and a box's row standing for the rest, as it counts them
   Arranged _arranged;
   std::map<std::string, History, std::less<>> _histories; // by the .ini each changed
+  bool _saved = false;    // the .ini, since the last of the chain asked last
   std::size_t _lines = 0; // the lines undo could take back as this frame's cook began
   std::string _ini;       // where the view shown keeps what is arranged; empty for none
   bool _refused = false;  // its .ini holds a mistake, which no save writes over

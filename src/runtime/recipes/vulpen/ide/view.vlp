@@ -303,6 +303,7 @@ to   = ide.docking.graphs
 [connection "terminals"]
 from = ide.terminal.command-line.terminals
 to   = ide.docking.terminals
+to   = ide.menus.terminals
 
 [connection "git"]
 from = ide.git-status.status
@@ -458,11 +459,15 @@ from = ide.terminal-panel.bar.rest
 to   = ide.terminal.command-line.area
 
 # Where the graph is, the folder it shows or a node's whose inside shows, which the
-# terminal's prompt shows, as cd moves it, and the paths typed there count from, so the
-# menus name a path in a line they hand it from there too.
+# terminal's prompt shows, as cd moves it, and the paths typed there count from.
 [connection "place"]
 from = ide.graph.graph.place
 to   = ide.terminal.command-line.place
+
+# Where the graph lines act on is, the one in focus or in focus last, from which the menus
+# name a path in a line they hand its terminal.
+[connection "here"]
+from = ide.graph.graph.here
 to   = ide.menus.place
 
 # Each column's words, and where the menus opened, which the first column drops below.

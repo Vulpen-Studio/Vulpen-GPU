@@ -8,6 +8,8 @@
 
 namespace VP_VIEW {
 
+struct Place;
+
 // "Nathanael saith unto him, Whence knowest thou me? Jesus answered and said unto him,
 // Before that Philip called thee, when thou wast under the fig tree, I saw thee."
 // John 1:48
@@ -23,6 +25,15 @@ public:
   // Whether the focus is on it, or on a terminal its place reaches, as a line typed
   // there acts on the graph the prompt shows.
   virtual bool focused(std::string_view focus) const = 0;
+  // Where it is, as its terminal's prompt shows it.
+  virtual const Place &place() const = 0;
+  // The file where the boxes it shows are kept, whether it saved it since asked last,
+  // which asking clears, and what another graph saved of it, which it takes as its own:
+  // the last of the chain asks each graph every frame and hands a save on, so no save
+  // writes over a box another graph showing the file moved (A01).
+  virtual const std::string &ini() const = 0;
+  virtual bool saved() = 0;
+  virtual void take(std::string_view text) = 0;
   // select, selected, select find, cd, graph show and arrange, on this graph.
   virtual void select(VP::Call &call) = 0;
   virtual void selected(VP::Call &call) = 0;
