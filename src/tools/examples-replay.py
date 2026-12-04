@@ -611,7 +611,11 @@ def examples(scratch: Path) -> list[Example]:
         ok("ide: panel move ide.editor-panel ide.editor-panel right"),
         no("ide: panel move ide.editor2-panel ide.graph-panel middle", "holds one kind"),
         ok("ide: panel move ide.editor2-panel ide.editor-panel middle"),
-        no("ide: panel move ide.graph-panel ide.graph-panel bottom", "holding several"),
+        no("ide: panel move ide.graph-panel ide.graph-panel middle", "only at an edge"),
+        # A graph splits off a copy beside itself, with a terminal of its own, which
+        # panel hide takes away again.
+        ok("ide: panel move ide.graph-panel ide.graph-panel bottom"),
+        ok("ide: panel hide ide.graph2-panel"),
         # The manifest's own editor torn out of the stack goes into a panel named for its
         # kind, editor2, not for its find bar, editor-find.
         ok("ide: param set ide.stack.switch shown first"),

@@ -80,6 +80,7 @@ constexpr std::string_view title = "graph";
 constexpr std::string_view before_port = "before";
 constexpr std::string_view graphs_port = "graphs";
 constexpr std::string_view place_port = "place"; // to the terminals whose prompt shows it
+constexpr std::string_view terminal_recipe = "command-line";
 
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
 VP_VIEW::Rect cut(const VP_VIEW::Rect &rect, const VP_VIEW::Rect &by) {
@@ -343,11 +344,15 @@ void Graph::chain(VP::Bind &node) {
            std::ranges::any_of(
                c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
   });
+  // Its place reaches the menus too, which a press in any graph opens.
   _prompts.clear();
+  const std::span<const VP::Node> nodes = node.view().nodes;
   for (const VP::Connection &connection : connections)
     if (connection.from.node == _name && connection.from.port == place_port)
       for (const VP::Endpoint &to : connection.to)
-        _prompts.push_back(to.node);
+        if (const auto found = std::ranges::find(nodes, to.node, &VP::Node::name);
+            found != nodes.end() && found->recipe == terminal_recipe)
+          _prompts.push_back(to.node);
   _before = brought ? &node.input<VP_VIEW::Graphs>(before_port) : nullptr;
   _graphs = &node.output<VP_VIEW::Graphs>(graphs_port);
   *_graphs = _before ? *_before : VP_VIEW::Graphs{};

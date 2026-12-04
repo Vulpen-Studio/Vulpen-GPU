@@ -33,9 +33,10 @@ constexpr std::string_view kept_head =
     "# starts as its manifest has it: the edits that make the manifest's panels these,\n"
     "# and their nodes' params. Deleting the file shows the manifest's own.\n";
 // The recipes of the nodes the panels are made of, which the file keeps: the docks
-// seating them, the panels, the stacks holding several contents, the editors, the decks.
-constexpr std::array<std::string_view, 5> laid_recipes{
-    "dock", "panel", "stack", "text-area", "deck"};
+// seating them, the panels, the stacks holding several contents, the editors, the decks,
+// the graphs and the terminals, so a graph split off comes back with its terminal.
+constexpr std::array<std::string_view, 7> laid_recipes{
+    "dock", "panel", "stack", "text-area", "deck", "graph-editor", "terminal"};
 constexpr std::string_view strip_params =
     "bar."; // a panel's strip's, which no file keeps
 // An editor, the param that names the file its text shows, as open sets it and as an
@@ -44,6 +45,9 @@ constexpr std::string_view strip_params =
 constexpr std::string_view editor_recipe = "text-area";
 constexpr std::string_view file_param = "file";
 constexpr std::string_view editor_file = "text.file";
+// A graph, whose params say where it is, which the file never keeps either: a graph
+// starts at its view's top, as it always has.
+constexpr std::string_view graph_recipe = "graph-editor";
 // The line naming what the manifest wrote as the file was kept, a comment to a replay.
 constexpr std::string_view written_line = "# written ";
 
@@ -53,9 +57,11 @@ bool laid(const VP::Node &node) {
 
 // A param of a panel's node the file keeps, one of a node inside it, as split.ratio; but
 // its strip's, which shows at every start, so the menubar a person hid comes back, an
-// editor's file and a deck's own, the projects it holds and the one it shows, as tabs.
+// editor's file, a graph's place and a deck's own, the projects it holds and the one it
+// shows, as tabs.
 bool kept_param(const VP::Node &node, const VP::Param &param) {
-  return node.recipe != deck_recipe && param.key.find('.') != std::string::npos &&
+  return node.recipe != deck_recipe && node.recipe != graph_recipe &&
+         param.key.find('.') != std::string::npos &&
          !param.key.starts_with(strip_params) &&
          !(node.recipe == editor_recipe && param.key == editor_file);
 }

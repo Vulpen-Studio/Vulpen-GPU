@@ -293,6 +293,17 @@ from = ide.editor.text.editors
 to   = ide.docking.editors
 to   = ide.tree.folders.editors
 
+# The graphs and the terminals, by which the docking part splits a graph into a copy with
+# a terminal of its own, and brings a graph's terminal to the front as a press goes into
+# the graph.
+[connection "graphs"]
+from = ide.graph.graph.graphs
+to   = ide.docking.graphs
+
+[connection "terminals"]
+from = ide.terminal.command-line.terminals
+to   = ide.docking.terminals
+
 [connection "git"]
 from = ide.git-status.status
 to   = ide.tree.folders.git
