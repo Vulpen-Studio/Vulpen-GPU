@@ -69,6 +69,12 @@ constexpr std::uint32_t answer_indent = 2;
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
+// What starts an item of a list a node prints, whose further rows hang under its words;
+// and a short row a node prints that ends in a colon heads those under it, as claude
+// heads them, in a hue of its own.
+constexpr std::string_view item_mark = "- ";
+constexpr std::size_t heading_most = 48;
+constexpr std::uint32_t heading_role = VP_VIEW::role("type");
 // While a node works on what it prints next, as the agent part while claude thinks, dots
 // run where its next row lands: none, then one more each dot_frames up to three, and
 // again, counted from the frame it last printed, so rows that come close together show
@@ -87,12 +93,12 @@ constexpr std::uint32_t speaker_role = VP_VIEW::role("number");
 constexpr std::uint32_t worked_role = VP_VIEW::role("string");
 constexpr std::uint32_t refused_role = VP_VIEW::role("error");
 // What a node prints, as claude's answers and the lines it ran, shows on a band of its
-// own, a faint wash of the accent, so it stands apart from the lines typed and what they
-// answered.
+// own, a faint wash of the accent, a blank row of it above and below, so it stands apart
+// from the lines typed and what they answered, and its text reads clear of its edges.
 constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
-constexpr float spoken_clear = 0.9f;
+constexpr float spoken_clear = 0.95f;
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
-constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
+constexpr std::size_t runs_most = 16;        // of color in a row; the rest in its last
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
 constexpr std::int32_t dot_share = 3;
 constexpr std::int32_t dot_least = 2;
@@ -1825,7 +1831,7 @@ class CommandLine final : public VP::Operator {
         _terminal->print(text);
       return;
     }
-    _printing = false;
+    end_band();
     for (const std::string_view line : lines_of(text)) {
       Shown row = step_or(line, role);
       if (row.look == Look::step && !_scrollback.empty() &&
@@ -1841,7 +1847,7 @@ class CommandLine final : public VP::Operator {
   void show_help(std::string_view text) {
     if (_terminal)
       return show(text, VP_VIEW::role("text"));
-    _printing = false;
+    end_band();
     for (const std::string_view line : lines_of(text))
       keep(help_row(line));
   }
@@ -1892,7 +1898,7 @@ class CommandLine final : public VP::Operator {
     const std::string start = prompt();
     if (_terminal)
       return _terminal->print(start + std::string(line));
-    _printing = false;
+    end_band();
     keep({});
     const std::size_t head = sticky_head(line);
     const std::uint32_t role =
@@ -1939,8 +1945,14 @@ class CommandLine final : public VP::Operator {
     const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
     if (_helping)
       return keep(spoken(help_row(text)));
-    if (!text.substr(blanks).starts_with(ran_mark))
-      return keep(spoken(step_or(text, VP_VIEW::role("text"))));
+    if (!text.substr(blanks).starts_with(ran_mark)) {
+      Shown row =
+          spoken(step_or(text, heading(text) ? heading_role : VP_VIEW::role("text")));
+      if (row.look == Look::plain)
+        row.hang =
+            blanks + (text.substr(blanks).starts_with(item_mark) ? item_mark.size() : 0);
+      return keep(std::move(row));
+    }
     _helping = asks_help(text.substr(blanks + ran_mark.size()));
     keep({.text = std::string(text),
           .role = VP_VIEW::role("highlight"),
@@ -1955,11 +1967,27 @@ class CommandLine final : public VP::Operator {
     return row;
   }
 
+  // Whether a row a node printed heads those under it: flush left, short, ending in a
+  // colon, and holding no line to type.
+  static bool heading(std::string_view text) {
+    return !text.empty() && text.front() != ' ' && text.ends_with(':') &&
+           text.size() <= heading_most && text.find('`') == std::string_view::npos;
+  }
+
+  // A band ends with a blank row of its own once a row of another kind comes.
+  void end_band() {
+    if (std::exchange(_printing, false))
+      keep({.spoken = true});
+  }
+
   // Before a node's row: a blank row once another row came between, and the node's name
   // once another node spoke last.
   void speak(std::string_view node) {
-    if (!_printing || node != _speaker)
+    if (!_printing || node != _speaker) {
+      end_band();
       keep({});
+      keep({.spoken = true});
+    }
     if (node != _speaker) {
       _speaker = node;
       keep({.text = _speaker,
@@ -2009,11 +2037,15 @@ class CommandLine final : public VP::Operator {
 
   // A row, wrapped to the columns, the oldest dropped past the scrollback's room with
   // their pieces, in the dots' place while they wait, which the frame's end puts back
-  // after it. A blank row first or after a blank row is none, so blocks part by one.
+  // after it. A blank row first or after a blank row is none, so blocks part by one, but
+  // a band's blank row, which pads it, first too.
   void keep(Shown row) {
     if (row.look != Look::wait)
       drop_dots();
-    if (row.text.empty() && (_scrollback.empty() || _scrollback.back().text.empty()))
+    if (row.text.empty() &&
+        (_scrollback.empty() ? !row.spoken
+                             : _scrollback.back().text.empty() &&
+                                   _scrollback.back().spoken == row.spoken))
       return;
     if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
         row.text.size() > row.lead) {

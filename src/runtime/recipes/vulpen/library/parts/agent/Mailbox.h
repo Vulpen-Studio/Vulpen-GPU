@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // Only Agent.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: where a run's mailbox is, what
@@ -35,6 +36,10 @@ constexpr std::string_view hex_digits = "0123456789abcdef";
 constexpr std::string_view to_vulpen = ".vulpen";
 constexpr std::string_view to_agent = ".agent";
 constexpr std::string_view about = ".about";
+// What the person typed while claude answered a turn, a file a message, numbered so they
+// sort as typed, which the bridge hands Claude Code as typed until the answer ends.
+constexpr std::string_view typed_kind = ".typed";
+constexpr std::size_t typed_digits = 4;
 // A run that starts clears the mailboxes whose beat stopped ten minutes ago, as every run
 // that ended leaves one, so they stay as few as the runs of those minutes (A03).
 constexpr auto silent_most = std::chrono::minutes(10);
@@ -70,6 +75,21 @@ void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
       remove_all(files, folder / std::string_view(name).substr(0, name.size() - 1));
     else
       files.remove((folder / name).string());
+}
+
+std::string typed_name(std::string_view turn, std::size_t count) {
+  return std::format("{}.{:0{}}{}", turn, count, typed_digits, typed_kind);
+}
+
+// The words typed while the turn ran that the bridge took none of yet, oldest first.
+std::vector<std::filesystem::path> typed_files(VP::FilePort &files,
+                                               const std::filesystem::path &mailbox,
+                                               std::string_view turn) {
+  std::vector<std::filesystem::path> typed;
+  for (const std::string &name : files.list((mailbox / to_agent).string()))
+    if (name.starts_with(std::format("{}.", turn)) && name.ends_with(typed_kind))
+      typed.push_back(mailbox / to_agent / name);
+  return typed;
 }
 
 // Where vulpen started, which the plugin's server matches with its own folder to find

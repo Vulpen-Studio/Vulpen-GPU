@@ -64,7 +64,10 @@ PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
 SYSTEM = """\
 You were asked from Vulpen's own terminal: the person typed `ai <words>` in a running \
 Vulpen, and your answer prints there as plain text, a message at a time. Answer in short \
-plain lines: no tables, no headings, little markdown. Write plain ASCII: the terminal's \
+plain lines: no tables, no markdown headings or bold, little markdown. Head a group of \
+lines with a short line of its own in capitals that ends in a colon, as WHAT TO TYPE:, \
+which the terminal colors, and start each item of a list with "- ", which the terminal \
+parts from the next by a blank line. Write plain ASCII: the terminal's \
 font has no other characters, so no em dashes, curly quotes, arrows or bullets. Quote a \
 line to type in backticks, as `undo`: the terminal shows it as one. The person sees each \
 line you run, with what it answered under it, and each file you read or change, so say \
@@ -286,6 +289,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path,
         "args": [str(Path(__file__).resolve()), "serve"],
         "env": {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", "")}}}}
     command = [program, "-p", "--output-format=stream-json", "--verbose",
+               "--input-format=stream-json", "--replay-user-messages",
                f"--permission-mode={fields.get('mode') or 'manual'}",
                f"--plugin-dir={PLUGIN}",
                "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
@@ -391,12 +395,10 @@ def answer(box: Path, turn: str) -> str:
     reader.start()
     stopped = threading.Event()
     threading.Thread(target=watch, args=(process, box, turn, stopped), daemon=True).start()
+    typed = {"lock": threading.RLock(), "closed": False, "handed": []}
     try:
-        try:
-            process.stdin.write(prompt(fields, blocks["log"]))
-            process.stdin.close()
-        except BrokenPipeError:
-            pass  # Claude Code ended at once, and says why below
+        hand(process, typed, prompt(fields, blocks["log"]))
+        threading.Thread(target=relay, args=(process, box, turn, typed), daemon=True).start()
         result = None
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
                 "aside": turn.startswith(ASIDE)}
@@ -405,7 +407,11 @@ def answer(box: Path, turn: str) -> str:
                 event = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if took(event, typed):
+                post(box, "say", "· takes in what you typed")
             result = shown(event, box, fields.get("start", ""), seen) or result
+            if event.get("type") == "result":
+                close(process, typed)
         process.wait()
     finally:
         if process.poll() is None:
@@ -413,6 +419,62 @@ def answer(box: Path, turn: str) -> str:
     reader.join(timeout=1)
     return closing(result, stopped.is_set(), errors, process.returncode,
                    time.monotonic() - began, held(result, seen))
+
+
+def hand(process: subprocess.Popen, typed: dict, words: str) -> bool:
+    """Hands Claude Code a message as the person typed it, while its input is open."""
+    with typed["lock"]:
+        if typed["closed"]:
+            return False
+        try:
+            process.stdin.write(json.dumps({"type": "user", "message": {
+                "role": "user", "content": words}}) + "\n")
+            process.stdin.flush()
+        except (BrokenPipeError, ValueError):
+            typed["closed"] = True  # Claude Code ended at once, and says why below
+            return False
+        return True
+
+
+def relay(process: subprocess.Popen, box: Path, turn: str, typed: dict):
+    """Hands Claude Code what the person types while it works, which it takes in at its
+    next step, until its answer ends; what comes later the part asks as a turn of its
+    own, so nothing typed waits on a run that ends."""
+    while process.poll() is None and not typed["closed"]:
+        for path in sorted((box / ".agent").glob(f"{turn}.*.typed")):
+            with typed["lock"]:
+                if typed["closed"]:
+                    return
+                words = taken(path)
+                if words is not None and hand(process, typed, words):
+                    typed["handed"].append(words.strip())
+        time.sleep(POLL_SECONDS * 4)
+
+
+def took(event: dict, typed: dict) -> bool:
+    """Whether Claude Code took in the oldest message handed it, as it echoes each it
+    takes in (--replay-user-messages)."""
+    if event.get("type") != "user" or not typed["handed"]:
+        return False
+    content = event.get("message", {}).get("content")
+    texts = [content] if isinstance(content, str) else [
+        block.get("text", "") for block in content or [] if block.get("type") == "text"]
+    if typed["handed"][0] not in (text.strip() for text in texts):
+        return False
+    typed["handed"].pop(0)
+    return True
+
+
+def close(process: subprocess.Popen, typed: dict):
+    """Once the answer ends: what was handed it before still runs, as a turn after it,
+    and Claude Code ends at the end of its input."""
+    with typed["lock"]:
+        if not typed["closed"]:
+            typed["closed"] = True
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
 
 
 def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):

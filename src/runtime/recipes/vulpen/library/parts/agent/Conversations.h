@@ -30,10 +30,8 @@ namespace {
 // us by the way, and while he opened to us the scriptures?" Luke 24:32
 
 // A conversation stays 30 days after it was last asked in, as Claude Code keeps its own
-// transcripts by default, and its log the last of what the terminal showed of it, fewer
-// rows than a terminal keeps, so a log shown again leaves rows above it (A03).
+// transcripts by default (A03).
 constexpr auto held_for = std::chrono::days(30);
-constexpr std::size_t said_most = 500;
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
 // going on, and each one's log, as <number>.log.
 constexpr std::string_view conversations_file = "conversations";

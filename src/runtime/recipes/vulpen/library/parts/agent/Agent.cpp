@@ -1,6 +1,7 @@
 #include "Conversations.h"
 #include "Forms.h"
 #include "Mailbox.h"
+#include "Said.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Words.h"
@@ -13,7 +14,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
-#include <iostream>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -33,13 +33,6 @@ constexpr auto look_every = std::chrono::milliseconds(100);
 constexpr auto beat_every = std::chrono::seconds(2);
 constexpr std::size_t log_room = 300; // log lines kept for the agent's log tool (A03)
 constexpr std::size_t log_given = 40; // the newest of them, handed over with each ask
-// What a line the agent runs shows before it, as the terminal shows a line a node ran,
-// and before each line it answered, so the answer hangs under the line.
-constexpr std::string_view ran_mark = "> ";
-constexpr std::string_view answer_indent = "  ";
-// What ai's receipts start with, as the bridge marks Claude's steps, so a terminal shows
-// them muted, as steps of the turn, apart from what Claude says.
-constexpr std::string_view step_mark = "\xc2\xb7 ";
 // A bridge that said nothing this long after ai is taken as never started, as its own
 // errors go nowhere a person reads (A02).
 constexpr auto heard_within = std::chrono::seconds(60);
@@ -225,12 +218,12 @@ class Agent final : public VP::Operator {
     if (!words.empty())
       return act(call, words);
     begin(call.commands());
-    _replay = _said.size();
+    _replay = _said.rows().size();
     call.reply(!found ? std::format("started #{}; `ai <words>` asks in it", number)
                       : std::format("went to #{}{}, and `ai <words>` goes on in it",
                                     number,
-                                    _said.empty() ? ", which kept no log"
-                                                  : "; its log follows"));
+                                    _said.rows().empty() ? ", which kept no log"
+                                                         : "; its log follows"));
   }
 
   // The conversation the next ai asks in, its log read, and named for a run that counts
@@ -239,7 +232,7 @@ class Agent final : public VP::Operator {
     keep_said(files);
     _number = number;
     _session = std::move(session);
-    _said = _held.log(files, number);
+    _said.hold(number > 0, _held.log(files, number));
     _held.keep_current(files, number);
   }
 
@@ -255,10 +248,11 @@ class Agent final : public VP::Operator {
     if (!found)
       return;
     go_on(frame.files(), number, found->session);
-    for (const std::string &line : _said)
-      show(line);
-    show({});
-    show(std::format("{}back in #{}; `ai <words>` goes on in it", step_mark, number));
+    for (const std::string &line : _said.rows())
+      _said.show(line);
+    _said.show({});
+    _said.show(
+        std::format("{}back in #{}; `ai <words>` goes on in it", step_mark, number));
     begin(frame.commands());
   }
 
@@ -303,9 +297,9 @@ class Agent final : public VP::Operator {
     if (open(frame.files()))
       waits(frame.commands(), false);
     resume(frame);
-    const std::size_t replay = std::min(std::exchange(_replay, 0), _said.size());
+    const std::size_t replay = std::min(std::exchange(_replay, 0), _said.rows().size());
     for (std::size_t at = 0; at < replay; ++at)
-      show(_said[at]);
+      _said.show(_said.rows()[at]);
     if (now - _beaten >= beat_every) {
       _beaten = now;
       beat(frame.files(), _mailbox, _since, seconds_now());
@@ -316,12 +310,13 @@ class Agent final : public VP::Operator {
     for (const std::string &name : frame.files().list(_inbox))
       take(frame, name);
     if (_answering && !_heard && now - _began > heard_within) {
-      print(std::format("claude's bridge said nothing in a minute, so ai takes the next "
-                        "words; {} {} ask {} {} shows why",
-                        _program,
-                        _bridge,
-                        _mailbox.string(),
-                        turn_name()));
+      _said.print(
+          std::format("claude's bridge said nothing in a minute, so ai takes the next "
+                      "words; {} {} ask {} {} shows why",
+                      _program,
+                      _bridge,
+                      _mailbox.string(),
+                      turn_name()));
       ended(frame, turn_name());
     }
     keep_said(frame.files());
@@ -329,8 +324,8 @@ class Agent final : public VP::Operator {
 
   // The log of the conversation going on, saved as it grows, a look at a time.
   void keep_said(VP::FilePort &files) {
-    if (std::exchange(_unsaved, false) && _number > 0)
-      _held.keep_log(files, _number, _said);
+    if (_said.unsaved())
+      _held.keep_log(files, _number, _said.rows());
   }
 
   std::string state() const {
@@ -345,9 +340,13 @@ class Agent final : public VP::Operator {
                : std::format("claude waits; `ai <words>` goes on in #{}", _number);
   }
 
-  // One turn at a time, as two would write to one conversation. The bridge runs apart,
-  // as a turn takes minutes.
+  // One turn at a time, as two would write to one conversation: words asked while claude
+  // answers go to it as typed, but while it asks the person, and Claude Code's own
+  // commands, which wait. The bridge runs apart, as a turn takes minutes.
   void ask(VP::Call &call, const std::string &words) {
+    const bool retyped = std::exchange(_retyped, false);
+    if (_answering && _question.empty() && !words.starts_with(own_mark))
+      return pass_on(call, words);
     if (_answering)
       throw std::runtime_error(std::format(
           "claude still answers \"{}\"{}; `ai stop` ends it",
@@ -367,17 +366,31 @@ class Agent final : public VP::Operator {
     remember(call.files(), false);
     begin(call.commands());
     waits(call.commands(), true);
-    // The words as the line ran, in the log, as a line claude runs shows.
-    record({});
-    for (std::string &row :
-         rows_of_text(std::format("{}{} {}", ran_mark, ai_word, words)))
-      record(std::move(row));
+    if (!retyped)
+      record_asked(words);
     receipt(call,
             std::format("{}asked claude in #{} at {}{}",
                         step_mark,
                         _number,
                         clock_now(),
                         _session.empty() ? ", a new conversation" : ""));
+  }
+
+  // Words typed while claude answers, a file each, which the bridge hands Claude Code as
+  // typed, for it to take in at its next step; the end asks what it took none of.
+  void pass_on(VP::Call &call, const std::string &words) {
+    call.files().save((_mailbox / to_agent / typed_name(turn_name(), ++_typed)).string(),
+                      words);
+    record_asked(words);
+    receipt(call, std::format("{}claude takes it in at its next step", step_mark));
+  }
+
+  // The words asked, in the log, as a line claude runs shows.
+  void record_asked(const std::string &words) {
+    _said.record({});
+    for (std::string &row :
+         rows_of_text(std::format("{}{} {}", ran_mark, ai_word, words)))
+      _said.record(std::move(row));
   }
 
   // ai usage and ai context, while claude answers or not: a Claude Code of their own runs
@@ -451,6 +464,9 @@ class Agent final : public VP::Operator {
     if (!_answering)
       throw std::runtime_error("claude answers nothing now; ai <words> asks it");
     call.files().save((_mailbox / to_agent / (turn_name() + ".stop")).string(), "");
+    for (const std::filesystem::path &file :
+         typed_files(call.files(), _mailbox, turn_name()))
+      call.files().remove(file.string()); // what was typed meanwhile stops with it
     _answering = false;
     _question.clear();
     waits(call.commands(), false);
@@ -560,7 +576,7 @@ class Agent final : public VP::Operator {
     const std::string stem = file.stem().string();
     _heard = _heard || kind != ".run";
     if (kind == ".say")
-      say(text);
+      _said.say(text);
     else if (kind == ".run")
       run(frame, stem, text);
     else if (kind == ".log")
@@ -581,45 +597,9 @@ class Agent final : public VP::Operator {
     return (_mailbox / to_agent / (stem + std::string(kind))).string();
   }
 
-  // Each line of the text, with indent before each but a blank one; blank lines too,
-  // which part Claude's paragraphs.
-  void say(std::string_view text, std::string_view indent = {}) {
-    for (std::size_t at = 0; at < text.size();) {
-      const std::size_t end = std::min(text.find('\n', at), text.size());
-      const std::string_view line = text.substr(at, end - at);
-      print(line.empty() ? std::string() : std::string(indent).append(line));
-      at = end + 1;
-    }
-  }
-
-  // A line as the node's, to the log, and to the conversation's log.
-  void print(std::string_view line) {
-    show(line);
-    record(std::string(line));
-  }
-
-  // A blank line after a blank line is none, so what the node prints parts by one.
-  void show(std::string_view line) {
-    if (line.empty() && _blank)
-      return;
-    _blank = line.empty();
-    std::cout << line << '\n';
-  }
-
-  // A row of the conversation going on, as the terminal shows it, for its log, its
-  // oldest going past said_most; a blank row after a blank row, or first, is none.
-  void record(std::string line) {
-    if (_number == 0 || (line.empty() && (_said.empty() || _said.back().empty())))
-      return;
-    _said.push_back(std::move(line));
-    if (_said.size() > said_most)
-      _said.erase(_said.begin());
-    _unsaved = true;
-  }
-
   // What answers ai's line, which the log keeps too, so the steps show again in order.
   void receipt(VP::Call &call, const std::string &text) {
-    record(text);
+    _said.record(text);
     call.reply(text);
   }
 
@@ -633,12 +613,12 @@ class Agent final : public VP::Operator {
     const std::string line = first_line(after);
     const bool allowed =
         first_line(after.substr(std::min(line.size() + 1, after.size()))) == allowed_mark;
-    print({});
-    print(std::string(ran_mark).append(line));
+    _said.print({});
+    _said.print(std::string(ran_mark).append(line));
     if (const std::string refusal = refused(text.substr(0, named), line, allowed);
         !refusal.empty()) {
-      say(refusal, answer_indent);
-      print({});
+      _said.say(refusal, answer_indent);
+      _said.print({});
       frame.files().save(reply(stem, ".ran"), "refused: " + refusal);
       return;
     }
@@ -650,8 +630,8 @@ class Agent final : public VP::Operator {
         view ? view->file.parent_path().string() : (now == _view ? _folder : "");
     const std::string answered = frame.commands().send_typed(
         now.empty() || addressed(line) ? line : std::format("{}: {}", now, line), from);
-    say(answered, answer_indent);
-    print({});
+    _said.say(answered, answer_indent);
+    _said.print({});
     if (answered.empty())
       _waiting.push_back({stem, _logged});
     else
@@ -732,10 +712,10 @@ class Agent final : public VP::Operator {
       _details.emplace_back(text.substr(at, end - at));
       at = end + 1;
     }
-    print({});
-    print(state());
+    _said.print({});
+    _said.print(state());
     for (const std::string &detail : _details)
-      print(detail);
+      _said.print(detail);
   }
 
   void ended(VP::Cook &frame, const std::string &turn) {
@@ -746,6 +726,24 @@ class Agent final : public VP::Operator {
     _details.clear();
     remember(frame.files(), true);
     waits(frame.commands(), false);
+    _said.print({}); // the band's last row, as its first is
+    ask_typed(frame);
+  }
+
+  // What was typed while claude answered that the bridge handed on too late, as the
+  // answer had ended: asked as the next turn, from the folder ai was typed in.
+  void ask_typed(VP::Cook &frame) {
+    std::string words;
+    for (const std::filesystem::path &file :
+         typed_files(frame.files(), _mailbox, turn_name())) {
+      words.append(words.empty() ? "" : "\n").append(frame.files().read(file.string()));
+      frame.files().remove(file.string());
+    }
+    if (words.empty())
+      return;
+    _retyped = true;
+    _said.echo(
+        frame.commands().send_typed(std::format("{} {}", ai_word, words), _folder));
   }
 
   // A line the agent ran that answered nothing, and how many log lines were kept then.
@@ -768,13 +766,12 @@ class Agent final : public VP::Operator {
   std::filesystem::path _mailbox; // none until the first cook or command
   std::string _inbox;             // its folder of what the agent hands vulpen
   std::int64_t _since = 0;
-  Conversations _held;            // the conversations held, beside the mailboxes
-  std::string _session;           // the conversation's id, once the bridge names it
-  std::size_t _number = 0;        // and its number, from its first ai, ai new or ai #<n>
-  std::vector<std::string> _said; // its log, as the terminal showed it
-  bool _unsaved = false;          // whether a row came since its log was saved
-  std::size_t _replay = 0;        // its rows the next look shows again, as ai #<n> asked
-  bool _resumed = false;          // whether the first look went on in a conversation
+  Conversations _held;     // the conversations held, beside the mailboxes
+  std::string _session;    // the conversation's id, once the bridge names it
+  std::size_t _number = 0; // and its number, from its first ai, ai new or ai #<n>
+  Said _said;              // what ai printed, and the log of the conversation going on
+  std::size_t _replay = 0; // its rows the next look shows again, as ai #<n> asked
+  bool _resumed = false;   // whether the first look went on in a conversation
   std::uint64_t _turns = 0;
   std::uint64_t _asides = 0; // runs beside the answer, as ai usage starts
   bool _answering = false;
@@ -783,7 +780,8 @@ class Agent final : public VP::Operator {
   std::string _asking;   // and what it asks to do
   std::vector<std::string> _details; // and all it would do, as the question showed it
   bool _heard = false;               // whether the turn's bridge said anything yet
-  bool _blank = true;                // whether the line printed last was blank, or none
+  std::size_t _typed = 0; // messages typed while claude answered, as they are numbered
+  bool _retyped = false;  // whether ai asks what was typed meanwhile, which the log holds
   std::chrono::steady_clock::time_point _began;
   std::string _folder;          // where the person typed ai, from which its lines count
   std::string _view;            // where lines went then; empty for the start view
