@@ -7,6 +7,7 @@
 #include "contracts/Palette.h"
 #include "contracts/Place.h"
 #include "contracts/Rect.h"
+#include "contracts/Terminals.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
@@ -112,8 +113,13 @@ constexpr char word_equals = '=';
 constexpr std::string_view log_word = "log";
 constexpr std::string_view param_word = "param"; // whose values Tab lists: the params
 // How a line type brings goes in: run as if typed and sent, or begun for the person to
-// finish, alone or with what may come next listed.
-enum class Way : std::uint8_t { run, begin, list };
+// finish, alone or with what may come next listed, as the terminals' contract names it.
+using Way = VP_VIEW::Typing;
+// The ports a terminal in a window chains by, the terminals before it and those it hands
+// on, and the one a graph's place comes to.
+constexpr std::string_view before_port = "before";
+constexpr std::string_view terminals_port = "terminals";
+constexpr std::string_view place_port = "place";
 // What parts a typed path into folders: Windows takes \ beside /.
 constexpr std::string_view separators =
     std::filesystem::path::preferred_separator == '/' ? "/" : "/\\";
@@ -807,7 +813,13 @@ void add_words(Labels &text,
 // command port; its on param says which it is. A line that names no view goes to the
 // current view, which view switch moves, so a line needs no name and every log line
 // still has one.
-class CommandLine final : public VP::Operator {
+//
+// Several terminals in a window chain as the editors do: each hands on the terminals a
+// connection to its before brings, then itself, and the last of the chain registers the
+// terminal's commands, handing each line to the terminal in focus, or the one whose graph
+// is in focus, or the one of those in focus last. It alone tells the command port which
+// views the log keeps to.
+class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void bind(VP::Bind &node) override {
     const std::string on = node.param<std::string>("on");
     check_word("on", on, {"terminal", "window", "find"});
@@ -868,6 +880,14 @@ class CommandLine final : public VP::Operator {
     if (_rows == 0)
       throw std::runtime_error("param rows = 0: the field keeps one row at least");
     _tabs = &node.output<VP_VIEW::Items>("tabs");
+    // A graph's place, which the prompt shows, when a connection brings it.
+    _place =
+        reached(node, place_port) ? &node.input<VP_VIEW::Place>(place_port) : nullptr;
+    _graph = graph_of(node);
+    _followed = false;
+    name_tab();
+    if (!chain(node))
+      return;
     // type is the one way a key or a menu in the window runs a line a person could type,
     // so each shows here with what it answers, as if typed (V06).
     _type = node.command("type <value>...",
@@ -886,10 +906,73 @@ class CommandLine final : public VP::Operator {
                          "shows dots running where the node's next row lands here, while "
                          "it works on it, as the agent part sends while claude thinks; "
                          "alone, takes them away");
-    // A graph's place, which the prompt shows, when a connection brings it.
-    _place = reached(node, "place") ? &node.input<VP_VIEW::Place>("place") : nullptr;
-    _followed = false;
-    name_tab();
+  }
+
+  // The terminals before it come through a connection to its before, when one brings
+  // them, and it hands them on with itself. Whether it is the last of the chain, whose
+  // terminals no terminal node's before takes.
+  bool chain(VP::Bind &node) {
+    const std::span<const VP::Connection> connections = node.view().connections;
+    _head = std::ranges::none_of(connections, [&](const VP::Connection &c) {
+      return c.from.node == _name && c.from.port == terminals_port &&
+             std::ranges::any_of(
+                 c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
+    });
+    _before = reached(node, before_port) ? &node.input<VP_VIEW::Terminals>(before_port)
+                                         : nullptr;
+    _terminals = &node.output<VP_VIEW::Terminals>(terminals_port);
+    *_terminals = _before ? *_before : VP_VIEW::Terminals{};
+    _terminals->push_back(this);
+    return _head;
+  }
+
+  // The node a connection to its place comes from; empty for none.
+  std::string graph_of(VP::Bind &node) const {
+    for (const VP::Connection &connection : node.view().connections)
+      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
+            return to.node == _name && to.port == place_port;
+          }))
+        return connection.from.node;
+    return {};
+  }
+
+  const std::string &name() const override {
+    return _name;
+  }
+
+  const std::string &graph() const override {
+    return _graph;
+  }
+
+  void type(VP::Call &call, VP_VIEW::Typing typing) override {
+    bring(call, typing);
+  }
+
+  // The terminal the focus names, or the one whose graph it names; none for none.
+  VP_VIEW::Terminal *focused_by(std::string_view focus) const {
+    if (focus.empty())
+      return nullptr;
+    const auto named =
+        std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *each) {
+          return each->name() == focus;
+        });
+    if (named != _terminals->end())
+      return *named;
+    const auto paired =
+        std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *each) {
+          return each->graph() == focus;
+        });
+    return paired == _terminals->end() ? nullptr : *paired;
+  }
+
+  // The terminal in focus, or whose graph is, or the one of those in focus last, or with
+  // none this one.
+  VP_VIEW::Terminal &target() {
+    if (VP_VIEW::Terminal *const now = focused_by(_typed->focus))
+      return *now;
+    if (VP_VIEW::Terminal *const last = focused_by(_last))
+      return *last;
+    return *this;
   }
 
   // Whether a connection reaches a port of its, as one it may go without.
@@ -906,7 +989,10 @@ class CommandLine final : public VP::Operator {
     if (_finder)
       return find_bar(frame);
     follow(frame);
-    keep_log(frame);
+    if (_window && _head && focused_by(_typed->focus))
+      _last = _typed->focus;
+    if (!_window || _head)
+      keep_log(frame);
     if (_window)
       in_window(frame);
     else
@@ -2859,19 +2945,19 @@ class CommandLine final : public VP::Operator {
     else if (call.is(_clear))
       call.reply(clear_screen);
     else if (call.is(_type))
-      bring(call, Way::run);
+      target().type(call, Way::run);
     else if (call.is(_begin))
-      bring(call, Way::begin);
+      target().type(call, Way::begin);
     else if (call.is(_list))
-      bring(call, Way::list);
+      target().type(call, Way::list);
     else if (call.is(_wait))
-      wait_for(call);
+      target().wait_for(call);
   }
 
   // The node the dots wait for, from this frame on, which the next frame shows; or alone
   // none, the dots gone at once. Named again, as the agent part names it now and then so
   // a terminal made anew shows them too, its dots run on uncounted.
-  void wait_for(VP::Call &call) {
+  void wait_for(VP::Call &call) override {
     const std::span<const std::string_view> words = call.arguments();
     std::string waited = words.empty() ? std::string() : std::string(words.front());
     if (waited != _waited)
@@ -3023,6 +3109,11 @@ class CommandLine final : public VP::Operator {
   VP::Command _begin;
   VP::Command _list;
   VP::Command _wait;
+  const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
+  VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
+  bool _head = false;            // it answers the terminal's commands for all of them
+  std::string _last;             // the terminal, or its graph, in focus last, by name
+  std::string _graph;            // the node its place comes from; empty for none
   std::vector<Brought> _brought; // since the frame before, in the order they came
   std::string _view;             // the current view, as last found; empty for the host
   std::string _folder; // that view's, or the graph's place, as the prompt shows it

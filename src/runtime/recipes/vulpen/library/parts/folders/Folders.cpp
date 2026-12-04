@@ -4,6 +4,7 @@
 #include "contracts/Item.h"
 #include "contracts/Palette.h"
 #include "contracts/Rect.h"
+#include "contracts/Trees.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "shared/Ini.h"
@@ -44,6 +45,9 @@ constexpr std::size_t margin_cells = 2;
 // Blanks and git's letter after a name a git-status part marks, which every row keeps
 // room for, so the rows' width stays as git's marks come and go.
 constexpr std::size_t git_cells = 2;
+// The ports a tree node chains by, the trees before it and those it hands on.
+constexpr std::string_view before_port = "before";
+constexpr std::string_view trees_port = "trees";
 // Frames between listings of the folders shown, so a file another program makes or
 // removes shows within two seconds at 60 a second, as the relations part reads anew.
 constexpr std::uint64_t every = 120;
@@ -92,7 +96,7 @@ std::size_t cells_of(const Entry &row) {
 // its right edge and one across its bottom, which show while a row, or a row's end, does
 // not; it hands the list the rows in view alone. The file the editor in focus shows is
 // selected as it changes, and tree show selects a path, opening the folders down to it.
-class Folders final : public VP::Operator {
+class Folders final : public VP::Operator, public VP_VIEW::Tree {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
     const auto connected = [&](std::string_view port) {
@@ -118,11 +122,24 @@ class Folders final : public VP::Operator {
     _items = &node.output<VP_VIEW::Items>("rows");
     _place = &node.output<VP_VIEW::Rect>("place");
     _thumbs = node.upload<VP_VIEW::Rect>("thumbs", 2);
-    _show =
-        node.command("tree show <path>",
-                     "opens the folders holding a file or a folder in the tree, by its "
-                     "path, as presses on them do, and brings its row into view, "
-                     "selected, showing the tree's panel");
+    // The trees before it come through a connection to its before, and it hands them on
+    // with itself; the last of the chain, whose trees no tree node's before takes,
+    // registers tree show for them all.
+    _head = std::ranges::none_of(node.view().connections, [&](const VP::Connection &c) {
+      return c.from.node == name && c.from.port == trees_port &&
+             std::ranges::any_of(
+                 c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
+    });
+    _before = connected(before_port) ? &node.input<VP_VIEW::Trees>(before_port) : nullptr;
+    _trees = &node.output<VP_VIEW::Trees>(trees_port);
+    *_trees = _before ? *_before : VP_VIEW::Trees{};
+    _trees->push_back(this);
+    if (_head)
+      _show =
+          node.command("tree show <path>",
+                       "opens the folders holding a file or a folder in the tree, by its "
+                       "path, as presses on them do, and brings its row into view, "
+                       "selected, showing the tree's panel");
     node.output<VP_VIEW::Items>("tabs") = {
         {.label = std::format("{}/", _root.filename().string()), .current = true}};
     // The open folders may differ, which a row's mark shows even where the rows are the
@@ -134,6 +151,8 @@ class Folders final : public VP::Operator {
 
   // The keys before the rows scroll, so a row a key selects comes into view in the frame.
   void cook(VP::Cook &frame) override {
+    if (_head && _typed && tree_named(_typed->focus))
+      _last_tree = _typed->focus;
     if (!_listed_at || frame.index() - *_listed_at >= every ||
         !frame.files().moved().empty())
       relist(frame);
@@ -151,11 +170,31 @@ class Folders final : public VP::Operator {
       hand_rows();
   }
 
+  // Only the last of the chain registers tree show, for the trees it was handed and
+  // itself: it acts on the tree in focus, or the one in focus last, or this one.
+  void command(VP::Call &call) override {
+    VP_VIEW::Tree *here = _typed ? tree_named(_typed->focus) : nullptr;
+    if (!here)
+      here = tree_named(_last_tree);
+    (here ? *here : *this).show_path(call);
+  }
+
+  const std::string &name() const override {
+    return _name;
+  }
+
+  // The tree of that name; none for none.
+  VP_VIEW::Tree *tree_named(std::string_view name) const {
+    const auto found = std::ranges::find_if(
+        *_trees, [&](const VP_VIEW::Tree *tree) { return tree->name() == name; });
+    return found == _trees->end() ? nullptr : *found;
+  }
+
   // The folders holding a file or a folder open, by the line a press on each sends, so a
   // save keeps them (V08), and the tree's panel shown, as a person asking for a row looks
   // at it; the row selected at once, and brought into view once the rows list it, after
   // the bind the line brings.
-  void command(VP::Call &call) override {
+  void show_path(VP::Call &call) override {
     std::filesystem::path path(call.resolved(call.arguments().front()));
     if (path.filename().empty())
       path = path.parent_path();
@@ -601,6 +640,10 @@ class Folders final : public VP::Operator {
   std::filesystem::path _root;
   std::vector<std::string> _open; // as the param names them, sorted
   VP::Command _show;
+  const VP_VIEW::Trees *_before = nullptr; // a connection's; none for none
+  VP_VIEW::Trees *_trees = nullptr;        // those, then itself
+  bool _head = false;                      // it answers tree show for all of them
+  std::string _last_tree; // the tree in focus last, by name, which tree show acts on
   std::string _name;              // as a line names the node
   std::string _view;              // the one it runs in, where its lines go
   const VP_VIEW::Rect *_area = nullptr;

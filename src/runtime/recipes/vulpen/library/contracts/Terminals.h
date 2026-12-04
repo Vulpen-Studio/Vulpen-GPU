@@ -1,0 +1,43 @@
+#pragma once
+
+#include "runtime/Operator.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace VP_VIEW {
+
+// "And when he putteth forth his own sheep, he goeth before them, and the sheep follow
+// him: for they know his voice." John 10:4
+
+// How a line comes into a terminal, as type, type begin and type list hand it: run as if
+// typed and sent, typed for a person to finish, or typed with the words that may come
+// next listed, as Tab lists them.
+enum class Typing : std::uint8_t { run, begin, list };
+
+// A terminal a command-line part in a window is, as the terminal node that answers the
+// terminal's commands reaches it: a command has one owner, so one node registers them
+// and hands each line to the terminal in focus, or the one whose graph is in focus, or
+// the one of those in focus last, however many terminals a view seats.
+class Terminal {
+public:
+  // The terminal node, as the focus names it.
+  virtual const std::string &name() const = 0;
+  // The node whose place its prompt shows, a graph's, as a connection to its place
+  // brings it; empty for none.
+  virtual const std::string &graph() const = 0;
+  // A line handed to it, as the words of type, type begin or type list.
+  virtual void type(VP::Call &call, Typing typing) = 0;
+  // Dots running where the node type wait names puts its next row here, or none.
+  virtual void wait_for(VP::Call &call) = 0;
+
+protected:
+  ~Terminal() = default;
+};
+
+// The terminals of a view, as a chain of terminal nodes hands them on, each adding
+// itself to those it was handed.
+using Terminals = std::vector<Terminal *>;
+
+} // namespace VP_VIEW

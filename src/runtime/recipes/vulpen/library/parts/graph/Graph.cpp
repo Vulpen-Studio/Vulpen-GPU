@@ -76,6 +76,10 @@ constexpr std::string_view every_key = "a"; // with control, every box selected
 constexpr std::string_view undo_key = "z";  // with control the last change of where the
                                             // boxes are taken back, with shift too again
 constexpr std::string_view title = "graph";
+// The ports a graph node chains by, the graphs before it and those it hands on.
+constexpr std::string_view before_port = "before";
+constexpr std::string_view graphs_port = "graphs";
+constexpr std::string_view place_port = "place"; // to the terminals whose prompt shows it
 
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
 VP_VIEW::Rect cut(const VP_VIEW::Rect &rect, const VP_VIEW::Rect &by) {
@@ -311,6 +315,45 @@ void Graph::bind(VP::Bind &node) {
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   manhattan_button(*_buttons, _manhattan, _view, _name);
+  _place = &node.output<VP_VIEW::Place>(place_port);
+  chain(node);
+  _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
+  _labels = node.upload<VP_VIEW::Label>("labels", label_room);
+  _characters = node.upload<VP_VIEW::Character>("characters", character_room);
+  _curves = node.upload<VP_VIEW::Curve>("curves", curve_room);
+  _tabs = &node.output<VP_VIEW::Items>("tabs");
+  _ground = node.upload<VP_VIEW::Rect>("ground", ground_room);
+  _pan = node.value<glm::vec2>("pan");
+  _zoom = node.value<float>("zoom");
+  _spacing = node.value<float>("spacing");
+}
+
+// The graphs before it come through a connection to its before, when one brings them, and
+// it hands them on with itself; the last of the chain, whose graphs no graph node's
+// before takes, registers the graph's commands for them all.
+void Graph::chain(VP::Bind &node) {
+  const std::span<const VP::Connection> connections = node.view().connections;
+  const bool brought = std::ranges::any_of(connections, [&](const VP::Connection &c) {
+    return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
+      return to.node == _name && to.port == before_port;
+    });
+  });
+  _head = std::ranges::none_of(connections, [&](const VP::Connection &c) {
+    return c.from.node == _name && c.from.port == graphs_port &&
+           std::ranges::any_of(
+               c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
+  });
+  _prompts.clear();
+  for (const VP::Connection &connection : connections)
+    if (connection.from.node == _name && connection.from.port == place_port)
+      for (const VP::Endpoint &to : connection.to)
+        _prompts.push_back(to.node);
+  _before = brought ? &node.input<VP_VIEW::Graphs>(before_port) : nullptr;
+  _graphs = &node.output<VP_VIEW::Graphs>(graphs_port);
+  *_graphs = _before ? *_before : VP_VIEW::Graphs{};
+  _graphs->push_back(this);
+  if (!_head)
+    return;
   _select = node.command("select [<node>...]",
                          "selects nodes of the view the graph shows, views it hosts, or "
                          "files and folders it shows, in place of those selected; with "
@@ -333,26 +376,18 @@ void Graph::bind(VP::Bind &node) {
                        "goes to the folder holding a file or a folder, by its path, as "
                        "cd goes to a folder, and selects the box showing it there, in "
                        "focus, showing the graph's panel");
-  _place = &node.output<VP_VIEW::Place>("place");
   _arrange = node.command("arrange",
                           "lays out the boxes the graph shows as it does alone, letting "
                           "go of where they were put and the sizes they were given "
                           "there; control with z in the graph takes it back");
-  _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
-  _labels = node.upload<VP_VIEW::Label>("labels", label_room);
-  _characters = node.upload<VP_VIEW::Character>("characters", character_room);
-  _curves = node.upload<VP_VIEW::Curve>("curves", curve_room);
-  _tabs = &node.output<VP_VIEW::Items>("tabs");
-  _ground = node.upload<VP_VIEW::Rect>("ground", ground_room);
-  _pan = node.value<glm::vec2>("pan");
-  _zoom = node.value<float>("zoom");
-  _spacing = node.value<float>("spacing");
 }
 
 // The current view, where the terminals' lines go, the start view too, or
 // the folder the relations part reads in its place, until a view is switched to. The keys
 // once it is known, and before it is read for the frame, as a removal changes it.
 void Graph::cook(VP::Cook &frame) {
+  if (_head && focused_graph(_typed->focus))
+    _last = _typed->focus;
   _lines = frame.commands().done();
   const std::string shown(frame.commands().current());
   const bool folder = !_relations->folder.empty();
@@ -449,27 +484,68 @@ void Graph::cook(VP::Cook &frame) {
   frame.write(_curves, 0);
 }
 
-// On the view the graph shows, the current one, as the terminals' lines go to it, so a
-// line to any other is refused rather than acting where nobody looks; arrange acts on
-// what the graph shows, whichever view its line addressed, as its button sends it.
+// Only the last of the chain registers the graph's commands, for the graphs it was handed
+// and itself: each acts on the graph in focus, or whose terminal is, or the one of those
+// in focus last.
 void Graph::command(VP::Call &call) {
-  if (call.is(_arrange)) {
-    arrange_anew(call.files());
-    call.reply("laid the boxes shown out anew, from the graph alone");
-    return;
-  }
-  if (call.is(_find)) {
-    find(call);
-    return;
-  }
-  if (call.is(_cd)) {
-    cd(call);
-    return;
-  }
-  if (call.is(_show)) {
-    show_path(call);
-    return;
-  }
+  VP_VIEW::Graph &here = target();
+  if (call.is(_arrange))
+    here.arrange(call);
+  else if (call.is(_find))
+    here.find(call);
+  else if (call.is(_cd))
+    here.cd(call);
+  else if (call.is(_show))
+    here.show_path(call);
+  else if (call.is(_select))
+    here.select(call);
+  else if (call.is(_selected))
+    here.selected(call);
+}
+
+const std::string &Graph::name() const {
+  return _name;
+}
+
+// What the graph shows, whichever view its line addressed, as its button sends it.
+void Graph::arrange(VP::Call &call) {
+  arrange_anew(call.files());
+  call.reply("laid the boxes shown out anew, from the graph alone");
+}
+
+bool Graph::focused(std::string_view focus) const {
+  return focus == _name || std::ranges::find(_prompts, focus) != _prompts.end();
+}
+
+// The graph in focus, or whose terminal is, or the one of those in focus last, or with
+// neither this one.
+VP_VIEW::Graph &Graph::target() {
+  for (const std::string &wanted : {_typed->focus, _last})
+    if (VP_VIEW::Graph *const graph = focused_graph(wanted))
+      return *graph;
+  return *this;
+}
+
+// The graph the focus is on, or on its terminal; none for none.
+VP_VIEW::Graph *Graph::focused_graph(std::string_view focus) const {
+  if (focus.empty())
+    return nullptr;
+  const auto found = std::ranges::find_if(
+      *_graphs, [&](const VP_VIEW::Graph *graph) { return graph->focused(focus); });
+  return found == _graphs->end() ? nullptr : *found;
+}
+
+void Graph::select(VP::Call &call) {
+  answer_selection(call, true);
+}
+
+void Graph::selected(VP::Call &call) {
+  answer_selection(call, false);
+}
+
+// On the view the graph shows, the current one, as the terminals' lines go to it, so a
+// line to any other is refused rather than acting where nobody looks.
+void Graph::answer_selection(VP::Call &call, bool choosing) {
   const std::string shown(call.commands().current());
   if (call.view(shown) != &call.view())
     throw std::runtime_error(std::format(
@@ -489,7 +565,7 @@ void Graph::command(VP::Call &call) {
              return box.name == name && nameable(box.name);
            });
   };
-  if (call.is(_select)) {
+  if (choosing) {
     std::vector<std::string> chosen;
     for (const std::string_view name : call.arguments()) {
       if (!boxed(name))
@@ -508,7 +584,7 @@ void Graph::command(VP::Call &call) {
     for (const std::string &name : _selection)
       named.append(named.empty() ? "" : ", ").append(name);
     call.reply(named.empty() ? "let go of the selection" : "selected " + named);
-  } else if (call.is(_selected)) {
+  } else {
     std::size_t named = 0;
     for (const std::string &name : _selection)
       if (const auto box = std::ranges::find(_boxes.boxes, name, &Box::name);

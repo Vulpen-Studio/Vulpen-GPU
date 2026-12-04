@@ -3,6 +3,7 @@
 #include "contracts/Curve.h"
 #include "contracts/Font.h"
 #include "contracts/GitStatus.h"
+#include "contracts/Graphs.h"
 #include "contracts/Item.h"
 #include "contracts/Label.h"
 #include "contracts/Palette.h"
@@ -86,13 +87,27 @@ struct Under {
 // ground; it writes Rects, Labels and Curves for the parts that draw over it, cut to its
 // area. What presses, drags, the wheel and keys do is said at press(), drag(), pull(),
 // turn() and key().
-class Graph final : public VP::Operator {
+//
+// Several graph nodes are several graphs. Each hands on the graphs a connection to its
+// before brings, then itself. The last of the chain, whose graphs reach no other's
+// before, registers the graph's commands and hands each line to the graph in focus, or
+// whose terminal is, or the one of those in focus last, as the editors' chain does.
+class Graph final : public VP::Operator, public VP_VIEW::Graph {
 public:
   void bind(VP::Bind &node) override;
   void cook(VP::Cook &frame) override;
   void command(VP::Call &call) override;
 
 private:
+  const std::string &name() const override;
+  bool focused(std::string_view focus) const override;
+  void select(VP::Call &call) override;
+  void selected(VP::Call &call) override;
+  void arrange(VP::Call &call) override;
+  void answer_selection(VP::Call &call, bool choosing);
+  VP_VIEW::Graph &target();
+  VP_VIEW::Graph *focused_graph(std::string_view focus) const;
+  void chain(VP::Bind &node);
   void key(VP::Cook &frame, std::string_view key);
   void show(std::string_view name);
   void arrange(VP::Cook &frame, const std::filesystem::path &beside);
@@ -144,9 +159,9 @@ private:
   void select(VP::CommandPort &commands, std::span<const std::string> nodes);
   void select_touched(VP::CommandPort &commands, glm::vec2 from);
   void arrange_anew(VP::FilePort &files);
-  void find(VP::Call &call);
-  void cd(VP::Call &call);
-  void show_path(VP::Call &call);
+  void find(VP::Call &call) override;
+  void cd(VP::Call &call) override;
+  void show_path(VP::Call &call) override;
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
@@ -211,6 +226,12 @@ private:
   VP::Command _find;
   VP::Command _cd;
   VP::Command _show;
+  const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
+  VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
+  bool _head = false; // it answers the graph's commands for all of them
+  std::string
+      _last; // the graph in focus last, or its terminal, which the commands act on
+  std::vector<std::string> _prompts; // the terminals its place reaches, as named
   VP_VIEW::Place *_place = nullptr;  // where it is, for a terminal's prompt
   std::string _placed;               // the folder asked as the place last followed it
   VP::Upload<VP_VIEW::Rect> _ground; // its area, which its own shaders draw lines on

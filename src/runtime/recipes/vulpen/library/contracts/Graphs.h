@@ -1,0 +1,42 @@
+#pragma once
+
+#include "runtime/Operator.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace VP_VIEW {
+
+// "Nathanael saith unto him, Whence knowest thou me? Jesus answered and said unto him,
+// Before that Philip called thee, when thou wast under the fig tree, I saw thee."
+// John 1:48
+
+// A graph a graph part is, as the graph node that answers the graph's commands reaches
+// it: a command has one owner, so one node registers them and hands each line to the
+// graph in focus, or whose terminal is, or the one of those in focus last, however many
+// graphs a view seats. Each answers as if it had registered the command itself.
+class Graph {
+public:
+  // The graph node, as the focus names it.
+  virtual const std::string &name() const = 0;
+  // Whether the focus is on it, or on a terminal its place reaches, as a line typed
+  // there acts on the graph the prompt shows.
+  virtual bool focused(std::string_view focus) const = 0;
+  // select, selected, select find, cd, graph show and arrange, on this graph.
+  virtual void select(VP::Call &call) = 0;
+  virtual void selected(VP::Call &call) = 0;
+  virtual void find(VP::Call &call) = 0;
+  virtual void cd(VP::Call &call) = 0;
+  virtual void show_path(VP::Call &call) = 0;
+  virtual void arrange(VP::Call &call) = 0;
+
+protected:
+  ~Graph() = default;
+};
+
+// The graphs of a view, as a chain of graph nodes hands them on, each adding itself to
+// those it was handed.
+using Graphs = std::vector<Graph *>;
+
+} // namespace VP_VIEW
