@@ -100,30 +100,40 @@ and say what changed in a sentence. Read no code for such an ask. Asks to write 
 wire nodes take the time they need.
 
 A question of how to make something, as how to wire two nodes, pass data to a shader or \
-write a loop, is answered from "Making things in Vulpen" below and the library's list: \
-answer at once with the lines to type or the code to write, in Vulpen's own words (a \
+write a loop, is answered from "Making things in Vulpen" below, and from the library's \
+list, a file named below, when a recipe may do the job: answer at once with the lines to type or the code to write, in Vulpen's own words (a \
 node's folder, its pass block, a connection), and read a file only to check a detail, \
 at most the example the map names. Give a GLSL or C++ snippet the person can paste.
 
-Before changing code, read AGENTS.md. The principles and requirements below decide every \
-design, the lower ID winning a conflict, and the include map shows the engine's files; \
-ask before adding a module, an include edge or an engine command (A00)."""
+Before changing code, read AGENTS.md, and the principles and requirements, files named \
+below, which decide every design, the lower ID winning a conflict; the include map, a \
+file too, shows the engine's files. Ask before adding a module, an include edge or an \
+engine command (A00)."""
 # What each control of the ide sends, and how a person makes things with nodes, which
 # the skill keeps for any Claude Code session and every ai turn hands Claude with the
 # rest of what it is told.
 SKILL = PLUGIN / "skills" / "vulpen-live"
 INTERFACE = SKILL / "interface.md"
 COMPOSING = SKILL / "composing.md"
-# What Claude is told beside Claude Code's own, steadiest first: how to make things,
-# the library, and the interface map, which every ask may need, then the principles,
-# requirements and include map, which code work needs; the commands, as the part hands
-# them, come last. Claude Code records it at a conversation's first request and sends
-# the same with every turn after, so it stays cached (--system-prompt-snapshot).
+# What Claude is told beside Claude Code's own: how to make things and the interface
+# map, which most asks need; then where the rest is, which Claude reads as an ask needs
+# it, as all of it in what it is told cost every request some 20k tokens more (measured
+# 12-04): the library's list and the commands, as the part hands them, written beside
+# the mailboxes, and the principles, requirements and include map. Claude Code records
+# it at a conversation's first request and sends the same with every turn after, so it
+# stays cached (--system-prompt-snapshot); the files it names keep their paths from run
+# to run, so a conversation going on in a later run still finds them.
 REPOSITORY = PLUGIN.parents[2]
 LIBRARY = REPOSITORY / "src" / "runtime" / "recipes" / "vulpen" / "library"
-TOLD = [COMPOSING, LIBRARY, INTERFACE] + [
-    REPOSITORY / "docs" / "architecture" / name
-    for name in ("principles.md", "requirements.md", "include-map.md")]
+TOLD = [COMPOSING, INTERFACE]
+ARCHITECTURE = [
+    ("the principles, which decide every design", "principles.md"),
+    ("the requirements", "requirements.md"),
+    ("the include map: the engine's files and which includes which", "include-map.md")]
+# The tools of Claude Code's own a turn has: what reading and changing files takes. The
+# others, as web search, helpers and notebooks, cost every request their descriptions,
+# some 14k tokens (measured 12-04).
+TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
 # Of what each recipe's manifest says of it first, this many characters, cut at a
 # sentence: enough to pick one; its view.vlp holds the rest.
 RECIPE_SAID = 420
@@ -295,7 +305,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path,
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
                f"--permission-mode={fields.get('mode') or 'manual'}",
-               f"--plugin-dir={PLUGIN}",
+               f"--plugin-dir={PLUGIN}", f"--tools={TOOLS}",
                "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
                f"--permission-prompt-tool={TOOL_PREFIX}ask",
                f"--allowedTools={allowed(fields.get('mode', ''))}",
@@ -334,20 +344,38 @@ def library() -> str:
 
 def told(box: Path, help_lines: list[str]) -> Path:
     """What Claude is told, in a file of the mailbox, as it outgrows a command line: how
-    the terminal shows it, then TOLD's files, then every command as help lists them. A
-    file a copy of the tree lacks is left out, as Claude can read what AGENTS.md links."""
+    the terminal shows it, then TOLD's files, then the files to read as an ask needs
+    them: the library's list and every command as help lists them, written beside the
+    mailboxes for each turn, and the architecture's. A file a copy of the tree lacks is
+    left out, as Claude can read what AGENTS.md links."""
     parts = [SYSTEM]
     for path in TOLD:
         try:
-            parts.append(library() if path == LIBRARY else path.read_text(encoding="utf-8"))
+            parts.append(path.read_text(encoding="utf-8"))
         except OSError:
             continue
+    files = [("the library: what each recipe does, for `recipe drop`",
+              written(box.parent / "library.md", library()))]
     if help_lines:
-        parts.append("Every command of the running Vulpen, as `help` lists them:\n\n" +
-                     "\n".join(help_lines))
+        files.append(("every command of the running Vulpen, as `help` lists them",
+                      written(box.parent / "commands.md", "\n".join(help_lines) + "\n")))
+    for what, name in ARCHITECTURE:
+        if (path := REPOSITORY / "docs" / "architecture" / name).is_file():
+            files.append((what, path))
+    parts.append("Read these files as an ask needs them, not before:\n\n" +
+                 "\n".join(f"- {what}: {path}" for what, path in files))
     file = box / ".told"
     file.write_text("\n\n".join(parts), encoding="utf-8")
     return file
+
+
+def written(path: Path, text: str) -> Path:
+    """The file, written whole through one of another name renamed over it, as two runs
+    of one tree may write it at once."""
+    temporary = path.with_name(f"{path.name}.{os.getpid()}")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
+    return path
 
 
 def allowed(mode: str) -> str:
