@@ -1,9 +1,9 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/folders/Folders.cpp, a call each (src/tools/bench/bench.py).
 
 ## Folders.cpp/Folders::bind
-its editors and typed connected -> ["input area", "input font", "input editors", "input typed", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [src/]
-no root -> ["input area", "input font", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [ide/]
-root ../../src/, open runtime -> ["input area", "input font", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [src/]
+its editors and typed connected -> ["input area", "input font", "input editors", "input typed", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "output trees", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [src/]
+no root -> ["input area", "input font", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "output trees", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [ide/]
+root ../../src/, open runtime -> ["input area", "input font", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "output trees", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [src/]
 
 ## Folders.cpp/Folders::command
 a file two shut folders down -> sent ["ide: param set ide.tree.folders open src,src/runtime", "ide: panel show ide.tree.folders"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp, selected)
@@ -18,20 +18,20 @@ the root -> throws runtime_error: "<here> is the folder the tree shows, its tab:
 
 ## Folders.cpp/Folders::cook
 4100 files, scrolled to the end -> "    f4092" (file) | "    f4093" (file) | "    f4094" (file) | "    f4095" (file); place (14,24)+(182,64); thumbs [(200,86)+(10,16)]; logged []
-5 of 15 columns fit -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (10,92)+(17,10)]; logged []
+5 of 15 columns fit -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (10,92)+(16,10)]; logged []
 a file made, before the next listing -> "      main.cpp" (cpp) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,64); thumbs [(200,66)+(10,36)]; logged []
 a file whose name holds a blank -> "    a b.txt" (file); place (14,24)+(182,64); thumbs []; logged []
-a press low on the down track -> "  main.cpp" (cpp) | "LICENSE" (file) | "README.md" (markdown) | "run.sh" (shell); place (14,24)+(42,64); thumbs [(60,66)+(10,36), (27,92)+(17,10)]; logged []
-a press on the across track's start -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (10,92)+(17,10)]; logged []
+a press low on the down track -> "main.cpp" (cpp) | "CENSE" (file) | "ADME.md" (markdown) | "n.sh" (shell); place (14,24)+(42,64); thumbs [(60,66)+(10,36), (27,92)+(16,10)]; logged []
+a press on the across track's start -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (10,92)+(16,10)]; logged []
 a root not there -> no rows; place (14,24)+(182,64); thumbs []; logged ["warn: <here>/gone holds no file and no folder to show: param root names the folder, from the node's folder"]
 a step down over it -> "    - runtime/" (folder) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file); place (14,24)+(182,64); thumbs [(200,47)+(10,36)]; logged []
-a step down with shift held -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (30,92)+(17,10)]; logged []
+a step down with shift held -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(16,10)]; logged []
 all shut -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file); place (14,24)+(182,64); thumbs [(200,20)+(10,55)]; logged []
 an area too small for a row -> no rows; place (14,24)+(0,0); thumbs []; logged []
 at the next listing -> "      main.cpp" (cpp) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown); place (14,24)+(182,64); thumbs [(200,61)+(10,33)]; logged []
-dragged right -> ".git/" (hidden) | "docs/" (folder) | "src/" (folder) | "- runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(17,10)]; logged []
-let go -> "  main.cpp" (cpp) | "LICENSE" (file) | "README.md" (markdown) | "run.sh" (shell); place (14,24)+(42,64); thumbs [(60,66)+(10,36), (27,92)+(17,10)]; logged []
-let go, then moved -> ".git/" (hidden) | "docs/" (folder) | "src/" (folder) | "- runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(17,10)]; logged []
+dragged right -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(16,10)]; logged []
+let go -> "main.cpp" (cpp) | "CENSE" (file) | "ADME.md" (markdown) | "n.sh" (shell); place (14,24)+(42,64); thumbs [(60,66)+(10,36), (27,92)+(16,10)]; logged []
+let go, then moved -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(16,10)]; logged []
 no editor in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown, selected) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
 no font yet -> no rows; place (14,24)+(182,150); thumbs []; logged []
 src and src/old open -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder) | "  + spaced/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,25)]; logged []
@@ -42,9 +42,9 @@ the frame after -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (fol
 the other editor in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
 the terminal in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
 the wheel turned off the area -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,36)]; logged []
-the wheel turned sideways over it -> " .git/" (hidden) | " docs/" (folder) | " src/" (folder) | " - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (20,92)+(17,10)]; logged []
+the wheel turned sideways over it -> " .git/" (hidden) | " docs/" (folder) | " src/" (folder) | " - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (19,92)+(16,10)]; logged []
 two more -> "      main.cpp" (cpp) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,64); thumbs [(200,66)+(10,36)]; logged []
-two more across -> " " (hidden) | " " (folder) | " " (folder) | "ime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (43,92)+(17,10)]; logged []
+two more across -> " " (hidden) | " " (folder) | " " (folder) | "e/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (44,92)+(16,10)]; logged []
 typo named anew -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder) | "  + spaced/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,25)]; logged ["warn: param open names typo, which is no folder under <here> that shows: a folder shows while the folders it is in are open"]
 
 ## Folders.cpp/Folders::key
