@@ -57,6 +57,10 @@ QUESTION_WAIT_MS = 24 * 60 * 60 * 1000
 # Left out of Claude Code's environment, as it takes either before the person's login:
 # so the ai line always runs on the login `claude auth status` names.
 API_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# Left out too: the effort of a Claude Code session vulpen was started from, which its
+# shell hands every program it starts, so a turn takes the part's effort param, or the
+# person's own setting.
+INHERITED = ("CLAUDE_EFFORT",)
 SERVER = "vulpen"
 TOOL_PREFIX = f"mcp__{SERVER}__"
 PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
@@ -382,7 +386,8 @@ def answer(box: Path, turn: str) -> str:
         program = claude_program()
     except LookupError as missing:
         return str(missing)
-    environment = {key: value for key, value in os.environ.items() if key not in API_KEYS}
+    environment = {key: value for key, value in os.environ.items()
+                   if key not in API_KEYS + INHERITED}
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     began = time.monotonic()
     process = subprocess.Popen(claude_command(program, fields, box, blocks["help"]),
@@ -794,7 +799,8 @@ def lifeboat(words: str) -> None:
     told = (f"{words} No Vulpen runs now, so the vulpen tools have nothing to act on. Find "
             "the cause in the log and the tree, and mend it here; once you end, run.sh "
             "builds Vulpen and runs it again.")
-    environment = {key: value for key, value in os.environ.items() if key not in API_KEYS}
+    environment = {key: value for key, value in os.environ.items()
+                   if key not in API_KEYS + INHERITED}
     subprocess.call([claude_program(), told], cwd=PLUGIN.parents[2], env=environment)
 
 
