@@ -24,6 +24,7 @@ recipe = folders
 [node "file-tree.list"]
 recipe = list
 param  = hover=yes
+param  = frame=no
 
 [node "file-tree.rects"]
 recipe = rects

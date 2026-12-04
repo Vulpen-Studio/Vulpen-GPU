@@ -6,7 +6,8 @@
 # find the one pressed, and where the current one shows as current. Side by side, its
 # end param leaves so many cells free at the end of its place, for a mark its host draws
 # there. Stacked, with hover=yes, the row under the pointer shows a faint fill, as a
-# tree's rows do.
+# tree's rows do. With frame=no a stacked column has no frame or fill of its own, only
+# its rows, as a panel's text has.
 [manifest]
 version = 1
 
@@ -19,3 +20,4 @@ param = axis=y
 param = drop=no
 param = end=0
 param = hover=no
+param = frame=yes

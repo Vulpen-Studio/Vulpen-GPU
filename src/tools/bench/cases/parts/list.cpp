@@ -98,11 +98,24 @@ struct Framed {
   }
 };
 
-Params column(std::string drop = "no", std::string hover = "no") {
-  return {{"axis", "y"}, {"drop", std::move(drop)}, {"end", "0"}, {"hover", hover}};
+// Every param of the list's, in its manifest's order, so a case names each word it holds.
+Params list_params(std::string axis,
+                   std::string drop,
+                   std::string end,
+                   std::string hover,
+                   std::string frame) {
+  return {{"axis", std::move(axis)},
+          {"drop", std::move(drop)},
+          {"end", std::move(end)},
+          {"hover", std::move(hover)},
+          {"frame", std::move(frame)}};
+}
+Params
+column(std::string drop = "no", std::string hover = "no", std::string frame = "yes") {
+  return list_params("y", std::move(drop), "0", std::move(hover), std::move(frame));
 }
 Params strip(std::string end = "0") {
-  return {{"axis", "x"}, {"drop", "no"}, {"end", std::move(end)}, {"hover", "no"}};
+  return list_params("x", "no", std::move(end), "no", "yes");
 }
 
 VP_VIEW::Item item(std::string label) {
@@ -139,16 +152,17 @@ void cases(Bench &bench) {
 
   // Its params, a word each from a closed set, and what it asks for.
   bench.check("List.cpp/List::bind", [](Rows &rows) {
-    for (const Params &params :
-         {column(),
-          strip("2"),
-          column("below"),
-          column("right"),
-          column("no", "yes"),
-          Params{{"axis", "z"}, {"drop", "no"}, {"end", "0"}, {"hover", "no"}},
-          Params{{"axis", "y"}, {"drop", "up"}, {"end", "0"}, {"hover", "no"}},
-          Params{{"axis", "y"}, {"drop", "no"}, {"end", "-1"}, {"hover", "no"}},
-          column("no", "maybe")}) {
+    for (const Params &params : {column(),
+                                 strip("2"),
+                                 column("below"),
+                                 column("right"),
+                                 column("no", "yes"),
+                                 column("no", "no", "no"),
+                                 list_params("z", "no", "0", "no", "yes"),
+                                 column("up"),
+                                 list_params("y", "no", "-1", "no", "yes"),
+                                 column("no", "maybe"),
+                                 column("no", "no", "maybe")}) {
       std::string said;
       try {
         Running<List> node(params);
@@ -202,6 +216,10 @@ void cases(Bench &bench) {
              {"on save, the current", {pointer({20, 57})}},
              {"off the rows", {pointer({200, 200})}}})
       rows.row(std::format("hover, {} -> {}", what, hovered.cooked(rows, events)));
+    // With frame=no, the rows alone, as a panel's text: no frame or fill of its own.
+    Framed bare(column("no", "no", "no"));
+    bare.hand(items, {.offset = {10, 20}, .extent = {80, 200}});
+    rows.row(std::format("frame=no, five Items -> {}", bare.cooked(rows)));
     Framed many(column());
     many.hand(VP_VIEW::Items(70, item("x")), {.offset = {0, 0}, .extent = {8, 70 * 16}});
     many.cooked(rows);

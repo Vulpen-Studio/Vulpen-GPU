@@ -93,6 +93,9 @@ class List final : public VP::Operator {
     const std::string hover = node.param<std::string>("hover");
     check_word("hover", hover, {"yes", "no"});
     _hover = hover == "yes";
+    const std::string framed = node.param<std::string>("frame");
+    check_word("frame", framed, {"yes", "no"});
+    _framed = framed == "yes";
     _end = node.param<std::uint32_t>("end");
     _items = &node.input<VP_VIEW::Items>("items");
     _place = &node.input<VP_VIEW::Rect>("place");
@@ -351,15 +354,18 @@ class List final : public VP::Operator {
           std::span(*_items).first(_shown->size()),
           [](const VP_VIEW::Item &item) { return item.label.empty(); }));
       const std::optional<std::size_t> hovered = row_hovered(frame);
-      const std::span<VP_VIEW::Rect> rects = frame.write(
-          _rects, frame_and_fill + (hovered ? 1 : 0) + (marked ? 1 : 0) + rules);
-      rects[0] = grown(place, margin + frame_width, VP_VIEW::role("border"));
-      rects[1] = grown(place, margin, VP_VIEW::role("panel"));
-      // A column opened beside another lays its fill over their shared border, so the
-      // two read as one.
-      rects[1].extent.x += _joined != 0 ? frame_width : 0;
-      rects[1].offset.x -= _joined > 0 ? frame_width : 0;
-      std::size_t next = frame_and_fill;
+      const std::size_t ground = _framed ? frame_and_fill : 0;
+      const std::span<VP_VIEW::Rect> rects =
+          frame.write(_rects, ground + (hovered ? 1 : 0) + (marked ? 1 : 0) + rules);
+      if (_framed) {
+        rects[0] = grown(place, margin + frame_width, VP_VIEW::role("border"));
+        rects[1] = grown(place, margin, VP_VIEW::role("panel"));
+        // A column opened beside another lays its fill over their shared border, so the
+        // two read as one.
+        rects[1].extent.x += _joined != 0 ? frame_width : 0;
+        rects[1].offset.x -= _joined > 0 ? frame_width : 0;
+      }
+      std::size_t next = ground;
       if (hovered)
         rects[next++] = {.offset = (*_shown)[*hovered].offset,
                          .extent = (*_shown)[*hovered].extent,
@@ -463,6 +469,7 @@ class List final : public VP::Operator {
   bool _side_by_side = false;
   Drop _drop = Drop::no;
   bool _hover = false; // whether a column's row under the pointer shows a faint fill
+  bool _framed = true; // whether a column has its frame and fill, or only its rows show
   // The side a column dropped beside its place opened at, its fill joining there: 1
   // right, -1 left, 0 none.
   std::int32_t _joined = 0;

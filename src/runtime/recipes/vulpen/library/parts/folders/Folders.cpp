@@ -49,8 +49,7 @@ constexpr std::size_t git_cells = 2;
 constexpr std::uint64_t every = 120;
 // Rows listed at most, so a folder of many thousand files keeps the part bounded (A03).
 constexpr std::size_t row_room = 4096;
-// Pixels the rows keep from the area's edges: the room a list's column draws its frame
-// in, round the place it is handed, so the frame stays inside the area.
+// Pixels the rows keep from the area's edges, so the text does not touch them.
 constexpr std::int32_t edge_room = 4;
 constexpr std::string_view root_param = "root";
 constexpr std::string_view open_param = "open";
