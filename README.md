@@ -2,7 +2,8 @@
 
 <p align="center">
   <b>Write C++ and GLSL side by side. Wire them as a graph. Change them while they run.</b><br />
-  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows.
+  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows.<br />
+  For game developers, graphics programmers, artists making live visuals, researchers running simulations and GPU compute, and students learning how the GPU works.
 </p>
 
 <picture>
@@ -65,7 +66,7 @@
 - **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
 - **Exportable.** `view export` builds a program of its own for Linux or Windows, shipping none of the project's code. Android soon.
 - **Extensive logging.** Every run's log names the machine and its GPU driver. A failure leaves its last lines and a session to replay, a crash its stack.
-- **Broad hardware support.** Vulkan 1.1 and up, on Linux (x64 and arm64) and Windows. Tested on NVIDIA and AMD GPUs, and on the CPU with lavapipe.
+- **Broad hardware support.** Vulkan 1.1 and up: x64 and ARM64 processors on Linux, x64 on Windows, NVIDIA and AMD graphics cards, and even the CPU alone, with no graphics card, through lavapipe.
 - **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make it fast to build with coding agents, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
 
 ## Quick start
