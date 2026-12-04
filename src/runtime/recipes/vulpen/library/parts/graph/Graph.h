@@ -118,7 +118,9 @@ private:
                                                 const std::filesystem::path &path) const;
   std::pair<std::string, std::string> ground(VP::Cook &frame) const;
   void go_in(VP::Cook &frame);
-  void focus(std::string_view left);
+  std::size_t box_of(std::string_view left) const;
+  std::size_t focus(std::string_view left);
+  void show_asked(VP::Cook &frame);
   // A folder box's folder, as an absolute path.
   std::filesystem::path folder_of(std::size_t box) const;
   void grab_corner(VP::Cook &frame, const Under &under);
@@ -142,6 +144,8 @@ private:
   void arrange_anew(VP::FilePort &files);
   void find(VP::Call &call);
   void cd(VP::Call &call);
+  void show_path(VP::Call &call);
+  bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
   void save(VP::Cook &frame);
@@ -199,12 +203,12 @@ private:
   // The node whose inside the graph shows, in the view shown; with none, or one that view
   // does not hold, the top.
   std::string _inside;
-  std::string _shows; // the panel a file a press opens shows in, or a node it holds
   VP::Command _select;
   VP::Command _selected;
   VP::Command _arrange;
   VP::Command _find;
   VP::Command _cd;
+  VP::Command _show;
   VP_VIEW::Place *_place = nullptr;  // where it is, for a terminal's prompt
   std::string _placed;               // the folder asked as the place last followed it
   VP::Upload<VP_VIEW::Rect> _ground; // its area, which its own shaders draw lines on
@@ -276,11 +280,17 @@ private:
   glm::uvec2 _homed{};     // the area's size home was worked out for
   // Until the frame home is worked out in, which needs the boxes laid out in the area.
   bool _homing = false;
-  // Shown from home, which no drag on the ground or on a box and no wheel has left since.
+  // Shown from home, or the box graph show asked for in focus, which no drag on the
+  // ground or on a box and no wheel has left since.
   bool _at_home = false;
   // The box a level up was left from, which the level shown next shows in focus: a node's
   // or a view's name, or a folder, as an absolute path; empty for none.
   std::string _left;
+  // The file or the folder graph show asked for, by its path, which the level shown next
+  // keeps in focus, and whether it was selected there yet, once a box showed it; empty
+  // for none, as a person moved the graph or went to another level.
+  std::string _showing;
+  bool _showing_selected = false;
   std::optional<Grab> _grab;
   // Where a press on the ground with shift began the select box, until it is let go.
   std::optional<glm::vec2> _select_from;

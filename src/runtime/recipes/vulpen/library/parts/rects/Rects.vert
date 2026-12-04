@@ -9,7 +9,9 @@ void main() {
   const Rect rect = pass.rects.at[gl_InstanceIndex];
   gl_Position =
       pixel_clip(vec2(rect.offset) + quad_corner(gl_VertexIndex) * vec2(rect.extent));
+  // Premultiplied, so less of the color is as much more of what lies under it.
   fill = mix(role_color(pass.palette, rect.role),
              role_color(pass.palette, rect.blend_role),
-             rect.blend);
+             rect.blend) *
+         (1.0 - rect.clear);
 }

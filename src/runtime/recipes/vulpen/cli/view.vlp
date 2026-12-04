@@ -38,7 +38,7 @@ recipe = declare
 
 # open starts the person's editor, or, while the ide runs, gives a file to its editor, a
 # folder to its graph, through the relations part the graph shows a folder from, and an
-# image file to its Perform panel, as a preview.
+# image file to its Perform panel, as a preview, and shows the panel it goes to.
 [node "cli.editor"]
 recipe = editor
 param  = window=ide:ide.editor.text

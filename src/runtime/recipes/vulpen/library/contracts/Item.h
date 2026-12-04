@@ -56,4 +56,8 @@ struct Item {
 // What a part hands a list, in the order the list shows them.
 using Items = std::vector<Item>;
 
+// The Items a list shows at most, the rest cut, so a part that scrolls its rows hands
+// the list those in view, as many as fit and no more than this.
+inline constexpr std::uint32_t list_rows = 64;
+
 } // namespace VP_VIEW

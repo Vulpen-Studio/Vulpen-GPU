@@ -2,12 +2,14 @@
 # beside the projects, so every command that reads or changes a view is the cli's; this
 # adds what the window shows. It holds only child recipes and the wires between them,
 # each row below recipes placed side by side and connected (V11). The window: the
-# menubar along the top, then the dock, with the editor beside the graph over the
-# Perform panel, and the terminal below them.
+# menubar along the top, then the dock, with the tree and the editor beside the graph
+# over the Perform panel, and the terminal below them.
 #
 #   Look       palette + font         one theme and one atlas for every drawing part
 #   Keys       keys                   keymap chords to commands, other keys to the focus
 #   Dock       viewport + dock        seats the menubar and the panels in the window
+#   Tree       panel + file-tree      the repository's folders and files, a press
+#                                     opening or shutting a folder, or opening a file
 #   Editor     panel + text-area + find-bar
 #   Terminal   panel + terminal
 #   Graph      panel + find-bar + graph-editor
@@ -68,11 +70,17 @@ recipe = dock
 param  = split.axis=y
 param  = split.ratio=0.65
 
-# The dock's top row: the editor, and beside it the graph over the Perform panel.
+# The dock's top row: the tree beside the editor, and beside them the graph over the
+# Perform panel.
 [node "ide.top"]
 recipe = dock
 param  = split.axis=x
 param  = split.ratio=0.5
+
+[node "ide.left"]
+recipe = dock
+param  = split.axis=x
+param  = split.ratio=0.25
 
 [node "ide.side"]
 recipe = dock
@@ -81,6 +89,15 @@ param  = split.ratio=0.5
 
 # Each content is listed before its panel, so the panel's strip draws over it, as a
 # tab's name cut short shows whole below the tab, over the content.
+# The folders and files under the repository, the folder holding src/, from the folders
+# part's folder, a press on a file opening it as open does.
+[node "ide.tree"]
+recipe = file-tree
+param  = folders.root=../../../../../../..
+
+[node "ide.tree-panel"]
+recipe = panel
+
 # Over the editor, a row to find in it, which control+f in the editor opens.
 [node "ide.editor-find"]
 recipe = find-bar
@@ -99,11 +116,9 @@ recipe = find-bar
 param  = command-line.host=ide.graph.graph
 param  = command-line.finds=select,find
 
-# The graph of the view the terminal's lines go to, under a tab naming it; a file a press
-# opens shows the panel holding the editor.
+# The graph of the view the terminal's lines go to, under a tab naming it.
 [node "ide.graph"]
 recipe = graph-editor
-param  = graph.shows=ide.editor.text
 
 [node "ide.graph-panel"]
 recipe = panel
@@ -264,10 +279,12 @@ from = ide.docking.characters
 to   = ide.docking-glyphs.characters
 
 # The editors, by which the docking part moves the file an editor holding several shows
-# into another editor, rather than the editor's panel.
+# into another editor, rather than the editor's panel, and the file tree lights the file
+# the editor in focus shows.
 [connection "editors"]
 from = ide.editor.text.editors
 to   = ide.docking.editors
+to   = ide.tree.folders.editors
 
 [connection "perform"]
 from = ide.modes.perform
@@ -277,8 +294,26 @@ to   = ide.screen.area
 from = ide.dock.split.first
 to   = ide.top.split.area
 
-[connection "editor-panel"]
+[connection "left"]
 from = ide.top.split.first
+to   = ide.left.split.area
+
+[connection "tree-panel"]
+from = ide.left.split.first
+to   = ide.tree-panel.bar.area
+
+[connection "tree-area"]
+from = ide.tree-panel.bar.rest
+to   = ide.tree.folders.area
+
+# A tab naming the folder at the top.
+[connection "tree-tabs"]
+from = ide.tree.folders.tabs
+to   = ide.tree-panel.tabs.items
+to   = ide.tree-panel.hit.items
+
+[connection "editor-panel"]
+from = ide.left.split.second
 to   = ide.editor-panel.bar.area
 
 [connection "editor-area"]
@@ -449,12 +484,19 @@ to   = ide.preview.typed
 to   = ide.modes.typed
 to   = ide.menus.typed
 to   = ide.docking.typed
+to   = ide.tree.folders.typed
 
 [connection "palette"]
 from = ide.palette.palette
 to   = ide.dock.rects.palette
 to   = ide.top.rects.palette
 to   = ide.side.rects.palette
+to   = ide.left.rects.palette
+to   = ide.tree-panel.rects.palette
+to   = ide.tree-panel.glyphs.palette
+to   = ide.tree.rects.palette
+to   = ide.tree.glyphs.palette
+to   = ide.tree.thumbs.palette
 to   = ide.editor-panel.rects.palette
 to   = ide.editor-panel.glyphs.palette
 to   = ide.editor.rects.palette
@@ -494,6 +536,8 @@ to   = ide.docking-glyphs.palette
 
 [connection "font"]
 from = ide.font.font
+to   = ide.tree-panel.glyphs.font
+to   = ide.tree.glyphs.font
 to   = ide.editor-panel.glyphs.font
 to   = ide.editor.glyphs.font
 to   = ide.editor-find.glyphs.font
@@ -514,6 +558,8 @@ to   = ide.docking-glyphs.font
 
 [connection "atlas"]
 from = ide.font.atlas
+to   = ide.tree-panel.glyphs.atlas
+to   = ide.tree.glyphs.atlas
 to   = ide.editor-panel.glyphs.atlas
 to   = ide.editor.glyphs.atlas
 to   = ide.editor-find.glyphs.atlas
@@ -534,6 +580,10 @@ to   = ide.docking-glyphs.atlas
 
 [connection "metrics"]
 from = ide.font.metrics
+to   = ide.tree-panel.bar.font
+to   = ide.tree-panel.tabs.font
+to   = ide.tree.folders.font
+to   = ide.tree.list.font
 to   = ide.editor-panel.bar.font
 to   = ide.editor-panel.tabs.font
 to   = ide.editor.text.font

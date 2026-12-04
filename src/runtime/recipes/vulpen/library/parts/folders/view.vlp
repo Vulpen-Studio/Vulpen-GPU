@@ -1,0 +1,21 @@
+# The folders part: one node whose operator is Folders; it lists the folders and files
+# under a folder as the rows of a tree, for a list to show and hit to press, two cells
+# in from its left edge and a level two cells further, folders first: + before a
+# folder shut, - before one open, which shows what it holds under it. A press on a
+# folder opens or shuts it, as a line setting its open param, and a press on a file
+# sends open, which shows the panel it goes to. The wheel scrolls the rows, and across
+# them with shift held, as do the thumbs of a bar down its right edge and one across its
+# bottom, which show while a row, or a row's end, does not. Its host connects the Rect it
+# fills to its area and a font's metrics to its font; its rows go to a list's items and
+# to hit, its place to the list's place, its thumbs to a rects part, and its tabs, naming
+# the folder at the top, to a panel. A text part's editors, connected to its editors,
+# with the keys part's typed, light the file the editor in focus shows.
+#   root  the folder at the top, from this node's folder; unset, the folder of its view
+#   open  the folders open, from the root, joined by commas; unset, none
+[manifest]
+version = 1
+
+# "And there shall come forth a rod out of the stem of Jesse, and a Branch shall grow out
+# of his roots:" Isaiah 11:1
+
+[node "folders"]

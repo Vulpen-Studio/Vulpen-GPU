@@ -5,6 +5,7 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <string>
@@ -15,17 +16,22 @@
 // The library's parts/editor: open hands a file or a folder to whichever takes it, its
 // one owner (V06): a folder to the graph while the view its folders param names runs, an
 // image to the preview while its images param's runs, a file to the editor in the window
-// while its window param's runs, else either to the program its program param names. A
-// word names a file the view holds, a path any; one that names nothing is refused.
+// while its window param's runs, else either to the program its program param names,
+// in a window after the line that shows the panel holding the node it goes to. A word
+// names a file the view holds, a path any; one that names nothing is refused, and so is
+// a file that is not text, for the editor in the window: a zero byte or no UTF-8 in its
+// first 8000 bytes.
 
 namespace VP::bench {
 
 namespace {
 
 using Params = std::vector<std::pair<std::string, std::string>>;
+using namespace std::string_literals;
 
-// The node in view p, in a folder holding view.vlp, Main.cpp, pic.PNG, a folder sub, and
-// Twice.h in two nodes' folders.
+// The node in view p, in a folder holding view.vlp, Main.cpp, pic.PNG, a folder sub,
+// Twice.h in two nodes' folders, and a file with a zero byte, one in Latin-1 and one in
+// UTF-8.
 struct Framed {
   Running<Editor> node;
   FakeCommands commands;
@@ -40,7 +46,10 @@ struct Framed {
                      "pic.PNG=",
                      "sub",
                      "one/Twice.h=",
-                     "two/Twice.h="});
+                     "two/Twice.h=",
+                     "zero.bin=ab\0cd"s,
+                     "latin.txt=caf\xe9"s,
+                     "utf8.txt=caf\xc3\xa9"s});
     node.bind.node_name = "edit";
     node.bound();
   }
@@ -129,6 +138,9 @@ void cases(Bench &bench) {
     open({(frame.place / "main" / "Twice.h").string()},
          "a path that names nothing, its name held elsewhere");
     open({(frame.place / "sub" / ".." / "view.vlp").string()}, "a path through ..");
+    open({(frame.place / "zero.bin").string()}, "a file with a zero byte");
+    open({(frame.place / "latin.txt").string()}, "a file in Latin-1");
+    open({(frame.place / "utf8.txt").string()}, "a file in UTF-8");
   });
 
   // With nothing running: either to the program, none the view's folder; a program the
@@ -147,6 +159,33 @@ void cases(Bench &bench) {
              window.opened({(window.place / "sub").string()}, {"ide"}, rows));
     rows.row("the window alone running, an image -> " +
              window.opened({(window.place / "pic.PNG").string()}, {"ide"}, rows));
+  });
+
+  // Where a file's first bytes show it is not text: none for text, ASCII or UTF-8, and a
+  // character the sniffed bytes cut off, its rest past them; a zero byte, a byte going on
+  // a character where one starts, a lead of five, a character cut by one that starts
+  // anew, and one the file's end cuts off; and a zero byte past the bytes sniffed, which
+  // shows nothing.
+  bench.check("Editor.cpp/not_text_at", [](Rows &rows) {
+    std::string late(sniffed_bytes, 'a');
+    late += '\0';
+    std::string cut(sniffed_bytes - 1, 'a');
+    cut += "\xc3\xa9"s;
+    for (const auto &[what, bytes] :
+         std::vector<std::pair<std::string_view, std::string>>{
+             {"none", ""},
+             {"ASCII", "text\n"},
+             {"UTF-8", "caf\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80"s},
+             {"a zero byte", "a\0b"s},
+             {"a byte going on where one starts", "a\x80"s},
+             {"a lead of five", "\xf8\x88\x80\x80\x80"s},
+             {"cut by one that starts anew", "\xc3z"s},
+             {"a character the file's end cuts off", "caf\xc3"s},
+             {"a character the sniffed bytes cut off", cut},
+             {"a zero byte past those sniffed", late}}) {
+      const std::optional<std::size_t> at = not_text_at(bytes);
+      rows.row(std::format("{} -> {}", what, at ? std::format("at {}", *at) : "text"));
+    }
   });
 
   // An image's ending, whatever its case.

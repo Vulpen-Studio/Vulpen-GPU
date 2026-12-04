@@ -8,7 +8,6 @@
 #   heat       gpu or cpu: fills each box by what it holds costs a frame
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
 #   relations  the layers of relations it shows
-#   shows      the panel a file opens in at a second press, or a node the panel holds
 # Its commands: select, selected, select find, arrange and cd.
 [manifest]
 version = 1

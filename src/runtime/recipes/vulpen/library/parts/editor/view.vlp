@@ -3,7 +3,9 @@
 # when set, names an editor in a window, as <view>:<node>, which takes the file instead
 # while that view runs, its folders param a node that takes a folder so, as the
 # relations part the graph shows a folder from, and its images param one that takes an
-# image file so, as an image-file part previews one.
+# image file so, as an image-file part previews one. That view arranges its panels by a
+# docking part, whose panel show open sends, so the panel holding the node shows. The
+# editor in a window takes text files alone.
 [manifest]
 version = 1
 

@@ -4,6 +4,7 @@
 #include "contracts/Relation.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Kinds.h"
 #include "Arranged.h"
 
 #include <algorithm>
@@ -525,37 +526,6 @@ std::string header_of(const std::set<std::string, std::less<>> &names,
         names.contains(header))
       return header;
   return {};
-}
-
-// The role of a file's box, by its name: hidden for a name starting with a dot, else by
-// its ending, or its whole name, as the theme names one for each language the repository
-// is written in (RC00), its docs, its manifests and its settings; file for any other.
-constexpr std::array<std::pair<std::string_view, std::uint32_t>, 18> file_roles{
-    {{".md", VP_VIEW::role("markdown")},
-     {".py", VP_VIEW::role("python")},
-     {".cpp", VP_VIEW::role("cpp")},
-     {".h", VP_VIEW::role("header")},
-     {".hpp", VP_VIEW::role("header")},
-     {".cmake", VP_VIEW::role("cmake")},
-     {"CMakeLists.txt", VP_VIEW::role("cmake")},
-     {".glsl", VP_VIEW::role("glsl")},
-     {".vert", VP_VIEW::role("vert")},
-     {".frag", VP_VIEW::role("frag")},
-     {".comp", VP_VIEW::role("comp")},
-     {".tesc", VP_VIEW::role("tesc")},
-     {".tese", VP_VIEW::role("tese")},
-     {".geom", VP_VIEW::role("geom")},
-     {".vlp", VP_VIEW::role("manifest")},
-     {".sh", VP_VIEW::role("shell")},
-     {".ps1", VP_VIEW::role("shell")},
-     {".ini", VP_VIEW::role("ini")}}};
-
-std::uint32_t file_role(std::string_view name) {
-  if (name.starts_with('.'))
-    return VP_VIEW::role("hidden");
-  const auto found = std::ranges::find_if(
-      file_roles, [&](const auto &ending) { return name.ends_with(ending.first); });
-  return found == file_roles.end() ? VP_VIEW::role("file") : found->second;
 }
 
 // The files of the node or the folder whose inside shows, a box each, so a relation

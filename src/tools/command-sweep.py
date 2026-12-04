@@ -912,7 +912,8 @@ def variants(usage: Usage, words: Words) -> list[tuple[str, list[str], str]]:
 # Usages that change nothing a later line reads, but the ide's look: the state stays.
 LOOKS = ("help", "ls", "info", "complete", "view list", "recipe list", "selected", "probe",
          "gpu", "clear", "menu", "find", "jump", "focus", "zoom", "mode", "select", "cd",
-         "panel", "input", "image clear", "tab move", "arrange")
+         "panel", "input", "image clear", "tab move", "arrange", "graph show",
+         "tree show")
 
 
 def names_nothing(error: str, word: str) -> bool:
@@ -1224,6 +1225,9 @@ PRESSED = {
     "pair": ("face", "{tree}/projects/bf-one/face", []),
     "nodes": ("face", "{tree}/projects/bf-one/face", []),
     "folders": ("{tree}/projects/bf-one/face", "{tree}/projects/bf-one", []),
+    "tree-file": ("{tree}/projects/bf-one/face/Face.frag", "{tree}/projects/bf-one/face",
+                  []),
+    "tree-folder": ("{tree}/projects/bf-one/face", "{tree}/projects/bf-one", []),
 }
 # What a column lists for each placeholder the menus find themselves, in bf-one: a line
 # joining two ports, whose end is joined already, so it is refused naming why; a
@@ -1243,7 +1247,7 @@ FOUND_ON = {"dropped": {"<key>": "wait", "<value>": "3"}}
 # The kinds whose {} or {/} is a folder, which a rename or a copy moves to a folder's
 # name, as a node's is, not a file's.
 FOLDERS = {"node", "dropped", "folder", "stray", "project-folder", "pair", "nodes",
-           "folders"}
+           "folders", "tree-folder"}
 
 
 def gui(copy: Copy, sections: list[str] | None = None, keys: bool = True) -> None:
