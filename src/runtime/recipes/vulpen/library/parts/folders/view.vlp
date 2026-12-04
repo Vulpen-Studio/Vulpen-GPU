@@ -13,7 +13,9 @@
 # fills to its area and a font's metrics to its font; its rows go to a list's items, its
 # place to the list's place, its thumbs to a rects part, and its tabs, naming the folder
 # at the top, to a panel. A text part's editors, connected to its editors, select the
-# file the editor in focus shows.
+# file the editor in focus shows. A git-status part's status, connected to its git, marks
+# each file and folder a remote lacks: its name in the mark's color, with M after it
+# while changed and U while untracked.
 #   root  the folder at the top, from this node's folder; unset, the folder of its view
 #   open  the folders open, from the root, joined by commas; unset, none
 [manifest]

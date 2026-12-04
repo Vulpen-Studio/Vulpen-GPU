@@ -2,6 +2,7 @@
 
 #include "contracts/Curve.h"
 #include "contracts/Font.h"
+#include "contracts/GitStatus.h"
 #include "contracts/Item.h"
 #include "contracts/Label.h"
 #include "contracts/Palette.h"
@@ -248,6 +249,8 @@ private:
   std::string _built_inside;
   std::string _built_folder;
   std::uint64_t _built_changes = 0;
+  const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
+  std::uint64_t _built_git = 0;             // its readings the boxes showed
   // The ports of the view shown as the boxes were built from, which each rebuild of its
   // schedule replaces, its loose ones that a line could connect each a row.
   std::span<const VP::NodePort> _built_ports;

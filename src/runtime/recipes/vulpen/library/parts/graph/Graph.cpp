@@ -292,6 +292,13 @@ void Graph::bind(VP::Bind &node) {
   _view = node.view_name();
   _inside = node.sets("inside") ? node.param<std::string>("inside") : std::string();
   _relations = &node.input<VP_VIEW::Relations>("relations");
+  const bool git =
+      std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
+        return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
+          return to.node == _name && to.port == "git";
+        });
+      });
+  _git = git ? &node.input<VP_VIEW::GitStatus>("git") : nullptr;
   _layers = node.sets("relations") ? layers_of(node.param<std::string>("relations"))
                                    : every_layer;
   _buttons = &node.output<VP_VIEW::Items>("layers");
@@ -381,8 +388,8 @@ void Graph::cook(VP::Cook &frame) {
       folder ? std::span<const VP::NodePort>() : frame.ports(shown);
   if (edited != _built_edited || flat != _built_flat || _inside != _built_inside ||
       _relations->folder != _built_folder || _relations->changes != _built_changes ||
-      _hosted != _built_hosted || ports.data() != _built_ports.data() ||
-      ports.size() != _built_ports.size())
+      (_git && _git->changes != _built_git) || _hosted != _built_hosted ||
+      ports.data() != _built_ports.data() || ports.size() != _built_ports.size())
     build(frame.files(), edited, flat, ports);
   else if (_relations->asked != _placed)
     place(edited, flat);
@@ -710,6 +717,7 @@ void Graph::build(VP::FilePort &files,
   _built_inside = _inside;
   _built_folder = folder;
   _built_changes = _relations->changes;
+  _built_git = _git ? _git->changes : 0;
   _built_hosted = _hosted;
   _built_ports = ports;
   _heating.stale();
@@ -727,7 +735,8 @@ void Graph::build(VP::FilePort &files,
                       !folder.empty(),
                       folder.empty() ? strays_of(files, *edited, _inside)
                                      : std::vector<std::string>(),
-                      ports);
+                      ports,
+                      _git);
   }
   draw_order(_boxes, _raised, _order);
   _tab_named = false;

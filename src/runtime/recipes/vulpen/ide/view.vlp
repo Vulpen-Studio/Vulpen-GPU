@@ -14,6 +14,7 @@
 #   Editor     panel + text-area + find-bar
 #   Terminal   panel + terminal
 #   Graph      panel + find-bar + graph-editor
+#   Git        git-status             what a remote lacks, marked in the tree and graph
 #   Perform    panel + switch + switch-tabs + deck + panes + image + image-file
 #              + bar + list + hit     a project's window by its tab, a frame of each held
 #                                     still, or a preview; a panel more for each split;
@@ -87,6 +88,11 @@ param  = split.ratio=0.25
 recipe = dock
 param  = split.axis=y
 param  = split.ratio=0.5
+
+# What git says of the files and folders a remote lacks, which the tree and the graph
+# mark: changed, M, or untracked, U.
+[node "ide.git-status"]
+recipe = git-status
 
 # Each content is listed before its panel, so the panel's strip draws over it, as a
 # tab's name cut short shows whole below the tab, over the content.
@@ -286,6 +292,11 @@ to   = ide.docking-glyphs.characters
 from = ide.editor.text.editors
 to   = ide.docking.editors
 to   = ide.tree.folders.editors
+
+[connection "git"]
+from = ide.git-status.status
+to   = ide.tree.folders.git
+to   = ide.graph.graph.git
 
 [connection "perform"]
 from = ide.modes.perform

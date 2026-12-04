@@ -1,5 +1,6 @@
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
+#include "contracts/GitStatus.h"
 #include "contracts/Item.h"
 #include "contracts/Palette.h"
 #include "contracts/Rect.h"
@@ -40,6 +41,9 @@ constexpr std::string_view file_mark = "  ";
 constexpr std::size_t level_cells = 2; // blanks a level further down the tree
 // Blanks before every row, so the tree starts clear of the panel's left edge.
 constexpr std::size_t margin_cells = 2;
+// Blanks and git's letter after a name a git-status part marks, which every row keeps
+// room for, so the rows' width stays as git's marks come and go.
+constexpr std::size_t git_cells = 2;
 // Frames between listings of the folders shown, so a file another program makes or
 // removes shows within two seconds at 60 a second, as the relations part reads anew.
 constexpr std::uint64_t every = 120;
@@ -69,10 +73,11 @@ std::string_view name_of(std::string_view path) {
 }
 
 // The cells a row's label takes, a byte each, as a list counts them: the margin, its
-// level's blanks, its mark and its name, a folder's with a / after it.
+// level's blanks, its mark and its name, a folder's with a / after it, and room for git's
+// letter.
 std::size_t cells_of(const Entry &row) {
   return margin_cells + row.depth * level_cells + shut_mark.size() +
-         name_of(row.path).size() + (row.folder ? 1 : 0);
+         name_of(row.path).size() + (row.folder ? 1 : 0) + git_cells;
 }
 
 // The folders and files under a root folder as rows of a tree, for a list to show: under
@@ -109,6 +114,8 @@ class Folders final : public VP::Operator {
     _font = &node.input<VP_VIEW::Metrics>("font");
     _editors = connected("editors") ? &node.input<VP_VIEW::Editors>("editors") : nullptr;
     _typed = connected("typed") ? &node.input<VP_VIEW::Typed>("typed") : nullptr;
+    _git = connected("git") ? &node.input<VP_VIEW::GitStatus>("git") : nullptr;
+    _git_seen.reset();
     _items = &node.output<VP_VIEW::Items>("rows");
     _place = &node.output<VP_VIEW::Rect>("place");
     _thumbs = node.upload<VP_VIEW::Rect>("thumbs", 2);
@@ -137,6 +144,10 @@ class Folders final : public VP::Operator {
           key(frame, event.name);
     scroll(frame);
     light();
+    if (_git && _git->changes != _git_seen) {
+      _git_seen = _git->changes;
+      _dirty = true;
+    }
     if (std::exchange(_dirty, false))
       hand_rows();
   }
@@ -527,25 +538,31 @@ class Folders final : public VP::Operator {
 
   // A row as the list shows it: past the margin, two blanks a level, its mark and its
   // name, but the columns scrolled past, in its kind's role, a folder's warm or muted
-  // when hidden, and current while selected. A row scrolled past whole keeps a blank, as
-  // a list draws an Item with no label as a rule.
+  // when hidden, and current while selected; one git marks in the mark's role, its
+  // letter after it, as M for changed. A row scrolled past whole keeps a blank, as a list
+  // draws an Item with no label as a rule.
   VP_VIEW::Item item_of(const Entry &row) const {
+    const VP_VIEW::GitMark git =
+        _git ? _git->of(whole_of(row).generic_string()) : VP_VIEW::GitMark::none;
     const std::string_view name = name_of(row.path);
     const std::string_view mark = !row.folder    ? file_mark
                                   : is_open(row) ? open_mark
                                                  : shut_mark;
     const std::uint32_t hidden = VP_VIEW::role("hidden");
-    const std::string label =
+    std::string label =
         std::format("{}{}{}{}",
                     std::string(margin_cells + row.depth * level_cells, ' '),
                     mark,
                     name,
                     row.folder ? "/" : "");
+    if (git != VP_VIEW::GitMark::none)
+      label.append(1, ' ').append(1, VP_VIEW::git_letter(git));
     return {.label = label.size() > _left ? label.substr(_left) : std::string(1, ' '),
             .current = whole_of(row) == _selected,
-            .role = !row.folder             ? file_role(name)
-                    : name.starts_with('.') ? hidden
-                                            : VP_VIEW::role("folder")};
+            .role = git != VP_VIEW::GitMark::none ? VP_VIEW::git_role(git)
+                    : !row.folder                 ? file_role(name)
+                    : name.starts_with('.')       ? hidden
+                                                  : VP_VIEW::role("folder")};
   }
 
   std::filesystem::path whole_of(const Entry &row) const {
@@ -591,6 +608,8 @@ class Folders final : public VP::Operator {
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Editors *_editors = nullptr; // a connection's; none for none
   const VP_VIEW::Typed *_typed = nullptr;     // a connection's; none for none
+  const VP_VIEW::GitStatus *_git = nullptr;   // a connection's; none for none
+  std::optional<std::uint64_t> _git_seen;     // its readings the rows showed so far
   VP_VIEW::Items *_items = nullptr;           // the rows in view, for the list
   VP_VIEW::Rect *_place = nullptr;            // where the list shows them
   VP::Upload<VP_VIEW::Rect> _thumbs;          // the bars', while they show

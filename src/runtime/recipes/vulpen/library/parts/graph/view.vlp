@@ -3,7 +3,8 @@
 # Rect its area gives. It writes Rects, Labels and Curves for rects, glyphs and curves to
 # draw; its own shaders draw the ground under them, in the theme its host connects to its
 # palette. Its host connects the keys part's typed to its typed, and its place, the
-# folder of what it shows, to a terminal's prompt.
+# folder of what it shows, to a terminal's prompt. A git-status part's status, connected
+# to its git, marks each file and folder box a remote lacks, as the tree marks its rows.
 #   inside     the node whose inside shows, which a second press or zooming in sets
 #   heat       gpu or cpu: fills each box by what it holds costs a frame
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
