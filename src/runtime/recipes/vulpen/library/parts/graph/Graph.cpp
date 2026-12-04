@@ -350,7 +350,9 @@ void Graph::cook(VP::Cook &frame) {
   const std::string shown(frame.commands().current());
   const bool folder = !_relations->folder.empty();
   if (_tabs->empty() || shown != _shown) {
-    if (!_tabs->empty() && folder)
+    // While the param names a folder, which the folder read lags as a reading comes after
+    // the line unsetting it.
+    if (!_tabs->empty() && !_relations->asked.empty())
       show_view(frame.commands());
     show(shown);
   }
@@ -565,14 +567,30 @@ void Graph::go_in(VP::Cook &frame) {
     enter(frame, at);
 }
 
-// The box graph show asked for in focus, kept there as home is kept: again as each
-// reading lays the level out anew, as a folder's files and relations come frames after
-// its folders, until a person moves the graph. Selected the first time a box shows it.
+// The box graph show asked for in the middle of the area, kept there as home is kept:
+// again as each reading lays the level out anew, as a folder's files and relations come
+// frames after its folders, until a person moves the graph. Selected the first time a box
+// shows it.
 void Graph::show_asked(VP::Cook &frame) {
-  const std::size_t at = focus(_showing);
-  if (at == no_box || std::exchange(_showing_selected, true))
+  const std::size_t at = box_of(_showing);
+  if (at >= _layout.placed().size())
     return;
-  select(frame.commands(), std::span(&_boxes.boxes[at].name, 1));
+  fit_box(_layout.placed()[at]);
+  if (!std::exchange(_showing_selected, true))
+    select(frame.commands(), std::span(&_boxes.boxes[at].name, 1));
+}
+
+// A box as home shows all of them: at the font's zoom, so its text is the editor's, or as
+// much farther as it needs to fit the area, wide or tall, with home's margin round it;
+// never farther than home. Whole pixels, as home's, so text at the font's zoom stays
+// sharp.
+void Graph::fit_box(const Placed &placed) {
+  const glm::vec2 room(_area->extent);
+  const glm::vec2 size = glm::max(glm::vec2(placed.extent), 1.0f);
+  const glm::vec2 fits = glm::max(room - 2.0f * glm::vec2(margin_of()), 1.0f) / size;
+  _pan_zoom.zoom = std::max(std::min({_drawn, fits.x, fits.y}), _home_zoom);
+  const glm::vec2 centre = glm::vec2(placed.at) + size / 2.0f;
+  _pan_zoom.pan = glm::round(room / 2.0f - centre * _pan_zoom.zoom);
 }
 
 // The box a level shows a thing in: a node's or a view's by its name, a folder's or a
@@ -594,11 +612,10 @@ std::size_t Graph::box_of(std::string_view left) const {
 // The box left shown in the middle of the pointer, or of the area with the pointer out
 // of it, as near as two steps of the wheel short of going into it, but never farther
 // than home. Home stays as near as home was, so the steps to go up again stay as many.
-// The box, or no_box for none laid out.
-std::size_t Graph::focus(std::string_view left) {
+void Graph::focus(std::string_view left) {
   const std::size_t at = box_of(left);
   if (at >= _layout.placed().size())
-    return no_box;
+    return;
   const Placed &placed = _layout.placed()[at];
   _pan_zoom.zoom = std::max(std::min(enter_zoom, PanZoom::most) * _drawn /
                                 std::pow(PanZoom::step, static_cast<float>(focus_steps)),
@@ -608,7 +625,6 @@ std::size_t Graph::focus(std::string_view left) {
                                                           glm::vec2(_area->extent) / 2.0f;
   const glm::vec2 centre = glm::vec2(placed.at) + glm::vec2(placed.extent) / 2.0f;
   _pan_zoom.pan = middle - glm::vec2(_area->offset) - centre * _pan_zoom.zoom;
-  return at;
 }
 
 // A box as a line names it, as its menu's lines do: a node, a view or a folder no node
@@ -1417,11 +1433,8 @@ template <class Port> void Graph::leave(Port &port) {
       port.commands().send(host->empty() ? std::string("view switch")
                                          : std::format("view switch {}", *host));
     } else if (view && !view->file.empty()) {
-      // Above the start view is where vulpen started, which its prompt shows.
       _left = view->file.parent_path().lexically_normal().generic_string();
-      show_folder(port.commands(),
-                  _shown.empty() ? std::filesystem::current_path()
-                                 : view->file.parent_path().parent_path());
+      show_folder(port.commands(), view->file.parent_path().parent_path());
     }
     return;
   }

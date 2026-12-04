@@ -9,7 +9,7 @@ What each control of Vulpen's ide sends, so an ask to use it is one line. Every 
 - The graph's heat, gpu and cpu: `ide: param set ide.graph.graph heat gpu`, or `heat cpu`; `ide: param unset ide.graph.graph heat` shows none.
 - The graph's curves, manhattan: `ide: param set ide.graph.graph manhattan no` draws them straight, `ide: param unset ide.graph.graph manhattan` in their lanes again; `ide: arrange` lays the boxes out anew.
 - Where the graph is: `ide: cd <folder>` shows a folder, or a node's inside; `ide: cd ..` goes up. `ide: select <node>` selects a box, `ide: select find <words>` the next whose name holds them.
-- The file tree, the Tree panel: a press on a folder sends `ide: param set ide.tree.folders open src,src/runtime`, every folder open from the top, joined by commas; `ide: param unset ide.tree.folders open` shuts them all. A press on a file sends `open <file>`, by its whole path, so the editor holding it shows it, or a picture's preview.
+- The file tree, the Tree panel: a press selects a row and gives the tree the keys; on a folder it sends `ide: param set ide.tree.folders open src,src/runtime`, every folder open from the top, joined by commas; `ide: param unset ide.tree.folders open` shuts them all. A double click on a file sends `open <file>`, by its whole path, so the editor holding it shows it, or a picture's preview. Then up and down move the selection, right and left open and shut a folder, enter opens, delete sends `remove`, escape lets go. `ide: tree show <path>` selects a row from a line.
 - The editor: `ide: open <file>`, `ide: close`, `ide: write`, `ide: find <words>`.
 - Views and projects: `view list`, `view switch <view>`, `view load <project>`, `view save`.
 - `undo` and `redo` take a line back and make it again.

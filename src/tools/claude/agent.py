@@ -22,7 +22,8 @@ The part and this file talk through files in a mailbox, one per Vulpen run, in
 renames it, so the other never reads half of one; the reader removes what it read.
   .about       where the run started, since when, and its beat, every two seconds
   .vulpen/S.K  what Vulpen reads: say (lines to print), session (the conversation's id),
-               end (a turn ended, named), run (a line to run as typed), log (asks for
+               end (a turn ended, named), run (a line to run as typed, its turn named
+               first, and allowed after it once the person allowed it), log (asks for
                the log), ask (a question for the person, its turn named first)
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), answer (yes or no, and why)
@@ -75,7 +76,11 @@ log reads what its terminal showed. A saved node's C++ or shader builds and swap
 it runs, and the log names a build's errors. Work in this tree: the person asked from \
 inside their own run and wants the changes here, in the Vulpen they run; never quit it. \
 Notes that say to work in a worktree of your own are for sessions working beside the \
-person.
+person. A swap drops what the swapped part's nodes held: the agent part's ends this \
+answer, the command-line part's clears the terminal, the text part's drops an editor's \
+unsaved changes, as view close with view load does a whole view's. So leave such a \
+change for the person to bring in once they saved, and say so. A line that ends the run, \
+closes a view or forces past a refusal asks the person first, for ai yes or ai no.
 
 Each question starts with a <vulpen> block: the view the person works in, the folder their \
 prompt shows, from which a line's relative paths count, and the log's newest lines. \
@@ -127,6 +132,14 @@ LEFT_TO_CLAUDE = "default"
 OWN_COMMAND = re.compile(r"/[a-z][a-z0-9-]*(\s|$)")
 # What a request holds of the context, as Claude Code's /context counts it.
 HELD = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+# A turn the part names so runs beside the answer, as ai usage starts: on a copy of the
+# conversation Claude Code keeps nowhere, so it never writes into the one the answer
+# writes, nor names its own as the conversation's.
+ASIDE = "aside-"
+# What the person reads under a question before a line that ends the run, closes a view
+# or goes past a refusal, as force does.
+ASKS_FIRST = ["    Save what you want kept first: a line that ends the run or closes a",
+              "    view refuses while a node holds unsaved work, and force drops it."]
 
 # How a tool use shows: a verb, and the input it names. The vulpen tools' lines the part
 # shows itself, as it runs them.
@@ -284,6 +297,10 @@ def claude_command(program: str, fields: dict[str, str], box: Path,
             command.append(f"--{option}={fields[option]}")
     if fields.get("session"):
         command.append(f"--resume={fields['session']}")
+    if fields.get("turn", "").startswith(ASIDE):
+        command.append("--no-session-persistence")
+        if fields.get("session"):
+            command.append("--fork-session")
     return command
 
 
@@ -381,7 +398,8 @@ def answer(box: Path, turn: str) -> str:
         except BrokenPipeError:
             pass  # Claude Code ended at once, and says why below
         result = None
-        seen = {"own": bool(OWN_COMMAND.match(fields.get("words", "")))}
+        seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
+                "aside": turn.startswith(ASIDE)}
         for line in process.stdout:
             try:
                 event = json.loads(line)
@@ -417,7 +435,8 @@ def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:
         return None
     if kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
-        post(box, "session", event.get("session_id", ""))
+        if not seen.get("aside"):
+            post(box, "session", event.get("session_id", ""))
     elif kind == "system" and subtype == "compact_boundary":
         counts = event.get("compact_metadata") or {}
         seen["held"] = counts.get("post_tokens") or 0
@@ -584,12 +603,30 @@ def mailbox() -> Path:
                       "does, then ask again")
 
 
+def asks_first(line: str) -> bool:
+    """A line that ends or restarts the run, closes a view, or goes past what a refusal
+    keeps, as force does: each may lose what a node holds unsaved, as an editor's
+    changes, or end what the person works in, so the person allows it first (A00)."""
+    words = line.split()
+    if words[:1] and words[0].endswith(":"):
+        words = words[1:]
+    return words[:1] == ["quit"] or words[:2] == ["view", "close"] or "force" in words
+
+
 def run_lines(box: Path, lines: str) -> tuple[str, bool]:
+    """A line the person did not allow ends the lines, as those after it build on it."""
     said, refused = [], False
     for line in (line.strip() for line in lines.splitlines()):
         if not line:
             continue
-        named = post(box, "run", f"{os.environ.get('VULPEN_TURN', '')}\n{line}")
+        allowed = ""
+        # Only under ai: a person's own Claude Code asks them in its own terminal.
+        if os.environ.get("VULPEN_TURN") and asks_first(line):
+            yes, why = answer_of(box, f"run `{line}`", ASKS_FIRST)
+            if not yes:
+                return "\n".join(said + [f"> {line}", f"refused: {why}"]), True
+            allowed = "\nallowed"
+        named = post(box, "run", f"{os.environ.get('VULPEN_TURN', '')}\n{line}{allowed}")
         answer = wait_for(box / ".agent" / f"{named}.ran", box, RUN_WAIT_SECONDS)
         if answer is None:
             return "\n".join(said + [f"> {line}", "Vulpen answered nothing within "
@@ -606,20 +643,26 @@ def read_log(box: Path) -> tuple[str, bool]:
     return text.strip() or "the log holds nothing yet", False
 
 
+def answer_of(box: Path, asks: str, lines: list[str]) -> tuple[bool, str]:
+    """Asks the person in Vulpen's terminal, the turn named first, and waits as long as
+    they take: whether they said yes, and why not, in their words."""
+    name = post(box, "ask", "\n".join([os.environ.get("VULPEN_TURN", ""), asks, *lines]))
+    answer = wait_for(box / ".agent" / f"{name}.answer", box, None)
+    words = (answer or "").split(maxsplit=1)
+    why = words[1] if len(words) > 1 else (
+        "Vulpen ended before the person answered" if answer is None
+        else "The person said no in Vulpen's terminal.")
+    return words[:1] == ["yes"], why
+
+
 def asked(box: Path, arguments: dict) -> tuple[str, bool]:
     """Claude Code's permission prompt: a decision as JSON, in the result's text."""
     given = arguments.get("input") or {}
     tool = str(arguments.get("tool_name", ""))
     use = described(tool, given, about(box).get("folder", ""), whole=True)
-    name = post(box, "ask", "\n".join([os.environ.get("VULPEN_TURN", ""),
-                                        use or f"use {tool}", *details(given)]))
-    answer = wait_for(box / ".agent" / f"{name}.answer", box, None)
-    words = (answer or "").split(maxsplit=1)
-    if words[:1] == ["yes"]:
+    yes, why = answer_of(box, use or f"use {tool}", details(given))
+    if yes:
         return json.dumps({"behavior": "allow", "updatedInput": given}), False
-    why = words[1] if len(words) > 1 else (
-        "Vulpen ended before the person answered" if answer is None
-        else "The person said no in Vulpen's terminal.")
     return json.dumps({"behavior": "deny", "message": why}), False
 
 

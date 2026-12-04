@@ -675,20 +675,34 @@ void Commands::frame() {
 
 void Commands::Holds::add(std::string_view first,
                           std::string_view between,
-                          std::string_view second) {
-  if (count == lines.size())
+                          std::string_view second,
+                          std::string_view view) {
+  if (count == lines.size()) {
     lines.emplace_back();
+    views.emplace_back();
+  }
+  views[count].assign(view);
   lines[count++].assign(first).append(between).append(second);
 }
 
-void Commands::hold(std::string_view node, std::string_view what) {
-  _holds.add(node, ": ", what);
+void Commands::hold(std::string_view node, std::string_view what, std::string_view view) {
+  _holds.add(node, ": ", what, view);
 }
 
 // This frame's holds, then those of the frame before it has not repeated yet, as a
 // node's that cooks after the line quitting; each once.
 std::vector<std::string_view> Commands::holding() const {
   return each_once(_holds, _held);
+}
+
+std::vector<std::string_view> Commands::holding(std::string_view view) const {
+  std::vector<std::string_view> lines;
+  for (const Holds *const frame : {&_holds, &_held})
+    for (std::size_t at = 0; at < frame->count; ++at)
+      if (frame->views[at] == view &&
+          std::ranges::find(lines, frame->lines[at]) == lines.end())
+        lines.emplace_back(frame->lines[at]);
+  return lines;
 }
 
 void Commands::reads_terminal(std::string_view view, std::string_view node) {

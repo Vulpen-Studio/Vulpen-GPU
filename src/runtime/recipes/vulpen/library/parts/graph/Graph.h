@@ -119,8 +119,9 @@ private:
   std::pair<std::string, std::string> ground(VP::Cook &frame) const;
   void go_in(VP::Cook &frame);
   std::size_t box_of(std::string_view left) const;
-  std::size_t focus(std::string_view left);
+  void focus(std::string_view left);
   void show_asked(VP::Cook &frame);
+  void fit_box(const Placed &placed);
   // A folder box's folder, as an absolute path.
   std::filesystem::path folder_of(std::size_t box) const;
   void grab_corner(VP::Cook &frame, const Under &under);

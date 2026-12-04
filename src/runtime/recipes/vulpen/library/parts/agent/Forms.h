@@ -37,8 +37,12 @@ constexpr std::array<Form, 9> options{
      {"ai yes [<value>...]",
       "lets claude do what it asks to; with nothing asked, says yes and the words to it"},
      {"ai no [<value>...]", "does not let claude, and tells it what to do instead"},
-     {"ai usage", "shows the plan's use: the session's five hours, and the week's"},
-     {"ai context", "shows how full the conversation's context is, and with what"},
+     {"ai usage",
+      "shows the plan's use: the session's five hours, and the week's, while claude "
+      "answers too"},
+     {"ai context",
+      "shows how full the conversation's context is, and with what, while claude "
+      "answers too"},
      {"ai compact [<value>...]",
       "compacts the conversation into a summary; words after it say what to keep"},
      {"ai model <value>",
@@ -71,9 +75,11 @@ constexpr std::array<std::string_view, 6> modes{
 // leaves the model, to Claude Code.
 constexpr std::array<std::string_view, 6> efforts{
     "default", "low", "medium", "high", "xhigh", "max"};
-// Claude Code's own commands among the options, which pass to it after a /, and its
-// settings, which this part's params of the same names keep.
-constexpr std::array<std::string_view, 3> passed{"usage", "context", "compact"};
+// Claude Code's own commands among the options, which pass to it after a /: those that
+// only read, which run beside the answer, then the rest; and its settings, which this
+// part's params of the same names keep.
+constexpr std::array<std::string_view, 2> beside{"usage", "context"};
+constexpr std::array<std::string_view, 1> passed{"compact"};
 constexpr std::array<std::string_view, 2> kept_settings{"model", "effort"};
 constexpr char own_mark = '/';      // before one of Claude Code's own commands
 constexpr std::size_t form_gap = 2; // between the widest usage and what it does

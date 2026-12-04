@@ -39,6 +39,20 @@ two parts' lines in one frame, four after the last typed, the second group taken
 ("a-b c9") -> "registers as \"a-b c9\"; again throws \"command `a-b c9` registers twice\""
 ("a\tb") -> "registers as \"a\\tb\"; again throws \"command `a\\tb` registers twice\""
 
+## Commands.cpp/Commands::holding
+a frame after [] probe: a.txt
+a frame after [game] editor: a.txt
+a frame after [ide] editor: a.txt
+a frame after [none] 
+held [] probe: a.txt
+held [game] editor: a.txt
+held [ide] editor: a.txt
+held [none] 
+two frames after [] 
+two frames after [game] 
+two frames after [ide] 
+two frames after [none] 
+
 ## Commands.cpp/Commands::replay
 a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked nothing; log ""; refused ["nope: unknown command nope; the commands are quit, quit force, s..., shared <value>" (369 characters, hash 3ba9a214223fa23b)]
 

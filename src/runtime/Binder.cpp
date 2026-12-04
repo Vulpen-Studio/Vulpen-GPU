@@ -510,7 +510,7 @@ private:
     _schedule.log(level, Tag::out, _bound, text);
   }
   void hold(std::string_view what) override {
-    _schedule._wiring.commands.hold(_bound.node->name, what);
+    _schedule._wiring.commands.hold(_bound.node->name, what, _schedule._name);
   }
   void hold_pointer() override {
     _schedule._wiring.ports.hold_pointer(_schedule._name, _bound.node->name);

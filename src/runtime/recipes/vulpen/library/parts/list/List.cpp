@@ -44,11 +44,14 @@ constexpr float wheel_cells = 4.0f;       // a strip scrolls across a step of th
 // so a replay draws it alike (C01).
 constexpr std::uint64_t flash_frames = 30;
 // Behind a column, a frame and the fill inside it, so it reads as raised over what it
-// covers, and the current Item's row, so the menu open reads apart. Behind a row, its
-// ground, then a Rect an Item, so each reads as a tab on a bar, and a tab's whole label
-// in a frame and a fill of its own.
+// covers, the row under the pointer, with hover=yes, and the current Item's row, so the
+// menu open reads apart. Behind a row, its ground, then a Rect an Item, so each reads as
+// a tab on a bar, and a tab's whole label in a frame and a fill of its own.
 constexpr std::uint32_t frame_and_fill = 2;
 constexpr std::uint32_t rect_room = 1 + row_room + frame_and_fill;
+// How much of the fill shows through the row under the pointer, the current row's color
+// over it, so it reads fainter than the current row.
+constexpr float hover_clear = 0.65f;
 // A label and a mark an Item, and a tip.
 constexpr std::uint32_t label_room = 2 * row_room + 1;
 
@@ -87,6 +90,9 @@ class List final : public VP::Operator {
     const std::string drop = node.param<std::string>("drop");
     check_word("drop", drop, {"no", "below", "right"});
     _drop = drop == "below" ? Drop::below : drop == "right" ? Drop::right : Drop::no;
+    const std::string hover = node.param<std::string>("hover");
+    check_word("hover", hover, {"yes", "no"});
+    _hover = hover == "yes";
     _end = node.param<std::uint32_t>("end");
     _items = &node.input<VP_VIEW::Items>("items");
     _place = &node.input<VP_VIEW::Rect>("place");
@@ -344,8 +350,9 @@ class List final : public VP::Operator {
       const auto rules = static_cast<std::uint32_t>(std::ranges::count_if(
           std::span(*_items).first(_shown->size()),
           [](const VP_VIEW::Item &item) { return item.label.empty(); }));
-      const std::span<VP_VIEW::Rect> rects =
-          frame.write(_rects, frame_and_fill + (marked ? 1 : 0) + rules);
+      const std::optional<std::size_t> hovered = row_hovered(frame);
+      const std::span<VP_VIEW::Rect> rects = frame.write(
+          _rects, frame_and_fill + (hovered ? 1 : 0) + (marked ? 1 : 0) + rules);
       rects[0] = grown(place, margin + frame_width, VP_VIEW::role("border"));
       rects[1] = grown(place, margin, VP_VIEW::role("panel"));
       // A column opened beside another lays its fill over their shared border, so the
@@ -353,6 +360,11 @@ class List final : public VP::Operator {
       rects[1].extent.x += _joined != 0 ? frame_width : 0;
       rects[1].offset.x -= _joined > 0 ? frame_width : 0;
       std::size_t next = frame_and_fill;
+      if (hovered)
+        rects[next++] = {.offset = (*_shown)[*hovered].offset,
+                         .extent = (*_shown)[*hovered].extent,
+                         .role = VP_VIEW::role("border"),
+                         .clear = hover_clear};
       if (marked)
         rects[next++] = {.offset = _current->offset,
                          .extent = _current->extent,
@@ -364,6 +376,19 @@ class List final : public VP::Operator {
               .extent = {row.extent.x, static_cast<std::uint32_t>(frame_width)},
               .role = VP_VIEW::role("border")};
     }
+  }
+
+  // With hover=yes, the row of a column the pointer is over, but a rule's; none for none.
+  std::optional<std::size_t> row_hovered(VP::Cook &frame) {
+    if (!_hover)
+      return std::nullopt;
+    for (const VP::Event &event : frame.input().events())
+      if (event.kind == VP::Event::Kind::pointer)
+        _pointer = event.at;
+    for (std::size_t at = 0; at < _shown->size(); ++at)
+      if (!(*_items)[at].label.empty() && VP_VIEW::contains((*_shown)[at], _pointer))
+        return at;
+    return std::nullopt;
   }
 
   // Each label in its Item's Rect: the row itself, or a tab's, and a tab's close mark in
@@ -437,6 +462,7 @@ class List final : public VP::Operator {
   };
   bool _side_by_side = false;
   Drop _drop = Drop::no;
+  bool _hover = false; // whether a column's row under the pointer shows a faint fill
   // The side a column dropped beside its place opened at, its fill joining there: 1
   // right, -1 left, 0 none.
   std::int32_t _joined = 0;
@@ -450,9 +476,10 @@ class List final : public VP::Operator {
   VP_VIEW::Rects *_marks = nullptr;  // and its close mark's, none for no mark
   VP_VIEW::Rect *_current = nullptr; // where the current Item shows; none for none
   // Side by side: the cells a strip leaves free at its end, how far it is scrolled, in
-  // pixels, the pointer as the events so far left it, each tab whole before the strip
-  // cuts it, the current tab it scrolled to last and how many there were then, and the
-  // tab whose whole label shows below it, and where.
+  // pixels, the pointer as the events so far left it, as a column with hover=yes follows
+  // it too, each tab whole before the strip cuts it, the current tab it scrolled to last
+  // and how many there were then, and the tab whose whole label shows below it, and
+  // where.
   std::uint32_t _end = 0;
   float _pan = 0.0f;
   glm::vec2 _pointer{};

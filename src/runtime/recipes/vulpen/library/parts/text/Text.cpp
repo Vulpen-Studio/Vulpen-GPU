@@ -1,7 +1,8 @@
 // The text part's operator. It runs past 800 lines (CPP12): typing, the caret and the
-// selection, undo, scrolling and the files an editor holds all change the documents one
-// class holds, in one file's unnamed namespace, so two copies of the part never clash;
-// one model of editing a line, shared with the terminal's, would shrink it.
+// selection, undo, scrolling, wrapping and the files an editor holds all change the
+// documents one class holds, in one file's unnamed namespace, so two copies of the part
+// never clash; one model of editing and wrapping a line, shared with the terminal's,
+// would shrink it.
 #include "Text.h"
 
 #include "contracts/Palette.h"
@@ -41,6 +42,9 @@ constexpr std::uint32_t character_room = 131072; // the rows' characters togethe
 // The ground, a selection Rect a row shown, the caret and the scroll bars' thumbs.
 constexpr std::uint32_t rect_room = row_room + 4;
 constexpr std::size_t indent = 2; // Tab types spaces to a multiple of this column
+// A file of prose, whose rows wrap to the columns shown, as Markdown holds a paragraph in
+// one row however long; a row of code stays one line, which scrolls across.
+constexpr std::string_view prose = ".md";
 // The edits a file keeps to take back, the oldest going past them, so memory stays
 // bounded (A03); and the key that takes one back with control, with shift too again.
 constexpr std::size_t undo_room = 1000;
@@ -361,6 +365,59 @@ bool commented(Document &document) {
   return true;
 }
 
+// Where a row of text from a byte on ends that shows no more than its room, as the
+// terminal wraps its rows: after the last blank in it or just past it, so a word that
+// fills the row keeps it and the blank after it ends the row unseen; cut where no blank
+// is, as in a word longer than a row.
+std::size_t wrap_end(std::string_view text, std::size_t from, std::size_t room) {
+  const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
+  return blank == std::string_view::npos || blank == 0 ? from + room : from + blank + 1;
+}
+
+// A row as the pieces it shows, as wide as the columns, or with none as one. The pieces
+// after its first hang under its indent, while that leaves them half the columns, so an
+// item of a list still reads as one.
+void wrap_row(std::string_view line,
+              std::size_t row,
+              std::size_t columns,
+              std::vector<Piece> &pieces) {
+  const std::size_t hang = text_start(line) < columns / 2 ? text_start(line) : 0;
+  for (std::size_t from = 0, inset = 0;; inset = hang) {
+    const std::size_t room = columns - inset;
+    if (columns == 0 || line.size() - from <= room)
+      return pieces.push_back({row, from, line.size(), inset});
+    const std::size_t to = wrap_end(line, from, room);
+    pieces.push_back({row, from, to, inset, false});
+    from = to;
+  }
+}
+
+// The piece that shows a spot: of its row, the last that starts at it or before, so a
+// spot where a wrap ends a piece shows at the next one's start.
+std::size_t piece_of(const Document &document, Spot spot) {
+  const auto after =
+      std::ranges::upper_bound(document.pieces, spot, {}, [](const Piece &piece) {
+        return Spot{piece.row, piece.from};
+      });
+  return static_cast<std::size_t>(after - document.pieces.begin()) - 1;
+}
+
+// The last place on a piece the caret may stand: its row's end, or before the blank or
+// the character a wrap ends it with, which the next piece's start stands for.
+std::size_t last_place(const Document &document, const Piece &piece) {
+  return piece.ends ? piece.to : before(document, {piece.row, piece.to}).column;
+}
+
+// The spot on a piece shown nearest a cell from its row's left, as a press or up and
+// down find it; a cell of the piece's indent is at its start.
+Spot spot_on(const Document &document, std::size_t shown, std::size_t cell) {
+  const Piece &piece = document.pieces[shown];
+  return at(document,
+            piece.row,
+            std::min(piece.from + cell - std::min(cell, piece.indent),
+                     last_place(document, piece)));
+}
+
 glm::ivec2 cell_at(const Grid &grid, std::size_t row, std::size_t column) {
   return grid.origin + glm::ivec2(static_cast<std::int32_t>(column) * grid.cell.x,
                                   static_cast<std::int32_t>(row) * grid.cell.y);
@@ -534,16 +591,8 @@ void Text::cook(VP::Cook &frame) {
       edit(frame.input(), event, typing);
   // Found again, as an edit may have given the rows' numbers another digit.
   const Grid grid = this->grid();
-  if (!_documents.empty()) {
-    Document &document = _documents[_shown];
-    if (std::exchange(document.restyle, false))
-      measure(document);
-    document.scroll.fit(document.lines.size(), grid.rows, document.lines.size() - 1);
-    // A column past the widest row, where the caret goes at its end.
-    const std::size_t columns = document.widest + 1;
-    document.columns.fit(
-        columns, grid.columns, columns - std::min(columns, grid.columns));
-  }
+  if (!_documents.empty())
+    fit(_documents[_shown], grid);
   point(frame, grid);
   if (_dragging && !_documents.empty() && grid.rows > 0)
     drift(_documents[_shown], grid);
@@ -669,7 +718,9 @@ Spot Text::spot_at(const Document &document, const Grid &grid, bool character) c
       std::clamp(character ? std::floor(cells.x) : std::round(cells.x),
                  0.0f,
                  static_cast<float>(grid.columns)));
-  return at(document, document.scroll.first() + row, document.columns.first() + column);
+  return spot_on(document,
+                 std::min(document.scroll.first() + row, document.pieces.size() - 1),
+                 document.columns.first() + column);
 }
 
 // Each frame a drag selects with the pointer past the rows or the columns shown, they
@@ -713,6 +764,8 @@ void Text::edit(VP::InputPort &input, const VP::Event &event, const Grid &grid) 
       (event.kind == VP::Event::Kind::key && !event.down))
     return;
   Document &document = _documents[_shown];
+  // Up and down step through the rows shown, which a file opened or an edit just changed.
+  fit(document, grid);
   const bool changed = document.changed;
   const std::size_t rows = document.lines.size();
   if (event.kind == VP::Event::Kind::text) {
@@ -759,10 +812,12 @@ bool Text::clip(VP::InputPort &input, Document &document, std::string_view key) 
   return key == "c" || key == "x" || key == "v";
 }
 
-// Where a key moves the caret: a character, a row or a page over, or to its row's start
-// or end; with control, left and right a word over, as far as control with backspace
-// and delete take, or at a row's start or end past its break. Without shift, left and
-// right leave a selection at its start or its end.
+// Where a key moves the caret: a character, a row shown or a page over, to the cell
+// nearest the one it was at, or to the start or the end of the row shown, and pressed
+// there to its file's row's, as an editor's home and end reach a wrapped row's; with
+// control, left and right a word over, as far as control with backspace and delete take,
+// or at a row's start or end past its break. Without shift, left and right leave a
+// selection at its start or its end.
 std::optional<Spot>
 Text::moved(const Document &document, std::string_view key, const Grid &grid) const {
   const Spot caret = document.caret;
@@ -770,6 +825,10 @@ Text::moved(const Document &document, std::string_view key, const Grid &grid) co
   const bool selected = from != to && !_shift;
   const std::size_t rows = key.starts_with("page") ? grid.rows : 1;
   const std::string &row = document.lines[caret.row];
+  const std::size_t shown = piece_of(document, caret);
+  const Piece &piece = document.pieces[shown];
+  const std::size_t cell = piece.indent + caret.column - piece.from;
+  const std::size_t last = last_place(document, piece);
   if (key == "left" && _control && caret.column > 0)
     return Spot{caret.row, word_before(row, caret.column)};
   if (key == "right" && _control && caret.column < row.size())
@@ -779,13 +838,13 @@ Text::moved(const Document &document, std::string_view key, const Grid &grid) co
   if (key == "right")
     return selected ? to : after(document, caret);
   if (key == "up" || key == "page_up")
-    return at(document, caret.row - std::min(caret.row, rows), caret.column);
+    return spot_on(document, shown - std::min(shown, rows), cell);
   if (key == "down" || key == "page_down")
-    return at(document, caret.row + rows, caret.column);
+    return spot_on(document, std::min(shown + rows, document.pieces.size() - 1), cell);
   if (key == "home")
-    return Spot{caret.row, 0};
+    return Spot{caret.row, caret.column == piece.from ? 0 : piece.from};
   if (key == "end")
-    return Spot{caret.row, document.lines[caret.row].size()};
+    return Spot{caret.row, caret.column == last ? row.size() : last};
   return std::nullopt;
 }
 
@@ -802,16 +861,19 @@ void Text::lay_out(VP::Cook &frame, const Grid &grid) {
   follow(document);
   const std::size_t top = document.scroll.first();
   const std::size_t left = document.columns.first();
-  const std::size_t rows = std::min(grid.rows, document.lines.size() - top);
+  const std::size_t rows = std::min(grid.rows, document.pieces.size() - top);
   const std::span<VP_VIEW::Rect> rects = frame.write(_rects);
   rects[0] = {.offset = _area->offset,
               .extent = _area->extent,
               .role = VP_VIEW::role("background")};
   std::size_t count = 1 + select(document, grid, rows, rects.subspan(1));
-  const Spot caret = document.caret;
-  if (focused() && caret.row >= top && caret.row < top + rows && caret.column >= left &&
-      caret.column < left + grid.columns) {
-    const glm::ivec2 at = cell_at(grid, caret.row - top, caret.column - left);
+  const std::size_t shown = piece_of(document, document.caret);
+  const Piece &piece = document.pieces[shown];
+  // At the end of a wrapped row that fills the columns, it stands at their edge.
+  const std::size_t cell = piece.indent + document.caret.column - piece.from;
+  if (focused() && shown >= top && shown < top + rows && cell >= left &&
+      cell <= left + grid.columns) {
+    const glm::ivec2 at = cell_at(grid, shown - top, cell - left);
     if (_blink.shows(frame.index(), at, !_typed->to(_name).empty()))
       rects[count++] = {.offset = at,
                         .extent = {Caret::width, static_cast<std::uint32_t>(grid.cell.y)},
@@ -829,11 +891,12 @@ void Text::lay_out(VP::Cook &frame, const Grid &grid) {
 void Text::follow(Document &document) {
   if (!std::exchange(_follow, false))
     return;
-  document.scroll.show(document.caret.row);
+  document.scroll.show(piece_of(document, document.caret));
   document.columns.show(document.caret.column);
 }
 
-// A Rect a row shown, behind the part of it selected, a row's break as one cell more.
+// A Rect a row shown, behind the part of it selected, a row's break as one cell more
+// after its last piece.
 std::size_t Text::select(const Document &document,
                          const Grid &grid,
                          std::size_t rows,
@@ -842,29 +905,55 @@ std::size_t Text::select(const Document &document,
   const std::size_t left = document.columns.first();
   std::size_t count = 0;
   for (std::size_t shown = 0; shown < rows && from != to; ++shown) {
-    const std::size_t row = document.scroll.first() + shown;
+    const Piece &piece = document.pieces[document.scroll.first() + shown];
+    const std::size_t row = piece.row;
     if (row < from.row || row > to.row)
       continue;
-    const std::size_t first = std::max(row == from.row ? from.column : 0, left);
+    const std::size_t start = piece.from + left;
+    const std::size_t past = piece.to + (piece.ends ? 1 : 0);
+    const std::size_t first = std::max(row == from.row ? from.column : 0, start);
     const std::size_t end = std::min(
-        row == to.row ? to.column : document.lines[row].size() + 1, left + grid.columns);
+        {row == to.row ? to.column : past, past, start + grid.columns - piece.indent});
     if (first < end)
-      rects[count++] = {.offset = cell_at(grid, shown, first - left),
+      rects[count++] = {.offset = cell_at(grid, shown, piece.indent + first - start),
                         .extent = extent_of(grid, end - first),
                         .role = VP_VIEW::role("border")};
   }
   return count;
 }
 
-// What each row starts inside, as a block comment, and the widest row, from the file's
-// top, once an edit came, so a frame scans only the rows it shows.
-void Text::measure(Document &document) {
+// The rows and the columns the bars scroll over, as the file and the area are now: its
+// rows found anew once an edit came, or for a file that wraps once the columns changed,
+// as a resize or the zoom changes them, the row shown first staying first.
+void Text::fit(Document &document, const Grid &grid) {
+  const Piece top =
+      document.pieces.empty() ? Piece{} : document.pieces[document.scroll.first()];
+  if (std::exchange(document.restyle, false) ||
+      (document.wraps && document.wrapped_to != grid.columns))
+    measure(document, grid.columns);
+  const std::size_t rows = document.pieces.size();
+  document.scroll.fit(rows, grid.rows, rows - 1);
+  document.scroll.move(static_cast<float>(piece_of(document, {top.row, top.from})) -
+                       static_cast<float>(document.scroll.first()));
+  // A column past the widest row, where the caret goes at its end.
+  const std::size_t columns = document.widest + 1;
+  document.columns.fit(columns, grid.columns, columns - std::min(columns, grid.columns));
+}
+
+// What each row starts inside, as a block comment, the widest row and the pieces each
+// shows, wrapped to the columns where the file wraps, from the file's top, once an edit
+// came or those columns changed, so a frame scans only the rows it shows.
+void Text::measure(Document &document, std::size_t columns) {
   document.inside.assign(document.lines.size(), Open::none);
   document.widest = 0;
+  document.pieces.clear();
+  document.wrapped_to = columns;
   Open open = Open::none;
   for (std::size_t row = 0; row < document.lines.size(); ++row) {
     document.inside[row] = open;
-    document.widest = std::max(document.widest, document.lines[row].size());
+    if (!document.wraps)
+      document.widest = std::max(document.widest, document.lines[row].size());
+    wrap_row(document.lines[row], row, document.wraps ? columns : 0, document.pieces);
     open = scan(document.lines[row],
                 document.syntax,
                 open,
@@ -873,7 +962,8 @@ void Text::measure(Document &document) {
 }
 
 // A Label a run of one role in a row shown, holding the bytes of it that fit from the
-// first column shown, after a Label of the row's number; what the room lacks is cut.
+// first column shown, after a Label of the row's number on its first piece, as the
+// numbers count the file's rows; what the room lacks is cut.
 void Text::write_lines(VP::Cook &frame,
                        const Document &document,
                        const Grid &grid,
@@ -884,24 +974,29 @@ void Text::write_lines(VP::Cook &frame,
   const std::size_t left = document.columns.first();
   const std::size_t room = written.characters.size();
   for (std::size_t shown = 0; shown < rows; ++shown) {
-    const std::size_t row = document.scroll.first() + shown;
-    write_number(written, grid, shown, row + 1, row == document.caret.row);
+    const Piece &piece = document.pieces[document.scroll.first() + shown];
+    const std::size_t row = piece.row;
+    if (piece.from == 0)
+      write_number(written, grid, shown, row + 1, row == document.caret.row);
     const std::string_view line = document.lines[row];
-    const std::size_t right = left + grid.columns;
+    const std::size_t start = piece.from + left;
+    const std::size_t right = std::min(piece.to, start + grid.columns - piece.indent);
     const std::uint32_t first = written.label_count; // the row's first Label
     bool cut = false; // a run the room lacked, so no later one joins a Label past it
     scan(line,
          document.syntax,
          document.inside[row],
          [&](std::size_t from, std::size_t to, std::uint32_t role) {
-           from = std::max(from, left);
+           from = std::max(from, start);
            to = std::min({to, right, from + room - written.character_count});
            if (!cut && from < to)
-             cut = !write_run(written,
-                              grid,
-                              first,
-                              {.offset = cell_at(grid, shown, from - left), .role = role},
-                              line.substr(from, to - from));
+             cut =
+                 !write_run(written,
+                            grid,
+                            first,
+                            {.offset = cell_at(grid, shown, piece.indent + from - start),
+                             .role = role},
+                            line.substr(from, to - from));
          });
   }
   frame.write(_labels, written.label_count);
@@ -1244,6 +1339,7 @@ void Text::open(VP::FilePort &files, std::string_view path, VP::File watched) {
                           .lines = lines_of(text),
                           .crlf = text.find("\r\n") != std::string::npos,
                           .syntax = syntax_of(path),
+                          .wraps = path.ends_with(prose),
                           .disk = std::move(text),
                           .watched = watched});
   } else if (watched.index != 0) {
@@ -1401,6 +1497,7 @@ void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
       }
       document.path = to;
       document.syntax = syntax_of(to);
+      document.wraps = to.ends_with(prose);
       document.restyle = true;
       document.watched = {}; // of where it was, till the next bind watches it here
       name_tabs();

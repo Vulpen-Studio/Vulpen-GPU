@@ -692,13 +692,14 @@ constexpr std::array edits{
          view_added},
     Edit{"view close [<view>]",
          "stops hosting a view, with none the current one, letting go of the connections "
-         "that take its window; its files stay, unless a project's differ from its last "
-         "view save, which refuses",
+         "that take its window; its files stay; refused while a node of it holds work, "
+         "as an editor's changes, as quit is, or a project's files differ from its last "
+         "view save",
          view_close,
          view_closed},
     Edit{"view close force [<view>]",
-         "stops hosting a view as view close does, a project's files put back first as "
-         "its last view save, or its load, left them",
+         "stops hosting a view as view close does, even while a node of it holds work, a "
+         "project's files put back first as its last view save, or its load, left them",
          view_close,
          view_put_back},
 };
@@ -835,6 +836,14 @@ void check_ends(Arguments arguments,
 
 // The files a refusal names at most, the rest counted.
 constexpr std::size_t named_most = 6;
+
+// Whether a view goes with the one closing: it, or a view it hosts, however deep.
+bool goes_with(ViewLookup &views, std::string_view name, std::string_view closing) {
+  for (std::optional<std::string> at(name); at; at = views.host_of(*at))
+    if (*at == closing)
+      return true;
+  return false;
+}
 
 } // namespace
 
@@ -1035,13 +1044,23 @@ void Edits::command(Call &call) {
   call.reply(said);
 }
 
-// A project closes only as its last view save left it (1c): view close refuses while its
-// files differ from that, naming them, so a close never loses work by a slip, and view
-// close force puts them back first. Called once the close is known to be one, so a
-// refused one puts nothing back.
+// A view closes only while no node of it, or of a view it hosts, holds work, as an
+// editor's changes, as quit refuses (A02), and a project only as its last view save left
+// it (1c): view close refuses, naming them, so a close never loses work by a slip, and
+// view close force goes on, a project's files put back first. Called once the close is
+// known to be one, so a refused one puts nothing back.
 void Edits::let_go(std::string_view view, bool force) {
   if (force)
     return _views.put_back(view);
+  std::vector<std::string_view> held;
+  for (const std::string &name : _views.names())
+    if (goes_with(_views, name, view))
+      std::ranges::copy(_port.holding(name), std::back_inserter(held));
+  if (!held.empty())
+    fail("view close {} would lose what its nodes hold, so the view stays; view close "
+         "force closes it anyway:\n{}",
+         view,
+         joined(held, "\n"));
   const std::vector<std::string> changed = _views.unkept(view);
   if (changed.empty())
     return;

@@ -202,8 +202,9 @@ public:
   // read in this one, and the frame's holds start anew.
   void frame();
   // A node's Cook::hold: work the end of the run would lose, which quit refuses for while
-  // a node held it this frame or the one before, naming the node and what.
-  void hold(std::string_view node, std::string_view what);
+  // a node held it this frame or the one before, naming the node and what, as view close
+  // does for a node of the view it closes.
+  void hold(std::string_view node, std::string_view what, std::string_view view = {});
   // Runs a file's lines in turn until one quits, each in a group of its own, so undo
   // after a replay steps back one command at a time, and prints what each answers. A
   // line naming no view goes to the start view until a line of the file moves where
@@ -232,8 +233,9 @@ public:
   // Whether quit, or quit force, ran, so the run ends before its next frame.
   bool quitting() const;
   // This frame's holds, then those of the frame before, `node: what` a line, each once:
-  // the work the end of the run would lose.
+  // the work the end of the run would lose; given a view, its nodes' alone.
   std::vector<std::string_view> holding() const;
+  std::vector<std::string_view> holding(std::string_view view) const;
   // A node of a view read the terminal this frame (Cook::terminal), which node remove
   // keeps while no other did: with none, the terminal takes no line again, quit neither.
   void reads_terminal(std::string_view view, std::string_view node);
@@ -272,9 +274,13 @@ private:
   // nothing once they grew (CPP10).
   struct Holds {
     std::vector<std::string> lines;
+    std::vector<std::string> views; // a hold's view, of its node
     std::size_t count = 0;
-    // The frame's next line, two words and what is between them.
-    void add(std::string_view first, std::string_view between, std::string_view second);
+    // The frame's next line, two words and what is between them, and its view.
+    void add(std::string_view first,
+             std::string_view between,
+             std::string_view second,
+             std::string_view view = {});
   };
 
   void command(Call &call) override;

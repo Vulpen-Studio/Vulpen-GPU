@@ -5,7 +5,8 @@
 # on where each shows as shown, and where an Item's close mark shows as marks, for hit to
 # find the one pressed, and where the current one shows as current. Side by side, its
 # end param leaves so many cells free at the end of its place, for a mark its host draws
-# there.
+# there. Stacked, with hover=yes, the row under the pointer shows a faint fill, as a
+# tree's rows do.
 [manifest]
 version = 1
 
@@ -17,3 +18,4 @@ version = 1
 param = axis=y
 param = drop=no
 param = end=0
+param = hover=no

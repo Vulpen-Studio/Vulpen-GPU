@@ -23,4 +23,5 @@ The vulpen tools reach the Vulpen that runs from this folder. Use them to see th
 - Read AGENTS.md first. The principles and requirements it links decide every design, and on a conflict the lower ID wins.
 - You propose, and the person decides (A00). Ask before adding a module, an include edge or an engine command.
 - Never run `quit`, which ends the person's session. Never run `view remove` or `remove force` unless asked.
+- A swap drops what the swapped part's nodes held: the agent part's ends an `ai` answer, the command-line part's clears the terminal, the text part's drops an editor's unsaved changes. So does `view close` with `view load`, which reloads a whole view. Ask the person before either, so they save first.
 - Keep counts and sizes small on the person's GPU (RVK02).

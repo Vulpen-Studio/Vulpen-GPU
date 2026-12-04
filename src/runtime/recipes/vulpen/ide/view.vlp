@@ -9,7 +9,8 @@
 #   Keys       keys                   keymap chords to commands, other keys to the focus
 #   Dock       viewport + dock        seats the menubar and the panels in the window
 #   Tree       panel + file-tree      the repository's folders and files, a press
-#                                     opening or shutting a folder, or opening a file
+#                                     selecting a row and opening or shutting a
+#                                     folder, a double click opening a file
 #   Editor     panel + text-area + find-bar
 #   Terminal   panel + terminal
 #   Graph      panel + find-bar + graph-editor
@@ -90,7 +91,7 @@ param  = split.ratio=0.5
 # Each content is listed before its panel, so the panel's strip draws over it, as a
 # tab's name cut short shows whole below the tab, over the content.
 # The folders and files under the repository, the folder holding src/, from the folders
-# part's folder, a press on a file opening it as open does.
+# part's folder, a double click on a file opening it as open does.
 [node "ide.tree"]
 recipe = file-tree
 param  = folders.root=../../../../../../..

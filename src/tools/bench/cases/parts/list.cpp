@@ -33,6 +33,8 @@ std::string rect_text(const VP_VIEW::Rect &rect, Names &names) {
   if (rect.blend != 0.0f || rect.blend_role != 0)
     text += std::format(
         " blending {} {}", role_text(rect.blend_role), number_text(rect.blend));
+  if (rect.clear != 0.0f)
+    text += std::format(" clear {}", number_text(rect.clear));
   return text;
 }
 
@@ -96,11 +98,11 @@ struct Framed {
   }
 };
 
-Params column(std::string drop = "no") {
-  return {{"axis", "y"}, {"drop", std::move(drop)}, {"end", "0"}};
+Params column(std::string drop = "no", std::string hover = "no") {
+  return {{"axis", "y"}, {"drop", std::move(drop)}, {"end", "0"}, {"hover", hover}};
 }
 Params strip(std::string end = "0") {
-  return {{"axis", "x"}, {"drop", "no"}, {"end", std::move(end)}};
+  return {{"axis", "x"}, {"drop", "no"}, {"end", std::move(end)}, {"hover", "no"}};
 }
 
 VP_VIEW::Item item(std::string label) {
@@ -137,13 +139,16 @@ void cases(Bench &bench) {
 
   // Its params, a word each from a closed set, and what it asks for.
   bench.check("List.cpp/List::bind", [](Rows &rows) {
-    for (const Params &params : {column(),
-                                 strip("2"),
-                                 column("below"),
-                                 column("right"),
-                                 Params{{"axis", "z"}, {"drop", "no"}, {"end", "0"}},
-                                 Params{{"axis", "y"}, {"drop", "up"}, {"end", "0"}},
-                                 Params{{"axis", "y"}, {"drop", "no"}, {"end", "-1"}}}) {
+    for (const Params &params :
+         {column(),
+          strip("2"),
+          column("below"),
+          column("right"),
+          column("no", "yes"),
+          Params{{"axis", "z"}, {"drop", "no"}, {"end", "0"}, {"hover", "no"}},
+          Params{{"axis", "y"}, {"drop", "up"}, {"end", "0"}, {"hover", "no"}},
+          Params{{"axis", "y"}, {"drop", "no"}, {"end", "-1"}, {"hover", "no"}},
+          column("no", "maybe")}) {
       std::string said;
       try {
         Running<List> node(params);
@@ -185,6 +190,18 @@ void cases(Bench &bench) {
     run("a label in the role of a number",
         {{.label = "7", .role = VP_VIEW::role("number")}},
         {.offset = {0, 0}, .extent = {80, 16}});
+    // With hover=yes, the row under the pointer a faint fill, under the current row's
+    // mark; none on a rule, or off the rows; where the pointer last went, until it moves.
+    Framed hovered(column("no", "yes"));
+    hovered.hand(items, {.offset = {10, 20}, .extent = {80, 200}});
+    for (const auto &[what, events] :
+         std::vector<std::pair<std::string_view, std::vector<Event>>>{
+             {"on open", {pointer({20, 25})}},
+             {"no move since", {}},
+             {"on the rule", {pointer({20, 41})}},
+             {"on save, the current", {pointer({20, 57})}},
+             {"off the rows", {pointer({200, 200})}}})
+      rows.row(std::format("hover, {} -> {}", what, hovered.cooked(rows, events)));
     Framed many(column());
     many.hand(VP_VIEW::Items(70, item("x")), {.offset = {0, 0}, .extent = {8, 70 * 16}});
     many.cooked(rows);

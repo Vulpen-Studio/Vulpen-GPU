@@ -640,6 +640,24 @@ void cases(Bench &bench) {
     }
   });
 
+  // A view's holds, as view close refuses for them; [] is the start view.
+  bench.check("Commands.cpp/Commands::holding", [](Rows &rows) {
+    const std::string said = rows.quiet([] {
+      Port port;
+      for (const std::string_view view : {"game", "game", "ide", ""})
+        port.port.hold(view.empty() ? "probe" : "editor", "a.txt", view);
+      std::string text;
+      for (const std::string_view at : {"held", "a frame after", "two frames after"}) {
+        for (const std::string_view view : {"game", "ide", "", "none"})
+          text += std::format("{} [{}] {}\n", at, view, joined(port.port.holding(view)));
+        port.port.frame();
+      }
+      return text;
+    });
+    for (const std::string_view line : lines_in(said))
+      rows.row(std::string(line));
+  });
+
   // The view lines go to: switched to a hosted one and back, and the nearest host once
   // the view it held goes.
   bench.check("Commands.cpp/view switch", [](Rows &rows) {

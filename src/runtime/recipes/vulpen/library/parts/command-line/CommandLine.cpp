@@ -86,6 +86,11 @@ constexpr std::uint32_t sticky_role = VP_VIEW::role("number");
 constexpr std::uint32_t speaker_role = VP_VIEW::role("number");
 constexpr std::uint32_t worked_role = VP_VIEW::role("string");
 constexpr std::uint32_t refused_role = VP_VIEW::role("error");
+// What a node prints, as claude's answers and the lines it ran, shows on a band of its
+// own, a faint wash of the accent, so it stands apart from the lines typed and what they
+// answered.
+constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
+constexpr float spoken_clear = 0.9f;
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
@@ -123,9 +128,9 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 // A row's runs of color, a Label each, and the prompt's and each field row's two.
 constexpr std::uint32_t label_room = 6 * rows_most + 8;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
-// pressed in the rows, the line under the reference pointed at, a row shown's selection
-// and its step's dot, and a field row's selection.
-constexpr std::uint32_t rect_room = 9 + 3 * rows_most;
+// pressed in the rows, the line under the reference pointed at, a row shown's band, its
+// selection and its step's dot, and a field row's selection.
+constexpr std::uint32_t rect_room = 9 + 4 * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -509,8 +514,9 @@ enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
 // before its words ends, or for a row of help where what the command does starts, for an
 // answer in columns where its last starts, which the pieces it wraps to hang under, how
-// many bytes of its words a sticky word takes, and the role of its > once its answer is
-// known, the accent's until then.
+// many bytes of its words a sticky word takes, the role of its > once its answer is
+// known, the accent's until then, and whether a node printed it, which shows it on a
+// band.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -520,6 +526,7 @@ struct Shown {
   std::size_t head = 0;
   Look look = Look::plain;
   std::uint32_t mark = VP_VIEW::role("accent");
+  bool spoken = false;
 };
 
 // A run of a row's color: the byte of its text it starts at, and its role; no_role draws
@@ -1931,15 +1938,21 @@ class CommandLine final : public VP::Operator {
       _waited_since = _frame;
     const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
     if (_helping)
-      return keep(help_row(text));
+      return keep(spoken(help_row(text)));
     if (!text.substr(blanks).starts_with(ran_mark))
-      return keep(step_or(text, VP_VIEW::role("text")));
+      return keep(spoken(step_or(text, VP_VIEW::role("text"))));
     _helping = asks_help(text.substr(blanks + ran_mark.size()));
     keep({.text = std::string(text),
           .role = VP_VIEW::role("highlight"),
           .indent = answer_indent,
           .lead = blanks + ran_mark.size(),
-          .look = Look::ran});
+          .look = Look::ran,
+          .spoken = true});
+  }
+
+  static Shown spoken(Shown row) {
+    row.spoken = true;
+    return row;
   }
 
   // Before a node's row: a blank row once another row came between, and the node's name
@@ -1952,7 +1965,8 @@ class CommandLine final : public VP::Operator {
       keep({.text = _speaker,
             .role = speaker_role,
             .indent = answer_indent,
-            .look = Look::speaker});
+            .look = Look::speaker,
+            .spoken = true});
     }
     _printing = true;
   }
@@ -1964,7 +1978,8 @@ class CommandLine final : public VP::Operator {
     keep({.text = std::string(waiting_dots),
           .role = VP_VIEW::role("muted"),
           .indent = answer_indent,
-          .look = Look::wait});
+          .look = Look::wait,
+          .spoken = true});
   }
 
   // The dots give their place to the row that comes, as the newest row, with their
@@ -2282,6 +2297,7 @@ class CommandLine final : public VP::Operator {
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
+    const VP_VIEW::Rect region = rows_area(grid);
     const std::size_t shown = rows_from_first(grid);
     for (std::size_t row = 0; row < shown; ++row) {
       const Piece &piece = _pieces[_scroll.first() + row];
@@ -2289,6 +2305,11 @@ class CommandLine final : public VP::Operator {
       const auto from_bottom = static_cast<std::int32_t>(shown - row) * cell.y;
       const glm::ivec2 at{grid.left + static_cast<std::int32_t>(piece.indent) * cell.x,
                           grid.bottom - from_bottom};
+      if (kept.spoken)
+        rects[count++] = {.offset = {region.offset.x, at.y},
+                          .extent = {region.extent.x, static_cast<std::uint32_t>(cell.y)},
+                          .role = spoken_role,
+                          .clear = spoken_clear};
       if (const auto selection = select(piece, kept, at, cell))
         rects[count++] = *selection;
       lay_out_row(text, kept, piece, at, cell);
@@ -2816,11 +2837,14 @@ class CommandLine final : public VP::Operator {
   }
 
   // The node the dots wait for, from this frame on, which the next frame shows; or alone
-  // none, the dots gone at once.
+  // none, the dots gone at once. Named again, as the agent part names it now and then so
+  // a terminal made anew shows them too, its dots run on uncounted.
   void wait_for(VP::Call &call) {
     const std::span<const std::string_view> words = call.arguments();
-    _waited = words.empty() ? std::string() : std::string(words.front());
-    _waited_since = _frame;
+    std::string waited = words.empty() ? std::string() : std::string(words.front());
+    if (waited != _waited)
+      _waited_since = _frame;
+    _waited = std::move(waited);
     if (!_waited.empty())
       return call.reply(std::format("dots wait where {}'s next row lands", _waited));
     drop_dots();

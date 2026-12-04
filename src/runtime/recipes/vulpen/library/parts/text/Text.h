@@ -40,6 +40,18 @@ struct Spot {
   auto operator<=>(const Spot &) const = default;
 };
 
+// A row as the editor shows it: of a row of the file, the bytes it shows, how many cells
+// in from the text's left they start, and whether they end the row, as its last piece. A
+// file that wraps shows a row as one piece or more, as the terminal shows its rows; any
+// other shows a row as one.
+struct Piece {
+  std::size_t row = 0;
+  std::size_t from = 0;
+  std::size_t to = 0;
+  std::size_t indent = 0;
+  bool ends = true;
+};
+
 // An edit, as control with z takes it back and control with shift and z makes it again:
 // from the row first on, the rows it changed as they were and as it left them, and the
 // caret and the selection's start before it and after it; whether it is characters typed,
@@ -62,9 +74,13 @@ struct Document {
   std::vector<std::string> lines;
   bool crlf = false; // its lines end in \r\n, as Windows writes them, which write keeps
   Syntax syntax = Syntax::plain;
+  bool wraps = false;       // its rows wrap to the columns shown, as prose's
   std::vector<Open> inside; // what each row starts in: a block comment, or a string
-  std::size_t widest = 0;   // the widest row's bytes
-  bool restyle = true;      // an edit came since inside and widest were found
+  std::size_t widest = 0;   // the widest row's bytes; none where they wrap
+  // Its rows as they show, from the file's top, and the columns they were wrapped to.
+  std::vector<Piece> pieces;
+  std::size_t wrapped_to = 0;
+  bool restyle = true; // an edit came since inside, widest and pieces were found
   Spot caret;
   Spot anchor;   // where the selection starts; the caret itself for none
   Scroll scroll; // the rows shown
@@ -158,7 +174,8 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   moved(const Document &document, std::string_view key, const Grid &grid) const;
   void lay_out(VP::Cook &frame, const Grid &grid);
   void follow(Document &document);
-  static void measure(Document &document);
+  static void fit(Document &document, const Grid &grid);
+  static void measure(Document &document, std::size_t columns);
   std::size_t select(const Document &document,
                      const Grid &grid,
                      std::size_t rows,

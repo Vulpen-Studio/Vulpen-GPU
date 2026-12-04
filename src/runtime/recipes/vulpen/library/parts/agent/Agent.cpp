@@ -1,5 +1,6 @@
 #include "Conversations.h"
 #include "Forms.h"
+#include "Mailbox.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Words.h"
@@ -7,7 +8,6 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +16,6 @@
 #include <iostream>
 #include <iterator>
 #include <optional>
-#include <random>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -27,19 +26,6 @@
 
 namespace {
 
-// Each run keeps its mailbox in a folder of its own, in .vulpen/ beside the part's own
-// manifest, as parts keep theirs beside a manifest (RP02): the person's own tree, which
-// no other user writes into, as anyone may into the system's temp folder, and where their
-// Claude Code, working in it, finds it.
-constexpr std::string_view mailboxes = ".vulpen/agent";
-constexpr std::size_t name_digits = 16;
-constexpr std::string_view hex_digits = "0123456789abcdef";
-// In a mailbox: what the agent hands vulpen, what vulpen hands the agent, and where this
-// run started and that it still runs. Dotted, so the file port's saves and removes there
-// never make the views list their files anew.
-constexpr std::string_view to_vulpen = ".vulpen";
-constexpr std::string_view to_agent = ".agent";
-constexpr std::string_view about = ".about";
 // Within a tenth of a second the agent's lines answer, as soon as a person would see
 // them; a frame between looks lists nothing (CPP10).
 constexpr auto look_every = std::chrono::milliseconds(100);
@@ -77,16 +63,10 @@ constexpr std::string_view type_usage = "type <value>...";
 constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
-
-// A mailbox's name: random, as nothing a replay compares holds it (C01).
-std::string random_name() {
-  std::random_device device;
-  std::uniform_int_distribution<std::size_t> digit(0, hex_digits.size() - 1);
-  std::string name;
-  for (std::size_t at = 0; at < name_digits; ++at)
-    name.push_back(hex_digits[digit(device)]);
-  return name;
-}
+// What names a run of Claude Code beside the answer, as ai usage starts, by its number.
+constexpr std::string_view aside_name = "aside-";
+// What the bridge writes after a line the person allowed, as a quit asks them first.
+constexpr std::string_view allowed_mark = "allowed";
 
 std::string joined(std::span<const std::string_view> words) {
   std::string text;
@@ -97,29 +77,6 @@ std::string joined(std::span<const std::string_view> words) {
 
 std::string first_line(std::string_view text) {
   return std::string(text.substr(0, text.find('\n')));
-}
-
-// The beat an .about names; 0 for none, as a mailbox half made has.
-std::int64_t beat_of(std::string_view text) {
-  constexpr std::string_view beat = "beat ";
-  std::int64_t seconds = 0;
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
-    const std::string_view line = text.substr(at, end - at);
-    if (line.starts_with(beat))
-      std::from_chars(line.data() + beat.size(), line.data() + line.size(), seconds);
-    at = end + 1;
-  }
-  return seconds;
-}
-
-// Through the port, which takes a folder along once its last file goes.
-void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
-  for (const std::string &name : files.list(folder.string()))
-    if (name.ends_with('/'))
-      remove_all(files, folder / std::string_view(name).substr(0, name.size() - 1));
-    else
-      files.remove((folder / name).string());
 }
 
 // "Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened
@@ -207,6 +164,8 @@ class Agent final : public VP::Operator {
       return go_to(call, *number, rest);
     if (rest.size() == 1 && std::ranges::find(kept_settings, word) != kept_settings.end())
       return keep_setting(call, word, rest.front());
+    if (rest.empty() && std::ranges::find(beside, word) != beside.end())
+      return aside(call, std::format("{}{}", own_mark, word));
     if (std::ranges::find(passed, word) != passed.end())
       return ask(
           call,
@@ -342,12 +301,16 @@ class Agent final : public VP::Operator {
     }
   }
 
+  // The dots are named again each beat while claude works, as a terminal made anew, by a
+  // view loaded again or a swap of its module, shows none until told.
   void look(VP::Cook &frame, std::chrono::steady_clock::time_point now) {
     if (open(frame.files()))
       waits(frame.commands(), false);
     if (now - _beaten >= beat_every) {
       _beaten = now;
       beat(frame.files());
+      if (_answering && _question.empty())
+        waits(frame.commands(), true);
     }
     finish(frame.files());
     for (const std::string &name : frame.files().list(_inbox))
@@ -383,30 +346,13 @@ class Agent final : public VP::Operator {
           "claude still answers \"{}\"{}; `ai stop` ends it",
           _asked,
           _question.empty() ? "" : std::format(", and asks to {} first", _asking)));
-    // The bridge's own errors go nowhere a person reads, so a path to nothing is refused
-    // here, naming it, rather than leaving the answer waiting (A02). Not at load, so a
-    // copy of the cli without the plugin still runs.
-    if (std::error_code none; !std::filesystem::is_regular_file(_bridge, none))
-      throw std::runtime_error(
-          std::format("bridge {} names no file; `: param set {} bridge <path>` names one",
-                      _bridge,
-                      _name));
+    refuse_missing_bridge();
     _folder = std::filesystem::path(call.resolved(".")).lexically_normal().string();
     _view = call.commands().current();
     if (_number == 0)
       _number = next_number(call.files());
     ++_turns;
-    const std::string turn = turn_name();
-    const std::string file = (_mailbox / to_agent / (turn + ".turn")).string();
-    call.files().save(file, turn_text(call, words));
-    try {
-      call.processes().start(
-          _program, std::vector<std::string>{_bridge, "ask", _mailbox.string(), turn});
-    } catch (const std::runtime_error &failure) {
-      call.files().remove(file);
-      throw std::runtime_error(std::format(
-          "{}; `: param set {} program <name>` names another", failure.what(), _name));
-    }
+    start(call, turn_name(), words);
     _answering = true;
     _heard = false;
     _began = std::chrono::steady_clock::now();
@@ -418,6 +364,41 @@ class Agent final : public VP::Operator {
                            _number,
                            clock_now(),
                            _session.empty() ? ", a new conversation" : ""));
+  }
+
+  // ai usage and ai context, while claude answers or not: a Claude Code of their own runs
+  // beside the answer, on a copy of the conversation it keeps nowhere, so neither waits
+  // on the answer nor writes into its conversation, and its end ends no turn.
+  void aside(VP::Call &call, const std::string &words) {
+    refuse_missing_bridge();
+    start(call, std::format("{}{}", aside_name, ++_asides), words);
+    call.reply(
+        std::format("{}asked claude code for {} at {}", step_mark, words, clock_now()));
+  }
+
+  // The bridge's own errors go nowhere a person reads, so a path to nothing is refused
+  // here, naming it, rather than leaving the answer waiting (A02). Not at load, so a copy
+  // of the cli without the plugin still runs.
+  void refuse_missing_bridge() const {
+    if (std::error_code none; !std::filesystem::is_regular_file(_bridge, none))
+      throw std::runtime_error(
+          std::format("bridge {} names no file; `: param set {} bridge <path>` names one",
+                      _bridge,
+                      _name));
+  }
+
+  // The bridge, on a turn written into the mailbox for it.
+  void start(VP::Call &call, const std::string &turn, const std::string &words) {
+    const std::string file = (_mailbox / to_agent / (turn + ".turn")).string();
+    call.files().save(file, turn_text(call, words));
+    try {
+      call.processes().start(
+          _program, std::vector<std::string>{_bridge, "ask", _mailbox.string(), turn});
+    } catch (const std::runtime_error &failure) {
+      call.files().remove(file);
+      throw std::runtime_error(std::format(
+          "{}; `: param set {} program <name>` names another", failure.what(), _name));
+    }
   }
 
   // What the bridge reads: a field a line; the log's newest lines, as the terminal showed
@@ -640,10 +621,13 @@ class Agent final : public VP::Operator {
   // person's own Claude Code.
   void run(VP::Cook &frame, const std::string &stem, std::string_view text) {
     const std::size_t named = std::min(text.find('\n'), text.size());
-    const std::string line = first_line(text.substr(std::min(named + 1, text.size())));
+    const std::string_view after = text.substr(std::min(named + 1, text.size()));
+    const std::string line = first_line(after);
+    const bool allowed =
+        first_line(after.substr(std::min(line.size() + 1, after.size()))) == allowed_mark;
     print({});
     print(std::string(ran_mark).append(line));
-    if (const std::string refusal = refused(text.substr(0, named), line);
+    if (const std::string refusal = refused(text.substr(0, named), line, allowed);
         !refusal.empty()) {
       say(refusal, answer_indent);
       print({});
@@ -668,8 +652,8 @@ class Agent final : public VP::Operator {
 
   // A stopped turn's lines never act. Claude changes no param of this node, as a mode
   // that skips the person's questions, asks no ai of itself, and never ends the person's
-  // run (A00).
-  std::string refused(std::string_view turn, std::string_view line) const {
+  // run unless they allowed it, as the bridge asks them before a quit (A00).
+  std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (!turn.empty() && (!_answering || turn != turn_name()))
       return "that turn was stopped";
     bool first = true;
@@ -679,8 +663,10 @@ class Agent final : public VP::Operator {
       at = end + 1;
       if (word.empty() || (first && word.ends_with(':')))
         continue;
-      if (word == _name || (first && (word == "ai" || word == "quit")))
-        return std::format("claude runs no line on {}, no ai and no quit", _name);
+      if (word == _name || (first && (word == "ai" || (word == "quit" && !allowed))))
+        return std::format(
+            "claude runs no line on {}, no ai, and no quit the person did not allow",
+            _name);
       first = false;
     }
     return {};
@@ -777,6 +763,7 @@ class Agent final : public VP::Operator {
   std::string _session;    // the conversation's id, once the bridge names it
   std::size_t _number = 0; // and its number, from its first ai or ai new; 0 for none
   std::uint64_t _turns = 0;
+  std::uint64_t _asides = 0; // runs beside the answer, as ai usage starts
   bool _answering = false;
   std::string _asked;    // the words of the answer that runs
   std::string _question; // the stem of what Claude asks, while it waits for ai yes or no

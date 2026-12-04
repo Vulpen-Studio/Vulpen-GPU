@@ -17,17 +17,17 @@
 
 // The library's parts/folders: the folders and files under its root as the rows of a
 // tree, folders first, under an open folder what it holds a level further in, each in
-// its kind's role; on a folder the line that opens it, or shuts it with the folders in
-// it, on a file open with its whole path; only the rows in view, inside the area by the
-// list's frame and the bars, as the wheel over the area scrolls them, and from the first
-// column in view, as it scrolls them across, turned sideways or with shift held; the
-// thumbs of the bars while a row, or a row's end, does not show, which a press on a
-// track holds; listed again every 120 frames; the file the editor in focus shows lit;
-// on each row the menu a right press opens, a file's or a folder's, by its whole path,
-// none for a path holding a blank; a root that shows nothing, or a folder the open param
-// names that shows nowhere, named in the log; and tree show, which opens the folders
-// down to a path by the line a press sends, shows the panel, and lights the row, in
-// view once the bind the line brings lists it.
+// its kind's role; only the rows in view, inside the area by the list's frame and the
+// bars, as the wheel over the area scrolls them, and from the first column in view, as
+// it scrolls them across, turned sideways or with shift held; the thumbs of the bars
+// while a row, or a row's end, does not show, which a press on a track holds; listed
+// again every 120 frames; the file the editor in focus shows selected; a press selecting
+// a row and opening or shutting a folder, a double click opening a file, a right press
+// opening a row's menu, and the keys moving the selection and sending what a press
+// would; a root that shows nothing, or a folder the open param names that shows nowhere,
+// named in the log; and tree show, which opens the folders down to a path by the line a
+// press sends, shows the panel, and selects the row, in view once the bind the line
+// brings lists it.
 
 namespace VP::bench {
 
@@ -88,17 +88,15 @@ private:
   std::string _file;
 };
 
-// The rows handed on, each its label, its role, whether lit, its line, and its menu's.
+// The rows handed on, each its label, its role, and whether it is selected.
 std::string rows_of(const VP_VIEW::Items &items) {
   std::string text;
   for (const VP_VIEW::Item &item : items)
     text.append(text.empty() ? "" : " | ")
-        .append(std::format("{} ({}{}) {}; {}",
+        .append(std::format("{} ({}{})",
                             escaped(item.label),
                             item.role ? VP_VIEW::role_names[*item.role] : "no role",
-                            item.current ? ", lit" : "",
-                            item.command,
-                            item.menu.empty() ? "no menu" : item.menu));
+                            item.current ? ", selected" : ""));
   return text.empty() ? "no rows" : text;
 }
 
@@ -108,8 +106,10 @@ std::string rows_of(const VP_VIEW::Items &items) {
 struct Framed {
   Running<Folders> node;
   FakeInput input;
+  FakeCommands commands; // with a terminal's type, which a press's line goes through
 
   explicit Framed(Params params) : node(std::move(params)) {
+    commands.listed = {"type <value>..."};
     node.bind.node_name = "ide.tree.folders";
     node.bind.view_named = "ide";
     area({200, 82});
@@ -129,6 +129,21 @@ struct Framed {
     node.bound();
     node.cook.file_port = &node.files;
     node.cook.input_port = &input;
+    node.cook.command_port = &commands;
+  }
+  // The open param a line it sent set, bound as the engine binds it, so the rows the
+  // next frame shows open or shut that folder.
+  void follow() {
+    constexpr std::string_view set_line = "type ide: param set ide.tree.folders open ";
+    constexpr std::string_view unset_line = "type ide: param unset ide.tree.folders open";
+    Params &params = node.bind.params;
+    for (const std::string &line : commands.sent)
+      if (line.starts_with(set_line) || line == unset_line) {
+        std::erase_if(params, [](const auto &param) { return param.first == "open"; });
+        if (line.starts_with(set_line))
+          params.emplace_back("open", line.substr(set_line.size()));
+        bound();
+      }
   }
   // The thumbs the frame drew, as the upload holds them.
   std::vector<VP_VIEW::Rect> thumbs() {
@@ -155,8 +170,19 @@ Event shift(bool down) {
   return {.kind = Event::Kind::key, .down = down, .name = "shift"};
 }
 
-Event left(bool down) {
-  return {.kind = Event::Kind::button, .down = down, .name = "left"};
+Event left(bool down, std::uint32_t presses = 1) {
+  return {.kind = Event::Kind::button,
+          .down = down,
+          .name = "left",
+          .presses = down ? presses : 0};
+}
+
+Event right() {
+  return {.kind = Event::Kind::button, .down = true, .name = "right", .presses = 1};
+}
+
+Event key(std::string name) {
+  return {.kind = Event::Kind::key, .down = true, .name = std::move(name)};
 }
 
 // A param given anew, as a line sets it, in place of the one given before.
@@ -296,6 +322,115 @@ void cases(Bench &bench) {
     set(went.node.bind.params, "open", "src,src/old,typo");
     went.bound();
     step(went, 2, "typo named anew");
+  });
+
+  // A press in the area hands the tree the keys, by the line focus takes; on a row it
+  // selects the row, and on a folder sends the line that opens or shuts it, which binds
+  // the node again as the engine binds it; the second press of a double click opens a
+  // file and does nothing more to a folder; a right press selects a row and opens its
+  // menu, none for a path holding a blank; a press off the rows, or on a bar's track,
+  // selects none. Each step: what the frame sent, then the rows the frame after shows.
+  bench.check("Folders.cpp/Folders::press", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, tree());
+    std::uint64_t at = 0;
+    const auto step =
+        [&](Framed &frame, std::string_view what, std::vector<Event> events) {
+          frame.input.given = std::move(events);
+          frame.node.cook.frame = ++at;
+          frame.commands.sent.clear();
+          frame.node.cooked();
+          const std::vector<std::string> sent = frame.commands.sent;
+          frame.follow();
+          frame.input.given.clear();
+          frame.node.cook.frame = ++at;
+          frame.node.cooked();
+          rows.row(here(std::format("{} -> sent {}; rows {}",
+                                    what,
+                                    show(sent, rows.names()),
+                                    rows_of(frame.node.port<VP_VIEW::Items>("rows"))),
+                        folder));
+        };
+    // Rows 24, 40, 56 and 72 pixels down, 16 tall, from 14 across: .git, docs, src and
+    // LICENSE in view, of six, once a frame laid them out, as a person sees them before
+    // a press.
+    Framed frame({{"root", folder.string()}});
+    frame.connected();
+    frame.bound();
+    frame.node.cooked();
+    step(frame, "a press on docs", {pointer({50, 45}), left(true), left(false)});
+    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.tree.folders";
+    step(frame, "a press on docs/a.md, the keys here", {pointer({50, 61}), left(true)});
+    step(frame, "its double click's second", {left(false), left(true, 2), left(false)});
+    step(frame, "a press on docs again", {pointer({50, 45}), left(true), left(false)});
+    step(frame, "its double click's second", {left(true, 2), left(false)});
+    step(frame, "a right press on .git", {pointer({50, 30}), right()});
+    step(frame, "a right press on LICENSE", {pointer({50, 80}), right()});
+    step(frame, "a press off the rows, in the area", {pointer({12, 22}), left(true)});
+    step(frame,
+         "a press on the down track",
+         {left(false), pointer({205, 50}), left(true)});
+    step(frame, "let go", {left(false)});
+    Files::save(folder / "spaced" / "a b.txt", "");
+    Framed spaced({{"root", (folder / "spaced").string()}});
+    spaced.connected();
+    spaced.bound();
+    spaced.node.cooked();
+    step(spaced,
+         "a right press on a file whose name holds a blank",
+         {pointer({50, 30}), right()});
+  });
+
+  // Keys while the tree has them: up and down from the first row in view with none
+  // selected, and no further than the first or the last, scrolling the row into view;
+  // right opens a folder shut, or goes to its first row once open, left shuts one open,
+  // or goes to the folder holding the row; enter opens a file or opens and shuts a
+  // folder; delete removes a file, or a folder with all it holds; escape lets go of the
+  // selection and of the keys; and keys another node has do nothing. Each step: what it
+  // sent, then the rows the frame after shows.
+  bench.check("Folders.cpp/Folders::key", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, tree());
+    Framed frame({{"root", folder.string()}});
+    frame.connected();
+    frame.bound();
+    frame.node.cooked();
+    VP_VIEW::Typed &typed = frame.node.port<VP_VIEW::Typed>("typed");
+    typed.focus = "ide.tree.folders";
+    std::uint64_t at = 0;
+    const auto step = [&](std::string_view what, const std::vector<std::string> &keys) {
+      typed.events.clear();
+      for (const std::string &name : keys)
+        typed.events.push_back(key(name));
+      frame.node.cook.frame = ++at;
+      frame.commands.sent.clear();
+      frame.node.cooked();
+      const std::vector<std::string> sent = frame.commands.sent;
+      frame.follow();
+      typed.events.clear();
+      frame.node.cook.frame = ++at;
+      frame.node.cooked();
+      rows.row(here(std::format("{} -> sent {}; rows {}",
+                                what,
+                                show(sent, rows.names()),
+                                rows_of(frame.node.port<VP_VIEW::Items>("rows"))),
+                    folder));
+    };
+    step("up with none selected", {"up"});
+    step("up at the first", {"up"});
+    step("escape", {"escape"});
+    step("down with none selected, then down", {"down", "down"});
+    step("right on docs, shut", {"right"});
+    step("right on docs, open", {"right"});
+    step("left on docs/a.md", {"left"});
+    step("left on docs, open", {"left"});
+    step("left on docs, shut, at the top", {"left"});
+    step("enter on docs, shut", {"enter"});
+    step("down, then enter on docs/a.md", {"down", "enter"});
+    step("delete on docs/a.md", {"delete"});
+    step("up, then delete on docs", {"up", "delete"});
+    step("down past the rows in view", {"down", "down", "down", "down", "down"});
+    step("down at the last", {"down", "down"});
+    typed.focus = "ide.editor.text";
+    step("up while the editor has the keys", {"up"});
   });
 
   // tree show with a word, typed where given: what it sent and answered, or what it

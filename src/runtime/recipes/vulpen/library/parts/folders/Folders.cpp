@@ -5,6 +5,7 @@
 #include "contracts/Rect.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
+#include "shared/Ini.h"
 #include "shared/Kinds.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
@@ -49,15 +50,18 @@ constexpr std::size_t row_room = 4096;
 constexpr std::int32_t edge_room = 4;
 constexpr std::string_view root_param = "root";
 constexpr std::string_view open_param = "open";
+// The command a terminal in a window runs a line with, as typed, as a key or a menu
+// runs one.
+constexpr std::string_view type_command = "type";
 
 // A row of the tree, a folder or a file: its path from the root, by /, a folder's with no
 // / at its end, and how far down the tree it is.
-struct Row {
+struct Entry {
   std::string path;
   std::size_t depth = 0;
   bool folder = false;
 
-  bool operator==(const Row &) const = default;
+  bool operator==(const Entry &) const = default;
 };
 
 std::string_view name_of(std::string_view path) {
@@ -66,25 +70,24 @@ std::string_view name_of(std::string_view path) {
 
 // The cells a row's label takes, a byte each, as a list counts them: the margin, its
 // level's blanks, its mark and its name, a folder's with a / after it.
-std::size_t cells_of(const Row &row) {
+std::size_t cells_of(const Entry &row) {
   return margin_cells + row.depth * level_cells + shut_mark.size() +
          name_of(row.path).size() + (row.folder ? 1 : 0);
 }
 
-// The folders and files under a root folder as rows of a tree, for a list to show and a
-// hit to press: under a folder its open param names, the folders and files it holds, a
-// level further in, folders first. A press on a folder sends the line that opens or
-// shuts it, a param set of the folders open, so a save keeps them and a replay opens
-// them again (V08); on a file, open, whose owner hands it to the editor holding it, or
-// to the preview of an image, so a file shows in one tab (V06). It lists the folders
-// shown again every two seconds, and as a line moves or removes a file, so what another
-// program changes shows too. The wheel scrolls it, and the thumbs of a bar down its
-// right edge and one across its bottom, which show while a row, or a row's end, does not;
-// it hands the list the rows in view alone, as many as a list shows, from the first
-// column in view. The file the editor in focus shows is lit, as current. A right press
-// on a row opens the menu menu.ini gives a file or a folder of the tree, which hit sends
-// as a tab's. tree show opens the folders down to a path, as presses on them would, and
-// brings its row into view, lit.
+// The folders and files under a root folder as rows of a tree, for a list to show: under
+// a folder its open param names, what it holds, a level further in, folders first. A
+// press on a row selects it, lit as current, and hands the tree the keys; on a folder it
+// sends the line that opens or shuts it, a param set of the folders open, so a save keeps
+// them and a replay opens them again (V08), and the second press of a double click on a
+// file sends open, whose owner hands it to the editor or to an image's preview (V06). A
+// right press selects the row and opens the menu menu.ini gives a file or a folder of the
+// tree. The keys then move the selection and send the lines a press would. It lists the
+// folders shown again every two seconds, and as a line moves or removes a file, so what
+// another program changes shows too. The wheel scrolls it, as do the thumbs of a bar down
+// its right edge and one across its bottom, which show while a row, or a row's end, does
+// not; it hands the list the rows in view alone. The file the editor in focus shows is
+// selected as it changes, and tree show selects a path, opening the folders down to it.
 class Folders final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
@@ -112,8 +115,8 @@ class Folders final : public VP::Operator {
     _show =
         node.command("tree show <path>",
                      "opens the folders holding a file or a folder in the tree, by its "
-                     "path, as presses on them do, and brings its row into view, lit, "
-                     "showing the tree's panel");
+                     "path, as presses on them do, and brings its row into view, "
+                     "selected, showing the tree's panel");
     node.output<VP_VIEW::Items>("tabs") = {
         {.label = std::format("{}/", _root.filename().string()), .current = true}};
     // The open folders may differ, which a row's mark shows even where the rows are the
@@ -123,10 +126,15 @@ class Folders final : public VP::Operator {
     _dirty = true;
   }
 
+  // The keys before the rows scroll, so a row a key selects comes into view in the frame.
   void cook(VP::Cook &frame) override {
     if (!_listed_at || frame.index() - *_listed_at >= every ||
         !frame.files().moved().empty())
       relist(frame);
+    if (_typed)
+      for (const VP::Event &event : _typed->to(_name))
+        if (event.kind == VP::Event::Kind::key && event.down)
+          key(frame, event.name);
     scroll(frame);
     light();
     if (std::exchange(_dirty, false))
@@ -135,8 +143,8 @@ class Folders final : public VP::Operator {
 
   // The folders holding a file or a folder open, by the line a press on each sends, so a
   // save keeps them (V08), and the tree's panel shown, as a person asking for a row looks
-  // at it; the row lit at once, and brought into view once the rows list it, after the
-  // bind the line brings.
+  // at it; the row selected at once, and brought into view once the rows list it, after
+  // the bind the line brings.
   void command(VP::Call &call) override {
     std::filesystem::path path(call.resolved(call.arguments().front()));
     if (path.filename().empty())
@@ -156,7 +164,7 @@ class Folders final : public VP::Operator {
     call.commands().send(std::format("{}: panel show {}", _view, _name));
     _revealing = below.generic_string();
     _revealing_listed = false;
-    _lit = path;
+    _selected = path;
     _dirty = true;
     call.reply(std::format("showed {} in the tree", _revealing));
   }
@@ -208,7 +216,7 @@ class Folders final : public VP::Operator {
     if (_listing != _rows) {
       std::swap(_listing, _rows);
       _widest = 0;
-      for (const Row &row : _rows)
+      for (const Entry &row : _rows)
         _widest = std::max(_widest, cells_of(row));
       _dirty = true;
     }
@@ -292,8 +300,8 @@ class Folders final : public VP::Operator {
 
   // The wheel over the area turns the rows, or the columns as it turns sideways or with
   // shift held, as the editor's, and a press on a bar's track holds its thumb, which the
-  // pointer then moves until the press lets go. A press elsewhere is a row's, which hit
-  // sends.
+  // pointer then moves until the press lets go. A press elsewhere in the area is the
+  // tree's, and a right press is a row's.
   void pointed(VP::Cook &frame, const VP_VIEW::Rect &area) {
     for (const VP::Event &event : frame.input().events())
       if (event.kind == VP::Event::Kind::pointer) {
@@ -309,9 +317,14 @@ class Folders final : public VP::Operator {
         if (!event.down) {
           _scroll.release();
           _columns.release();
-        } else if (!_scroll.press(_pointer, _scroll.track(area))) {
-          _columns.press(_pointer, _columns.track(area));
+        } else if (!_scroll.press(_pointer, _scroll.track(area)) &&
+                   !_columns.press(_pointer, _columns.track(area)) &&
+                   VP_VIEW::contains(area, _pointer)) {
+          press(frame, event.presses);
         }
+      } else if (event.kind == VP::Event::Kind::button && event.name == "right" &&
+                 event.down) {
+        context(frame);
       } else if (event.kind == VP::Event::Kind::key && event.name == "shift") {
         _sideways = event.down;
       } else if (event.kind == VP::Event::Kind::focus && !event.down) {
@@ -319,13 +332,148 @@ class Folders final : public VP::Operator {
       }
   }
 
-  // The row tree show asked for, in view once the rows list it and a row fits, as its
-  // panel shown again gives the area room: down, and across as far as its name shows,
-  // from its start where it fits no more, which a deep row in a narrow tree needs.
+  // A press in the area hands the tree the keys. On a row it selects the row, and on a
+  // folder sends the line that opens or shuts it; the second press of a double click on
+  // a file opens it, while a folder's has done its part at the first.
+  void press(VP::Cook &frame, std::uint32_t presses) {
+    take_keys(frame);
+    const std::optional<std::size_t> at = row_at(_pointer);
+    if (!at)
+      return;
+    const Entry &row = _rows[*at];
+    if (presses == 1)
+      select(row);
+    if (presses == 1 && row.folder)
+      type(frame.commands(), toggled(row));
+    else if (presses == 2 && !row.folder)
+      type(frame.commands(), opened(row));
+  }
+
+  // A right press on a row selects it, so the row the menu acts on stays lit, and opens
+  // the menu menu.ini gives a file or a folder of the tree, by its whole path, which the
+  // menus give the terminal from its prompt's folder; none for a path holding a blank,
+  // which a line would take for two names.
+  void context(VP::Cook &frame) {
+    const std::optional<std::size_t> at = row_at(_pointer);
+    if (!at)
+      return;
+    const Entry &row = _rows[*at];
+    select(row);
+    if (const std::string path = whole_of(row).generic_string();
+        path.find_first_of(" \t") == std::string::npos)
+      frame.commands().send(
+          std::format("menu {} for {}", row.folder ? "tree-folder" : "tree-file", path));
+  }
+
+  // The row in view at a point, as the list stacks them from its place's top, a cell
+  // tall each; none past the last or outside the place.
+  std::optional<std::size_t> row_at(glm::vec2 point) const {
+    const std::uint32_t tall = _font->font.cell.y;
+    if (tall == 0 || !VP_VIEW::contains(*_place, point))
+      return std::nullopt;
+    const auto down = static_cast<std::size_t>(
+        (point.y - static_cast<float>(_place->offset.y)) / static_cast<float>(tall));
+    if (down >= _fit || _first + down >= _rows.size())
+      return std::nullopt;
+    return _first + down;
+  }
+
+  // Keys while the tree has them: up and down select the row above or below, from the
+  // first in view while none is selected; escape lets go of the selection and of the
+  // keys, as the graph's does; the rest act on the row selected.
+  void key(VP::Cook &frame, std::string_view key) {
+    const std::optional<std::size_t> at = selected_at();
+    if (key == "escape") {
+      _selected.clear();
+      _dirty = true;
+      frame.commands().send(std::format("{}: focus", _view));
+    } else if ((key == "up" || key == "down") && !_rows.empty()) {
+      if (!at)
+        go_to(std::min(_first, _rows.size() - 1));
+      else if (key == "down" && *at + 1 < _rows.size())
+        go_to(*at + 1);
+      else if (key == "up" && *at > 0)
+        go_to(*at - 1);
+    } else if (at) {
+      act(frame, *at, key);
+    }
+  }
+
+  // Enter does what a press and a double click do; right opens a folder shut, or goes to
+  // the first row in one open, and left shuts one open, or goes to the folder holding the
+  // row; delete removes the row's file, or its folder with all it holds, into the trash
+  // undo brings it back from, as the graph's delete does.
+  void act(VP::Cook &frame, std::size_t at, std::string_view key) {
+    const Entry &row = _rows[at];
+    const bool open = is_open(row);
+    const bool inside = at + 1 < _rows.size() && _rows[at + 1].depth > row.depth;
+    if (key == "enter")
+      type(frame.commands(), row.folder ? toggled(row) : opened(row));
+    else if ((key == "right" && row.folder && !open) || (key == "left" && open))
+      type(frame.commands(), toggled(row));
+    else if (key == "right" && open && inside)
+      go_to(at + 1);
+    else if (key == "left" && row.depth > 0)
+      go_to(holder_of(at));
+    else if (key == "delete")
+      type(frame.commands(),
+           std::format("remove {}{}",
+                       row.folder ? "force " : "",
+                       whole_of(row).generic_string()));
+  }
+
+  // The row of the folder holding a row: the nearest above it a level up.
+  std::size_t holder_of(std::size_t at) const {
+    std::size_t holder = at;
+    while (holder > 0 && _rows[holder].depth >= _rows[at].depth)
+      --holder;
+    return holder;
+  }
+
+  // The row selected among those listed; none while none is, or it is listed no more.
+  std::optional<std::size_t> selected_at() const {
+    if (_selected.empty())
+      return std::nullopt;
+    for (std::size_t at = 0; at < _rows.size(); ++at)
+      if (whole_of(_rows[at]) == _selected)
+        return at;
+    return std::nullopt;
+  }
+
+  void select(const Entry &row) {
+    _selected = whole_of(row);
+    _dirty = true;
+  }
+
+  // A row a key selects, brought into view as tree show brings one.
+  void go_to(std::size_t at) {
+    select(_rows[at]);
+    _revealing = _rows[at].path;
+    _revealing_listed = false;
+  }
+
+  // The keys come here once a press lands in the tree, as the graph takes them.
+  void take_keys(VP::Cook &frame) const {
+    if (_typed && _typed->focus != _name)
+      frame.commands().send(std::format("{}: focus {}", _view, _name));
+  }
+
+  // A line run in the terminal, as typed, so it shows there with what it answers, and
+  // undo takes it back as one step, as hit runs a press's; with no terminal, as it is.
+  static void type(VP::CommandPort &commands, std::string_view line) {
+    commands.send(registered(type_command, commands.usages())
+                      ? std::format("{} {}", type_command, line)
+                      : std::string(line));
+  }
+
+  // The row tree show asked for, or a key selected, in view once the rows list it and a
+  // row fits, as its panel shown again gives the area room: down, and across as far as
+  // its name shows, from its start where it fits no more, which a deep row in a narrow
+  // tree needs.
   void reveal(std::size_t fit) {
     if (_revealing.empty() || fit == 0)
       return;
-    const auto row = std::ranges::find(_rows, _revealing, &Row::path);
+    const auto row = std::ranges::find(_rows, _revealing, &Entry::path);
     if (row == _rows.end())
       return;
     _scroll.show(static_cast<std::size_t>(row - _rows.begin()));
@@ -345,7 +493,7 @@ class Folders final : public VP::Operator {
   }
 
   // The file the editor in focus shows, or the editor in focus last, or with neither
-  // the first of the chain; none without editors.
+  // the first of the chain, selected as it changes; none without editors.
   void light() {
     if (!_editors || _editors->empty())
       return;
@@ -363,7 +511,7 @@ class Folders final : public VP::Operator {
     if (shown == _shown)
       return;
     _shown = shown;
-    _lit = std::filesystem::path(_shown).lexically_normal();
+    _selected = std::filesystem::path(_shown).lexically_normal();
     _dirty = true;
   }
 
@@ -379,16 +527,13 @@ class Folders final : public VP::Operator {
 
   // A row as the list shows it: past the margin, two blanks a level, its mark and its
   // name, but the columns scrolled past, in its kind's role, a folder's warm or muted
-  // when hidden; a press on it sends its line, and a right press its menu, by its whole
-  // path, which the menus give the terminal from its prompt's folder; none for a path
-  // holding a blank, which a line would take for two names. A row scrolled past whole
-  // keeps a blank, as a list draws an Item with no label as a rule.
-  VP_VIEW::Item item_of(const Row &row) const {
+  // when hidden, and current while selected. A row scrolled past whole keeps a blank, as
+  // a list draws an Item with no label as a rule.
+  VP_VIEW::Item item_of(const Entry &row) const {
     const std::string_view name = name_of(row.path);
-    const bool open = row.folder && std::ranges::binary_search(_listed_open, row.path);
-    const std::string_view mark = !row.folder ? file_mark : open ? open_mark : shut_mark;
-    const std::filesystem::path whole = (_root / row.path).lexically_normal();
-    const std::string path = whole.generic_string();
+    const std::string_view mark = !row.folder    ? file_mark
+                                  : is_open(row) ? open_mark
+                                                 : shut_mark;
     const std::uint32_t hidden = VP_VIEW::role("hidden");
     const std::string label =
         std::format("{}{}{}{}",
@@ -397,29 +542,37 @@ class Folders final : public VP::Operator {
                     name,
                     row.folder ? "/" : "");
     return {.label = label.size() > _left ? label.substr(_left) : std::string(1, ' '),
-            .command =
-                row.folder ? toggled(row.path, open) : std::format("open {}", path),
-            .current = whole == _lit,
-            .menu = path.find_first_of(" \t") != std::string::npos
-                        ? std::string()
-                        : std::format("menu {} for {}",
-                                      row.folder ? "tree-folder" : "tree-file",
-                                      path),
+            .current = whole_of(row) == _selected,
             .role = !row.folder             ? file_role(name)
                     : name.starts_with('.') ? hidden
                                             : VP_VIEW::role("folder")};
   }
 
+  std::filesystem::path whole_of(const Entry &row) const {
+    return (_root / row.path).lexically_normal();
+  }
+
+  bool is_open(const Entry &row) const {
+    return row.folder && std::ranges::binary_search(_listed_open, row.path);
+  }
+
+  // Open, whose owner hands the file to the editor holding it, or to the preview of an
+  // image, so a file shows in one tab (V06).
+  std::string opened(const Entry &row) const {
+    return std::format("open {}", whole_of(row).generic_string());
+  }
+
   // The line that opens a folder shut, or shuts one open with every folder in it, so the
   // param names only folders that show; with none left, the param goes.
-  std::string toggled(const std::string &path, bool open) const {
+  std::string toggled(const Entry &row) const {
+    const bool open = is_open(row);
     std::vector<std::string> folders;
-    const std::string inside = path + '/';
+    const std::string inside = row.path + '/';
     for (const std::string &folder : _listed_open)
-      if (!open || (folder != path && !folder.starts_with(inside)))
+      if (!open || (folder != row.path && !folder.starts_with(inside)))
         folders.push_back(folder);
     if (!open)
-      folders.insert(std::ranges::upper_bound(folders, path), path);
+      folders.insert(std::ranges::upper_bound(folders, row.path), row.path);
     return folders.empty()
                ? std::format("{}: param unset {} {}", _view, _name, open_param)
                : std::format("{}: param set {} {} {}",
@@ -445,13 +598,13 @@ class Folders final : public VP::Operator {
   // listed in, none before a bind's first, whether those the param names were checked
   // since the bind, and those it named at the check, sorted; the listing under way, kept
   // so a listing allocates less.
-  std::vector<Row> _rows;
+  std::vector<Entry> _rows;
   std::size_t _widest = 0; // cells
   std::vector<std::string> _listed_open;
   std::optional<std::uint64_t> _listed_at;
   bool _checked = false;
   std::vector<std::string> _checked_open;
-  std::vector<Row> _listing;
+  std::vector<Entry> _listing;
   // The first row in view and how many fit, and the first column, as the rows handed on
   // hold them; the pointer, as the events so far left it, and whether shift is held, so
   // the wheel scrolls across.
@@ -462,14 +615,15 @@ class Folders final : public VP::Operator {
   std::size_t _left = 0;
   glm::vec2 _pointer{};
   bool _sideways = false;
-  // The editor in focus last, the file it shows, as it gave it, and what is lit, whole:
-  // that file, or what tree show asked for, until the editor shows another; whether the
-  // rows handed on differ from what they would be now.
+  // The editor in focus last, the file it shows, as it gave it, and the row selected,
+  // whole: that file, a row pressed or a key went to, or what tree show asked for, until
+  // another; none once escape let go of it. Whether the rows handed on differ from what
+  // they would be now.
   std::string _last;
   std::string _shown;
-  std::filesystem::path _lit;
-  // The row tree show asked for, by its path from the root, until it shows or is given
-  // up, and whether a listing came since the ask.
+  std::filesystem::path _selected;
+  // The row tree show asked for, or a key selected, by its path from the root, until it
+  // shows or is given up, and whether a listing came since the ask.
   std::string _revealing;
   bool _revealing_listed = false;
   bool _dirty = true;

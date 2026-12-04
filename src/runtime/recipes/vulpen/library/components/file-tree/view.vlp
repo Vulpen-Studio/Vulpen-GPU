@@ -1,12 +1,14 @@
-# The file-tree component: folders, list, rects, glyphs, thumbs and hit: the folders and
-# files under a folder as a tree, a row each, where a press on a folder opens or shuts it
-# and a press on a file opens it, and the thumbs of scroll bars down its right edge and
-# across its bottom while a row, or a row's end, does not show. Its host connects the Rect
-# it fills to folders.area, a font's metrics to folders.font and list.font, a palette to
-# rects, glyphs and thumbs, and a font and its atlas to glyphs; and may connect a text
-# part's editors to folders.editors and the keys part's typed to folders.typed, so the
-# file the editor in focus shows is lit. Its folders' tabs name the folder at the top,
-# for a panel's tab strip, so a file tree is this in a panel.
+# The file-tree component: folders, list, rects, glyphs and thumbs: the folders and files
+# under a folder as a tree, a row each, where a press selects a row and opens or shuts a
+# folder, a double click opens a file, a right press opens a row's menu, and the keys
+# then move the selection; the row under the pointer shows a faint fill, and the thumbs
+# of scroll bars show down its right edge and across its bottom while a row, or a row's
+# end, does not. Its host connects the Rect it fills to folders.area, a font's metrics to
+# folders.font and list.font, a palette to rects, glyphs and thumbs, and a font and its
+# atlas to glyphs; and may connect a text part's editors to folders.editors, so the file
+# the editor in focus shows is selected, and the keys part's typed to folders.typed, so
+# the keys reach the tree once a press lands there. Its folders' tabs name the folder at
+# the top, for a panel's tab strip, so a file tree is this in a panel.
 [manifest]
 version = 1
 
@@ -21,6 +23,7 @@ recipe = folders
 
 [node "file-tree.list"]
 recipe = list
+param  = hover=yes
 
 [node "file-tree.rects"]
 recipe = rects
@@ -31,15 +34,11 @@ recipe = glyphs
 [node "file-tree.thumbs"]
 recipe = rects
 
-[node "file-tree.hit"]
-recipe = hit
-
-# The rows in view, and where they show, so a press on one sends its line, through the
-# terminal while one is there to type it.
+# The rows in view, and where they show; the folders part finds the row pressed there, as
+# the list stacks them.
 [connection "rows"]
 from = file-tree.folders.rows
 to   = file-tree.list.items
-to   = file-tree.hit.items
 
 [connection "place"]
 from = file-tree.folders.place
@@ -56,14 +55,6 @@ to   = file-tree.glyphs.labels
 [connection "characters"]
 from = file-tree.list.characters
 to   = file-tree.glyphs.characters
-
-[connection "shown"]
-from = file-tree.list.shown
-to   = file-tree.hit.rects
-
-[connection "marks"]
-from = file-tree.list.marks
-to   = file-tree.hit.marks
 
 [connection "thumbs"]
 from = file-tree.folders.thumbs
