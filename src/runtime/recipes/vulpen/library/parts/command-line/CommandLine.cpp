@@ -1444,13 +1444,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return grid;
   }
 
-  // Its title, and the view a line goes to unless that is the host, as a shell's title
-  // names the folder it is in.
+  // Its title, and the folder of the graph whose place its prompt shows, or with none the
+  // view a line goes to unless that is the host, as a shell's title names the folder it
+  // is in: terminals stacked under one strip read apart, as each types into its graph.
   void name_tab() {
     if (!_window)
       return;
+    const std::string_view where = _place && !_folder.empty() ? _folder : _view;
     const std::string label =
-        _view.empty() ? _title : std::format("{} - {}", _title, _view);
+        where.empty() ? _title : std::format("{} - {}", _title, where);
     _tabs->assign(1, {.label = label, .current = true});
   }
 

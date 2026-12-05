@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -32,9 +33,12 @@ constexpr std::string_view type_command = "type";
 // other's last word after it, as a tab moves among its strip's; a right press on one
 // sends its menu, as a tab's opens what to do with it. Connecting it makes
 // anything laid out as Rects pressable, so no drawing part reads the pointer, and what is
-// drawn is what is pressed. With typed=no a press sends its command as it is, as a
-// menu's word does: the menus hand the line it ends to the terminal themselves, and its
-// press must reach them in the frame the press shuts them.
+// drawn is what is pressed. A press's line runs at the next cook, once the focus the
+// press gave has taken effect, as a docking part gives a panel's content the keys at a
+// press on its strip and the keys part hands them over at its cook: a tab's line then
+// acts on what the tab names. With typed=no a press sends its command at once, as it is,
+// as a menu's word does: the menus hand the line it ends to the terminal themselves, and
+// its press must reach them in the frame the press shuts them.
 class Hit final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string typed = node.param<std::string>("typed");
@@ -45,8 +49,12 @@ class Hit final : public VP::Operator {
     _marks = &node.input<VP_VIEW::Rects>("marks");
   }
 
-  // In the order the events came, so a press is tested where the pointer was then.
+  // The lines the presses of the frame before held go first. Then the events, in the
+  // order they came, so a press is tested where the pointer was then.
   void cook(VP::Cook &frame) override {
+    if (!_held.empty())
+      for (const std::string &line : std::exchange(_held, {}))
+        send(frame.commands(), line);
     for (const VP::Event &event : frame.input().events()) {
       if (event.kind == VP::Event::Kind::pointer) {
         _pointer = event.at;
@@ -108,7 +116,12 @@ class Hit final : public VP::Operator {
         *at < _marks->size() && VP_VIEW::contains((*_marks)[*at], _pointer);
     if (!marked)
       _moving = item.move;
-    if (const std::string command = marked ? item.close : item.command; !command.empty())
+    std::string command = marked ? item.close : item.command;
+    if (command.empty())
+      return;
+    if (_typed)
+      _held.push_back(std::move(command));
+    else
       send(frame.commands(), command);
   }
 
@@ -138,6 +151,7 @@ class Hit final : public VP::Operator {
   std::optional<std::size_t> _hovered; // the Item the pointer is on, as last seen
   std::string _moving;                 // the move of the Item pressed, until let go
   glm::vec2 _from{};                   // where that press was
+  std::vector<std::string> _held;      // the lines this frame's presses run at the next
 };
 
 } // namespace

@@ -163,10 +163,11 @@ std::optional<std::string> host_of(Port &port, std::string_view name) {
 // A path as a line sent takes it, from where vulpen started, as the prompt names its
 // folder, and ./ before one at the top, which open would take for a file the view holds
 // by name; the menus name it from where the prompt is, in the lines they hand the
-// terminal.
-std::string typed_path(const std::filesystem::path &path) {
-  const std::filesystem::path typed =
-      path.lexically_proximate(std::filesystem::current_path());
+// terminal, and so does a tab's word, given the place.
+std::string
+typed_path(const std::filesystem::path &path,
+           const std::filesystem::path &from = std::filesystem::current_path()) {
+  const std::filesystem::path typed = path.lexically_proximate(from);
   return (typed.has_parent_path() ? typed : "." / typed).generic_string();
 }
 
@@ -858,7 +859,8 @@ void Graph::show_folder(VP::CommandPort &commands,
 // going there as cd and the inside param go: its own word for the view vulpen started
 // with, then the views hosting the view shown, that view and the nodes whose inside
 // shows, or the folders down to the one shown, from the folder holding its repository's
-// top, so the repository's name leads them. Where it is takes no line.
+// top, so the repository's name leads them. Where it is takes no line. A press types the
+// line in this graph's terminal, so its path counts from the place, as the prompt's do.
 void Graph::name_tab(VP::Cook &frame) {
   _tabs->clear();
   const auto word = [&](std::string label, std::string line) {
@@ -867,8 +869,11 @@ void Graph::name_tab(VP::Cook &frame) {
                       .current = true,
                       .joined = !_tabs->empty()});
   };
-  const auto cd = [](const std::filesystem::path &folder) {
-    return std::format("cd {}", typed_path(folder));
+  const std::filesystem::path prompt = _place->folder.empty()
+                                           ? std::filesystem::current_path()
+                                           : std::filesystem::path(_place->folder);
+  const auto cd = [&](const std::filesystem::path &folder) {
+    return std::format("cd {}", typed_path(folder, prompt));
   };
   const VP::View *const top = frame.view("");
   word(std::string(title), top ? cd(top->file.parent_path()) : std::string());
@@ -1760,8 +1765,10 @@ void Graph::place(const VP::View *edited, const VP::View *flat) {
              : _shown.empty() ? std::filesystem::path()
                               : edited->file.parent_path();
   }
-  if (_place->folder != folder.string())
+  if (_place->folder != folder.string()) {
     _place->folder = folder.string();
+    _tab_named = false; // its words count from the place
+  }
 }
 
 // The boxes shown leave the .ini, where they were put and the sizes they were given, so

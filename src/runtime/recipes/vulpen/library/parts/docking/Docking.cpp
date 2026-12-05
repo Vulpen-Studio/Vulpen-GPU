@@ -83,6 +83,9 @@ constexpr std::string_view terminals_port = "terminals";
 constexpr std::string_view place_port = "place";
 // The most graphs a view seats, as splits add them: a few compare, more crowd.
 constexpr std::size_t most_graphs = 10;
+// A find bar's param naming the node it finds in, as the find-bar component's
+// command-line takes it, by which a copy takes a find bar of its own.
+constexpr std::string_view host_param = "command-line.host";
 // The keys part's, whose focus names the node the panel framed holds.
 constexpr std::string_view typed_port = "typed";
 // A deck a view goes into, as one of a panel holding several leaves for a panel of its
@@ -328,15 +331,25 @@ std::optional<Holder> holder_unfolded(const VP::View &unfolded, std::string_view
   return std::nullopt;
 }
 
-// The node a content is, past the node the view's nodes are inside: terminal for
+// The node a node is part of, past the node the view's nodes are inside: terminal for
 // ide.terminal.command-line, perform for ide.perform.
-std::string_view content_name(const Content &content) {
-  const std::string_view node = content.area.front().node;
+std::string_view top_of(std::string_view node) {
   const std::size_t dot = node.find('.');
   if (dot == std::string_view::npos)
     return node;
   const std::string_view inside = node.substr(dot + 1);
   return inside.substr(0, inside.find('.'));
+}
+
+// The node a content's room goes to first, as ide.graph-find over ide.graph.
+std::string_view content_name(const Content &content) {
+  return top_of(content.area.front().node);
+}
+
+// The node a content's tabs come from, which names what it holds, as ide.graph under the
+// find bar its room goes to first.
+std::string_view tabs_name(const Content &content) {
+  return top_of(content.tabs.node);
 }
 
 // The node a node is inside, as ide of ide.editor-panel; empty at the top.
@@ -502,6 +515,7 @@ class Docking final : public VP::Operator {
       seat_all(frame.view(), cell);
       find_divider(frame.view());
       keep(frame);
+      follow_shown(frame);
     }
     for (const VP::Event &event : frame.input().events())
       follow(frame, event, cell);
@@ -1012,6 +1026,8 @@ class Docking final : public VP::Operator {
                        : std::optional(std::size_t(pressed - _seated.begin()));
         _splits = _grabbed && several(frame.view(), *frame.view(""), pressed->panel);
         _from = _pointer;
+        if (pressed != _seated.end())
+          give_keys(frame, pressed->panel);
         if (pressed != _seated.end() && event.presses == 2)
           frame.commands().send(
               std::format("{}: panel maximize {}", _view, pressed->panel));
@@ -1113,8 +1129,9 @@ class Docking final : public VP::Operator {
 
   // The kinds a content holds, each once: a stack's, both halves'; another's, the kind of
   // the manifest's panel seating it, wherever moves took it since, as ide.perform-bar's
-  // is perform; or, for one a move added, an editor or a deck, its own name less the
-  // number a second one takes, as ide.editor2's is editor.
+  // is perform; or, for one a move added, an editor, a graph or a deck, the name of what
+  // its tabs come from less the number a second one takes, as ide.editor2's is editor and
+  // ide.graph2's, under its find bar ide.graph-find2, graph.
   void kinds_in(const VP::View &view,
                 const Content &content,
                 std::vector<std::string> &kinds) const {
@@ -1129,7 +1146,7 @@ class Docking final : public VP::Operator {
     const std::optional<Holder> seated =
         _written_read ? holder_of(_written, content.area.front().node) : std::nullopt;
     std::string kind(
-        kind_of(seated ? std::string_view(seated->panel) : content_name(content)));
+        kind_of(seated ? std::string_view(seated->panel) : tabs_name(content)));
     if (std::ranges::find(kinds, kind) == kinds.end())
       kinds.push_back(std::move(kind));
   }
@@ -1208,11 +1225,18 @@ class Docking final : public VP::Operator {
     return _framed;
   }
 
-  // Whether a panel's content holds the node, as the Rect its bar leaves reaches it: from
-  // the bar, along each connection into a node's area, as a find bar hands its text the
-  // rest of its own and a switch hands one half the room.
+  // Whether a panel's content holds the node, as the Rect its bar leaves reaches it.
   static bool holds(const VP::View &view, std::string_view panel, std::string_view node) {
-    std::vector<std::string> reached{std::string(panel) + std::string(bar_node)};
+    return reaches(view, {std::string(panel) + std::string(bar_node)}, node);
+  }
+
+  // Whether a Rect the nodes given hand on reaches the node: along each connection into a
+  // node's area, as a find bar hands its text the rest of its own and a switch hands one
+  // half the room.
+  static bool
+  reaches(const VP::View &view, std::vector<std::string> reached, std::string_view node) {
+    if (std::ranges::find(reached, node) != reached.end())
+      return true;
     for (std::size_t at = 0; at < reached.size(); ++at)
       for (const VP::Connection &connection : view.connections)
         if (connection.from.node == reached[at])
@@ -1286,8 +1310,9 @@ class Docking final : public VP::Operator {
     call.reply(std::format("focused {}, in {}", reader, panel.panel));
   }
 
-  // What reads the keys in a panel: of the keys part's readers, the one whose tabs its
-  // strip shows, else the first the panel's room reaches; none for none.
+  // What reads the keys in what a panel shows, in a stack the half it shows: of the keys
+  // part's readers, the one whose tabs that hands the strip, else the first its room
+  // reaches; none for none.
   std::string reader_of(const VP::View &view, std::string_view panel) const {
     std::vector<std::string> readers;
     for (const VP::Connection &connection : view.connections)
@@ -1297,13 +1322,51 @@ class Docking final : public VP::Operator {
         for (const VP::Endpoint &to : connection.to)
           if (to.node != _name)
             readers.push_back(to.node);
-    if (const std::optional<Content> held = content_of(view, panel);
-        held && std::ranges::find(readers, held->tabs.node) != readers.end())
+    std::optional<Content> held = content_of(view, panel);
+    for (std::string stack; held && !(stack = stack_of(view, *held)).empty();)
+      held = half_of(view, stack, shown_in(view, stack));
+    if (!held)
+      return {};
+    if (std::ranges::find(readers, held->tabs.node) != readers.end())
       return held->tabs.node;
+    std::vector<std::string> room;
+    for (const VP::Endpoint &to : held->area)
+      room.push_back(to.node);
     for (const std::string &reader : readers)
-      if (holds(view, panel, reader))
+      if (reaches(view, room, reader))
         return reader;
     return {};
+  }
+
+  // The half a stack shows, as its switch's shown param says.
+  static std::size_t shown_in(const VP::View &view, std::string_view stack) {
+    const auto node = std::ranges::find(view.nodes, stack, &VP::Node::name);
+    return node != view.nodes.end() && param_of(*node, shown_switch) == half_ports[1] ? 1
+                                                                                      : 0;
+  }
+
+  // A press on a panel's strip gives what it shows the keys first, as a press into it
+  // does, unless the panel holds them already, so a tab's line, which the hit part runs
+  // at its next cook, acts there: a graph's words go up its own folders, not the folders
+  // of the graph in focus before.
+  void give_keys(VP::Cook &frame, std::string_view panel) {
+    if (!_typed || holds(frame.view(), panel, _typed->focus))
+      return;
+    if (const std::string reader = reader_of(frame.view(), panel); !reader.empty())
+      frame.commands().send(std::format("{}: focus {}", _view, reader));
+  }
+
+  // The keys go with a stack's half as it shows, when the half it hid had them, as a
+  // press on a tab of the half hidden shows that half.
+  void follow_shown(VP::Cook &frame) {
+    if (!_typed || _typed->focus.empty())
+      return;
+    const std::optional<Holder> holder = holder_of(frame.view(), _typed->focus);
+    if (!holder || fronts(frame.view(), *holder).empty())
+      return;
+    if (const std::string reader = reader_of(frame.view(), holder->panel);
+        !reader.empty() && reader != _typed->focus)
+      frame.commands().send(std::format("{}: focus {}", _view, reader));
   }
 
   // Every dock above the panel gives its half all of its room, each ratio kept as hide
@@ -1696,6 +1759,10 @@ class Docking final : public VP::Operator {
         free_node(view, std::format("{}.{}", parent_of(target), stack_recipe));
     const std::string switcher = stack + std::string(switch_node);
     const std::string tabs_of = stack + std::string(switch_tabs_node);
+    const std::string parent(parent_of(target));
+    // A content under a find bar goes with it, as a graph copied.
+    const bool finding = finder_of(view, content.tabs.node) ==
+                         std::format("{}.{}", parent, content_name(content));
     send(call,
          std::format("node add {} recipe={} param={}={}",
                      stack,
@@ -1705,9 +1772,9 @@ class Docking final : public VP::Operator {
     // Listed before the target, the content joining it too, so the panel's strip draws
     // over both, and before what draws over the panels.
     send(call, std::format("node move {} {}", stack, target));
-    send(call,
-         std::format(
-             "node move {}.{} {}", parent_of(target), content_name(content), target));
+    send(call, std::format("node move {}.{} {}", parent, content_name(content), target));
+    if (finding)
+      send(call, std::format("node move {}.{} {}", parent, tabs_name(content), target));
     send(call, std::format("disconnect {}", room.name));
     send(call, std::format("disconnect {}", tabs.name));
     connect(call,
@@ -1924,57 +1991,70 @@ class Docking final : public VP::Operator {
                          const std::string &panel,
                          const std::string &target,
                          std::string_view side) {
-    const std::string text =
+    const Copy text =
         add_copy(call, editor.name(), editors_port, _editors->back()->name(), false);
-    const Content content_of_fresh{.area = {{text, std::string(area_port)}},
-                                   .tabs = {text, std::string(tabs_port)}};
     if (side == middle)
-      join(call, content_of_fresh, target);
+      join(call, text.content, target);
     else
-      seat_new(call, content_of_fresh, panel, target, side);
-    return text;
+      seat_new(call, text.content, panel, target, side);
+    return text.node;
   }
 
+  // A copy of a chained content: its node in the chain, and what a panel holds of it.
+  struct Copy {
+    std::string node;
+    Content content;
+  };
+
   // A content of a chained kind, an editor, a graph or a terminal, copied by its node in
-  // the chain and listed before the docking part as a panel is: it takes what the one
+  // the chain, with its find bar, whose host is then the copy: each takes what the one
   // copied takes but its room, its place in the chain and a graph's place, and, given
-  // params, the copied one's params, as a graph's where it is. It goes in the chain just
-  // before the last, which answers the kind's commands, so that one stays. Returns its
-  // node in the chain, as ide.graph2.graph for ide.graph.graph.
-  std::string add_copy(VP::Call &call,
-                       std::string_view chained,
-                       std::string_view chain_port,
-                       const std::string last, // copied, as split's graph is
-                       bool params) {
+  // params, the copied one's params, as a graph's where it is. The copy goes in the chain
+  // just before the last, which answers the kind's commands, so that one stays. Returns
+  // its node in the chain, as ide.graph2.graph for ide.graph.graph, and what a panel
+  // holds of it: the room of its find bar, else its own, and its tabs.
+  Copy add_copy(VP::Call &call,
+                std::string_view chained,
+                std::string_view chain_port,
+                const std::string last, // copied, as split's graph is
+                bool params) {
+    // Copied first: each edit replaces the view these point into.
     const VP::View &view = *call.view(_view);
     const std::string content(parent_of(chained));
-    // Numbered as the one copied but for its own number, as ide.graph3 of ide.graph2.
-    const std::string fresh =
-        free_node(view, content.substr(0, content.find_last_not_of("0123456789") + 1));
+    const std::string fresh = numbered(view, content);
     const std::string node = fresh + std::string(chained.substr(content.size()));
-    const std::string own = content + ".";
-    std::vector<VP::Connection> grown;
-    for (const VP::Connection &connection : view.connections) {
-      VP::Connection more = connection;
-      for (const VP::Endpoint &to : connection.to)
-        if (to.node.starts_with(own) && to.port != area_port && to.port != before_port &&
-            to.port != place_port)
-          more.to.push_back({fresh + to.node.substr(content.size()), to.port});
-      if (more.to.size() != connection.to.size())
-        grown.push_back(std::move(more));
-    }
+    const std::string room = room_in(view, content);
+    const std::string finder = finder_of(view, chained);
+    const std::string finder_fresh =
+        finder.empty() ? std::string() : numbered(view, finder);
+    const std::string finder_room =
+        finder.empty() ? std::string() : room_in(view, finder);
+    std::vector<VP::Param> finding =
+        finder.empty() ? std::vector<VP::Param>() : node_in(view, finder)->params;
+    for (VP::Param &param : finding)
+      if (param.key == host_param)
+        param.value = node;
+    const std::vector<VP::Param> given =
+        params ? node_in(view, content)->params : std::vector<VP::Param>();
     const VP::Connection *const chain = into(view, last, before_port);
     const std::optional<VP::Connection> chained_in =
         chain ? std::optional(*chain) : std::nullopt;
-    const VP::Node &copied = *node_in(view, content);
-    std::string add = std::format("node add {} recipe={}", fresh, copied.recipe);
-    for (const VP::Param &param : params ? copied.params : std::vector<VP::Param>())
-      add += std::format(" param={}={}", param.key, param.value);
-    send(call, add);
-    send(call, std::format("node move {} {}", fresh, _name));
-    for (const VP::Connection &connection : grown) {
-      send(call, std::format("disconnect {}", connection.name));
-      connect(call, connection);
+    // The find bar first, as the manifest lists its own before what it finds in.
+    if (!finder.empty())
+      add_like(call, finder, finder_fresh, finding);
+    add_like(call, content, fresh, given);
+    Copy copy{.node = node,
+              .content = {
+                  .area = {{fresh + room.substr(content.size()), std::string(area_port)}},
+                  .tabs = {node, std::string(tabs_port)}}};
+    if (!finder.empty()) {
+      const std::string found = finder_fresh + finder_room.substr(finder.size());
+      connect(call,
+              {.name = free_name(
+                   call, std::format("{}-{}", short_name(finder_fresh), rest_port)),
+               .from = {found, std::string(rest_port)},
+               .to = copy.content.area});
+      copy.content.area = {{found, std::string(area_port)}};
     }
     if (chained_in) {
       send(call, std::format("disconnect {}", chained_in->name));
@@ -1987,7 +2067,52 @@ class Docking final : public VP::Operator {
             {.name = free_name(call, std::format("{}-{}", short_name(fresh), chain_port)),
              .from = {node, std::string(chain_port)},
              .to = {{last, std::string(before_port)}}});
-    return node;
+    return copy;
+  }
+
+  // A node named fresh like the one given, with the params given, listed before the
+  // docking part as a panel is: it takes what that one takes, through each connection
+  // reaching a node inside it, but its room, its place in a chain and a graph's place.
+  void add_like(VP::Call &call,
+                const std::string &like,
+                const std::string &fresh,
+                std::span<const VP::Param> params) {
+    const VP::View &view = *call.view(_view);
+    const std::string own = like + ".";
+    std::vector<VP::Connection> grown;
+    for (const VP::Connection &connection : view.connections) {
+      VP::Connection more = connection;
+      for (const VP::Endpoint &to : connection.to)
+        if (to.node.starts_with(own) && to.port != area_port && to.port != before_port &&
+            to.port != place_port)
+          more.to.push_back({fresh + to.node.substr(like.size()), to.port});
+      if (more.to.size() != connection.to.size())
+        grown.push_back(std::move(more));
+    }
+    std::string add =
+        std::format("node add {} recipe={}", fresh, node_in(view, like)->recipe);
+    for (const VP::Param &param : params)
+      add += std::format(" param={}={}", param.key, param.value);
+    send(call, add);
+    send(call, std::format("node move {} {}", fresh, _name));
+    for (const VP::Connection &connection : grown) {
+      send(call, std::format("disconnect {}", connection.name));
+      connect(call, connection);
+    }
+  }
+
+  // A node name free for a copy, numbered as the one copied but for its own number, as
+  // ide.graph3 of ide.graph2.
+  static std::string numbered(const VP::View &view, std::string_view like) {
+    return free_node(view, like.substr(0, like.find_last_not_of("0123456789") + 1));
+  }
+
+  // The find bar finding in a node, whose host param names it; empty for none.
+  static std::string finder_of(const VP::View &view, std::string_view host) {
+    for (const VP::Node &node : view.nodes)
+      if (param_of(node, host_param) == host)
+        return node.name;
+    return {};
   }
 
   // A graph splits beside itself into a copy showing what it shows from where it is, in
@@ -2004,25 +2129,22 @@ class Docking final : public VP::Operator {
                       "away, with its terminal",
                       most_graphs));
     // Copied first: each edit replaces the view these point into.
-    const VP::View &view = *call.view(_view);
     const std::string terminal = terminal_of(graph);
     const std::optional<Holder> holder =
-        terminal.empty() ? std::nullopt : holder_of(view, terminal);
-    const std::string graph_room = room_in(view, parent_of(graph));
-    const std::string terminal_room = room_in(view, parent_of(terminal));
-    const std::string copy =
-        add_copy(call, graph, graphs_port, _graphs->back()->name(), true);
-    seat_new(call, copied(graph, copy, graph_room), panel, panel, side);
+        terminal.empty() ? std::nullopt : holder_of(*call.view(_view), terminal);
+    const Copy copy = add_copy(call, graph, graphs_port, _graphs->back()->name(), true);
+    seat_new(call, copy.content, panel, panel, side);
     if (!holder)
       return;
-    const std::string typing =
+    const Copy typing =
         add_copy(call, terminal, terminals_port, _terminals->back()->name(), true);
-    connect(call,
-            {.name = free_name(
-                 call, std::format("{}-{}", short_name(parent_of(typing)), place_port)),
-             .from = {copy, std::string(place_port)},
-             .to = {{typing, std::string(place_port)}}});
-    join(call, copied(terminal, typing, terminal_room), holder->panel);
+    connect(
+        call,
+        {.name = free_name(
+             call, std::format("{}-{}", short_name(parent_of(typing.node)), place_port)),
+         .from = {copy.node, std::string(place_port)},
+         .to = {{typing.node, std::string(place_port)}}});
+    join(call, typing.content, holder->panel);
   }
 
   // The node inside a content its room goes to, as a graph-editor's bar; none for none.
@@ -2035,15 +2157,6 @@ class Docking final : public VP::Operator {
     return {};
   }
 
-  // What a copy holds as a panel's content, its room where the copied one's room goes.
-  static Content
-  copied(std::string_view chained, std::string_view copy, std::string_view room) {
-    const std::size_t inside = parent_of(chained).size();
-    return {.area = {{std::string(parent_of(copy)) + std::string(room.substr(inside)),
-                      std::string(area_port)}},
-            .tabs = {std::string(copy), std::string(tabs_port)}};
-  }
-
   // A copy the docking part added goes, by its node in the chain: the panel holding it
   // alone goes too, the dock seating that panel giving its other half its place, or from
   // a stack the stack goes, leaving its panel the content beside it; and the chain closes
@@ -2053,6 +2166,7 @@ class Docking final : public VP::Operator {
     const VP::View &view = *call.view(_view);
     const std::string content(parent_of(chained));
     // Copied first: each edit replaces the view these point into.
+    const std::string finder = finder_of(view, chained);
     const VP::Connection *const before = into(view, chained, before_port);
     const VP::Connection *const after = from(view, chained, chain_port);
     const std::optional<VP::Connection> closed =
@@ -2063,7 +2177,9 @@ class Docking final : public VP::Operator {
                   .from = before->from,
                   .to = after->to})
             : std::nullopt;
-    remove_seated(call, room_in(view, content));
+    remove_seated(call, room_in(view, finder.empty() ? content : finder));
+    if (!finder.empty())
+      send(call, std::format("node remove keep {}", finder));
     send(call, std::format("node remove keep {}", content));
     if (closed)
       connect(call,

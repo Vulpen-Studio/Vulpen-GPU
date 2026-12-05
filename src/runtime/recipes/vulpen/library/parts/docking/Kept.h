@@ -34,9 +34,16 @@ constexpr std::string_view kept_head =
     "# and their nodes' params. Deleting the file shows the manifest's own.\n";
 // The recipes of the nodes the panels are made of, which the file keeps: the docks
 // seating them, the panels, the stacks holding several contents, the editors, the decks,
-// the graphs and the terminals, so a graph split off comes back with its terminal.
-constexpr std::array<std::string_view, 7> laid_recipes{
-    "dock", "panel", "stack", "text-area", "deck", "graph-editor", "terminal"};
+// the graphs, the terminals and the find bars, so a graph split off comes back with its
+// terminal and its find bar.
+constexpr std::array<std::string_view, 8> laid_recipes{"dock",
+                                                       "panel",
+                                                       "stack",
+                                                       "text-area",
+                                                       "deck",
+                                                       "graph-editor",
+                                                       "terminal",
+                                                       "find-bar"};
 constexpr std::string_view strip_params =
     "bar."; // a panel's strip's, which no file keeps
 // An editor, the param that names the file its text shows, as open sets it and as an
