@@ -33,7 +33,7 @@ the device goes -> done
 the triangle -> done
 the triangle into an image with no size yet -> done
 the triangle, then its picture -> done; (32,26) #9aa09bff, (16,26) #000000ff, (48,26) #000000ff, (2,60) #000000ff
-times after it: 1 pass, a time of at least 0: true
+times after it: 1 pass, untimed: true
 two triangles into one image, in one render pass -> done
 
 ## Engine.cpp/Engine::run into the window

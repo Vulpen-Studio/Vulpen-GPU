@@ -328,13 +328,12 @@ void cases(Bench &bench) {
       }
       rows.row("the triangle into an image with no size yet -> " +
                frames.run({}, {}, none));
-      // Its two timestamps are written back to back, as a pass with nothing to record
-      // takes no time: a time all the same, not NaN, however long the GPU's thread was
-      // kept between them.
-      rows.row(std::format("times after it: {} pass, a time of at least 0: {}",
+      // A pass that binds nothing writes no timestamps, as waiting for them stops a GPU
+      // that runs on the CPU, as lavapipe: its time is NaN, which probe stats shows ?.
+      rows.row(std::format("times after it: {} pass, untimed: {}",
                            frames.engine.times().size(),
                            frames.engine.times().size() == 1 &&
-                               frames.engine.times()[0] >= 0));
+                               std::isnan(frames.engine.times()[0])));
     });
   });
   carries_layer(bench, "Engine.cpp/Engine::run draws into an image");
