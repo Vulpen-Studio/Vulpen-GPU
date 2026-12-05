@@ -3,11 +3,14 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Hash.h"
 #include "shared/Presented.h"
+#include "Kept.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <span>
@@ -19,30 +22,12 @@
 
 namespace {
 
-// What each file's lines name a desk by, and the view it is for, which the desk's own
-// name and its view's take the place of: the view's name, : for the start view, as view
-// list names it and a desk's project param takes it.
-constexpr std::string_view desk_mark = "{desk}";
-constexpr std::string_view view_mark = "{view}";
 constexpr std::string_view typed_port = "typed";
 constexpr std::string_view tabs_port = "tabs";
 // The port handing a desk its room, named for the desk: the area while it shows.
 constexpr std::string_view room_suffix = "-room";
 // The port a member of a chain takes the members before it by.
 constexpr std::string_view before_port = "before";
-
-// A line of a file with the desk's name and its view's for each mark in it.
-std::string marked(std::string_view line, std::string_view desk, std::string_view view) {
-  std::string text;
-  for (;;) {
-    const std::size_t at = std::min(line.find(desk_mark), line.find(view_mark));
-    if (at == std::string_view::npos)
-      return text.append(line);
-    const bool names_desk = line.substr(at).starts_with(desk_mark);
-    text.append(line.substr(0, at)).append(names_desk ? desk : view);
-    line.remove_prefix(at + (names_desk ? desk_mark : view_mark).size());
-  }
-}
 
 // The connection a node's port writes; none for none.
 const VP::Connection *
@@ -86,13 +71,17 @@ class Desks final : public VP::Operator {
   };
 
   // A desk: its node's last name; the view it is for, empty for the start view; the
-  // folder of that view's manifest, which view rename moves; and the node of it that had
-  // the keys last while it showed, empty for none.
+  // folder of that view's manifest, which view rename moves, and where its file is; the
+  // node of it that had the keys last while it showed, empty for none; what its file
+  // holds, as read or last written; and whether writing it failed, which the log says
+  // once.
   struct Desk {
     std::string name;
     std::string view;
     std::filesystem::path folder;
     std::string focus;
+    std::string saved;
+    bool unkept = false;
   };
 
   // A chain the desks' members join: the node of a desk, and the port it hands the chain
@@ -128,6 +117,9 @@ class Desks final : public VP::Operator {
     _last = node.sets("last") ? split_names(node.param<std::string>("last"))
                               : std::vector<std::string>();
     _focus = node.sets("focus") ? node.param<std::string>("focus") : std::string();
+    _leave = node.sets("leave") ? split_names(node.param<std::string>("leave"))
+                                : std::vector<std::string>();
+    _rebuilt = true; // as an edit rebuilt the view, so the desks are kept anew
     const std::string record = node.param<std::string>("view");
     const std::size_t dot = record.find('.');
     if (dot == std::string::npos || dot == 0 || dot + 1 == record.size())
@@ -176,6 +168,8 @@ class Desks final : public VP::Operator {
     _current.assign(frame.commands().current());
     come_and_go(frame);
     show(frame);
+    if (std::exchange(_rebuilt, false))
+      keep(frame);
     for (const Room &room : _rooms)
       *room.rect = room.desk == _shown ? *_area : VP_VIEW::Rect{};
     name_tabs();
@@ -198,9 +192,11 @@ class Desks final : public VP::Operator {
       if (view.empty())
         continue;
       const std::string kept = view == start_project ? std::string() : std::string(view);
+      const std::filesystem::path folder = folder_of(frame, kept);
       _desks.push_back({.name = std::string(name.substr(_name.size() + 1)),
                         .view = kept,
-                        .folder = folder_of(frame, kept)});
+                        .folder = folder,
+                        .saved = read_kept(frame, folder)});
     }
   }
 
@@ -334,11 +330,42 @@ class Desks final : public VP::Operator {
   // it, and the view gets none until a run starts anew. Then the desk is listed before
   // the node its before param names, and the nodes its last param names inside it after
   // its panels, so what draws over the panels, as the docking part's frames, stays over
-  // them. Returns whether it came whole.
+  // them. A desk its view's folder kept, in its desk.log, comes from that file instead,
+  // as it was left, while the files read as they did when it was kept; else, as a line of
+  // it is refused, from the files, the log saying why. Returns whether it came whole.
   bool add(VP::Cook &frame, const std::string &view) {
     const std::string desk = free_desk(*frame.view(_view), view.empty() ? _start : view);
     const std::string node = std::format("{}.{}", _name, desk);
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
+    const std::filesystem::path folder = folder_of(frame, view);
+    std::string kept = read_kept(frame, folder);
+    const bool fresh = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
+    if (!kept.empty() && !fresh)
+      frame.log(VP::Level::info,
+                std::format("{} was kept before the files of lines desk {} comes from "
+                            "changed, so it comes as they have it, and is kept so",
+                            (folder / kept_folder / desk_file).string(),
+                            desk));
+    if (!(fresh && lay_kept(frame, node, desk, mark, kept, folder)) &&
+        !lay_files(frame, node, desk, mark, view))
+      return false;
+    send(frame, std::format("node move {} {}", node, _before));
+    for (const std::string &last : _last)
+      send(frame, std::format("node move {}.{} {}", node, last, _before));
+    if (!view.empty())
+      join(frame, desk);
+    _desks.push_back(
+        {.name = desk, .view = view, .folder = folder, .saved = std::move(kept)});
+    return true;
+  }
+
+  // A desk from the lines of its files, in order; the first refused takes it away again,
+  // with all it added, naming the file and the line (A02).
+  bool lay_files(VP::Cook &frame,
+                 const std::string &node,
+                 const std::string &desk,
+                 std::string_view mark,
+                 std::string_view view) {
     const auto sent = [&](std::string_view line) { return !send(frame, line).empty(); };
     const auto refused = [&](std::string_view why) {
       frame.log(VP::Level::error, std::format("desk {} goes again: {}", desk, why));
@@ -349,33 +376,106 @@ class Desks final : public VP::Operator {
       frame.log(VP::Level::error, std::format("{} adds no desk {}", _name, desk));
       return false;
     }
-    const std::vector<Lines> *const own = view.empty()    ? &_start_files
-                                          : view == _view ? nullptr
-                                                          : &_project_files;
-    for (const std::vector<Lines> *files : std::array{&std::as_const(_files), own})
+    for (const std::vector<Lines> *files :
+         std::array{&std::as_const(_files), own_files(view)})
       for (const Lines &file : files ? std::span(*files) : std::span<const Lines>()) {
-        std::string_view text = frame.files().text(file.file);
+        const std::string_view text = frame.files().text(file.file);
         if (text.empty() && !exists(frame.files(), file.path))
           return refused(std::format("{} names no file {}", _name, file.path));
-        for (std::size_t number = 1; !text.empty(); ++number) {
-          const std::size_t end = std::min(text.find('\n'), text.size());
-          std::string_view line = text.substr(0, end);
-          text.remove_prefix(std::min(end + 1, text.size()));
-          if (line.ends_with('\r')) // as a checkout on Windows may write it
-            line.remove_suffix(1);
-          if (line.empty() || line.starts_with('#'))
-            continue;
-          if (!sent(marked(line, desk, mark)))
-            return refused(std::format("{}:{} was refused", file.name, number));
-        }
+        if (const std::size_t number = refused_at(text, [&](std::string_view line) {
+              return sent(marked(line, desk, mark));
+            }))
+          return refused(std::format("{}:{} was refused", file.name, number));
       }
-    sent(std::format("node move {} {}", node, _before));
-    for (const std::string &last : _last)
-      sent(std::format("node move {}.{} {}", node, last, _before));
-    if (!view.empty())
-      join(frame, desk);
-    _desks.push_back({.name = desk, .view = view, .folder = folder_of(frame, view)});
     return true;
+  }
+
+  // A desk from the lines its file kept; a line refused takes it away again, naming the
+  // file and the line, so it comes from its files.
+  bool lay_kept(VP::Cook &frame,
+                const std::string &node,
+                const std::string &desk,
+                std::string_view mark,
+                std::string_view kept,
+                const std::filesystem::path &folder) {
+    const auto sent = [&](std::string_view line) { return !send(frame, line).empty(); };
+    if (!sent(std::format("node add {}", node)))
+      return false;
+    const std::size_t number = refused_at(
+        kept, [&](std::string_view line) { return sent(marked(line, desk, mark)); });
+    if (number == 0)
+      return true;
+    frame.log(VP::Level::warn,
+              std::format("{}:{} was refused, so desk {} comes as its files have it",
+                          (folder / kept_folder / desk_file).string(),
+                          number,
+                          desk));
+    sent(std::format("node remove keep {}", node));
+    return false;
+  }
+
+  // The files of lines a desk for the view comes from after every desk's: the start
+  // view's, a project's, or none for the GUI's own.
+  const std::vector<Lines> *own_files(std::string_view view) const {
+    return view.empty() ? &_start_files : view == _view ? nullptr : &_project_files;
+  }
+
+  // The files a desk for the view comes from, their names and what they hold, as one
+  // number its file names, so a file kept before they changed is not replayed: its lines
+  // would lack what they add now, as a panel, or name what they hold no more.
+  std::string fingerprint_of(VP::Cook &frame, std::string_view view) const {
+    std::uint64_t hash = fnv_offset;
+    // Where one text ends, so two never read as one.
+    const auto add = [&](std::string_view text) {
+      hash = hashed(hashed(hash, text), "\n");
+    };
+    for (const std::vector<Lines> *files : std::array{&_files, own_files(view)})
+      for (const Lines &file : files ? std::span(*files) : std::span<const Lines>()) {
+        add(file.name);
+        add(frame.files().text(file.file));
+      }
+    return std::format("{:016x}", hash);
+  }
+
+  // What a desk's file in a view's folder holds; empty for none, and for one that cannot
+  // be read, as the log says.
+  static std::string read_kept(VP::Cook &frame, const std::filesystem::path &folder) {
+    const std::string path = (folder / kept_folder / desk_file).string();
+    if (folder.empty() || !exists(frame.files(), path))
+      return {};
+    try {
+      return frame.files().read(path);
+    } catch (const std::runtime_error &failure) {
+      frame.log(VP::Level::warn, failure.what());
+      return {};
+    }
+  }
+
+  // Each desk's file, once an edit rebuilt the view, written where the desk changed, so
+  // a run started anew brings it back as it was left; a file that cannot be written is
+  // named once.
+  void keep(VP::Cook &frame) {
+    const VP::View &own = *frame.view(_view);
+    for (Desk &desk : _desks) {
+      if (desk.folder.empty())
+        continue;
+      const std::string node = std::format("{}.{}", _name, desk.name);
+      const Marks marks{.desks = _name,
+                        .node = node,
+                        .desk = desk.name,
+                        .view = desk.view.empty() ? start_project : desk.view};
+      std::string text = kept_text(own, marks, _leave, fingerprint_of(frame, desk.view));
+      if (text == desk.saved)
+        continue;
+      try {
+        frame.files().save((desk.folder / kept_folder / desk_file).string(), text);
+        desk.saved = std::move(text);
+      } catch (const std::runtime_error &failure) {
+        if (!std::exchange(desk.unkept, true))
+          frame.log(VP::Level::warn,
+                    std::format("desk {} is not kept: {}", desk.name, failure.what()));
+      }
+    }
   }
 
   // A desk's name: the one wanted, or with the first number free after it, as cli2.
@@ -566,6 +666,8 @@ class Desks final : public VP::Operator {
   std::string _record_node;
   std::string _record_key;
   std::vector<Chain> _chains;
+  // The recipes of nodes another part adds in a desk, which a desk's file leaves to it.
+  std::vector<std::string> _leave;
   const VP_VIEW::Rect *_area = nullptr;
   VP_VIEW::Items *_tabs = nullptr;
   std::vector<Room> _rooms;
@@ -577,6 +679,7 @@ class Desks final : public VP::Operator {
   std::string _current;              // the current view, as the frame began
   bool _tabs_named = false;
   bool _started = false; // whether its first frame looked for the desks
+  bool _rebuilt = false; // it bound since it last kept the desks
 };
 
 } // namespace

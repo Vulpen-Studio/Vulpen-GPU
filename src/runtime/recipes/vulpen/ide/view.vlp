@@ -101,7 +101,11 @@ recipe = menus
 # the last of each. The desk shown follows the current view; its terminal has the keys
 # as it comes, at first too, also after a restart brought the desks back, so a line can
 # be typed before anything is pressed, unless a line gave them to a node first, as the
-# keys show it, and as it comes again, the node of it that had them last.
+# keys show it, and as it comes again, the node of it that had them last. A desk keeps
+# itself as a person leaves it, its panels, the files its editors hold and where its
+# graphs are, in desk.log in its view's .vulpen folder, and comes from that at the next
+# start while these files read as they did; a pane, which the panes part adds, it leaves
+# to that part.
 [node "ide.desks"]
 recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log
@@ -112,6 +116,7 @@ param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:ter
 param  = before=ide.menu
 param  = last=docking,docking-rects,docking-glyphs
 param  = focus=terminal.command-line
+param  = leave=still-image
 
 # A pane each project, an image and a still of its own, added inside the project's desk
 # as the project comes and gone as it goes, listed after the desks part so a project

@@ -18,6 +18,13 @@
 # project's desk, whose press switches to its view. The first line refused, or
 # answering nothing, as only an edit answers each time, takes the desk away again,
 # naming the file and the line.
+# Each desk keeps itself in desk.log in the .vulpen folder beside its view's manifest:
+# as an edit changes it, the lines that add it as it is, with a line naming what its
+# files held. At the next start the desk comes from those lines in place of its files'
+# while the files read the same; else from its files, the log saying why, and is kept
+# anew. Its leave param names the recipes of nodes another part adds inside a desk, as
+# the panes part's pane, joined by commas, which the file leaves to that part, as it
+# leaves the chains the desks join.
 [manifest]
 version = 1
 

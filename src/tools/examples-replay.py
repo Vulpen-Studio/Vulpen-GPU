@@ -61,8 +61,10 @@ ERROR = "{!!!}"
 # A draw's five stages, by a letter each, in the order the draw runs them.
 STAGES = {"v": ".vert", "c": ".tesc", "e": ".tese", "g": ".geom", "f": ".frag"}
 # What the ide keeps of a person's session beside its manifest: its panels, which it
-# would arrange so again as the run starts.
+# would arrange so again as the run starts; and the file each desk keeps of itself beside
+# its view's, which it would come by.
 SESSION = [ROOT / "src/runtime/recipes/vulpen/ide/.vulpen/layout.log"]
+SESSION_FILES = ("desk.log",)
 SETUP = f"""view add ide {ROOT}/src/runtime/recipes/vulpen/ide/view.vlp
 node add cli.snapshot recipe=snapshot
 connect snapshot ide: cli.snapshot.picture
@@ -1325,7 +1327,7 @@ def main() -> None:
         for name in [example.copy for example in chosen] + others:
             forget(binary, name)
         before = kept()
-        for path in SESSION:
+        for path in [*SESSION, *(path for path in before if path.name in SESSION_FILES)]:
             path.unlink(missing_ok=True)
         try:
             run = Run(binary, said, Path(scratch))

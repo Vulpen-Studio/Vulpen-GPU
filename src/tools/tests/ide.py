@@ -92,11 +92,13 @@ LIVE = "--live" in sys.argv[2:]  # the build has the live build, as tests.cmake 
 CLI = RUNTIME / "recipes" / "vulpen" / "cli" / "view.vlp"
 IDE = RUNTIME / "recipes" / "vulpen" / "ide" / "view.vlp"
 # The ide's font is the library's part, so it keeps its zoom in the library's folder;
-# its docking part keeps the panels as they were left beside the ide's manifest, which
-# each run starts without, so every run starts from the manifest's.
+# its docking part keeps the panels as they were left beside the ide's manifest, and its
+# desks part each desk beside its view's, which each run starts without, so every run
+# starts from the manifest's and the desks' files of lines.
 ZOOMED = RUNTIME / "recipes/vulpen/library/parts/font/.vulpen/font.ini"
 LAID = RUNTIME / "recipes/vulpen/ide/.vulpen/layout.log"
 TRIANGLE = RUNTIME.parents[1] / "projects" / "triangles" / "triangle"
+DESKS = [folder / ".vulpen" / "desk.log" for folder in (CLI.parent, IDE.parent, TRIANGLE)]
 IGNORED = "window pointer ignore"  # the desktop's pointer unheard, the script's alone
 DESK = "ide.desks.cli"  # the desk of the view vulpen starts with, the cli
 PRESENT = [f"view load {TRIANGLE}"]  # presented as it comes
@@ -449,7 +451,8 @@ def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
           typed: str = "", whole: bool = True) -> str:
     script = folder / f"{name}.txt"
     script.write_text("\n".join([IGNORED, *desk(), *lines]) + "\n", encoding="utf-8")
-    LAID.unlink(missing_ok=True)
+    for path in (LAID, *DESKS, *folder.glob("copy/*/.vulpen/desk.log")):
+        path.unlink(missing_ok=True)
     code, output = run(sys.argv[1], [CLI, IDE, "--frames", frames, "--fps", 0, "--log",
                                      "info", "--source", script], headless=False, typed=typed)
     if code != 0 or problems(output) or STOPPED.search(output):
@@ -465,7 +468,7 @@ def main() -> None:
         print("skipped: no display to open a window on")
         return
     kept = {path: path.read_bytes() if path.exists() else None
-            for path in (ZOOMED, LAID)}
+            for path in (ZOOMED, LAID, *DESKS)}
     ZOOMED.unlink(missing_ok=True)
     try:
         test()

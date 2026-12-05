@@ -1,0 +1,182 @@
+#pragma once
+
+#include "runtime/View.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Only Desks.cpp includes this header, so what it holds stays in the unnamed namespace of
+// the one file that builds the part, as the class does: how the lines of a desk's files
+// mark its names, and what the desks part keeps of a desk as a person left it, between
+// runs, in a file in its view's folder: the lines that add it as it is.
+namespace {
+
+// "But Mary kept all these things, and pondered them in her heart." Luke 2:19
+
+// What each file's lines name a desk by, and the view it is for, which the desk's own
+// name and its view's take the place of: the view's name, : for the start view, as view
+// list names it and a desk's project param takes it.
+constexpr std::string_view desk_mark = "{desk}";
+constexpr std::string_view view_mark = "{view}";
+// Where a desk keeps itself between runs: a file in its view's folder, in the folder the
+// parts keep what a run rewrites as it goes, which no build or scan reads; its head, and
+// the line naming the files of lines it was kept against.
+constexpr std::string_view kept_folder = ".vulpen";
+constexpr std::string_view desk_file = "desk.log";
+constexpr std::string_view written_line = "# written ";
+constexpr std::string_view desk_head =
+    "# The desk as a person left it, which the desks part adds it by at the next start "
+    "in\n"
+    "# place of the lines of its files, while those read as they did when it was kept:\n"
+    "# its panels, the files its editors hold and where its graphs are. Deleting this\n"
+    "# file brings the desk as its files have it.\n";
+
+// Each line of a file's text, but its notes and its empty lines, with its number, handed
+// on until one is refused: the number of that one; none for none.
+template <class Take> std::size_t refused_at(std::string_view text, const Take &take) {
+  for (std::size_t number = 1; !text.empty(); ++number) {
+    const std::size_t end = std::min(text.find('\n'), text.size());
+    std::string_view line = text.substr(0, end);
+    text.remove_prefix(std::min(end + 1, text.size()));
+    if (line.ends_with('\r')) // as a checkout on Windows may write it
+      line.remove_suffix(1);
+    if (!line.empty() && !line.starts_with('#') && !take(line))
+      return number;
+  }
+  return 0;
+}
+
+// The fingerprint a desk's file names; empty for none.
+std::string_view kept_for(std::string_view text) {
+  const std::size_t at = text.find(written_line);
+  if (at == std::string_view::npos)
+    return {};
+  const std::string_view rest = text.substr(at + written_line.size());
+  return rest.substr(0, rest.find('\n'));
+}
+
+// A line of a file with the desk's name and its view's for each mark in it.
+std::string marked(std::string_view line, std::string_view desk, std::string_view view) {
+  std::string text;
+  for (;;) {
+    const std::size_t at = std::min(line.find(desk_mark), line.find(view_mark));
+    if (at == std::string_view::npos)
+      return text.append(line);
+    const bool names_desk = line.substr(at).starts_with(desk_mark);
+    text.append(line.substr(0, at)).append(names_desk ? desk : view);
+    line.remove_prefix(at + (names_desk ? desk_mark : view_mark).size());
+  }
+}
+
+// A desk's names marked as its files mark them, which marked reads back for the desk and
+// the view of the run that reads them: the desks part's node, the desk's own, its name,
+// and the view it is for, : for the start view.
+struct Marks {
+  std::string_view desks;
+  std::string_view node;
+  std::string_view desk;
+  std::string_view view;
+
+  // A node inside the desk.
+  std::string name(std::string_view inside) const {
+    return std::format("{}.{}{}", desks, desk_mark, inside.substr(node.size()));
+  }
+  std::string end(const VP::Endpoint &end) const {
+    return !end.view() && VP::within(end.node, node)
+               ? std::format("{}.{}", name(end.node), end.port)
+               : end.text();
+  }
+  // A connection named after the desk, as cli.graph-tabs.
+  std::string connection(std::string_view named) const {
+    return named.starts_with(desk) && named.substr(desk.size()).starts_with('.')
+               ? std::format("{}{}", desk_mark, named.substr(desk.size()))
+               : std::string(named);
+  }
+  // A param's value: the view the desk is for, or each name in it of the desk's node or
+  // one inside it, as a find bar's host.
+  std::string value(std::string_view value) const {
+    if (value == view)
+      return std::string(view_mark);
+    std::string text;
+    for (std::size_t at; (at = value.find(node)) != std::string_view::npos;) {
+      const std::size_t end = at + node.size();
+      const bool named = (at == 0 || value[at - 1] == ',') &&
+                         (end == value.size() || value[end] == '.' || value[end] == ',');
+      text.append(value.substr(0, at))
+          .append(named ? std::format("{}.{}", desks, desk_mark) : std::string(node));
+      value.remove_prefix(end);
+    }
+    return text.append(value);
+  }
+};
+
+// A desk as the lines that add it as it is, under the file's head and the line naming
+// the files it was kept against: each node inside it with its words, as node add takes
+// them; then each connection from it, with its ends in it or outside the desks, and each
+// from outside the desks, with its ends in it, the desk's names marked. A chain the desks
+// part joins, and a node another part adds in it, as the panes part a pane, by a recipe
+// leave names, are left to them.
+std::string kept_text(const VP::View &own,
+                      const Marks &marks,
+                      std::span<const std::string> leave,
+                      std::string_view written) {
+  std::vector<std::string_view> left;
+  for (const VP::Node &each : own.nodes)
+    if (VP::within(each.name, marks.node) &&
+        std::ranges::find(leave, each.recipe) != leave.end())
+      left.push_back(each.name);
+  const auto kept = [&](std::string_view name) {
+    return name != marks.node && VP::within(name, marks.node) &&
+           std::ranges::none_of(
+               left, [&](std::string_view gone) { return VP::within(name, gone); });
+  };
+  const auto here = [&](const VP::Endpoint &end) {
+    return !end.view() && kept(end.node);
+  };
+  const auto in_desks = [&](const VP::Endpoint &end) {
+    return !end.view() && end.node.size() > marks.desks.size() &&
+           VP::within(end.node, marks.desks);
+  };
+  std::string text(desk_head);
+  text.append(written_line).append(written).append(1, '\n');
+  for (const VP::Node &each : own.nodes) {
+    if (!kept(each.name))
+      continue;
+    text.append("node add ").append(marks.name(each.name));
+    for (const VP::Word &word : VP::words_of(each)) {
+      const std::size_t equals =
+          word.key == "param" ? word.value.find('=') : std::string::npos;
+      text.append(1, ' ').append(word.key).append(1, '=');
+      if (equals == std::string::npos)
+        text.append(word.value);
+      else
+        text.append(word.value, 0, equals + 1)
+            .append(marks.value(std::string_view(word.value).substr(equals + 1)));
+    }
+    text.append(1, '\n');
+  }
+  for (const VP::Connection &connection : own.connections) {
+    const bool from_here = here(connection.from);
+    if (!from_here && in_desks(connection.from))
+      continue;
+    std::string ends;
+    for (const VP::Endpoint &to : connection.to)
+      if (here(to) || (from_here && !in_desks(to)))
+        ends.append(1, ' ').append(marks.end(to));
+    if (!ends.empty())
+      text.append("connect ")
+          .append(marks.connection(connection.name))
+          .append(1, ' ')
+          .append(marks.end(connection.from))
+          .append(ends)
+          .append(1, '\n');
+  }
+  return text;
+}
+
+} // namespace
