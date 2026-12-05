@@ -378,6 +378,29 @@ void cases(Bench &bench) {
       domain::ParamKey{},
       domain::ParamValue{});
 
+  // A node of the view inside one that uses a recipe, as a desk inside the desks part,
+  // keeps the params of what its own recipe holds: the nearest node above a name says
+  // whether a recipe holds it.
+  bench.check("Edits.cpp/param_set inside a recipe's user", [](Rows &rows) {
+    View desks{.name = "desks",
+               .nodes = {worlds::node("d"), worlds::node("d.c"), worlds::node("d.c.k")}};
+    desks.nodes[0].recipe = "desks";
+    desks.nodes[2].recipe = "dock";
+    for (const std::string_view node : {"d.c.k.split", "d.c.zz", "d.x"}) {
+      View copy = desks;
+      std::string said;
+      try {
+        param_set(copy,
+                  std::vector<std::string_view>{node, "ratio", "0.5"},
+                  {.where = "case:1"});
+        said = worlds::changes(desks, copy);
+      } catch (const std::runtime_error &refused) {
+        said = std::format("throws {}", escaped(refused.what()));
+      }
+      rows.row(std::format("param set {} ratio 0.5 -> {}", node, said));
+    }
+  });
+
   bench.sweep(
       "Edits.cpp/param_unset",
       [](const View &view, std::string_view node, std::string_view key) {

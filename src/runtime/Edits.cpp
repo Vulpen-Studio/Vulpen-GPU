@@ -218,12 +218,14 @@ Node *node_named(View &view, std::string_view name) {
 }
 
 // The node that uses a recipe and so holds the named one, which the view as it runs
-// holds once that recipe is unfolded (V11).
+// holds once that recipe is unfolded (V11): the nearest node of the view above the name,
+// if it uses one. A node of the view may sit inside one that uses a recipe, as a desk's
+// panels inside the desks part, and what its own recipe holds is its own.
 Node *user_of(View &view, std::string_view name) {
-  for (std::size_t dot = name.find('.'); dot != std::string_view::npos;
-       dot = name.find('.', dot + 1))
-    if (Node *const node = node_named(view, name.substr(0, dot)); node && node->uses())
-      return node;
+  for (std::size_t dot = name.rfind('.'); dot != std::string_view::npos && dot != 0;
+       dot = name.rfind('.', dot - 1))
+    if (Node *const node = node_named(view, name.substr(0, dot)))
+      return node->uses() ? node : nullptr;
   return nullptr;
 }
 

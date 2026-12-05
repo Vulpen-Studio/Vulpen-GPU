@@ -2198,6 +2198,11 @@ holds: refused, it leaves the view as it was, over 271 rows
 ~(view "drawn" #eef33be7, "", "light.tint", "") -> throws runtime_error: "param light.tint is not a name: a name holds letters, digits, _ and -"
 ~(view "drawn" #eef33be7, "tool", "x", "1") -> throws runtime_error: "no node is named tool"
 
+## Edits.cpp/param_set inside a recipe's user
+param set d.c.k.split ratio 0.5 -> ~node d.c.k recipe="dock" param="split.ratio=0.5" at "case:1"
+param set d.c.zz ratio 0.5 -> throws "no node is named d.c.zz"
+param set d.x ratio 0.5 -> ~node d recipe="desks" param="x.ratio=0.5" at "case:1"
+
 ## Edits.cpp/param_unset
 (view "chain" #756c4f17, "#", "x") -> throws runtime_error: "no node is named #"
 (view "chain" #756c4f17, ".a", "x") -> throws runtime_error: "no node is named .a"
