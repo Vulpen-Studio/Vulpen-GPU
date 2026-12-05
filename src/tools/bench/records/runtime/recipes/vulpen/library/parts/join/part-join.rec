@@ -1,7 +1,9 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/join/Join.cpp, a call each (src/tools/bench/bench.py).
 
 ## Join.cpp/Join::bind
-["input first", "input second", "output items"]
+first and second connected: ["input first", "input second", "output items"]; items [tree>tree, |, edit>edit]
+none connected: ["output items"]; items []
+second connected: ["input second", "output items"]; items [edit>edit]
 
 ## Join.cpp/Join::cook
 ([], [], [open>open]) -> [open>open]
