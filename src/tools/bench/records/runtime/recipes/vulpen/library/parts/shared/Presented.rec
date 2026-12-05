@@ -11,6 +11,30 @@ holds "closed", shown "", presented "" -> ""
 holds "closed,b", shown "", presented "closed" -> "b"
 holds "closed,b", shown "closed", presented "" -> "b"
 
+## Presented.h/desk_holds
+project "", view "" -> true
+project "", view "wave" -> false
+project ":", view "" -> true
+project ":", view "wave" -> false
+project "game", view "" -> false
+project "game", view "game" -> true
+project "game", view "room" -> true
+project "game", view "wave" -> false
+project none, view "" -> true
+project none, view "room" -> true
+
+## Presented.h/desk_view
+project "", current "wave", shown "" -> ""
+project ":", current "", shown "wave" -> ""
+project ":", current "wave", shown "" -> ""
+project ":", current "wave", shown "game" -> ""
+project "game", current "", shown "" -> "game"
+project "game", current "level", shown "game" -> "level"
+project "game", current "wave", shown "room" -> "room"
+project "game", current "wave", shown "wave" -> "game"
+project "gone", current "gone", shown "" -> "gone"
+project none, current "room", shown "wave" -> "room"
+
 ## Presented.h/holds
 "" holds "" -> true
 "game" holds "" -> false

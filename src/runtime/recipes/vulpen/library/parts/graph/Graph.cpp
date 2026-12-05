@@ -408,6 +408,25 @@ void Graph::chain(VP::Bind &node) {
                           "there; control with z in the graph takes it back");
 }
 
+// The graph the chain's lines act on, of the desk shown, the one for the current view, as
+// a desk's panels never answer for another desk: the one in focus, or whose terminal is,
+// or the one of those in focus last; else the desk's first, as a desk shows before any of
+// its graphs had the keys, so a line sent as it shows, as a script's in its first frame,
+// acts where a person looks.
+template <class Find>
+VP_VIEW::Graph &Graph::target(const Find &view_of, std::string_view current) {
+  const auto shown = [&](const VP_VIEW::Graph &graph) {
+    return desk_holds(view_of, graph.project(), current);
+  };
+  for (const std::string &wanted : {_typed->focus, _last})
+    if (VP_VIEW::Graph *const graph = focused_graph(wanted); graph && shown(*graph))
+      return *graph;
+  for (VP_VIEW::Graph *const graph : *_graphs)
+    if (shown(*graph))
+      return *graph;
+  return *this;
+}
+
 // The current view, where the terminals' lines go, the start view too, or
 // the folder the relations part reads in its place, until a view is switched to. The keys
 // once it is known, and before it is read for the frame, as a removal changes it.
@@ -417,7 +436,10 @@ void Graph::cook(VP::Cook &frame) {
     if (focused_graph(_typed->focus))
       _last = _typed->focus;
     // Read by the menus, whose lines the terminal of that graph runs, from its place.
-    if (const VP_VIEW::Place &at = target().place();
+    if (const VP_VIEW::Place &at =
+            target([&](std::string_view name) { return frame.view(name); },
+                   frame.commands().current())
+                .place();
         _here->folder != at.folder || _here->graph != at.graph)
       *_here = at;
   }
@@ -527,7 +549,8 @@ void Graph::cook(VP::Cook &frame) {
 // and itself: each acts on the graph in focus, or whose terminal is, or the one of those
 // in focus last.
 void Graph::command(VP::Call &call) {
-  VP_VIEW::Graph &here = target();
+  VP_VIEW::Graph &here = target([&](std::string_view name) { return call.view(name); },
+                                call.commands().current());
   if (call.is(_arrange))
     here.arrange(call);
   else if (call.is(_find))
@@ -562,11 +585,8 @@ bool Graph::focused(std::string_view focus) const {
 
 // The graph in focus, or whose terminal is, or the one of those in focus last, or with
 // neither this one.
-VP_VIEW::Graph &Graph::target() {
-  for (const std::string &wanted : {_typed->focus, _last})
-    if (VP_VIEW::Graph *const graph = focused_graph(wanted))
-      return *graph;
-  return *this;
+const std::optional<std::string> &Graph::project() const {
+  return _project;
 }
 
 // The graph the focus is on, or on its terminal; none for none.

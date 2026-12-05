@@ -2,6 +2,7 @@
 
 #include "runtime/Operator.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,8 +17,9 @@ struct Place;
 
 // A graph a graph part is, as the graph node that answers the graph's commands reaches
 // it: a command has one owner, so one node registers them and hands each line to the
-// graph in focus, or whose terminal is, or the one of those in focus last, however many
-// graphs a view seats. Each answers as if it had registered the command itself.
+// graph in focus, or whose terminal is, or the one of those in focus last, of the desk
+// shown, however many graphs a view seats. Each answers as if it had registered the
+// command itself.
 class Graph {
 public:
   // The graph node, as the focus names it.
@@ -41,6 +43,9 @@ public:
   virtual void cd(VP::Call &call) = 0;
   virtual void show_path(VP::Call &call) = 0;
   virtual void arrange(VP::Call &call) = 0;
+  // The view its desk is for, : the start view, as its project param names it; none for
+  // a graph following every view current. Its desk shows while that view is current.
+  virtual const std::optional<std::string> &project() const = 0;
 
 protected:
   ~Graph() = default;

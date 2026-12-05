@@ -48,27 +48,35 @@ bool holds(const Find &view_of, std::string_view name, std::string_view current)
          });
 }
 
-// The view a desk's part shows, as its project param names the view the desk is for, :
-// the start view alone: the current one while it is that view or one inside it, else the
-// one it shows while that is, else that view's top; with no project, the current one,
-// wherever it is. So a part of a hidden desk keeps its place while another desk's view
-// is current. It points into what it is given.
+// Whether a desk's part is for a view, as its project param names the view the desk is
+// for, : the start view alone: that view or one inside it; with no project, any view. So
+// the chains hand a line to a part of the desk shown, the one for the current view.
 constexpr std::string_view start_project = ":";
+template <class Find>
+bool desk_holds(const Find &view_of,
+                const std::optional<std::string> &project,
+                std::string_view view) {
+  if (!project)
+    return true;
+  const std::string_view top =
+      *project == start_project ? std::string_view() : std::string_view(*project);
+  return top.empty() ? view.empty() : holds(view_of, top, view);
+}
+
+// The view a desk's part shows: the current one while the desk is for it, else the one
+// it shows while the desk is for that, else the view the desk is for; with no project,
+// the current one, wherever it is. So a part of a hidden desk keeps its place while
+// another desk's view is current. It points into what it is given.
 template <class Find>
 std::string_view desk_view(const Find &view_of,
                            const std::optional<std::string> &project,
                            std::string_view current,
                            std::string_view shown) {
-  if (!project)
+  if (desk_holds(view_of, project, current))
     return current;
-  const std::string_view top =
-      *project == start_project ? std::string_view() : std::string_view(*project);
-  const auto in = [&](std::string_view view) {
-    return top.empty() ? view.empty() : holds(view_of, top, view);
-  };
-  if (in(current))
-    return current;
-  return in(shown) ? shown : top;
+  if (desk_holds(view_of, project, shown))
+    return shown;
+  return *project == start_project ? std::string_view() : std::string_view(*project);
 }
 
 // The projects a GUI presents: the views the start view hosts, but the

@@ -7,6 +7,7 @@
 #include <format>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -112,6 +113,47 @@ void cases(Bench &bench) {
           "current {} -> {}",
           escaped(current),
           escaped(project_of(hosted, projects(hosted.views.at("top"), "ide"), current))));
+  });
+
+  bench.check("Presented.h/desk_holds", [](Rows &rows) {
+    const Hosted hosted;
+    for (const auto &[project, view] :
+         std::vector<std::pair<std::optional<std::string>, std::string>>{
+             {std::nullopt, "room"},
+             {std::nullopt, ""},
+             {std::string(start_project), ""},
+             {std::string(start_project), "wave"},
+             {"game", "game"},
+             {"game", "room"},
+             {"game", "wave"},
+             {"game", ""},
+             {"", ""},
+             {"", "wave"}})
+      rows.row(std::format("project {}, view {} -> {}",
+                           project ? escaped(*project) : std::string("none"),
+                           escaped(view),
+                           desk_holds(hosted, project, view)));
+  });
+
+  bench.check("Presented.h/desk_view", [](Rows &rows) {
+    const Hosted hosted;
+    for (const auto &[project, current, shown] :
+         std::vector<std::tuple<std::optional<std::string>, std::string, std::string>>{
+             {std::nullopt, "room", "wave"},
+             {std::string(start_project), "", "wave"},
+             {std::string(start_project), "wave", ""},
+             {std::string(start_project), "wave", "game"},
+             {"game", "level", "game"},
+             {"game", "wave", "room"},
+             {"game", "wave", "wave"},
+             {"game", "", ""},
+             {"gone", "gone", ""},
+             {"", "wave", ""}})
+      rows.row(std::format("project {}, current {}, shown {} -> {}",
+                           project ? escaped(*project) : std::string("none"),
+                           escaped(current),
+                           escaped(shown),
+                           escaped(desk_view(hosted, project, current, shown))));
   });
 
   bench.check("Presented.h/wanted", [](Rows &rows) {

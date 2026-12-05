@@ -72,7 +72,7 @@ reaching(const VP::View &view, std::string_view node, std::string_view port) {
 // Keeps a desk for each view a person works in, a node inside its own, which the lines of
 // its files fill with panels, as a person typing them would: the start view's, named for
 // its folder, as cli, from the first frame on; a project's, named for it, from the frame
-// it is hosted until it closes (IT1a); and the GUI's own, once it is current, from then
+// it is hosted until it closes; and the GUI's own, once it is current, from then
 // on. One shows, as the current view says, and gets its area as its room; the others get
 // none, so their panels draw nothing. A desk a replay of the log added already, as a
 // restart's, is left as it is: which view it is for, the param its view param names
@@ -462,7 +462,7 @@ class Desks final : public VP::Operator {
   }
 
   // A tab each project's desk, lit while it shows, whose press switches to its view; the
-  // start view's and the GUI's own desk have none, as a line switches to them (IT3b).
+  // start view's and the GUI's own desk have none, as a line switches to them.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;

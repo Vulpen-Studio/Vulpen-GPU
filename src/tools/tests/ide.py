@@ -69,7 +69,8 @@ starts from the desk's files of panels. Each run's script first sends window poi
 ignore, so a person's mouse over its window, which on Windows opens over the whole screen,
 presses nothing between the script's; then the lines the desks part adds the desk by, as
 a restart's replay brings the desk back, so it is built for the first frame, as the
-manifest's panels were, and the part, finding it, leaves it. A line a node of the desk
+manifest's panels were, and the part, finding it, leaves it; a run hosting the copy brings
+the copy's desk back so too, after its view load, as the desk shown names it. A line a node of the desk
 answers, as panel move or select, comes in a script standard input sources in that first
 frame, since only a node built answers. Where no display exists it is skipped (V07). A build
 without the live build, as the release preset's, ends before the two that host the
@@ -327,15 +328,17 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
     top = MENUBAR + row
     below = MENUBAR + round((row - 4) * 0.5) + 4
     output = (width * 3 // 4, below + (top - below) * 2 // 3)
+    own = f"ide.desks.{wave.name}"  # the copy's desk, which shows as it is current
     return [
+        # So the wheel and a drag move the output panel's view, not the copy's own.
+        "ide: param unset ide.panes interact",
+        f"view load {wave}",
+        *desk(wave.name),
         # The flow layer alone, so no curve of the docs ids the copy cites crosses the
         # boxes; the box outside they reach is placed with the others.
-        "ide: param set ide.desks.cli.graph.graph relations flow",
-        # So the wheel and a drag move the output panel's view, not the copy's own.
-        "ide: param unset ide.desks.cli.panes interact",
-        f"view load {wave}",
+        f"ide: param set {own}.graph.graph relations flow",
         # GLSL in the editor, in color, in its file param, as open names it there
-        f"ide: param set {DESK}.editor.text file {wave / 'wave' / 'Wave.comp'}",
+        f"ide: param set {own}.editor.text file {wave / 'wave' / 'Wave.comp'}",
         f"input pointer {box[0]} {box[1]}",
         "input button down left",
         "input button up left",  # on its name's row: selected, and nothing opens
@@ -383,16 +386,19 @@ def deletes(wave: Path) -> tuple[list[str], list[str]]:
     after. The graph takes a key before it lays out the frame's boxes, and every scripted
     event reaches the first frame, which lays out the copy's first, so the key comes in a
     script standard input sources then; so does select, which the desk's graph answers,
-    built only for that frame."""
+    built only for that frame. The copy's desk comes as a replay brings it back, so it is
+    built then too; the triangle's, which stays hidden, the desks part adds."""
+    own = f"ide.desks.{wave.name}"
     return ([f"view load {wave}",
+             *desk(wave.name),
              f"view load {TRIANGLE}",  # hosted last, presented as it comes
              f"view switch {wave.name}",  # so the panels follow the copy, not the last
              # Python in color, a docstring over rows, in the editor's file param, as open
              # names it there
-             f"ide: param set {DESK}.editor.text file {Path(__file__).resolve()}"],
+             f"ide: param set {own}.editor.text file {Path(__file__).resolve()}"],
             [f"{wave.name}: select probe inner",  # as a script selects
              f"{wave.name}: info",  # the node and the view selected, under their headers
-             "focus ide.desks.cli.graph.graph",
+             f"focus {own}.graph.graph",
              "input key down delete"])  # probe goes, and the connection it reads; inner closes
 
 
@@ -416,19 +422,26 @@ def build_once(view: Path) -> None:
     cli.stop()
 
 
-def desk() -> list[str]:
-    """The lines the desks part adds the desk by in its first frame, as its params name
-    them: the desk's node, the edits of its files, its name for each {desk} in them, and
-    the moves after, as a restart's replay brings them back."""
+def desk(view: str = "") -> list[str]:
+    """The lines the desks part adds a desk by, as its params name them, as a restart's
+    replay brings them back: the start view's desk, or with a view, that project's, named
+    for it. The desk's node; the edits of every desk's files, then of its own kind's, its
+    name for each {desk} in them and its view's, : for the start view, for each {view};
+    the moves after; and for a project's, each chain's member joining that chain at the
+    front, before the start view's desk's, as the first project's desk does."""
     section = IDE.read_text(encoding="utf-8").split('[node "ide.desks"]')[1].split("\n[")[0]
     param = dict(re.findall(r"^param\s*=\s*(\w+)=(\S+)$", section, re.M))
-    lines = [f"node add {DESK}"]
-    for name in param["files"].split(","):
-        lines += [line.replace("{desk}", DESK.rsplit(".", 1)[1]) for line in
-                  (IDE.parent / name).read_text(encoding="utf-8").splitlines()
+    name = view or DESK.rsplit(".", 1)[1]
+    node = f"ide.desks.{name}"
+    lines = [f"node add {node}"]
+    for file in [*param["files"].split(","), *param["project" if view else "start"].split(",")]:
+        lines += [line.replace("{desk}", name).replace("{view}", view or ":") for line in
+                  (IDE.parent / file).read_text(encoding="utf-8").splitlines()
                   if line and not line.startswith("#")]
-    lines += [f"node move {DESK}{inside} {param['before']}"
+    lines += [f"node move {node}{inside} {param['before']}"
               for inside in ["", *(f".{last}" for last in param["last"].split(","))]]
+    for member, port in (chain.split(":") for chain in param["chains"].split(",") if view):
+        lines.append(f"connect {name}.{port} {node}.{member}.{port} {DESK}.{member}.before")
     return [f"ide: {line}" for line in lines]
 
 

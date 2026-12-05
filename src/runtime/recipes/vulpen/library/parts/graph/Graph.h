@@ -101,6 +101,7 @@ public:
 private:
   const std::string &name() const override;
   bool focused(std::string_view focus) const override;
+  const std::optional<std::string> &project() const override;
   const VP_VIEW::Place &place() const override;
   const std::string &ini() const override;
   bool saved() override;
@@ -110,7 +111,8 @@ private:
   void selected(VP::Call &call) override;
   void arrange(VP::Call &call) override;
   void answer_selection(VP::Call &call, bool choosing);
-  VP_VIEW::Graph &target();
+  template <class Find>
+  VP_VIEW::Graph &target(const Find &view_of, std::string_view current);
   VP_VIEW::Graph *focused_graph(std::string_view focus) const;
   void chain(VP::Bind &node);
   void key(VP::Cook &frame, std::string_view key);
