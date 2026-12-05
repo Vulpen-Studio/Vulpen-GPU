@@ -113,6 +113,9 @@ private:
   std::string _folder;
   std::string _docs;  // the folder whose documents define the ids a file cites
   std::string _shown; // the view read last
+  // The view a desk's graph is for, : the start view, as its project param names it; none
+  // for one following every view current.
+  std::optional<std::string> _project;
   const void *_read_view = nullptr;
   bool _stale = true;
   std::uint64_t _frames = 0; // since the last reading, or the reading under way took

@@ -2,7 +2,9 @@
 # what links the files of the view the graph shows, or of the folder its folder param
 # names, which open sets while the ide runs, and hands them to the graph as Relations.
 # Its docs param names the folder, from this one, whose documents define the ids a file
-# cites: docs/architecture/ at the top of the repository.
+# cites: docs/architecture/ at the top of the repository. Its project param, as the
+# graph's, names the view a desk is for, : the start view alone: it reads the view
+# current only while that is this view or one inside it, and else keeps what it read.
 [manifest]
 version = 1
 

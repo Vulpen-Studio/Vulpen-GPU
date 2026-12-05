@@ -4,6 +4,7 @@
 #include "Graph.h"
 
 #include "runtime/View.h"
+#include "shared/Presented.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -80,6 +81,9 @@ constexpr std::string_view title = "graph";
 constexpr std::string_view before_port = "before";
 constexpr std::string_view graphs_port = "graphs";
 constexpr std::string_view place_port = "place"; // to the terminals whose prompt shows it
+// The param naming the view a desk's graph is for, : the start view, as view list names
+// it.
+constexpr std::string_view project_param = "project";
 constexpr std::string_view terminal_recipe = "command-line";
 
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
@@ -306,6 +310,9 @@ void Graph::bind(VP::Bind &node) {
   _name = node.name();
   _view = node.view_name();
   _inside = node.sets("inside") ? node.param<std::string>("inside") : std::string();
+  _project = node.sets(project_param)
+                 ? std::optional(node.param<std::string>(project_param))
+                 : std::nullopt;
   _relations = &node.input<VP_VIEW::Relations>("relations");
   const bool git =
       std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
@@ -415,7 +422,13 @@ void Graph::cook(VP::Cook &frame) {
       *_here = at;
   }
   _lines = frame.commands().done();
-  const std::string shown(frame.commands().current());
+  // As its project param says, so a desk's graph keeps its place while another's view is
+  // current.
+  const std::string shown(
+      desk_view([&](std::string_view name) { return frame.view(name); },
+                _project,
+                frame.commands().current(),
+                _shown));
   const bool folder = !_relations->folder.empty();
   if (_tabs->empty() || shown != _shown) {
     // While the param names a folder, which the folder read lags as a reading comes after

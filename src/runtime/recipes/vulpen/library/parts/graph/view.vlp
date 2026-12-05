@@ -9,6 +9,8 @@
 #   heat       gpu or cpu: fills each box by what it holds costs a frame
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
 #   relations  the layers of relations it shows
+#   project    the view a desk is for, : the start view alone: it shows the view current
+#              only while that is this view or one inside it, and else stays where it is
 # Its commands: select, selected, select find, arrange and cd.
 [manifest]
 version = 1

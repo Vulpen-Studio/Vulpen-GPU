@@ -5,6 +5,7 @@
 #include "Relations.h"
 
 #include "runtime/View.h"
+#include "shared/Presented.h"
 
 #include <algorithm>
 #include <array>
@@ -658,6 +659,8 @@ void Relations::bind(VP::Bind &node) {
   _relations->asked = folder;
   _folder = std::move(folder);
   _docs = std::move(docs);
+  _project = node.sets("project") ? std::optional(node.param<std::string>("project"))
+                                  : std::nullopt;
 }
 
 // Read as the folder or the view shown changes, as an edit replaces the view: as much as
@@ -670,7 +673,12 @@ void Relations::bind(VP::Bind &node) {
 // not (C01).
 void Relations::cook(VP::Cook &frame) {
   const auto now = std::chrono::steady_clock::now();
-  const std::string shown(frame.commands().current());
+  // As its project param says, so a hidden desk's graph keeps what it read.
+  const std::string shown(
+      desk_view([&](std::string_view name) { return frame.view(name); },
+                _project,
+                frame.commands().current(),
+                _shown));
   const VP::View *const view = _folder.empty() ? frame.unfolded(shown) : nullptr;
   if (_stale || view != _read_view || shown != _shown) {
     _stale = false;
