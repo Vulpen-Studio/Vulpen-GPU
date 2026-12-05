@@ -9,7 +9,9 @@
 # that holds the node in focus; and its labels and characters, an x at the end of each
 # panel's tab strip, whose press hides the panel. A panel whose content holds a deck
 # splits as one holding several, the view the deck shows going into a deck and a panel of
-# its own, and goes once a deck it added holds nothing.
+# its own, and goes once a deck it added holds nothing. A docking inside a node inside
+# its view's top node, as a desk's in ide.desks.cli, seats that node's panels, which lines
+# add with it, names what it adds for that node, and keeps no file of them.
 [manifest]
 version = 1
 

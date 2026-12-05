@@ -331,25 +331,34 @@ std::optional<Holder> holder_unfolded(const VP::View &unfolded, std::string_view
   return std::nullopt;
 }
 
-// The node a node is part of, past the node the view's nodes are inside: terminal for
-// ide.terminal.command-line, output for ide.output.
-std::string_view top_of(std::string_view node) {
-  const std::size_t dot = node.find('.');
-  if (dot == std::string_view::npos)
-    return node;
-  const std::string_view inside = node.substr(dot + 1);
+// The node a node is part of, past the node given, where a docking sits: terminal for
+// ide.terminal.command-line past ide, and for ide.desks.cli.terminal.command-line past
+// ide.desks.cli; past the view's top node for a node not inside the one given.
+std::string_view top_of(std::string_view parent, std::string_view node) {
+  std::string_view inside = node;
+  if (node.size() > parent.size() && node.starts_with(parent) &&
+      node[parent.size()] == '.')
+    inside.remove_prefix(parent.size() + 1);
+  else if (const std::size_t dot = node.find('.'); dot != std::string_view::npos)
+    inside.remove_prefix(dot + 1);
   return inside.substr(0, inside.find('.'));
 }
 
-// The node a content's room goes to first, as ide.graph-find over ide.graph.
-std::string_view content_name(const Content &content) {
-  return top_of(content.area.front().node);
-}
-
-// The node a content's tabs come from, which names what it holds, as ide.graph under the
-// find bar its room goes to first.
-std::string_view tabs_name(const Content &content) {
-  return top_of(content.tabs.node);
+// The nodes inside a node, and each connection reaching one of them, as the view lists
+// them: the panels a docking that lines added, as a desk's, takes as its own.
+VP::View inside_of(const VP::View &view, std::string_view parent) {
+  const std::string own = std::string(parent) + ".";
+  const auto in = [&](std::string_view node) { return node.starts_with(own); };
+  VP::View inside{.name = view.name, .file = view.file};
+  for (const VP::Node &node : view.nodes)
+    if (in(node.name))
+      inside.nodes.push_back(node);
+  for (const VP::Connection &connection : view.connections)
+    if (in(connection.from.node) ||
+        std::ranges::any_of(connection.to,
+                            [&](const VP::Endpoint &to) { return in(to.node); }))
+      inside.connections.push_back(connection);
+  return inside;
 }
 
 // The node a node is inside, as ide of ide.editor-panel; empty at the top.
@@ -440,7 +449,9 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 // replay rebuilds (V08). It finds where each panel and its strip show, from its area,
 // which its host also hands the outermost dock. It keeps the panels as a person left
 // them in .vulpen/layout.log beside the manifest, so they last between runs, though not
-// their tabs.
+// their tabs. A docking inside a node inside the view's top node, as a desk's, which
+// lines add with its panels, seats the panels inside that node, which it names them
+// from, and keeps no file of them.
 class Docking final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
@@ -494,7 +505,15 @@ class Docking final : public VP::Operator {
     _kept = (node.view().file.parent_path() / kept_folder / kept_file).string();
     _buttons = &node.output<VP_VIEW::Items>("buttons");
     _name = node.name();
+    _parent = parent_of(_name);
     _view = node.view_name();
+    // Its own panels, nested, are those the node it sits in held as it first bound, as
+    // the lines adding them left them, which no manifest holds; the view as it runs is
+    // in the form the file port hands a manifest in. A rebind later keeps them.
+    if (nested() && !_written_read) {
+      _written = inside_of(node.view(), _parent);
+      _written_read = true;
+    }
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
@@ -634,9 +653,11 @@ class Docking final : public VP::Operator {
   // them, through panel restore, so a line arranges them (V06); a view a replay of the
   // log arranged already, as a restart's, is left as it is, and so is one whose file was
   // kept for the manifest before it changed, which the next save keeps anew. With no
-  // file, nothing is saved until the panels change.
+  // file, nothing is saved until the panels change. A nested docking keeps no file.
   void start(VP::Cook &frame) {
     _started = true;
+    if (nested())
+      return;
     VP::FilePort &files = frame.files();
     const bool read = read_manifest(frame);
     const std::filesystem::path kept(_kept);
@@ -678,8 +699,11 @@ class Docking final : public VP::Operator {
   }
 
   // The mistake that kept the manifest from reading; none once it read. A command reads
-  // it too, as a line before the first frame comes before start.
+  // it too, as a line before the first frame comes before start. A nested docking's own
+  // panels are read once, as it first binds.
   std::optional<std::string> read_written(VP::FilePort &files) {
+    if (nested())
+      return std::nullopt;
     const std::string_view text = files.text(_manifest_file);
     if (_written_read && text == _written_text)
       return std::nullopt;
@@ -699,7 +723,7 @@ class Docking final : public VP::Operator {
   // written as the edits that make the manifest's panels these, so the file stays as
   // short as the panels' changes, however many edits made them.
   void keep(VP::Cook &frame) {
-    if (!read_manifest(frame))
+    if (nested() || !read_manifest(frame))
       return;
     std::string text = kept_text(_written, *frame.view(_view));
     if (text == _saved)
@@ -722,6 +746,11 @@ class Docking final : public VP::Operator {
   // panel's own node, a param the manifest sets on a node inside the panel, so it never
   // reads the same as the manifest's view, which the file port hands unfolded.
   void restore(VP::Call &call) {
+    if (nested())
+      throw std::runtime_error(std::format(
+          "{} keeps no file of its panels: they come from the lines that added it, "
+          "which lay them out at each start",
+          _name));
     const std::filesystem::path kept(_kept);
     const std::vector<std::string> names = call.files().list(kept.parent_path().string());
     if (std::ranges::find(names, kept.filename().string()) == names.end())
@@ -2196,6 +2225,24 @@ class Docking final : public VP::Operator {
     remove_copy(call, graph, graphs_port);
   }
 
+  // Whether it sits in a node inside the view's top node, as a desk's docking does in
+  // ide.desks.cli, so its panels are that node's, which lines add.
+  bool nested() const {
+    return _parent.find('.') != std::string::npos;
+  }
+
+  // The node a content's room goes to first, as graph-find over graph, inside the node
+  // the docking sits in.
+  std::string_view content_name(const Content &content) const {
+    return top_of(_parent, content.area.front().node);
+  }
+
+  // The node a content's tabs come from, which names what it holds, as graph under the
+  // find bar its room goes to first.
+  std::string_view tabs_name(const Content &content) const {
+    return top_of(_parent, content.tabs.node);
+  }
+
   // Whether the docking part added the content a node is in, as the manifest writes no
   // such node.
   bool added(std::string_view node) const {
@@ -2281,12 +2328,16 @@ class Docking final : public VP::Operator {
     connect(call, connection);
   }
 
-  // The name wanted, or with a number after it while a connection has it.
+  // The name wanted, or with a number after it while a connection has it; a nested
+  // docking's named for the node it sits in too, as cli.graph-tabs inside ide.desks.cli,
+  // so two desks' never meet.
   std::string free_name(VP::Call &call, std::string_view wanted) const {
     const VP::View &view = *call.view(_view);
-    std::string name(wanted);
+    const std::string base = nested() ? std::format("{}.{}", short_name(_parent), wanted)
+                                      : std::string(wanted);
+    std::string name = base;
     for (std::size_t count = 2; named(view, name); ++count)
-      name = std::format("{}-{}", wanted, count);
+      name = std::format("{}-{}", base, count);
     return name;
   }
 
@@ -2353,7 +2404,8 @@ class Docking final : public VP::Operator {
   };
   Maximized _maximized;
   std::string _name;
-  std::string _view; // the one it runs in, whose docks it edits
+  std::string _parent; // the node it sits in, inside which it names what it adds
+  std::string _view;   // the one it runs in, whose docks it edits
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   VP::Upload<VP_VIEW::Rect> _rects;
