@@ -16,7 +16,8 @@
 // command of the Item shown in it, or its close command on its close mark; the pointer
 // coming onto an Item not current sends its hover; an Item dragged onto another of the
 // same move sends its move with the other's last word; a right press sends its menu. A
-// press goes through the terminal's type, where one is registered, unless typed=no.
+// press goes through the terminal's type, where one is registered, at the cook after the
+// press, unless typed=no, which sends it at once.
 
 namespace VP::bench {
 
@@ -62,16 +63,24 @@ struct Framed {
                                           {.offset = {140, 0}, .extent = {20, 20}}};
     node.port<VP_VIEW::Rects>("marks") = {{.offset = {35, 5}, .extent = {10, 10}}};
   }
-  // What a frame of these events sent.
+  // What a frame of these events sent, and the next frame, with none, where it sent any:
+  // a press's line runs at the cook after the press, where typed.
   std::string cooked(std::vector<Event> events, Rows &rows) {
     input.given = std::move(events);
     commands.sent.clear();
+    std::vector<std::string> sent;
     try {
+      node.cooked();
+      sent = std::exchange(commands.sent, {});
+      input.given.clear();
       node.cooked();
     } catch (...) {
       return thrown();
     }
-    return "sent " + show(commands.sent, rows.names());
+    std::string said = "sent " + show(sent, rows.names());
+    if (!commands.sent.empty())
+      said += ", the next frame " + show(commands.sent, rows.names());
+    return said;
   }
 };
 
