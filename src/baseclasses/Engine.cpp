@@ -66,6 +66,12 @@ std::uint32_t instances_of(const Pass &pass) {
   return pass.instances ? *pass.instances : pass.instance_count;
 }
 
+// Whether a draw has anything to draw this frame: one given no instances binds nothing,
+// as what is hidden is given none; an indirect one's count is known only on the GPU.
+bool draws(const Pass &pass) {
+  return pass.pipeline && (pass.indirect || instances_of(pass) != 0);
+}
+
 // An indirect draw's count lands in its command, past the vertex count, from where the
 // dispatches left it, before the render pass that reads it starts (copies run outside
 // one).
@@ -371,8 +377,9 @@ void Engine::Gpu::place_frames(std::span<const Pass> passes) {
 // In order, so each pass runs after those that write what it reads. The draws that
 // follow one another into the same image record in one render pass, even with no
 // instances, so the image is cleared and ready to sample, and a draw with no pipeline
-// only clears it; draws into the window wait for the window's. Draws into an image with
-// no size yet record nothing, which takes no time.
+// or nothing to draw only clears it, binding nothing, as one into the window does; draws
+// into the window wait for the window's. Draws into an image with no size yet record
+// nothing, which takes no time. Each pass keeps its timestamps, so it is timed still.
 void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes) {
   hazards.clear();
   for (std::size_t first = 0; first < passes.size();) {
@@ -400,7 +407,7 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
     }
     for (std::size_t each = 0; each < run.size(); ++each) {
       stamp(commands, at + each, false);
-      if (records && run[each].pipeline) {
+      if (records && run[each].pipeline && (!draw || draws(run[each]))) {
         bind(commands, pipelines, run[each], pipelines.frame(slots[at + each]));
         if (!draw)
           vkCmdDispatch(commands, run[each].groups, 1, 1);
@@ -495,7 +502,7 @@ void Engine::Gpu::draw(VkCommandBuffer commands,
     if (pass.bind_point != VK_PIPELINE_BIND_POINT_GRAPHICS || pass.offscreen)
       continue;
     stamp(commands, at, false);
-    if (pass.pipeline && (pass.indirect || instances_of(pass) != 0)) {
+    if (draws(pass)) {
       bind(commands, pipelines, pass, pipelines.frame());
       VP::draw(commands, pass);
     }
