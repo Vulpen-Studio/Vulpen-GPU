@@ -379,7 +379,9 @@ void Engine::Gpu::place_frames(std::span<const Pass> passes) {
 // instances, so the image is cleared and ready to sample, and a draw with no pipeline
 // or nothing to draw only clears it, binding nothing, as one into the window does; draws
 // into the window wait for the window's. Draws into an image with no size yet record
-// nothing, which takes no time. Each pass keeps its timestamps, so it is timed still.
+// nothing, which takes no time. Only a pass that binds writes its timestamps: one that
+// binds nothing costs no wait for them, which on a GPU that runs on the CPU, as
+// lavapipe, stops its threads, and probe stats shows it untimed.
 void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes) {
   hazards.clear();
   for (std::size_t first = 0; first < passes.size();) {
@@ -406,15 +408,15 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
       begin(commands, *pass.offscreen);
     }
     for (std::size_t each = 0; each < run.size(); ++each) {
-      stamp(commands, at + each, false);
       if (records && run[each].pipeline && (!draw || draws(run[each]))) {
+        stamp(commands, at + each, false);
         bind(commands, pipelines, run[each], pipelines.frame(slots[at + each]));
         if (!draw)
           vkCmdDispatch(commands, run[each].groups, 1, 1);
         else
           VP::draw(commands, run[each]);
+        stamp(commands, at + each, true);
       }
-      stamp(commands, at + each, true);
     }
     if (records && draw)
       vkCmdEndRenderPass(commands);
@@ -495,18 +497,19 @@ void Engine::Gpu::draw(VkCommandBuffer commands,
   count_draws(commands, passes, true);
   swapchain->begin(commands, target);
   fill(commands, target.extent);
-  // A draw given nothing this frame records nothing, while its pipeline and buffers stay,
-  // so what is hidden costs no draw and shows again the frame it is given something.
+  // A draw given nothing this frame records nothing, not even its timestamps, while its
+  // pipeline and buffers stay, so what is hidden costs no draw and shows again the frame
+  // it is given something.
   for (std::size_t at = 0; at < passes.size(); ++at) {
     const Pass &pass = passes[at];
     if (pass.bind_point != VK_PIPELINE_BIND_POINT_GRAPHICS || pass.offscreen)
       continue;
-    stamp(commands, at, false);
     if (draws(pass)) {
+      stamp(commands, at, false);
       bind(commands, pipelines, pass, pipelines.frame());
       VP::draw(commands, pass);
+      stamp(commands, at, true);
     }
-    stamp(commands, at, true);
   }
   vkCmdEndRenderPass(commands);
 }
