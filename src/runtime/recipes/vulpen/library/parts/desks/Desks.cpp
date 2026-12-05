@@ -85,11 +85,13 @@ class Desks final : public VP::Operator {
     VP::File file;
   };
 
-  // A desk: its node's last name; the view it is for, empty for the start view; and the
-  // node of it that had the keys last while it showed, empty for none.
+  // A desk: its node's last name; the view it is for, empty for the start view; the
+  // folder of that view's manifest, which view rename moves; and the node of it that had
+  // the keys last while it showed, empty for none.
   struct Desk {
     std::string name;
     std::string view;
+    std::filesystem::path folder;
     std::string focus;
   };
 
@@ -169,7 +171,7 @@ class Desks final : public VP::Operator {
   void cook(VP::Cook &frame) override {
     if (!std::exchange(_started, true)) {
       _start = frame.view("")->file.parent_path().filename().string();
-      find(*frame.view(_view));
+      find(frame);
     }
     _current.assign(frame.commands().current());
     come_and_go(frame);
@@ -181,7 +183,8 @@ class Desks final : public VP::Operator {
 
   // The desks a replay of the log added, as a restart's, each for the view the param its
   // view param names says, : for the start view.
-  void find(const VP::View &own) {
+  void find(VP::Cook &frame) {
+    const VP::View &own = *frame.view(_view);
     for (const VP::Node &node : own.nodes) {
       const std::string_view name = node.name;
       if (!VP::within(name, _name) || name.size() == _name.size() ||
@@ -192,10 +195,12 @@ class Desks final : public VP::Operator {
       if (held == own.nodes.end())
         continue;
       const std::string_view view = param_value(*held, _record_key);
-      if (!view.empty())
-        _desks.push_back(
-            {.name = std::string(name.substr(_name.size() + 1)),
-             .view = view == start_project ? std::string() : std::string(view)});
+      if (view.empty())
+        continue;
+      const std::string kept = view == start_project ? std::string() : std::string(view);
+      _desks.push_back({.name = std::string(name.substr(_name.size() + 1)),
+                        .view = kept,
+                        .folder = folder_of(frame, kept)});
     }
   }
 
@@ -233,6 +238,19 @@ class Desks final : public VP::Operator {
         coming.push_back(child.name);
     if (own && !desk_for(_view))
       coming.push_back(_view);
+    // A project view rename renamed keeps its desk, now for the new name, so the desk's
+    // nodes keep what they hold, as its editor its files, changes and all, whose tabs
+    // follow the move.
+    for (auto desk = going.begin(); desk != going.end();) {
+      const auto view = renamed(frame, *desk_named(*desk), coming);
+      if (view == coming.end()) {
+        ++desk;
+        continue;
+      }
+      carry(frame, *desk_named(*desk), *view);
+      coming.erase(view);
+      desk = going.erase(desk);
+    }
     for (const std::string &desk : going)
       remove(frame, desk);
     for (const std::string &view : coming)
@@ -254,6 +272,55 @@ class Desks final : public VP::Operator {
   Desk *desk_named(std::string_view name) {
     const auto found = std::ranges::find(_desks, name, &Desk::name);
     return found == _desks.end() ? nullptr : &*found;
+  }
+
+  // The folder of a view's manifest, as a move names it; none for no view.
+  static std::filesystem::path folder_of(VP::Cook &frame, std::string_view view) {
+    const VP::View *const hosted = frame.view(view);
+    return hosted ? hosted->file.parent_path().lexically_normal()
+                  : std::filesystem::path();
+  }
+
+  // The view coming that a desk's view became: the one hosted from where a line moved
+  // the folder of the desk's view, as view rename moves it and hosts it anew under the
+  // new name; none for none.
+  std::vector<std::string>::iterator
+  renamed(VP::Cook &frame, const Desk &desk, std::vector<std::string> &coming) const {
+    for (const VP::Moved &moved : frame.files().moved())
+      if (!moved.to.empty() && !desk.folder.empty() &&
+          std::filesystem::path(moved.from) == desk.folder)
+        return std::ranges::find_if(coming, [&](const std::string &view) {
+          return !view.empty() && folder_of(frame, view) == moved.to;
+        });
+    return coming.end();
+  }
+
+  // A desk goes on for another view: each param of its nodes that named the view it was
+  // for, as its lines gave {view}, names the new one, as the deck's holds does, so its
+  // graph, editor, terminal, tree and pane go on as that view's. A param of a node inside
+  // a recipe's, as text.project, is set on that node, as param set takes it.
+  void carry(VP::Cook &frame, Desk &desk, const std::string &view) {
+    const std::string node = std::format("{}.{}", _name, desk.name);
+    std::vector<std::string> lines;
+    for (const VP::Node &each : frame.view(_view)->nodes)
+      if (VP::within(each.name, node))
+        for (const VP::Param &param : each.params) {
+          if (param.value != desk.view)
+            continue;
+          const std::size_t dot = param.key.rfind('.');
+          lines.push_back(
+              dot == std::string::npos
+                  ? std::format("param set {} {} {}", each.name, param.key, view)
+                  : std::format("param set {}.{} {} {}",
+                                each.name,
+                                std::string_view(param.key).substr(0, dot),
+                                std::string_view(param.key).substr(dot + 1),
+                                view));
+        }
+    for (const std::string &line : lines)
+      send(frame, line);
+    desk.view = view;
+    desk.folder = folder_of(frame, view);
   }
 
   // A desk named for its view, the start view's for its folder, with a number where one
@@ -307,7 +374,7 @@ class Desks final : public VP::Operator {
       sent(std::format("node move {}.{} {}", node, last, _before));
     if (!view.empty())
       join(frame, desk);
-    _desks.push_back({.name = desk, .view = view});
+    _desks.push_back({.name = desk, .view = view, .folder = folder_of(frame, view)});
     return true;
   }
 
