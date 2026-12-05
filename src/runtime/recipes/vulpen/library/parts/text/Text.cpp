@@ -585,6 +585,10 @@ void Text::cook(VP::Cook &frame) {
       frame.log(VP::Level::error, failure.what());
     }
   }
+  // A file the param names whose tab closed in another editor of the chain, as one a
+  // remove deleted there, leaves the param naming none.
+  if (_head && !_file.empty() && !holder(_file))
+    unname(frame.commands());
   if (!_documents.empty())
     reread(frame, _documents[_shown]);
   if (_head && holder_named(_typed->focus))
@@ -1035,11 +1039,8 @@ void Text::command(VP::Call &call) {
                                                    : VP_VIEW::Beside::all);
     else
       editor->close(call, named, call.is(_close_force));
-    // The param names it no longer, so open names it again as a change.
-    if (!_file.empty() && !holder(_file)) {
-      _file.clear();
-      call.commands().send(std::format("{}: param unset {} file", _view, _name));
-    }
+    if (!_file.empty() && !holder(_file))
+      unname(call.commands());
   } else if (call.is(_find)) {
     acted_on.find(call);
   } else if (call.is(_jump)) {
@@ -1470,13 +1471,10 @@ void Text::close(VP::Call &call, std::string_view path, bool force) {
   call.reply(closed);
 }
 
-// The file at a place among the tabs goes. The param names it no longer, so open names
-// it again as a change.
+// The file at a place among the tabs goes, and the param naming it with it.
 void Text::drop(VP::CommandPort &commands, std::size_t at) {
-  if (_documents[at].path == _file) {
-    _file.clear();
-    commands.send(std::format("{}: param unset {} file", _view, _name));
-  }
+  if (_documents[at].path == _file)
+    unname(commands);
   _documents.erase(_documents.begin() + static_cast<std::ptrdiff_t>(at));
   if (at < _shown)
     --_shown;
@@ -1485,6 +1483,12 @@ void Text::drop(VP::CommandPort &commands, std::size_t at) {
   _dragging = false;
   _follow = true;
   name_tabs();
+}
+
+// The param names the file no longer, so open names it again as a change.
+void Text::unname(VP::CommandPort &commands) {
+  _file.clear();
+  commands.send(std::format("{}: param unset {} file", _view, _name));
 }
 
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes
@@ -1555,10 +1559,8 @@ void Text::close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside b
       continue;
     }
     ++closed;
-    if (document.path == _file) {
-      _file.clear();
-      call.commands().send(std::format("{}: param unset {} file", _view, _name));
-    }
+    if (document.path == _file)
+      unname(call.commands());
   }
   _documents = std::move(staying);
   auto still = std::ranges::find(_documents, shown, &Document::path);

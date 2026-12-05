@@ -190,6 +190,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void reread(VP::Cook &frame, Document &document);
   void follow(VP::FilePort &files, VP::CommandPort &commands);
   void drop(VP::CommandPort &commands, std::size_t at);
+  void unname(VP::CommandPort &commands);
   void name_tabs();
 
   VP::Command _write;
