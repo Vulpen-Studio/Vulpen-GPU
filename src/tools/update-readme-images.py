@@ -112,15 +112,19 @@ def zoom_out(steps: int) -> list[str]:
     return ["ide: zoom out"] * steps
 
 
+# The desk the ide adds for the view vulpen started with, whose panels the scenes arrange.
+DESK = "ide.desks.cli"
+
+
 def ratio(split: str, value: float) -> list[str]:
-    """The share of a dock its first half takes: ide.dock's the panels over the terminal,
-    ide.top's the editor beside the rest, ide.side's the graph over the output panel."""
-    return [f"ide: param set ide.{split}.split ratio {value}"]
+    """The share of a dock its first half takes: dock's the panels over the terminal,
+    top's the editor beside the rest, side's the graph over the output panel."""
+    return [f"ide: param set {DESK}.{split}.split ratio {value}"]
 
 
 def panels(verb: str, *names: str) -> list[str]:
     """panel hide, show or maximize, which a second maximize gives back, of each panel."""
-    return [f"ide: panel {verb} ide.{name}-panel" for name in names]
+    return [f"ide: panel {verb} {DESK}.{name}-panel" for name in names]
 
 
 def park(width: int) -> list[str]:
@@ -155,8 +159,8 @@ def pause(lines: int) -> list[str]:
 
 CLEAR = ["input key down control", "input key down l", "input key up l",
          "input key up control"]
-INSIDE_IDE = ["ide: param unset ide.graph.relations folder", "view switch ide",
-              "ide: param set ide.graph.graph inside ide", "ide: focus"]
+INSIDE_IDE = ["ide: param unset ide.desks.cli.graph.relations folder", "view switch ide",
+              "ide: param set ide.desks.cli.graph.graph inside ide", "ide: focus"]
 # Ray-cubes held still: the cubes, the camera and the lamp each where it is at frame 0,
 # however many frames the lines before took, so it draws alike on every run (C01).
 HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
@@ -178,9 +182,9 @@ HERO_LINES = [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.
               *typed("info camera"), *panels("hide", "terminal", "tree"),
               *ratio("top", 0.4), *ratio("side", 0.46), *zoom_out(7),
               *fit(1682, 193, 13, 2400), "ide: zoom reset", *zoom(5),
-              "ide: param unset ide.panes interact",
+              "ide: param unset ide.desks.cli.panes interact",
               *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
-              "ide: param set ide.panes interact yes"]
+              "ide: param set ide.desks.cli.panes interact yes"]
 HERO = {"hero": [*HERO_LINES, "ide: focus"]}
 # The hero's animation, docs/images/hero.avif, which the README shows over hero.png where
 # a browser plays AVIF: the same scene with the cubes turning at the speed ray-cubes'
@@ -214,7 +218,7 @@ CLEARED_MS = 1200
 def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
     """The terminal's pictures, each a stroke or an enter, and how long each shows."""
     scenes = {"terminal-0": [*panels("maximize", "editor"), *panels("maximize", "terminal"),
-                             "ide: focus ide.terminal.command-line", *CLEAR,
+                             "ide: focus ide.desks.cli.terminal.command-line", *CLEAR,
                              f": param set cli.snapshot wait {TYPING_WAIT}"]}
     delays = [CLEARED_MS]
     for line in lines:
@@ -248,7 +252,7 @@ DETAILS = {
                  *panels("hide", "output", "terminal", "tree"), *zoom(5), "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
     "cli": ["ide: mode edit", *panels("maximize", "terminal"),
-            "ide: focus ide.terminal.command-line", *CLEAR, *typed("help"), *typed("ls"),
+            "ide: focus ide.desks.cli.terminal.command-line", *CLEAR, *typed("help"), *typed("ls"),
             *typed("info rays"), "ide: focus"],
     "graph-repository": [*panels("maximize", "terminal", "graph"), *zoom_out(7),
                          *graph("../../"), *pause(60), *fit(960, 560, 4, 1920),
@@ -345,6 +349,12 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
                 vulpen.stdin.flush()
                 wait_for(file, line)
 
+        # The desks part adds the ide's desk in the first frame, built for the next: a log
+        # saved first, so a scene's first line, which may name the desk, runs after it.
+        settled = next(files)
+        vulpen.stdin.write(f"log save {settled}\n")
+        vulpen.stdin.flush()
+        wait_for(settled, "the start")
         pictures = {}
         if frames > 1:
             send(f": param set cli.snapshot frames {frames}")

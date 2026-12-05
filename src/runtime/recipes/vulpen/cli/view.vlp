@@ -39,8 +39,8 @@ recipe = declare
 # shows the panel it goes to.
 [node "cli.editor"]
 recipe = editor
-param  = window=ide:ide.editor.text
-param  = images=ide:ide.preview-file
+param  = window=ide:ide.desks.cli.editor.text
+param  = images=ide:ide.desks.cli.preview-file
 
 # ai asks Claude Code, on the person's own login: it answers here, and may run lines here
 # as typed and edit the code a live build swaps in.

@@ -1,0 +1,22 @@
+# A desk's tree panel, the lines the desks part adds it by after docks.log; each {desk}
+# names the desk. The folders and files under the repository, the folder holding src/,
+# from the folders part's folder: a press selects a row and opens or shuts a folder, a
+# double click opens a file as open does, and a tab names the folder at the top. Each
+# content is listed before its panel, so the panel's strip draws over it, as a tab's name
+# cut short shows whole below the tab, over the content.
+
+# "I Jesus have sent mine angel to testify unto you these things in the churches. I am the
+# root and the offspring of David, and the bright and morning star." Revelation 22:16
+
+node add ide.desks.{desk}.tree recipe=file-tree param=folders.root=../../../../../../..
+node add ide.desks.{desk}.tree-panel recipe=panel
+connect {desk}.tree-panel ide.desks.{desk}.left.split.first ide.desks.{desk}.tree-panel.bar.area
+connect {desk}.tree-area ide.desks.{desk}.tree-panel.bar.rest ide.desks.{desk}.tree.folders.area
+connect {desk}.tree-tabs ide.desks.{desk}.tree.folders.tabs ide.desks.{desk}.tree-panel.tabs.items ide.desks.{desk}.tree-panel.hit.items
+# What git says of the files a remote lacks, marked in the rows.
+connect git ide.git-status.status ide.desks.{desk}.tree.folders.git
+connect typed ide.keys.typed ide.desks.{desk}.tree.folders.typed
+connect palette ide.palette.palette ide.desks.{desk}.tree-panel.rects.palette ide.desks.{desk}.tree-panel.glyphs.palette ide.desks.{desk}.tree.rects.palette ide.desks.{desk}.tree.glyphs.palette ide.desks.{desk}.tree.thumbs.palette
+connect font ide.font.font ide.desks.{desk}.tree-panel.glyphs.font ide.desks.{desk}.tree.glyphs.font
+connect atlas ide.font.atlas ide.desks.{desk}.tree-panel.glyphs.atlas ide.desks.{desk}.tree.glyphs.atlas
+connect metrics ide.font.metrics ide.desks.{desk}.tree-panel.bar.font ide.desks.{desk}.tree-panel.tabs.font ide.desks.{desk}.tree.folders.font ide.desks.{desk}.tree.list.font

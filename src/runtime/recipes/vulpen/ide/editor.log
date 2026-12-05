@@ -1,0 +1,23 @@
+# A desk's editor panel, the lines the desks part adds it by after tree.log; each {desk}
+# names the desk. A tab a file open, a press on one showing it, and over the editor a row
+# to find in it, which control+f in the editor opens.
+
+# "Heaven and earth shall pass away: but my words shall not pass away." Mark 13:31
+
+node add ide.desks.{desk}.editor-find recipe=find-bar param=command-line.host=ide.desks.{desk}.editor.text
+node add ide.desks.{desk}.editor recipe=text-area
+node add ide.desks.{desk}.editor-panel recipe=panel
+connect {desk}.editor-panel ide.desks.{desk}.left.split.second ide.desks.{desk}.editor-panel.bar.area
+connect {desk}.editor-area ide.desks.{desk}.editor-panel.bar.rest ide.desks.{desk}.editor-find.command-line.area
+# What the find bar leaves the editor, all of it while it is closed.
+connect {desk}.editor-rest ide.desks.{desk}.editor-find.command-line.rest ide.desks.{desk}.editor.text.area
+connect {desk}.editor-tabs ide.desks.{desk}.editor.text.tabs ide.desks.{desk}.editor-panel.tabs.items ide.desks.{desk}.editor-panel.hit.items
+# The editors, by which the docking part moves the file an editor holding several shows
+# into another editor, rather than the editor's panel, and the tree lights the file the
+# editor in focus shows.
+connect {desk}.editors ide.desks.{desk}.editor.text.editors ide.desks.{desk}.docking.editors ide.desks.{desk}.tree.folders.editors
+connect typed ide.keys.typed ide.desks.{desk}.editor.text.typed ide.desks.{desk}.editor-find.command-line.typed
+connect palette ide.palette.palette ide.desks.{desk}.editor-panel.rects.palette ide.desks.{desk}.editor-panel.glyphs.palette ide.desks.{desk}.editor.rects.palette ide.desks.{desk}.editor.glyphs.palette ide.desks.{desk}.editor-find.rects.palette ide.desks.{desk}.editor-find.glyphs.palette
+connect font ide.font.font ide.desks.{desk}.editor-panel.glyphs.font ide.desks.{desk}.editor.glyphs.font ide.desks.{desk}.editor-find.glyphs.font
+connect atlas ide.font.atlas ide.desks.{desk}.editor-panel.glyphs.atlas ide.desks.{desk}.editor.glyphs.atlas ide.desks.{desk}.editor-find.glyphs.atlas
+connect metrics ide.font.metrics ide.desks.{desk}.editor-panel.bar.font ide.desks.{desk}.editor-panel.tabs.font ide.desks.{desk}.editor.text.font ide.desks.{desk}.editor-find.command-line.font

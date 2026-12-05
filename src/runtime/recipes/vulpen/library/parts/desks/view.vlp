@@ -1,0 +1,16 @@
+# The desks part: one node whose operator is Desks. At its first frame it adds a desk, a
+# node inside its own named for the folder of the view vulpen started with, as cli, and
+# fills it with the edits of the files its files param names, joined by commas, each a
+# file beside its host's manifest, in order: a line marked {desk} names the desk there.
+# Its before param names the node the desk is listed before, its last param the nodes
+# inside a desk listed after the desk's panels, joined by commas, as what draws over them,
+# and its focus param the node inside a desk that has the keys then, as after a restart
+# brought the desk back, unless a line gave them first, as its typed input from the keys
+# part shows. The first line refused, or answering nothing, as only an edit answers each
+# time, takes the desk away again, naming the file and the line.
+[manifest]
+version = 1
+
+# "And he shall shew you a large upper room furnished: there make ready." Luke 22:12
+
+[node "desks"]

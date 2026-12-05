@@ -1,0 +1,35 @@
+# A desk's docks and its docking, the first lines the desks part adds a desk by; each
+# {desk} names the desk. The docks go first, so the ground each draws is under the panels
+# it seats: the tree beside the editor, and beside them the graph over the output panel,
+# all over the terminal. The docking seats the panels, moves them as their strips are
+# dragged, and frames and marks them: the panels' files connect to it, and once the desk
+# is whole the desks part lists it after them, so it draws over them.
+
+# "Therefore whosoever heareth these sayings of mine, and doeth them, I will liken him
+# unto a wise man, which built his house upon a rock:" Matthew 7:24
+
+node add ide.desks.{desk}.dock recipe=dock param=split.axis=y param=split.ratio=0.65
+node add ide.desks.{desk}.top recipe=dock param=split.axis=x param=split.ratio=0.5
+node add ide.desks.{desk}.left recipe=dock param=split.axis=x param=split.ratio=0.25
+node add ide.desks.{desk}.side recipe=dock param=split.axis=y param=split.ratio=0.5
+node add ide.desks.{desk}.docking recipe=docking
+# The frame round the panel holding the node in focus, and where a drop of a panel
+# dragged would put it; a close mark at the end of each panel's strip, which hides it.
+node add ide.desks.{desk}.docking-rects recipe=rects
+node add ide.desks.{desk}.docking-glyphs recipe=glyphs
+# The outermost dock's Rect, the rest of the menubar, from which docking finds where every
+# panel shows; its buttons, a panel each, go first along the menubar.
+connect dock ide.menubar.bar.rest ide.desks.{desk}.dock.split.area ide.desks.{desk}.docking.area
+connect {desk}.panel-buttons ide.desks.{desk}.docking.buttons ide.buttons.first
+connect {desk}.top ide.desks.{desk}.dock.split.first ide.desks.{desk}.top.split.area
+connect {desk}.left ide.desks.{desk}.top.split.first ide.desks.{desk}.left.split.area
+connect {desk}.side ide.desks.{desk}.top.split.second ide.desks.{desk}.side.split.area
+connect {desk}.docking ide.desks.{desk}.docking.rects ide.desks.{desk}.docking-rects.rects
+connect {desk}.docking-labels ide.desks.{desk}.docking.labels ide.desks.{desk}.docking-glyphs.labels
+connect {desk}.docking-characters ide.desks.{desk}.docking.characters ide.desks.{desk}.docking-glyphs.characters
+# Which node has the keys, so the docking frames the panel holding it.
+connect typed ide.keys.typed ide.desks.{desk}.docking.typed
+connect palette ide.palette.palette ide.desks.{desk}.dock.rects.palette ide.desks.{desk}.top.rects.palette ide.desks.{desk}.side.rects.palette ide.desks.{desk}.left.rects.palette ide.desks.{desk}.docking-rects.palette ide.desks.{desk}.docking-glyphs.palette
+connect font ide.font.font ide.desks.{desk}.docking-glyphs.font
+connect atlas ide.font.atlas ide.desks.{desk}.docking-glyphs.atlas
+connect metrics ide.font.metrics ide.desks.{desk}.docking.font

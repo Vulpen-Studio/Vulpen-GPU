@@ -65,9 +65,13 @@ graph's, which must be refused naming both kinds, as a panel holds one kind. No 
 any run may stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
-starts from the manifest's panels. Each run's script first sends window pointer ignore,
-so a person's mouse over its window, which on Windows opens over the whole screen, presses
-nothing between the script's. Where no display exists it is skipped (V07). A build
+starts from the desk's files of panels. Each run's script first sends window pointer
+ignore, so a person's mouse over its window, which on Windows opens over the whole screen,
+presses nothing between the script's; then the lines the desks part adds the desk by, as
+a restart's replay brings the desk back, so it is built for the first frame, as the
+manifest's panels were, and the part, finding it, leaves it. A line a node of the desk
+answers, as panel move or select, comes in a script standard input sources in that first
+frame, since only a node built answers. Where no display exists it is skipped (V07). A build
 without the live build, as the release preset's, ends before the two that host the
 copy: --live says it has one, as only a live build makes the copy's code.
 
@@ -93,6 +97,7 @@ ZOOMED = RUNTIME / "recipes/vulpen/library/parts/font/.vulpen/font.ini"
 LAID = RUNTIME / "recipes/vulpen/ide/.vulpen/layout.log"
 TRIANGLE = RUNTIME.parents[1] / "projects" / "triangles" / "triangle"
 IGNORED = "window pointer ignore"  # the desktop's pointer unheard, the script's alone
+DESK = "ide.desks.cli"  # the desk of the view vulpen starts with, the cli
 PRESENT = [f"view load {TRIANGLE}"]  # presented as it comes
 PERFORM = [*PRESENT, "input key down f1", "input key up f1"]  # the chord: mode toggle
 # Back to edit mode by the keymap's chord, as escape alone is the project's in perform
@@ -151,12 +156,12 @@ NOTE = "first line\nsecond — line\nthird\n"
 EDITED = "first line!\nScond \n  x line\nthird\n"
 # What quit answers while the editor holds the note, named by its folder and name.
 REFUSED = "quit would lose what nodes hold"
-HELD = re.compile(r"ide\.editor\.text: \S+/note\.txt\* has changes")
+HELD = re.compile(r"ide\.desks\.cli\.editor\.text: \S+/note\.txt\* has changes")
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode
 # Typed once the panels moved: the output panel into the graph's, of another kind, which
 # panel move refuses, naming both.
-INTO = "ide: panel move ide.output-panel ide.graph-panel middle"
-KINDS = "ide.output-panel holds output and ide.graph-panel holds graph"
+INTO = "ide: panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel middle"
+KINDS = "ide.desks.cli.output-panel holds output and ide.desks.cli.graph-panel holds graph"
 
 
 def editor_left(width: int) -> int:
@@ -178,7 +183,7 @@ def typed(width: int, height: int) -> list[str]:
     # The middle of its 4 pixels, at the dock's ratio of what the menubar leaves.
     seam = MENUBAR + round((height - MENUBAR - 4) * 0.65) + 2
     return [
-        "focus ide.terminal.command-line",  # first, so the keys part's param gives none
+        "focus ide.desks.cli.terminal.command-line",  # first, so the desks part gives none
         "mode perform",  # with nothing presented: a warning, in edit mode still
         "input key down tab",  # a word not begun: every command's first word
         "input text no",
@@ -231,7 +236,7 @@ def edits(width: int) -> list[str]:
     bar = round((width - 4) * 0.5) - 4  # the editor's scroll bar, left of the dock's seam
     return [
         "find line",  # selects it, which the end key then leaves
-        "focus ide.editor.text",
+        "focus ide.desks.cli.editor.text",
         "input key down end",
         "input text !",
         "input key down down",
@@ -292,11 +297,12 @@ def docked(width: int, height: int) -> list[str]:
     strip = MENUBAR + row + 4 + STRIP // 2  # the terminal's tab strip, past the seam
     editor = round((width - 4) * 0.5)  # the editor's right edge, at the top row's seam
     return [
-        "ide: panel move ide.graph-panel ide.output-panel bottom",  # the two swap
-        "ide: panel hide ide.graph-panel",
-        "ide: panel hide ide.output-panel",  # their dock hides in the top row
-        "ide: panel show ide.graph-panel",  # their dock shows again, the graph's alone
-        "ide: panel move ide.output-panel ide.terminal-panel right",
+        # the two swap
+        "ide: panel move ide.desks.cli.graph-panel ide.desks.cli.output-panel bottom",
+        "ide: panel hide ide.desks.cli.graph-panel",
+        "ide: panel hide ide.desks.cli.output-panel",  # their dock hides in the top row
+        "ide: panel show ide.desks.cli.graph-panel",  # their dock shows again, the graph's alone
+        "ide: panel move ide.desks.cli.output-panel ide.desks.cli.terminal-panel right",
         f"input pointer {width // 4} {strip}",
         "input button down left",
         f"input pointer {editor - 10} {MENUBAR + row // 2}",
@@ -324,11 +330,12 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
     return [
         # The flow layer alone, so no curve of the docs ids the copy cites crosses the
         # boxes; the box outside they reach is placed with the others.
-        "ide: param set ide.graph.graph relations flow",
+        "ide: param set ide.desks.cli.graph.graph relations flow",
         # So the wheel and a drag move the output panel's view, not the copy's own.
-        "ide: param unset ide.panes interact",
+        "ide: param unset ide.desks.cli.panes interact",
         f"view load {wave}",
-        f"open {wave / 'wave' / 'Wave.comp'}",  # GLSL in the editor, in color
+        # GLSL in the editor, in color, in its file param, as open names it there
+        f"ide: param set {DESK}.editor.text file {wave / 'wave' / 'Wave.comp'}",
         f"input pointer {box[0]} {box[1]}",
         "input button down left",
         "input button up left",  # on its name's row: selected, and nothing opens
@@ -372,17 +379,20 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
 
 
 def deletes(wave: Path) -> tuple[list[str], list[str]]:
-    """The lines that host the copy and select in it, and those that delete the selection
+    """The lines that host the copy, and those that select in it and delete the selection
     after. The graph takes a key before it lays out the frame's boxes, and every scripted
     event reaches the first frame, which lays out the copy's first, so the key comes in a
-    script standard input sources then."""
+    script standard input sources then; so does select, which the desk's graph answers,
+    built only for that frame."""
     return ([f"view load {wave}",
              f"view load {TRIANGLE}",  # hosted last, presented as it comes
              f"view switch {wave.name}",  # so the panels follow the copy, not the last
-             f"open {Path(__file__).resolve()}",  # Python in color, a docstring over rows
-             f"{wave.name}: select probe inner",  # as a script selects, before frame one
-             f"{wave.name}: info"],  # the node and the view selected, under their headers
-            ["focus ide.graph.graph",
+             # Python in color, a docstring over rows, in the editor's file param, as open
+             # names it there
+             f"ide: param set {DESK}.editor.text file {Path(__file__).resolve()}"],
+            [f"{wave.name}: select probe inner",  # as a script selects
+             f"{wave.name}: info",  # the node and the view selected, under their headers
+             "focus ide.desks.cli.graph.graph",
              "input key down delete"])  # probe goes, and the connection it reads; inner closes
 
 
@@ -406,10 +416,26 @@ def build_once(view: Path) -> None:
     cli.stop()
 
 
+def desk() -> list[str]:
+    """The lines the desks part adds the desk by in its first frame, as its params name
+    them: the desk's node, the edits of its files, its name for each {desk} in them, and
+    the moves after, as a restart's replay brings them back."""
+    section = IDE.read_text(encoding="utf-8").split('[node "ide.desks"]')[1].split("\n[")[0]
+    param = dict(re.findall(r"^param\s*=\s*(\w+)=(\S+)$", section, re.M))
+    lines = [f"node add {DESK}"]
+    for name in param["files"].split(","):
+        lines += [line.replace("{desk}", DESK.rsplit(".", 1)[1]) for line in
+                  (IDE.parent / name).read_text(encoding="utf-8").splitlines()
+                  if line and not line.startswith("#")]
+    lines += [f"node move {DESK}{inside} {param['before']}"
+              for inside in ["", *(f".{last}" for last in param["last"].split(","))]]
+    return [f"ide: {line}" for line in lines]
+
+
 def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
           typed: str = "", whole: bool = True) -> str:
     script = folder / f"{name}.txt"
-    script.write_text("\n".join([IGNORED, *lines]) + "\n", encoding="utf-8")
+    script.write_text("\n".join([IGNORED, *desk(), *lines]) + "\n", encoding="utf-8")
     LAID.unlink(missing_ok=True)
     code, output = run(sys.argv[1], [CLI, IDE, "--frames", frames, "--fps", 0, "--log",
                                      "info", "--source", script], headless=False, typed=typed)
@@ -456,11 +482,14 @@ def test() -> None:
         note = folder / "note.txt"
         # Its breaks as NOTE gives them, so the bytes the editor writes are alike everywhere.
         note.write_text(NOTE, encoding="utf-8", newline="\n")
-        # open names the note in the editor's file param, which opens it in the first
-        # frame, so the edits come in a script that standard input sources then.
+        # The note in the editor's file param, as open names it there, which opens it in
+        # the first frame, so the edits come in a script that standard input sources then;
+        # open itself shows the editor's panel first, by a line the desk's docking
+        # answers, built only for that frame.
         later = folder / "edits.txt"
         later.write_text("\n".join(edits(width)) + "\n", encoding="utf-8")
-        edited = drive(folder, "editor", [f"open {note}"], typed=f"source {later}\n")
+        edited = drive(folder, "editor", [f"ide: param set {DESK}.editor.text file {note}"],
+                       typed=f"source {later}\n")
         if REFUSED not in edited or not HELD.search(edited):
             sys.exit(f"ide: expected quit to be refused while the note has changes, "
                      f"naming it, got:\n{edited}")
@@ -480,7 +509,11 @@ def test() -> None:
         if gone.exists():
             sys.exit(f"ide: expected the file menu's remove to delete {gone}, got:\n"
                      f"{removing}")
-        moved = drive(folder, "docked", docked(width, height), typed=f"{INTO}\n")
+        # panel move is the desk's docking's, so its lines come as standard input sources
+        # them, in the first frame, the one refused last.
+        panels = folder / "panels.txt"
+        panels.write_text("\n".join(docked(width, height)) + "\n", encoding="utf-8")
+        moved = drive(folder, "docked", [], typed=f"source {panels}\n{INTO}\n")
         refused = [line for line in moved.splitlines() if "{!!!}" in line]
         if len(refused) != 1 or KINDS not in refused[0]:
             sys.exit(f"ide: expected the panels to move with no line refused but {INTO}, "

@@ -80,7 +80,7 @@ layout(set = 1, binding = 0) uniform Pass {
 
 - **Composing:** start from the triangle that is nearest, wire nodes, and drop library parts for the jobs they do. A chain of passes is nodes wired output to input. Data stays on the GPU from node to node until C++ reads it back. The library has no effects such as blur: an effect is a node of your own. A compute declares `Texture picture;` for the image coming in and `Image canvas;` for the one going out, and a draw or the next pass reads its canvas. `view show <port>` shows an image port in the window.
 - **Where a new node's files go:** in its folder in the view, named as the node is; the manifest never lists them. `new` makes the folder and its starter files. Saving builds it while Vulpen runs, and `run.sh` builds every node at start. Nothing else to set up.
-- **The wires' look in the graph:** `ide: param set ide.graph.graph manhattan no` draws them straight. `ide: param unset ide.graph.graph manhattan` puts them back in their lanes. `ide: arrange` lays the boxes out anew.
+- **The wires' look in the graph:** `ide: param set ide.desks.cli.graph.graph manhattan no` draws them straight. `ide: param unset ide.desks.cli.graph.graph manhattan` puts them back in their lanes. `ide: arrange` lays the boxes out anew.
 
 ## Learn from the triangles
 

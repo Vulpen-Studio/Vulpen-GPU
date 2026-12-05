@@ -1,0 +1,27 @@
+# A desk's terminal panel, the lines the desks part adds it by after output.log; each
+# {desk} names the desk. A line starting with ai leaves ai typed for the next, so a
+# conversation with Claude goes on until a line without it is sent. An ID in what it
+# shows, as V07, opens where the principles or the requirements define it, from the
+# command-line part's folder.
+
+# "Pilate therefore said unto him, Art thou a king then? Jesus answered, Thou sayest that
+# I am a king. To this end was I born, and for this cause came I into the world, that I
+# should bear witness unto the truth. Every one that is of the truth heareth my voice."
+# John 18:37
+
+node add ide.desks.{desk}.terminal recipe=terminal param=command-line.sticky=ai param=command-line.ids=../../../../../../../docs/architecture/principles.md,../../../../../../../docs/architecture/requirements.md
+node add ide.desks.{desk}.terminal-panel recipe=panel
+connect {desk}.terminal-panel ide.desks.{desk}.dock.split.second ide.desks.{desk}.terminal-panel.bar.area
+connect {desk}.terminal-area ide.desks.{desk}.terminal-panel.bar.rest ide.desks.{desk}.terminal.command-line.area
+connect {desk}.terminal-tabs ide.desks.{desk}.terminal.command-line.tabs ide.desks.{desk}.terminal-panel.tabs.items ide.desks.{desk}.terminal-panel.hit.items
+# The terminals, by which the docking part gives a graph's copy a terminal of its own, and
+# the menus hand a line to the terminal of the graph it is for.
+connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.desks.{desk}.docking.terminals ide.menus.terminals
+# Where the graph is, the folder it shows or a node's whose inside shows, which the
+# terminal's prompt shows, as cd moves it, and the paths typed there count from.
+connect {desk}.place ide.desks.{desk}.graph.graph.place ide.desks.{desk}.terminal.command-line.place
+connect typed ide.keys.typed ide.desks.{desk}.terminal.command-line.typed
+connect palette ide.palette.palette ide.desks.{desk}.terminal-panel.rects.palette ide.desks.{desk}.terminal-panel.glyphs.palette ide.desks.{desk}.terminal.rects.palette ide.desks.{desk}.terminal.glyphs.palette
+connect font ide.font.font ide.desks.{desk}.terminal-panel.glyphs.font ide.desks.{desk}.terminal.glyphs.font
+connect atlas ide.font.atlas ide.desks.{desk}.terminal-panel.glyphs.atlas ide.desks.{desk}.terminal.glyphs.atlas
+connect metrics ide.font.metrics ide.desks.{desk}.terminal-panel.bar.font ide.desks.{desk}.terminal-panel.tabs.font ide.desks.{desk}.terminal.command-line.font

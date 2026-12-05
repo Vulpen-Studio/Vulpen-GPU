@@ -202,7 +202,7 @@ STATES = [
     State("ide current", loads=("bf-one",), current="ide"),
     State("inside", loads=("bf-one",), current="bf-one", then=("cd corners",)),
     State("editing", loads=("bf-two",), current="bf-two",
-          then=("open engine/Engine.cpp", "focus ide.editor.text",
+          then=("open engine/Engine.cpp", "focus ide.desks.cli.editor.text",
                 *TYPING)),
     State("restarted", loads=("bf-one", "bf-three"), current="bf-one",
           then=("param set face frames_per_turn 400",), restarted=True),
@@ -738,18 +738,21 @@ VALID = {
     "close left [<file>]": "open {file} ;; open {file2} ;; close left {file2}",
     "close right [<file>]": "open {file} ;; open {file2} ;; close right {file}",
     "find <value>...": "open {file} ;; find main",
-    "focus [<node>]": "focus ide.terminal.command-line",
+    "focus [<node>]": "focus ide.desks.cli.terminal.command-line",
     "jump [<value>]": "open {file} ;; jump main",
     "menu [<value>...]": "menu node for {leaf}",
     "mode edit": "mode edit",
     "mode perform": "mode perform ;; mode edit",
     "mode toggle": "mode toggle ;; mode toggle",
     "panel focus <value>": "panel focus graph",
-    "panel hide <node>": "panel hide ide.editor-panel ;; panel show ide.editor-panel",
-    "panel maximize <node>": "panel maximize ide.graph-panel ;; panel maximize ide.graph-panel",
-    "panel move <node> <node> <value>": "panel move ide.output-panel ide.graph-panel bottom",
+    "panel hide <node>": "panel hide ide.desks.cli.editor-panel ;; "
+                         "panel show ide.desks.cli.editor-panel",
+    "panel maximize <node>": "panel maximize ide.desks.cli.graph-panel ;; "
+                             "panel maximize ide.desks.cli.graph-panel",
+    "panel move <node> <node> <value>":
+        "panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel bottom",
     "panel restore": "panel restore",
-    "panel show <node>": "panel show ide.editor-panel",
+    "panel show <node>": "panel show ide.desks.cli.editor-panel",
     "select [<node>...]": "select {leaf}",
     "select find <value>...": "select find {leaf}",
     "selected": "selected",
@@ -757,9 +760,9 @@ VALID = {
     # A comment line of its own, as TYPING's: // alone, at the caret the file opens with,
     # makes its first line a comment, whose build then fails on what the line declared,
     # which a walk, putting nothing back, would take as the next line's finding.
-    "write": "open {file} ;; focus ide.editor.text ;; input text // typed ;; "
+    "write": "open {file} ;; focus ide.desks.cli.editor.text ;; input text // typed ;; "
              "input key down enter ;; input key up enter ;; write",
-    "write force": "open {file} ;; focus ide.editor.text ;; input text // typed ;; "
+    "write force": "open {file} ;; focus ide.desks.cli.editor.text ;; input text // typed ;; "
                    "input key down enter ;; input key up enter ;; write force",
     "zoom in": "zoom in",
     "zoom out": "zoom out",
@@ -815,8 +818,9 @@ APP_WORDS = {
     "": {"leaf": "cli.library", "group": "cli", "connection": "snapshot",
          "pnode": "cli.library", "key": "spare", "value": "1"},
     "ide": {"leaf": "ide.buttons", "group": "ide", "connection": "dock",
-            "writer": "ide.side.split.second", "reader": "ide.dock.split.area",
-            "pnode": "ide.dock", "key": "split.ratio", "value": "0.6"},
+            "writer": "ide.desks.cli.side.split.second",
+            "reader": "ide.desks.cli.dock.split.area",
+            "pnode": "ide.desks.cli.dock", "key": "split.ratio", "value": "0.6"},
 }
 
 

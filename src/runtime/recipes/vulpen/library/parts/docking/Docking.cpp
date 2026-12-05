@@ -486,8 +486,9 @@ class Docking final : public VP::Operator {
     _show = node.command("panel show <node>",
                          "gives a panel hidden its room again, as its docks' ratios were "
                          "before it hid, or halved; given a node a panel holds, as "
-                         "ide.output, or one handing it a port, as ide.preview-file, "
-                         "the panel holding it now, its tab in front");
+                         "ide.desks.cli.output, or one handing it a port, as "
+                         "ide.desks.cli.preview-file, the panel holding it now, its tab "
+                         "in front");
     _restore = node.command("panel restore",
                             "arranges the panels as a person left them, as .vulpen/"
                             "layout.log beside the view's manifest keeps them");
