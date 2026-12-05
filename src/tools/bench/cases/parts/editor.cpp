@@ -14,10 +14,10 @@
 #include <vector>
 
 // The library's parts/editor: open hands a file or a folder to whichever takes it, its
-// one owner (V06): a folder to the graph while the view its folders param names runs, an
-// image to the preview while its images param's runs, a file to the editor in the window
-// while its window param's runs, else either to the program its program param names,
-// in a window after the line that shows the panel holding the node it goes to. A word
+// one owner (V06): a folder to the graph by cd while a graph runs, an image to the
+// preview while its images param's view runs, a file to the editor in the window while
+// its window param's runs, else either to the program its program param names, in a
+// window after the line that shows the panel holding the node it goes to. A word
 // names a file the view holds, a path any; one that names nothing is refused, and so is
 // a file that is not text, for the editor in the window: a zero byte or no UTF-8 in its
 // first 8000 bytes.
@@ -53,11 +53,14 @@ struct Framed {
     node.bind.node_name = "edit";
     node.bound();
   }
-  // open with these words, the views named running: what it sent, started and answered,
-  // or what it refused.
+  // open with these words, the views named running, and a graph's cd with them or not:
+  // what it sent, started and answered, or what it refused.
   std::string opened(std::vector<std::string> words,
                      const std::vector<std::string> &running,
-                     Rows &rows) {
+                     Rows &rows,
+                     bool graph = false) {
+    commands.listed =
+        graph ? std::vector<std::string>{"cd [<folder>]"} : std::vector<std::string>{};
     FakeCall call;
     call.running = {0};
     call.words = std::move(words);
@@ -100,10 +103,7 @@ struct Framed {
 };
 
 Params every() {
-  return {{"program", "code"},
-          {"window", "ide:editor"},
-          {"folders", "ide:graph"},
-          {"images", "ide:viewer"}};
+  return {{"program", "code"}, {"window", "ide:editor"}, {"images", "ide:viewer"}};
 }
 
 } // namespace
@@ -118,14 +118,14 @@ void cases(Bench &bench) {
     }
   });
 
-  // With the ide running: a folder to the graph, an image to the preview, a file to the
-  // editor in the window, none the view's manifest there; a word the view holds once, a
-  // word it holds twice or not at all, and a path that names nothing.
+  // With the ide running, its graph too: a folder to the graph, an image to the preview,
+  // a file to the editor in the window, none the view's manifest there; a word the view
+  // holds once, a word it holds twice or not at all, and a path that names nothing.
   bench.check("Editor.cpp/Editor::command", [](Rows &rows) {
     Framed frame(rows, every());
     const auto open = [&](std::vector<std::string> words, std::string_view what) {
-      rows.row(
-          std::format("{} -> {}", what, frame.opened(std::move(words), {"ide"}, rows)));
+      rows.row(std::format(
+          "{} -> {}", what, frame.opened(std::move(words), {"ide"}, rows, true)));
     };
     open({(frame.place / "sub").string()}, "a folder");
     open({(frame.place / "pic.PNG").string()}, "an image, its ending in capitals");

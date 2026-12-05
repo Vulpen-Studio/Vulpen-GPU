@@ -89,6 +89,13 @@ bool folder(VP::FilePort &files, std::filesystem::path path) {
   return std::ranges::find(names, path.filename().string() + '/') != names.end();
 }
 
+// Whether a node registers the command of this usage, as open hands a folder to the graph
+// by cd only while one runs.
+bool registered(VP::Call &call, std::string_view usage) {
+  const std::vector<VP::Usage> usages = call.commands().usages();
+  return std::ranges::find(usages, usage, &VP::Usage::usage) != usages.end();
+}
+
 // A target of open's, <view>:<node>, while that view runs: the view and the node.
 std::optional<std::pair<std::string, std::string>> running(VP::Call &call,
                                                            std::string_view target) {
@@ -118,21 +125,21 @@ std::string shown(const std::filesystem::path &path) {
 
 // The person's editor: open hands a file or a folder to the program its program param
 // names, or, while the view its window param names runs, a file to the editor there,
-// through that editor's file param, as a seam's drag sets a split's ratio, and while the
-// view its folders param names runs, a folder to the node there, through its folder
-// param, as the relations part the graph shows a folder from, and while the view its
-// images param names runs, an image file to the node there, through its file param, as
-// an image-file part previews one. So open is one command with one owner, whichever
-// takes the file or the folder (V06). In a window, the panel holding the node it goes to
-// shows too, by that view's panel show, as a person who opens a file looks at it, and
-// whatever sent the line, a press, a menu or a script, shows it the same way.
+// through that editor's file param, as a seam's drag sets a split's ratio, and while a
+// graph runs, a folder to the graph by cd, which the graph a line is typed at takes, or
+// the one in focus last, so open names no graph, however many a view seats, and while
+// the view its images param names runs, an image file to the node there, through its
+// file param, as an image-file part previews one. So open is one command with one owner,
+// whichever takes the file or the folder (V06). In a window, the panel holding the node
+// it goes to shows too, by that view's panel show, or by cd's for the graph, as a person
+// who opens a file looks at it, and whatever sent the line, a press, a menu or a script,
+// shows it the same way.
 class Editor final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _program = node.param<std::string>("program");
     // <view>:<node>, with no view for the start view; unset, every file goes
     // to the program, and every folder.
     _window = node.sets("window") ? node.param<std::string>("window") : std::string();
-    _folders = node.sets("folders") ? node.param<std::string>("folders") : std::string();
     _images = node.sets("images") ? node.param<std::string>("images") : std::string();
     _name = node.name();
     _open = node.command("open [<path>]",
@@ -149,13 +156,13 @@ class Editor final : public VP::Operator {
   // (A02).
   void command(VP::Call &call) override {
     const std::string path = path_of(call);
-    const auto folders = running(call, _folders);
     const auto images = running(call, _images);
     const auto window = running(call, _window);
     const std::string named =
         shown(path.empty() ? call.view().file : std::filesystem::path(path));
-    if (folders && !path.empty() && folder(call.files(), path)) {
-      handed(call, *folders, "folder", path);
+    if (!path.empty() && folder(call.files(), path) &&
+        registered(call, "cd [<folder>]")) {
+      call.commands().send(std::format("cd {}", path));
       call.reply(std::format("opened {} in the graph", named));
     } else if (images && !path.empty() && image(path)) {
       handed(call, *images, "file", path);
@@ -257,7 +264,6 @@ class Editor final : public VP::Operator {
 
   std::string _program;
   std::string _window;
-  std::string _folders;
   std::string _images;
   std::string _name;
   VP::Command _open;

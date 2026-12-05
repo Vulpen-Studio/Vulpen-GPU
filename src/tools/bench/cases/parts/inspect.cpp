@@ -12,11 +12,11 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/inspect: ls lists the view as folders, or where a graph in a window
-// is; info shows a node, a view it hosts, a node inside a recipe a node uses, a file or a
-// folder by its path, or with no name what the graph has selected; probe stats prints
-// what each node costs, as a tree, a node holding others counting theirs. An answer's
-// lines are a row each, numbered, as the record sorts its rows.
+// The library's parts/inspect: ls lists the view as folders, or where the graph is, as cd
+// answers it; info shows a node, a view it hosts, a node inside a recipe a node uses, a
+// file or a folder by its path, or with no name what the graph has selected; probe stats
+// prints what each node costs, as a tree, a node holding others counting theirs. An
+// answer's lines are a row each, numbered, as the record sorts its rows.
 
 namespace VP::bench {
 
@@ -68,6 +68,8 @@ struct Framed {
   explicit Framed(const Rows &rows, Params params = {})
       : node(std::move(params)), place(tree(rows)), proj(place / "proj") {
     node.bound();
+    // No graph runs unless a case says so, as no node registers cd: ls lists the view.
+    commands.listed = std::vector<std::string>{};
     view.name = "proj";
     view.file = proj / "view.vlp";
     view.children.push_back({.name = "inner", .file = proj / "inner" / "view.vlp"});
@@ -144,14 +146,11 @@ Cost cost(std::string_view name, float cpu, float gpu = 0.0f, bool timed = true)
 } // namespace
 
 void cases(Bench &bench) {
-  // Its commands, each with its usage and help (RV04), and the params it may go without.
+  // Its commands, each with its usage and help (RV04); it reads no params.
   bench.check("Inspect.cpp/Inspect::bind", [](Rows &rows) {
-    for (const Params &params :
-         {Params{}, Params{{"graph", "ide:ide.graph"}, {"folders", "ide:ide.files"}}}) {
-      Running<Inspect> node(params);
-      node.bound();
-      told(rows, params.empty() ? "no params" : "graph and folders", node.bind.asked);
-    }
+    Running<Inspect> node;
+    node.bound();
+    told(rows, "no params", node.bind.asked);
   });
 
   // By a file's ending, what starts a comment in it; none where a file has none.
@@ -276,51 +275,46 @@ void cases(Bench &bench) {
     frame.ran(rows, "a view of only its top, holding no file", ls_line);
   });
 
-  // Where a graph in a window is: the folder its folders node shows, while that view
-  // runs and the node sets it, by the user of a recipe too; the inside of the node its
-  // graph shows; else the view whole.
+  // Where the graph is, as cd answers it, from where vulpen started, while a graph runs
+  // and the line addresses the view it shows: the view whole at the top of the view
+  // vulpen started with and at the view's own; a node's folder, its inside, by the user
+  // of a recipe too; else a folder, empty or gone too. The view whole with no graph, and
+  // for a line addressing a view the graph does not show.
   bench.check("Inspect.cpp/Inspect::here", [](Rows &rows) {
-    const auto at = [&](std::string_view what, const auto &setup) {
-      Framed frame(rows, {{"graph", "ide:ide.graph"}, {"folders", "ide:ide.files"}});
-      View ide{.name = "ide"};
-      ide.nodes = {{.name = "ide.graph"}, {.name = "ide.files"}};
-      setup(frame, ide);
-      frame.views["ide"] = ide;
+    const auto from_start = [](const std::filesystem::path &path) {
+      return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+    };
+    const auto at = [&](std::string_view what, const auto &where) {
+      Framed frame(rows);
+      frame.commands.listed = std::vector<std::string>{"cd [<folder>]"};
+      frame.commands.now = "proj";
+      frame.commands.answer = where(frame);
       frame.ran(rows, what, ls_line);
     };
-    at("neither sets its param", [](Framed &, View &) {});
-    at("the folders node shows proj/a", [](Framed &frame, View &ide) {
-      ide.nodes[1].params = {{"folder", (frame.proj / "a").string()}};
-    });
-    at("the folders node shows an empty folder", [](Framed &frame, View &ide) {
-      ide.nodes[1].params = {{"folder", (frame.place / "empty").string()}};
-    });
-    at("the folders node shows a folder not there", [](Framed &frame, View &ide) {
-      ide.nodes[1].params = {{"folder", (frame.place / "gone").string()}};
-    });
-    at("the folders node sets it empty, the graph shows inside a",
-       [](Framed &, View &ide) {
-         ide.nodes[1].params = {{"folder", ""}};
-         ide.nodes[0].params = {{"inside", "a"}};
-       });
-    at("the graph shows inside c, which uses a recipe",
-       [](Framed &, View &ide) { ide.nodes[0].params = {{"inside", "c"}}; });
-    at("the graph shows inside a node the view lacks",
-       [](Framed &, View &ide) { ide.nodes[0].params = {{"inside", "gone"}}; });
-    at("the view ide not running",
-       [](Framed &frame, View &) { frame.views.erase("ide"); });
-    // The node it shows a folder from inside a recipe the panel uses, which keeps the
-    // node's params with the user.
-    Framed panel(rows, {{"folders", "ide:ide.panel.files"}});
-    panel.views["ide"] = View{
-        .name = "ide",
-        .nodes = {{.name = "ide.panel",
-                   .recipe = "components/panel",
-                   .params = {{"files.folder", (panel.proj / "a" / "b").string()}}}}};
-    panel.ran(rows, "the folders node inside a recipe ide.panel uses", ls_line);
-    Framed none(rows, {{"graph", "ide"}, {"folders", "ide:"}});
-    none.views["ide"] = View{.name = "ide"};
-    none.ran(rows, "params naming no node", ls_line);
+    at("at the top of the view vulpen started with",
+       [](const Framed &) { return std::string("/"); });
+    at("at the view's top", [&](const Framed &frame) { return from_start(frame.proj); });
+    at("in a's folder",
+       [&](const Framed &frame) { return from_start(frame.proj / "a"); });
+    at("in a.b's folder",
+       [&](const Framed &frame) { return from_start(frame.proj / "a" / "b"); });
+    at("in the folder of c, which uses a recipe",
+       [&](const Framed &frame) { return from_start(frame.place / "library" / "bar"); });
+    at("in a folder no node is",
+       [&](const Framed &frame) { return from_start(frame.proj / "stray"); });
+    at("in an empty folder",
+       [&](const Framed &frame) { return from_start(frame.place / "empty"); });
+    at("in a folder not there",
+       [&](const Framed &frame) { return from_start(frame.place / "gone"); });
+    Framed none(rows);
+    none.commands.listed = std::vector<std::string>{};
+    none.ran(rows, "no graph runs", ls_line);
+    Framed other(rows);
+    other.commands.listed = std::vector<std::string>{"cd [<folder>]"};
+    other.commands.now = "inner";
+    other.views["inner"] =
+        View{.name = "inner", .file = other.proj / "inner" / "view.vlp"};
+    other.ran(rows, "the line addresses a view the graph does not show", ls_line);
   });
 
   // A node in the manifest's words, its folder, the files it holds with their lines, and

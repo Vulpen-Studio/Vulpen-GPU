@@ -1,10 +1,10 @@
 # The editor part: one node whose operator is Editor, which owns open. Its program param
 # names the person's editor, which open starts on a file or a folder; its window param,
 # when set, names an editor in a window, as <view>:<node>, which takes the file instead
-# while that view runs, its folders param a node that takes a folder so, as the
-# relations part the graph shows a folder from, and its images param one that takes an
-# image file so, as an image-file part previews one. That view arranges its panels by a
-# docking part, whose panel show open sends, so the panel holding the node shows. The
+# while that view runs, and its images param one that takes an image file so, as an
+# image-file part previews one. That view arranges its panels by a docking part, whose
+# panel show open sends, so the panel holding the node shows. A folder goes to the graph
+# by cd while one runs, which the graph a line is typed at takes, its panel showing. The
 # editor in a window takes text files alone.
 [manifest]
 version = 1

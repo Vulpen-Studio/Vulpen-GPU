@@ -249,6 +249,15 @@ std::optional<std::string> view_in(Port &port, const std::filesystem::path &fold
   return std::nullopt;
 }
 
+// The panel holding a graph, shown as a line taking the graph somewhere asks, hidden or a
+// tab behind another, while a docking part arranges the view's panels; sent before the
+// graph moves, so a line the docking part refuses moves nothing.
+void show_panel(VP::CommandPort &commands, std::string_view view, std::string_view node) {
+  const std::vector<VP::Usage> usages = commands.usages();
+  if (std::ranges::find(usages, "panel show <node>", &VP::Usage::usage) != usages.end())
+    commands.send(std::format("{}: panel show {}", view, node));
+}
+
 // The line of the ground nearest a place of the graph, along an axis.
 std::int32_t line_near(float at) {
   return static_cast<std::int32_t>(std::lround(at / line_spacing)) * line_spacing;
@@ -378,8 +387,10 @@ void Graph::chain(VP::Bind &node) {
   _cd = node.command("cd [<folder>]",
                      "goes into a box the graph shows, a node's, a view's or a "
                      "folder's, as a second press on it does, or into a folder by its "
-                     "path; .. goes up a level, as , does, and / to the top; with none, "
-                     "says where the graph is, as the terminal's prompt shows it");
+                     "path, showing the graph's panel; .. goes up a level, as , does, "
+                     "and / to the top; with none, says where the graph is, as the "
+                     "terminal's prompt shows it, / at the top of the view vulpen "
+                     "started with");
   _show = node.command("graph show <path>",
                        "goes to the folder holding a file or a folder, by its path, as "
                        "cd goes to a folder, and selects the box showing it there, in "
@@ -1628,20 +1639,25 @@ void Graph::find(VP::Call &call) {
   call.reply(std::format("no box the graph shows holds {}", wanted));
 }
 
-// With none, where the graph is, from where vulpen started, as a prompt shows it; .. up a
-// level, as , goes, from home; / the top of the view shown, or of the repository a folder
-// shown is in; a word, a box of the level shown by its name, or in a folder shown a
-// folder in it; a path, by either separator the system knows, from where it was typed, a
-// folder, or the view whose folder it is, as a second press on its box goes there. Any
-// other place is refused, naming why.
+// With none, where the graph is, from where vulpen started, as a prompt shows it, or / at
+// the top of the view vulpen started with, which shows no folder, as cd / goes there, so
+// ls tells that top from the folder vulpen started in. Else the graph's panel shows
+// first, as for graph show, as open hands a folder here: .. up a level, as , goes, from
+// home; / the top of the view shown, or of the repository a folder shown is in; a word, a
+// box of the level shown by its name, or in a folder shown a folder in it; a path, by
+// either separator the system knows, from where it was typed, a folder, or the view whose
+// folder it is, as a second press on its box goes there. Any other place is refused,
+// naming why.
 void Graph::cd(VP::Call &call) {
   if (call.arguments().empty()) {
-    const std::filesystem::path started = std::filesystem::current_path();
-    call.reply((_place->folder.empty() ? started : std::filesystem::path(_place->folder))
-                   .lexically_proximate(started)
-                   .generic_string());
+    call.reply(_place->folder.empty()
+                   ? std::string("/")
+                   : std::filesystem::path(_place->folder)
+                         .lexically_proximate(std::filesystem::current_path())
+                         .generic_string());
     return;
   }
+  show_panel(call.commands(), _view, _name);
   _showing.clear();
   const std::string_view to = call.arguments().front();
   const std::string &folder = _relations->asked;
@@ -1729,7 +1745,7 @@ void Graph::show_path(VP::Call &call) {
   if (std::ranges::find(names, name) == names.end() &&
       std::ranges::find(names, name + '/') == names.end())
     throw std::runtime_error(std::format("{} is no file or folder", typed_path(path)));
-  call.commands().send(std::format("{}: panel show {}", _view, _name));
+  show_panel(call.commands(), _view, _name);
   const bool there = at_level(call, holding);
   if (!there)
     into_folder(call, holding);

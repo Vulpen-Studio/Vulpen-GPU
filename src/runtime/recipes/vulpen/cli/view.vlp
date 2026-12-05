@@ -13,12 +13,10 @@ version = 1
 recipe = command-line
 param  = sticky=ai
 
-# ls lists where the ide's graph is, while the ide runs: the folder it shows, or the
-# inside of the node it shows.
+# ls lists where the ide's graph is, while the ide runs, as cd answers it: the folder it
+# shows, or the inside of the node it shows.
 [node "cli.inspect"]
 recipe = inspect
-param  = graph=ide:ide.graph.graph
-param  = folders=ide:ide.graph.relations
 
 [node "cli.library"]
 recipe = library
@@ -37,12 +35,11 @@ recipe = files
 recipe = declare
 
 # open starts the person's editor, or, while the ide runs, gives a file to its editor, a
-# folder to its graph, through the relations part the graph shows a folder from, and an
-# image file to its Perform panel, as a preview, and shows the panel it goes to.
+# folder to its graph, by cd, and an image file to its Perform panel, as a preview, and
+# shows the panel it goes to.
 [node "cli.editor"]
 recipe = editor
 param  = window=ide:ide.editor.text
-param  = folders=ide:ide.graph.relations
 param  = images=ide:ide.preview-file
 
 # ai asks Claude Code, on the person's own login: it answers here, and may run lines here

@@ -7,7 +7,6 @@
 #include <cmath>
 #include <filesystem>
 #include <format>
-#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -160,51 +159,25 @@ std::string column(float milliseconds, float most, bool has, bool untimed) {
   return std::format("{:7.3f} {:<{}}", milliseconds, std::string(bars, '#'), bar_room);
 }
 
-// A param of a node of another view, as <view>:<node> names the node, while that view
-// runs and the node sets it: its own, or for a node inside a recipe a node uses, the one
-// the view keeps for it with the user, as param set keeps it (V11); none else.
-std::optional<std::string>
-param_there(VP::Call &call, std::string_view target, std::string_view key) {
-  const std::size_t colon = target.find(':');
-  const VP::View *const view =
-      colon == std::string_view::npos ? nullptr : call.view(target.substr(0, colon));
-  if (!view)
-    return std::nullopt;
-  const std::string_view name = target.substr(colon + 1);
-  const VP::Node *holder = nullptr;
-  std::string wanted(key);
-  if (const auto node = std::ranges::find(view->nodes, name, &VP::Node::name);
-      node != view->nodes.end())
-    holder = &*node;
-  for (std::size_t dot = name.find('.'); !holder && dot != std::string_view::npos;
-       dot = name.find('.', dot + 1))
-    if (const auto user =
-            std::ranges::find(view->nodes, name.substr(0, dot), &VP::Node::name);
-        user != view->nodes.end() && user->uses()) {
-      holder = &*user;
-      wanted = std::format("{}.{}", name.substr(dot + 1), key);
-    }
-  if (!holder)
-    return std::nullopt;
-  const VP::Param *const param = holder->param(wanted);
-  if (!param || param->value.empty())
-    return std::nullopt;
-  return param->value;
+// Whether a node registers the command of this usage, as a part asks another's only while
+// it runs: the graph's selected and cd.
+bool registered(VP::Call &call, std::string_view usage) {
+  const std::vector<VP::Usage> usages = call.commands().usages();
+  return std::ranges::find(usages, usage, &VP::Usage::usage) != usages.end();
 }
 
 // Reads the graph and answers ls and info, so a view can be read without a window and a
 // front end needs no mirror of the graph of its own. info with no node asks for the nodes
 // selected through selected, the command a part that selects registers, as the graph
 // does, so it reads a selection without a connection, which the CLI could not give it.
-// ls lists where a graph in a window is, as the terminal there shows it: while the view
-// its folders param names runs, the folder its node there shows in place of the view, and
-// while the view its graph param names runs, the inside of the node the graph there
-// shows, as each node's param says; else the view whole. So ls follows cd, as a shell's
-// does, as open finds the graph by a param too.
+// ls lists where the graph is, as the terminal there shows it, asking it by cd, which the
+// graph a line is typed at answers, however many a view seats, and none of their names
+// shows here: the folder it shows, the inside of the node whose folder that is (RV08), or
+// at the view's top the view whole; with no graph, or for a line naming another view than
+// the one shown, that view whole. So ls follows cd, as a shell's does, as open goes
+// through cd too.
 class Inspect final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    _graph = node.sets("graph") ? node.param<std::string>("graph") : std::string();
-    _folders = node.sets("folders") ? node.param<std::string>("folders") : std::string();
     _ls = node.command("ls",
                        "lists the view as folders: each node with its files, and each "
                        "view it hosts; or where the graph in a window is, the folder it "
@@ -238,8 +211,7 @@ class Inspect final : public VP::Operator {
   // the view hosts; and a file or a folder selected, which selected names by its path,
   // under one of its own.
   static void info_selected(VP::Call &call) {
-    const std::vector<VP::Usage> usages = call.commands().usages();
-    if (std::ranges::find(usages, "selected", &VP::Usage::usage) == usages.end())
+    if (!registered(call, "selected"))
       throw std::runtime_error("nothing here selects nodes; info <node> shows one");
     const std::string selected = call.commands().send("selected");
     const VP::View &view = call.view();
@@ -275,25 +247,37 @@ class Inspect final : public VP::Operator {
                                "<path> a file or a folder");
   }
 
-  // Where the graph is: the folder it shows, its names one a row, a folder's with a /
-  // after it; the inside of the node it shows, its files and the nodes inside it as ls
-  // lists them, each recipe unfolded, as the graph shows it; or the view whole.
-  void here(VP::Call &call) const {
-    if (const std::optional<std::string> folder = param_there(call, _folders, "folder")) {
-      const std::vector<std::string> names = call.files().list(*folder);
+  // Where the graph is, as cd answers it from where vulpen started: the view's own
+  // folder, or / at the top of the view vulpen started with, the view whole; a node's
+  // folder, its inside, its files and the nodes inside it as ls lists them, each recipe
+  // unfolded, as the graph shows it; else a folder, its names one a row, a folder's with
+  // a / after it.
+  static void here(VP::Call &call) {
+    if (!registered(call, "cd [<folder>]"))
+      return ls(call, call.view());
+    if (const VP::View *const shown = call.view(call.commands().current());
+        !shown || shown->file != call.view().file)
+      return ls(call, call.view());
+    const std::string answer = call.commands().send("cd");
+    const std::string where = answer.substr(0, answer.find('\n'));
+    const std::filesystem::path folder =
+        std::filesystem::absolute(where).lexically_normal();
+    if (where == "/" ||
+        folder ==
+            std::filesystem::absolute(call.view().file.parent_path()).lexically_normal())
+      return ls(call, call.view());
+    const VP::View &view = call.unfolded();
+    const auto node = std::ranges::find_if(view.nodes, [&](const VP::Node &each) {
+      return !each.folder.empty() && each.folder.lexically_normal() == folder;
+    });
+    if (node == view.nodes.end()) {
+      const std::vector<std::string> names = call.files().list(folder.string());
       for (const std::string &name : names)
         call.reply(name);
       if (names.empty())
         call.reply("the folder holds nothing");
       return;
     }
-    const std::optional<std::string> inside = param_there(call, _graph, "inside");
-    if (!inside)
-      return ls(call, call.view());
-    const VP::View &view = call.unfolded();
-    const auto node = std::ranges::find(view.nodes, *inside, &VP::Node::name);
-    if (node == view.nodes.end())
-      return ls(call, call.view());
     Rows rows;
     for (const std::string &file : node->files)
       rows.emplace_back(file, "");
@@ -552,10 +536,6 @@ class Inspect final : public VP::Operator {
       cost_rows(costs, tree, inner, tree.inside[at], depth + 1, rows);
   }
 
-  // <view>:<node> of a graph in a window, whose inside param it reads, and of the node it
-  // shows a folder from, whose folder param.
-  std::string _graph;
-  std::string _folders;
   VP::Command _ls;
   VP::Command _info;
   VP::Command _stats;
