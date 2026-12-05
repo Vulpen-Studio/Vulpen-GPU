@@ -59,6 +59,8 @@ constexpr std::string_view empty_tab = "editor";
 // hands on, itself last.
 constexpr std::string_view before_port = "before";
 constexpr std::string_view editors_port = "editors";
+// The param naming the file to show, as open sets it.
+constexpr std::string_view file_param = "file";
 // How deep source follows the headers a file includes, how many files it reads at most,
 // and how large one, so a key press reads a bounded share of the tree.
 constexpr std::size_t include_depth = 3;
@@ -489,9 +491,9 @@ namespace {
 // changes nothing.
 void Text::bind(VP::Bind &node) {
   std::string file;
-  if (node.sets("file"))
-    file =
-        (std::filesystem::path(node.folder()) / node.param<std::string>("file")).string();
+  if (node.sets(file_param))
+    file = (std::filesystem::path(node.folder()) / node.param<std::string>(file_param))
+               .string();
   if (std::exchange(_file, file) != file)
     _opening = !file.empty();
   // Watched anew at every bind, as the watches go with the schedule that took them.
@@ -578,19 +580,32 @@ void Text::cook(VP::Cook &frame) {
     follow(frame.files(), frame.commands());
   if (_head)
     take_going(*frame.view(_view));
+  const auto view_of = [&](std::string_view name) { return frame.view(name); };
   if (std::exchange(_opening, false)) {
-    try {
-      route(frame.files(),
-            target([&](std::string_view name) { return frame.view(name); },
-                   frame.commands().current()));
-    } catch (const std::runtime_error &failure) {
-      frame.log(VP::Level::error, failure.what());
+    const std::string current(frame.commands().current());
+    if (const std::string refused = held_elsewhere(view_of, current, _file);
+        !refused.empty()) {
+      frame.log(VP::Level::error, refused);
+      unname(frame.commands());
+    } else {
+      try {
+        route(frame.files(), target(view_of, current));
+      } catch (const std::runtime_error &failure) {
+        frame.log(VP::Level::error, failure.what());
+      }
     }
   }
-  // A file the param names whose tab closed in another editor of the chain, as one a
-  // remove deleted there, leaves the param naming none.
-  if (_head && !_file.empty() && !holder(_file))
-    unname(frame.commands());
+  // The param names a file for open to show as a change: once no editor of the desk
+  // shown holds it, as its tab closed in another editor, as a remove's, or as another
+  // desk shows, it names none, so the same open later shows it, or is refused, naming
+  // the desk holding it; unless a line named it since the bind, for the next bind.
+  if (_head && !_file.empty()) {
+    const VP_VIEW::Editor *const holding = holder(_file);
+    if ((!holding ||
+         !desk_holds(view_of, holding->project(), frame.commands().current())) &&
+        named(*frame.view(_view)) == _file)
+      unname(frame.commands());
+  }
   if (!_documents.empty())
     reread(frame, _documents[_shown]);
   if (_head && holder_named(_typed->focus))
@@ -1018,12 +1033,16 @@ void Text::write_lines(VP::Cook &frame,
 // Only the last of the chain registers commands, for the editors it was handed and
 // itself: write, find and jump act on the editor in focus, or the one in focus last, of
 // the desk shown, and close on the editor holding the file named, or with none on that
-// one. A file the param names opens first, so a script's line after open finds it.
+// one. A file the param names opens first, so a script's line after open finds it; one
+// another desk holds waits for the cook, which refuses it, as this line is another's.
 void Text::command(VP::Call &call) {
-  VP_VIEW::Editor &acted_on = target(
-      [&](std::string_view name) { return call.view(name); }, call.commands().current());
-  if (std::exchange(_opening, false))
+  const auto view_of = [&](std::string_view name) { return call.view(name); };
+  const std::string current(call.commands().current());
+  VP_VIEW::Editor &acted_on = target(view_of, current);
+  if (_opening && held_elsewhere(view_of, current, _file).empty()) {
+    _opening = false;
     route(call.files(), acted_on);
+  }
   if (call.is(_write) || call.is(_write_force)) {
     acted_on.write(call, call.is(_write_force));
   } else if (call.is(_close) || call.is(_close_force) || call.is(_close_left) ||
@@ -1290,8 +1309,15 @@ std::vector<Source> Text::sources(VP::FilePort &files,
   return looked.declaring(name);
 }
 
-// In the editor holding its file, or in the one jump acted on, which takes the focus.
+// In the editor holding its file, or in the one jump acted on, which takes the focus;
+// refused while an editor of another desk holds it.
 void Text::show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &source) {
+  if (const std::string refused =
+          held_elsewhere([&](std::string_view name) { return call.view(name); },
+                         call.commands().current(),
+                         source.file);
+      !refused.empty())
+    throw std::runtime_error(refused);
   VP_VIEW::Editor *const holding = holder(source.file);
   VP_VIEW::Editor &showing = holding ? *holding : editor;
   showing.reveal(call.files(), source.file, source.row, source.column, source.length);
@@ -1341,8 +1367,9 @@ VP_VIEW::Editor *Text::holder_named(std::string_view name) const {
 }
 
 // The file its param names: the last of the chain shows it in the editor holding it, or
-// else in the one given, the chain's target, as a file is open in one editor at a time;
-// any other text node in itself.
+// else in the one given, the chain's target, as a file is open in one editor at a time,
+// one of the desk shown, as held_elsewhere refuses the others first; any other text node
+// in itself.
 void Text::route(VP::FilePort &files, VP_VIEW::Editor &into) {
   if (!_head) {
     open(files, _file, _watched);
@@ -1350,6 +1377,29 @@ void Text::route(VP::FilePort &files, VP_VIEW::Editor &into) {
   }
   VP_VIEW::Editor *const holding = holder(_file);
   (holding ? *holding : into).show(files, _file, _watched);
+}
+
+// Refused while an editor of another desk than the one shown holds the file, as a file
+// is open in one editor at a time (A01) and shows only in that one's desk: naming the
+// desk and the line that goes there, so the person closes it there first. Empty while no
+// editor holds it, or one of the desk shown does, and for any text node but the last of
+// the chain, which routes the files open names.
+template <class Find>
+std::string Text::held_elsewhere(const Find &view_of,
+                                 std::string_view current,
+                                 std::string_view path) const {
+  const VP_VIEW::Editor *const holding = _head ? holder(path) : nullptr;
+  if (!holding || desk_holds(view_of, holding->project(), current))
+    return {};
+  const std::string &project = *holding->project();
+  const bool start = project == start_project;
+  return std::format("{} is open in {}; close it there first: view switch{} goes there",
+                     std::filesystem::path(path)
+                         .lexically_proximate(std::filesystem::current_path())
+                         .generic_string(),
+                     start ? std::string("the start view's desk")
+                           : std::format("{}'s desk", project),
+                     start ? std::string() : " " + project);
 }
 
 // The files of an editor whose node left the view, as the desks part takes away the desk
@@ -1517,6 +1567,27 @@ void Text::drop(VP::CommandPort &commands, std::size_t at) {
 void Text::unname(VP::CommandPort &commands) {
   _file.clear();
   commands.send(std::format("{}: param unset {} file", _view, _name));
+}
+
+// The file its param names as the lines so far left the view, from its folder, as its
+// bind reads it; empty for none. The param of a text node inside a recipe's is the param
+// of that recipe's node, named from it, as text.file.
+std::string Text::named(const VP::View &own) const {
+  const VP::Node *holding = nullptr;
+  for (const VP::Node &node : own.nodes)
+    if (VP::within(_name, node.name) &&
+        (!holding || node.name.size() > holding->name.size()))
+      holding = &node;
+  if (!holding)
+    return {};
+  const std::string key =
+      holding->name.size() == _name.size()
+          ? std::string(file_param)
+          : std::format("{}.{}",
+                        std::string_view(_name).substr(holding->name.size() + 1),
+                        file_param);
+  const std::string_view value = param_value(*holding, key);
+  return value.empty() ? std::string() : (_library / value).string();
 }
 
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes

@@ -162,6 +162,10 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP_VIEW::Editor *holder(std::string_view path) const;
   VP_VIEW::Editor *holder_named(std::string_view name) const;
   void route(VP::FilePort &files, VP_VIEW::Editor &into);
+  template <class Find>
+  std::string held_elsewhere(const Find &view_of,
+                             std::string_view current,
+                             std::string_view path) const;
   void take_going(const VP::View &own);
 
   Grid grid() const;
@@ -192,6 +196,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void follow(VP::FilePort &files, VP::CommandPort &commands);
   void drop(VP::CommandPort &commands, std::size_t at);
   void unname(VP::CommandPort &commands);
+  std::string named(const VP::View &own) const;
   void name_tabs();
 
   VP::Command _write;
@@ -207,8 +212,9 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset
   std::optional<std::string> _project; // the view its desk is for; none for none
-  // Its own folder, in the library, from which jump reaches the engine's headers, as a
-  // node's include path does, where a project's file includes one.
+  // Its own folder, in the library: where its file param counts from, and from which
+  // jump reaches the engine's headers, as a node's include path does, where a project's
+  // file includes one.
   std::filesystem::path _library;
   const VP_VIEW::Editors *_before = nullptr; // a connection's; none for none
   VP_VIEW::Editors *_editors = nullptr;      // those, then itself

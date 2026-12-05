@@ -5,7 +5,9 @@
 # until one is named. jump, as F12 sends it, shows where the name at the caret comes from.
 # Its project param, as the graph's, names the view a desk is for, : the start view alone:
 # the last of a chain of them acts on an editor of the desk shown, the one whose view is
-# current or holds it, and opens a file there that no editor holds.
+# current or holds it, and opens a file there that no editor holds; one an editor of
+# another desk holds is refused, naming that desk, so it is closed there first. The files
+# of an editor whose desk goes, as its project closes, come to the last, changes and all.
 [manifest]
 version = 1
 
