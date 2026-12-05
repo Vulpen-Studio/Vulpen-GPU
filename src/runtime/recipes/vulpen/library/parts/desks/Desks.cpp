@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -119,7 +120,7 @@ class Desks final : public VP::Operator {
     _focus = node.sets("focus") ? node.param<std::string>("focus") : std::string();
     _leave = node.sets("leave") ? split_names(node.param<std::string>("leave"))
                                 : std::vector<std::string>();
-    _rebuilt = true; // as an edit rebuilt the view, so the desks are kept anew
+    _changed = true; // as an edit rebuilt the view, so the desks are kept anew
     const std::string record = node.param<std::string>("view");
     const std::size_t dot = record.find('.');
     if (dot == std::string::npos || dot == 0 || dot + 1 == record.size())
@@ -164,15 +165,65 @@ class Desks final : public VP::Operator {
     if (!std::exchange(_started, true)) {
       _start = frame.view("")->file.parent_path().filename().string();
       find(frame);
+      host(frame);
     }
     _current.assign(frame.commands().current());
     come_and_go(frame);
     show(frame);
-    if (std::exchange(_rebuilt, false))
+    if (std::exchange(_changed, false))
       keep(frame);
     for (const Room &room : _rooms)
       *room.rect = room.desk == _shown ? *_area : VP_VIEW::Rect{};
     name_tabs();
+  }
+
+  // The projects the last run left hosted, from the start view's hosted.log, and the one
+  // it showed: at the first frame, while the run hosts none and no desk came back from a
+  // replay, as quit restart's, so a run whose lines host projects starts as they say. A
+  // project whose manifest went is left out, as view add would host an empty view there,
+  // and one hosted already; a line refused is named, and the rest go on.
+  void host(VP::Cook &frame) {
+    const std::filesystem::path folder = folder_of(frame, "");
+    if (folder.empty() || !_desks.empty() ||
+        !std::ranges::empty(projects(*frame.view(""), _view)))
+      return;
+    const std::string path = (folder / kept_folder / hosted_file).string();
+    if (!exists(frame.files(), path))
+      return;
+    std::string text;
+    try {
+      text = frame.files().read(path);
+    } catch (const std::runtime_error &failure) {
+      frame.log(VP::Level::warn, failure.what());
+      return;
+    }
+    refused_at(text, [&](std::string_view line) {
+      if (const std::string why = left_out(frame, line); !why.empty())
+        frame.log(VP::Level::info,
+                  std::format("{}: {} is left out: {}", path, line, why));
+      else if (frame.commands().send(line).empty())
+        frame.log(
+            VP::Level::warn,
+            std::format("{}: {} was refused, so the run starts without it", path, line));
+      return true;
+    });
+  }
+
+  // Why a line of hosted.log is not for this run; empty for one that is: a view add of a
+  // view not hosted yet whose manifest is there, or a view switch to a view hosted.
+  static std::string left_out(VP::Cook &frame, std::string_view line) {
+    std::vector<std::string_view> words;
+    for (const auto word : std::views::split(line, ' '))
+      words.emplace_back(word.begin(), word.end());
+    if (words.size() == 4 && words[0] == "view" && words[1] == "add")
+      return frame.view(words[2]) ? std::format("{} is hosted already", words[2])
+             : !exists(frame.files(), std::string(words[3]))
+                 ? std::format("{} is gone", words[3])
+                 : std::string();
+    if (words.size() == 3 && words[0] == "view" && words[1] == "switch")
+      return frame.view(words[2]) ? std::string()
+                                  : std::format("{} is not hosted", words[2]);
+    return "it is no view add or view switch";
   }
 
   // The desks a replay of the log added, as a restart's, each for the view the param its
@@ -452,10 +503,24 @@ class Desks final : public VP::Operator {
   }
 
   // Each desk's file, once an edit rebuilt the view, written where the desk changed, so
-  // a run started anew brings it back as it was left; a file that cannot be written is
-  // named once.
+  // a run started anew brings it back as it was left, and the projects' file, where they
+  // or the desk shown changed; a file that cannot be written is named once.
   void keep(VP::Cook &frame) {
     const VP::View &own = *frame.view(_view);
+    if (const std::filesystem::path start = folder_of(frame, ""); !start.empty()) {
+      const Desk *const shown = desk_named(_shown);
+      std::string text = hosted_text(projects(*frame.view(""), _view),
+                                     shown && !shown->view.empty() ? shown->view : "");
+      if (text != _hosted)
+        try {
+          frame.files().save((start / kept_folder / hosted_file).string(), text);
+          _hosted = std::move(text);
+        } catch (const std::runtime_error &failure) {
+          if (!std::exchange(_unhosted, true))
+            frame.log(VP::Level::warn,
+                      std::format("the projects are not kept: {}", failure.what()));
+        }
+    }
     for (Desk &desk : _desks) {
       if (desk.folder.empty())
         continue;
@@ -600,6 +665,7 @@ class Desks final : public VP::Operator {
       const bool first = _shown.empty();
       _shown = wanted->name;
       _tabs_named = false;
+      _changed = true; // so the projects' file names the desk shown
       if (first ? focus.empty() : !in_desk(focus, _shown))
         give_keys(frame, *desk_named(_shown));
       return;
@@ -679,7 +745,10 @@ class Desks final : public VP::Operator {
   std::string _current;              // the current view, as the frame began
   bool _tabs_named = false;
   bool _started = false; // whether its first frame looked for the desks
-  bool _rebuilt = false; // it bound since it last kept the desks
+  // It bound, or the desk shown changed, since it last kept the desks and the projects.
+  bool _changed = false;
+  std::string _hosted;    // what the projects' file holds, as last written
+  bool _unhosted = false; // writing it failed, which the log said once
 };
 
 } // namespace

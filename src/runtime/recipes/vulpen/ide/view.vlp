@@ -105,7 +105,8 @@ recipe = menus
 # itself as a person leaves it, its panels, the files its editors hold and where its
 # graphs are, in desk.log in its view's .vulpen folder, and comes from that at the next
 # start while these files read as they did; a pane, which the panes part adds, it leaves
-# to that part.
+# to that part. The projects open, and the desk shown, come back the same way, from
+# hosted.log in the start view's .vulpen folder, in a run that hosts none of its own.
 [node "ide.desks"]
 recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log

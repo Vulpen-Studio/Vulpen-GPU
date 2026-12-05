@@ -12,8 +12,9 @@
 
 // Only Desks.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: how the lines of a desk's files
-// mark its names, and what the desks part keeps of a desk as a person left it, between
-// runs, in a file in its view's folder: the lines that add it as it is.
+// mark its names, and what the desks part keeps as a person left it, between runs: of a
+// desk, in a file in its view's folder, the lines that add it as it is; of the projects,
+// in a file in the start view's, the lines that host them again and show the one shown.
 namespace {
 
 // "But Mary kept all these things, and pondered them in her heart." Luke 2:19
@@ -30,11 +31,15 @@ constexpr std::string_view kept_folder = ".vulpen";
 constexpr std::string_view desk_file = "desk.log";
 constexpr std::string_view written_line = "# written ";
 constexpr std::string_view desk_head =
-    "# The desk as a person left it, which the desks part adds it by at the next start "
-    "in\n"
-    "# place of the lines of its files, while those read as they did when it was kept:\n"
-    "# its panels, the files its editors hold and where its graphs are. Deleting this\n"
-    "# file brings the desk as its files have it.\n";
+    "# The desk as a person left it, which the desks part adds it by at the next\n"
+    "# start in place of the lines of its files, while those read as they did when\n"
+    "# it was kept: its panels, the files its editors hold and where its graphs are.\n"
+    "# Deleting this file brings the desk as its files have it.\n";
+constexpr std::string_view hosted_file = "hosted.log";
+constexpr std::string_view hosted_head =
+    "# The projects a person left hosted, and the one shown, which the desks part\n"
+    "# hosts and shows again at the next start that hosts none and brings back no\n"
+    "# desk, as a replay of the log does. Deleting this file starts with none.\n";
 
 // Each line of a file's text, but its notes and its empty lines, with its number, handed
 // on until one is refused: the number of that one; none for none.
@@ -114,6 +119,18 @@ struct Marks {
     return text.append(value);
   }
 };
+
+// The projects as the lines that host them again, under the file's head, then the line
+// that shows the view of the desk shown, none for the start view's.
+template <class Projects>
+std::string hosted_text(Projects &&projects, std::string_view shown) {
+  std::string text(hosted_head);
+  for (const VP::Child &child : projects)
+    text.append(std::format("view add {} {}\n", child.name, child.file.string()));
+  if (!shown.empty())
+    text.append(std::format("view switch {}\n", shown));
+  return text;
+}
 
 // A desk as the lines that add it as it is, under the file's head and the line naming
 // the files it was kept against: each node inside it with its words, as node add takes

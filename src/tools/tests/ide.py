@@ -93,12 +93,14 @@ CLI = RUNTIME / "recipes" / "vulpen" / "cli" / "view.vlp"
 IDE = RUNTIME / "recipes" / "vulpen" / "ide" / "view.vlp"
 # The ide's font is the library's part, so it keeps its zoom in the library's folder;
 # its docking part keeps the panels as they were left beside the ide's manifest, and its
-# desks part each desk beside its view's, which each run starts without, so every run
-# starts from the manifest's and the desks' files of lines.
+# desks part each desk beside its view's and the projects left hosted beside the start
+# view's, which each run starts without, so every run starts from the manifest's and the
+# desks' files of lines, hosting what its lines host.
 ZOOMED = RUNTIME / "recipes/vulpen/library/parts/font/.vulpen/font.ini"
 LAID = RUNTIME / "recipes/vulpen/ide/.vulpen/layout.log"
 TRIANGLE = RUNTIME.parents[1] / "projects" / "triangles" / "triangle"
-DESKS = [folder / ".vulpen" / "desk.log" for folder in (CLI.parent, IDE.parent, TRIANGLE)]
+DESKS = [*(folder / ".vulpen" / "desk.log" for folder in (CLI.parent, IDE.parent, TRIANGLE)),
+         CLI.parent / ".vulpen" / "hosted.log"]
 IGNORED = "window pointer ignore"  # the desktop's pointer unheard, the script's alone
 DESK = "ide.desks.cli"  # the desk of the view vulpen starts with, the cli
 PRESENT = [f"view load {TRIANGLE}"]  # presented as it comes

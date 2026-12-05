@@ -24,7 +24,11 @@
 # while the files read the same; else from its files, the log saying why, and is kept
 # anew. Its leave param names the recipes of nodes another part adds inside a desk, as
 # the panes part's pane, joined by commas, which the file leaves to that part, as it
-# leaves the chains the desks join.
+# leaves the chains the desks join. The projects hosted, and the view of the desk shown
+# but the start view's, are kept so in hosted.log in the start view's .vulpen folder, as
+# view add and view switch lines, which the first frame of a run that hosts no project
+# and brings back no desk, as a replay of the log does, sends again: a project whose
+# manifest is gone is left out, and a line refused is named.
 [manifest]
 version = 1
 
