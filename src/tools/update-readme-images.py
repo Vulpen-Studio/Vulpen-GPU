@@ -112,19 +112,23 @@ def zoom_out(steps: int) -> list[str]:
     return ["ide: zoom out"] * steps
 
 
-# The desk the ide adds for the view vulpen started with, whose panels the scenes arrange.
+# The desks whose panels the scenes arrange: the one the ide adds for the view vulpen
+# started with, ray-cubes' once it loads, which shows while it is current, and the ide's
+# own once a view switch makes it current.
 DESK = "ide.desks.cli"
+RAYS = "ide.desks.ray-cubes"
+IDE = "ide.desks.ide"
 
 
-def ratio(split: str, value: float) -> list[str]:
+def ratio(split: str, value: float, desk: str = DESK) -> list[str]:
     """The share of a dock its first half takes: dock's the panels over the terminal,
     top's the editor beside the rest, side's the graph over the output panel."""
-    return [f"ide: param set {DESK}.{split}.split ratio {value}"]
+    return [f"ide: param set {desk}.{split}.split ratio {value}"]
 
 
-def panels(verb: str, *names: str) -> list[str]:
+def panels(verb: str, *names: str, desk: str = DESK) -> list[str]:
     """panel hide, show or maximize, which a second maximize gives back, of each panel."""
-    return [f"ide: panel {verb} {DESK}.{name}-panel" for name in names]
+    return [f"ide: panel {verb} {desk}.{name}-panel" for name in names]
 
 
 def park(width: int) -> list[str]:
@@ -159,8 +163,10 @@ def pause(lines: int) -> list[str]:
 
 CLEAR = ["input key down control", "input key down l", "input key up l",
          "input key up control"]
-INSIDE_IDE = ["ide: param unset ide.desks.cli.graph.relations folder", "view switch ide",
-              "ide: param set ide.desks.cli.graph.graph inside ide", "ide: focus"]
+# The ide's own desk, which comes as it is current, its graph given the room and showing
+# the inside of the node its nodes are in.
+INSIDE_IDE = ["view switch ide", *panels("maximize", "graph", desk=IDE),
+              f"ide: param set {IDE}.graph.graph inside ide", "ide: focus"]
 # Ray-cubes held still: the cubes, the camera and the lamp each where it is at frame 0,
 # however many frames the lines before took, so it draws alike on every run (C01).
 HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
@@ -179,12 +185,12 @@ HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
 # moves 3 rows a step, so -49.67 steps bring Camera.cpp's class, at row 150, to the top.
 WIDE = "2400x860"
 HERO_LINES = [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.cpp"),
-              *typed("info camera"), *panels("hide", "terminal", "tree"),
-              *ratio("top", 0.4), *ratio("side", 0.46), *zoom_out(7),
+              *typed("info camera"), *panels("hide", "terminal", "tree", desk=RAYS),
+              *ratio("top", 0.4, RAYS), *ratio("side", 0.46, RAYS), *zoom_out(7),
               *fit(1682, 193, 13, 2400), "ide: zoom reset", *zoom(5),
-              "ide: param unset ide.desks.cli.panes interact",
+              "ide: param unset ide.panes interact",
               *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
-              "ide: param set ide.desks.cli.panes interact yes"]
+              "ide: param set ide.panes interact yes"]
 HERO = {"hero": [*HERO_LINES, "ide: focus"]}
 # The hero's animation, docs/images/hero.avif, which the README shows over hero.png where
 # a browser plays AVIF: the same scene with the cubes turning at the speed ray-cubes'
@@ -217,8 +223,9 @@ CLEARED_MS = 1200
 
 def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
     """The terminal's pictures, each a stroke or an enter, and how long each shows."""
-    scenes = {"terminal-0": [*panels("maximize", "editor"), *panels("maximize", "terminal"),
-                             "ide: focus ide.desks.cli.terminal.command-line", *CLEAR,
+    scenes = {"terminal-0": [*panels("maximize", "editor", desk=RAYS),
+                             *panels("maximize", "terminal", desk=RAYS),
+                             f"ide: focus {RAYS}.terminal.command-line", *CLEAR,
                              f": param set cli.snapshot wait {TYPING_WAIT}"]}
     delays = [CLEARED_MS]
     for line in lines:
@@ -236,10 +243,10 @@ TERMINAL, TERMINAL_DELAYS = typing(["ls", "info rays"])
 # Three squares side by side: the graph, a shader and the terminal, each given the window.
 TILES = {
     "tile-graph": [*CLEAR, "view load ray-cubes", *HELD, "cd bounce1",
-                   *panels("maximize", "graph"), *zoom_out(2), *fit(600, 586, 11, 1200),
-                   "ide: zoom reset", *zoom(9), "ide: focus"],
-    "tile-code": [*panels("maximize", "graph"), "cd ..", "open Rays.comp",
-                  *panels("maximize", "editor"), "ide: focus"],
+                   *panels("maximize", "graph", desk=RAYS), *zoom_out(2),
+                   *fit(600, 586, 11, 1200), "ide: zoom reset", *zoom(9), "ide: focus"],
+    "tile-code": [*panels("maximize", "graph", desk=RAYS), "cd ..", "open Rays.comp",
+                  *panels("maximize", "editor", desk=RAYS), "ide: focus"],
     **TERMINAL,
 }
 # The sections' pictures: the manifest beside its graph, the project in the whole window,
@@ -249,12 +256,13 @@ TILES = {
 # home fits each, and the ide's picture has the text three steps smaller, for its bars.
 DETAILS = {
     "manifest": [*CLEAR, "view load ray-cubes", "open",
-                 *panels("hide", "output", "terminal", "tree"), *zoom(5), "ide: focus"],
+                 *panels("hide", "output", "terminal", "tree", desk=RAYS), *zoom(5),
+                 "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
-    "cli": ["ide: mode edit", *panels("maximize", "terminal"),
-            "ide: focus ide.desks.cli.terminal.command-line", *CLEAR, *typed("help"), *typed("ls"),
-            *typed("info rays"), "ide: focus"],
-    "graph-repository": [*panels("maximize", "terminal", "graph"), *zoom_out(7),
+    "cli": ["ide: mode edit", *panels("maximize", "terminal", desk=RAYS),
+            f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("help"),
+            *typed("ls"), *typed("info rays"), "ide: focus"],
+    "graph-repository": [*panels("maximize", "terminal", "graph", desk=RAYS), *zoom_out(7),
                          *graph("../../"), *pause(60), *fit(960, 560, 4, 1920),
                          "ide: zoom reset", *zoom(5), "ide: focus"],
     "graph-ide": [*zoom_out(3), *INSIDE_IDE, *pause(5), "ide: focus"],
