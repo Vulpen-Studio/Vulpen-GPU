@@ -576,6 +576,8 @@ void Text::bind(VP::Bind &node) {
 void Text::cook(VP::Cook &frame) {
   if (!frame.files().moved().empty())
     follow(frame.files(), frame.commands());
+  if (_head)
+    take_going(*frame.view(_view));
   if (std::exchange(_opening, false)) {
     try {
       route(frame.files(),
@@ -1348,6 +1350,32 @@ void Text::route(VP::FilePort &files, VP_VIEW::Editor &into) {
   }
   VP_VIEW::Editor *const holding = holder(_file);
   (holding ? *holding : into).show(files, _file, _watched);
+}
+
+// The files of an editor whose node left the view, as the desks part takes away the desk
+// of a project that closed, come to the last of the chain, changes and all, so a close
+// never loses typed text (A02): the node goes at the next build, after the cook that
+// sees it gone, as the desks part cooks before the editors it seats. A node of the view
+// that holds the editor but not the last, as its desk, says it stays. Each editor of a
+// chain is a text node, as only the text part is one.
+void Text::take_going(const VP::View &own) {
+  for (VP_VIEW::Editor *const editor : *_editors) {
+    auto *const going = dynamic_cast<Text *>(editor);
+    if (!going || going == this || going->_documents.empty() ||
+        std::ranges::any_of(own.nodes, [&](const VP::Node &node) {
+          return VP::within(going->_name, node.name) && !VP::within(_name, node.name);
+        }))
+      continue;
+    for (Document &document : going->_documents)
+      if (!holds(document.path)) {
+        document.restyle = true;
+        _documents.push_back(std::move(document));
+      }
+    going->_documents.clear();
+    going->_shown = 0;
+    going->name_tabs();
+    name_tabs();
+  }
 }
 
 // Read when it opens, so the editor holds it as typed; a watch given to a file open

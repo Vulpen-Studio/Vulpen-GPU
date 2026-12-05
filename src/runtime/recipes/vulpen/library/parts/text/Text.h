@@ -162,6 +162,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP_VIEW::Editor *holder(std::string_view path) const;
   VP_VIEW::Editor *holder_named(std::string_view name) const;
   void route(VP::FilePort &files, VP_VIEW::Editor &into);
+  void take_going(const VP::View &own);
 
   Grid grid() const;
   bool focused() const;
