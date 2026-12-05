@@ -148,12 +148,18 @@ class Modes final : public VP::Operator {
     // It reads the keys no part in focus takes, so escape comes here only once the part
     // in focus let go of its selection and of the focus. In edit mode escape runs quit in
     // the terminal, as a key's chord runs its line, so the terminal shows it and what it
-    // answers, as quit's refusal while work would be lost. In perform mode the project
-    // presented takes escape, as its own menu may, and the keymap's shift+escape leaves.
+    // answers, as quit's refusal while work would be lost; with no terminal, as it is,
+    // the log showing that. In perform mode the project presented takes escape, as its
+    // own menu may, and the keymap's shift+escape leaves.
     for (const VP::Event &event : _typed->to(""))
       if (!_perform && event.kind == VP::Event::Kind::key && event.down &&
-          event.name == escape)
-        frame.commands().send("type quit");
+          event.name == escape) {
+        const std::vector<VP::Usage> usages = frame.commands().usages();
+        const bool typed =
+            std::ranges::find(usages, "type <value>...", &VP::Usage::usage) !=
+            usages.end();
+        frame.commands().send(typed ? "type quit" : "quit");
+      }
     const auto erred = [](const VP::Logged &line) {
       return line.level == VP::Level::error;
     };

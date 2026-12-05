@@ -27,6 +27,7 @@ edit, another key -> sent []; edit (10,20)+(200,100), perform (0,0)+(0,0); point
 edit, escape -> sent ["gpu", "type quit"]; edit (10,20)+(200,100), perform (0,0)+(0,0); pointer held 1
 edit, escape let go -> sent []; edit (10,20)+(200,100), perform (0,0)+(0,0); pointer held 1
 edit, escape to the editor in focus -> sent []; edit (10,20)+(200,100), perform (0,0)+(0,0); pointer held 1
+edit, escape, no terminal -> sent ["quit"]; edit (10,20)+(200,100), perform (0,0)+(0,0); pointer held 1
 escape, p1 presented -> sent []; edit (0,0)+(0,0), perform (10,20)+(200,100); pointer ["p1 at (43.33333 20) size (133.33334 100)"]
 nothing presented, none hosted -> sent ["mode edit"]; edit (0,0)+(0,0), perform (10,20)+(200,100); pointer none
 p1 presented, no longer hosted -> sent []; edit (0,0)+(0,0), perform (10,20)+(200,100); pointer ["p1 at (43.33333 20) size (133.33334 100)"]

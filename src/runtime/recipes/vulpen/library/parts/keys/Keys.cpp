@@ -23,8 +23,8 @@ namespace {
 
 constexpr std::string_view keymap_file = "keymap.ini";
 constexpr std::string_view typed_port = "typed";
-// The terminal's command a chord's line runs through, so the terminal shows it and what
-// it answers, as a line a person typed there (V06).
+// The terminal's command a chord's line runs through, where one registers it, so the
+// terminal shows it and what it answers, as a line a person typed there (V06).
 constexpr std::string_view type_command = "type";
 // The keys a chord holds while it presses its last, as the input port names them; a bit
 // each, in this order, in what a chord holds.
@@ -83,10 +83,11 @@ std::size_t equals_of(std::string_view text) {
   return equals;
 }
 
-// Each row binds a chord to the line it sends, as control+s = write.
-std::vector<Chord> chords_of(std::string_view keymap,
-                             const VP::InputPort &input,
-                             std::span<const VP::Usage> usages) {
+// Each row binds a chord to the line it sends, as control+s = write. Whether a command
+// takes the line is asked as the chord is pressed, as the panels whose commands a
+// keymap names may come after it, or go; one that none takes is refused then, naming
+// its cause.
+std::vector<Chord> chords_of(std::string_view keymap, const VP::InputPort &input) {
   std::vector<Chord> chords;
   for (const Row &row : rows_of(keymap)) {
     const std::string_view text = row.text;
@@ -101,14 +102,6 @@ std::vector<Chord> chords_of(std::string_view keymap,
           }))
         throw std::runtime_error(
             std::format("{} is given twice", trim(text.substr(0, equals))));
-      if (!registered(chord.command, usages))
-        throw std::runtime_error(std::format("no command takes {}", chord.command));
-      if (!registered(type_command, usages))
-        throw std::runtime_error(
-            std::format("{} runs in a terminal, through its {}, which no terminal in a "
-                        "window registered",
-                        chord.command,
-                        type_command));
       chords.push_back(std::move(chord));
     } catch (const std::runtime_error &mistake) {
       throw std::runtime_error(
@@ -119,13 +112,13 @@ std::vector<Chord> chords_of(std::string_view keymap,
 }
 
 // One owner for where a key goes: a keymap chord runs the line it binds in the terminal,
-// through its type, as if typed there, so the terminal shows it and what it answers; any
-// other key, and text, goes to the node in focus, so a key does nothing a typed command
-// cannot.
-// Its focus param names the node that has the focus at first, and the focus command moves
-// it, or with no node leaves no node in focus, when the keys go to a node that reads
-// those no node in focus takes. The keymap is read again once it changes; a mistake in it
-// stops the node, naming the line (A02).
+// through its type, as if typed there, so the terminal shows it and what it answers, or
+// as it is with no terminal, the log showing the answer; any other key, and text, goes
+// to the node in focus, so a key does nothing a typed command cannot.
+// Its focus param, if set, names the node that has the focus at first, and the focus
+// command moves it, or with no node leaves no node in focus, when the keys go to a node
+// that reads those no node in focus takes. The keymap is read again once it changes; a
+// mistake in it stops the node, naming the line (A02).
 class Keys final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _focus = node.command("focus [<node>]",
@@ -133,7 +126,7 @@ class Keys final : public VP::Operator {
                           "them from the keys part; with none, to no node in focus");
     _name = node.name();
     _view = node.view_name();
-    _start = node.param<std::string>("focus");
+    _start = node.sets("focus") ? node.param<std::string>("focus") : std::string();
     _keymap = node.file(keymap_file);
     _typed = &node.output<VP_VIEW::Typed>(typed_port);
   }
@@ -143,7 +136,7 @@ class Keys final : public VP::Operator {
     _typed->events.clear();
     const std::string_view keymap = frame.files().text(_keymap);
     if (!_read || keymap != *_read) {
-      _chords = chords_of(keymap, frame.input(), frame.commands().usages());
+      _chords = chords_of(keymap, frame.input());
       _read.emplace(keymap);
     }
     give_focus(frame);
@@ -158,13 +151,14 @@ class Keys final : public VP::Operator {
   }
 
   // A focus line takes effect here, before the keys are handed on, so every node that
-  // reads them in a frame finds the same node in focus. The param gives the focus at the
-  // start, unless a line gave it first, as a script may; a rebuild leaves it. The
+  // reads them in a frame finds the same node in focus. The param, if set, gives the
+  // focus at the start, unless a line gave it first, as a script may; a rebuild leaves
+  // it. The
   // modifiers held go down again for the node taking it, as their presses went to the
   // one before, so control held from the control+f that opened a find bar still holds
   // there, as control+v then pastes.
   void give_focus(VP::Cook &frame) {
-    if (!_started && !_next)
+    if (!_started && !_next && !_start.empty())
       frame.commands().send(std::format("focus {}", _start));
     _started = true;
     if (!_next)
@@ -196,7 +190,9 @@ class Keys final : public VP::Operator {
     if (chord && !_typed->events.empty())
       return false;
     if (chord)
-      frame.commands().send(std::format("{} {}", type_command, chord->command));
+      frame.commands().send(registered(type_command, frame.commands().usages())
+                                ? std::format("{} {}", type_command, chord->command)
+                                : chord->command);
     else
       _typed->events.push_back(event);
     refocus = chord || (event.kind == VP::Event::Kind::key && event.down &&
@@ -248,7 +244,7 @@ class Keys final : public VP::Operator {
   VP::Command _focus;
   std::string _name;
   std::string _view;                // the one it runs in
-  std::string _start;               // the node its focus param names
+  std::string _start;               // the node its focus param names, if set
   bool _started = false;            // whether the param gave the focus yet
   std::optional<std::string> _next; // the node a focus line gave, for the next frame
   VP::File _keymap;

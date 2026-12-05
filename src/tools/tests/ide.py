@@ -62,7 +62,7 @@ panel must not follow, moves the Perform panel right of the terminal, and drags 
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
 over, and must rebuild with no line refused but one typed then: the Perform panel into the
 graph's, which must be refused naming both kinds, as a panel holds one kind. No node of
-any run may stop, as one whose menu.ini or keymap names a line no command takes would.
+any run may stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
 starts from the manifest's panels. Each run's script first sends window pointer ignore,

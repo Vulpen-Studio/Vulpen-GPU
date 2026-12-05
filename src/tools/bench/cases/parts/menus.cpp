@@ -20,6 +20,7 @@
 // wants; escape, or a press anywhere but on a word, shuts it and gives the focus back.
 // A step is a line or a frame; its rows are numbered, as the record sorts its rows, and
 // each step's name starts with its number, so the rows read in the order they ran.
+// It runs past 800 lines (CPP12), as the bench builds a part's cases from one file.
 
 namespace VP::bench {
 
@@ -79,6 +80,17 @@ std::vector<std::string> ide_usages() {
           "graph show <path>",
           "tree show <path>",
           "menu [<value>...]"};
+}
+
+// The room the graph's find bar leaves and the graph's place, as the ide connects them
+// to the menus.
+std::vector<Connection> connected() {
+  return {{.name = "area",
+           .from = {.node = "bar", .port = "rest"},
+           .to = {{.node = "ide.menus", .port = "area"}}},
+          {.name = "place",
+           .from = {.node = "graph", .port = "place"},
+           .to = {{.node = "ide.menus", .port = "place"}}}};
 }
 
 // A project: a node a with a compute shader, its C++, notes, a hidden file and a folder;
@@ -214,10 +226,13 @@ struct Framed {
 
   explicit Framed(const Rows &rows,
                   Params params = {{"line", "ide.terminal.line"},
-                                   {"shows", "ide.terminal"}})
+                                   {"shows", "ide.terminal"}},
+                  bool joined = true)
       : node(std::move(params)), place(tree(rows)), proj(place / "proj") {
     node.bind.node_name = "ide.menus";
     node.bind.view_named = "ide";
+    if (joined)
+      node.bind.in_view.connections = connected();
     node.bound();
     node.files.node_files = {(place / "menus" / "menu.ini").string()};
     node.cook.file_port = &node.files;
@@ -329,21 +344,30 @@ struct Framed {
 } // namespace
 
 void cases(Bench &bench) {
-  // Its command, with its usage and help (RV04), its params, its file and its ports.
+  // Its command, with its usage and help (RV04), its params, its file and its ports:
+  // the area and the place only where connected.
   bench.check("Menus.cpp/Menus::bind", [](Rows &rows) {
-    for (const Params &params : {Params{{"line", "t.line"}, {"shows", "t"}},
-                                 Params{{"line", "t.line"}},
-                                 Params{}}) {
-      Running<Menus> node(params);
-      std::vector<std::string> lines;
-      try {
-        node.bound();
-        lines = node.bind.asked;
-      } catch (...) {
-        lines.push_back(thrown());
+    for (const bool joined : {false, true})
+      for (const Params &params : {Params{{"line", "t.line"}, {"shows", "t"}},
+                                   Params{{"line", "t.line"}},
+                                   Params{}}) {
+        Running<Menus> node(params);
+        node.bind.node_name = "ide.menus";
+        if (joined)
+          node.bind.in_view.connections = connected();
+        std::vector<std::string> lines;
+        try {
+          node.bound();
+          lines = node.bind.asked;
+        } catch (...) {
+          lines.push_back(thrown());
+        }
+        told(rows,
+             std::format("{} params{}",
+                         params.size(),
+                         joined ? ", area and place connected" : ""),
+             std::move(lines));
       }
-      told(rows, std::format("{} params", params.size()), std::move(lines));
-    }
   });
 
   bench.check("Lines.h/words_of", [](Rows &rows) {
@@ -368,13 +392,9 @@ void cases(Bench &bench) {
   });
 
   // A line's columns, the placeholder a column lists, and what the line asks: refused
-  // where no command takes it, or it takes more columns than the menu has.
+  // where it sends no line, or takes more columns than the menu has; whether a command
+  // takes it is asked as it is pressed.
   bench.check("Lines.h/line_of", [](Rows &rows) {
-    // A usage's words are views: the strings outlive the rows.
-    const std::vector<std::string> listed = ide_usages();
-    std::vector<Usage> usages;
-    for (const std::string &usage : listed)
-      usages.push_back({.usage = usage, .help = {}});
     for (const std::string_view text : {"connect <link>",
                                         "param set {} <key> <value>",
                                         "new {/}/<start>",
@@ -394,7 +414,7 @@ void cases(Bench &bench) {
                                         "zoom in <link>",
                                         "copy {} <file>"}) {
       try {
-        const ::Line line = line_of(text, "s", usages);
+        const ::Line line = line_of(text, "s");
         rows.row(std::format(
             "{} -> columns {}, first {}, listed {} {}{}{}{}{}{}",
             text,
@@ -417,16 +437,11 @@ void cases(Bench &bench) {
   // Each line under its section, in order; refused, naming the line, for a line before
   // a section, a section no name or one the command takes itself, and a line twice.
   bench.check("Lines.h/lines_of", [](Rows &rows) {
-    // A usage's words are views: the strings outlive the rows.
-    const std::vector<std::string> listed = ide_usages();
-    std::vector<Usage> usages;
-    for (const std::string &usage : listed)
-      usages.push_back({.usage = usage, .help = {}});
     const std::string shipped =
         Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" / "library" /
                     "parts" / "menus" / "menu.ini");
     std::vector<std::string> sections;
-    for (const ::Line &line : lines_of(shipped, usages))
+    for (const ::Line &line : lines_of(shipped))
       if (sections.empty() || !sections.back().starts_with(line.section + " "))
         sections.push_back(line.section + " 1");
       else
@@ -444,7 +459,7 @@ void cases(Bench &bench) {
                                         "[a]\ncd .. # back\nnope {}\n"}) {
       try {
         std::vector<std::string> read;
-        for (const ::Line &line : lines_of(text, usages))
+        for (const ::Line &line : lines_of(text))
           read.push_back(std::format("[{}] {}", line.section, ::joined(line.words)));
         rows.row(std::format("{} -> {}", escaped(text), show(read, rows.names())));
       } catch (...) {
@@ -578,6 +593,28 @@ void cases(Bench &bench) {
     // Opened for nothing: a line naming what was pressed begun up to its mark.
     pressing(
         "21 new, opened for nothing", {"ground", "project"}, {"press", "ground", "new"});
+    // No terminal registers type: a whole line runs as typed at the graph's folder, in
+    // the current view; one begun is refused, as only a terminal finishes it; and with
+    // the place unconnected, as typed where vulpen started.
+    const auto untyped = [&](Framed &frame) {
+      std::vector<std::string> usages = ide_usages();
+      std::erase(usages, "type <line>");
+      frame.commands.listed = usages;
+    };
+    Framed bare(rows);
+    untyped(bare);
+    bare.opened(rows, "22 info, no terminal 1", {"node", "for", "a"});
+    bare.menu(rows, "22 info, no terminal 2 press", {"press", "node", "info"});
+    Framed unfinished(rows);
+    untyped(unfinished);
+    unfinished.opened(rows, "23 new, begun, no terminal 1", {"node", "for", "a"});
+    unfinished.menu(rows, "23 new, begun, no terminal 2 press", {"press", "node", "new"});
+    Framed placeless(
+        rows, {{"line", "ide.terminal.line"}, {"shows", "ide.terminal"}}, false);
+    untyped(placeless);
+    placeless.opened(rows, "24 info, no terminal, no place 1", {"node", "for", "a"});
+    placeless.menu(
+        rows, "24 info, no terminal, no place 2 press", {"press", "node", "info"});
   });
 
   // With several pressed: the lines joining them first, then a rule, then those run once

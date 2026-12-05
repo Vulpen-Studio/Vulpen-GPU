@@ -1313,6 +1313,11 @@ def chords(copy: Copy, state: State, vulpen: Vulpen) -> Vulpen:
             if not any(f"command: {sends}" in text for text in said):
                 copy.find(state.name, f"the chord {chord} did not send {sends!r}", chord,
                           answers(said))
+            # The keys part asks whether a command takes a chord's line only as it is
+            # pressed, as panels come and go, so a misspelt line is found here.
+            if unknown := [error for error in refusals(said) if "unknown command" in error]:
+                copy.find(state.name, f"no command takes the chord {chord}'s line", chord,
+                          unknown)
         except Ended as why:
             vulpen = ended(copy, state, vulpen, why)
     return vulpen

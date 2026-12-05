@@ -72,11 +72,11 @@ struct Entry {
   bool joins = false;
 };
 
-// A line a press hands the terminal, as its type takes it, and whether it is only begun,
-// for the person to finish there.
+// A line a press hands on, as a person types it: whole; or only begun, for the person to
+// finish in the terminal, which its type's begin or list takes.
 struct Handing {
   std::string line;
-  bool begun = false;
+  std::string_view begun;
 };
 
 // A line joining two loose ports alike, as a column shows it: for one node its port and
@@ -99,10 +99,12 @@ struct Look {
 // The menus menu.ini gives, by the kind of thing a right press is on. Each line is a
 // command as the terminal takes it (V06), shown a word a column, so a menu teaches the
 // line it sends. A press on the word that ends a line hands it to the terminal's type,
-// which runs it as if typed, so the terminal shows it and its answer. A part that knows
+// which runs it as if typed, so the terminal shows it and its answer; with no terminal
+// it runs as typed at the graph's folder, the log showing its answer. A part that knows
 // what was pressed opens a menu with menu <kind> [<section>...] for <name>..., as the
 // graph and a tab do. menu.ini says at its top what its lines may hold; a mistake in it
-// stops the node, naming the line (A02).
+// stops the node, naming the line (A02). Whether a command takes a line is asked as it
+// is pressed, as the panels whose commands its lines name may come after it, or go.
 class Menus final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _menu = node.command(
@@ -115,32 +117,33 @@ class Menus final : public VP::Operator {
         "does; with none, shuts the menus");
     _name = node.name();
     _view = node.view_name();
-    _line = node.param<std::string>("line");
+    _line = node.sets("line") ? node.param<std::string>("line") : std::string();
     _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
     _file = node.file(menu_file);
     _typed = &node.input<VP_VIEW::Typed>("typed");
-    _area = &node.input<VP_VIEW::Rect>("area");
+    const std::string_view name = _name;
+    const auto connected = [&](std::string_view port) {
+      return std::ranges::any_of(
+          node.view().connections, [&](const VP::Connection &connection) {
+            return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
+              return to.node == name && to.port == port;
+            });
+          });
+    };
+    _area = connected("area") ? &node.input<VP_VIEW::Rect>("area") : nullptr;
     _columns = {&node.output<VP_VIEW::Items>("first"),
                 &node.output<VP_VIEW::Items>("second"),
                 &node.output<VP_VIEW::Items>("third")};
     _at = &node.output<VP_VIEW::Rect>("at");
-    _place = &node.input<VP_VIEW::Place>("place");
-    const std::string_view name = _name;
-    _terminals =
-        std::ranges::any_of(node.view().connections,
-                            [&](const VP::Connection &connection) {
-                              return std::ranges::any_of(
-                                  connection.to, [&](const VP::Endpoint &to) {
-                                    return to.node == name && to.port == terminals_port;
-                                  });
-                            })
-            ? &node.input<VP_VIEW::Terminals>(terminals_port)
-            : nullptr;
+    _place = connected("place") ? &node.input<VP_VIEW::Place>("place") : nullptr;
+    _terminals = connected(terminals_port)
+                     ? &node.input<VP_VIEW::Terminals>(terminals_port)
+                     : nullptr;
     _written = false;
   }
 
   void cook(VP::Cook &frame) override {
-    read(frame.files(), frame.commands());
+    read(frame.files());
     // A line opening it for something came in before this frame's pointer reached this
     // node, as the graph's right press sends it, so it opens where the frame left the
     // pointer.
@@ -163,13 +166,12 @@ class Menus final : public VP::Operator {
     }
   }
 
-  // As it changed, or for a line before the first frame, as a script's, once every
-  // command it names has registered.
-  void read(VP::FilePort &files, VP::CommandPort &commands) {
+  // As it changed, or for a line before the first frame, as a script's.
+  void read(VP::FilePort &files) {
     const std::string_view text = files.text(_file);
     if (_read && text == *_read)
       return;
-    _lines = lines_of(text, commands.usages());
+    _lines = lines_of(text);
     _found.assign(_lines.size(), {});
     _read.emplace(text);
     _written = false;
@@ -182,7 +184,7 @@ class Menus final : public VP::Operator {
       _begun = false;
       frame.commands().send(std::format("focus {}", _name));
     }
-    _corner = opening.corner.value_or(_shown ? _corner : _area->offset);
+    _corner = opening.corner.value_or(_shown || !_area ? _corner : _area->offset);
     _shown = true;
     _sections = std::move(opening.sections);
     _subjects = std::move(opening.subjects);
@@ -587,16 +589,13 @@ class Menus final : public VP::Operator {
       const std::size_t wanted = std::min(word.find('<'), word.find('{'));
       text.append(text.empty() ? "" : " ").append(word.substr(0, wanted));
       if (value && at == line.listed && value->ends_with('/'))
-        return {.line = std::format("{} list {}", type_word, text), .begun = true};
+        return {.line = text, .begun = "list"};
       if (wanted != std::string::npos)
-        return {.line = std::format("{} {} {}{}",
-                                    type_word,
-                                    value && value->starts_with('<') ? "list" : "begin",
-                                    text,
-                                    text.empty() || text.ends_with(' ') ? no_word : ""),
-                .begun = true};
+        return {.line = text +
+                        std::string(text.empty() || text.ends_with(' ') ? no_word : ""),
+                .begun = value && value->starts_with('<') ? "list" : "begin"};
     }
-    return {.line = std::format("{} {}", type_word, text)};
+    return {.line = text};
   }
 
   static void replace(std::string &word, std::string_view mark, std::string_view with) {
@@ -606,10 +605,10 @@ class Menus final : public VP::Operator {
   }
 
   // Where the terminal's lines count from, as its prompt shows: where the graph is, or
-  // where vulpen started while it shows nothing.
+  // where vulpen started while it shows nothing, or with no graph.
   std::filesystem::path from() const {
-    return _place->folder.empty() ? std::filesystem::current_path()
-                                  : std::filesystem::path(_place->folder);
+    return !_place || _place->folder.empty() ? std::filesystem::current_path()
+                                             : std::filesystem::path(_place->folder);
   }
 
   // A path as the terminal takes it, from there: ./ before a name there, which open would
@@ -725,7 +724,31 @@ class Menus final : public VP::Operator {
 
   void hand_link(VP::Call &call, const Link &link) {
     _shutting = true;
-    call.commands().send(std::format("{} {}", type_word, link.line));
+    run(call.commands(), {.line = link.line});
+  }
+
+  // Through the terminal's type, which shows a line and its answer as typed; with no
+  // terminal, a whole line runs as one typed at the graph's folder in the current view,
+  // the log showing its answer, and a begun one is refused, as only a terminal finishes
+  // it.
+  void run(VP::CommandPort &commands, const Handing &handing) const {
+    const bool terminal = registered(type_word, commands.usages());
+    if (!handing.begun.empty() && !terminal)
+      throw std::runtime_error(
+          std::format("{} is begun for a terminal to finish, and none registers {}",
+                      handing.line,
+                      type_word));
+    if (!handing.begun.empty()) {
+      commands.send(std::format("{} {} {}", type_word, handing.begun, handing.line));
+    } else if (terminal) {
+      commands.send(std::format("{} {}", type_word, handing.line));
+    } else {
+      const std::string_view now = commands.current();
+      commands.send_typed(now.empty() || addressed(handing.line)
+                              ? handing.line
+                              : std::format("{}: {}", now, handing.line),
+                          _place ? _place->folder : std::string());
+    }
   }
 
   // Run once for what was pressed, a line joining several, or once for each, or begun,
@@ -736,8 +759,8 @@ class Menus final : public VP::Operator {
     bool begun = false;
     const auto send = [&](std::string_view named) {
       const Handing handing = handed(call, line, value, named);
-      call.commands().send(handing.line);
-      begun = handing.begun;
+      run(call.commands(), handing);
+      begun = !handing.begun.empty();
     };
     if (_subjects.empty() || !line.names_subject())
       send({});
@@ -752,14 +775,15 @@ class Menus final : public VP::Operator {
     if (!terminal.empty() || !_shows.empty())
       call.commands().send(
           std::format("{}: panel show {}", _view, terminal.empty() ? _shows : terminal));
-    call.commands().send(std::format("focus {}", terminal.empty() ? _line : terminal));
+    if (!terminal.empty() || !_line.empty())
+      call.commands().send(std::format("focus {}", terminal.empty() ? _line : terminal));
     _begun = true;
   }
 
   // The terminal of the graph the lines act on, which runs a line the menus hand it, as
   // a view seats several; empty for none.
   std::string here_terminal() const {
-    if (!_terminals)
+    if (!_terminals || !_place)
       return {};
     const auto found =
         std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *terminal) {
@@ -796,7 +820,7 @@ class Menus final : public VP::Operator {
   void command(VP::Call &call) override {
     if (!call.is(_menu))
       return;
-    read(call.files(), call.commands());
+    read(call.files());
     const std::span<const std::string_view> words = call.arguments();
     if (words.empty()) {
       _shutting = true;
@@ -857,7 +881,7 @@ class Menus final : public VP::Operator {
   VP::Command _menu;
   std::string _name;
   std::string _view;  // the view it runs in, where the panel it shows is
-  std::string _line;  // the node whose line a begun one is typed into, as the terminal
+  std::string _line;  // the node whose line a begun one is typed into; none for none
   std::string _shows; // the panel holding it, or a node it holds; none for none
   VP::File _file;
   std::optional<std::string> _read; // the file the lines are from
@@ -866,10 +890,10 @@ class Menus final : public VP::Operator {
   const VP_VIEW::Terminals *_terminals =
       nullptr; // as its host connects them; null where it connects none
   const VP_VIEW::Rect *_area =
-      nullptr; // where a line opening it shows it, at its top left
+      nullptr; // where a line opening it shows it, at its top left; null for none
   std::array<VP_VIEW::Items *, column_count> _columns{};
   VP_VIEW::Rect *_at = nullptr;
-  const VP_VIEW::Place *_place = nullptr; // where the terminal's lines count from
+  const VP_VIEW::Place *_place = nullptr; // where the terminal's lines count from, if any
   bool _shown = false;
   glm::ivec2 _corner{};               // where it was opened
   std::vector<std::string> _sections; // the kind it opened for, then those muted

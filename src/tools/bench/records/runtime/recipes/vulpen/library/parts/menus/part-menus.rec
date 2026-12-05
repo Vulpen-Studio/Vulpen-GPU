@@ -10,19 +10,19 @@ new {/}/<name> -> columns ["new"], first 0, listed 0 none, wants a word, names w
 new {/}/<start> -> columns ["new"], first 0, listed 1 <start> after {/}/, names what was pressed
 node move {1} {2} -> columns ["node", "move"], first 0, listed 0 none, joins, names what was pressed
 node move {} <node> -> columns ["node", "move"], first 0, listed 3 <node>, names what was pressed
-nothing here -> throws runtime_error: "no command takes nothing here"
+nothing here -> columns ["nothing", "here"], first 0, listed 0 none
 open {/}/<path -> columns ["open"], first 0, listed 0 none, wants a word, names what was pressed
 param set {} <key> <value> -> columns ["param", "set"], first 0, listed 3 <key>, wants a word, names what was pressed
 recipe drop <recipe> <name> -> columns ["recipe", "drop"], first 0, listed 2 <recipe>, wants a word
 view save as now <recipe> -> throws runtime_error: "view save as now <recipe> takes more columns than the menu's 3"
 view show {image} -> columns ["view", "show"], first 0, listed 0 none, names what was pressed, names an image
 zoom in <link> -> throws runtime_error: "zoom in <link> takes more columns than the menu's 3"
-{}: -> throws runtime_error: "no command takes {}:"
+{}: -> throws runtime_error: "{}: sends no line"
 {}: view save as <name> -> columns ["view", "save", "as"], first 1, listed 0 none, wants a word, names what was pressed
 
 ## Lines.h/lines_of
 "[]\ncd ..\n" -> throws runtime_error: "menu.ini:1: a section is a kind of thing pressed in brackets, as [node]"
-"[a]\ncd .. # back\nnope {}\n" -> throws runtime_error: "menu.ini:3: no command takes nope {}"
+"[a]\ncd .. # back\nnope {}\n" -> ["[a] cd ..", "[a] nope {}"]
 "[a]\ncd ..\n# c\n\ncd ..\n" -> throws runtime_error: "menu.ini:5: [a] gives cd .. twice"
 "[a]\ncd ..\n[b]\ncd ..\n" -> ["[a] cd ..", "[b] cd .."]
 "[node\ncd ..\n" -> throws runtime_error: "menu.ini:1: a section is a kind of thing pressed in brackets, as [node]"
@@ -52,30 +52,51 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 15", "dro
 0 params 01: command menu [<value>...]: opens the lines menu.ini gives a kind of thing, a word a column, and those of the sections after it, muted; with for and names, {} names each; point and a section's words open the words after them, and press hands the line they end to the terminal, run, or begun up to the word it wants; press, a section, a line's words, for and names runs that line for each, with no menu showing, as a key does; with none, shuts the menus
 0 params 02: file menu.ini
 0 params 03: input typed
-0 params 04: input area
-0 params 05: output first
-0 params 06: output second
-0 params 07: output third
-0 params 08: output at
-0 params 09: input place
+0 params 04: output first
+0 params 05: output second
+0 params 06: output third
+0 params 07: output at
+0 params, area and place connected 01: command menu [<value>...]: opens the lines menu.ini gives a kind of thing, a word a column, and those of the sections after it, muted; with for and names, {} names each; point and a section's words open the words after them, and press hands the line they end to the terminal, run, or begun up to the word it wants; press, a section, a line's words, for and names runs that line for each, with no menu showing, as a key does; with none, shuts the menus
+0 params, area and place connected 02: file menu.ini
+0 params, area and place connected 03: input typed
+0 params, area and place connected 04: input area
+0 params, area and place connected 05: output first
+0 params, area and place connected 06: output second
+0 params, area and place connected 07: output third
+0 params, area and place connected 08: output at
+0 params, area and place connected 09: input place
 1 params 01: command menu [<value>...]: opens the lines menu.ini gives a kind of thing, a word a column, and those of the sections after it, muted; with for and names, {} names each; point and a section's words open the words after them, and press hands the line they end to the terminal, run, or begun up to the word it wants; press, a section, a line's words, for and names runs that line for each, with no menu showing, as a key does; with none, shuts the menus
 1 params 02: file menu.ini
 1 params 03: input typed
-1 params 04: input area
-1 params 05: output first
-1 params 06: output second
-1 params 07: output third
-1 params 08: output at
-1 params 09: input place
+1 params 04: output first
+1 params 05: output second
+1 params 06: output third
+1 params 07: output at
+1 params, area and place connected 01: command menu [<value>...]: opens the lines menu.ini gives a kind of thing, a word a column, and those of the sections after it, muted; with for and names, {} names each; point and a section's words open the words after them, and press hands the line they end to the terminal, run, or begun up to the word it wants; press, a section, a line's words, for and names runs that line for each, with no menu showing, as a key does; with none, shuts the menus
+1 params, area and place connected 02: file menu.ini
+1 params, area and place connected 03: input typed
+1 params, area and place connected 04: input area
+1 params, area and place connected 05: output first
+1 params, area and place connected 06: output second
+1 params, area and place connected 07: output third
+1 params, area and place connected 08: output at
+1 params, area and place connected 09: input place
 2 params 01: command menu [<value>...]: opens the lines menu.ini gives a kind of thing, a word a column, and those of the sections after it, muted; with for and names, {} names each; point and a section's words open the words after them, and press hands the line they end to the terminal, run, or begun up to the word it wants; press, a section, a line's words, for and names runs that line for each, with no menu showing, as a key does; with none, shuts the menus
 2 params 02: file menu.ini
 2 params 03: input typed
-2 params 04: input area
-2 params 05: output first
-2 params 06: output second
-2 params 07: output third
-2 params 08: output at
-2 params 09: input place
+2 params 04: output first
+2 params 05: output second
+2 params 06: output third
+2 params 07: output at
+2 params, area and place connected 01: command menu [<value>...]: opens the lines menu.ini gives a kind of thing, a word a column, and those of the sections after it, muted; with for and names, {} names each; point and a section's words open the words after them, and press hands the line they end to the terminal, run, or begun up to the word it wants; press, a section, a line's words, for and names runs that line for each, with no menu showing, as a key does; with none, shuts the menus
+2 params, area and place connected 02: file menu.ini
+2 params, area and place connected 03: input typed
+2 params, area and place connected 04: input area
+2 params, area and place connected 05: output first
+2 params, area and place connected 06: output second
+2 params, area and place connected 07: output third
+2 params, area and place connected 08: output at
+2 params, area and place connected 09: input place
 
 ## Menus.cpp/Menus::command
 01 menu 01: answered "shut the menus"
@@ -1141,6 +1162,57 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 15", "dro
 21 new, opened for nothing 1 2 frame 09: at (5,6)+(1,0), held 1
 21 new, opened for nothing 2 press 01: sent ["type begin new \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 21 new, opened for nothing 3 the frame after 01: at (0,0)+(0,0), held 0
+22 info, no terminal 1 1 line 01: answered "opened the menu of node for a"
+22 info, no terminal 1 2 frame 01: sent ["focus ide.menus"]
+22 info, no terminal 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+22 info, no terminal 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+22 info, no terminal 1 2 frame 04: first param > menu press node param, hover menu point node param
+22 info, no terminal 1 2 frame 05: first open > menu press node open, hover menu point node open
+22 info, no terminal 1 2 frame 06: first new > menu press node new, hover menu point node new
+22 info, no terminal 1 2 frame 07: first probe > menu press node probe, hover menu point node probe
+22 info, no terminal 1 2 frame 08: first cd > menu press node cd, hover menu point node cd
+22 info, no terminal 1 2 frame 09: first tree > menu press node tree, hover menu point node tree
+22 info, no terminal 1 2 frame 10: first info > menu press node info, hover menu point node info
+22 info, no terminal 1 2 frame 11: first rename > menu press node rename, hover menu point node rename
+22 info, no terminal 1 2 frame 12: first copy > menu press node copy, hover menu point node copy
+22 info, no terminal 1 2 frame 13: first remove > menu press node remove, hover menu point node remove
+22 info, no terminal 1 2 frame 14: first recipe > menu press node recipe, hover menu point node recipe
+22 info, no terminal 1 2 frame 15: at (40,50)+(1,0), held 1
+22 info, no terminal 2 press 01: sent ["proj: info a (typed at <here>/proj)"]
+23 new, begun, no terminal 1 1 line 01: answered "opened the menu of node for a"
+23 new, begun, no terminal 1 2 frame 01: sent ["focus ide.menus"]
+23 new, begun, no terminal 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+23 new, begun, no terminal 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+23 new, begun, no terminal 1 2 frame 04: first param > menu press node param, hover menu point node param
+23 new, begun, no terminal 1 2 frame 05: first open > menu press node open, hover menu point node open
+23 new, begun, no terminal 1 2 frame 06: first new > menu press node new, hover menu point node new
+23 new, begun, no terminal 1 2 frame 07: first probe > menu press node probe, hover menu point node probe
+23 new, begun, no terminal 1 2 frame 08: first cd > menu press node cd, hover menu point node cd
+23 new, begun, no terminal 1 2 frame 09: first tree > menu press node tree, hover menu point node tree
+23 new, begun, no terminal 1 2 frame 10: first info > menu press node info, hover menu point node info
+23 new, begun, no terminal 1 2 frame 11: first rename > menu press node rename, hover menu point node rename
+23 new, begun, no terminal 1 2 frame 12: first copy > menu press node copy, hover menu point node copy
+23 new, begun, no terminal 1 2 frame 13: first remove > menu press node remove, hover menu point node remove
+23 new, begun, no terminal 1 2 frame 14: first recipe > menu press node recipe, hover menu point node recipe
+23 new, begun, no terminal 1 2 frame 15: at (40,50)+(1,0), held 1
+23 new, begun, no terminal 2 press 01: throws runtime_error: "new a/ is begun for a terminal to finish, and none registers type"
+24 info, no terminal, no place 1 1 line 01: answered "opened the menu of node for a"
+24 info, no terminal, no place 1 2 frame 01: sent ["focus ide.menus"]
+24 info, no terminal, no place 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+24 info, no terminal, no place 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+24 info, no terminal, no place 1 2 frame 04: first param > menu press node param, hover menu point node param
+24 info, no terminal, no place 1 2 frame 05: first open > menu press node open, hover menu point node open
+24 info, no terminal, no place 1 2 frame 06: first new > menu press node new, hover menu point node new
+24 info, no terminal, no place 1 2 frame 07: first probe > menu press node probe, hover menu point node probe
+24 info, no terminal, no place 1 2 frame 08: first cd > menu press node cd, hover menu point node cd
+24 info, no terminal, no place 1 2 frame 09: first tree > menu press node tree, hover menu point node tree
+24 info, no terminal, no place 1 2 frame 10: first info > menu press node info, hover menu point node info
+24 info, no terminal, no place 1 2 frame 11: first rename > menu press node rename, hover menu point node rename
+24 info, no terminal, no place 1 2 frame 12: first copy > menu press node copy, hover menu point node copy
+24 info, no terminal, no place 1 2 frame 13: first remove > menu press node remove, hover menu point node remove
+24 info, no terminal, no place 1 2 frame 14: first recipe > menu press node recipe, hover menu point node recipe
+24 info, no terminal, no place 1 2 frame 15: at (40,50)+(1,0), held 1
+24 info, no terminal, no place 2 press 01: sent ["proj: info a (typed at .)"]
 
 ## Menus.cpp/Menus::press_for
 01 menu press file remove for two files 01: sent ["type remove a/notes.txt", "type remove a/A.cpp"]
@@ -1170,11 +1242,10 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 15", "dro
 02 menu.ini of two lines, the frame after 01: first info > menu press node info, hover menu point node info
 02 menu.ini of two lines, the frame after 02: first probe > menu press node probe, hover menu point node probe
 02 menu.ini of two lines, the frame after 03: at (40,50)+(1,0), held 1
-03 menu.ini naming no command, the frame after 01: throws runtime_error: "menu.ini:3: no command takes nope {}"
-03 menu.ini naming no command, the frame after 02: first info > menu press node info, hover menu point node info
-03 menu.ini naming no command, the frame after 03: first probe > menu press node probe, hover menu point node probe
-03 menu.ini naming no command, the frame after 04: at (40,50)+(1,0), held 0
-04 menu node for a, then 01: throws runtime_error: "menu.ini:3: no command takes nope {}"
+03 menu.ini naming no command, the frame after 01: first info > menu press node info, hover menu point node info
+03 menu.ini naming no command, the frame after 02: first nope > menu press node nope, hover menu point node nope
+03 menu.ini naming no command, the frame after 03: at (40,50)+(1,0), held 1
+04 menu node for a, then 01: answered "opened the menu of node for a"
 
 ## Menus.cpp/Menus::write
 01 menu node for a 1 line 01: answered "opened the menu of node for a"

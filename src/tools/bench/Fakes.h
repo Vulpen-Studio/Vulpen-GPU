@@ -233,8 +233,8 @@ public:
       unanswered("commands", "current");
     return *now;
   }
-  std::string send_typed(std::string_view, std::string_view) override {
-    unanswered("commands", "send_typed");
+  std::string send_typed(std::string_view line, std::string_view folder) override {
+    return send(std::format("{} (typed at {})", line, folder.empty() ? "." : folder));
   }
   std::size_t done() const override {
     unanswered("commands", "done");

@@ -14,10 +14,11 @@
 #include <vector>
 
 // The library's parts/keys: where a key goes. A keymap chord runs the line it binds in
-// the terminal, through type; any other key, and text, goes to the node in focus, handed
-// on at typed. Its focus param gives the focus at the start, and the focus command moves
-// it, to a node that reads its keys only; the keymap is read again once it changes, and a
-// mistake in it is refused naming its line.
+// the terminal, through type, or as it is where no terminal registers type; any other
+// key, and text, goes to the node in focus, handed on at typed. Its focus param, if set,
+// gives the focus at the start, and the focus command moves it, to a node that reads its
+// keys only; the keymap is read again once it changes, and a mistake in it is refused
+// naming its line, though not a line no command takes, which is refused as it is sent.
 
 namespace VP::bench {
 
@@ -59,14 +60,18 @@ View view_of() {
   return view;
 }
 
-// The keys node in view v, its focus param editor, its keymap in a folder of its own.
+// The keys node in view v, its focus param editor unless given others, its keymap in a
+// folder of its own.
 struct Framed {
   Running<Keys> node;
   FakeInput input;
   FakeCommands commands;
   std::filesystem::path keymap;
 
-  Framed(const Rows &rows, std::string_view text) : node({{"focus", "editor"}}) {
+  Framed(const Rows &rows,
+         std::string_view text,
+         std::vector<std::pair<std::string, std::string>> params = {{"focus", "editor"}})
+      : node(std::move(params)) {
     keymap = planted(rows, {"keymap.ini=" + std::string(text)}) / "keymap.ini";
     node.bind.node_name = "keys";
     node.bind.view_named = "v";
@@ -115,10 +120,13 @@ void cases(Bench &bench) {
     Running<Keys> node({{"focus", "editor"}});
     node.bound();
     rows.row(show(node.bind.asked, rows.names()));
+    Running<Keys> unfocused;
+    unfocused.bound();
+    rows.row("no focus param -> " + show(unfocused.bind.asked, rows.names()));
   });
 
   // Each row a chord, its keys held joined by + to the key it presses, = and its line;
-  // each mistake refused naming the row.
+  // each mistake refused naming the row; a line no command takes is no mistake here.
   bench.check("Keys.cpp/chords_of", [](Rows &rows) {
     const std::vector<std::pair<std::string_view, std::string>> keymaps{
         {"a chord", "control+s = write"},
@@ -138,10 +146,7 @@ void cases(Bench &bench) {
       try {
         FakeInput input;
         input.keys.assign(named_keys.begin(), named_keys.end());
-        std::vector<Usage> listed;
-        for (const std::string_view usage : usages)
-          listed.push_back({.usage = usage, .help = {}});
-        const std::vector<Chord> chords = chords_of(keymap, input, listed);
+        const std::vector<Chord> chords = chords_of(keymap, input);
         for (const Chord &chord : chords)
           said += std::format("{}held {} {} = {}",
                               said.empty() ? "" : "; ",
@@ -153,15 +158,6 @@ void cases(Bench &bench) {
       }
       rows.row(std::format("{} -> {}", what, said));
     }
-    FakeInput input;
-    input.keys.assign(named_keys.begin(), named_keys.end());
-    std::string said;
-    try {
-      chords_of("control+s = write", input, std::vector<Usage>{{.usage = "write"}});
-    } catch (...) {
-      said = thrown();
-    }
-    rows.row("no terminal registers type -> " + said);
   });
 
   // The focus its param names at the first frame; a key, and text, handed to the node in
@@ -194,6 +190,20 @@ void cases(Bench &bench) {
     step({key("s", false), key("control"), key("a"), key("a", false), key("s")},
          "control held, a typed, then s");
     step({}, "the frame after, control still held");
+  });
+
+  // With no terminal and no focus param: no focus given at the start, and a chord's line
+  // sent as it is, one no command takes too, which the port then refuses.
+  bench.check("Keys.cpp/Keys::cook, no terminal", [](Rows &rows) {
+    Framed frame(rows, "control+s = write\ncontrol+f = save all\n", {});
+    frame.commands.listed = std::vector<std::string>{"write", "find", "zoom in"};
+    const auto step = [&](std::vector<Event> events, std::string_view what) {
+      rows.row(std::format("{} -> {}", what, frame.cooked(std::move(events), rows)));
+    };
+    step({}, "1 the first frame");
+    step({key("control"), key("s")}, "2 control+s, after control handed on");
+    step({}, "3 the frame after");
+    step({key("f")}, "4 control+f, whose line no command takes");
   });
 
   // The focus command: a node that reads its keys takes the focus the next frame; a

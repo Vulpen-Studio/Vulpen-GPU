@@ -321,7 +321,7 @@ void cases(Bench &bench) {
 
   // Perform mode gives way to edit mode once nothing is presented nor about to be, and
   // once the log printed an error; a warning does not. Escape in edit mode runs quit in
-  // the terminal; in perform mode the project takes it.
+  // the terminal, or as it is with no terminal; in perform mode the project takes it.
   bench.check("Modes.cpp/Modes::cook", [](Rows &rows) {
     with_engine(rows, [&](const Engine &engine) {
       Framed perform(engine, ide("perform"));
@@ -337,6 +337,7 @@ void cases(Bench &bench) {
       perform.views({}, "");
       rows.row("nothing presented, none hosted -> " + perform.cooked(rows));
       Framed edit(engine, ide());
+      edit.commands.listed = std::vector<std::string>{"type <value>..."};
       rows.row("edit, escape -> " + edit.cooked(rows, {key("escape")}));
       rows.row("edit, another key -> " + edit.cooked(rows, {key("a")}));
       Event up = key("escape");
@@ -345,6 +346,9 @@ void cases(Bench &bench) {
       edit.node.port<VP_VIEW::Typed>("typed").focus = "ide.editor";
       rows.row("edit, escape to the editor in focus -> " +
                edit.cooked(rows, {key("escape")}));
+      edit.node.port<VP_VIEW::Typed>("typed").focus.clear();
+      edit.commands.listed = std::vector<std::string>{};
+      rows.row("edit, escape, no terminal -> " + edit.cooked(rows, {key("escape")}));
     });
   });
 

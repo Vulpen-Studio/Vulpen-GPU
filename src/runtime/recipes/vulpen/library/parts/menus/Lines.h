@@ -157,16 +157,13 @@ struct Line {
   }
 };
 
-// A line a command registered now takes, past its {}:, and no more words a column than
-// the menu shows, counting those a placeholder it lists takes (A02).
-Line line_of(std::string_view text,
-             std::string section,
-             std::span<const VP::Usage> usages) {
+// A line, past its {}:, of no more words a column than the menu shows, counting those a
+// placeholder it lists takes (A02).
+Line line_of(std::string_view text, std::string section) {
   Line line{.section = std::move(section), .words = words_of(text)};
   line.first = line.words.front() == address_mark ? 1 : 0;
-  const std::span<const std::string> sent = std::span(line.words).subspan(line.first);
-  if (sent.empty() || !registered(joined(sent), usages))
-    throw std::runtime_error(std::format("no command takes {}", text));
+  if (line.first == line.words.size())
+    throw std::runtime_error(std::format("{} sends no line", text));
   while (line.first + line.path < line.words.size() &&
          line.words[line.first + line.path].find_first_of("{<") == std::string::npos)
     ++line.path;
@@ -193,7 +190,7 @@ Line line_of(std::string_view text,
 }
 
 // Each line under its section, in the order they come, so a menu shows them so.
-std::vector<Line> lines_of(std::string_view text, std::span<const VP::Usage> usages) {
+std::vector<Line> lines_of(std::string_view text) {
   std::vector<Line> lines;
   std::string section;
   for (const Row &row : rows_of(text)) {
@@ -212,7 +209,7 @@ std::vector<Line> lines_of(std::string_view text, std::span<const VP::Usage> usa
       }
       if (section.empty())
         throw std::runtime_error("a line comes under a section, as [node]");
-      Line line = line_of(row.text, section, usages);
+      Line line = line_of(row.text, section);
       if (std::ranges::any_of(lines, [&](const Line &given) {
             return given.section == line.section && given.words == line.words;
           }))

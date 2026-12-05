@@ -61,9 +61,8 @@ key_value(std::string_view row) {
   return std::pair{trim(row.substr(0, equals)), trim(row.substr(equals + 1))};
 }
 
-// Whether a command registered now takes a line a row sends, as a keymap's chord or a
-// menu's item does: its usage's words before the first placeholder start it, so a
-// misspelt command is found when the file is read (A02).
+// Whether a command registered now takes a line, as the terminal's type takes one a
+// press hands on: its usage's words before the first placeholder start it.
 inline bool registered(std::string_view line, std::span<const VP::Usage> usages) {
   return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
     const std::string_view name =

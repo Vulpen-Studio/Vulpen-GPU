@@ -1351,7 +1351,8 @@ void Graph::remember() {
 // What was arranged before the last change, or with again the change taken back last,
 // laid out and saved at once, as the change was; or, when a line a person ran came after
 // it, undo or redo of that line, run in the terminal through its type as a key's line is,
-// so a node the graph's Delete key took comes back as a box moved does.
+// or in the current view with no terminal, so a node the graph's Delete key took comes
+// back as a box moved does.
 void Graph::undo(VP::Cook &frame, bool again) {
   History &history = _histories[_ini];
   std::vector<Placing> &from = again ? history.redone : history.undone;
@@ -1360,7 +1361,14 @@ void Graph::undo(VP::Cook &frame, bool again) {
   const bool line = again ? from.empty() || from.back().lines > lines
                           : lines > 0 && (from.empty() || from.back().lines < lines);
   if (line) {
-    frame.commands().send(again ? "type redo" : "type undo");
+    const std::vector<VP::Usage> usages = frame.commands().usages();
+    const bool typed =
+        std::ranges::find(usages, "type <value>...", &VP::Usage::usage) != usages.end();
+    const std::string_view word = again ? "redo" : "undo";
+    const std::string_view now = frame.commands().current();
+    frame.commands().send(typed         ? std::format("type {}", word)
+                          : now.empty() ? std::string(word)
+                                        : std::format("{}: {}", now, word));
     return;
   }
   if (from.empty() || _grab)
