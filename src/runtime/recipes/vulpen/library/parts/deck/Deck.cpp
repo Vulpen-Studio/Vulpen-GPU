@@ -25,7 +25,7 @@ constexpr std::string_view tabs_port = "tabs";
 constexpr std::string_view typed_port = "typed"; // the keys part's, for the focus
 // Its tab while it holds no view hosted, so its strip has a tab to take, as an empty
 // editor's has.
-constexpr std::string_view empty_tab = "perform";
+constexpr std::string_view empty_tab = "output";
 
 // Holds views and shows one of them in its area: the view presented while it holds that
 // one, else the one its shown param names, else the first. The panes part connects each

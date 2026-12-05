@@ -114,7 +114,7 @@ def zoom_out(steps: int) -> list[str]:
 
 def ratio(split: str, value: float) -> list[str]:
     """The share of a dock its first half takes: ide.dock's the panels over the terminal,
-    ide.top's the editor beside the rest, ide.side's the graph over the Perform panel."""
+    ide.top's the editor beside the rest, ide.side's the graph over the output panel."""
     return [f"ide: param set ide.{split}.split ratio {value}"]
 
 
@@ -168,7 +168,7 @@ HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
 # zoom are for the README's column, about 880 pixels wide, so the text reads there.
 # The cover: a node's C++, its class from the top, beside the project's graph and what it
 # draws, wide, the tree panel hidden. The text small enough that a narrow editor shows
-# the code's width, the graph and the project wider; the wheel over the Perform panel
+# the code's width, the graph and the project wider; the wheel over the output panel
 # zooms the project in until it fills the panel's width, so no bars show beside it, the
 # cubes kept in view. With interact on, the project takes the wheel, so the scene turns
 # it off for that, as the button under the panel does, and on again. The editor's wheel
@@ -245,7 +245,7 @@ TILES = {
 # home fits each, and the ide's picture has the text three steps smaller, for its bars.
 DETAILS = {
     "manifest": [*CLEAR, "view load ray-cubes", "open",
-                 *panels("hide", "perform", "terminal", "tree"), *zoom(5), "ide: focus"],
+                 *panels("hide", "output", "terminal", "tree"), *zoom(5), "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
     "cli": ["ide: mode edit", *panels("maximize", "terminal"),
             "ide: focus ide.terminal.command-line", *CLEAR, *typed("help"), *typed("ls"),

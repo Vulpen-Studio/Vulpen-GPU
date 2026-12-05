@@ -14,7 +14,7 @@ edits; then the keymap's chords zoom in and out, so the font bakes its atlas lar
 back, and the zoom it keeps must be back where it started; then it types once more and
 escapes until modes sends quit, which the editor's hold must refuse, naming the file, so
 the run runs all its frames and the file keeps only what was written. Two more runs host
-the triangle example, presented as it comes: one in edit mode, its window in the Perform
+the triangle example, presented as it comes: one in edit mode, its window in the output
 panel, where the cli takes ls on standard input, the terminal vulpen was started from, and
 prints what it answers for the triangle, the view both terminals follow, and completes a
 path begun to the one folder it fits from the folders the file port lists, and one in
@@ -30,7 +30,7 @@ Wave.comp open in the editor: a press on a box's name selects it, a drag moves t
 selected, a drag on the ground lets go of the selection and moves the graph, shift with a
 press selects the box again, the wheel zooms the graph, and shift with a drag on the
 ground draws a select box over the box; with interact turned off, as it starts on, the
-wheel then zooms the Perform panel's view,
+wheel then zooms the output panel's view,
 which a drag moves, and h, with the focus the press gave the panel, brings home; a double
 click on it holds the frame it shows, and space lets it go and holds it again. The .ini
 must then hold the box moved. The last run hosts the
@@ -48,7 +48,7 @@ asan preset it checks the memory of the keys part, the terminal, the editor, mod
 graph, their panels, the dock, the images a hosted view's window renders into, the atlas
 made anew at another size, and the rebuild.
 The terminal run, with nothing presented, first sends mode perform, which must warn and
-leave it in edit mode, as the run button pressed then flashes rather than switch.
+leave it in edit mode, as the perform button pressed then flashes rather than switch.
 The terminal run also scrolls the rows of the app's start with the wheel, a fifth of a
 step too, and drags their scroll bar to the oldest, before help, sent, shows the newest
 again, and scrolls them across with shift and the wheel and back with the wheel turned
@@ -56,11 +56,11 @@ sideways; the editor run scrolls the note past its end with the wheel, and back 
 drag on its scroll bar. In both, three presses in a row select a word, then its row.
 A run opens the menu a right press on a file opens, for a file, by its line, at the
 pointer, moves onto its file, which opens the words after it, and presses remove, which
-the terminal runs as typed, so the file must be gone. Another moves the graph's panel below the Perform panel by panel
-move, hides both, so their dock hides too, shows the graph's again, which the Perform
-panel must not follow, moves the Perform panel right of the terminal, and drags the
+the terminal runs as typed, so the file must be gone. Another moves the graph's panel below the output panel by panel
+move, hides both, so their dock hides too, shows the graph's again, which the output
+panel must not follow, moves the output panel right of the terminal, and drags the
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
-over, and must rebuild with no line refused but one typed then: the Perform panel into the
+over, and must rebuild with no line refused but one typed then: the output panel into the
 graph's, which must be refused naming both kinds, as a panel holds one kind. No node of
 any run may stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
@@ -153,10 +153,10 @@ EDITED = "first line!\nScond \n  x line\nthird\n"
 REFUSED = "quit would lose what nodes hold"
 HELD = re.compile(r"ide\.editor\.text: \S+/note\.txt\* has changes")
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode
-# Typed once the panels moved: the Perform panel into the graph's, of another kind, which
+# Typed once the panels moved: the output panel into the graph's, of another kind, which
 # panel move refuses, naming both.
-INTO = "ide: panel move ide.perform-panel ide.graph-panel middle"
-KINDS = "ide.perform-panel holds perform and ide.graph-panel holds graph"
+INTO = "ide: panel move ide.output-panel ide.graph-panel middle"
+KINDS = "ide.output-panel holds output and ide.graph-panel holds graph"
 
 
 def editor_left(width: int) -> int:
@@ -292,11 +292,11 @@ def docked(width: int, height: int) -> list[str]:
     strip = MENUBAR + row + 4 + STRIP // 2  # the terminal's tab strip, past the seam
     editor = round((width - 4) * 0.5)  # the editor's right edge, at the top row's seam
     return [
-        "ide: panel move ide.graph-panel ide.perform-panel bottom",  # the two swap
+        "ide: panel move ide.graph-panel ide.output-panel bottom",  # the two swap
         "ide: panel hide ide.graph-panel",
-        "ide: panel hide ide.perform-panel",  # their dock hides in the top row
+        "ide: panel hide ide.output-panel",  # their dock hides in the top row
         "ide: panel show ide.graph-panel",  # their dock shows again, the graph's alone
-        "ide: panel move ide.perform-panel ide.terminal-panel right",
+        "ide: panel move ide.output-panel ide.terminal-panel right",
         f"input pointer {width // 4} {strip}",
         "input button down left",
         f"input pointer {editor - 10} {MENUBAR + row // 2}",
@@ -307,7 +307,7 @@ def docked(width: int, height: int) -> list[str]:
 def graph(wave: Path, width: int, height: int) -> list[str]:
     left = round((width - 4) * 0.5) + 4  # past the top row's seam: the graph's area
     # The dock's top row, under the menubar, and above the graph's row of buttons, as
-    # tall as its tab strip, over the Perform panel.
+    # tall as its tab strip, over the output panel.
     row = round((height - MENUBAR - 4) * 0.65)
     bottom = MENUBAR + round((row - 4) * 0.5) - STRIP
     above = MENUBAR + STRIP  # the graph's area's top, below its panel's tab strip
@@ -317,15 +317,15 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
     moved = (box[0] + 30, box[1])  # the box dragged right
     ground = (width - 40, 150)  # below and right of both boxes
     panned = (moved[0] + 20, moved[1] + 10)  # where it shows once the graph moved
-    # Two thirds down the Perform panel, under the graph's, in the dock's top row.
+    # Two thirds down the output panel, under the graph's, in the dock's top row.
     top = MENUBAR + row
     below = MENUBAR + round((row - 4) * 0.5) + 4
-    perform = (width * 3 // 4, below + (top - below) * 2 // 3)
+    output = (width * 3 // 4, below + (top - below) * 2 // 3)
     return [
         # The flow layer alone, so no curve of the docs ids the copy cites crosses the
         # boxes; the box outside they reach is placed with the others.
         "ide: param set ide.graph.graph relations flow",
-        # So the wheel and a drag move the Perform panel's view, not the copy's own.
+        # So the wheel and a drag move the output panel's view, not the copy's own.
         "ide: param unset ide.panes interact",
         f"view load {wave}",
         f"open {wave / 'wave' / 'Wave.comp'}",  # GLSL in the editor, in color
@@ -351,13 +351,13 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
         f"input pointer {left + 20} {above + 4}",
         "input button up left",  # what it touches joins the selection
         "input key up shift",
-        f"input pointer {perform[0]} {perform[1]}",
+        f"input pointer {output[0]} {output[1]}",
         "input wheel 0 3",  # the view presented zoomed in, so the panel cuts it
         "input button down left",
-        f"input pointer {perform[0] + 60} {perform[1] + 40}",
+        f"input pointer {output[0] + 60} {output[1] + 40}",
         "input button up left",  # and moved
         "input key down h",  # home again, as the press gave the panel the focus
-        f"input pointer {perform[0]} {perform[1]}",
+        f"input pointer {output[0]} {output[1]}",
         "input button down left",
         "input button up left",
         "input button down left 2",  # a double click: the frame it shows held

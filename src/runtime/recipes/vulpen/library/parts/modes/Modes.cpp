@@ -192,20 +192,20 @@ class Modes final : public VP::Operator {
     }
   }
 
-  // The run's buttons, for a bar. Edit and run are a switch of two, the mode in force on;
-  // run is perform mode, named so apart from the Perform panel's own button beside it.
+  // The run's buttons, for a bar. Edit and perform are a switch of two, the mode in force
+  // on, each reading its line's word (V06).
   // Past a divider, gpu makes the next launch take the other kind of GPU (gpu toggle),
   // lit in the build curves' orange for a discrete one. Then, muted, the frames a second.
-  // A stuck button flashes when pressed: run with nothing to present, and gpu on a
+  // A stuck button flashes when pressed: perform with nothing to present, and gpu on a
   // machine without both kinds; mode perform then warns, as gpu toggle does.
   void write_buttons() {
     *_buttons = {
         {.label = "edit", .command = "mode edit", .current = !_perform, .toggles = true},
-        {.label = "run",
+        {.label = "perform",
          .command = "mode perform",
          .current = _perform,
          .toggles = true,
-         .stuck = _run_stuck},
+         .stuck = _perform_stuck},
         {}, // a divider
         {.label = "gpu",
          .command = "gpu toggle",
@@ -218,10 +218,10 @@ class Modes final : public VP::Operator {
   }
 
   // The buttons anew only as what they show changes, so a frame allocates nothing for
-  // them: run stuck or not, and the frames a second, counted over each second from the
-  // first frame, shown only while a window is open, where a person reads them, so a run
-  // with none, as one that takes the README's pictures, draws the same bytes every time
-  // (C01). A mode line that found nothing to present says so here.
+  // them: perform stuck or not, and the frames a second, counted over each second from
+  // the first frame, shown only while a window is open, where a person reads them, so a
+  // run with none, as one that takes the README's pictures, draws the same bytes every
+  // time (C01). A mode line that found nothing to present says so here.
   void watch_buttons(VP::Cook &frame, bool nothing) {
     const auto now = std::chrono::steady_clock::now();
     if (_frames++ == 0)
@@ -235,7 +235,7 @@ class Modes final : public VP::Operator {
       _frames = 1;
     }
     const bool windowed = frame.input().windowed();
-    const bool stuck_changed = nothing != std::exchange(_run_stuck, nothing);
+    const bool stuck_changed = nothing != std::exchange(_perform_stuck, nothing);
     const bool window_changed = windowed != std::exchange(_windowed, windowed);
     if (stuck_changed || window_changed || (counted && windowed))
       write_buttons();
@@ -309,11 +309,11 @@ class Modes final : public VP::Operator {
   VP_VIEW::Items *_buttons = nullptr;
   bool _discrete = false; // the kind the next launch takes, which the gpu button shows
   bool _gpu_read = false; // since the node bound
-  // Stuck: gpu where the machine has not both kinds, and run while nothing is presented,
-  // nor about to be; and whether a mode line found nothing to present since the last
-  // frame.
+  // Stuck: gpu where the machine has not both kinds, and perform while nothing is
+  // presented, nor about to be; and whether a mode line found nothing to present since
+  // the last frame.
   bool _gpu_stuck = false;
-  bool _run_stuck = false;
+  bool _perform_stuck = false;
   // The frames a second, as the button beside gpu shows them while a window is open; the
   // frames cooked since the count began, that one included, and when it began.
   bool _windowed = false;

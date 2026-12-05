@@ -573,7 +573,7 @@ def examples(scratch: Path) -> list[Example]:
     every.append(e)
 
     # wave: two nodes by new; the words from a file of lines, sourced; the panels moved
-    # about: the Perform panel beside the outermost dock, at the window's left, but not
+    # about: the output panel beside the outermost dock, at the window's left, but not
     # into it, as a dock holds no tabs, refused into the graph's, as a panel holds one
     # kind, and beside it, a project made while it is there; a file the editor shows into an editor
     # beside it, that editor's panel into the first's, which then holds both, and out
@@ -598,11 +598,11 @@ def examples(scratch: Path) -> list[Example]:
         ok("ide: panel maximize ide.graph-panel"),
         ok("ide: panel hide ide.editor-panel"),
         ok("ide: panel show ide.editor-panel"),
-        no("ide: panel move ide.perform-panel ide.palette bottom", "not ide.palette"),
-        no("ide: panel move ide.perform-panel ide.dock middle", "holds no tabs"),
-        ok("ide: panel move ide.perform-panel ide.dock left"),
-        no("ide: panel move ide.perform-panel ide.graph-panel middle", "holds one kind"),
-        ok("ide: panel move ide.perform-panel ide.graph-panel right"),
+        no("ide: panel move ide.output-panel ide.palette bottom", "not ide.palette"),
+        no("ide: panel move ide.output-panel ide.dock middle", "holds no tabs"),
+        ok("ide: panel move ide.output-panel ide.dock left"),
+        no("ide: panel move ide.output-panel ide.graph-panel middle", "holds one kind"),
+        ok("ide: panel move ide.output-panel ide.graph-panel right"),
         ok(f"view new {e.copy}-two"),
         gone(f"{e.copy}-two"),
         ok(f"view switch {e.copy}"),

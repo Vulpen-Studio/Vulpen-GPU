@@ -90,7 +90,7 @@ cd Vulpen
 In the ide's terminal, type `view load ray-cubes`, then double-click a file in the graph to open it. Save a C++ or GLSL file while it runs and the running project swaps the change in.
 
 - <kbd>F1</kbd> gives the project the whole window. <kbd>F1</kbd> or <kbd>Shift</kbd>+<kbd>Esc</kbd> brings the ide back, as <kbd>Esc</kbd> alone goes to the project.
-- <kbd>F2</kbd> to <kbd>F5</kbd> send the keys to the terminal, the graph, the editor or the Perform panel.
+- <kbd>F2</kbd> to <kbd>F5</kbd> send the keys to the terminal, the graph, the editor or the output panel.
 
 ### Your own node
 
@@ -170,7 +170,7 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 
 ## The ide
 
-`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the Perform panel with the project running in it, and a terminal. Each is a panel that a drag of its tab moves. Click a file in the tree, or double-click one in the graph, to open it, and change it while the project runs.
+`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel that a drag of its tab moves. Click a file in the tree, or double-click one in the graph, to open it, and change it while the project runs.
 
 <details>
 <summary><b>Perform mode, the graph of a whole repository, and the ide inside its own graph</b></summary>

@@ -35,7 +35,7 @@ recipe = files
 recipe = declare
 
 # open starts the person's editor, or, while the ide runs, gives a file to its editor, a
-# folder to its graph, by cd, and an image file to its Perform panel, as a preview, and
+# folder to its graph, by cd, and an image file to its output panel, as a preview, and
 # shows the panel it goes to.
 [node "cli.editor"]
 recipe = editor

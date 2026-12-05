@@ -17,7 +17,7 @@ Its params say where home is: `eye`, looking at `target`, `up` pointing up the p
 
 A ground keeps a glide over it: connect a node that writes a `Ground` (`contracts/Ground.h`: heights on a grid, row by row, from `origin` along `across` and `along`, which lie square to `up`) to the camera's `ground`. As it glides, the eye rides `ground_margin` over the ground where the ground rises to that under it, and comes back down to its own height where it falls away; past the ground's edge it reads the edge's height, so it passes over the edge with no drop. The target stops at the ground's edge and slides along it. Without the connection it glides at its height with no edge.
 
-The camera takes the pointer and the keys only where the ide hands it its view's: in perform mode (`mode perform`, or the menubar's `run`), or in the Perform panel while that panel's `interact` button is lit; there the first press only gives the panel the focus. With `interact` off, a drag and the wheel in the Perform panel inspect the picture, as before.
+The camera takes the pointer and the keys only where the ide hands it its view's: in perform mode (`mode perform`, or the menubar's `perform`), or in the output panel while that panel's `interact` button is lit; there the first press only gives the panel the focus. With `interact` off, a drag and the wheel in the output panel inspect the picture, as before.
 
 ## Into a triangle project
 

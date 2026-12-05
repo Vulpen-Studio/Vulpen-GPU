@@ -18,7 +18,7 @@
 // of the panels as a person left them, between runs, in a file beside the view's
 // manifest, as the graph keeps where its boxes are: the edits that make the manifest's
 // panels the panels as they are, and the params of the nodes that seat them. Not their
-// tabs, the files an editor holds and the projects a Perform panel holds: a run started
+// tabs, the files an editor holds and the projects an output panel holds: a run started
 // anew opens none, and quit restart's replay brings them back (V08).
 namespace {
 

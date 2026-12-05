@@ -11,7 +11,7 @@
 #include <utility>
 
 // The library's shared/PanZoom.h: how far what an area shows moved, and how near it is,
-// so the graph and the Perform panel's image move alike. Each row starts from a pan and a
+// so the graph and the output panel's image move alike. Each row starts from a pan and a
 // zoom a person may have reached.
 
 namespace VP::bench {

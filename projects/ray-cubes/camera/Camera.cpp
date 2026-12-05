@@ -142,8 +142,8 @@ private:
 // looking at target, up pointing up the picture, lens how far the picture is from the eye
 // for a half height of 1. W, A, S and D or the arrows, held, glide it over the plane
 // square to up at glide_speed, and over a ground a connection hands it. It reads the
-// pointer and the keys only where a GUI hands its view them: in perform mode, or in a
-// Perform pane while that panel's interact is on. On top, it turns about up by itself
+// pointer and the keys only where a GUI hands its view them: in perform mode, or in an
+// output pane while that panel's interact is on. On top, it turns about up by itself
 // every frames_per_turn frames, counted from the frame index so it never drifts (C01).
 // It writes one Camera a frame: the eye, the frame it looks along, the lens, and in the
 // two spare members near and far, which a draw's depth counts from and to.

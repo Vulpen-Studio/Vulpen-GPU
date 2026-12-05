@@ -1022,7 +1022,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Lines go to the command port's current view, which view switch moves, so both
-  // terminals, the graph and the Perform panel follow one; found again once it changed,
+  // terminals, the graph and the output panel follow one; found again once it changed,
   // as a line typed may change it. The prompt names its folder from where vulpen
   // started, as a shell names one, or where a graph is, as a connection to its place
   // brings it, the folder shown or a node's whose inside shows; the view vulpen started

@@ -89,8 +89,8 @@ constexpr std::string_view host_param = "command-line.host";
 // The keys part's, whose focus names the node the panel framed holds.
 constexpr std::string_view typed_port = "typed";
 // A deck a view goes into, as one of a panel holding several leaves for a panel of its
-// own, named for the Perform panel's kind, which is its kind and names its panel.
-constexpr std::string_view deck_name = "perform";
+// own, named for the output panel's kind, which is its kind and names its panel.
+constexpr std::string_view deck_name = "output";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -332,7 +332,7 @@ std::optional<Holder> holder_unfolded(const VP::View &unfolded, std::string_view
 }
 
 // The node a node is part of, past the node the view's nodes are inside: terminal for
-// ide.terminal.command-line, perform for ide.perform.
+// ide.terminal.command-line, output for ide.output.
 std::string_view top_of(std::string_view node) {
   const std::size_t dot = node.find('.');
   if (dot == std::string_view::npos)
@@ -358,7 +358,7 @@ std::string_view parent_of(std::string_view node) {
 }
 
 // The node name wanted, or with a number after it while a node has it; given an end, the
-// number goes before it, as ide.perform2-panel.
+// number goes before it, as ide.output2-panel.
 std::string
 free_node(const VP::View &view, std::string_view wanted, std::string_view end = {}) {
   std::string name = std::format("{}{}", wanted, end);
@@ -475,7 +475,7 @@ class Docking final : public VP::Operator {
     _show = node.command("panel show <node>",
                          "gives a panel hidden its room again, as its docks' ratios were "
                          "before it hid, or halved; given a node a panel holds, as "
-                         "ide.perform, or one handing it a port, as ide.preview-file, "
+                         "ide.output, or one handing it a port, as ide.preview-file, "
                          "the panel holding it now, its tab in front");
     _restore = node.command("panel restore",
                             "arranges the panels as a person left them, as .vulpen/"
@@ -486,7 +486,7 @@ class Docking final : public VP::Operator {
     _focus =
         node.command("panel focus <value>",
                      "gives the keys to a panel of a kind, as its button names it "
-                     "without a number, terminal, graph, editor or perform, or to "
+                     "without a number, terminal, graph, editor or output, or to "
                      "the panel named, showing it if it hides; again, to the next of "
                      "that kind, so a key bound to it goes round them");
     _manifest = node.view().file.string();
@@ -712,7 +712,7 @@ class Docking final : public VP::Operator {
   // refuses stops it, the lines before it staying, as a file kept before the manifest
   // changed may hold one; the next change saves the panels as they are then. No tab comes
   // back, so a panel the docking part added goes, as a last tab closed takes it: an
-  // editor's at once, a Perform panel's once the sweep finds its deck holding none. A
+  // editor's at once, an output panel's once the sweep finds its deck holding none. A
   // line naming an editor's file, which a file kept while tabs came back may hold, is
   // left out. The docks go in the order they nest, since a file kept before moves ordered
   // them may list them otherwise.
@@ -1128,8 +1128,8 @@ class Docking final : public VP::Operator {
   }
 
   // The kinds a content holds, each once: a stack's, both halves'; another's, the kind of
-  // the manifest's panel seating it, wherever moves took it since, as ide.perform-bar's
-  // is perform; or, for one a move added, an editor, a graph or a deck, the name of what
+  // the manifest's panel seating it, wherever moves took it since, as ide.output-bar's
+  // is output; or, for one a move added, an editor, a graph or a deck, the name of what
   // its tabs come from less the number a second one takes, as ide.editor2's is editor and
   // ide.graph2's, under its find bar ide.graph-find2, graph.
   void kinds_in(const VP::View &view,
@@ -1152,7 +1152,7 @@ class Docking final : public VP::Operator {
   }
 
   // The deck a panel's content reaches, as the Rect its bar leaves reaches it, as the
-  // Perform panel's, behind its switch, or one alone in a panel; empty for none.
+  // output panel's, behind its switch, or one alone in a panel; empty for none.
   static std::string deck_in(const VP::View &view, std::string_view panel) {
     for (const VP::Node &node : view.nodes)
       if (node.recipe == deck_recipe && holds(view, panel, node.name))
@@ -1285,7 +1285,7 @@ class Docking final : public VP::Operator {
     std::vector<std::string> kinds;
     // By the kind it holds, as panel move tells kinds, not by its name: a layout kept
     // before split panels were named for their kind names one for its content, as
-    // ide.perform-bar-panel.
+    // ide.output-bar-panel.
     for (std::size_t at = 0; at < _seated.size(); ++at) {
       const std::string &named = _seated[at].kind;
       if (_seated[at].panel == word || named == word)
@@ -1807,7 +1807,7 @@ class Docking final : public VP::Operator {
   // first; the panel takes what the one the content left takes, its theme, its font and
   // its atlas, but its room and its tabs, and the dock the theme that panel's ground
   // took. It is named for the kind it holds, numbered while a panel has that name, as
-  // ide.perform2-panel, not for the node its content is, as ide.perform-bar, so its
+  // ide.output2-panel, not for the node its content is, as ide.output-bar, so its
   // button reads as the manifest's panels' do and panel focus finds it by its kind.
   void seat_new(VP::Call &call,
                 const Content &content,

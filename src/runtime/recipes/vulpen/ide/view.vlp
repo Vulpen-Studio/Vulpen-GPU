@@ -3,7 +3,7 @@
 # adds what the window shows. It holds only child recipes and the wires between them,
 # each row below recipes placed side by side and connected (V11). The window: the
 # menubar along the top, then the dock, with the tree and the editor beside the graph
-# over the Perform panel, and the terminal below them.
+# over the output panel, and the terminal below them.
 #
 #   Look       palette + font         one theme and one atlas for every drawing part
 #   Keys       keys                   keymap chords to commands, other keys to the focus
@@ -15,7 +15,7 @@
 #   Terminal   panel + terminal
 #   Graph      panel + find-bar + graph-editor
 #   Git        git-status             what a remote lacks, marked in the tree and graph
-#   Perform    panel + switch + switch-tabs + deck + panes + image + image-file
+#   Output     panel + switch + switch-tabs + deck + panes + image + image-file
 #              + bar + list + hit     a project's window by its tab, a frame of each held
 #                                     still, or a preview; a panel more for each split;
 #                                     a button a setting along its bottom
@@ -48,12 +48,12 @@ recipe = viewport
 # Edit mode gives the dock the window, and perform mode the view presented, which the
 # panes part connects; each project loaded is presented as it comes, with the view
 # presented in place of a preview, and once it has something to perform, the panel
-# holding the Perform panel's switch shows again if it was hidden, wherever a move took
+# holding the output panel's switch shows again if it was hidden, wherever a move took
 # the switch.
 [node "ide.modes"]
 recipe = modes
-param  = shows=ide.perform
-param  = switch=ide.perform
+param  = shows=ide.output
+param  = switch=ide.output
 
 # The window's top: a button a panel, lit while it shows, whose press hides it or brings
 # it back, then the run's, edit, perform and gpu, as a panel's tabs; it hands the rest to
@@ -73,7 +73,7 @@ param  = split.axis=y
 param  = split.ratio=0.65
 
 # The dock's top row: the tree beside the editor, and beside them the graph over the
-# Perform panel.
+# output panel.
 [node "ide.top"]
 recipe = dock
 param  = split.axis=x
@@ -130,19 +130,19 @@ recipe = graph-editor
 [node "ide.graph-panel"]
 recipe = panel
 
-# The Perform panel's room goes to the projects shown, or while an image file is open,
+# The output panel's room goes to the projects shown, or while an image file is open,
 # to its preview, as a switch hands it one half, under one strip of the two's tabs.
-[node "ide.perform"]
+[node "ide.output"]
 recipe = switch
 
-[node "ide.perform-tabs"]
+[node "ide.output-tabs"]
 recipe = switch-tabs
 
 # The projects, a tab each, the one presented labeled green, as perform mode shows it: a
 # press on one presents it, which the graph and the terminal follow, and it shows here. A
-# tab dragged onto the panel's own edge, or beside another panel, goes into a Perform
-# panel of its own there, a divider between, and into another Perform panel's middle
-# joins its tabs; a Perform panel added goes once its last tab closes or leaves, and this
+# tab dragged onto the panel's own edge, or beside another panel, goes into an output
+# panel of its own there, a divider between, and into another output panel's middle
+# joins its tabs; an output panel added goes once its last tab closes or leaves, and this
 # one hides then, as the editor's panel does once its last file closes.
 [node "ide.projects"]
 recipe = deck
@@ -167,40 +167,40 @@ param  = keys=image.typed,still.typed
 param  = pictures=image.picture,still.picture
 param  = interact=yes
 
-# An image file open opens, as a preview: it shows in the Perform panel in place of the
+# An image file open opens, as a preview: it shows in the output panel in place of the
 # view presented, never in perform mode, under a tab of its own, whose close mark closes
 # it, the view presented showing again.
 [node "ide.preview-file"]
 recipe = image-file
-param  = switch=ide.perform
+param  = switch=ide.output
 
 [node "ide.preview"]
 recipe = image
 param  = moves=yes
 
-# Along the bottom of the Perform panel's room, a button a setting of what it shows, as
+# Along the bottom of the output panel's room, a button a setting of what it shows, as
 # the graph panel's: interact, the panes part's, lit as it starts, whose project in a
 # pane takes the pointer's presses there, as perform mode gives it the window, in place
 # of the drag and the wheel moving its picture.
-[node "ide.perform-bar"]
+[node "ide.output-bar"]
 recipe = bar
 param  = edge=bottom
 
-[node "ide.perform-buttons"]
+[node "ide.output-buttons"]
 recipe = list
 param  = axis=x
 
-[node "ide.perform-button-rects"]
+[node "ide.output-button-rects"]
 recipe = rects
 
-[node "ide.perform-button-glyphs"]
+[node "ide.output-button-glyphs"]
 recipe = glyphs
 
-[node "ide.perform-hit"]
+[node "ide.output-hit"]
 recipe = hit
 
 # A tab a project, whose press presents it.
-[node "ide.perform-panel"]
+[node "ide.output-panel"]
 recipe = panel
 
 # The menus of menu.ini, which a right press in the graph opens there, for what it is on,
@@ -379,76 +379,76 @@ from = ide.graph.graph.tabs
 to   = ide.graph-panel.tabs.items
 to   = ide.graph-panel.hit.items
 
-[connection "perform-panel"]
+[connection "output-panel"]
 from = ide.side.split.second
-to   = ide.perform-panel.bar.area
+to   = ide.output-panel.bar.area
 
-[connection "perform-area"]
-from = ide.perform-panel.bar.rest
-to   = ide.perform-bar.area
+[connection "output-area"]
+from = ide.output-panel.bar.rest
+to   = ide.output-bar.area
 
 # What the row of buttons leaves the projects and the preview.
-[connection "perform-rest"]
-from = ide.perform-bar.rest
-to   = ide.perform.area
+[connection "output-rest"]
+from = ide.output-bar.rest
+to   = ide.output.area
 
-[connection "perform-strip"]
-from = ide.perform-bar.strip
-to   = ide.perform-buttons.place
+[connection "output-strip"]
+from = ide.output-bar.strip
+to   = ide.output-buttons.place
 
 # A button a setting of the panes, lit while it is on, which its press turns.
-[connection "perform-buttons"]
+[connection "output-buttons"]
 from = ide.panes.buttons
-to   = ide.perform-buttons.items
-to   = ide.perform-hit.items
+to   = ide.output-buttons.items
+to   = ide.output-hit.items
 
-[connection "perform-button-rects"]
-from = ide.perform-buttons.rects
-to   = ide.perform-button-rects.rects
+[connection "output-button-rects"]
+from = ide.output-buttons.rects
+to   = ide.output-button-rects.rects
 
-[connection "perform-button-labels"]
-from = ide.perform-buttons.labels
-to   = ide.perform-button-glyphs.labels
+[connection "output-button-labels"]
+from = ide.output-buttons.labels
+to   = ide.output-button-glyphs.labels
 
-[connection "perform-button-characters"]
-from = ide.perform-buttons.characters
-to   = ide.perform-button-glyphs.characters
+[connection "output-button-characters"]
+from = ide.output-buttons.characters
+to   = ide.output-button-glyphs.characters
 
 # Where each button shows, so a press on one sends its line.
-[connection "perform-button-shown"]
-from = ide.perform-buttons.shown
-to   = ide.perform-hit.rects
+[connection "output-button-shown"]
+from = ide.output-buttons.shown
+to   = ide.output-hit.rects
 
-[connection "perform-button-marks"]
-from = ide.perform-buttons.marks
-to   = ide.perform-hit.marks
+[connection "output-button-marks"]
+from = ide.output-buttons.marks
+to   = ide.output-hit.marks
 
 # The first half's room goes to the tabs too, by which they find the switch.
-[connection "perform-shown"]
-from = ide.perform.first
+[connection "output-shown"]
+from = ide.output.first
 to   = ide.projects.area
-to   = ide.perform-tabs.first
+to   = ide.output-tabs.first
 
 [connection "preview-shown"]
-from = ide.perform.second
+from = ide.output.second
 to   = ide.preview.area
 
 [connection "preview"]
 from = ide.preview-file.picture
 to   = ide.preview.picture
 
-[connection "perform-tabs"]
+[connection "output-tabs"]
 from = ide.projects.tabs
-to   = ide.perform-tabs.first-tabs
+to   = ide.output-tabs.first-tabs
 
 [connection "preview-tabs"]
 from = ide.preview-file.tabs
-to   = ide.perform-tabs.second-tabs
+to   = ide.output-tabs.second-tabs
 
-[connection "perform-panel-tabs"]
-from = ide.perform-tabs.tabs
-to   = ide.perform-panel.tabs.items
-to   = ide.perform-panel.hit.items
+[connection "output-panel-tabs"]
+from = ide.output-tabs.tabs
+to   = ide.output-panel.tabs.items
+to   = ide.output-panel.hit.items
 
 [connection "terminal-panel"]
 from = ide.dock.split.second
@@ -543,10 +543,10 @@ to   = ide.graph.button-rects.palette
 to   = ide.graph.button-glyphs.palette
 to   = ide.graph.tip.rects.palette
 to   = ide.graph.tip.glyphs.palette
-to   = ide.perform-panel.rects.palette
-to   = ide.perform-panel.glyphs.palette
-to   = ide.perform-button-rects.palette
-to   = ide.perform-button-glyphs.palette
+to   = ide.output-panel.rects.palette
+to   = ide.output-panel.glyphs.palette
+to   = ide.output-button-rects.palette
+to   = ide.output-button-glyphs.palette
 to   = ide.terminal-panel.rects.palette
 to   = ide.terminal-panel.glyphs.palette
 to   = ide.terminal.rects.palette
@@ -574,8 +574,8 @@ to   = ide.graph-find.glyphs.font
 to   = ide.graph.glyphs.font
 to   = ide.graph.button-glyphs.font
 to   = ide.graph.tip.glyphs.font
-to   = ide.perform-panel.glyphs.font
-to   = ide.perform-button-glyphs.font
+to   = ide.output-panel.glyphs.font
+to   = ide.output-button-glyphs.font
 to   = ide.terminal-panel.glyphs.font
 to   = ide.terminal.glyphs.font
 to   = ide.menubar.glyphs.font
@@ -596,8 +596,8 @@ to   = ide.graph-find.glyphs.atlas
 to   = ide.graph.glyphs.atlas
 to   = ide.graph.button-glyphs.atlas
 to   = ide.graph.tip.glyphs.atlas
-to   = ide.perform-panel.glyphs.atlas
-to   = ide.perform-button-glyphs.atlas
+to   = ide.output-panel.glyphs.atlas
+to   = ide.output-button-glyphs.atlas
 to   = ide.terminal-panel.glyphs.atlas
 to   = ide.terminal.glyphs.atlas
 to   = ide.menubar.glyphs.atlas
@@ -623,10 +623,10 @@ to   = ide.graph.bar.font
 to   = ide.graph.graph.font
 to   = ide.graph.buttons.font
 to   = ide.graph.tip.list.font
-to   = ide.perform-panel.bar.font
-to   = ide.perform-panel.tabs.font
-to   = ide.perform-bar.font
-to   = ide.perform-buttons.font
+to   = ide.output-panel.bar.font
+to   = ide.output-panel.tabs.font
+to   = ide.output-bar.font
+to   = ide.output-buttons.font
 to   = ide.terminal-panel.bar.font
 to   = ide.terminal-panel.tabs.font
 to   = ide.terminal.command-line.font

@@ -747,7 +747,7 @@ VALID = {
     "panel focus <value>": "panel focus graph",
     "panel hide <node>": "panel hide ide.editor-panel ;; panel show ide.editor-panel",
     "panel maximize <node>": "panel maximize ide.graph-panel ;; panel maximize ide.graph-panel",
-    "panel move <node> <node> <value>": "panel move ide.perform-panel ide.graph-panel bottom",
+    "panel move <node> <node> <value>": "panel move ide.output-panel ide.graph-panel bottom",
     "panel restore": "panel restore",
     "panel show <node>": "panel show ide.editor-panel",
     "select [<node>...]": "select {leaf}",

@@ -100,7 +100,7 @@ Each project in `projects/triangles/` draws the same turning triangle, one idea 
 
 ## The ide
 
-It has panels: the editor, the graph, the Perform panel (what the views draw) and the terminal. Every button sends the line its label shows, so anything it does can be typed. The interface map below lists each control's line. From the cli, `ide: ` before a line sends it to the ide.
+It has panels: the editor, the graph, the output panel (what the views draw) and the terminal. Every button sends the line its label shows, so anything it does can be typed. The interface map below lists each control's line. From the cli, `ide: ` before a line sends it to the ide.
 
 **The graph:**
 - A press selects a box; shift adds one. A drag moves the boxes selected. A drag on the ground moves the graph, and shift with a drag there draws a select box.

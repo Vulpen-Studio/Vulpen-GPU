@@ -170,7 +170,7 @@ struct Framed {
 };
 
 Params ide(std::string mode = "edit") {
-  return {{"mode", std::move(mode)}, {"shows", "ide.perform"}, {"switch", "ide.preview"}};
+  return {{"mode", std::move(mode)}, {"shows", "ide.output"}, {"switch", "ide.preview"}};
 }
 
 // The node in the start view, as the ide runs it, its own view the top one; each line to
