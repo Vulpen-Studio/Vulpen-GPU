@@ -81,9 +81,6 @@ constexpr std::string_view title = "graph";
 constexpr std::string_view before_port = "before";
 constexpr std::string_view graphs_port = "graphs";
 constexpr std::string_view place_port = "place"; // to the terminals whose prompt shows it
-// The param naming the view a desk's graph is for, : the start view, as view list names
-// it.
-constexpr std::string_view project_param = "project";
 constexpr std::string_view terminal_recipe = "command-line";
 
 // What of a Rect lies inside another, in its colors; no extent when nothing does.

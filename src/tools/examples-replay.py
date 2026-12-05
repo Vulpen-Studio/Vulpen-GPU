@@ -92,8 +92,9 @@ def no(line: str, why: str) -> Step:
 
 
 def typed(line: str, refused: str | None = None) -> Step:
-    """A line typed into the ide's terminal, pressed into focus first, as a person
-    clicks it, since open gives the focus to the editor."""
+    """A line typed into the terminal of the ide's desk shown, the example's, given the
+    keys first by the line F2 sends, as a person presses it, since open gives the focus to
+    the editor."""
     return Step([line], refused, ide=True)
 
 
@@ -520,7 +521,7 @@ def examples(scratch: Path) -> list[Example]:
         ok("input key down escape", "input key up escape"),
         ok("input pointer 900 150", "input wheel 0 1", "input wheel 0 -1"),
         ok("focus"),
-        ok("focus ide.desks.cli.terminal.command-line"),
+        ok("ide: panel focus terminal"),
         ok("view save"),
     ]
     every.append(e)
@@ -579,6 +580,7 @@ def examples(scratch: Path) -> list[Example]:
     # beside it, that editor's panel into the first's, which then holds both, and out
     # again; the modes switched, the graph zoomed and arranged.
     e = Example("wave")
+    desk = f"ide.desks.{e.copy}"  # the copy's desk, shown as it is current
     lines = scratch / "wave-words.txt"
     # A file's lines go to the start view, unless they name one, as a log's.
     lines.write_text(f"{e.copy}: node set wave invocations=1024 param=amplitude=1.0 "
@@ -594,36 +596,36 @@ def examples(scratch: Path) -> list[Example]:
         ok("connect values wave.values probe.value"),
         ok("disconnect values"),
         ok("connect values wave.values probe.values"),
-        ok("ide: panel maximize ide.desks.cli.graph-panel"),
-        ok("ide: panel maximize ide.desks.cli.graph-panel"),
-        ok("ide: panel hide ide.desks.cli.editor-panel"),
-        ok("ide: panel show ide.desks.cli.editor-panel"),
-        no("ide: panel move ide.desks.cli.output-panel ide.palette bottom", "not ide.palette"),
-        no("ide: panel move ide.desks.cli.output-panel ide.desks.cli.dock middle", "holds no tabs"),
-        ok("ide: panel move ide.desks.cli.output-panel ide.desks.cli.dock left"),
-        no("ide: panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel middle",
+        ok(f"ide: panel maximize {desk}.graph-panel"),
+        ok(f"ide: panel maximize {desk}.graph-panel"),
+        ok(f"ide: panel hide {desk}.editor-panel"),
+        ok(f"ide: panel show {desk}.editor-panel"),
+        no(f"ide: panel move {desk}.output-panel ide.palette bottom", "not ide.palette"),
+        no(f"ide: panel move {desk}.output-panel {desk}.dock middle", "holds no tabs"),
+        ok(f"ide: panel move {desk}.output-panel {desk}.dock left"),
+        no(f"ide: panel move {desk}.output-panel {desk}.graph-panel middle",
            "holds one kind"),
-        ok("ide: panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel right"),
+        ok(f"ide: panel move {desk}.output-panel {desk}.graph-panel right"),
         ok(f"view new {e.copy}-two"),
         gone(f"{e.copy}-two"),
         ok(f"view switch {e.copy}"),
         ok(f"open {at(e.copy, 'wave', 'Wave.comp')}"),
         ok(f"open {at(e.copy, 'probe', 'Probe.comp')}"),
-        ok("ide: panel move ide.desks.cli.editor-panel ide.desks.cli.editor-panel right"),
-        no("ide: panel move ide.desks.cli.editor2-panel ide.desks.cli.graph-panel middle",
+        ok(f"ide: panel move {desk}.editor-panel {desk}.editor-panel right"),
+        no(f"ide: panel move {desk}.editor2-panel {desk}.graph-panel middle",
            "holds one kind"),
-        ok("ide: panel move ide.desks.cli.editor2-panel ide.desks.cli.editor-panel middle"),
-        no("ide: panel move ide.desks.cli.graph-panel ide.desks.cli.graph-panel middle",
+        ok(f"ide: panel move {desk}.editor2-panel {desk}.editor-panel middle"),
+        no(f"ide: panel move {desk}.graph-panel {desk}.graph-panel middle",
            "only at an edge"),
         # A graph splits off a copy beside itself, with a terminal of its own, which
         # panel hide takes away again.
-        ok("ide: panel move ide.desks.cli.graph-panel ide.desks.cli.graph-panel bottom"),
-        ok("ide: panel hide ide.desks.cli.graph2-panel"),
+        ok(f"ide: panel move {desk}.graph-panel {desk}.graph-panel bottom"),
+        ok(f"ide: panel hide {desk}.graph2-panel"),
         # The manifest's own editor torn out of the stack goes into a panel named for its
         # kind, editor2, not for its find bar, editor-find.
-        ok("ide: param set ide.desks.cli.stack.switch shown first"),
-        ok("ide: panel move ide.desks.cli.editor-panel ide.desks.cli.editor-panel bottom"),
-        ok("ide: panel hide ide.desks.cli.editor2-panel"),
+        ok(f"ide: param set {desk}.stack.switch shown first"),
+        ok(f"ide: panel move {desk}.editor-panel {desk}.editor-panel bottom"),
+        ok(f"ide: panel hide {desk}.editor2-panel"),
         # A desk's panels come from its lines, which lay them out at each start, so its
         # docking keeps no file of them to restore.
         no("ide: panel restore", "keeps no file of its panels"),
@@ -964,13 +966,13 @@ def examples(scratch: Path) -> list[Example]:
         ok("jump spin", "jump turn"),
         ok("close"),
         ok(f"open {spin}"),
-        ok("focus ide.desks.cli.editor.text"),
+        ok("ide: panel focus editor"),
         ok(*typing),
         ok(f"rename {at(e.copy, 'spin')}/ {at(e.copy, 'swirl')}/"),
         ok("write"),
         ok("close"),
         ok(f"open {turn}"),
-        ok("focus ide.desks.cli.editor.text"),
+        ok("ide: panel focus editor"),
         ok(*typing),
         ok(f"rename {turn} {at(e.copy, 'turn', 'Twist.comp')}"),
         ok("write"),
@@ -978,13 +980,13 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"open {at(e.copy, 'turn', 'Turn.cpp')}"),
         Step([], elsewhere=at(e.copy, "turn", "Turn.cpp")),
         ok("write"),
-        ok("focus ide.desks.cli.editor.text"),
+        ok("ide: panel focus editor"),
         ok(*typing),
         Step([], elsewhere=at(e.copy, "turn", "Turn.cpp")),
         no("write", "changed on disk since it was read"),
         ok("close force"),
         ok(f"open {at(e.copy, 'swirl', 'Spin.cpp')}"),
-        ok("focus ide.desks.cli.editor.text"),
+        ok("ide: panel focus editor"),
         ok(*typing),
         ok(f"view rename {e.copy}-moved"),
         ok("write"),
@@ -994,7 +996,7 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"remove {notes}"),
         no(f"close {notes}", "is not open in an editor"),
         ok(f"new {notes}", f"open {notes}"),
-        ok("focus ide.desks.cli.editor.text"),
+        ok("ide: panel focus editor"),
         ok("input text typed"),
         ok(f"remove {notes}"),
         no("write", "is gone since it was read"),
@@ -1143,10 +1145,13 @@ class Run:
         if step.lines:
             self.last = step.lines[-1]
         if step.ide:
-            for line in ("focus ide.desks.cli.terminal.command-line", f"input text {step.lines[0]}",
-                         "input key down enter", "input key up enter"):
+            # The docking part hands the focus on by a line, which the keys part takes a
+            # frame after that.
+            for line, frames in (("ide: panel focus terminal", 2),
+                                 (f"input text {step.lines[0]}", 1),
+                                 ("input key down enter", 1), ("input key up enter", 1)):
                 self.vulpen.stdin.write(line + "\n")
-                self.frames(1)
+                self.frames(frames)
         else:
             self.vulpen.stdin.write("".join(line + "\n" for line in step.lines))
         self.frames(FRAMES_A_LINE)

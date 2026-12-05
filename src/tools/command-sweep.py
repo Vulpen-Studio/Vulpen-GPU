@@ -202,7 +202,7 @@ STATES = [
     State("ide current", loads=("bf-one",), current="ide"),
     State("inside", loads=("bf-one",), current="bf-one", then=("cd corners",)),
     State("editing", loads=("bf-two",), current="bf-two",
-          then=("open engine/Engine.cpp", "focus ide.desks.cli.editor.text",
+          then=("open engine/Engine.cpp", "focus ide.desks.bf-two.editor.text",
                 *TYPING)),
     State("restarted", loads=("bf-one", "bf-three"), current="bf-one",
           then=("param set face frames_per_turn 400",), restarted=True),
@@ -738,21 +738,20 @@ VALID = {
     "close left [<file>]": "open {file} ;; open {file2} ;; close left {file2}",
     "close right [<file>]": "open {file} ;; open {file2} ;; close right {file}",
     "find <value>...": "open {file} ;; find main",
-    "focus [<node>]": "focus ide.desks.cli.terminal.command-line",
+    "focus [<node>]": "focus {desk}.terminal.command-line",
     "jump [<value>]": "open {file} ;; jump main",
     "menu [<value>...]": "menu node for {leaf}",
     "mode edit": "mode edit",
     "mode perform": "mode perform ;; mode edit",
     "mode toggle": "mode toggle ;; mode toggle",
     "panel focus <value>": "panel focus graph",
-    "panel hide <node>": "panel hide ide.desks.cli.editor-panel ;; "
-                         "panel show ide.desks.cli.editor-panel",
-    "panel maximize <node>": "panel maximize ide.desks.cli.graph-panel ;; "
-                             "panel maximize ide.desks.cli.graph-panel",
+    "panel hide <node>": "panel hide {desk}.editor-panel ;; panel show {desk}.editor-panel",
+    "panel maximize <node>": "panel maximize {desk}.graph-panel ;; "
+                             "panel maximize {desk}.graph-panel",
     "panel move <node> <node> <value>":
-        "panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel bottom",
+        "panel move {desk}.output-panel {desk}.graph-panel bottom",
     "panel restore": "panel restore",
-    "panel show <node>": "panel show ide.desks.cli.editor-panel",
+    "panel show <node>": "panel show {desk}.editor-panel",
     "select [<node>...]": "select {leaf}",
     "select find <value>...": "select find {leaf}",
     "selected": "selected",
@@ -760,9 +759,9 @@ VALID = {
     # A comment line of its own, as TYPING's: // alone, at the caret the file opens with,
     # makes its first line a comment, whose build then fails on what the line declared,
     # which a walk, putting nothing back, would take as the next line's finding.
-    "write": "open {file} ;; focus ide.desks.cli.editor.text ;; input text // typed ;; "
+    "write": "open {file} ;; focus {desk}.editor.text ;; input text // typed ;; "
              "input key down enter ;; input key up enter ;; write",
-    "write force": "open {file} ;; focus ide.desks.cli.editor.text ;; input text // typed ;; "
+    "write force": "open {file} ;; focus {desk}.editor.text ;; input text // typed ;; "
                    "input key down enter ;; input key up enter ;; write force",
     "zoom in": "zoom in",
     "zoom out": "zoom out",
@@ -845,6 +844,8 @@ class Words:
             "writer": project.writer, "reader": project.reader, "pnode": node,
             "key": key, "value": value, "shader": str(home / project.shader),
             "view": self.state.loads[-1] if self.state.loads else "ide",
+            # The ide's desk shown: the current view's, the start view's named cli.
+            "desk": f"ide.desks.{self.state.current or 'cli'}",
             "project": next((name for name in SANDBOX if name not in self.state.loads),
                             "bf-three"),
         } | APP_WORDS.get(self.state.current, {})

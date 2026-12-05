@@ -79,6 +79,43 @@ std::string_view desk_view(const Find &view_of,
   return *project == start_project ? std::string_view() : std::string_view(*project);
 }
 
+// The node of the desk for a view standing for the one named, a node of a desk as a line
+// names one, the start view's desk's: where the view holding them holds desks, each with
+// a node of the recipe of the closest node holding the one named, its project param, or
+// the param of that name of the node as far inside it as the one named is, as a desk's
+// lines give each, naming the view the desk is for, the one of the desk holding the view
+// given, as far inside it as the one named is; none while no desk holds it. With no
+// desks, as no such node has the param, the one named. So a line naming a desk's node
+// acts in the desk for a view, as the chains' last members hand theirs on. A desk's
+// node names the view it is for, : the start view, as view list names it, by this param.
+constexpr std::string_view project_param = "project";
+template <class Find>
+std::string desk_node(const Find &view_of,
+                      const VP::View &view,
+                      std::string_view named,
+                      std::string_view desk_view) {
+  const VP::Node *holding = nullptr;
+  for (const VP::Node &node : view.nodes)
+    if (VP::within(named, node.name) &&
+        (!holding || node.name.size() > holding->name.size()))
+      holding = &node;
+  if (!holding)
+    return std::string(named);
+  const std::string_view inside = named.substr(holding->name.size());
+  const std::string key =
+      inside.empty() ? std::string(project_param)
+                     : std::string(inside.substr(1)) + "." + std::string(project_param);
+  bool desks = false;
+  for (const VP::Node &node : view.nodes) {
+    const VP::Param *const project =
+        node.recipe == holding->recipe ? node.param(key) : nullptr;
+    desks = desks || project;
+    if (project && desk_holds(view_of, std::optional(project->value), desk_view))
+      return node.name + std::string(inside);
+  }
+  return desks ? std::string() : std::string(named);
+}
+
 // The projects a GUI presents: the views the start view hosts, but the
 // GUI's own, so those beside it, or, run as that view, those it hosts.
 inline auto projects(const VP::View &top, std::string_view own) {

@@ -18,6 +18,9 @@
 # while changed and U while untracked.
 #   root  the folder at the top, from this node's folder; unset, the folder of its view
 #   open  the folders open, from the root, joined by commas; unset, none
+#   project  the view a desk is for, : the start view alone, as the graph's: the last of
+#            a chain of trees acts on a tree of the desk shown, the one whose view is
+#            current or holds it
 [manifest]
 version = 1
 

@@ -8,6 +8,7 @@
 #include "contracts/Palette.h"
 #include "runtime/View.h"
 #include "shared/Paths.h"
+#include "shared/Presented.h"
 #include "shared/Words.h"
 #include "Sources.h"
 
@@ -499,6 +500,9 @@ void Text::bind(VP::Bind &node) {
     document.watched = node.file(document.path);
   _name = node.name();
   _view = node.view_name();
+  _project = node.sets(project_param)
+                 ? std::optional(node.param<std::string>(project_param))
+                 : std::nullopt;
   _library = node.folder();
   // The editors before it come through a connection to its before, when one brings them,
   // and it hands them on with itself; the last of the chain, whose editors no text node's
@@ -574,7 +578,9 @@ void Text::cook(VP::Cook &frame) {
     follow(frame.files(), frame.commands());
   if (std::exchange(_opening, false)) {
     try {
-      route(frame.files());
+      route(frame.files(),
+            target([&](std::string_view name) { return frame.view(name); },
+                   frame.commands().current()));
     } catch (const std::runtime_error &failure) {
       frame.log(VP::Level::error, failure.what());
     }
@@ -1004,19 +1010,21 @@ void Text::write_lines(VP::Cook &frame,
 }
 
 // Only the last of the chain registers commands, for the editors it was handed and
-// itself: write and find act on the editor in focus, or the one in focus last, and close
-// on the editor holding the file named, or with none on that one. A file the param names
-// opens first, so a script's line after open finds it.
+// itself: write, find and jump act on the editor in focus, or the one in focus last, of
+// the desk shown, and close on the editor holding the file named, or with none on that
+// one. A file the param names opens first, so a script's line after open finds it.
 void Text::command(VP::Call &call) {
+  VP_VIEW::Editor &acted_on = target(
+      [&](std::string_view name) { return call.view(name); }, call.commands().current());
   if (std::exchange(_opening, false))
-    route(call.files());
+    route(call.files(), acted_on);
   if (call.is(_write) || call.is(_write_force)) {
-    target().write(call, call.is(_write_force));
+    acted_on.write(call, call.is(_write_force));
   } else if (call.is(_close) || call.is(_close_force) || call.is(_close_left) ||
              call.is(_close_right) || call.is(_close_all)) {
     const std::string_view named =
         call.arguments().empty() ? std::string_view() : call.arguments().front();
-    VP_VIEW::Editor *const editor = named.empty() ? &target() : holder(named);
+    VP_VIEW::Editor *const editor = named.empty() ? &acted_on : holder(named);
     if (!editor)
       throw std::runtime_error(std::format("{} is not open in an editor", named));
     if (call.is(_close_left) || call.is(_close_right) || call.is(_close_all))
@@ -1033,9 +1041,9 @@ void Text::command(VP::Call &call) {
       call.commands().send(std::format("{}: param unset {} file", _view, _name));
     }
   } else if (call.is(_find)) {
-    target().find(call);
+    acted_on.find(call);
   } else if (call.is(_jump)) {
-    jump(call);
+    jump(call, acted_on);
   } else if (call.is(_move)) {
     const std::span<const std::string_view> files = call.arguments();
     VP_VIEW::Editor *const editor = holder(files[0]);
@@ -1072,6 +1080,10 @@ void Text::move(std::string_view path, std::string_view to) {
 
 const std::string &Text::name() const {
   return _name;
+}
+
+const std::optional<std::string> &Text::project() const {
+  return _project;
 }
 
 bool Text::holds(std::string_view path) const {
@@ -1145,19 +1157,18 @@ std::optional<Source> place_given(VP::Call &call, std::string_view word) {
                     given == 2 ? numbers[0] - std::min<std::size_t>(numbers[0], 1) : 0};
 }
 
-// What a word given, or the caret of the editor in focus, or in focus last, stands in: a
-// path, as an include's or a link's, the file it names, from the file's folder or one
-// holding it, as an include reaches, else from this part's folder or one holding it, as
-// the engine's headers are reached from a project, or a folder, which the graph shows; a
-// manifest's
-// recipe, its manifest; else the name's next source: the places a file declares or
-// defines it, the file shown first, as typed so far, then those it includes, theirs in
-// turn, include_depth deep, then those beside it, each once. The one after the source the
-// caret stands at shows, round to the first, in the editor holding its file, or in that
-// one, which takes the focus; while the caret stands at one the jump before found, it
-// goes on among those, so jump again steps through the sources found from where it began.
-void Text::jump(VP::Call &call) {
-  VP_VIEW::Editor &editor = target();
+// What a word given, or the caret of the editor given, the one in focus, or in focus
+// last, of the desk shown, stands in: a path, as an include's or a link's, the file it
+// names, from the file's folder or one holding it, as an include reaches, else from this
+// part's folder or one holding it, as the engine's headers are reached from a project, or
+// a folder, which the graph shows; a manifest's recipe, its manifest; else the name's
+// next source: the places a file declares or defines it, the file shown first, as typed
+// so far, then those it includes, theirs in turn, include_depth deep, then those beside
+// it, each once. The one after the source the caret stands at shows, round to the first,
+// in the editor holding its file, or in that one, which takes the focus; while the caret
+// stands at one the jump before found, it goes on among those, so jump again steps
+// through the sources found from where it began.
+void Text::jump(VP::Call &call, VP_VIEW::Editor &editor) {
   if (!call.arguments().empty())
     if (const std::optional<Source> place = place_given(call, call.arguments().front()))
       return show_source(call, editor, *place);
@@ -1294,10 +1305,20 @@ void Text::show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &so
                          source.row + 1));
 }
 
-// The editor in focus, or the one in focus last, or with neither this one.
-VP_VIEW::Editor &Text::target() {
+// The editor the chain's commands act on, of the desk shown, the one for the current
+// view, as a desk's panels never answer for another desk: the one in focus, or the one in
+// focus last; else the desk's first, as a desk shows before any of its editors had the
+// keys, so a file opened as it shows goes where a person looks.
+template <class Find>
+VP_VIEW::Editor &Text::target(const Find &view_of, std::string_view current) {
+  const auto shown = [&](const VP_VIEW::Editor &editor) {
+    return desk_holds(view_of, editor.project(), current);
+  };
   for (const std::string &wanted : {_typed->focus, _last})
-    if (VP_VIEW::Editor *const editor = holder_named(wanted))
+    if (VP_VIEW::Editor *const editor = holder_named(wanted); editor && shown(*editor))
+      return *editor;
+  for (VP_VIEW::Editor *const editor : *_editors)
+    if (shown(*editor))
       return *editor;
   return *this;
 }
@@ -1317,15 +1338,15 @@ VP_VIEW::Editor *Text::holder_named(std::string_view name) const {
 }
 
 // The file its param names: the last of the chain shows it in the editor holding it, or
-// else in the one in focus, or in focus last, as a file is open in one editor at a time;
+// else in the one given, the chain's target, as a file is open in one editor at a time;
 // any other text node in itself.
-void Text::route(VP::FilePort &files) {
+void Text::route(VP::FilePort &files, VP_VIEW::Editor &into) {
   if (!_head) {
     open(files, _file, _watched);
     return;
   }
   VP_VIEW::Editor *const holding = holder(_file);
-  (holding ? *holding : target()).show(files, _file, _watched);
+  (holding ? *holding : into).show(files, _file, _watched);
 }
 
 // Read when it opens, so the editor holds it as typed; a watch given to a file open

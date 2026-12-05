@@ -1,12 +1,14 @@
 # A desk's output panel, the lines the desks part adds it by after graph.log; each {desk}
-# names the desk. Its room goes to the project shown, or while an image file is open, to
-# its preview, as a switch hands it one half, under one strip of the two's tabs; along its
-# bottom, a button a setting of what it shows. Which project its deck holds, a project's
-# desk says in project.log.
+# names the desk, and {view} the view it is for, as the project params of its switch and
+# its preview say, so the modes part shows a project in its desk's, and open previews a
+# picture in the desk shown. Its room goes to the project shown, or while an image file
+# is open, to its preview, as a switch hands it one half, under one strip of the two's
+# tabs; along its bottom, a button a setting of what it shows. Which project its deck
+# holds, a project's desk says in project.log.
 
 # "Blessed are the pure in heart: for they shall see God." Matthew 5:8
 
-node add ide.desks.{desk}.output recipe=switch
+node add ide.desks.{desk}.output recipe=switch param=project={view}
 node add ide.desks.{desk}.output-tabs recipe=switch-tabs
 # The desk's project under its tab, labeled green while presented, as perform mode shows
 # it, in a pane the ide's panes part adds inside the desk: a press on the tab presents it.
@@ -18,7 +20,7 @@ node add ide.desks.{desk}.projects recipe=deck
 # An image file open opens, as a preview: it shows in the output panel in place of the
 # view presented, never in perform mode, under a tab of its own, whose close mark closes
 # it, the view presented showing again.
-node add ide.desks.{desk}.preview-file recipe=image-file param=switch=ide.desks.{desk}.output
+node add ide.desks.{desk}.preview-file recipe=image-file param=switch=ide.desks.{desk}.output param=project={view}
 node add ide.desks.{desk}.preview recipe=image param=moves=yes
 # Along the bottom of the output panel's room, a button a setting of what it shows, as
 # the graph panel's: interact, the panes part's, lit as it starts, whose project in a

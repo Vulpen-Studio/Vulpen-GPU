@@ -3,6 +3,7 @@
 #include "runtime/Operator.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,7 @@ enum class Typing : std::uint8_t { run, begin, list };
 // A terminal a command-line part in a window is, as the terminal node that answers the
 // terminal's commands reaches it: a command has one owner, so one node registers them
 // and hands each line to the terminal in focus, or the one whose graph is in focus, or
-// the one of those in focus last, however many terminals a view seats.
+// the one of those in focus last, of the desk shown, however many terminals a view seats.
 class Terminal {
 public:
   // The terminal node, as the focus names it.
@@ -31,6 +32,9 @@ public:
   virtual void type(VP::Call &call, Typing typing) = 0;
   // Dots running where the node type wait names puts its next row here, or none.
   virtual void wait_for(VP::Call &call) = 0;
+  // The view its desk is for, : the start view, as its project param names it; none for
+  // one of no desk. Its desk shows while that view, or one inside it, is current.
+  virtual const std::optional<std::string> &project() const = 0;
 
 protected:
   ~Terminal() = default;

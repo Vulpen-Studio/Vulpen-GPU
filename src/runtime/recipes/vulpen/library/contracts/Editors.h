@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -22,8 +23,8 @@ enum class Beside : std::uint8_t { left, right, all };
 
 // An editor a text part is, as the text node that answers the editor's commands reaches
 // it: a command has one owner, so one node registers them and acts on the editor in
-// focus, or the one in focus last, however many editors a view seats. A file is open in
-// one editor at a time, so a file a command names finds its editor.
+// focus, or the one in focus last, of the desk shown, however many editors a view seats.
+// A file is open in one editor at a time, so a file a command names finds its editor.
 class Editor {
 public:
   // The text node, as the focus names it.
@@ -61,6 +62,9 @@ public:
                       std::size_t row,
                       std::size_t column,
                       std::size_t length) = 0;
+  // The view its desk is for, : the start view, as its project param names it; none for
+  // one of no desk. Its desk shows while that view, or one inside it, is current.
+  virtual const std::optional<std::string> &project() const = 0;
 
 protected:
   ~Editor() = default;

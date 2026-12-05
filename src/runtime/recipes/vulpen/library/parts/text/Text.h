@@ -130,6 +130,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void command(VP::Call &call) override;
 
   const std::string &name() const override;
+  const std::optional<std::string> &project() const override;
   bool holds(std::string_view path) const override;
   std::size_t count() const override;
   std::string_view shown() const override;
@@ -148,7 +149,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
               std::size_t row,
               std::size_t column,
               std::size_t length) override;
-  void jump(VP::Call &call);
+  void jump(VP::Call &call, VP_VIEW::Editor &editor);
   std::vector<Source> sources(VP::FilePort &files,
                               Listed &listed,
                               const std::string &file,
@@ -156,10 +157,11 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
                               std::string_view name) const;
   void show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &source);
 
-  VP_VIEW::Editor &target();
+  template <class Find>
+  VP_VIEW::Editor &target(const Find &view_of, std::string_view current);
   VP_VIEW::Editor *holder(std::string_view path) const;
   VP_VIEW::Editor *holder_named(std::string_view name) const;
-  void route(VP::FilePort &files);
+  void route(VP::FilePort &files, VP_VIEW::Editor &into);
 
   Grid grid() const;
   bool focused() const;
@@ -202,6 +204,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP::Command _jump;
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset
+  std::optional<std::string> _project; // the view its desk is for; none for none
   // Its own folder, in the library, from which jump reaches the engine's headers, as a
   // node's include path does, where a project's file includes one.
   std::filesystem::path _library;

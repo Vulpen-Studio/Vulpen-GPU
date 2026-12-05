@@ -113,6 +113,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     std::ranges::sort(_open);
     _name = name;
     _view = node.view_name();
+    _project = node.sets(project_param)
+                   ? std::optional(node.param<std::string>(project_param))
+                   : std::nullopt;
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
     _editors = connected("editors") ? &node.input<VP_VIEW::Editors>("editors") : nullptr;
@@ -171,16 +174,37 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   // Only the last of the chain registers tree show, for the trees it was handed and
-  // itself: it acts on the tree in focus, or the one in focus last, or this one.
+  // itself, and acts on the tree of the desk shown that target finds.
   void command(VP::Call &call) override {
-    VP_VIEW::Tree *here = _typed ? tree_named(_typed->focus) : nullptr;
-    if (!here)
-      here = tree_named(_last_tree);
-    (here ? *here : *this).show_path(call);
+    target([&](std::string_view name) { return call.view(name); },
+           call.commands().current())
+        .show_path(call);
+  }
+
+  // The tree tree show acts on, of the desk shown, the one for the current view, as a
+  // desk's panels never answer for another desk: the one in focus, or the one in focus
+  // last; else the desk's first, as a desk shows before any of its trees had the keys.
+  template <class Find>
+  VP_VIEW::Tree &target(const Find &view_of, std::string_view current) {
+    const auto shown = [&](const VP_VIEW::Tree &tree) {
+      return desk_holds(view_of, tree.project(), current);
+    };
+    const std::string focus = _typed ? _typed->focus : std::string();
+    for (const std::string &wanted : {focus, _last_tree})
+      if (VP_VIEW::Tree *const tree = tree_named(wanted); tree && shown(*tree))
+        return *tree;
+    for (VP_VIEW::Tree *const tree : *_trees)
+      if (shown(*tree))
+        return *tree;
+    return *this;
   }
 
   const std::string &name() const override {
     return _name;
+  }
+
+  const std::optional<std::string> &project() const override {
+    return _project;
   }
 
   // The tree of that name; none for none.
@@ -646,6 +670,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   std::string _last_tree; // the tree in focus last, by name, which tree show acts on
   std::string _name;              // as a line names the node
   std::string _view;              // the one it runs in, where its lines go
+  std::optional<std::string> _project; // the view its desk is for; none for none
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Editors *_editors = nullptr; // a connection's; none for none

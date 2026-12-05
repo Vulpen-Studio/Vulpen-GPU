@@ -1,14 +1,15 @@
 # A desk's tree panel, the lines the desks part adds it by after docks.log; each {desk}
-# names the desk. The folders and files under the repository, the folder holding src/,
-# from the folders part's folder: a press selects a row and opens or shuts a folder, a
-# double click opens a file as open does, and a tab names the folder at the top. Each
-# content is listed before its panel, so the panel's strip draws over it, as a tab's name
-# cut short shows whole below the tab, over the content.
+# names the desk, and {view} the view it is for, which its project param says, so tree
+# show acts on the tree of the desk shown. The folders and files under the repository,
+# the folder holding src/, from the folders part's folder: a press selects a row and
+# opens or shuts a folder, a double click opens a file as open does, and a tab names the
+# folder at the top. Each content is listed before its panel, so the panel's strip draws
+# over it, as a tab's name cut short shows whole below the tab, over the content.
 
 # "I Jesus have sent mine angel to testify unto you these things in the churches. I am the
 # root and the offspring of David, and the bright and morning star." Revelation 22:16
 
-node add ide.desks.{desk}.tree recipe=file-tree param=folders.root=../../../../../../..
+node add ide.desks.{desk}.tree recipe=file-tree param=folders.project={view} param=folders.root=../../../../../../..
 node add ide.desks.{desk}.tree-panel recipe=panel
 connect {desk}.tree-panel ide.desks.{desk}.left.split.first ide.desks.{desk}.tree-panel.bar.area
 connect {desk}.tree-area ide.desks.{desk}.tree-panel.bar.rest ide.desks.{desk}.tree.folders.area

@@ -1,11 +1,13 @@
 # A desk's editor panel, the lines the desks part adds it by after tree.log; each {desk}
-# names the desk. A tab a file open, a press on one showing it, and over the editor a row
-# to find in it, which control+f in the editor opens.
+# names the desk, and {view} the view it is for. A tab a file open, a press on one showing
+# it, and over the editor a row to find in it, which control+f in the editor opens. Its
+# project param says which view the desk is for, so the chain's commands and a file
+# opened act on the editor of the desk shown.
 
 # "Heaven and earth shall pass away: but my words shall not pass away." Mark 13:31
 
 node add ide.desks.{desk}.editor-find recipe=find-bar param=command-line.host=ide.desks.{desk}.editor.text
-node add ide.desks.{desk}.editor recipe=text-area
+node add ide.desks.{desk}.editor recipe=text-area param=text.project={view}
 node add ide.desks.{desk}.editor-panel recipe=panel
 connect {desk}.editor-panel ide.desks.{desk}.left.split.second ide.desks.{desk}.editor-panel.bar.area
 connect {desk}.editor-area ide.desks.{desk}.editor-panel.bar.rest ide.desks.{desk}.editor-find.command-line.area

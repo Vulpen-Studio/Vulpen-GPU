@@ -25,6 +25,9 @@ class Switch final : public VP::Operator {
     const std::string shown = node.param<std::string>("shown");
     check_word("shown", shown, {halves[0], halves[1]});
     _shown = shown == halves[0] ? 0 : 1;
+    // The view a desk holding it is for, which the modes part reads from the view, as a
+    // desk's lines give it, to show the first half of the one of a project's desk.
+    node.sets("project");
     _area = &node.input<VP_VIEW::Rect>("area");
     _halves = {&node.output<VP_VIEW::Rect>(halves[0]),
                &node.output<VP_VIEW::Rect>(halves[1])};

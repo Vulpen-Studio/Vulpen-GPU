@@ -61,6 +61,7 @@ struct Framed {
                      bool graph = false) {
     commands.listed =
         graph ? std::vector<std::string>{"cd [<folder>]"} : std::vector<std::string>{};
+    commands.now = ""; // the start view current, the desk shown none's, as no view has desks
     FakeCall call;
     call.running = {0};
     call.words = std::move(words);

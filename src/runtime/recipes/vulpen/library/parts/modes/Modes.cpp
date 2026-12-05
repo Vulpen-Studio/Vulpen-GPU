@@ -116,14 +116,11 @@ class Modes final : public VP::Operator {
   // line may replace them.
   void cook(VP::Cook &frame) override {
     read_gpu(frame);
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
     const std::string_view presented = shown_by(frame.view());
     auto hosted = projects(*frame.view(""), _view);
     const std::string_view next =
-        wanted([&](std::string_view name) { return frame.view(name); },
-               *frame.view(""),
-               _view,
-               frame.commands().current(),
-               presented);
+        wanted(view_of, *frame.view(""), _view, frame.commands().current(), presented);
     const bool none = next.empty();
     const bool presents = !presented.empty();
     watch_buttons(frame, !presents && none);
@@ -140,10 +137,15 @@ class Modes final : public VP::Operator {
       for (const VP::Child &child : hosted)
         _known.push_back(child.name);
     }
-    if (_started && (loaded || anew))
-      show_presented(frame.commands(), frame.view());
-    if (begun && !_shows.empty())
-      frame.commands().send(std::format("{}: panel show {}", _view, _shows));
+    // The nodes its params name in the desk for the project, read before a line goes.
+    const std::string switched =
+        _switch.empty() ? std::string() : desk_node(view_of, frame.view(), _switch, next);
+    const std::string shows =
+        _shows.empty() ? std::string() : desk_node(view_of, frame.view(), _shows, next);
+    if (_started && (loaded || anew) && !switched.empty())
+      show_presented(frame.commands(), frame.view(), switched);
+    if (begun && !shows.empty())
+      frame.commands().send(std::format("{}: panel show {}", _view, shows));
     _started = true;
     // It reads the keys no part in focus takes, so escape comes here only once the part
     // in focus let go of its selection and of the focus. In edit mode escape runs quit in
@@ -281,18 +283,21 @@ class Modes final : public VP::Operator {
   // The view presented in its panel, not a preview, so a project presented shows at once.
   // The switch's param set only while it shows the preview, so a switch between projects
   // edits nothing more.
-  void show_presented(VP::CommandPort &commands, const VP::View &own) const {
-    const auto node = std::ranges::find(own.nodes, _switch, &VP::Node::name);
+  void show_presented(VP::CommandPort &commands,
+                      const VP::View &own,
+                      std::string_view switched) const {
+    const auto node = std::ranges::find(own.nodes, switched, &VP::Node::name);
     if (node == own.nodes.end())
       return;
     const VP::Param *const shown = node->param("shown");
     if (shown && shown->value != "first")
-      commands.send(std::format("{}: param set {} shown first", _view, _switch));
+      commands.send(std::format("{}: param set {} shown first", _view, switched));
   }
 
   bool _perform = false;
   std::string _shows;     // the panel a project to perform shows in, or a node it holds
   std::string _switch;    // and the switch giving the view presented its first half
+                          // (each of the start view's desk, where desks hold them)
   std::string _presented; // the view presented, as the frame before found it
   std::vector<std::string> _known; // the projects hosted the frame before
   // The project to present the frame before, and whether it had something to perform.

@@ -156,6 +156,47 @@ void cases(Bench &bench) {
                            escaped(desk_view(hosted, project, current, shown))));
   });
 
+  bench.check("Presented.h/desk_node", [](Rows &rows) {
+    const Hosted hosted;
+    const auto member =
+        [](std::string name, std::string recipe, std::vector<Param> params) {
+          Node made = node(std::move(name), std::move(params));
+          made.recipe = std::move(recipe);
+          return made;
+        };
+    // The start view's desk and two projects' desks, game's with no editor, as the desks
+    // part adds them, each node a line names from outside naming the view its desk is
+    // for.
+    const View ide{
+        .name = "ide",
+        .nodes = {
+            member("ide.desks", "desks", {}),
+            member("ide.desks.cli", "", {}),
+            member("ide.desks.cli.output", "switch", {{"project", ":"}}),
+            member("ide.desks.cli.editor",
+                   "text-area",
+                   {{"text.project", ":"}, {"find", "no"}}),
+            member("ide.desks.wave.output", "switch", {{"project", "wave"}}),
+            member("ide.desks.wave.editor", "text-area", {{"text.project", "wave"}}),
+            member("ide.desks.game.output", "switch", {{"project", "game"}}),
+            member("ide.palette", "palette", {})}};
+    for (const auto &[named, view] : std::vector<std::pair<std::string, std::string>>{
+             {"ide.desks.cli.output", ""},
+             {"ide.desks.cli.output", "wave"},
+             {"ide.desks.cli.output", "room"},
+             {"ide.desks.cli.output", "gone"},
+             {"ide.desks.cli.editor.text", "wave"},
+             {"ide.desks.cli.editor.text", ""},
+             {"ide.desks.cli.editor.text", "game"},
+             {"ide.palette", "wave"},
+             {"ide.desks.cli", "wave"},
+             {"nowhere", "wave"}})
+      rows.row(std::format("{}, desk for {} -> {}",
+                           escaped(named),
+                           escaped(view),
+                           escaped(desk_node(hosted, ide, named, view))));
+  });
+
   bench.check("Presented.h/wanted", [](Rows &rows) {
     const Hosted hosted;
     for (const auto &[current, presented] :

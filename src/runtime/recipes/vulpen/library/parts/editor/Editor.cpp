@@ -1,5 +1,6 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Presented.h"
 
 #include <algorithm>
 #include <array>
@@ -106,6 +107,20 @@ std::optional<std::pair<std::string, std::string>> running(VP::Call &call,
                    std::string(target.substr(colon + 1))};
 }
 
+// A target of open's in the desk shown, the one for the current view, where the view
+// holds desks, each node of them naming the view its desk is for; else the target itself.
+// So a picture opened in a project's desk previews there, and the editor's panel shown
+// is that desk's.
+std::pair<std::string, std::string>
+of_desk_shown(VP::Call &call, const std::pair<std::string, std::string> &target) {
+  const std::string node =
+      desk_node([&](std::string_view name) { return call.view(name); },
+                *call.view(target.first),
+                target.second,
+                call.commands().current());
+  return {target.first, node.empty() ? target.second : node};
+}
+
 // The files of that name a view holds, in its nodes' folders (RV08), as it runs, each
 // recipe a node uses unfolded, so the ide's nodes hold their recipes' files. A recipe two
 // nodes use shows once.
@@ -133,7 +148,9 @@ std::string shown(const std::filesystem::path &path) {
 // whichever takes the file or the folder (V06). In a window, the panel holding the node
 // it goes to shows too, by that view's panel show, or by cd's for the graph, as a person
 // who opens a file looks at it, and whatever sent the line, a press, a menu or a script,
-// shows it the same way.
+// shows it the same way. Where the view holds desks, as the ide holds one each project,
+// each node's project param naming the view its desk is for, it is the node of the desk
+// shown, as each panel's lines act there.
 class Editor final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _program = node.param<std::string>("program");
@@ -165,12 +182,13 @@ class Editor final : public VP::Operator {
       call.commands().send(std::format("cd {}", path));
       call.reply(std::format("opened {} in the graph", named));
     } else if (images && !path.empty() && image(path)) {
-      handed(call, *images, "file", path);
+      const auto previewer = of_desk_shown(call, *images);
+      handed(call, previewer, previewer, "file", path);
       call.reply(std::format("opened {} as a preview", named));
     } else if (window) {
       const std::string file = path.empty() ? call.view().file.string() : path;
       readable(call, file);
-      handed(call, *window, "file", file);
+      handed(call, of_desk_shown(call, *window), *window, "file", file);
       call.reply(std::format("opened {} in the editor", named));
     } else {
       in_program(call, path);
@@ -240,13 +258,16 @@ class Editor final : public VP::Operator {
                       *at));
   }
 
-  // A file or a folder handed to the node a param names, through its param, after the
-  // panel holding that node shows, so a line the docking part refuses changes nothing.
+  // A file or a folder handed to a node through its param, after the panel holding the
+  // node shown shows, so a line the docking part refuses changes nothing: the same node,
+  // or, for the last of a chain of editors, which hands a file to the editor holding it,
+  // else to one of the desk shown, that desk's editor.
   static void handed(VP::Call &call,
+                     const std::pair<std::string, std::string> &shown,
                      const std::pair<std::string, std::string> &node,
                      std::string_view param,
                      const std::string &path) {
-    call.commands().send(std::format("{}: panel show {}", node.first, node.second));
+    call.commands().send(std::format("{}: panel show {}", shown.first, shown.second));
     call.commands().send(
         std::format("{}: param set {} {} {}", node.first, node.second, param, path));
   }

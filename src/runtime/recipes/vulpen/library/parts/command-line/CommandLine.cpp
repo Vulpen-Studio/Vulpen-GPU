@@ -15,6 +15,7 @@
 #include "shared/Fields.h"
 #include "shared/Labels.h"
 #include "shared/Params.h"
+#include "shared/Presented.h"
 #include "shared/Scroll.h"
 #include "shared/Words.h"
 
@@ -852,6 +853,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _typed = &node.input<VP_VIEW::Typed>("typed");
     _name = node.name();
     _own_view = node.view_name();
+    _project = node.sets(project_param)
+                   ? std::optional(node.param<std::string>(project_param))
+                   : std::nullopt;
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
     _labels = node.upload<VP_VIEW::Label>("labels", label_room);
     _characters = node.upload<VP_VIEW::Character>("characters", character_room);
@@ -940,6 +944,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return _name;
   }
 
+  const std::optional<std::string> &project() const override {
+    return _project;
+  }
+
   const std::string &graph() const override {
     return _graph;
   }
@@ -965,13 +973,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return paired == _terminals->end() ? nullptr : *paired;
   }
 
-  // The terminal in focus, or whose graph is, or the one of those in focus last, or with
-  // none this one.
-  VP_VIEW::Terminal &target() {
-    if (VP_VIEW::Terminal *const now = focused_by(_typed->focus))
-      return *now;
-    if (VP_VIEW::Terminal *const last = focused_by(_last))
-      return *last;
+  // The terminal the chain's lines go to, of the desk shown, the one for the current
+  // view, as a desk's panels never answer for another desk: the one in focus, or whose
+  // graph is, or the one of those in focus last; else the desk's first, as a desk shows
+  // before any of its terminals had the keys, so a line sent as it shows goes where a
+  // person looks.
+  template <class Find>
+  VP_VIEW::Terminal &target(const Find &view_of, std::string_view current) {
+    const auto shown = [&](const VP_VIEW::Terminal &terminal) {
+      return desk_holds(view_of, terminal.project(), current);
+    };
+    for (const std::string &wanted : {_typed->focus, _last})
+      if (VP_VIEW::Terminal *const terminal = focused_by(wanted);
+          terminal && shown(*terminal))
+        return *terminal;
+    for (VP_VIEW::Terminal *const terminal : *_terminals)
+      if (shown(*terminal))
+        return *terminal;
     return *this;
   }
 
@@ -2946,14 +2964,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       complete(call);
     else if (call.is(_clear))
       call.reply(clear_screen);
-    else if (call.is(_type))
-      target().type(call, Way::run);
-    else if (call.is(_begin))
-      target().type(call, Way::begin);
-    else if (call.is(_list))
-      target().type(call, Way::list);
-    else if (call.is(_wait))
-      target().wait_for(call);
+    else if (call.is(_type) || call.is(_begin) || call.is(_list) || call.is(_wait)) {
+      VP_VIEW::Terminal &terminal =
+          target([&](std::string_view name) { return call.view(name); },
+                 call.commands().current());
+      if (call.is(_wait))
+        terminal.wait_for(call);
+      else
+        terminal.type(call,
+                      call.is(_type)    ? Way::run
+                      : call.is(_begin) ? Way::begin
+                                        : Way::list);
+    }
   }
 
   // The node the dots wait for, from this frame on, which the next frame shows; or alone
@@ -3132,6 +3154,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   const VP_VIEW::Typed *_typed = nullptr;
   std::string _name;    // as the focus names it
   glm::vec2 _pointer{}; // as the events so far left it
+  std::optional<std::string> _project; // the view its desk is for; none for none
   std::string _title;
   VP_VIEW::Items *_tabs = nullptr; // the one a panel shows for it
   VP::Upload<VP_VIEW::Rect> _rects;

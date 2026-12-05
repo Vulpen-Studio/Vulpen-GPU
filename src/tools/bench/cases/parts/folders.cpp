@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -82,10 +83,14 @@ public:
   }
   void
   reveal(FilePort &, std::string_view, std::size_t, std::size_t, std::size_t) override {}
+  const std::optional<std::string> &project() const override {
+    return _project;
+  }
 
 private:
   std::string _name;
   std::string _file;
+  std::optional<std::string> _project; // of no desk
 };
 
 // The rows handed on, each its label, its role, and whether it is selected.
@@ -442,6 +447,7 @@ void cases(Bench &bench) {
     frame.bound();
     frame.node.cooked();
     FakeCommands commands;
+    commands.now = ""; // the start view current; the tree is of no desk
     std::uint64_t at = 0;
     const auto cooked = [&](std::string_view what, std::string_view said) {
       frame.node.cook.frame = ++at;

@@ -23,6 +23,18 @@ project "game", view "wave" -> false
 project none, view "" -> true
 project none, view "room" -> true
 
+## Presented.h/desk_node
+"ide.desks.cli", desk for "wave" -> "ide.desks.cli"
+"ide.desks.cli.editor.text", desk for "" -> "ide.desks.cli.editor.text"
+"ide.desks.cli.editor.text", desk for "game" -> ""
+"ide.desks.cli.editor.text", desk for "wave" -> "ide.desks.wave.editor.text"
+"ide.desks.cli.output", desk for "" -> "ide.desks.cli.output"
+"ide.desks.cli.output", desk for "gone" -> ""
+"ide.desks.cli.output", desk for "room" -> "ide.desks.game.output"
+"ide.desks.cli.output", desk for "wave" -> "ide.desks.wave.output"
+"ide.palette", desk for "wave" -> "ide.palette"
+"nowhere", desk for "wave" -> "nowhere"
+
 ## Presented.h/desk_view
 project "", current "wave", shown "" -> ""
 project ":", current "", shown "wave" -> ""

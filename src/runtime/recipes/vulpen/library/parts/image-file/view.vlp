@@ -3,7 +3,9 @@
 # for a node a connection takes the picture to, as an image part shows it, again as the
 # file changes on disk, and hands on a tab naming it, a preview, whose close mark unsets the
 # param. Its switch param names the switch whose second half shows the picture, which it
-# shows as a file opens and leaves as it closes.
+# shows as a file opens and leaves as it closes. Its project param, which it may go
+# without, names the view a desk holding it is for, : the start view alone, by which the
+# editor part's open hands a picture to the one of the desk shown.
 [manifest]
 version = 1
 

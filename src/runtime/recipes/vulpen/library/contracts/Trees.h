@@ -2,6 +2,7 @@
 
 #include "runtime/Operator.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,13 +14,16 @@ namespace VP_VIEW {
 
 // A tree a folders part is, as the tree node that answers tree show reaches it: a command
 // has one owner, so one node registers it and hands each line to the tree in focus, or
-// the one in focus last, however many trees a view seats.
+// the one in focus last, of the desk shown, however many trees a view seats.
 class Tree {
 public:
   // The tree node, as the focus names it.
   virtual const std::string &name() const = 0;
   // tree show, on this tree.
   virtual void show_path(VP::Call &call) = 0;
+  // The view its desk is for, : the start view, as its project param names it; none for
+  // one of no desk. Its desk shows while that view, or one inside it, is current.
+  virtual const std::optional<std::string> &project() const = 0;
 
 protected:
   ~Tree() = default;

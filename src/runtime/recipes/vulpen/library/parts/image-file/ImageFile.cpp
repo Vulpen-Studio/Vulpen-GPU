@@ -37,6 +37,9 @@ class ImageFile final : public VP::Operator {
     const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
     _opened = std::exchange(_file, file) != file;
     _switch = node.param<std::string>("switch");
+    // The view a desk holding it is for, which the editor part's open reads from the
+    // view, as a desk's lines give it, to hand a picture to the one of the desk shown.
+    node.sets("project");
     _name = node.name();
     _view = node.view_name();
     _picture = node.texture<glm::u8vec4>("picture");

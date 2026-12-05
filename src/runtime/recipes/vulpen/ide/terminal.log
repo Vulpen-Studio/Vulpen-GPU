@@ -1,15 +1,16 @@
 # A desk's terminal panel, the lines the desks part adds it by after output.log; each
-# {desk} names the desk. A line starting with ai leaves ai typed for the next, so a
-# conversation with Claude goes on until a line without it is sent. An ID in what it
-# shows, as V07, opens where the principles or the requirements define it, from the
-# command-line part's folder.
+# {desk} names the desk, and {view} the view it is for. A line starting with ai leaves ai
+# typed for the next, so a conversation with Claude goes on until a line without it is
+# sent. An ID in what it shows, as V07, opens where the principles or the requirements
+# define it, from the command-line part's folder. Its project param says which view the
+# desk is for, so a type line goes to the terminal of the desk shown.
 
 # "Pilate therefore said unto him, Art thou a king then? Jesus answered, Thou sayest that
 # I am a king. To this end was I born, and for this cause came I into the world, that I
 # should bear witness unto the truth. Every one that is of the truth heareth my voice."
 # John 18:37
 
-node add ide.desks.{desk}.terminal recipe=terminal param=command-line.sticky=ai param=command-line.ids=../../../../../../../docs/architecture/principles.md,../../../../../../../docs/architecture/requirements.md
+node add ide.desks.{desk}.terminal recipe=terminal param=command-line.project={view} param=command-line.sticky=ai param=command-line.ids=../../../../../../../docs/architecture/principles.md,../../../../../../../docs/architecture/requirements.md
 node add ide.desks.{desk}.terminal-panel recipe=panel
 connect {desk}.terminal-panel ide.desks.{desk}.dock.split.second ide.desks.{desk}.terminal-panel.bar.area
 connect {desk}.terminal-area ide.desks.{desk}.terminal-panel.bar.rest ide.desks.{desk}.terminal.command-line.area

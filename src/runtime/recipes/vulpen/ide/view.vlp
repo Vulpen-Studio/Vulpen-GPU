@@ -58,7 +58,8 @@ recipe = viewport
 # panes part connects; each project loaded is presented as it comes, with the view
 # presented in place of a preview, and once it has something to perform, the panel
 # holding the output panel's switch shows again if it was hidden, wherever a move took
-# the switch, which is cli's, the desk of the view vulpen started with, until 3d.
+# the switch: the start view's desk's, as these name it, standing for the one of the
+# project's desk.
 [node "ide.modes"]
 recipe = modes
 param  = shows=ide.desks.cli.output

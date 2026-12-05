@@ -659,8 +659,9 @@ void Relations::bind(VP::Bind &node) {
   _relations->asked = folder;
   _folder = std::move(folder);
   _docs = std::move(docs);
-  _project = node.sets("project") ? std::optional(node.param<std::string>("project"))
-                                  : std::nullopt;
+  _project = node.sets(project_param)
+                 ? std::optional(node.param<std::string>(project_param))
+                 : std::nullopt;
 }
 
 // Read as the folder or the view shown changes, as an edit replaces the view: as much as
