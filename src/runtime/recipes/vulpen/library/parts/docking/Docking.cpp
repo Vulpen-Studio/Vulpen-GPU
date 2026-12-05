@@ -2,6 +2,7 @@
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
 // the panels' moves, hides, stacks, editors, marks and divider all read the docks it
 // seats; what needs none of its state lives in the header beside it, Kept.h.
+#include "contracts/Dockings.h"
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
 #include "contracts/Graphs.h"
@@ -81,7 +82,11 @@ constexpr std::string_view editors_port = "editors";
 constexpr std::string_view graphs_port = "graphs";
 constexpr std::string_view terminals_port = "terminals";
 constexpr std::string_view place_port = "place";
-// The most graphs a view seats, as splits add them: a few compare, more crowd.
+// And a docking's, as a desk each holds one: the last of their chain answers the panel
+// commands.
+constexpr std::string_view dockings_port = "dockings";
+// The most graphs a desk seats, or a view without desks, as splits add them: a few
+// compare, more crowd.
 constexpr std::size_t most_graphs = 10;
 // A find bar's param naming the node it finds in, as the find-bar component's
 // command-line takes it, by which a copy takes a find bar of its own.
@@ -451,8 +456,10 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 // them in .vulpen/layout.log beside the manifest, so they last between runs, though not
 // their tabs. A docking inside a node inside the view's top node, as a desk's, which
 // lines add with its panels, seats the panels inside that node, which it names them
-// from, and keeps no file of them.
-class Docking final : public VP::Operator {
+// from, and keeps no file of them. Dockings chain as graphs do, one a desk: the last
+// registers the panel commands and hands each line to the docking seating the panel it
+// names, or for a kind or none, to the one whose panels show, and its buttons are theirs.
+class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
     const auto connected = [&](std::string_view port) {
@@ -463,6 +470,18 @@ class Docking final : public VP::Operator {
             });
           });
     };
+    // The dockings before it come through its before, and it hands them on with itself;
+    // the last, whose dockings no docking's before takes, registers the commands.
+    _head = std::ranges::none_of(node.view().connections, [&](const VP::Connection &c) {
+      return c.from.node == name && c.from.port == dockings_port &&
+             std::ranges::any_of(
+                 c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
+    });
+    _before =
+        connected(before_port) ? &node.input<VP_VIEW::Dockings>(before_port) : nullptr;
+    _dockings = &node.output<VP_VIEW::Dockings>(dockings_port);
+    *_dockings = _before ? *_before : VP_VIEW::Dockings{};
+    _dockings->push_back(this);
     _editors =
         connected(editors_port) ? &node.input<VP_VIEW::Editors>(editors_port) : nullptr;
     _graphs =
@@ -471,6 +490,36 @@ class Docking final : public VP::Operator {
                      ? &node.input<VP_VIEW::Terminals>(terminals_port)
                      : nullptr;
     _typed = connected(typed_port) ? &node.input<VP_VIEW::Typed>(typed_port) : nullptr;
+    if (_head)
+      register_commands(node);
+    _manifest = node.view().file.string();
+    _manifest_file = node.file(_manifest);
+    _kept = (node.view().file.parent_path() / kept_folder / kept_file).string();
+    _buttons = &node.output<VP_VIEW::Items>("buttons");
+    _name = node.name();
+    _parent = parent_of(_name);
+    _view = node.view_name();
+    // Its own panels, nested, are those the node it sits in held as it first bound, as
+    // the lines adding them left them, which no manifest holds; the view as it runs is
+    // in the form the file port hands a manifest in. A rebind later keeps them.
+    if (nested() && !_written_read) {
+      _written = inside_of(node.view(), _parent);
+      _written_read = true;
+    }
+    _area = &node.input<VP_VIEW::Rect>("area");
+    _font = &node.input<VP_VIEW::Metrics>("font");
+    _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
+    _labels = node.upload<VP_VIEW::Label>("labels", close_room);
+    _characters = node.upload<VP_VIEW::Character>("characters", close_room);
+    _laid_out.reset(); // a rebuild may have moved every panel
+    _swept = false;    // and changed what a deck holds
+    _slid.reset();     // its ratio set, as the drag let go of it sent it
+    _framed_for.reset();
+  }
+
+  // The panel commands, which only the last of the dockings registers, for every docking
+  // it was handed and itself.
+  void register_commands(VP::Bind &node) {
     _move = node.command("panel move <node> <node> <value>",
                          "moves a panel beside another, at its left, right, top or "
                          "bottom, or into one of its kind, middle, which then holds "
@@ -501,29 +550,6 @@ class Docking final : public VP::Operator {
                      "without a number, terminal, graph, editor or output, or to "
                      "the panel named, showing it if it hides; again, to the next of "
                      "that kind, so a key bound to it goes round them");
-    _manifest = node.view().file.string();
-    _manifest_file = node.file(_manifest);
-    _kept = (node.view().file.parent_path() / kept_folder / kept_file).string();
-    _buttons = &node.output<VP_VIEW::Items>("buttons");
-    _name = node.name();
-    _parent = parent_of(_name);
-    _view = node.view_name();
-    // Its own panels, nested, are those the node it sits in held as it first bound, as
-    // the lines adding them left them, which no manifest holds; the view as it runs is
-    // in the form the file port hands a manifest in. A rebind later keeps them.
-    if (nested() && !_written_read) {
-      _written = inside_of(node.view(), _parent);
-      _written_read = true;
-    }
-    _area = &node.input<VP_VIEW::Rect>("area");
-    _font = &node.input<VP_VIEW::Metrics>("font");
-    _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
-    _labels = node.upload<VP_VIEW::Label>("labels", close_room);
-    _characters = node.upload<VP_VIEW::Character>("characters", close_room);
-    _laid_out.reset(); // a rebuild may have moved every panel
-    _swept = false;    // and changed what a deck holds
-    _slid.reset();     // its ratio set, as the drag let go of it sent it
-    _framed_for.reset();
   }
 
   void cook(VP::Cook &frame) override {
@@ -537,6 +563,8 @@ class Docking final : public VP::Operator {
       keep(frame);
       follow_shown(frame);
     }
+    if (_head)
+      hand_buttons();
     for (const VP::Event &event : frame.input().events())
       follow(frame, event, cell);
     if (_typed && _typed->focus != _focus_seen) {
@@ -586,6 +614,8 @@ class Docking final : public VP::Operator {
       return;
     if (_editors)
       for (const VP_VIEW::Editor *editor : *_editors) {
+        if (!owns(editor->name()))
+          continue; // another desk's, which its own docking sweeps
         const std::size_t count = editor->count();
         const std::string_view shown = editor->shown();
         const auto had = _editors_seen.find(editor->name());
@@ -746,7 +776,7 @@ class Docking final : public VP::Operator {
   // makes them so, not when the views read the same: the view as edited holds, on the
   // panel's own node, a param the manifest sets on a node inside the panel, so it never
   // reads the same as the manifest's view, which the file port hands unfolded.
-  void restore(VP::Call &call) {
+  void restore(VP::Call &call) override {
     if (nested())
       throw std::runtime_error(std::format(
           "{} keeps no file of its panels: they come from the lines that added it, "
@@ -958,7 +988,8 @@ class Docking final : public VP::Operator {
   }
 
   // A button a panel, lit while it shows, only as they change, so a frame allocates
-  // nothing for them (CPP10).
+  // nothing for them (CPP10). The last of the dockings hands on those of the one whose
+  // panels show, which its cook finds.
   void write_buttons() {
     VP_VIEW::Items buttons;
     for (const Seated &seated : _seated) {
@@ -971,8 +1002,17 @@ class Docking final : public VP::Operator {
            .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
            .current = shows});
     }
-    if (buttons != *_buttons)
-      *_buttons = std::move(buttons);
+    if (buttons != _own_buttons)
+      _own_buttons = std::move(buttons);
+    if (!_head && _own_buttons != *_buttons)
+      *_buttons = _own_buttons;
+  }
+
+  // The buttons of the docking whose panels show, as the last hands them on.
+  void hand_buttons() {
+    const VP_VIEW::Items &shown = docking_for({}).buttons();
+    if (shown != *_buttons)
+      *_buttons = shown;
   }
 
   void seat(const VP::View &view,
@@ -1286,22 +1326,54 @@ class Docking final : public VP::Operator {
   void command(VP::Call &call) override {
     const std::string panel =
         call.arguments().empty() ? std::string() : std::string(call.arguments().front());
+    VP_VIEW::Docking &docking = docking_for(panel);
     if (call.is(_move)) {
-      move(call);
+      docking.move(call);
     } else if (call.is(_hide)) {
-      hide(call, panel);
+      docking.hide(call, panel);
       call.reply(std::format("hid {}", panel));
     } else if (call.is(_show)) {
-      show(call, panel);
+      docking.show(call, panel);
       call.reply(std::format("showed {}", panel));
     } else if (call.is(_restore)) {
-      restore(call);
+      docking.restore(call);
     } else if (call.is(_maximize)) {
-      maximize(call, panel);
+      docking.maximize(call, panel);
       call.reply(std::format("maximized {}, the other panels given no room", panel));
     } else if (call.is(_focus)) {
-      focus(call, panel);
+      docking.focus(call, panel);
     }
+  }
+
+  // The docking a line is for: the one whose own the node it names is, else, for a kind
+  // or none, the one whose panels show, else this one, which refuses what none takes.
+  VP_VIEW::Docking &docking_for(std::string_view named) {
+    if (!named.empty())
+      for (VP_VIEW::Docking *const docking : *_dockings)
+        if (docking->owns(named))
+          return *docking;
+    for (VP_VIEW::Docking *const docking : *_dockings)
+      if (docking->shown())
+        return *docking;
+    return *this;
+  }
+
+  const std::string &name() const override {
+    return _name;
+  }
+
+  // Inside the node it sits in, nested; any node of its view, sitting at the view's top.
+  bool owns(std::string_view node) const override {
+    return !nested() || (node.size() > _parent.size() && node.starts_with(_parent) &&
+                         node[_parent.size()] == '.');
+  }
+
+  bool shown() const override {
+    return _area && _area->extent.x != 0 && _area->extent.y != 0;
+  }
+
+  const VP_VIEW::Items &buttons() const override {
+    return _own_buttons;
   }
 
   // The next panel of the kind after the one in focus, else its first, which shows if it
@@ -1309,7 +1381,7 @@ class Docking final : public VP::Operator {
   // shows, else the first of the keys part's readers it holds, as a find bar's comes
   // after the text it finds in. A focus line, so the keys part keeps one owner of where
   // keys go.
-  void focus(VP::Call &call, std::string_view word) {
+  void focus(VP::Call &call, std::string_view word) override {
     const VP::View &view = *call.view(_view);
     std::vector<std::size_t> kind;
     std::vector<std::string> kinds;
@@ -1403,7 +1475,7 @@ class Docking final : public VP::Operator {
   // keeps it, so panel show of another gives its room back; a panel given all of it
   // already gets back the ratios its maximize changed, or after a restart, which forgets
   // them, every dock above it its ratio from before it hid a half, or halved.
-  void maximize(VP::Call &call, const std::string &panel) {
+  void maximize(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     std::vector<Seating> way; // from the panel up, read before a line changes the view
     for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
@@ -1462,7 +1534,7 @@ class Docking final : public VP::Operator {
   // nothing either, the dock's own dock gives the dock none, and so up, so nothing
   // hidden keeps a seam. A panel holding an editor the docking part added, which holds
   // no file, or a graph it added, goes with it instead, and so does its button.
-  void hide(VP::Call &call, const std::string &panel) {
+  void hide(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     if (const std::string deck = deck_in(view, panel);
         !deck.empty() && _written_read && !node_in(_written, deck) &&
@@ -1504,7 +1576,7 @@ class Docking final : public VP::Operator {
   // shows in finds it after a move took it into another panel. A line to this view, as
   // open's naming where a file goes, finds it in the view as it runs too: a node inside
   // a component, or one handing a port to a node a panel holds.
-  void show(VP::Call &call, const std::string &panel) {
+  void show(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     std::vector<Seating> way; // from the panel up, read before a line changes the view
     for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
@@ -1543,7 +1615,7 @@ class Docking final : public VP::Operator {
   // target, a panel or a dock, or into a panel, which then holds both; a panel holding
   // several, as a stack, lets go of the one it shows, which goes into the target, or into
   // a panel of its own beside it.
-  void move(VP::Call &call) {
+  void move(VP::Call &call) override {
     const std::string panel(call.arguments()[0]);
     const std::string target(call.arguments()[1]);
     const std::string side(call.arguments()[2]);
@@ -2153,10 +2225,13 @@ class Docking final : public VP::Operator {
              const std::string graph, // copied: an edit may rebind the node naming it
              const std::string &panel,
              std::string_view side) {
-    if (_graphs->size() >= most_graphs)
+    if (std::ranges::count_if(*_graphs, [&](const VP_VIEW::Graph *seated) {
+          return owns(seated->name());
+        }) >= static_cast<std::ptrdiff_t>(most_graphs))
       throw std::runtime_error(
-          std::format("a view seats {} graphs at most; panel hide takes an added one "
-                      "away, with its terminal",
+          std::format("{} seats {} graphs at most; panel hide takes an added one away, "
+                      "with its terminal",
+                      nested() ? "a desk" : "a view",
                       most_graphs));
     // Copied first: each edit replaces the view these point into.
     const std::string terminal = terminal_of(graph);
@@ -2275,7 +2350,7 @@ class Docking final : public VP::Operator {
   // go to that graph; its panel stays hidden if a person hid it.
   void front_terminal(VP::Cook &frame) {
     const std::string terminal = terminal_of(_focus_seen);
-    if (terminal.empty())
+    if (terminal.empty() || !owns(terminal))
       return;
     if (const std::optional<Holder> holder = holder_of(frame.view(), terminal))
       for (const std::string &line : fronts(frame.view(), *holder))
@@ -2373,6 +2448,12 @@ class Docking final : public VP::Operator {
   std::string _saved;
   bool _started = false;
   VP_VIEW::Items *_buttons = nullptr;
+  VP_VIEW::Items _own_buttons; // a panel each it seats, as the last hands them on
+  // The dockings before it, as its host connects them, and those it hands on; whether it
+  // is the last, which registers the panel commands.
+  const VP_VIEW::Dockings *_before = nullptr;
+  VP_VIEW::Dockings *_dockings = nullptr;
+  bool _head = true;
   const VP_VIEW::Editors *_editors = nullptr; // as its host connects them; none for none
   const VP_VIEW::Graphs *_graphs = nullptr;   // so too
   const VP_VIEW::Terminals *_terminals = nullptr; // so too
