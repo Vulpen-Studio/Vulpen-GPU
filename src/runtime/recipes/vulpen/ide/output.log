@@ -1,31 +1,20 @@
 # A desk's output panel, the lines the desks part adds it by after graph.log; each {desk}
-# names the desk. Its room goes to the projects shown, or while an image file is open, to
+# names the desk. Its room goes to the project shown, or while an image file is open, to
 # its preview, as a switch hands it one half, under one strip of the two's tabs; along its
-# bottom, a button a setting of what it shows.
+# bottom, a button a setting of what it shows. Which project its deck holds, a project's
+# desk says in project.log.
 
 # "Blessed are the pure in heart: for they shall see God." Matthew 5:8
 
 node add ide.desks.{desk}.output recipe=switch
 node add ide.desks.{desk}.output-tabs recipe=switch-tabs
-# The projects, a tab each, the one presented labeled green, as perform mode shows it: a
-# press on one presents it, which the graph and the terminal follow, and it shows here. A
-# tab dragged onto the panel's own edge, or beside another panel, goes into an output
+# The desk's project under its tab, labeled green while presented, as perform mode shows
+# it, in a pane the ide's panes part adds inside the desk: a press on the tab presents it.
+# A tab dragged onto the panel's own edge, or beside another panel, goes into an output
 # panel of its own there, a divider between, and into another output panel's middle
 # joins its tabs; an output panel added goes once its last tab closes or leaves, and this
 # one hides then, as the editor's panel does once its last file closes.
 node add ide.desks.{desk}.projects recipe=deck
-# A pane each project, an image and a still of its own, added as the project comes and
-# gone as it goes. With interact on, as it starts, a press on the pane gives it the focus,
-# and from then on the project takes the pointer there as it would filling the window,
-# the picture standing for the whole screen: a press a third of the way across lands a
-# third of the way across its window, and the pointer at the picture's edge is at the
-# window's, where a game pans. With interact off, a drag moves the project's window and
-# the wheel zooms it, as in the graph. Either way, while the pane has the focus, h brings
-# it home and space, as a double click on it, holds the frame it shows, to look at while
-# the project goes on, and again lets it go; each pane keeps its own, through a switch to
-# another tab and back, a move of its panel, and perform mode, which shows the project
-# itself.
-node add ide.desks.{desk}.panes recipe=panes param=to=ide.screen.picture param=pane=still-image param=rooms=image.area,still.area param=keys=image.typed,still.typed param=pictures=image.picture,still.picture param=interact=yes
 # An image file open opens, as a preview: it shows in the output panel in place of the
 # view presented, never in perform mode, under a tab of its own, whose close mark closes
 # it, the view presented showing again.
@@ -47,8 +36,9 @@ connect {desk}.output-area ide.desks.{desk}.output-panel.bar.rest ide.desks.{des
 # What the row of buttons leaves the projects and the preview.
 connect {desk}.output-rest ide.desks.{desk}.output-bar.rest ide.desks.{desk}.output.area
 connect {desk}.output-strip ide.desks.{desk}.output-bar.strip ide.desks.{desk}.output-buttons.place
-# A button a setting of the panes, lit while it is on, which its press turns.
-connect {desk}.output-buttons ide.desks.{desk}.panes.buttons ide.desks.{desk}.output-buttons.items ide.desks.{desk}.output-hit.items
+# A button a setting of the ide's panes, lit while it is on, which its press turns, each
+# desk's output panel joining the one connection.
+connect panes-buttons ide.panes.buttons ide.desks.{desk}.output-buttons.items ide.desks.{desk}.output-hit.items
 connect {desk}.output-button-rects ide.desks.{desk}.output-buttons.rects ide.desks.{desk}.output-button-rects.rects
 connect {desk}.output-button-labels ide.desks.{desk}.output-buttons.labels ide.desks.{desk}.output-button-glyphs.labels
 connect {desk}.output-button-characters ide.desks.{desk}.output-buttons.characters ide.desks.{desk}.output-button-glyphs.characters
@@ -64,7 +54,7 @@ connect {desk}.preview-tabs ide.desks.{desk}.preview-file.tabs ide.desks.{desk}.
 connect {desk}.output-panel-tabs ide.desks.{desk}.output-tabs.tabs ide.desks.{desk}.output-panel.tabs.items ide.desks.{desk}.output-panel.hit.items
 # The keys: the deck only which node has them, as the focus goes with the pane it shows;
 # each project's pane, as the panes part adds it, takes them too.
-connect typed ide.keys.typed ide.desks.{desk}.projects.typed ide.desks.{desk}.panes.typed ide.desks.{desk}.preview.typed
+connect typed ide.keys.typed ide.desks.{desk}.projects.typed ide.desks.{desk}.preview.typed
 connect palette ide.palette.palette ide.desks.{desk}.output-panel.rects.palette ide.desks.{desk}.output-panel.glyphs.palette ide.desks.{desk}.output-button-rects.palette ide.desks.{desk}.output-button-glyphs.palette
 connect font ide.font.font ide.desks.{desk}.output-panel.glyphs.font ide.desks.{desk}.output-button-glyphs.font
 connect atlas ide.font.atlas ide.desks.{desk}.output-panel.glyphs.atlas ide.desks.{desk}.output-button-glyphs.atlas

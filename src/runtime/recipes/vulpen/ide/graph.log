@@ -1,26 +1,24 @@
 # A desk's graph panel, the lines the desks part adds it by after editor.log; each {desk}
-# names the desk. The graph of the view the terminal's lines go to, under a tab naming
-# it, and over it a row to find a box in it, which control+f in the graph opens: enter
-# selects the next box whose name or a row holds the words, as select find does.
+# names the desk, and {view} the view it is for. The graph of the view the terminal's
+# lines go to while that is the desk's view or one inside it, under a tab naming it, and
+# over it a row to find a box in it, which control+f in the graph opens: enter selects
+# the next box whose name or a row holds the words, as select find does. Its project
+# param says which view the desk is for, as the desks part reads it after a restart.
 
 # "Thou compassest my path and my lying down, and art acquainted with all my ways."
 # Psalm 139:3
 
 node add ide.desks.{desk}.graph-find recipe=find-bar param=command-line.host=ide.desks.{desk}.graph.graph param=command-line.finds=select,find
-node add ide.desks.{desk}.graph recipe=graph-editor
+node add ide.desks.{desk}.graph recipe=graph-editor param=graph.project={view} param=relations.project={view}
 node add ide.desks.{desk}.graph-panel recipe=panel
 connect {desk}.graph-panel ide.desks.{desk}.side.split.first ide.desks.{desk}.graph-panel.bar.area
 connect {desk}.graph-area ide.desks.{desk}.graph-panel.bar.rest ide.desks.{desk}.graph-find.command-line.area
-# What the find bar leaves the graph, all of it while it is closed, where a right press
-# opens the menus too.
-connect {desk}.graph-rest ide.desks.{desk}.graph-find.command-line.rest ide.desks.{desk}.graph.bar.area ide.menus.area
+# What the find bar leaves the graph, all of it while it is closed.
+connect {desk}.graph-rest ide.desks.{desk}.graph-find.command-line.rest ide.desks.{desk}.graph.bar.area
 connect {desk}.graph-tabs ide.desks.{desk}.graph.graph.tabs ide.desks.{desk}.graph-panel.tabs.items ide.desks.{desk}.graph-panel.hit.items
 # The graphs, by which the docking part splits a graph into a copy with a terminal of its
 # own, and brings a graph's terminal to the front as a press goes into the graph.
 connect {desk}.graphs ide.desks.{desk}.graph.graph.graphs ide.desks.{desk}.docking.graphs
-# Where the graph lines act on is, the one in focus or in focus last, from which the menus
-# name a path in a line they hand its terminal.
-connect {desk}.here ide.desks.{desk}.graph.graph.here ide.menus.place
 connect git ide.git-status.status ide.desks.{desk}.graph.graph.git
 connect typed ide.keys.typed ide.desks.{desk}.graph-find.command-line.typed ide.desks.{desk}.graph.graph.typed
 connect palette ide.palette.palette ide.desks.{desk}.graph-panel.rects.palette ide.desks.{desk}.graph-panel.glyphs.palette ide.desks.{desk}.graph-find.rects.palette ide.desks.{desk}.graph-find.glyphs.palette ide.desks.{desk}.graph.graph.palette ide.desks.{desk}.graph.curves.palette ide.desks.{desk}.graph.rects.palette ide.desks.{desk}.graph.glyphs.palette ide.desks.{desk}.graph.button-rects.palette ide.desks.{desk}.graph.button-glyphs.palette ide.desks.{desk}.graph.tip.rects.palette ide.desks.{desk}.graph.tip.glyphs.palette

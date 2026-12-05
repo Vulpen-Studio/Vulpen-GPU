@@ -14,9 +14,8 @@ node add ide.desks.{desk}.terminal-panel recipe=panel
 connect {desk}.terminal-panel ide.desks.{desk}.dock.split.second ide.desks.{desk}.terminal-panel.bar.area
 connect {desk}.terminal-area ide.desks.{desk}.terminal-panel.bar.rest ide.desks.{desk}.terminal.command-line.area
 connect {desk}.terminal-tabs ide.desks.{desk}.terminal.command-line.tabs ide.desks.{desk}.terminal-panel.tabs.items ide.desks.{desk}.terminal-panel.hit.items
-# The terminals, by which the docking part gives a graph's copy a terminal of its own, and
-# the menus hand a line to the terminal of the graph it is for.
-connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.desks.{desk}.docking.terminals ide.menus.terminals
+# The terminals, by which the docking part gives a graph's copy a terminal of its own.
+connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.desks.{desk}.docking.terminals
 # Where the graph is, the folder it shows or a node's whose inside shows, which the
 # terminal's prompt shows, as cd moves it, and the paths typed there count from.
 connect {desk}.place ide.desks.{desk}.graph.graph.place ide.desks.{desk}.terminal.command-line.place

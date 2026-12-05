@@ -17,10 +17,9 @@ node add ide.desks.{desk}.docking recipe=docking
 # dragged would put it; a close mark at the end of each panel's strip, which hides it.
 node add ide.desks.{desk}.docking-rects recipe=rects
 node add ide.desks.{desk}.docking-glyphs recipe=glyphs
-# The outermost dock's Rect, the rest of the menubar, from which docking finds where every
-# panel shows; its buttons, a panel each, go first along the menubar.
-connect dock ide.menubar.bar.rest ide.desks.{desk}.dock.split.area ide.desks.{desk}.docking.area
-connect {desk}.panel-buttons ide.desks.{desk}.docking.buttons ide.buttons.first
+# The outermost dock's Rect, the desk's room, the rest of the menubar while the desk shows
+# and none while another does, from which docking finds where every panel shows.
+connect {desk}.room ide.desks.{desk}-room ide.desks.{desk}.dock.split.area ide.desks.{desk}.docking.area
 connect {desk}.top ide.desks.{desk}.dock.split.first ide.desks.{desk}.top.split.area
 connect {desk}.left ide.desks.{desk}.top.split.first ide.desks.{desk}.left.split.area
 connect {desk}.side ide.desks.{desk}.top.split.second ide.desks.{desk}.side.split.area

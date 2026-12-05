@@ -63,7 +63,6 @@ class Panes final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _name = node.name();
     _view = node.view_name();
-    _parent = _name.substr(0, std::min(_name.rfind('.'), _name.size()));
     _to = node.sets("to") ? node.param<std::string>("to") : std::string();
     std::ranges::replace(_to, ',', ' ');
     _pane = node.param<std::string>("pane");
@@ -334,10 +333,26 @@ class Panes final : public VP::Operator {
             return pane.view == view;
           }))
         added.emplace_back(view, deck);
+    // Each inside the node holding its deck, as a desk holds its output panel's, and
+    // listed after the deck, so what that node draws first, as a desk's docks' ground, is
+    // under it, and what it draws last, as a docking's frames, over it.
     std::vector<std::string> taken;
-    for (const auto &[view, deck] : added)
+    std::vector<std::string> after;
+    for (const auto &[view, deck] : added) {
+      const std::string_view holder(deck.data(), std::min(deck.rfind('.'), deck.size()));
       taken.push_back(
-          free_name(own, std::format("{}.{}{}", _parent, view, pane_suffix), taken));
+          free_name(own, std::format("{}.{}{}", holder, view, pane_suffix), taken));
+      // Past a pane going in this frame, as the one of a project saved as a copy.
+      auto next = std::ranges::find(own.nodes, deck, &VP::Node::name);
+      if (next != own.nodes.end())
+        ++next;
+      while (next != own.nodes.end() &&
+             std::ranges::any_of(going, [&](const std::string &gone) {
+               return VP::within(next->name, gone);
+             }))
+        ++next;
+      after.push_back(next == own.nodes.end() ? std::string() : next->name);
+    }
     const VP::Connection *const keys = keys_of(own);
     std::optional<VP::Connection> grown = keys ? std::optional(*keys) : std::nullopt;
     // The view as the frame began still has the panes going, whose ends their removal
@@ -361,7 +376,8 @@ class Panes final : public VP::Operator {
           _interact ? std::format(" param={}=yes", picture_interact()) : std::string();
       commands.send(
           std::format("{}: node add {} recipe={}{}", _view, node, _pane, interacts));
-      commands.send(std::format("{}: node move {} {}", _view, node, _name));
+      if (!after[at].empty())
+        commands.send(std::format("{}: node move {} {}", _view, node, after[at]));
       std::vector<VP::Endpoint> rooms;
       for (const std::string &room : _rooms) {
         const auto [inside, port] = split_port(room);
@@ -481,7 +497,6 @@ class Panes final : public VP::Operator {
 
   std::string _name;
   std::string _view;   // the one it runs in, which its lines change
-  std::string _parent; // the node it is inside, which its panes are inside too
   std::string _to;     // the ports the window presented reaches too, blank between
   std::string _pane;   // the recipe of a pane
   std::vector<std::string> _rooms;    // the ports inside a pane its room reaches

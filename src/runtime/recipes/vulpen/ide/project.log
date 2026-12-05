@@ -1,0 +1,8 @@
+# The lines the desks part adds a project's desk by after the files every desk's come
+# from; each {desk} names the desk, and {view} the project. Its output panel's deck holds
+# the project, so the ide's panes part adds its pane there, in the desk.
+
+# "The lines are fallen unto me in pleasant places; yea, I have a goodly heritage."
+# Psalm 16:6
+
+param set ide.desks.{desk}.projects holds {view}

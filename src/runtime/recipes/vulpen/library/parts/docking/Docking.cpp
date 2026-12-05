@@ -885,7 +885,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // the view as it runs, the bar's own node holding its params.
   void find_divider(const VP::View &view) {
     _divider.reset();
-    const VP::Connection *const root = feeding(view, _name);
+    const VP::Connection *root = feeding(view, _name);
+    // Through a node handing a bar's rest on, as the desks part hands a desk its room.
+    if (root && (root->from.port != rest_port || !root->from.node.ends_with(bar_node)))
+      root = feeding(view, root->from.node);
     if (!root || root->from.port != rest_port || !root->from.node.ends_with(bar_node))
       return;
     const auto node = std::ranges::find(view.nodes, root->from.node, &VP::Node::name);
