@@ -2,7 +2,10 @@
 # Rect to its area, a font's metrics to its font and the keys part's typed to its typed;
 # its rects, labels and characters go to drawing parts, and its tabs to a panel. Its file
 # param, which the editor part's open sets, names the file it shows; unset, it shows none
-# until one is named. jump, as F12 sends it, shows where the name at the caret comes from.
+# until one is named. Its files param, which it sets itself as they change, names the
+# files it holds, in their tabs' order, so a replay of the log, as quit restart's, or a
+# desk's file opens every one again. jump, as F12 sends it, shows where the name at the
+# caret comes from.
 # Its project param, as the graph's, names the view a desk is for, : the start view alone:
 # the last of a chain of them acts on an editor of the desk shown, the one whose view is
 # current or holds it, and opens a file there that no editor holds; one an editor of

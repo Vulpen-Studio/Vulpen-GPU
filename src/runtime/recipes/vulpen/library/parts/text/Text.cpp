@@ -23,6 +23,7 @@
 #include <format>
 #include <limits>
 #include <map>
+#include <ranges>
 #include <stdexcept>
 #include <system_error>
 
@@ -61,6 +62,11 @@ constexpr std::string_view before_port = "before";
 constexpr std::string_view editors_port = "editors";
 // The param naming the file to show, as open sets it.
 constexpr std::string_view file_param = "file";
+// The param naming the files it holds, in their tabs' order, joined by commas, which it
+// sets itself as they change; a path holding a comma, a blank or a # stays out of it, as
+// no value holds those.
+constexpr std::string_view files_param = "files";
+constexpr std::string_view unnamable = ", #";
 // How deep source follows the headers a file includes, how many files it reads at most,
 // and how large one, so a key press reads a bounded share of the tree.
 constexpr std::size_t include_depth = 3;
@@ -482,6 +488,18 @@ bool write_run(Labels &written,
   return true;
 }
 
+// The node of the view holding a text node's params, as the lines so far left it: its
+// own, or the node of the recipe it is inside, which holds them named from it, as
+// text.file; none once it went, as with its desk.
+const VP::Node *own_node(const VP::View &own, std::string_view name) {
+  const VP::Node *holding = nullptr;
+  for (const VP::Node &node : own.nodes)
+    if (VP::within(name, node.name) &&
+        (!holding || node.name.size() > holding->name.size()))
+      holding = &node;
+  return holding;
+}
+
 } // namespace
 
 namespace {
@@ -500,6 +518,17 @@ void Text::bind(VP::Bind &node) {
   _watched = file.empty() ? VP::File{} : node.file(file);
   for (Document &document : _documents)
     document.watched = node.file(document.path);
+  // The files its files param names, as it set it or a replay brought it back; those it
+  // holds not open as it cooks.
+  _files_named.clear();
+  _reopening.clear();
+  if (node.sets(files_param))
+    for (const std::string &name : split_names(node.param<std::string>(files_param))) {
+      std::string path = (std::filesystem::path(node.folder()) / name).string();
+      if (!holds(path))
+        _reopening.push_back({.path = path, .watched = node.file(path)});
+      _files_named.push_back(std::move(path));
+    }
   _name = node.name();
   _view = node.view_name();
   _project = node.sets(project_param)
@@ -578,6 +607,8 @@ void Text::bind(VP::Bind &node) {
 void Text::cook(VP::Cook &frame) {
   if (!frame.files().moved().empty())
     follow(frame.files(), frame.commands());
+  if (!_reopening.empty())
+    reopen(frame);
   if (_head)
     take_going(*frame.view(_view));
   const auto view_of = [&](std::string_view name) { return frame.view(name); };
@@ -624,6 +655,7 @@ void Text::cook(VP::Cook &frame) {
   if (_dragging && !_documents.empty() && grid.rows > 0)
     drift(_documents[_shown], grid);
   lay_out(frame, grid);
+  name_files(frame);
   if (!_unsaved.empty())
     frame.hold(_unsaved);
 }
@@ -1570,14 +1602,9 @@ void Text::unname(VP::CommandPort &commands) {
 }
 
 // The file its param names as the lines so far left the view, from its folder, as its
-// bind reads it; empty for none. The param of a text node inside a recipe's is the param
-// of that recipe's node, named from it, as text.file.
+// bind reads it; empty for none.
 std::string Text::named(const VP::View &own) const {
-  const VP::Node *holding = nullptr;
-  for (const VP::Node &node : own.nodes)
-    if (VP::within(_name, node.name) &&
-        (!holding || node.name.size() > holding->name.size()))
-      holding = &node;
+  const VP::Node *const holding = own_node(own, _name);
   if (!holding)
     return {};
   const std::string key =
@@ -1588,6 +1615,52 @@ std::string Text::named(const VP::View &own) const {
                         file_param);
   const std::string_view value = param_value(*holding, key);
   return value.empty() ? std::string() : (_library / value).string();
+}
+
+// The files its files param names that it held not as it bound, as a replay of the log,
+// quit restart's, or a desk's file brought the param back, open in that order, the file
+// it showed staying shown. One another editor holds stays there, as a file is open in one
+// at a time (A01); one gone since stays closed, as the log says; the param, set again,
+// names neither then.
+void Text::reopen(VP::Cook &frame) {
+  const bool showing = !_documents.empty();
+  const std::size_t shown = _shown;
+  for (const Reopening &file : std::exchange(_reopening, {})) {
+    if (holder(file.path))
+      continue;
+    try {
+      open(frame.files(), file.path, file.watched);
+    } catch (const std::runtime_error &failure) {
+      frame.log(VP::Level::warn,
+                std::format("{}: {}, so its tab does not come back", _name, failure.what()));
+    }
+  }
+  if (showing)
+    _shown = shown;
+}
+
+// Its files param names the files it holds, in their tabs' order, set once they change,
+// so the log holds every tab, and a replay, as quit restart's, or a desk's file brings
+// each back, not only the file open named last (V08). Compared without a copy, as a frame
+// allocates nothing (CPP10); never while its node goes, as with its desk.
+void Text::name_files(VP::Cook &frame) {
+  const auto nameable = [](const Document &document) {
+    return document.path.find_first_of(unnamable) == std::string::npos;
+  };
+  auto paths =
+      _documents | std::views::filter(nameable) | std::views::transform(&Document::path);
+  if (std::ranges::equal(paths, _files_named) || !own_node(*frame.view(_view), _name))
+    return;
+  _files_named.clear();
+  for (const std::string &path : paths)
+    _files_named.push_back(path);
+  frame.commands().send(_files_named.empty()
+                            ? std::format("{}: param unset {} {}", _view, _name, files_param)
+                            : std::format("{}: param set {} {} {}",
+                                          _view,
+                                          _name,
+                                          files_param,
+                                          joined_names(_files_named)));
 }
 
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes

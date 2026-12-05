@@ -102,6 +102,13 @@ struct Document {
   std::optional<std::size_t> saved = 0;
 };
 
+// A file its files param names that it held not as it bound, to open as it cooks, and the
+// file port's watch of it from that bind.
+struct Reopening {
+  std::string path;
+  VP::File watched;
+};
+
 // Where the text goes in the area, in pixels, and how many rows and columns of it fit;
 // no rows when it has no room, or no font. Left of it, the rows' numbers: where their
 // column starts, and how many cells the widest takes. Each row shows its number, so a
@@ -197,6 +204,8 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void drop(VP::CommandPort &commands, std::size_t at);
   void unname(VP::CommandPort &commands);
   std::string named(const VP::View &own) const;
+  void reopen(VP::Cook &frame);
+  void name_files(VP::Cook &frame);
   void name_tabs();
 
   VP::Command _write;
@@ -224,6 +233,10 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string _file;
   VP::File _watched;     // its watch, which the editor showing it takes
   bool _opening = false; // the param named another file, which opens where the port is
+  // What its files param names, as it last set it or bound, and of those the files it held
+  // not as it bound, to open as it cooks.
+  std::vector<std::string> _files_named;
+  std::vector<Reopening> _reopening;
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Typed *_typed = nullptr;
