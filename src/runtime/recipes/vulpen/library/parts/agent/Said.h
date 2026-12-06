@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <iostream>
 #include <span>
 #include <string>
@@ -11,7 +12,7 @@
 
 // Only Agent.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: what ai prints, as a terminal
-// shows it, and the log the conversation going on keeps of it.
+// shows it, and the log a conversation keeps of it.
 namespace {
 
 // "Let your speech be alway with grace, seasoned with salt, that ye may know how ye ought
@@ -30,9 +31,16 @@ constexpr std::string_view answer_indent = "  ";
 // a terminal keeps, so a log shown again leaves rows above it (A03).
 constexpr std::size_t said_most = 500;
 
-// The lines ai prints as the node's, and the log of the conversation going on.
+// The lines ai prints as the node's, each after its conversation's mark, as #3, so the
+// rows of conversations answering at once read apart, on the CLI too (V07), and a
+// terminal in a window shows each conversation's under its own name; and the log of the
+// conversation. Without a conversation, as for the lines a person's own Claude Code
+// runs, a line has no mark and no log.
 class Said {
 public:
+  explicit Said(std::size_t number = 0)
+      : _mark(number == 0 ? std::string() : std::format("#{}", number)) {}
+
   // A line to the log and the conversation's log; a blank one first where claude's words
   // turn to its steps or back, and between the items of a list, so each reads apart.
   void print(std::string_view line) {
@@ -73,7 +81,7 @@ public:
     if (line.empty() && _blank)
       return;
     _blank = line.empty();
-    std::cout << line << '\n';
+    std::cout << _mark << (_mark.empty() || line.empty() ? "" : " ") << line << '\n';
   }
 
   // To the conversation's log alone, as a line typed and its answer, which the terminal
@@ -105,6 +113,7 @@ public:
   }
 
 private:
+  std::string _mark;
   std::vector<std::string> _rows;
   bool _held = false;    // whether a conversation goes on, whose log the rows are
   bool _unsaved = false; // whether a row came since its log was saved

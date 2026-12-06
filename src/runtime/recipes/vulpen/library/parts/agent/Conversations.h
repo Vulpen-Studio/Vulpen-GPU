@@ -33,7 +33,7 @@ namespace {
 // transcripts by default (A03).
 constexpr auto held_for = std::chrono::days(30);
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
-// going on, and each one's log, as <number>.log.
+// each view goes on in, and each one's log, as <number>.log.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
@@ -287,16 +287,32 @@ public:
     files.save(path(std::format("{}{}", number, log_extension)), text);
   }
 
-  // The conversation going on, which a run that counts its frames on from this one goes
-  // on in; 0 for none.
-  std::size_t current(VP::FilePort &files) const {
-    return there(files, current_file)
-               ? number_of<std::size_t>(files.read(path(current_file))).value_or(0)
-               : 0;
+  // The conversation each view goes on in, a line each, its number and then the view's
+  // name, none for the start view, which a run that counts its frames on from this one
+  // goes on in; a line that is none of them is passed over.
+  std::vector<std::pair<std::string, std::size_t>> currents(VP::FilePort &files) const {
+    std::vector<std::pair<std::string, std::size_t>> currents;
+    if (!there(files, current_file))
+      return currents;
+    const std::string text = files.read(path(current_file));
+    for (std::size_t at = 0; at < text.size();) {
+      const std::size_t end = std::min(text.find('\n', at), text.size());
+      const std::string_view line = std::string_view(text).substr(at, end - at);
+      at = end + 1;
+      const std::size_t blank = std::min(line.find(' '), line.size());
+      if (const auto number = number_of<std::size_t>(line.substr(0, blank)))
+        currents.emplace_back(line.substr(std::min(blank + 1, line.size())), *number);
+    }
+    return currents;
   }
 
-  void keep_current(VP::FilePort &files, std::size_t number) const {
-    files.save(path(current_file), std::to_string(number));
+  void
+  keep_currents(VP::FilePort &files,
+                std::span<const std::pair<std::string, std::size_t>> currents) const {
+    std::string text;
+    for (const auto &[view, number] : currents)
+      text.append(std::format("{}{}{}\n", number, view.empty() ? "" : " ", view));
+    files.save(path(current_file), text);
   }
 
 private:

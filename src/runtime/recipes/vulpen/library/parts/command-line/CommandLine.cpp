@@ -100,6 +100,8 @@ constexpr std::uint32_t refused_role = VP_VIEW::role("error");
 constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
 constexpr float spoken_clear = 0.95f;
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
+// What starts a conversation's mark, as #3, at the head of what a node prints.
+constexpr char conversation_mark = '#';
 constexpr std::size_t runs_most = 16;        // of color in a row; the rest in its last
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
 constexpr std::int32_t dot_share = 3;
@@ -906,10 +908,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _list = node.command("type list <value>...",
                          "types a line here as type begin does, and lists the words that "
                          "may come next, as Tab lists them");
-    _wait = node.command("type wait [<node>]",
-                         "shows dots running where the node's next row lands here, while "
-                         "it works on it, as the agent part sends while claude thinks; "
-                         "alone, takes them away");
+    _wait =
+        node.command("type wait [<value>...]",
+                     "shows dots running where a node's next row lands here, while it "
+                     "works on it, as the agent part sends while claude thinks: the "
+                     "node, then each of its conversations working, as #3, whose rows "
+                     "show under its name and mark; alone, takes them away");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -2021,7 +2025,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
   }
 
-  // A log line as rows: what a node prints apart, the rest as answers in its role.
+  // A log line as rows: what a node prints apart, the rest as answers in its role. A
+  // conversation's mark at the head of what a node prints, as the agent part's #3, reads
+  // as part of who speaks, so rows of conversations answering at once show apart, each
+  // under its own name.
   void show_logged(const VP::Logged &line) {
     if (line.level == VP::Level::error)
       settle(refused_role);
@@ -2031,11 +2038,26 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (line.level <= VP::Level::warn || !text.starts_with(output_mark) ||
         named == std::string_view::npos || named <= node)
       return show(text, role_of(line));
-    const std::string_view printed = text.substr(named + node_end.size());
+    std::string_view printed = text.substr(named + node_end.size());
+    std::string speaker(text.substr(node, named - node));
+    if (const std::size_t mark = mark_of(printed); mark > 0) {
+      speaker.append(" ").append(printed.substr(0, mark));
+      printed.remove_prefix(std::min(mark + 1, printed.size()));
+    }
     if (printed.empty())
-      return output(text.substr(node, named - node), printed);
+      return output(speaker, printed);
     for (const std::string_view each : lines_of(printed))
-      output(text.substr(node, named - node), each);
+      output(speaker, each);
+  }
+
+  // How many bytes a conversation's mark takes at the head of what a node prints: a #
+  // and digits, then a blank or nothing; none for none.
+  static std::size_t mark_of(std::string_view printed) {
+    if (!printed.starts_with(conversation_mark))
+      return 0;
+    const std::size_t end =
+        std::min(printed.find_first_not_of(digits, 1), printed.size());
+    return end > 1 && (end == printed.size() || printed[end] == ' ') ? end : 0;
   }
 
   // A row a node printed, its mark and name gone: the name shows over what it prints once
@@ -2046,7 +2068,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (node != _speaker || text.empty())
       _helping = false;
     speak(node);
-    if (node == _waited)
+    if (waits_for(node))
       _waited_since = _frame;
     const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
     if (_helping)
@@ -2080,8 +2102,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
            text.size() <= heading_most && text.find('`') == std::string_view::npos;
   }
 
-  // A band ends with a blank row of its own once a row of another kind comes.
+  // A band ends with a blank row of its own once a row of another kind comes, or another
+  // node's, the dots going first with what they brought.
   void end_band() {
+    drop_dots(true);
     if (std::exchange(_printing, false))
       keep({.spoken = true});
   }
@@ -2105,10 +2129,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _printing = true;
   }
 
-  // The dots, where the node waited for prints its next row: past the blank row and its
-  // name that row would bring, so the row takes the dots' place as it comes.
+  // Whether the dots wait for what this speaker prints next.
+  bool waits_for(std::string_view speaker) const {
+    return std::ranges::find(_waited, speaker) != _waited.end();
+  }
+
+  // The dots, where the speaker waited for prints its next row, the one that spoke last
+  // if it is waited for, else the first: past the blank row and its name that row would
+  // bring, so the row takes the dots' place as it comes. What came before them is kept,
+  // so they go whole as another speaker's row comes.
   void keep_dots() {
-    speak(_waited);
+    _dots = {
+        .row = _dropped + _scrollback.size(), .speaker = _speaker, .printing = _printing};
+    speak(waits_for(_speaker) ? std::string(_speaker) : _waited.front());
     keep({.text = std::string(waiting_dots),
           .role = VP_VIEW::role("muted"),
           .indent = answer_indent,
@@ -2117,14 +2150,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The dots give their place to the row that comes, as the newest row, with their
-  // pieces.
-  void drop_dots() {
+  // pieces; whole, with the blank rows and the name they brought, to a row of another
+  // speaker, so no name stays with nothing under it.
+  void drop_dots(bool whole) {
     if (_scrollback.empty() || _scrollback.back().look != Look::wait)
       return;
-    const std::size_t row = _dropped + _scrollback.size() - 1;
-    _scrollback.pop_back();
-    while (!_pieces.empty() && _pieces.back().row == row)
-      _pieces.pop_back();
+    const std::size_t from =
+        whole ? std::max(_dots.row, _dropped) : _dropped + _scrollback.size() - 1;
+    while (!_scrollback.empty() && _dropped + _scrollback.size() > from) {
+      const std::size_t row = _dropped + _scrollback.size() - 1;
+      _scrollback.pop_back();
+      while (!_pieces.empty() && _pieces.back().row == row)
+        _pieces.pop_back();
+    }
+    if (whole) {
+      _speaker = std::move(_dots.speaker);
+      _printing = _dots.printing;
+    }
   }
 
   // How many of the dots show this frame.
@@ -2147,7 +2189,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // a band's blank row, which pads it, first too.
   void keep(Shown row) {
     if (row.look != Look::wait)
-      drop_dots();
+      drop_dots(false);
     if (row.text.empty() &&
         (_scrollback.empty() ? !row.spoken
                              : _scrollback.back().text.empty() &&
@@ -2978,18 +3020,26 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
   }
 
-  // The node the dots wait for, from this frame on, which the next frame shows; or alone
-  // none, the dots gone at once. Named again, as the agent part names it now and then so
-  // a terminal made anew shows them too, its dots run on uncounted.
+  // Who the dots wait for, from this frame on, which the next frame shows: the node, or
+  // each of its conversations named after it; or alone none, the dots gone at once. Named
+  // again, as the agent part names them now and then so a terminal made anew shows them
+  // too, its dots run on uncounted.
   void wait_for(VP::Call &call) override {
     const std::span<const std::string_view> words = call.arguments();
-    std::string waited = words.empty() ? std::string() : std::string(words.front());
+    std::vector<std::string> waited;
+    for (const std::string_view mark : words.empty() ? words : words.subspan(1))
+      waited.push_back(std::format("{} {}", words.front(), mark));
+    if (waited.empty() && !words.empty())
+      waited.emplace_back(words.front());
     if (waited != _waited)
       _waited_since = _frame;
     _waited = std::move(waited);
-    if (!_waited.empty())
-      return call.reply(std::format("dots wait where {}'s next row lands", _waited));
-    drop_dots();
+    std::string names;
+    for (const std::string &each : _waited)
+      names.append(names.empty() ? "" : ", ").append(each);
+    if (!names.empty())
+      return call.reply(std::format("dots wait where the next rows of {} land", names));
+    drop_dots(true);
     call.reply("no dots wait here");
   }
 
@@ -3166,10 +3216,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::string _speaker;
   bool _printing = false;
   bool _helping = false; // the newest rows it printed answer a line of help it ran
-  // The node whose next row the dots wait for, none for none, and the frame it last
-  // printed, or the wait began, from which they count.
-  std::string _waited;
+  // Who the dots wait for, a node or a node's conversation, none for none, and the frame
+  // one last printed, or the wait began, from which they count; and the row the dots
+  // brought first, with who spoke last before them and whether it printed the newest row.
+  std::vector<std::string> _waited;
   std::uint64_t _waited_since = 0;
+  struct Dots {
+    std::size_t row = 0;
+    std::string speaker;
+    bool printing = false;
+  } _dots;
   // The line typed or run last whose answer is not known yet, by its row counted from
   // the first ever kept, and the frame it came in, as a refusal comes in the log the
   // frame after; and the frame now.

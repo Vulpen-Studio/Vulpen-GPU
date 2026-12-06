@@ -1,0 +1,240 @@
+#pragma once
+
+#include "Conversations.h"
+#include "Said.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <format>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// Only Agent.cpp includes this header, so what it holds stays in the unnamed namespace of
+// the one file that builds the part, as the class does: the conversations this run holds,
+// each answering a turn of its own, so two answer at once, and the one each view goes on
+// in.
+namespace {
+
+// "And he called unto him the twelve, and began to send them forth by two and two; and
+// gave them power over unclean spirits;" Mark 6:7
+
+// A conversation this run holds: Claude Code's id for it, where its lines go, the turn it
+// asked last and whether that turn still answers, the question the turn asks the person,
+// and what it printed, which its log keeps.
+struct Chat {
+  explicit Chat(std::size_t numbered) : number(numbered), said(numbered) {}
+
+  std::size_t number = 0;
+  std::string session; // once the bridge names it
+  // The view its lines go to, empty for the start view, and the folder they count their
+  // paths from: where the person typed ai, or the view's a line it ran moved to; and the
+  // view whose terminal shows its rows, where it was last gone to.
+  std::string view;
+  std::string folder;
+  std::string shown_in;
+  Said said;
+  std::string turn; // the turn asked last, empty before the first
+  bool answering = false;
+  std::string asked;    // the first line of the words that turn answers
+  std::string question; // the stem of what Claude asks, while it waits for ai yes or no
+  std::string asking;   // and what it asks to do
+  std::vector<std::string> details; // and all it would do, as the question showed it
+  bool heard = false;               // whether the turn's bridge said anything yet
+  std::chrono::steady_clock::time_point began;
+  std::size_t replay = 0; // its rows the next look shows again
+
+  bool works() const {
+    return answering && question.empty();
+  }
+};
+
+bool asks(const Chat &chat) {
+  return !chat.question.empty();
+}
+
+bool answers(const Chat &chat) {
+  return chat.answering;
+}
+
+// What claude does now in a conversation, as the card and a question's first row say it.
+std::string state(const Chat &chat) {
+  if (!chat.question.empty())
+    return std::format(
+        "claude asks to {}: `ai #{} yes`, or `ai #{} no <words>` with what "
+        "to do instead",
+        chat.asking,
+        chat.number,
+        chat.number);
+  if (chat.answering)
+    return std::format("claude answers \"{}\" in #{}; `ai #{} stop` ends it",
+                       chat.asked,
+                       chat.number,
+                       chat.number);
+  return std::format("claude waits in #{}; `ai <words>` goes on in it", chat.number);
+}
+
+// The conversations this run holds: those a view goes on in, and those a turn answers or
+// still prints into, as a stopped turn does until it ends. The rest are only their files,
+// so a run holds as many as its views and its turns, however long it runs (A03).
+class Chats {
+public:
+  // A view, empty for the start view, and the number of the conversation it goes on in.
+  using Current = std::pair<std::string, std::size_t>;
+
+  Chat *find(std::size_t number) const {
+    const auto found =
+        std::ranges::find(_chats, number, [](const auto &chat) { return chat->number; });
+    return found == _chats.end() ? nullptr : found->get();
+  }
+
+  // The conversation a turn prints into, from its start until it ends; none for a turn
+  // none started, as a person's own Claude Code runs lines in none.
+  Chat *of_turn(std::string_view turn) const {
+    const auto found = std::ranges::find(_flying, turn, &Flying::turn);
+    return found == _flying.end() ? nullptr : find(found->number);
+  }
+
+  // The one the view goes on in, by its number; 0 for none.
+  std::size_t current(std::string_view view) const {
+    const auto found = std::ranges::find(_current, view, &Current::first);
+    return found == _current.end() ? 0 : found->second;
+  }
+
+  // Each view and the number it goes on in, as a run that counts its frames on from this
+  // one takes them up again.
+  std::span<const Current> currents() const {
+    return _current;
+  }
+
+  // Held from now, made where it was not held.
+  Chat &hold(std::size_t number) {
+    if (Chat *const held = find(number))
+      return *held;
+    return *_chats.emplace_back(std::make_unique<Chat>(number));
+  }
+
+  // The view goes on in it from now, and no other view does.
+  void go_on(std::string_view view, std::size_t number) {
+    std::erase_if(_current, [&](const Current &each) {
+      return each.first == view || each.second == number;
+    });
+    _current.emplace_back(view, number);
+  }
+
+  // Gone from this run, as a conversation removed: no view goes on in it.
+  void drop(std::size_t number) {
+    std::erase_if(_current, [&](const Current &each) { return each.second == number; });
+    std::erase_if(_shown, [&](const Current &each) { return each.second == number; });
+    std::erase_if(_chats, [&](const auto &chat) { return chat->number == number; });
+  }
+
+  // Whether its rows showed in the view in this run, as its log printed again there or
+  // its turns answered there, so a terminal of the view holds them; marked so from now.
+  bool showed(std::string_view view, std::size_t number) {
+    if (std::ranges::find(_shown, Current(view, number)) != _shown.end())
+      return true;
+    _shown.emplace_back(view, number);
+    return false;
+  }
+
+  void started(std::string turn, std::size_t number) {
+    _flying.push_back({std::move(turn), number});
+  }
+
+  void ended(std::string_view turn) {
+    std::erase_if(_flying, [&](const Flying &each) { return each.turn == turn; });
+  }
+
+  // The number a new conversation takes: one past every number the file holds, as given
+  // by the file, and every number held here, as one no ai asked in yet is in no file.
+  std::size_t next(std::size_t past_file) const {
+    std::size_t most = past_file - 1;
+    for (const auto &chat : _chats)
+      most = std::max(most, chat->number);
+    return most + 1;
+  }
+
+  // The conversation a bare ai yes, no or stop acts in: the one the view goes on in, when
+  // it does what the word acts on, else the only one shown in the view that does; none
+  // for none, and refused naming them where several do, so a word never acts in a
+  // conversation the person did not mean.
+  Chat *pick(std::string_view view,
+             bool (*does)(const Chat &),
+             std::string_view word,
+             std::string_view verb) const {
+    std::vector<std::size_t> numbers;
+    Chat *found = nullptr;
+    for (const auto &chat : _chats)
+      if (chat->shown_in == view && does(*chat)) {
+        if (chat->number == current(view))
+          return chat.get();
+        found = chat.get();
+        numbers.push_back(chat->number);
+      }
+    if (numbers.size() > 1)
+      throw std::runtime_error(std::format("{} {}; `ai #{} {}` acts in #{} alone",
+                                           named(numbers),
+                                           verb,
+                                           numbers.front(),
+                                           word,
+                                           numbers.front()));
+    return found;
+  }
+
+  // A row for each conversation that answers or asks, and for the one going on here.
+  std::vector<std::string> states(std::size_t number) const {
+    std::vector<std::string> rows;
+    for (const auto &chat : _chats)
+      if (chat->answering || chat->number == number)
+        rows.push_back(state(*chat));
+    if (rows.empty())
+      rows.emplace_back("claude holds no conversation here yet; `ai <words>` starts one");
+    return rows;
+  }
+
+  // Each conversation held, oldest first.
+  std::vector<Chat *> all() const {
+    std::vector<Chat *> chats;
+    for (const auto &chat : _chats)
+      chats.push_back(chat.get());
+    return chats;
+  }
+
+  bool empty() const {
+    return _chats.empty();
+  }
+
+  // Those no view goes on in, no turn answers or prints into, and none shows again go,
+  // each handed to keep first, as its log is saved.
+  template <class Keep> void let_go(Keep keep) {
+    std::erase_if(_chats, [&](const auto &chat) {
+      const bool held =
+          chat->answering || chat->replay > 0 ||
+          std::ranges::find(_current, chat->number, &Current::second) != _current.end() ||
+          std::ranges::find(_flying, chat->number, &Flying::number) != _flying.end();
+      if (!held)
+        keep(*chat);
+      return !held;
+    });
+  }
+
+private:
+  struct Flying {
+    std::string turn;
+    std::size_t number =
+        0; // 0 for a turn of none, as one run beside a view going on in none
+  };
+
+  std::vector<std::unique_ptr<Chat>> _chats;
+  std::vector<Current> _current;
+  std::vector<Current> _shown; // where the rows of each showed, a view and a number
+  std::vector<Flying> _flying;
+};
+
+} // namespace

@@ -20,13 +20,13 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 
 | Line | What it does |
 |---|---|
-| `ai <words>` | asks Claude; the first starts a conversation, and each one after goes on with it |
-| `ai` | says what Claude does now, every way to use it, its settings, and the conversations held |
+| `ai <words>` | asks Claude; the first starts a conversation, and each one after goes on with it, in the view it is typed in |
+| `ai` | says what Claude does now in each conversation it works in, every way to use it, its settings, and the conversations held |
 | `ai #<n> [<words>]` | asks in conversation n, or starts it where none is held; alone, goes back to it and shows its log |
-| `ai new` | forgets the conversation, so the next `ai` starts a new one |
+| `ai new` | starts a new conversation, which the next `ai` asks in; one that still answers goes on beside it |
 | `ai remove <n>...` | removes conversations and their logs, as `ai remove #3 5` |
-| `ai stop` | ends the answer that runs; the conversation keeps what it said so far |
-| `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above; the words after `no` tell it what to do instead |
+| `ai stop` | ends the answer that runs, as `ai #<n> stop` ends n's; the conversation keeps what it said so far |
+| `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above, as `ai #<n> yes` answers n; the words after `no` tell it what to do instead |
 | `ai usage` | the plan's use: the five-hour session's and the week's |
 | `ai context` | how full the conversation's context is, and with what |
 | `ai compact [<words>]` | compacts the conversation into a summary; the words say what to keep |
@@ -35,9 +35,11 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 
 Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them.
 
-Each conversation keeps a log of what the terminal showed of it, its last 500 rows, in `.vulpen/agent/` beside the agent part. `ai #<n>` shows it again, and `quit restart` goes on in the conversation the run went on in and shows its log; a run started anew starts with none. A conversation and its log go 30 days after it was last asked in, as Claude Code keeps its own transcripts by default.
+Conversations answer at once, a turn each: `ai #2 <words>` asks in #2 while #1 still answers, and each asks its own questions. A bare `ai stop`, `ai yes` or `ai no` acts in the conversation the view goes on in, or in the only one that answers or asks; where several do, it is refused, naming them. Each view goes on in a conversation of its own: `ai <words>` typed in a project goes on in that project's, and the lines of a turn run in the view it was asked in, though another shows meanwhile.
 
-Claude's text prints as the `{out}` lines of `cli.agent`, and each turn ends with how full its context is, as `done at 15:39:51, in 5 s, context 47.7k / 1m (5%)`. Each line it runs shows as `> <line>`, with its answer below. Such a line is a step `undo` takes back. The session log keeps its edits but never `ai` itself, so a replay rebuilds what Claude did without asking it again.
+Each conversation keeps a log of what the terminal showed of it, its last 500 rows, in `.vulpen/agent/` beside the agent part. `ai #<n>` shows it again where none of it showed in this run, and `quit restart` goes on in the conversation each view went on in and shows its log; a run started anew starts with none. A conversation and its log go 30 days after it was last asked in, as Claude Code keeps its own transcripts by default.
+
+Claude's text prints as the `{out}` lines of `cli.agent`, each after its conversation's mark, as `#3`, which a terminal in a window shows as part of who speaks, `cli.agent #3`. Each turn ends with how full its context is, as `#3 · done at 15:39:51, in 5 s, context 47.7k / 1m (5%)`. Each line it runs shows as `> <line>`, with its answer below. Such a line is a step `undo` takes back. The session log keeps its edits but never `ai` itself, so a replay rebuilds what Claude did without asking it again.
 
 The part's `mode` param is Claude Code's permission mode, which decides what Claude does without asking. It is `auto` by default: Claude Code's auto mode decides, as in an interactive session. `: param set cli.agent mode manual` makes Claude ask before every edit and command, the lines it runs in Vulpen included; `acceptEdits` lets edits through and asks before commands; `plan` only plans.
 

@@ -21,10 +21,11 @@ The part and this file talk through files in a mailbox, one per Vulpen run, in
 .vulpen/agent/ beside the part's manifest. Each side writes a file whole under another name, then
 renames it, so the other never reads half of one; the reader removes what it read.
   .about       where the run started, since when, and its beat, every two seconds
-  .vulpen/S.K  what Vulpen reads: say (lines to print), session (the conversation's id),
-               end (a turn ended, named), run (a line to run as typed, its turn named
-               first, and allowed after it once the person allowed it), log (asks for
-               the log), ask (a question for the person, its turn named first)
+  .vulpen/S.K  what Vulpen reads, each but log naming its turn first, as turns of
+               several conversations answer at once: say (lines to print), session (the
+               conversation's id), end (a turn ended), run (a line to run as typed, and
+               allowed after it once the person allowed it), log (asks for the log), ask
+               (a question for the person)
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), answer (yes or no, and why)
 """
@@ -293,8 +294,8 @@ def read_turn(path: Path) -> tuple[dict[str, str], dict[str, list[str]]]:
     return fields, blocks
 
 
-def claude_command(program: str, fields: dict[str, str], box: Path,
-                   help_lines: list[str]) -> list[str]:
+def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: list[str],
+                   told_file: Path) -> list[str]:
     """Each option as one word with =, as the variadic ones would take the next word too.
     The plugin brings the skill; its server comes by --mcp-config alone, named vulpen,
     so the tool names hold whether or not the person installed the plugin too."""
@@ -309,7 +310,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path,
                "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
                f"--permission-prompt-tool={TOOL_PREFIX}ask",
                f"--allowedTools={allowed(fields.get('mode', ''))}",
-               f"--append-system-prompt-file={told(box, help_lines)}"]
+               f"--append-system-prompt-file={told_file}"]
     for option in ("effort", "model"):
         if fields.get(option, LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
             command.append(f"--{option}={fields[option]}")
@@ -342,12 +343,13 @@ def library() -> str:
     return "\n".join(rows)
 
 
-def told(box: Path, help_lines: list[str]) -> Path:
+def told(box: Path, help_lines: list[str], turn: str) -> Path:
     """What Claude is told, in a file of the mailbox, as it outgrows a command line: how
     the terminal shows it, then TOLD's files, then the files to read as an ask needs
     them: the library's list and every command as help lists them, written beside the
     mailboxes for each turn, and the architecture's. A file a copy of the tree lacks is
-    left out, as Claude can read what AGENTS.md links."""
+    left out, as Claude can read what AGENTS.md links. A file a turn, written whole, as
+    turns of two conversations start at once; the turn removes its own as it ends."""
     parts = [SYSTEM]
     for path in TOLD:
         try:
@@ -364,9 +366,7 @@ def told(box: Path, help_lines: list[str]) -> Path:
             files.append((what, path))
     parts.append("Read these files as an ask needs them, not before:\n\n" +
                  "\n".join(f"- {what}: {path}" for what, path in files))
-    file = box / ".told"
-    file.write_text("\n\n".join(parts), encoding="utf-8")
-    return file
+    return written(box / f"{turn}.told", "\n\n".join(parts))
 
 
 def written(path: Path, text: str) -> Path:
@@ -403,7 +403,9 @@ def ask(box: Path, turn: str) -> None:
         said = answer(box, turn)
     except Exception as failure:  # noqa: BLE001: whatever it was, the terminal names it
         said = f"claude: the bridge failed: {failure}"
-    post(box, "say", said)
+    finally:
+        (box / f"{turn}.told").unlink(missing_ok=True)
+    post(box, "say", f"{turn}\n{said}")
     post(box, "end", turn)
 
 
@@ -418,7 +420,8 @@ def answer(box: Path, turn: str) -> str:
                    if key not in API_KEYS + INHERITED}
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     began = time.monotonic()
-    process = subprocess.Popen(claude_command(program, fields, box, blocks["help"]),
+    told_file = told(box, blocks["help"], turn)
+    process = subprocess.Popen(claude_command(program, fields, box, blocks["help"], told_file),
                                cwd=fields.get("start") or None, env=environment,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -434,14 +437,14 @@ def answer(box: Path, turn: str) -> str:
         threading.Thread(target=relay, args=(process, box, turn, typed), daemon=True).start()
         result = None
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
-                "aside": turn.startswith(ASIDE)}
+                "aside": turn.startswith(ASIDE), "turn": turn}
         for line in process.stdout:
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
                 continue
             if took(event, typed):
-                post(box, "say", "· takes in what you typed")
+                post(box, "say", f"{turn}\n· takes in what you typed")
             result = shown(event, box, fields.get("start", ""), seen) or result
             if event.get("type") == "result":
                 close(process, typed)
@@ -522,20 +525,20 @@ def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Ev
 
 
 def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:
-    """Hands on what the person reads of an event: a helper's own steps stay inside it.
-    Keeps in seen the model and what the context held last. Returns the result, which
-    ends the run."""
+    """Hands on what the person reads of an event, its turn named first: a helper's own
+    steps stay inside it. Keeps in seen the model and what the context held last. Returns
+    the result, which ends the run."""
     kind, subtype = event.get("type"), event.get("subtype")
     if event.get("parent_tool_use_id"):
         return None
     if kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
         if not seen.get("aside"):
-            post(box, "session", event.get("session_id", ""))
+            post(box, "session", f"{seen['turn']}\n{event.get('session_id', '')}")
     elif kind == "system" and subtype == "compact_boundary":
         counts = event.get("compact_metadata") or {}
         seen["held"] = counts.get("post_tokens") or 0
-        post(box, "say", f"· compacted the conversation from "
+        post(box, "say", f"{seen['turn']}\n· compacted the conversation from "
                          f"{tokens(counts.get('pre_tokens') or 0)} tokens to "
                          f"{tokens(seen['held'])}")
     elif kind == "assistant":
@@ -552,7 +555,7 @@ def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:
                 use = described(block.get("name", ""), block.get("input") or {}, start)
                 lines += [f"· {third_person(use)}"] if use else []
         if lines:
-            post(box, "say", "\n".join(lines))
+            post(box, "say", "\n".join([seen["turn"], *lines]))
     elif kind == "result":
         return event
     return None
