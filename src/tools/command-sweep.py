@@ -535,6 +535,11 @@ class Copy:
         # A project a line renamed or removed may have had its code changed first: what
         # the build made of that is newer than its files put back, as for one changed.
         coded = {name for name in SANDBOX if not (self.tree / "projects" / name).exists()}
+        # A desk a state left, as where its graph was, would come back in the next state
+        # that hosts the project, which then starts elsewhere: kept by what git leaves.
+        for kept in [*(self.tree / "projects").glob("bf*/.vulpen/desk.log"),
+                     *self.decoy.glob(".vulpen/desk.log")]:
+            kept.unlink()
         for folder in (self.tree / "projects").glob("bf*"):
             now, was = held(folder), held(self.pristine / folder.name)
             if folder.name not in SANDBOX or now != was:

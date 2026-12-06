@@ -91,7 +91,13 @@ struct Marks {
   std::string name(std::string_view inside) const {
     return std::format("{}.{}{}", desks, desk_mark, inside.substr(node.size()));
   }
+  // An end of a node inside the desk, or of the desks part's port named after the desk,
+  // as its room, so a desk kept under one name comes back under another, as a renamed
+  // project's does.
   std::string end(const VP::Endpoint &end) const {
+    if (!end.view() && end.node == desks && end.port.starts_with(desk) &&
+        end.port.substr(desk.size()).starts_with('-'))
+      return std::format("{}.{}{}", desks, desk_mark, end.port.substr(desk.size()));
     return !end.view() && VP::within(end.node, node)
                ? std::format("{}.{}", name(end.node), end.port)
                : end.text();
