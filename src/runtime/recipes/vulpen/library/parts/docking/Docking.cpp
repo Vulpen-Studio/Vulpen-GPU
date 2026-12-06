@@ -2257,6 +2257,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          .from = {copy.node, std::string(place_port)},
          .to = {{typing.node, std::string(place_port)}}});
     join(call, typing.content, holder->panel);
+    // The keys go with the terminal tab shown, as a tab shown takes them, so typing
+    // never goes to the one the copy's now hides.
+    if (_typed && _typed->focus == terminal)
+      send(call, std::format("focus {}", typing.node));
   }
 
   // The node inside a content its room goes to, as a graph-editor's bar; none for none.
@@ -2342,13 +2346,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return found == _graphs->end() ? nullptr : *found;
   }
 
-  // The terminal a graph's place reaches, by its node; empty for none.
+  // The terminal a graph's place reaches, or the terminal named itself, by its node;
+  // empty for none.
   std::string terminal_of(std::string_view graph) const {
     if (!_terminals)
       return {};
     const auto found =
         std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *terminal) {
-          return terminal->graph() == graph;
+          return terminal->graph() == graph || terminal->name() == graph;
         });
     return found == _terminals->end() ? std::string() : (*found)->name();
   }
