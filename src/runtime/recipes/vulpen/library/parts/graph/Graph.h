@@ -8,6 +8,7 @@
 #include "contracts/Label.h"
 #include "contracts/Palette.h"
 #include "contracts/Place.h"
+#include "contracts/Preview.h"
 #include "contracts/Rect.h"
 #include "contracts/Relation.h"
 #include "contracts/Typed.h"
@@ -182,6 +183,8 @@ private:
   write_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written, std::size_t at) const;
   void write_corners(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
   void write_select_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
+  void write_previews(VP::Cook &frame);
+  VP_VIEW::Rect body_of(std::size_t at) const;
   void write_labels(VP::Cook &frame, glm::uvec2 cell);
   void write_row(glm::vec2 at,
                  std::string_view row,
@@ -252,6 +255,8 @@ private:
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;
   VP::Upload<VP_VIEW::Curve> _curves;
+  // What each node's box shows of the image its node makes, behind its rows.
+  VP::Upload<VP_VIEW::Preview> _previews;
   VP_VIEW::Items *_tabs = nullptr;
   // A layer each, a kind of cost each and manhattan, along the graph's bottom edge.
   VP_VIEW::Items *_buttons = nullptr;

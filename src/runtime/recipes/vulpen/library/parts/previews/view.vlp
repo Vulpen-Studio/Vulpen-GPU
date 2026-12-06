@@ -1,0 +1,13 @@
+# The previews part: one shader node with no C++; it draws each Preview it is given, the
+# image its index names sampled into its Rect at the image's own aspect, centered, as
+# clear as the Preview says, a quad an instance, as many as the Previews' writer wrote:
+# what a graph's boxes show of the images their nodes make, or a pin.
+[manifest]
+version = 1
+
+# "Through faith we understand that the worlds were framed by the word of God, so that
+# things which are seen were not made of things which do appear." Hebrews 11:3
+
+[node "previews"]
+vertex_count   = 6
+instance_count = previews

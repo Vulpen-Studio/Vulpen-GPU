@@ -1,7 +1,7 @@
 # The graph-editor component: the graph part and what it needs, in the order they draw.
 # relations finds what links the files the graph shows. A bar keeps a row along the
 # bottom for buttons and gives the rest to the graph, which draws its ground; over it
-# its curves, its boxes and their names. The buttons are a list with rects, glyphs and a
+# its curves, its boxes, in each the image its node makes, if any, and their names. The buttons are a list with rects, glyphs and a
 # hit of their own, each turning a layer, a kind of heat or manhattan on or off. Last, a
 # tooltip shows the details of the curve under the pointer, or what a box costs.
 # Its host connects a Rect to bar.area; the font's metrics to bar.font, graph.font,
@@ -31,6 +31,9 @@ recipe = curves
 
 [node "graph-editor.rects"]
 recipe = rects
+
+[node "graph-editor.previews"]
+recipe = previews
 
 [node "graph-editor.glyphs"]
 recipe = glyphs
@@ -77,6 +80,12 @@ to   = graph-editor.rects.rects
 [connection "labels"]
 from = graph-editor.graph.labels
 to   = graph-editor.glyphs.labels
+
+# What each node's box shows of the image its node makes, over the box's fill and under
+# its rows.
+[connection "previews"]
+from = graph-editor.graph.previews
+to   = graph-editor.previews.previews
 
 [connection "characters"]
 from = graph-editor.graph.characters

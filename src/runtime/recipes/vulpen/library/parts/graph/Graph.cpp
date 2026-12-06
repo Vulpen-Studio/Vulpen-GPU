@@ -48,6 +48,8 @@ constexpr std::int32_t border_width = 1; // in pixels
 // The band behind a box's name: the fill blended this far toward what the box is, as its
 // name's color says, so the name reads as a tab apart from the rows it lists.
 constexpr float title_tone = 0.25f;
+// How much of what lies under a box's preview shows through it, so its rows read over it.
+constexpr float preview_clear = 0.5f;
 constexpr std::int32_t selected_width = 2; // a selected box's border, in pixels
 constexpr float mark_size = 6.0f;          // a port's mark, in pixels at zoom 1
 // A cubic's handles, of its radius, that keep it on a quarter circle.
@@ -338,6 +340,7 @@ void Graph::bind(VP::Bind &node) {
   _labels = node.upload<VP_VIEW::Label>("labels", label_room);
   _characters = node.upload<VP_VIEW::Character>("characters", character_room);
   _curves = node.upload<VP_VIEW::Curve>("curves", curve_room);
+  _previews = node.upload<VP_VIEW::Preview>("previews", node_room);
   _tabs = &node.output<VP_VIEW::Items>("tabs");
   _ground = node.upload<VP_VIEW::Rect>("ground", ground_room);
   _pan = node.value<glm::vec2>("pan");
@@ -542,6 +545,7 @@ void Graph::cook(VP::Cook &frame) {
   frame.write(_labels, 0);
   frame.write(_characters, 0);
   frame.write(_curves, 0);
+  frame.write(_previews, 0);
 }
 
 // Only the last of the chain registers the graph's commands, for the graphs it was handed
@@ -2014,8 +2018,53 @@ void Graph::write(VP::Cook &frame, glm::uvec2 cell) {
   if (_select_from)
     write_select_box(rects, written);
   frame.write(_rects, written); // the used length, which rects draws
+  write_previews(frame);
   write_labels(frame, cell);
   write_curves(frame);
+}
+
+// Behind a node's box's rows, under its name, the image the node makes, the first it
+// writes, as Cook::preview hands it from the frame after the graph first asks, toned
+// down so the rows read over it: so a box shows what its node makes (plans 5a). None for
+// a box holding boxes, whose inside shows them, a node making no image, and a node of
+// the view the graph runs in, whose images its own connections sample.
+void Graph::write_previews(VP::Cook &frame) {
+  const std::span<VP_VIEW::Preview> previews = frame.write(_previews);
+  std::uint32_t written = 0;
+  const std::span<const VP::NodePort> ports =
+      _relations->folder.empty() ? frame.ports(_shown) : std::span<const VP::NodePort>();
+  for (const std::size_t at : _order) {
+    const Box &box = _boxes.boxes[at];
+    const auto made = std::ranges::find_if(ports, [&](const VP::NodePort &port) {
+      return port.node == box.name && port.kind == "image" && port.writes;
+    });
+    if (made == ports.end() || _layout.placed()[at].frames || written == previews.size())
+      continue;
+    const std::optional<std::uint32_t> image =
+        frame.preview(_shown, std::format("{}.{}", made->node, made->name));
+    const VP_VIEW::Rect room = cut(body_of(at), *_area);
+    if (image && *image != 0 && room.extent.x != 0 && room.extent.y != 0)
+      previews[written++] = {.offset = room.offset,
+                             .extent = room.extent,
+                             .image = *image,
+                             .clear = preview_clear};
+  }
+  frame.write(_previews, written);
+}
+
+// The part of a box under the band of its name, inside its border, on screen.
+VP_VIEW::Rect Graph::body_of(std::size_t at) const {
+  const Placed &placed = _layout.placed()[at];
+  const float width =
+      static_cast<float>(selected(_boxes.boxes[at].name) ? selected_width : border_width);
+  const glm::vec2 from = on_screen(glm::vec2(placed.at));
+  const glm::vec2 to = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent)));
+  const float band =
+      from.y +
+      static_cast<float>(pad + static_cast<std::int32_t>(_laid_cell.y)) * _pan_zoom.zoom;
+  return between({from.x + width, std::min(band, to.y - width)},
+                 {to.x - width, to.y - width},
+                 VP_VIEW::role("panel"));
 }
 
 // A border and a fill, the border in the role of what the box is, wider and in the
