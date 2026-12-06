@@ -11,7 +11,10 @@
 #   relations  the layers of relations it shows
 #   project    the view a desk is for, : the start view alone: it shows the view current
 #              only while that is this view or one inside it, and else stays where it is
-# Its commands: select, selected, select find, arrange and cd.
+#   pins       the pins part of its desk's output panel, which graph pin adds to
+# Its commands: select, selected, select find, arrange, cd, graph show and graph pin.
+# Each node's box shows behind its rows the image the node makes, the first it writes,
+# through previews, which its host connects to a previews part.
 [manifest]
 version = 1
 

@@ -312,6 +312,9 @@ void Graph::bind(VP::Bind &node) {
   _project = node.sets(project_param)
                  ? std::optional(node.param<std::string>(project_param))
                  : std::nullopt;
+  // The pins part of its desk's output panel, which graph pin adds an image to; none in
+  // a graph of no desk.
+  _pins = node.sets("pins") ? node.param<std::string>("pins") : std::string();
   _relations = &node.input<VP_VIEW::Relations>("relations");
   const bool git =
       std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
@@ -402,6 +405,12 @@ void Graph::chain(VP::Bind &node) {
                        "goes to the folder holding a file or a folder, by its path, as "
                        "cd goes to a folder, and selects the box showing it there, in "
                        "focus, showing the graph's panel");
+  _pin =
+      node.command("graph pin <port>",
+                   "keeps the image a node of the view shown makes, by node.port, in "
+                   "view in the output panel of the desk shown, under a tab of its own "
+                   "named for the node, live while the person works elsewhere; its "
+                   "close mark lets it go");
   _arrange = node.command("arrange",
                           "lays out the boxes the graph shows as it does alone, letting "
                           "go of where they were put and the sizes they were given "
@@ -562,6 +571,8 @@ void Graph::command(VP::Call &call) {
     here.cd(call);
   else if (call.is(_show))
     here.show_path(call);
+  else if (call.is(_pin))
+    here.pin(call);
   else if (call.is(_select))
     here.select(call);
   else if (call.is(_selected))
@@ -570,6 +581,34 @@ void Graph::command(VP::Call &call) {
 
 const std::string &Graph::name() const {
   return _name;
+}
+
+// The image goes after the pins the desk keeps, or, kept already, shows again, each by
+// the param set line of the pins part, so a save and the desk's file keep them (V06,
+// V08). Refused for one no node of the view shown makes, naming the line that lists them.
+void Graph::pin(VP::Call &call) {
+  const std::string image(call.arguments().front());
+  if (_pins.empty())
+    throw std::runtime_error("this graph keeps no pins: it is in no desk's panel");
+  if (std::ranges::find(_made, image) == _made.end())
+    throw std::runtime_error(std::format(
+        "{} is no image a node of {} makes; info <node> lists a node's ports",
+        image,
+        _shown.empty() ? std::string_view("the view vulpen started with") : _shown));
+  const VP::View *const own = call.view(_view);
+  const auto node = own ? std::ranges::find(own->nodes, _pins, &VP::Node::name)
+                        : std::vector<VP::Node>::const_iterator();
+  std::vector<std::string> held = own && node != own->nodes.end()
+                                      ? split_names(param_value(*node, holds_param))
+                                      : std::vector<std::string>();
+  if (std::ranges::find(held, image) == held.end()) {
+    held.push_back(image);
+    call.commands().send(std::format(
+        "{}: param set {} {} {}", _view, _pins, holds_param, joined_names(held)));
+  }
+  call.commands().send(
+      std::format("{}: param set {} {} {}", _view, _pins, shown_param, image));
+  call.reply(std::format("pinned {} in the output panel", image));
 }
 
 // What the graph shows, whichever view its line addressed, as its button sends it.
@@ -2033,6 +2072,15 @@ void Graph::write_previews(VP::Cook &frame) {
   std::uint32_t written = 0;
   const std::span<const VP::NodePort> ports =
       _relations->folder.empty() ? frame.ports(_shown) : std::span<const VP::NodePort>();
+  // The images the view shown makes, which graph pin takes, named anew as its ports
+  // change, as a rebuild hands new ones.
+  if (ports.data() != _made_from) {
+    _made_from = ports.data();
+    _made.clear();
+    for (const VP::NodePort &port : ports)
+      if (port.kind == "image" && port.writes)
+        _made.push_back(std::format("{}.{}", port.node, port.name));
+  }
   for (const std::size_t at : _order) {
     const Box &box = _boxes.boxes[at];
     const auto made = std::ranges::find_if(ports, [&](const VP::NodePort &port) {

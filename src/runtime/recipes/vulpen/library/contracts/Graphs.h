@@ -46,6 +46,9 @@ public:
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current. Its desk shows while that view is current.
   virtual const std::optional<std::string> &project() const = 0;
+  // graph pin, on this graph: an image a node of the view it shows makes, kept in view in
+  // the output panel of its desk.
+  virtual void pin(VP::Call &call) = 0;
 
 protected:
   ~Graph() = default;

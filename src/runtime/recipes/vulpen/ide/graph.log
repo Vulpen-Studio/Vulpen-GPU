@@ -3,13 +3,14 @@
 # lines go to while that is the desk's view or one inside it, under a tab naming it, and
 # over it a row to find a box in it, which control+f in the graph opens: enter selects
 # the next box whose name or a row holds the words, as select find does. Its project
-# param says which view the desk is for, as the desks part reads it after a restart.
+# param says which view the desk is for, as the desks part reads it after a restart; its
+# pins param the pins of the desk's output panel, which graph pin adds an image to.
 
 # "Thou compassest my path and my lying down, and art acquainted with all my ways."
 # Psalm 139:3
 
 node add ide.desks.{desk}.graph-find recipe=find-bar param=command-line.host=ide.desks.{desk}.graph.graph param=command-line.finds=select,find
-node add ide.desks.{desk}.graph recipe=graph-editor param=graph.project={view} param=relations.project={view}
+node add ide.desks.{desk}.graph recipe=graph-editor param=graph.project={view} param=relations.project={view} param=graph.pins=ide.desks.{desk}.pins
 node add ide.desks.{desk}.graph-panel recipe=panel
 connect {desk}.graph-panel ide.desks.{desk}.side.split.first ide.desks.{desk}.graph-panel.bar.area
 connect {desk}.graph-area ide.desks.{desk}.graph-panel.bar.rest ide.desks.{desk}.graph-find.command-line.area

@@ -28,7 +28,7 @@ zoom in <link> -> throws runtime_error: "zoom in <link> takes more columns than 
 "[node\ncd ..\n" -> throws runtime_error: "menu.ini:1: a section is a kind of thing pressed in brackets, as [node]"
 "[point]\ncd ..\n" -> throws runtime_error: "menu.ini:1: [point] is a word the menu command takes itself"
 "cd ..\n" -> throws runtime_error: "menu.ini:1: a line comes under a section, as [node]"
-the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 15", "dropped 16", "port 5", "joined 5", "manifest 10", ..., "relation 1", "selection 1", "tab 3", "project 7"] (23 items, those between #7d98509448c0c29e)
+the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 15", "dropped 16", "port 6", "joined 6", "manifest 10", ..., "relation 1", "selection 1", "tab 3", "project 7"] (23 items, those between #7d98509448c0c29e)
 
 ## Lines.h/only_marks
 "" -> true
@@ -957,10 +957,11 @@ the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 15", "dro
 07 view show on a's picture 1 1 line 01: answered "opened the menu of port for a.picture"
 07 view show on a's picture 1 2 frame 01: sent ["focus ide.menus"]
 07 view show on a's picture 1 2 frame 02: first view > menu press port view, hover menu point port view
-07 view show on a's picture 1 2 frame 03: first open > menu press port open, hover menu point port open
-07 view show on a's picture 1 2 frame 04: first tree > menu press port tree, hover menu point port tree
-07 view show on a's picture 1 2 frame 05: first info > menu press port info, hover menu point port info
-07 view show on a's picture 1 2 frame 06: at (40,50)+(1,0), held 1
+07 view show on a's picture 1 2 frame 03: first graph > menu press port graph, hover menu point port graph
+07 view show on a's picture 1 2 frame 04: first open > menu press port open, hover menu point port open
+07 view show on a's picture 1 2 frame 05: first tree > menu press port tree, hover menu point port tree
+07 view show on a's picture 1 2 frame 06: first info > menu press port info, hover menu point port info
+07 view show on a's picture 1 2 frame 07: at (40,50)+(1,0), held 1
 07 view show on a's picture 2 press 01: sent ["type view show a.picture"]
 07 view show on a's picture 3 the frame after 01: sent ["focus ide.graph"]
 07 view show on a's picture 3 the frame after 02: at (0,0)+(0,0), held 0

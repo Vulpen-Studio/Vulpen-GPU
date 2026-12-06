@@ -71,6 +71,7 @@ src/runtime/recipes/vulpen/library/parts/modes/view.vlp: 1 nodes, 0 connections,
 src/runtime/recipes/vulpen/library/parts/palette/view.vlp: 1 nodes, 0 connections, words #49c8300aa5982c13; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/panes/view.vlp: 1 nodes, 0 connections, words #1d456eba6ec7aa83; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/picture/view.vlp: 1 nodes, 0 connections, words #4e304db1b5271eb6; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/parts/pins/view.vlp: 1 nodes, 0 connections, words #f59cfe61cdc3e884; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/previews/view.vlp: 1 nodes, 0 connections, words #8429aeed2f1c9abf; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/projects/view.vlp: 1 nodes, 0 connections, words #d26636cc412f3ecd; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/rects/view.vlp: 1 nodes, 0 connections, words #562815e4a945d179; kept [], read from 0 files; 0 folders no node's

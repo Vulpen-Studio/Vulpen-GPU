@@ -23,6 +23,10 @@ node add ide.desks.{desk}.projects recipe=deck param=project={view}
 # it, the view presented showing again.
 node add ide.desks.{desk}.preview-file recipe=image-file param=switch=ide.desks.{desk}.output param=project={view}
 node add ide.desks.{desk}.preview recipe=image param=moves=yes
+# The images its project's nodes make that a person pinned, by graph pin, a tab each
+# after the picture file's, the one shown at the panel's size, live, in the same half.
+node add ide.desks.{desk}.pins recipe=pins param=project={view} param=switch=ide.desks.{desk}.output
+node add ide.desks.{desk}.pin-previews recipe=previews
 # Along the bottom of the output panel's room, a button a setting of what it shows, as
 # the graph panel's: interact, the panes part's, lit as it starts, whose project in a
 # pane takes the pointer's presses there, as perform mode gives it the window, in place
@@ -50,10 +54,13 @@ connect {desk}.output-button-shown ide.desks.{desk}.output-buttons.shown ide.des
 connect {desk}.output-button-marks ide.desks.{desk}.output-buttons.marks ide.desks.{desk}.output-hit.marks
 # The first half's room goes to the tabs too, by which they find the switch.
 connect {desk}.output-shown ide.desks.{desk}.output.first ide.desks.{desk}.projects.area ide.desks.{desk}.output-tabs.first
-connect {desk}.preview-shown ide.desks.{desk}.output.second ide.desks.{desk}.preview.area
+connect {desk}.preview-shown ide.desks.{desk}.output.second ide.desks.{desk}.pins.area
+connect {desk}.preview-area ide.desks.{desk}.pins.file-area ide.desks.{desk}.preview.area
+connect {desk}.pin-previews ide.desks.{desk}.pins.previews ide.desks.{desk}.pin-previews.previews
 connect {desk}.preview ide.desks.{desk}.preview-file.picture ide.desks.{desk}.preview.picture
 connect {desk}.output-tabs ide.desks.{desk}.projects.tabs ide.desks.{desk}.output-tabs.first-tabs
-connect {desk}.preview-tabs ide.desks.{desk}.preview-file.tabs ide.desks.{desk}.output-tabs.second-tabs
+connect {desk}.preview-tabs ide.desks.{desk}.preview-file.tabs ide.desks.{desk}.pins.file-tabs
+connect {desk}.pin-tabs ide.desks.{desk}.pins.tabs ide.desks.{desk}.output-tabs.second-tabs
 connect {desk}.output-panel-tabs ide.desks.{desk}.output-tabs.tabs ide.desks.{desk}.output-panel.tabs.items ide.desks.{desk}.output-panel.hit.items
 # The keys: the deck only which node has them, as the focus goes with the pane it shows;
 # each project's pane, as the panes part adds it, takes them too.

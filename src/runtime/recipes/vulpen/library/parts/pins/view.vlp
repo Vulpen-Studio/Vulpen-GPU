@@ -1,0 +1,17 @@
+# The pins part: one node whose operator is Pins; it keeps in view images the nodes of a
+# desk's project make, by node.port, as its holds param lists them, a tab each named for
+# its node: the one its shown param names, drawn by a previews part its previews reach,
+# at the Rect its area gives, at its own aspect, live as the project runs. Its project
+# param names that view, : the start view; its switch param the switch whose second half
+# it is, which it shows as a pin is shown. Its host may connect the tabs of a picture file
+# open to file-tabs, which come first and show while no pin does, the Rect file-area hands
+# on going to the image showing the file; a file opened shows over a pin. A pin tab's
+# press shows it, as param set of shown, and its close mark lets it go, as param set of
+# holds; graph pin adds one.
+[manifest]
+version = 1
+
+# "I have set the LORD always before me: because he is at my right hand, I shall not be
+# moved." Psalm 16:8
+
+[node "pins"]

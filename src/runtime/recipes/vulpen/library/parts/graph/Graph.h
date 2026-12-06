@@ -172,6 +172,7 @@ private:
   void find(VP::Call &call) override;
   void cd(VP::Call &call) override;
   void show_path(VP::Call &call) override;
+  void pin(VP::Call &call) override;
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
@@ -238,6 +239,12 @@ private:
   VP::Command _find;
   VP::Command _cd;
   VP::Command _show;
+  VP::Command _pin;
+  std::string _pins; // the node keeping its desk's pins, as its pins param names it
+  // The images the nodes of the view shown make, by node.port, and the ports they were
+  // read from, so they are read again only as those change.
+  std::vector<std::string> _made;
+  const VP::NodePort *_made_from = nullptr;
   const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
   VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
   bool _head = false; // it answers the graph's commands for all of them
