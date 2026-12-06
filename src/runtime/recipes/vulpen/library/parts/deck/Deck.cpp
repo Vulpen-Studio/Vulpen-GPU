@@ -47,6 +47,9 @@ class Deck final : public VP::Operator {
                                     : std::vector<std::string>();
     _shown_param =
         node.sets(shown_param) ? node.param<std::string>(shown_param) : std::string();
+    // The view a desk is for, as a desk's nodes name it, whose tab closes its view.
+    _project =
+        node.sets(project_param) ? node.param<std::string>(project_param) : std::string();
     _area = &node.input<VP_VIEW::Rect>("area");
     _tabs = &node.output<VP_VIEW::Items>(tabs_port);
     _typed = nullptr;
@@ -132,7 +135,8 @@ class Deck final : public VP::Operator {
         _tabs->push_back({.label = view,
                           .command = std::format("view switch {}", view),
                           .current = view == _shows,
-                          .close = let_go(view),
+                          .close = view == _project ? std::format("view close {}", view)
+                                                    : let_go(view),
                           .role = view == _presented
                                       ? std::optional(VP_VIEW::role("string"))
                                       : std::nullopt});
@@ -142,7 +146,9 @@ class Deck final : public VP::Operator {
 
   // The line a tab's close mark sends: the deck holds the view no more. The view stays
   // hosted, and unless another deck holds it, it draws nowhere until it is presented
-  // again.
+  // again. The tab of the view its desk is for closes that view instead, as a desk goes
+  // with its project: let go, the desk would show nothing of it, and the panes part
+  // would present another project, so the desk shown would change under the person.
   std::string let_go(std::string_view view) const {
     std::vector<std::string> rest = _holds;
     std::erase_if(rest, [&](const std::string &held) { return held == view; });
@@ -179,6 +185,7 @@ class Deck final : public VP::Operator {
   std::string _name;
   std::string _view;               // the one it runs in, which its lines change
   std::vector<std::string> _holds; // as its param names them
+  std::string _project;            // the view its desk is for; empty for none
   std::string _shown_param;
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Typed *_typed = nullptr; // while its host connects it

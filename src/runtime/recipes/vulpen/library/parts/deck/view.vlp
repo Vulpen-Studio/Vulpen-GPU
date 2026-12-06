@@ -4,6 +4,8 @@
 # part connects a port of it named for each view it holds to the pane showing that view;
 # its host connects its tabs to a panel's strip, one a view, the one presented labeled
 # green, and the keys part's typed to its typed, so the focus goes with the pane it shows.
+# A tab's close mark lets go of its view, the view hosted still; its project param, which
+# it may go without, names the view a desk is for, whose tab's close mark closes it.
 [manifest]
 version = 1
 

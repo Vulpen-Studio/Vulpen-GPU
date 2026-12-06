@@ -11,12 +11,13 @@
 node add ide.desks.{desk}.output recipe=switch param=project={view}
 node add ide.desks.{desk}.output-tabs recipe=switch-tabs
 # The desk's project under its tab, labeled green while presented, as perform mode shows
-# it, in a pane the ide's panes part adds inside the desk: a press on the tab presents it.
-# A tab dragged onto the panel's own edge, or beside another panel, goes into an output
-# panel of its own there, a divider between, and into another output panel's middle
-# joins its tabs; an output panel added goes once its last tab closes or leaves, and this
-# one hides then, as the editor's panel does once its last file closes.
-node add ide.desks.{desk}.projects recipe=deck
+# it, in a pane the ide's panes part adds inside the desk: a press on the tab presents it,
+# and its close mark closes the project, as the desk goes with it. A tab dragged onto the
+# panel's own edge, or beside another panel, goes into an output panel of its own there,
+# a divider between, and into another output panel's middle joins its tabs; an output
+# panel added goes once its last tab closes or leaves, and this one hides then, as the
+# editor's panel does once its last file closes.
+node add ide.desks.{desk}.projects recipe=deck param=project={view}
 # An image file open opens, as a preview: it shows in the output panel in place of the
 # view presented, never in perform mode, under a tab of its own, whose close mark closes
 # it, the view presented showing again.
