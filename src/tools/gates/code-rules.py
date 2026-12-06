@@ -64,7 +64,7 @@ LONGEST_COMMENT = 15  # lines a comment may run (RC08)
 LONGEST_FILE = 800  # lines a C++ file runs without saying why (CPP12)
 DEFINED = re.compile(r"\*\*([A-Z]+\d+)\b")
 CITED = re.compile(r"\(([^()\n]*)\)")
-ID = re.compile(r"\b[A-Z]+\d+\b")
+ID = re.compile(r"\b[A-Z]+\d+[a-z]?\b")  # as V07, or a plan tag as IT1a, which no ID is
 WRITES = re.compile(r"\bstd::(?:ofstream|fstream|fopen|filesystem::(?:rename|remove"
                     r"|remove_all|copy|copy_file|create_directory|create_directories"
                     r"|resize_file))\b")
