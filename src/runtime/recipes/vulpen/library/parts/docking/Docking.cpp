@@ -608,9 +608,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // opened rather than left by a close, shows its panel again, as a person who opens a
   // file looks at it. An editor's files are read each frame, without allocating; a
   // deck's views and a preview's file change only with an edit, so they are read after
-  // a rebuild.
+  // a rebuild. Never while its own node goes, as with its desk as its project closes,
+  // whose editor's files go to another desk: what it would hide goes with it.
   void sweep(VP::Cook &frame) {
-    if (!_written_read)
+    const VP::View *const now = frame.view(_view);
+    if (!_written_read || !now ||
+        std::ranges::none_of(now->nodes,
+                             [&](const VP::Node &n) { return n.name == _name; }))
       return;
     if (_editors)
       for (const VP_VIEW::Editor *editor : *_editors) {
