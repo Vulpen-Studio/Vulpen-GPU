@@ -3,6 +3,8 @@
 #include "runtime/View.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <format>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -176,6 +178,56 @@ inline std::string joined_names(const std::vector<std::string> &names) {
   for (const std::string &name : names)
     text += (text.empty() ? "" : ",") + name;
   return text;
+}
+
+// The view of the desk whose node of the recipe the one named is in, as far inside it as
+// the one named is, lists the value in its param of the key given, as an editor names
+// the files it holds in its files param, while that desk is not the one shown, the one
+// for the view given; none for none. So a line sees as it is typed what another desk's
+// node holds, as open a file, which is open in one editor at a time (A01).
+template <class Find>
+std::optional<std::string> listed_elsewhere(const Find &view_of,
+                                            const VP::View &view,
+                                            std::string_view named,
+                                            std::string_view key,
+                                            std::string_view value,
+                                            std::string_view desk_view) {
+  const VP::Node *holding = nullptr;
+  for (const VP::Node &node : view.nodes)
+    if (VP::within(named, node.name) &&
+        (!holding || node.name.size() > holding->name.size()))
+      holding = &node;
+  if (!holding)
+    return std::nullopt;
+  const std::string_view inside = named.substr(holding->name.size());
+  const std::string prefix =
+      inside.empty() ? std::string() : std::string(inside.substr(1)) + ".";
+  for (const VP::Node &node : view.nodes) {
+    const VP::Param *const project = node.recipe == holding->recipe
+                                         ? node.param(prefix + std::string(project_param))
+                                         : nullptr;
+    const VP::Param *const listed =
+        project ? node.param(prefix + std::string(key)) : nullptr;
+    if (!listed || desk_holds(view_of, std::optional(project->value), desk_view))
+      continue;
+    const std::vector<std::string> values = split_names(listed->value);
+    if (std::ranges::find(values, value) != values.end())
+      return project->value;
+  }
+  return std::nullopt;
+}
+
+// Why a file another desk's editor holds is not opened here, naming that desk and the
+// line that goes there, so the person closes it there first.
+inline std::string open_elsewhere(std::string_view path, std::string_view project) {
+  const bool start = project == start_project;
+  return std::format("{} is open in {}; close it there first: view switch{} goes there",
+                     std::filesystem::path(path)
+                         .lexically_proximate(std::filesystem::current_path())
+                         .generic_string(),
+                     start ? std::string("the start view's desk")
+                           : std::format("{}'s desk", project),
+                     start ? std::string() : " " + std::string(project));
 }
 
 // The view a deck shows of those it holds that hosts takes: the one presented while it

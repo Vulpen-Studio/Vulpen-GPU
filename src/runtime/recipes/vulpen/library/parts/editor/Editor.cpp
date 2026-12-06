@@ -121,6 +121,26 @@ of_desk_shown(VP::Call &call, const std::pair<std::string, std::string> &target)
   return {target.first, node.empty() ? target.second : node};
 }
 
+// Refused while an editor of another desk than the one shown holds the file, as its
+// files param names it: a file is open in one editor at a time (A01), so the person
+// closes it there first. Said at once, as open is typed, where the editor that would
+// take it sees its file param only at its next cook.
+void refuse_elsewhere(VP::Call &call,
+                      const std::pair<std::string, std::string> &target,
+                      std::string_view file) {
+  const VP::View *const view = call.view(target.first);
+  if (!view)
+    return;
+  if (const std::optional<std::string> desk =
+          listed_elsewhere([&](std::string_view name) { return call.view(name); },
+                           *view,
+                           target.second,
+                           "files",
+                           std::filesystem::path(file).lexically_normal().string(),
+                           call.commands().current()))
+    throw std::runtime_error(open_elsewhere(file, *desk));
+}
+
 // The files of that name a view holds, in its nodes' folders (RV08), as it runs, each
 // recipe a node uses unfolded, so the ide's nodes hold their recipes' files. A recipe two
 // nodes use shows once.
@@ -188,6 +208,7 @@ class Editor final : public VP::Operator {
     } else if (window) {
       const std::string file = path.empty() ? call.view().file.string() : path;
       readable(call, file);
+      refuse_elsewhere(call, *window, file);
       handed(call, of_desk_shown(call, *window), *window, "file", file);
       call.reply(std::format("opened {} in the editor", named));
     } else {

@@ -1423,15 +1423,7 @@ std::string Text::held_elsewhere(const Find &view_of,
   const VP_VIEW::Editor *const holding = _head ? holder(path) : nullptr;
   if (!holding || desk_holds(view_of, holding->project(), current))
     return {};
-  const std::string &project = *holding->project();
-  const bool start = project == start_project;
-  return std::format("{} is open in {}; close it there first: view switch{} goes there",
-                     std::filesystem::path(path)
-                         .lexically_proximate(std::filesystem::current_path())
-                         .generic_string(),
-                     start ? std::string("the start view's desk")
-                           : std::format("{}'s desk", project),
-                     start ? std::string() : " " + project);
+  return open_elsewhere(path, *holding->project());
 }
 
 // The files of an editor whose node left the view, as the desks part takes away the desk
