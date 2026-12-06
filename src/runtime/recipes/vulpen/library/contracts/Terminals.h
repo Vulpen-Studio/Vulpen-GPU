@@ -2,9 +2,12 @@
 
 #include "runtime/Operator.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace VP_VIEW {
@@ -30,11 +33,15 @@ public:
   virtual const std::string &graph() const = 0;
   // A line handed to it, as the words of type, type begin or type list.
   virtual void type(VP::Call &call, Typing typing) = 0;
-  // Dots running where the node type wait names puts its next row here, or none.
-  virtual void wait_for(VP::Call &call) = 0;
+  // Dots running where what type wait names, a node and each of its conversations
+  // working, as #3, puts its next rows here, or none for none: the words after type wait.
+  virtual void wait_for(std::span<const std::string_view> words) = 0;
   // The view its desk is for, : the start view, as its project param names it; none for
   // one of no desk. Its desk shows while that view, or one inside it, is current.
   virtual const std::optional<std::string> &project() const = 0;
+  // The conversations it holds a tab of, as #3, by their numbers, as its chats param
+  // names them: a conversation's rows show there, and a line begun in it goes there.
+  virtual std::span<const std::size_t> chats() const = 0;
 
 protected:
   ~Terminal() = default;
