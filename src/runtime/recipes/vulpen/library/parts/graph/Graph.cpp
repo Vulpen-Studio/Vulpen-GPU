@@ -462,6 +462,8 @@ void Graph::cook(VP::Cook &frame) {
   else
     arrange(frame, {});
   follow(frame.files());
+  if (_held_select)
+    select(frame.commands(), *std::exchange(_held_select, std::nullopt));
   if (_typed->focus != _name)
     _control = false; // let go while another part had the focus, which never came here
   for (const VP::Event &event : _typed->to(_name))
@@ -1053,7 +1055,8 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
 // shift, a select box from there to the pointer until the button is let go; without, the
 // selection goes, and the graph follows the pointer until then.
 void Graph::press(VP::Cook &frame, std::uint32_t presses) {
-  if (_typed->focus != _name)
+  const bool focusing = _typed->focus != _name;
+  if (focusing)
     frame.commands().send(std::format("focus {}", _name));
   const bool chosen_here = _selected_in == _shown && !_selection.empty();
   const Under pressed_at = under(_pointer);
@@ -1073,15 +1076,19 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
       if (!_shift)
         chosen.clear();
       chosen.push_back(pressed.name);
-      select(frame.commands(), chosen);
+      select_after(frame.commands(), chosen, focusing);
     }
     _grab = Grab{.box = at,
                  .from = _pointer,
                  .shifted = _shift,
                  .takes_out = _shift && was,
                  .at = _layout.placed()[at].at};
+    // The boxes the selection holds, or the held one will, so a drag in the frame of the
+    // press moves them too.
     for (std::size_t box = 0; box < _boxes.boxes.size(); ++box)
-      if (selected(_boxes.boxes[box].name))
+      if (was || !focusing
+              ? selected(_boxes.boxes[box].name)
+              : std::ranges::find(chosen, _boxes.boxes[box].name) != chosen.end())
         _grab->moving.emplace_back(box, _layout.placed()[box].offset);
     return;
   }
@@ -1090,8 +1097,21 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
     return;
   }
   if (chosen_here)
-    select(frame.commands(), {});
+    select_after(frame.commands(), {}, focusing);
   _dragging = true;
+}
+
+// A press's select, at once while the graph has the focus; else held for its next cook,
+// as the chain's last hands select to the graph in focus, which the focus line the press
+// sent makes it only then: so a first press in a graph beside another selects here, and
+// never in the graph that had the keys.
+void Graph::select_after(VP::CommandPort &commands,
+                         std::vector<std::string> nodes,
+                         bool focusing) {
+  if (focusing)
+    _held_select = std::move(nodes);
+  else
+    select(commands, nodes);
 }
 
 // Of what the pointer is on: a box, or a row of it naming a file or a folder; a curve, a

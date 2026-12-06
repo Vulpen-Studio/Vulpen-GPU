@@ -164,6 +164,8 @@ private:
   template <class Port> void leave(Port &port);
   bool selected(std::string_view node) const;
   void select(VP::CommandPort &commands, std::span<const std::string> nodes);
+  void
+  select_after(VP::CommandPort &commands, std::vector<std::string> nodes, bool focusing);
   void select_touched(VP::CommandPort &commands, glm::vec2 from);
   void arrange_anew(VP::FilePort &files);
   void find(VP::Call &call) override;
@@ -329,6 +331,10 @@ private:
   std::string _showing;
   bool _showing_selected = false;
   std::optional<Grab> _grab;
+  // What a press that gave it the focus selects, sent at its next cook, once the focus
+  // has taken effect, as the chain's last hands select to the graph in focus; none for
+  // none.
+  std::optional<std::vector<std::string>> _held_select;
   // Where a press on the ground with shift began the select box, until it is let go.
   std::optional<glm::vec2> _select_from;
   glm::vec2 _pointer{};   // as the events so far left it
