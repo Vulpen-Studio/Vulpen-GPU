@@ -62,7 +62,8 @@ public:
   // they were hosted.
   std::span<Schedule *const> schedules() const;
   // Every view's passes, as a frame runs them: a view's work before that of the view
-  // that takes its window, its host or one beside it, which may sample it; each image a
+  // that takes its window, its host or one beside it, or samples an image of it (a
+  // preview), which may sample it; each image a
   // window renders into right after the work of the views that draw into it, all its
   // draws in one render pass; and the draws into the window last, the host's first, so a
   // hosted view draws over a host that draws nothing there itself.
@@ -109,6 +110,12 @@ private:
   const View *unfolded(std::string_view name) override;
   std::span<const Cost> costs(std::string_view name) override;
   std::span<const NodePort> ports(std::string_view name) override;
+  std::optional<std::uint32_t>
+  preview(std::string_view from, std::string_view name, std::string_view image) override;
+  // Whether a node of the view from sampled an image of the view named the frame before,
+  // so the view named comes first in the passes and does not rest.
+  bool previewed(std::string_view from, std::string_view name) const;
+  bool previewed(std::string_view name) const;
   void check(std::string_view name, const View &view) override;
   void write(std::string_view name) override;
   std::vector<std::string> names() override;
@@ -174,6 +181,12 @@ private:
   Recipes &_recipes;
   std::vector<std::unique_ptr<Hosted>> _hosted; // the host first
   std::vector<Schedule *> _schedules;           // by _hosted, once built
+  // The views whose images a view's nodes sample (Cook::preview), as pairs of the view
+  // sampling and the view sampled: those asked this frame, and those of the frame before,
+  // which order the passes and keep views awake.
+  using Previews = std::vector<std::pair<std::string, std::string>>;
+  Previews _previewing;
+  Previews _previewed;
   const Hosted *_owner = nullptr; // the window's, as the last rebuild chose it
   bool _refit = false;            // since refit, till the next rebuild
   std::unique_ptr<Undo> _steps;   // the lines undo takes back, and their file port

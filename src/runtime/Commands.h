@@ -73,6 +73,10 @@ public:
   // Whether every view hosted is a project, no app as the cli or the ide: a run that
   // plays them, as a project vulpen started with alone, rather than edits them.
   virtual bool played() = 0;
+  // An image of a view, by node.port, which a node of the view from asks to sample
+  // (Cook::preview).
+  virtual std::optional<std::uint32_t>
+  preview(std::string_view from, std::string_view name, std::string_view image) = 0;
 
 protected:
   ~ViewLookup() = default;
@@ -230,6 +234,10 @@ public:
   // What each node of the view costs, which a node reads while it cooks.
   std::span<const Cost> costs(std::string_view name);
   std::span<const NodePort> ports(std::string_view name);
+  // An image of a view, by node.port, which a node of the view from samples, as
+  // Cook::preview hands it; none without views.
+  std::optional<std::uint32_t>
+  preview(std::string_view from, std::string_view name, std::string_view image);
   // Whether quit, or quit force, ran, so the run ends before its next frame.
   bool quitting() const;
   // This frame's holds, then those of the frame before, `node: what` a line, each once:

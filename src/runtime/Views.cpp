@@ -426,7 +426,8 @@ void Views::gather(std::vector<Pass> &passes) const {
 }
 
 // A view comes after the view hosting it, so going back from the last, each view it hosts
-// comes before the views hosted before it, as each view's work comes before its own.
+// comes before the views hosted before it, as each view's work comes before its own, and
+// a view whose images it previews before it too.
 void Views::gather(const Hosted &hosted,
                    std::vector<Pass> &passes,
                    std::vector<const Hosted *> &gathered) const {
@@ -434,7 +435,7 @@ void Views::gather(const Hosted &hosted,
   for (const std::unique_ptr<Hosted> &other : _hosted | std::views::reverse)
     if (!other->removed && std::ranges::find(gathered, other.get()) == gathered.end() &&
         ((!other->name.empty() && other->parent == hosted.name) ||
-         taker(*other) == &hosted))
+         taker(*other) == &hosted || previewed(hosted.name, other->name)))
       gather(*other, passes, gathered);
   // A view that draws nowhere still runs its work: its C++ cooks and its dispatches run.
   // One resting runs none, and its window keeps what it drew last, never cleared.
@@ -477,7 +478,9 @@ const Views::Hosted *Views::taker(const Hosted &hosted) const {
 }
 
 bool Views::pull(const Unread &unread, bool rebuilt) {
-  bool changed = false;
+  // The previews of the frame before decide this one's order and rests; a change of them
+  // gathers the passes again.
+  bool changed = std::exchange(_previewed, std::exchange(_previewing, {})) != _previewed;
   for (const std::unique_ptr<Hosted> &hosted : _hosted) {
     if (hosted->removed || !hosted->schedule)
       continue;
@@ -568,6 +571,8 @@ bool Views::rests(const Hosted &hosted, const Unread &unread) const {
     return false;
   if (const Hosted *const host = this->hosted(hosted.parent); host && host->resting)
     return true;
+  if (previewed(hosted.name))
+    return false;
   const auto presenting = [&](const std::unique_ptr<Hosted> &other) {
     return other.get() != &hosted && !other->removed && other->parent == hosted.parent &&
            presents(*other);
@@ -778,6 +783,33 @@ std::span<const NodePort> Views::ports(std::string_view name) {
   const Hosted *const found = hosted(name);
   return found && found->schedule ? found->schedule->ports()
                                   : std::span<const NodePort>();
+}
+
+// Another view's image only: a view's own images its nodes sample by connections, which
+// place the barriers (V10). Handed from the frame after the first ask, once the passes
+// were gathered with the sampled view's first.
+std::optional<std::uint32_t>
+Views::preview(std::string_view from, std::string_view name, std::string_view image) {
+  const Hosted *const found = hosted(name);
+  if (from == name || !found || found->removed || !found->schedule)
+    return std::nullopt;
+  const std::pair<std::string, std::string> pair(from, name);
+  if (std::ranges::find(_previewing, pair) == _previewing.end())
+    _previewing.push_back(pair);
+  if (!previewed(from, name))
+    return std::nullopt;
+  return found->schedule->image_slot(image);
+}
+
+bool Views::previewed(std::string_view from, std::string_view name) const {
+  return std::ranges::any_of(_previewed, [&](const auto &pair) {
+    return pair.first == from && pair.second == name;
+  });
+}
+
+bool Views::previewed(std::string_view name) const {
+  return std::ranges::any_of(_previewed,
+                             [&](const auto &pair) { return pair.second == name; });
 }
 
 void Views::check(std::string_view name, const View &view) {

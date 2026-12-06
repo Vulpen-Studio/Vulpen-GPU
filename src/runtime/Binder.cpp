@@ -558,6 +558,10 @@ private:
   SoundPort &sound() override {
     return _schedule._wiring.ports;
   }
+  std::optional<std::uint32_t> preview(std::string_view view,
+                                       std::string_view image) override {
+    return _schedule._wiring.commands.preview(_schedule._name, view, image);
+  }
   std::span<std::byte> block() override {
     return _bound.block->bytes();
   }

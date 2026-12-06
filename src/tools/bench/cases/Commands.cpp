@@ -1,3 +1,5 @@
+// Longer than a file should be (CPP12): the command port's cases share one fake of the
+// views, which a split would copy into each file.
 #include "runtime/Commands.cpp"
 
 #include "tools/bench/Bench.h"
@@ -198,6 +200,10 @@ public:
   }
   bool played() override {
     return played_alone;
+  }
+  std::optional<std::uint32_t>
+  preview(std::string_view, std::string_view, std::string_view) override {
+    return std::nullopt;
   }
 
 private:

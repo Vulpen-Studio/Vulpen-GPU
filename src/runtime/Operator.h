@@ -680,6 +680,17 @@ private:
                              std::span<const std::byte> pixels,
                              glm::uvec2 size,
                              std::uint32_t mip_levels) = 0;
+
+public:
+  // The slot of an image a node of another view writes, by the view's name as costs takes
+  // it and node.port, as a draw into an image, a dispatch storing into one or C++ filling
+  // one gives it, which the node's draws may sample this frame by that index into the
+  // sampled images, as a box of a graph shows what a node makes. It asks each frame it
+  // shows the image: the frame after its first ask on, the frame runs that view's work
+  // before this view's draws (V10), and the view does not rest while asked. None before
+  // then, and for no such image; 0 while the image has no pixels yet.
+  virtual std::optional<std::uint32_t> preview(std::string_view view,
+                                               std::string_view image) = 0;
 };
 
 // One run of a command the node registered: its arguments, the text it answers, and the

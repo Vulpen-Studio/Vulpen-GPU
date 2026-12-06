@@ -1,5 +1,9 @@
 #pragma once
 
+// Longer than a file should be (CPP12): a fake of each port a part or the engine reaches,
+// side by side, as the cases build their worlds from all of them; each fake answers only
+// what a case set, and names what it was asked and could not answer.
+
 #include "baseclasses/Platform.h"
 #include "runtime/Commands.h"
 #include "runtime/Manifest.h"
@@ -341,6 +345,9 @@ public:
   // uploaded, which an empty one is none of.
   std::map<std::string, std::vector<Cost>, std::less<>> view_costs;
   std::map<std::string, std::vector<NodePort>, std::less<>> view_ports;
+  // The slot preview hands an image, by view:node.port, and each one asked, in order.
+  std::map<std::string, std::uint32_t, std::less<>> previews;
+  std::vector<std::string> previewed;
   std::vector<std::string> handed;
   std::size_t held = 0;
   std::set<std::uint32_t> filled;
@@ -386,6 +393,14 @@ public:
     if (!sound_port)
       unanswered("cook", "sound");
     return *sound_port;
+  }
+  // The slot a case gives an image of another view, by "view:node.port"; none for one it
+  // gives none, as for no such image.
+  std::optional<std::uint32_t> preview(std::string_view view,
+                                       std::string_view image) override {
+    previewed.push_back(std::format("{}:{}", view, image));
+    const auto found = previews.find(std::format("{}:{}", view, image));
+    return found == previews.end() ? std::nullopt : std::optional(found->second);
   }
   const View &view() const override {
     if (!in_view)
@@ -696,6 +711,10 @@ public:
   }
   bool played() override {
     return true; // as Views answers with none hosted: no app among them
+  }
+  std::optional<std::uint32_t>
+  preview(std::string_view, std::string_view, std::string_view) override {
+    return std::nullopt; // as Views answers with none hosted
   }
 
 private:

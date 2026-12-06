@@ -920,6 +920,11 @@ std::span<const NodePort> Commands::ports(std::string_view name) {
   return _views ? _views->ports(name) : std::span<const NodePort>();
 }
 
+std::optional<std::uint32_t>
+Commands::preview(std::string_view from, std::string_view name, std::string_view image) {
+  return _views ? _views->preview(from, name, image) : std::nullopt;
+}
+
 bool Commands::quitting() const {
   return _quitting;
 }
