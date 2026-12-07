@@ -979,7 +979,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The line that goes to a conversation, as ai #3, which a press on its tab sends.
-  std::string chat_line(std::size_t chat) const {
+  std::string chat_line(std::size_t chat) const override {
     return std::format("{}{}{}", _sticky.empty() ? "" : _sticky.front(), tag_start, chat);
   }
 
@@ -2998,6 +2998,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   std::span<const std::size_t> chats() const override {
     return _chats;
+  }
+
+  std::size_t shown() const override {
+    return _shown_chat;
   }
 
   static std::string waits_answer(std::span<const std::string_view> words) {
