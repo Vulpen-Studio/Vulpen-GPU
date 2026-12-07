@@ -188,6 +188,8 @@ private:
   void follow_made(VP::Cook &frame);
   void write_previews(VP::Cook &frame);
   VP_VIEW::Rect body_of(std::size_t at) const;
+  const std::string *shown_in(std::size_t at) const;
+  std::size_t box_holding(std::string_view node) const;
   void rest(double seconds);
   void lay_toggles(double seconds);
   void write_toggles(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
@@ -248,8 +250,8 @@ private:
   VP::Command _pin;
   VP::Command _preview;
   std::string _pins; // the node keeping its desk's pins, as its pins param names it
-  // The images the boxes show behind their rows, by node.port, a node's one at most, as
-  // its previews param names them.
+  // The images the boxes show behind their rows, by node.port, a box's one at most as the
+  // level it was asked at shows them, as its previews param names them.
   std::vector<std::string> _previewed;
   // The images the nodes of the view shown make, by node.port, and the ports they were
   // read from, so they are read again only as those change.

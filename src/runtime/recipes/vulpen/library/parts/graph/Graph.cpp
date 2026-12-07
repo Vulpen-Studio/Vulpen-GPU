@@ -97,6 +97,12 @@ std::string_view node_of(std::string_view port) {
   return port.substr(0, port.rfind('.'));
 }
 
+// Whether a node is the one a box shows or inside it, as a node of nodes' box shows an
+// image a node inside it makes (5b).
+bool holds_node(std::string_view box, std::string_view node) {
+  return node.starts_with(box) && (node.size() == box.size() || node[box.size()] == '.');
+}
+
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
 VP_VIEW::Rect cut(const VP_VIEW::Rect &rect, const VP_VIEW::Rect &by) {
   const glm::ivec2 to = rect.offset + glm::ivec2(rect.extent);
@@ -428,8 +434,9 @@ void Graph::chain(VP::Bind &node) {
                    "close mark lets it go");
   _preview = node.command("graph preview <port>",
                           "shows the image a node of the view shown makes, by node.port, "
-                          "behind the rows of the node's box, in place of another of its "
-                          "images; given the one shown, hides it again");
+                          "behind the rows of the box showing the node, its own or the "
+                          "box of the node holding it, in place of the image that box "
+                          "showed; given the one shown, hides it again");
   _arrange = node.command("arrange",
                           "lays out the boxes the graph shows as it does alone, letting "
                           "go of where they were put and the sizes they were given "
@@ -638,7 +645,8 @@ void Graph::pin(VP::Call &call) {
   call.reply(std::format("pinned {} in the output panel", image));
 }
 
-// The box shows the image in place of another its node makes, or, shown already, none,
+// The box shows the image in place of another it shows, its node's or a node's inside
+// it, or, shown already, none,
 // by the param set line of the graph's previews, so a save and the desk's file keep it
 // (V06, V08): a box shows none until asked, as an image costs a pass a frame.
 void Graph::preview(VP::Call &call) {
@@ -648,11 +656,15 @@ void Graph::preview(VP::Call &call) {
         "{} is no image a node of {} makes; info <node> lists a node's ports",
         image,
         _shown.empty() ? std::string_view("the view vulpen started with") : _shown));
-  const std::string_view node = node_of(image);
+  // One a box at a time: the box of the level shown holding the node, or the node's own,
+  // as at another level.
+  const std::size_t at = box_holding(node_of(image));
+  const std::string_view box =
+      at == no_box ? node_of(image) : std::string_view(_boxes.boxes[at].name);
   const bool shown = std::ranges::find(_previewed, image) != _previewed.end();
   std::vector<std::string> previewed;
   for (const std::string &each : _previewed)
-    if (node_of(each) != node)
+    if (!holds_node(box, node_of(each)))
       previewed.push_back(each);
   if (!shown)
     previewed.push_back(image);
@@ -664,8 +676,8 @@ void Graph::preview(VP::Call &call) {
                         _name,
                         previews_param,
                         joined_names(previewed)));
-  call.reply(shown ? std::format("hid {} behind {}'s rows", image, node)
-                   : std::format("showed {} behind {}'s rows", image, node));
+  call.reply(shown ? std::format("hid {} behind {}'s rows", image, box)
+                   : std::format("showed {} behind {}'s rows", image, box));
 }
 
 // What the graph shows, whichever view its line addressed, as its button sends it.
@@ -2148,11 +2160,8 @@ void Graph::write_previews(VP::Cook &frame) {
   const std::span<VP_VIEW::Preview> previews = frame.write(_previews);
   std::uint32_t written = 0;
   for (const std::size_t at : _order) {
-    const Box &box = _boxes.boxes[at];
-    const auto asked = std::ranges::find_if(
-        _previewed, [&](const std::string &image) { return node_of(image) == box.name; });
-    if (asked == _previewed.end() || std::ranges::find(_made, *asked) == _made.end() ||
-        _layout.placed()[at].frames || written == previews.size())
+    const std::string *const asked = shown_in(at);
+    if (!asked || _layout.placed()[at].frames || written == previews.size())
       continue;
     const std::optional<std::uint32_t> image = frame.preview(_shown, *asked);
     const VP_VIEW::Rect room = cut(body_of(at), *_area);
@@ -2163,6 +2172,28 @@ void Graph::write_previews(VP::Cook &frame) {
                              .clear = preview_clear};
   }
   frame.write(_previews, written);
+}
+
+// The image a box shows behind its rows: the first graph preview asked for that its
+// node makes, or a node inside it; none for none, or for a view's box.
+const std::string *Graph::shown_in(std::size_t at) const {
+  const Box &box = _boxes.boxes[at];
+  if (box.view)
+    return nullptr;
+  for (const std::string &image : _previewed)
+    if (holds_node(box.name, node_of(image)) &&
+        std::ranges::find(_made, image) != _made.end())
+      return &image;
+  return nullptr;
+}
+
+// The box of the level shown that shows a node, as its own or one inside it; none for
+// none, as for a node of another level.
+std::size_t Graph::box_holding(std::string_view node) const {
+  for (std::size_t at = 0; at < _boxes.boxes.size(); ++at)
+    if (!_boxes.boxes[at].view && holds_node(_boxes.boxes[at].name, node))
+      return at;
+  return no_box;
 }
 
 // The box the pointer rests on, while no drag, corner or select box moves, since the
@@ -2182,16 +2213,18 @@ void Graph::rest(double seconds) {
 
 // The strip of the box the pointer rested on toggles_after (5e), under the band of its
 // name, as wide as its inside and a row high, over its first row: a toggle an image its
-// node makes, its port's name with a blank either side, a blank apart, from where its
-// name starts, as many as fit whole. None for a box holding boxes, whose inside shows
-// them, or one whose node makes no image.
+// node makes, or a node inside it, named past the box's name, as port or node.port, with
+// a blank either side, a blank apart, from where its name starts, as many as fit whole;
+// the one the box shows on (5b). None for a box holding boxes, whose inside shows them,
+// a view's, or one whose nodes make no image.
 void Graph::lay_toggles(double seconds) {
   _strip = {};
   _toggles.clear();
   if (_resting >= _boxes.boxes.size() || seconds - _resting_since < toggles_after ||
-      _layout.placed()[_resting].frames)
+      _layout.placed()[_resting].frames || _boxes.boxes[_resting].view)
     return;
   const std::string &node = _boxes.boxes[_resting].name;
+  const std::string *const lit = shown_in(_resting);
   const Placed &placed = _layout.placed()[_resting];
   const float width = static_cast<float>(selected(node) ? selected_width : border_width);
   const glm::vec2 from = on_screen(glm::vec2(placed.at));
@@ -2207,13 +2240,13 @@ void Graph::lay_toggles(double seconds) {
                 .x;
   for (std::size_t image = 0; image < _made.size() && _toggles.size() < toggle_most;
        ++image) {
-    if (node_of(_made[image]) != node)
+    if (!holds_node(node, node_of(_made[image])))
       continue;
     const std::string_view port = std::string_view(_made[image]).substr(node.size() + 1);
     const float wide = static_cast<float>(port.size() + 2) * cell.x;
     if (x + wide > end)
       break;
-    const bool shown = std::ranges::find(_previewed, _made[image]) != _previewed.end();
+    const bool shown = lit && *lit == _made[image];
     _toggles.emplace_back(
         image,
         cut(between({x, top},
@@ -2494,13 +2527,13 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
   // A toggle's port name, a blank in from its left: over the accent while its image
   // shows.
   const float blank = static_cast<float>(cell.x) * _pan_zoom.zoom;
+  const std::size_t past =
+      _resting < _boxes.boxes.size() ? _boxes.boxes[_resting].name.size() + 1 : 0;
   for (const auto &[image, place] : _toggles) {
-    const std::string_view made = _made[image];
     write_row(glm::vec2(place.offset) + glm::vec2(blank, 0.0f),
-              made.substr(made.rfind('.') + 1),
-              std::ranges::find(_previewed, made) != _previewed.end()
-                  ? VP_VIEW::role("background")
-                  : VP_VIEW::role("muted"),
+              std::string_view(_made[image]).substr(past),
+              place.role == VP_VIEW::role("accent") ? VP_VIEW::role("background")
+                                                    : VP_VIEW::role("muted"),
               cell,
               place,
               {},
