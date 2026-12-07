@@ -88,6 +88,9 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
 constexpr std::string_view own_line = "panel focus terminal";
+// After a conversation's tab while rows came to it behind another, as ai #3*, as an
+// editor's tab marks a file changed since saved; it goes once the tab shows.
+constexpr std::string_view unseen_mark = "*";
 // What starts a conversation's mark, as #3, at the head of what a node prints.
 constexpr char conversation_mark = '#';
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
@@ -502,6 +505,7 @@ struct Tab {
   std::size_t chat = 0; // its conversation's number, as #3; 0 for the terminal's own
   Rows rows;
   Field field;
+  bool unseen = false; // rows came to it while another tab showed
 };
 
 // A run of words at a place, a cell a character, in a role; none for no words.
@@ -881,8 +885,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t also = chat > 0                        ? chat
                              : line.level <= VP::Level::warn ? _shown_chat
                                                              : 0;
-    if (also > 0)
-      in_tab(also, [&] { show_logged(line); });
+    if (also == 0)
+      return;
+    in_tab(also, [&] { show_logged(line); });
+    if (also != _shown_chat && !std::exchange(tab_of(also)->unseen, true))
+      name_tab();
   }
 
   // The conversation a node's row is of, by the mark at its head, as #3; 0 for none.
@@ -931,6 +938,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     trade(*tab_of(_shown_chat));
     trade(*tab_of(chat));
+    tab_of(chat)->unseen = false;
     _shown_chat = chat;
     _hovered.reset();
     _pressed_on.reset();
@@ -1359,7 +1367,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (const std::size_t chat : _chats) {
       std::vector<std::size_t> rest = _chats;
       std::erase(rest, chat);
-      _tabs->push_back({.label = chat_line(chat),
+      const Tab *const tab = tab_of(chat);
+      _tabs->push_back({.label = std::format("{}{}",
+                                             chat_line(chat),
+                                             tab && tab->unseen ? unseen_mark : ""),
                         .command = chat_line(chat),
                         .current = _shown_chat == chat,
                         .close = chats_line(_name, rest)});
