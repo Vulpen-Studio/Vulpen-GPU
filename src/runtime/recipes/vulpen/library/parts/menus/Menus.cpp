@@ -104,7 +104,9 @@ struct Look {
 // what was pressed opens a menu with menu <kind> [<section>...] for <name>..., as the
 // graph and a tab do. menu.ini says at its top what its lines may hold; a mistake in it
 // stops the node, naming the line (A02). Whether a command takes a line is asked as it
-// is pressed, as the panels whose commands its lines name may come after it, or go.
+// is pressed, as the panels whose commands its lines name may come after it, or go:
+// later than A02 asks, since at load it would refuse good lines; the command sweep
+// checks the lines the repository keeps.
 class Menus final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _menu = node.command(

@@ -86,7 +86,8 @@ std::size_t equals_of(std::string_view text) {
 // Each row binds a chord to the line it sends, as control+s = write. Whether a command
 // takes the line is asked as the chord is pressed, as the panels whose commands a
 // keymap names may come after it, or go; one that none takes is refused then, naming
-// its cause.
+// its cause. That is later than A02 asks, since at load it would refuse good rows; the
+// command sweep checks the rows the repository keeps.
 std::vector<Chord> chords_of(std::string_view keymap, const VP::InputPort &input) {
   std::vector<Chord> chords;
   for (const Row &row : rows_of(keymap)) {
