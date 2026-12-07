@@ -12,9 +12,11 @@
 #   project    the view a desk is for, : the start view alone: it shows the view current
 #              only while that is this view or one inside it, and else stays where it is
 #   pins       the pins part of its desk's output panel, which graph pin adds to
-# Its commands: select, selected, select find, arrange, cd, graph show and graph pin.
-# Each node's box shows behind its rows the image the node makes, the first it writes,
-# through previews, which its host connects to a previews part.
+#   previews   the images the boxes show behind their rows, by node.port, a node's one at
+#              most, which graph preview sets; none by default
+# Its commands: select, selected, select find, arrange, cd, graph show, graph pin and
+# graph preview. A box's image draws through previews, which its host connects to a
+# previews part.
 [manifest]
 version = 1
 

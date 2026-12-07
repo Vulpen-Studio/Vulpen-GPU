@@ -173,6 +173,7 @@ private:
   void cd(VP::Call &call) override;
   void show_path(VP::Call &call) override;
   void pin(VP::Call &call) override;
+  void preview(VP::Call &call) override;
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
@@ -240,7 +241,11 @@ private:
   VP::Command _cd;
   VP::Command _show;
   VP::Command _pin;
+  VP::Command _preview;
   std::string _pins; // the node keeping its desk's pins, as its pins param names it
+  // The images the boxes show behind their rows, by node.port, a node's one at most, as
+  // its previews param names them.
+  std::vector<std::string> _previewed;
   // The images the nodes of the view shown make, by node.port, and the ports they were
   // read from, so they are read again only as those change.
   std::vector<std::string> _made;
@@ -276,8 +281,8 @@ private:
   Heating _heating; // what the boxes show the cost of, and what each costs this frame
   std::filesystem::path _base; // where the paths of the boxes built are named from
   Shown _layers = every_layer; // as its relations param names them
-  bool _manhattan = true;  // the curves turn in their lanes, as its manhattan param says
-  std::string _shown;      // the view the tab names; empty for the start view
+  bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
+  std::string _shown;     // the view the tab names; empty for the start view
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
   std::optional<std::string> _project;

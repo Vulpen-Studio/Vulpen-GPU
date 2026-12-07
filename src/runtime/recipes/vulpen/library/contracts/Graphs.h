@@ -49,6 +49,9 @@ public:
   // graph pin, on this graph: an image a node of the view it shows makes, kept in view in
   // the output panel of its desk.
   virtual void pin(VP::Call &call) = 0;
+  // graph preview, on this graph: the image a node makes shown behind its box's rows, or
+  // hidden again.
+  virtual void preview(VP::Call &call) = 0;
 
 protected:
   ~Graph() = default;

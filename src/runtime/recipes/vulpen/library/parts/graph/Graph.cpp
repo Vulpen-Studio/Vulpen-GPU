@@ -84,6 +84,13 @@ constexpr std::string_view before_port = "before";
 constexpr std::string_view graphs_port = "graphs";
 constexpr std::string_view place_port = "place"; // to the terminals whose prompt shows it
 constexpr std::string_view terminal_recipe = "command-line";
+// The images the boxes show behind their rows, by node.port, which graph preview sets.
+constexpr std::string_view previews_param = "previews";
+
+// The node of a port named node.port.
+std::string_view node_of(std::string_view port) {
+  return port.substr(0, port.rfind('.'));
+}
 
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
 VP_VIEW::Rect cut(const VP_VIEW::Rect &rect, const VP_VIEW::Rect &by) {
@@ -315,6 +322,9 @@ void Graph::bind(VP::Bind &node) {
   // The pins part of its desk's output panel, which graph pin adds an image to; none in
   // a graph of no desk.
   _pins = node.sets("pins") ? node.param<std::string>("pins") : std::string();
+  _previewed = node.sets(previews_param)
+                   ? split_names(node.param<std::string>(previews_param))
+                   : std::vector<std::string>();
   _relations = &node.input<VP_VIEW::Relations>("relations");
   const bool git =
       std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
@@ -411,6 +421,10 @@ void Graph::chain(VP::Bind &node) {
                    "view in the output panel of the desk shown, under a tab of its own "
                    "named for the node, live while the person works elsewhere; its "
                    "close mark lets it go");
+  _preview = node.command("graph preview <port>",
+                          "shows the image a node of the view shown makes, by node.port, "
+                          "behind the rows of the node's box, in place of another of its "
+                          "images; given the one shown, hides it again");
   _arrange = node.command("arrange",
                           "lays out the boxes the graph shows as it does alone, letting "
                           "go of where they were put and the sizes they were given "
@@ -573,6 +587,8 @@ void Graph::command(VP::Call &call) {
     here.show_path(call);
   else if (call.is(_pin))
     here.pin(call);
+  else if (call.is(_preview))
+    here.preview(call);
   else if (call.is(_select))
     here.select(call);
   else if (call.is(_selected))
@@ -609,6 +625,36 @@ void Graph::pin(VP::Call &call) {
   call.commands().send(
       std::format("{}: param set {} {} {}", _view, _pins, shown_param, image));
   call.reply(std::format("pinned {} in the output panel", image));
+}
+
+// The box shows the image in place of another its node makes, or, shown already, none,
+// by the param set line of the graph's previews, so a save and the desk's file keep it
+// (V06, V08): a box shows none until asked, as an image costs a pass a frame.
+void Graph::preview(VP::Call &call) {
+  const std::string image(call.arguments().front());
+  if (std::ranges::find(_made, image) == _made.end())
+    throw std::runtime_error(std::format(
+        "{} is no image a node of {} makes; info <node> lists a node's ports",
+        image,
+        _shown.empty() ? std::string_view("the view vulpen started with") : _shown));
+  const std::string_view node = node_of(image);
+  const bool shown = std::ranges::find(_previewed, image) != _previewed.end();
+  std::vector<std::string> previewed;
+  for (const std::string &each : _previewed)
+    if (node_of(each) != node)
+      previewed.push_back(each);
+  if (!shown)
+    previewed.push_back(image);
+  call.commands().send(
+      previewed.empty()
+          ? std::format("{}: param unset {} {}", _view, _name, previews_param)
+          : std::format("{}: param set {} {} {}",
+                        _view,
+                        _name,
+                        previews_param,
+                        joined_names(previewed)));
+  call.reply(shown ? std::format("hid {} behind {}'s rows", image, node)
+                   : std::format("showed {} behind {}'s rows", image, node));
 }
 
 // What the graph shows, whichever view its line addressed, as its button sends it.
@@ -2062,18 +2108,18 @@ void Graph::write(VP::Cook &frame, glm::uvec2 cell) {
   write_curves(frame);
 }
 
-// Behind a node's box's rows, under its name, the image the node makes, the first it
-// writes, as Cook::preview hands it from the frame after the graph first asks, toned
-// down so the rows read over it: so a box shows what its node makes (plans 5a). None for
-// a box holding boxes, whose inside shows them, a node making no image, and a node of
-// the view the graph runs in, whose images its own connections sample.
+// Behind a node's box's rows, under its name, the image of the node graph preview asked
+// for, as Cook::preview hands it from the frame after the graph first asks, toned down
+// so the rows read over it: so a box shows what its node makes. None for a box holding
+// boxes, whose inside shows them, and a node of the view the graph runs in, whose images
+// its own connections sample; none until asked, as each costs a pass a frame.
 void Graph::write_previews(VP::Cook &frame) {
   const std::span<VP_VIEW::Preview> previews = frame.write(_previews);
   std::uint32_t written = 0;
   const std::span<const VP::NodePort> ports =
       _relations->folder.empty() ? frame.ports(_shown) : std::span<const VP::NodePort>();
-  // The images the view shown makes, which graph pin takes, named anew as its ports
-  // change, as a rebuild hands new ones.
+  // The images the view shown makes, which graph pin and preview take, named anew as its
+  // ports change, as a rebuild hands new ones.
   if (ports.data() != _made_from) {
     _made_from = ports.data();
     _made.clear();
@@ -2083,13 +2129,12 @@ void Graph::write_previews(VP::Cook &frame) {
   }
   for (const std::size_t at : _order) {
     const Box &box = _boxes.boxes[at];
-    const auto made = std::ranges::find_if(ports, [&](const VP::NodePort &port) {
-      return port.node == box.name && port.kind == "image" && port.writes;
-    });
-    if (made == ports.end() || _layout.placed()[at].frames || written == previews.size())
+    const auto asked = std::ranges::find_if(
+        _previewed, [&](const std::string &image) { return node_of(image) == box.name; });
+    if (asked == _previewed.end() || std::ranges::find(_made, *asked) == _made.end() ||
+        _layout.placed()[at].frames || written == previews.size())
       continue;
-    const std::optional<std::uint32_t> image =
-        frame.preview(_shown, std::format("{}.{}", made->node, made->name));
+    const std::optional<std::uint32_t> image = frame.preview(_shown, *asked);
     const VP_VIEW::Rect room = cut(body_of(at), *_area);
     if (image && *image != 0 && room.extent.x != 0 && room.extent.y != 0)
       previews[written++] = {.offset = room.offset,
