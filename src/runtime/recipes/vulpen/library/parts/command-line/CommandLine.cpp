@@ -103,12 +103,13 @@ constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
 constexpr float spoken_clear = 0.95f;
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // The param naming the conversations a terminal holds a tab of, and the line a press on
-// its own tab sends, which shows that tab, its line as left.
+// its own tab sends: the keys to the terminal, which shows that tab, its line as left, so
+// the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
-constexpr std::string_view own_line = "type begin";
+constexpr std::string_view own_line = "panel focus terminal";
 // What starts a conversation's mark, as #3, at the head of what a node prints.
 constexpr char conversation_mark = '#';
-constexpr std::size_t runs_most = 16;        // of color in a row; the rest in its last
+constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
 constexpr std::int32_t dot_share = 3;
 constexpr std::int32_t dot_least = 2;
@@ -3533,8 +3534,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Typed *_typed = nullptr;
-  std::string _name;    // as the focus names it
-  glm::vec2 _pointer{}; // as the events so far left it
+  std::string _name;                   // as the focus names it
+  glm::vec2 _pointer{};                // as the events so far left it
   std::optional<std::string> _project; // the view its desk is for; none for none
   std::string _title;
   VP_VIEW::Items *_tabs = nullptr; // what a panel shows for it: its own, then its chats'

@@ -14,7 +14,8 @@
 # it holds a tab of each, as 3,5: a line begun of a conversation, as ai #3, shows its
 # tab, the last of the chain naming it in the param of the terminal of the desk shown
 # and in no other's, so a desk's file brings it back; a conversation's rows show in its
-# tab and in the terminal's own, and type begin alone shows the own tab again.
+# tab and in the terminal's own, and type begin alone shows the own tab again, as the
+# own tab's press does by panel focus terminal.
 [manifest]
 version = 1
 

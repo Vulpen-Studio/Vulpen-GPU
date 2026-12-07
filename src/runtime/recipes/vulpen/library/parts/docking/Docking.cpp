@@ -96,6 +96,10 @@ constexpr std::string_view typed_port = "typed";
 // A deck a view goes into, as one of a panel holding several leaves for a panel of its
 // own, named for the output panel's kind, which is its kind and names its panel.
 constexpr std::string_view deck_name = "output";
+// A terminal's panel, by its button, and the line that shows a terminal's own tab, which
+// a terminal given the keys this way shows, as its own tab's press sends panel focus.
+constexpr std::string_view terminal_kind = "terminal";
+constexpr std::string_view own_tab_line = "type begin";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -549,7 +553,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "gives the keys to a panel of a kind, as its button names it "
                      "without a number, terminal, graph, editor or output, or to "
                      "the panel named, showing it if it hides; again, to the next of "
-                     "that kind, so a key bound to it goes round them");
+                     "that kind, so a key bound to it goes round them; a terminal "
+                     "shows its own tab");
   }
 
   void cook(VP::Cook &frame) override {
@@ -1416,7 +1421,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (panel.area.extent.x == 0 || panel.area.extent.y == 0)
       show(call, panel.panel);
     send(call, std::format("focus {}", reader));
+    if (kind_of(panel.panel) == terminal_kind && begins(call.commands()))
+      send(call, own_tab_line);
     call.reply(std::format("focused {}, in {}", reader, panel.panel));
+  }
+
+  // Whether a terminal takes the line that shows its own tab.
+  static bool begins(VP::CommandPort &commands) {
+    const std::vector<VP::Usage> usages = commands.usages();
+    return std::ranges::any_of(usages, [](const VP::Usage &usage) {
+      return usage.usage.starts_with(own_tab_line);
+    });
   }
 
   // What reads the keys in what a panel shows, in a stack the half it shows: of the keys
