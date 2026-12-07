@@ -243,11 +243,23 @@ class Agent final : public VP::Operator {
   // ai #<n>: the conversation numbered so, one the card lists or, where none is held, a
   // new one, which the view goes on in from now, and the words after the number are
   // asked in; its log shows again under the answer, as the next look prints it, where
-  // none of it showed since it came to this view.
+  // none of it showed since it came to this view. One another view goes on in stays
+  // there while that view is hosted, as a file another desk holds does: its turns run
+  // their lines in the view its words are about.
   void
   go_to(VP::Call &call, std::size_t number, std::span<const std::string_view> words) {
     if (number == 0)
       throw std::runtime_error("conversations count from #1; `ai` lists them");
+    if (const Chat *const held = _chats.find(number);
+        held && _retyped != number && held->view != call.commands().current() &&
+        (held->view.empty() || call.view(held->view)))
+      throw std::runtime_error(
+          held->view.empty()
+              ? std::format("#{} is the start view's; `view switch` goes there", number)
+              : std::format("#{} is about {}; `view switch {}` goes there",
+                            number,
+                            held->view,
+                            held->view));
     const std::optional<Conversation> found = _held.find(call.files(), number);
     Chat &chat = go_on(call.files(),
                        call.commands(),
