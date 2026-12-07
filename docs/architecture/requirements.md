@@ -41,7 +41,7 @@ A handle is an index into a set 0 array; 0 means unbound. UBOs are std140, buffe
 - **RA01** OS APIs and OS conditionals (`#ifdef _WIN32`, `__linux__`) live only in the platform files.
 - **RA02** `src/external-libraries/` is never edited; a library is only replaced whole by a pinned upstream release.
 - **RA03** Shaders are the single source of GPU layouts: C++ gets UBO offsets and descriptor bindings from SPIR-V reflection, never from a hand-kept copy.
-- **RA04** Loading, reading and running never change files; only a save writes, and a save writes a temp file and renames it over the old one, so a killed run never leaves half a file.
+- **RA04** Loading, reading and running never change files; only a save writes, and a save writes a temp file and renames it over the old one, so a killed run never leaves half a file. One exception: what a run keeps of a person's session, to bring it back at the next start, is written as it changes, in a folder kept apart for it, by the same temp file and rename.
 
 ## Code
 
