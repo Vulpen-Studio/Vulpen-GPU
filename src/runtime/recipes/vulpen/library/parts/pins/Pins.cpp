@@ -25,7 +25,8 @@ namespace {
 // file-tabs and show while no pin does, by the Rect it hands the image showing the
 // file. A pin tab's press shows it, its close mark lets it go. As a pin is shown, the
 // switch its switch param names shows this half, as image-file shows it as a file opens;
-// as a file opens, that file shows.
+// as a file opens, that file shows. Pins of a panel of their own, as a pin's tab dragged
+// out makes them, name no switch.
 class Pins final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _holds = node.sets(holds_param) ? split_names(node.param<std::string>(holds_param))
@@ -34,7 +35,7 @@ class Pins final : public VP::Operator {
         node.sets(shown_param) ? node.param<std::string>(shown_param) : std::string();
     _changed = std::exchange(_shown, shown) != shown || _changed;
     _project = node.param<std::string>(project_param);
-    _switch = node.param<std::string>("switch");
+    _switch = node.sets("switch") ? node.param<std::string>("switch") : std::string();
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>("area");
@@ -58,7 +59,7 @@ class Pins final : public VP::Operator {
     if (std::exchange(_files, files) != files && files > 0 && !pinned.empty())
       frame.commands().send(
           std::format("{}: param unset {} {}", _view, _name, shown_param));
-    else if (std::exchange(_changed, false) && !pinned.empty())
+    else if (std::exchange(_changed, false) && !pinned.empty() && !_switch.empty())
       frame.commands().send(std::format("{}: param set {} shown second", _view, _switch));
     name_tabs(pinned);
     *_file_area = pinned.empty() ? *_area : VP_VIEW::Rect{};

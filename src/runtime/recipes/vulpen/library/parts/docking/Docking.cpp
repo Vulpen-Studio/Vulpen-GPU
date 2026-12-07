@@ -73,6 +73,13 @@ constexpr std::string_view shown_switch = "switch.shown";
 constexpr std::string_view stack_recipe = "stack";
 constexpr std::string_view panel_recipe = "panel";
 constexpr std::string_view dock_recipe = "dock";
+// What a desk's output panel keeps in view, a pin a tab, which a tab dragged out takes
+// into pins of their own, named for the output panel's kind, drawn by previews of their
+// own; and the half of the switch they stand in that shows the project.
+constexpr std::string_view pins_recipe = "pins";
+constexpr std::string_view previews_recipe = "previews";
+constexpr std::string_view previews_port = "previews";
+constexpr std::string_view project_half = "first";
 // The ports an editor's text nodes chain by, the editors before one and those it hands
 // on, as the text part names them.
 constexpr std::string_view before_port = "before";
@@ -537,8 +544,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "panel splits off a copy of the graph, with a terminal of its "
                          "own, and a terminal's a copy of the terminal; of a terminal "
                          "showing a conversation's tab, as ai #3, that tab, into the "
-                         "terminal in the middle or a copy beside; of a deck, the view "
-                         "it shows, which keeps its pane");
+                         "terminal in the middle or a copy beside; of an output panel "
+                         "showing a pin, that pin, into the output panel in the middle "
+                         "or one of its own beside; of a deck, the view it shows, which "
+                         "keeps its pane");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows; a graph split "
@@ -651,6 +660,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       std::vector<std::string> emptied;
       std::vector<std::string> previewed;
       for (const VP::Node &node : frame.view().nodes) {
+        // Pins of their own panel, which a move added, go once their last pin does.
+        if (node.recipe == pins_recipe && _written_read &&
+            !node_in(_written, node.name) && param_value(node, holds_param).empty())
+          emptied.push_back(node.name);
         if (node.recipe != deck_recipe)
           continue;
         const bool own = node_in(_written, node.name);
@@ -1587,6 +1600,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         remove_copy(call, terminal->name(), terminals_port);
         return;
       }
+      if (const VP::Node *const pins = node_in(view, held->tabs.node);
+          pins && pins->recipe == pins_recipe && !node_in(_written, pins->name)) {
+        remove_pins(call, pins->name);
+        return;
+      }
     }
     std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
     if (!seating)
@@ -1660,6 +1678,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     check_target(call, panel, target, side);
     const VP::View &view = *call.view(_view);
     const VP::View &top = *call.view("");
+    if (const std::string pins = pinned_in(view, panel);
+        !pins.empty() && (panel != target || side != middle)) {
+      move_pin(call, pins, panel, target, side);
+      order_docks(call);
+      return;
+    }
     if (const std::string deck = deck_in(view, panel); !deck.empty()) {
       const bool into_deck =
           panel != target && side == middle && !deck_in(view, target).empty();
@@ -2091,6 +2115,112 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       send(call, std::format("disconnect {}", pane->name));
       connect(call, {.name = pane->name, .from = {into, moved}, .to = pane->to});
     }
+  }
+
+  // The pins a panel's content reaches that show a pin, as the output panel's behind its
+  // switch; empty for none, or for pins showing none, as while a picture file shows.
+  static std::string pinned_in(const VP::View &view, std::string_view panel) {
+    for (const VP::Node &node : view.nodes)
+      if (node.recipe == pins_recipe && holds(view, panel, node.name)) {
+        const std::vector<std::string> held = split_names(param_value(node, holds_param));
+        if (std::ranges::find(held, param_value(node, shown_param)) != held.end())
+          return node.name;
+      }
+    return {};
+  }
+
+  // The pin a pins node shows goes into the pins in the target's middle, which show it,
+  // or into pins of their own, in a new output panel beside the target, as a deck's view
+  // goes; they keep it in view as the ones it left did, drawn by previews of their own.
+  // The pins it left show the next they hold, or, holding none, give the switch's half
+  // back to the project, or, added by a move, go with their panel.
+  void move_pin(VP::Call &call,
+                const std::string &pins,
+                const std::string &panel,
+                const std::string &target,
+                std::string_view side) {
+    // Copied first: each edit replaces the view these point into.
+    const VP::View &view = *call.view(_view);
+    const VP::Node &node = *node_in(view, pins);
+    const std::string moved(param_value(node, shown_param));
+    const std::string project(param_value(node, project_param));
+    const std::string switcher(param_value(node, switch_param));
+    std::vector<std::string> left = split_names(param_value(node, holds_param));
+    std::erase(left, moved);
+    const bool own = node_in(_written, pins) != nullptr;
+    std::string into;
+    if (side == middle)
+      for (const VP::Node &each : view.nodes)
+        if (each.recipe == pins_recipe && holds(view, target, each.name))
+          into = each.name;
+    if (side == middle && into.empty())
+      throw std::runtime_error(
+          std::format("{} keeps no pins: {} goes beside it, left, right, top or bottom, "
+                      "or into an output panel's middle",
+                      target,
+                      moved));
+    if (into.empty()) {
+      const std::string parent(parent_of(target));
+      into = free_node(view, std::format("{}.{}", parent, deck_name));
+      const std::string drawn =
+          free_node(view, std::format("{}.pin-{}", parent, previews_recipe));
+      send(call,
+           std::format("node add {} recipe={} param={}={} param={}={} param={}={}",
+                       into,
+                       pins_recipe,
+                       project_param,
+                       project,
+                       holds_param,
+                       moved,
+                       shown_param,
+                       moved));
+      seat_new(call,
+               {.area = {{into, std::string(area_port)}},
+                .tabs = {into, std::string(tabs_port)}},
+               panel,
+               target,
+               side);
+      // After the panel, so the picture draws over its ground.
+      send(call, std::format("node add {} recipe={}", drawn, previews_recipe));
+      send(call, std::format("node move {} {}", drawn, _name));
+      connect(
+          call,
+          {.name = free_name(call, std::format("{}-{}", short_name(into), previews_port)),
+           .from = {into, std::string(previews_port)},
+           .to = {{drawn, std::string(previews_port)}}});
+    } else {
+      std::vector<std::string> taking =
+          split_names(param_value(*node_in(view, into), holds_param));
+      taking.push_back(moved);
+      send(call,
+           std::format("param set {} {} {}", into, holds_param, joined_names(taking)));
+      send(call, std::format("param set {} {} {}", into, shown_param, moved));
+    }
+    if (left.empty() && !own) {
+      remove_pins(call, pins);
+      return;
+    }
+    send(call,
+         left.empty()
+             ? std::format("param unset {} {}", pins, holds_param)
+             : std::format("param set {} {} {}", pins, holds_param, joined_names(left)));
+    send(call,
+         left.empty()
+             ? std::format("param unset {} {}", pins, shown_param)
+             : std::format("param set {} {} {}", pins, shown_param, left.front()));
+    if (left.empty() && !switcher.empty())
+      send(call, std::format("param set {} {} {}", switcher, shown_param, project_half));
+  }
+
+  // Pins a move added go, with the panel holding them and the previews drawing them.
+  void remove_pins(VP::Call &call, const std::string pins) {
+    const VP::Connection *const drawing = from(*call.view(_view), pins, previews_port);
+    const std::vector<VP::Endpoint> drawers =
+        drawing ? drawing->to : std::vector<VP::Endpoint>();
+    remove_seated(call, pins);
+    send(call, std::format("node remove keep {}", pins));
+    for (const VP::Endpoint &drawer : drawers)
+      send(call, std::format("node remove keep {}", drawer.node));
   }
 
   // The editor whose tabs a panel's content hands on; none for none.
