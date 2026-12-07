@@ -156,6 +156,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   void cook(VP::Cook &frame) override {
     if (_head && _typed && tree_named(_typed->focus))
       _last_tree = _typed->focus;
+    follow(frame);
     if (!_listed_at || frame.index() - *_listed_at >= every ||
         !frame.files().moved().empty())
       relist(frame);
@@ -222,24 +223,56 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     std::filesystem::path path(call.resolved(call.arguments().front()));
     if (path.filename().empty())
       path = path.parent_path();
-    const std::filesystem::path below = below_root(call.files(), path);
+    reveal(call.commands(), path, below_root(call.files(), path), false);
+    call.commands().send(std::format("{}: panel show {}", _view, _name));
+    call.reply(std::format("showed {} in the tree", _revealing));
+  }
+
+  // The folders holding a path below the root opened, by the param set line a save and
+  // the desk's file keep, or with it the path too, a folder; its row selected and brought
+  // into view as the rows are listed next.
+  void reveal(VP::CommandPort &commands,
+              const std::filesystem::path &path,
+              const std::filesystem::path &below,
+              bool opening) {
     std::vector<std::string> folders = _listed_open;
     std::filesystem::path holding;
-    for (auto step = below.begin(); std::next(step) != below.end(); ++step) {
+    for (auto step = below.begin(); step != below.end(); ++step) {
       holding /= *step;
       if (const std::string folder = holding.generic_string();
+          (opening || std::next(step) != below.end()) &&
           !std::ranges::binary_search(folders, folder))
         folders.insert(std::ranges::upper_bound(folders, folder), folder);
     }
     if (folders != _listed_open)
-      call.commands().send(std::format(
+      commands.send(std::format(
           "{}: param set {} {} {}", _view, _name, open_param, joined_names(folders)));
-    call.commands().send(std::format("{}: panel show {}", _view, _name));
     _revealing = below.generic_string();
     _revealing_listed = false;
     _selected = path;
     _dirty = true;
-    call.reply(std::format("showed {} in the tree", _revealing));
+  }
+
+  // A project's desk's tree shows each view the desk shows, the first time it does in
+  // the run, as its graph shows it: the view's folder open, selected and in view, as
+  // tree show does, but for the panel, which stays as the person left it. A view outside
+  // the root has nothing here to show; the start view's desk follows none, as the start
+  // view is where vulpen began.
+  void follow(VP::Cook &frame) {
+    const std::string_view current = frame.commands().current();
+    if (!_project || *_project == start_project || current == _followed)
+      return;
+    _followed = current;
+    const VP::View *const view = frame.view(current);
+    if (!view || std::ranges::find(_followed_views, current) != _followed_views.end() ||
+        !desk_holds(
+            [&](std::string_view name) { return frame.view(name); }, _project, current))
+      return;
+    _followed_views.emplace_back(current);
+    const std::filesystem::path folder = view->file.parent_path().lexically_normal();
+    const std::filesystem::path below = folder.lexically_relative(_root);
+    if (!below.empty() && below != "." && *below.begin() != "..")
+      reveal(frame.commands(), folder, below, true);
   }
 
   // A path tree show takes, from the root: a file or a folder under it. The root, a path
@@ -668,9 +701,12 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   VP_VIEW::Trees *_trees = nullptr;        // those, then itself
   bool _head = false;                      // it answers tree show for all of them
   std::string _last_tree; // the tree in focus last, by name, which tree show acts on
-  std::string _name;              // as a line names the node
-  std::string _view;              // the one it runs in, where its lines go
+  std::string _name;      // as a line names the node
+  std::string _view;      // the one it runs in, where its lines go
   std::optional<std::string> _project; // the view its desk is for; none for none
+  // The view current as it followed it last, and each it showed in this run.
+  std::string _followed;
+  std::vector<std::string> _followed_views;
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Editors *_editors = nullptr; // a connection's; none for none
