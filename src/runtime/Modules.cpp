@@ -101,6 +101,11 @@ void Modules::builds_ended(std::span<const std::string> built,
     return std::ranges::find(built, view) != built.end();
   });
   _failed.insert(_failed.end(), failed.begin(), failed.end());
+  for (const std::string &view : built)
+    if (std::ranges::find(failed, view) == failed.end())
+      _failed_since.erase(view);
+  for (const std::string &view : failed)
+    _failed_since.try_emplace(view, _began);
 }
 
 bool Modules::build_failed(std::string_view view) const {
@@ -135,13 +140,23 @@ Modules::written(const std::string &module, const std::filesystem::path &folder)
 
 void Modules::building(bool runs) {
   _building = runs;
+  if (runs)
+    _began = std::filesystem::file_time_type::clock::now();
 }
 
 // A module entered already runs the code it loaded with till the swap, as every other
 // loaded one does.
-bool Modules::held(const std::string &module, std::string_view view) {
-  if (!_building || _operators.contains(module))
+bool Modules::held(const std::string &module,
+                   const std::filesystem::path &folder,
+                   std::string_view view) {
+  if (_operators.contains(module))
     return false;
+  if (!_building) {
+    const auto failed = _failed_since.find(module.substr(0, module.find('/')));
+    const std::optional<std::filesystem::file_time_type> time = written(module, folder);
+    if (failed == _failed_since.end() || !time || *time < failed->second)
+      return false;
+  }
   if (std::ranges::find(_waited, view) == _waited.end())
     _waited.emplace_back(view);
   return true;

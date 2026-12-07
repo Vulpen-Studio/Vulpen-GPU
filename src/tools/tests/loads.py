@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fail when a node loads a module while a live build still rewrites the modules (V11, A03).
+"""Fail when a node loads a module a live build rewrote before the build swaps it in
+(V11, A03).
 
 Two nodes share only the contract on their connection (V11). A live build rewrites a
 view's modules one by one, and swaps them in together once it ends. A node that loaded
@@ -12,6 +13,10 @@ The test hosts a view whose contract declares first() and second(); node w answe
 swaps the two, which rebuilds every module; as soon as the build has rewritten the module
 of a node r not added yet, r is added, reading w through the contract. r must say first()
 answers 1: it waits for the build's end, then runs the new code beside new code.
+
+Then the contract swaps them back while slow fails late, after a node q not added yet was
+rebuilt: the failed build swaps nothing in, so w keeps the code from before. q, added
+then, must wait till slow is mended and a build swaps all in, and say 1.
 
 Usage: python3 src/tools/tests/loads.py VULPEN
 """
@@ -117,7 +122,13 @@ VP_OPERATOR(Slow);
 """,
 }
 
-# r has a folder but no section yet: the build makes its module, and no node loads it.
+NODES["q"] = NODES["r"].replace("class R ", "class Q ").replace("VP_OPERATOR(R)",
+                                                                 "VP_OPERATOR(Q)")
+# Fails once its seconds of evaluation are done, so the build rewrote the others first.
+BREAK = "static_assert(a + b == 0, \"slow fails late\");\n} // namespace\n"
+
+# r and q have folders but no section yet: the build makes their modules, and no node
+# loads them.
 MANIFEST = '[manifest]\nversion = 1\n\n[node "w"]\n\n[node "slow"]\n'
 
 
@@ -126,6 +137,17 @@ def written(path: Path) -> int | None:
         return path.stat().st_mtime_ns
     except FileNotFoundError:
         return None
+
+
+def added_once_rewritten(one: Run, module: Path, before: int, node: str) -> None:
+    """Adds the node, reading w, as soon as the build has rewritten its module."""
+    end = time.monotonic() + REWRITE_TIMEOUT
+    while written(module) == before:
+        if time.monotonic() > end:
+            sys.exit(f"the build did not rewrite {module}")
+        time.sleep(POLL_S)
+    one.type(f"node add {node}")
+    one.type(f"connect speakers w.speakers {node}.speakers")
 
 
 def main() -> None:
@@ -138,31 +160,46 @@ def main() -> None:
             contract.write_text(CONTRACT.format(methods=FIRST + SECOND), encoding="utf-8")
             for name, code in NODES.items():
                 (view / name).mkdir()
-                (view / name / f"{name.capitalize()}.cpp").write_text(code, encoding="utf-8")
+                code_file = view / name / f"{name.capitalize()}.cpp"
+                code_file.write_text(code, encoding="utf-8")
             (view / "view.vlp").write_text(MANIFEST, encoding="utf-8")
             one = Run(vulpen, [CLI, "--fps", 60, "--log", "info"], headless=True,
                       listen=True, typed=True)
             one.type(f"view load {view}")
             if "{!!!}" in (line := one.wait_for("and swapped", SWAP_TIMEOUT)):
                 sys.exit(f"hosting the view was refused: {line.strip()}")
-            module = Path(vulpen).resolve().parent / "views" / view.name / "r" / "module.so"
-            if (before := written(module)) is None:
-                sys.exit(f"the build made no module for r: {module} is missing")
+            built = Path(vulpen).resolve().parent / "views" / view.name
+            modules = {node: built / node / "module.so" for node in ("r", "q")}
+            before = {node: written(file) for node, file in modules.items()}
+            if None in before.values():
+                sys.exit(f"the build made no module for r or q in {built}")
             contract.write_text(CONTRACT.format(methods=SECOND + FIRST), encoding="utf-8")
-            end = time.monotonic() + REWRITE_TIMEOUT
-            while written(module) == before:
-                if time.monotonic() > end:
-                    sys.exit(f"the build did not rewrite {module}")
-                time.sleep(POLL_S)
-            one.type("node add r")
-            one.type("connect speakers w.speakers r.speakers")
-            line = one.wait_for("first says", SAID_TIMEOUT)
+            added_once_rewritten(one, modules["r"], before["r"], "r")
+            said = one.wait_for("r: first says", SAID_TIMEOUT)
+            if "first says 1" not in said:
+                sys.exit(f"r ran beside code from another build: {said.strip()}")
+            # Slow fails, so nothing swaps in and w keeps the code from before.
+            slow = view / "slow" / "Slow.cpp"
+            mended = slow.read_text(encoding="utf-8")
+            q_from = written(modules["q"])
+            broken = mended.replace("} // namespace\n", BREAK, 1)
+            slow.write_text(broken, encoding="utf-8")
+            contract.write_text(CONTRACT.format(methods=FIRST + SECOND), encoding="utf-8")
+            failed = one.wait_for("live: the build of", SWAP_TIMEOUT)
+            if "live: the build of" not in failed or written(modules["q"]) == q_from:
+                sys.exit(f"the build did not fail after rewriting q: {failed.strip()}")
+            one.type("node add q")
+            one.type("disconnect speakers")
+            one.type("connect speakers w.speakers r.speakers q.speakers")
+            # Mended, the next build swaps every module in together.
+            slow.write_text(mended, encoding="utf-8")
+            line = one.wait_for("q: first says", SAID_TIMEOUT)
             one.stop()
         finally:
             unmount(vulpen, view)
     if "first says 1" not in line:
-        sys.exit(f"r ran beside code from another build; vulpen said: {line.strip()}")
-    print(f"waited for the build: {line.strip()}")
+        sys.exit(f"q ran beside code from before a failed build: {line.strip()}")
+    print(f"r: {said.strip()}\nq: {line.strip()}")
 
 
 if __name__ == "__main__":

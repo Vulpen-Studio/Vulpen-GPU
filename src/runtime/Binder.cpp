@@ -654,10 +654,11 @@ Bound Schedule::bind(const Node &node,
                  "again, and says why if it cannot");
     return bound;
   }
-  if (runs_operator(node) && !(old && old->op) && _wiring.modules.held(module, _name)) {
+  if (runs_operator(node) && !(old && old->op) &&
+      _wiring.modules.held(module, folder, _name)) {
     bound.unbuilt = true;
-    bound.errors.emplace_back("waits for the build that runs, so its code runs beside "
-                              "code from the same build");
+    bound.errors.emplace_back("waits for its view's build to end and swap in, so its "
+                              "code runs beside code from the same build");
     return bound;
   }
   bound.invocations = counted(bound);

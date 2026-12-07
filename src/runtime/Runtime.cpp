@@ -761,7 +761,9 @@ void Runtime::watch() {
       [[fallthrough]];
     case Live::Build::unsettled:
     case Live::Build::succeeded:
-      _modules.building(false);
+      // One that met files still changing builds again once they settle, and its
+      // modules stay out till then, so no load takes them either.
+      _modules.building(build == Live::Build::unsettled);
       // A view whose build met files still changing keeps its modules, as a failed one
       // does, till it builds again once they settle; not marked failed, its nodes wait
       // for that build quietly.
