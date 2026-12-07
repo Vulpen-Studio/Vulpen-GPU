@@ -783,8 +783,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void restore(VP::Call &call) override {
     if (nested())
       throw std::runtime_error(std::format(
-          "{} keeps no file of its panels: they come from the lines that added it, "
-          "which lay them out at each start",
+          "{} is a desk's docking: its panels come back as a person left them from the "
+          "desk's .vulpen/desk.log at the next start, not by panel restore",
           _name));
     const std::filesystem::path kept(_kept);
     const std::vector<std::string> names = call.files().list(kept.parent_path().string());
@@ -2470,7 +2470,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   const VP_VIEW::Graphs *_graphs = nullptr;   // so too
   const VP_VIEW::Terminals *_terminals = nullptr; // so too
   std::string _focus_seen; // the node in focus as the frame before found it
-  const VP_VIEW::Typed *_typed = nullptr;     // so too
+  const VP_VIEW::Typed *_typed = nullptr; // so too
   // The panel framed, as the focus it was found for and the panels as seated then; none
   // found for yet after a rebuild, or since the panels were seated anew.
   std::optional<std::string> _framed_for;

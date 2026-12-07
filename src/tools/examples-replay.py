@@ -629,9 +629,9 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"ide: param set {desk}.stack.switch shown first"),
         ok(f"ide: panel move {desk}.editor-panel {desk}.editor-panel bottom"),
         ok(f"ide: panel hide {desk}.editor2-panel"),
-        # A desk's panels come from its lines, which lay them out at each start, so its
-        # docking keeps no file of them to restore.
-        no("ide: panel restore", "keeps no file of its panels"),
+        # A desk's panels come back from its desk.log at the next start, so its docking
+        # restores none.
+        no("ide: panel restore", "is a desk's docking: its panels come back"),
         ok(f"close {at(e.copy, 'probe', 'Probe.comp')}",
            f"close {at(e.copy, 'wave', 'Wave.comp')}"),
         ok("zoom in", "zoom out", "zoom reset"),
