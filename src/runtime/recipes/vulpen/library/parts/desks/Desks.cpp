@@ -333,18 +333,28 @@ class Desks final : public VP::Operator {
                   : std::filesystem::path();
   }
 
-  // The view coming that a desk's view became: the one hosted from where a line moved
+  // The view coming that a desk's view became: the one hosted from where lines moved
   // the folder of the desk's view, as view rename moves it and hosts it anew under the
-  // new name; none for none.
+  // new name, through each move of a frame, as view rename after view rename makes;
+  // none for none.
   std::vector<std::string>::iterator
   renamed(VP::Cook &frame, const Desk &desk, std::vector<std::string> &coming) const {
-    for (const VP::Moved &moved : frame.files().moved())
-      if (!moved.to.empty() && !desk.folder.empty() &&
-          std::filesystem::path(moved.from) == desk.folder)
-        return std::ranges::find_if(coming, [&](const std::string &view) {
-          return !view.empty() && folder_of(frame, view) == moved.to;
-        });
-    return coming.end();
+    const std::span<const VP::Moved> moves = frame.files().moved();
+    std::filesystem::path folder = desk.folder;
+    // Each move at most once, so two that undo each other end.
+    for (std::size_t step = 0; step < moves.size() && !folder.empty(); ++step) {
+      const auto moved = std::ranges::find_if(moves, [&](const VP::Moved &each) {
+        return !each.to.empty() && std::filesystem::path(each.from) == folder;
+      });
+      if (moved == moves.end())
+        break;
+      folder = moved->to;
+    }
+    if (folder == desk.folder)
+      return coming.end();
+    return std::ranges::find_if(coming, [&](const std::string &view) {
+      return !view.empty() && folder_of(frame, view) == folder;
+    });
   }
 
   // A desk goes on for another view: each param of its nodes that named the view it was
