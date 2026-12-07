@@ -28,8 +28,8 @@ namespace {
 // riches, and wisdom, and strength, and honour, and glory, and blessing." Revelation 5:12
 
 constexpr std::uint32_t row_room = VP_VIEW::list_rows; // Items shown at most
-constexpr std::uint32_t character_room = 4096; // their labels together
-constexpr std::int32_t margin = 3;             // between a column's rows and its frame
+constexpr std::uint32_t character_room = 4096;         // their labels together
+constexpr std::int32_t margin = 3; // between a column's rows and its frame
 constexpr std::int32_t frame_width = 1;
 constexpr std::int32_t gap = 2; // between Items side by side, where the ground shows
 constexpr std::uint32_t mark_cells = 2;     // a close mark's: a blank, then the mark
@@ -187,6 +187,8 @@ class List final : public VP::Operator {
   // a tab wholly outside it showing nowhere, and its mark only whole. The pointer over a
   // tab whose label is cut shows it whole. An Item with no label is a divider, a line in
   // a cell of its own; Items that toggle, side by side, join with no gap between them.
+  // The first Item marked end, and those after it, stand at the strip's right, the rest
+  // scrolling in what they leave.
   void side_by_side(VP::Cook &frame, const VP_VIEW::Rect &place, glm::uvec2 cell) {
     if (place.extent.y < cell.y)
       return;
@@ -196,8 +198,13 @@ class List final : public VP::Operator {
     _laid.clear();
     std::int32_t reach = 0;
     std::optional<std::size_t> current;
+    const auto ends = std::ranges::find(*_items, true, &VP_VIEW::Item::end);
+    const auto tail = static_cast<std::size_t>(ends - _items->begin());
+    std::int32_t tail_from = 0;
     for (std::size_t at = 0; at < _items->size() && _laid.size() < row_room; ++at) {
       const VP_VIEW::Item &item = (*_items)[at];
+      if (at == tail)
+        tail_from = reach;
       if (item.label.empty()) {
         _laid.push_back(
             {.offset = {reach + across / 2, place.offset.y + margin},
@@ -212,27 +219,40 @@ class List final : public VP::Operator {
       const std::int32_t pads =
           padding_cells - (joins(at) ? 1 : 0) - (joins(at + 1) ? 1 : 0);
       const auto wide = (static_cast<std::int32_t>(cells) + pads) * across;
-      if (item.current)
+      if (item.current && at < tail)
         current = _laid.size();
-      if (joins(at) || (item.toggles && at > 0 && (*_items)[at - 1].toggles))
+      if (joins(at) ||
+          (item.toggles && at > 0 && at != tail && (*_items)[at - 1].toggles))
         reach -= gap;
       _laid.push_back({.offset = {reach, place.offset.y},
                        .extent = {static_cast<std::uint32_t>(wide), place.extent.y},
                        .role = fill_of(item)});
       reach += wide + gap;
     }
-    scroll(frame, strip, std::max(reach - gap, 0), current, across);
-    const auto shift = strip.offset.x - static_cast<std::int32_t>(std::lround(_pan));
+    if (tail >= _laid.size())
+      tail_from = reach;
+    // What the end's tabs leave, which the others scroll in.
+    const std::int32_t tail_wide = std::min(std::max(reach - tail_from - gap, 0),
+                                            static_cast<std::int32_t>(strip.extent.x));
+    VP_VIEW::Rect head = strip;
+    head.extent.x -=
+        static_cast<std::uint32_t>(std::min(tail_wide + (tail_wide > 0 ? gap : 0),
+                                            static_cast<std::int32_t>(strip.extent.x)));
+    scroll(frame, head, std::max(tail_from - gap, 0), current, across);
+    const auto shift = head.offset.x - static_cast<std::int32_t>(std::lround(_pan));
+    const std::int32_t tail_shift = right_of(strip) - tail_wide - tail_from;
     for (std::size_t at = 0; at < _laid.size(); ++at) {
       VP_VIEW::Rect &tab = _laid[at];
-      tab.offset.x += shift;
-      _shown->push_back(within(tab, strip));
+      tab.offset.x += at < tail ? shift : tail_shift;
+      _shown->push_back(within(tab, at < tail ? head : strip));
       // The mark's cell is the last before the tab's right padding.
       const VP_VIEW::Rect mark{
           .offset = {right_of(tab) - (joins(at + 1) ? 1 : 2) * across, tab.offset.y},
           .extent = {cell.x, place.extent.y}};
       const VP_VIEW::Item &item = (*_items)[at];
-      _marks->push_back(item.close.empty() || within(mark, strip).extent != mark.extent
+      _marks->push_back(item.close.empty() ||
+                                within(mark, at < tail ? head : strip).extent !=
+                                    mark.extent
                             ? VP_VIEW::Rect{}
                             : mark);
       if (item.label.size() > tab_cells && VP_VIEW::contains(_shown->back(), _pointer)) {

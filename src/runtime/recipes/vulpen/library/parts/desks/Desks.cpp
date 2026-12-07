@@ -1,4 +1,5 @@
 #include "contracts/Item.h"
+#include "contracts/Palette.h"
 #include "contracts/Rect.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
@@ -25,6 +26,10 @@ namespace {
 
 constexpr std::string_view typed_port = "typed";
 constexpr std::string_view tabs_port = "tabs";
+// A project tab's: green while its desk shows, else a view's blue, as the graph draws a
+// view's box.
+constexpr std::uint32_t shown_role = VP_VIEW::role("string");
+constexpr std::uint32_t hosted_role = VP_VIEW::role("view");
 // The port handing a desk its room, named for the desk: the area while it shows.
 constexpr std::string_view room_suffix = "-room";
 // The port a member of a chain takes the members before it by.
@@ -694,8 +699,10 @@ class Desks final : public VP::Operator {
            VP::within(node.substr(_name.size() + 1), desk);
   }
 
-  // A tab each project's desk, lit while it shows, whose press switches to its view; the
-  // start view's and the GUI's own desk have none, as a line switches to them.
+  // A tab each project's desk, whose press switches to its view, at the end of the strip
+  // that shows them, so they stay in view: filled green while its desk shows, its label
+  // blue while another does, as one of them is on. The start view's and the GUI's own
+  // desk have none, as a line switches to them.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
@@ -704,7 +711,10 @@ class Desks final : public VP::Operator {
       if (project(desk))
         _tabs->push_back({.label = desk.view,
                           .command = std::format("view switch {}", desk.view),
-                          .current = desk.name == _shown});
+                          .current = desk.name == _shown,
+                          .toggles = true,
+                          .role = desk.name == _shown ? shown_role : hosted_role,
+                          .end = true});
   }
 
   std::string send(VP::Cook &frame, std::string_view line) const {

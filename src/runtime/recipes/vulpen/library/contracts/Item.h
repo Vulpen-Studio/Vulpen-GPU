@@ -49,6 +49,10 @@ struct Item {
   // In a strip, drawn on from the Item before it as one tab, with no gap or blank
   // between, as the words of where a graph is, each pressed going to its own place.
   bool joined = false;
+  // In a strip, laid with the Items after it at the strip's end, its right, outside what
+  // scrolls, so they stay in view however many come before, as the project tabs at the
+  // menubar's right.
+  bool end = false;
 
   bool operator==(const Item &) const = default;
 };

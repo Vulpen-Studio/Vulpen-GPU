@@ -65,11 +65,11 @@ recipe = modes
 param  = shows=ide.desks.cli.output
 param  = switch=ide.desks.cli.output
 
-# The window's top: a tab a project, lit while its desk shows, whose press switches to
-# it; a button a panel of the desk shown, lit while it shows, whose press hides it or
-# brings it back; then the run's, edit, perform and gpu, as a panel's tabs. It hands the
-# rest to the desks, past a seam, the divider the docking part draws, which a drag hides
-# the menubar by and shows it again.
+# The window's top: a button a panel of the desk shown, lit while it shows, whose press
+# hides it or brings it back; then the run's, edit, perform and gpu, as a panel's tabs;
+# at its right end a tab a project, green while its desk shows, else blue, whose press
+# switches to it. It hands the rest to the desks, past a seam, the divider the docking
+# part draws, which a drag hides the menubar by and shows it again.
 [node "ide.menubar"]
 recipe = panel
 param  = bar.seam=yes
@@ -157,19 +157,20 @@ to   = ide.modes.area
 from = ide.modes.edit
 to   = ide.menubar.bar.area
 
+# The start view's desk's docking's buttons, as start.log connects them, which are those
+# of the desk shown, then the run's; then the project tabs, which stand at the
+# menubar's right end.
 [connection "run-buttons"]
 from = ide.modes.buttons
-to   = ide.buttons.second
-
-# The project tabs, then the start view's desk's docking's buttons, as start.log connects
-# them, which are those of the desk shown.
-[connection "project-tabs"]
-from = ide.desks.tabs
-to   = ide.tabs.first
+to   = ide.tabs.second
 
 [connection "desk-buttons"]
 from = ide.tabs.items
 to   = ide.buttons.first
+
+[connection "project-tabs"]
+from = ide.desks.tabs
+to   = ide.buttons.second
 
 # The rest of the window below the menubar: the room of the desk shown, and where a menu
 # a line opens drops, at its top left.
