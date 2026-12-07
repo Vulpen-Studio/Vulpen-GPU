@@ -250,6 +250,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     if (folders != _listed_open)
       commands.send(std::format(
           "{}: param set {} {} {}", _view, _name, open_param, joined_names(folders)));
+    // Each showed as it was sent, so a move that takes one before the next check, as
+    // view rename after view rename does, makes it no misspelling.
+    _checked_open = folders;
     _revealing = below.generic_string();
     _revealing_listed = false;
     _selected = path;
@@ -339,8 +342,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
 
   // Once a bind, a root that shows nothing, and a folder the open param names anew that
   // no row shows, are named, as a param set by hand may misspell one (A02). One it named
-  // at the check before, which a rename or a remove took since, is no misspelling: a
-  // press on a folder's row, or tree show, sets the param without it.
+  // at the check before, or the tree opened itself, which a rename or a remove took
+  // since, is no misspelling: a press on a folder's row, or tree show, sets the param
+  // without it.
   void check(VP::Cook &frame) const {
     if (_rows.empty())
       frame.log(VP::Level::warn,
