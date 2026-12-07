@@ -599,14 +599,10 @@ class Agent final : public VP::Operator {
     call.reply(std::format("{}runs `{}`, which every turn after takes", step_mark, line));
   }
 
-  // A new conversation takes the next number now, so the line begun shows it; one that
-  // answers goes on answering beside it.
+  // A new conversation takes the next number now, so the line begun shows it, in a tab
+  // of its own beside the one before, though that has no words yet; one that answers
+  // goes on answering beside it.
   void forget(VP::Call &call) {
-    if (const Chat *const chat = _chats.find(current(call));
-        chat && chat->turn.empty() && chat->session.empty())
-      throw std::runtime_error(std::format(
-          "#{} is new already; `ai <words>` starts it, `ai #<n>` goes back to another",
-          chat->number));
     const std::size_t number = _chats.next(_held.next(call.files()));
     go_on(call.files(), call.commands(), number, {}, view_of(call));
     begin(call.commands(), number);
