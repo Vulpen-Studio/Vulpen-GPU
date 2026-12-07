@@ -78,12 +78,12 @@ public:
   // The next make() loads the rebuilt module. The caller has destroyed the module's
   // operators first: their code is in it.
   void unload(const std::string &module);
-  // While a live build runs, a module not loaded yet is not loaded: the build rewrites
-  // the modules one by one, so one loaded midway would run its new code beside the old
-  // code of those loaded before, and where a contract they share changed, calls would
-  // land in the wrong methods. A node of such a module waits for the build's end. So
-  // does one of a module a failed build of its view rewrote, which no swap took, till a
-  // build of the view succeeds.
+  // While a live build runs, a module it rewrote already is not loaded: the build
+  // rewrites the modules one by one, so one loaded midway would run its new code beside
+  // the old code of those loaded before, and where a contract they share changed, calls
+  // would land in the wrong methods. A node of such a module waits for the build's end.
+  // So does one of a module a failed build of its view rewrote, which no swap took, till
+  // a build of the view succeeds.
   void building(bool runs);
   // Whether a node of the view must wait to load the module, the view noted if so.
   bool held(const std::string &module,
