@@ -505,8 +505,6 @@ void Graph::cook(VP::Cook &frame) {
   if (!_held_preview.empty())
     frame.commands().send(
         std::format("graph preview {}", std::exchange(_held_preview, {})));
-  if (_typed->focus != _name)
-    _control = false; // let go while another part had the focus, which never came here
   for (const VP::Event &event : _typed->to(_name))
     if (event.kind == VP::Event::Kind::key && event.name == "control")
       _control = event.down;
@@ -668,6 +666,8 @@ void Graph::preview(VP::Call &call) {
       previewed.push_back(each);
   if (!shown)
     previewed.push_back(image);
+  else
+    _looks.erase(image); // shown again, it fills its box whole
   call.commands().send(
       previewed.empty()
           ? std::format("{}: param unset {} {}", _view, _name, previews_param)
@@ -976,6 +976,7 @@ void Graph::build(VP::FilePort &files,
   _resting = no_box;
   _strip = {};
   _toggles.clear();
+  _panning = no_box;
   if (edited && flat && (folder.empty() || !flat->nodes.empty())) {
     _base = folder.empty() ? edited->file.parent_path()
                            : std::filesystem::path(folder).parent_path();
@@ -1127,7 +1128,9 @@ void Graph::follow_font() {
 // no view in its area it takes no press and no wheel, only where the pointer went.
 void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
   if (event.kind == VP::Event::Kind::pointer) {
-    if (_grab && room) {
+    if (_panning != no_box && room) {
+      pan_image(event.at);
+    } else if (_grab && room) {
       drag(event.at);
     } else if (_zooming && room) {
       turn(frame, (event.at.x - _pointer.x) / PanZoom::drag_step, *_zooming);
@@ -1150,14 +1153,25 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     else if (room && inside(*_area, _pointer) && !_grab && !_dragging && !_select_from)
       _zooming = _pointer;
   } else if (event.kind == VP::Event::Kind::wheel && room && inside(*_area, _pointer)) {
-    turn(frame, event.turn.y, _pointer);
+    // With control over a box's image, the image zooms about the pointer (5c).
+    if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
+      const VP_VIEW::Rect shows = body_of(at);
+      _looks[*shown_in(at)].wheel(event.turn.y,
+                                  (_pointer - glm::vec2(shows.offset)) /
+                                      glm::max(glm::vec2(shows.extent), glm::vec2(1.0f)));
+    } else {
+      turn(frame, event.turn.y, _pointer);
+    }
   } else if (event.kind == VP::Event::Kind::key && event.name == "shift") {
     _shift = event.down;
     if (_grab && room)
       drag(_pointer); // locked to an axis, or let go of it, where the pointer is
+  } else if (event.kind == VP::Event::Kind::key && event.name == "control") {
+    _control = event.down; // the window's, whichever part has the focus
   } else if (event.kind == VP::Event::Kind::focus && !event.down) {
     // Let go while the window had no focus, which no event says.
     _shift = false;
+    _control = false;
   }
 }
 
@@ -1168,13 +1182,18 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
 // with every box selected, so a drag moves them all; one selected already shift takes out
 // as it is let go where it was, so a drag with shift moves them too. On the ground, with
 // shift, a select box from there to the pointer until the button is let go; without, the
-// selection goes, and the graph follows the pointer until then.
+// selection goes, and the graph follows the pointer until then. On a toggle of a box's
+// strip, graph preview; with control on a box's image, the image follows the pointer.
 void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   const bool focusing = _typed->focus != _name;
   if (focusing)
     frame.commands().send(std::format("focus {}", _name));
   if (press_toggle(frame.commands(), focusing))
     return;
+  if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
+    _panning = at; // its image goes with the pointer until let go (5c)
+    return;
+  }
   const bool chosen_here = _selected_in == _shown && !_selection.empty();
   const Under pressed_at = under(_pointer);
   if (pressed_at.corner) {
@@ -1560,6 +1579,7 @@ void Graph::place_all() {
 // press leaves the selection.
 void Graph::release(VP::Cook &frame, bool room) {
   _dragging = false;
+  _panning = no_box;
   if (const std::optional<glm::vec2> from = std::exchange(_select_from, std::nullopt);
       from && room)
     select_touched(frame.commands(), *from);
@@ -2153,7 +2173,9 @@ void Graph::follow_made(VP::Cook &frame) {
 
 // Behind a node's box's rows, under its name, the image of the node graph preview asked
 // for, as Cook::preview hands it from the frame after the graph first asks, toned down
-// so the rows read over it: so a box shows what its node makes. None for a box holding
+// so the rows read over it: so a box shows what its node makes. It fills the box, cut at
+// its edges, as near and moved as control with the wheel and a drag left it (5c), and
+// gives way to the strip of toggles over it. None for a box holding
 // boxes, whose inside shows them, and a node of the view the graph runs in, whose images
 // its own connections sample; none until asked, as each costs a pass a frame.
 void Graph::write_previews(VP::Cook &frame) {
@@ -2164,12 +2186,24 @@ void Graph::write_previews(VP::Cook &frame) {
     if (!asked || _layout.placed()[at].frames || written == previews.size())
       continue;
     const std::optional<std::uint32_t> image = frame.preview(_shown, *asked);
-    const VP_VIEW::Rect room = cut(body_of(at), *_area);
-    if (image && *image != 0 && room.extent.x != 0 && room.extent.y != 0)
+    const VP_VIEW::Rect room = body_of(at);
+    VP_VIEW::Rect shows = cut(room, *_area);
+    if (at == _resting && _strip.extent.y != 0) // under the strip, its fill shows
+      shows = cut(shows,
+                  {.offset = {shows.offset.x, _strip.offset.y + _strip.extent.y},
+                   .extent = shows.extent});
+    const auto look = _looks.find(*asked);
+    const Look seen = look == _looks.end() ? Look{} : look->second;
+    if (image && *image != 0 && shows.extent.x != 0 && shows.extent.y != 0)
       previews[written++] = {.offset = room.offset,
                              .extent = room.extent,
                              .image = *image,
-                             .clear = preview_clear};
+                             .clear = preview_clear,
+                             .from = seen.from,
+                             .to = seen.from + 1.0f / seen.zoom,
+                             .shown = shows.offset,
+                             .shown_extent = shows.extent,
+                             .fills = 1};
   }
   frame.write(_previews, written);
 }
@@ -2201,7 +2235,8 @@ std::size_t Graph::box_holding(std::string_view node) const {
 // the boxes drawn over it, so the pointer reaches each toggle. Its leaving hides the
 // strip.
 void Graph::rest(double seconds) {
-  const bool moving = _grab || _dragging || _select_from || _zooming;
+  const bool moving =
+      _grab || _dragging || _select_from || _zooming || _panning != no_box;
   std::size_t on = moving ? no_box : _hovered.box;
   if (!moving && !_toggles.empty() && VP_VIEW::contains(_strip, _pointer))
     on = _resting;
@@ -2291,6 +2326,30 @@ bool Graph::press_toggle(VP::CommandPort &commands, bool focusing) {
   else
     commands.send(std::format("graph preview {}", _made[pressed->first]));
   return true;
+}
+
+// The box drawn over the others at a point whose image shows there, behind its rows;
+// none for none.
+std::size_t Graph::image_under(glm::vec2 point) const {
+  const std::size_t at = hit(point);
+  if (at == no_box || _layout.placed()[at].frames || !shown_in(at))
+    return no_box;
+  return VP_VIEW::contains(cut(body_of(at), *_area), point) ? at : no_box;
+}
+
+// The image of the box a drag with control holds goes as far as the pointer went, as a
+// fraction of the box, as the output panel's image does (RV09); the box gone, the drag
+// ends.
+void Graph::pan_image(glm::vec2 to) {
+  const std::string *const image =
+      _panning < _boxes.boxes.size() ? shown_in(_panning) : nullptr;
+  if (!image) {
+    _panning = no_box;
+    return;
+  }
+  const VP_VIEW::Rect shows = body_of(_panning);
+  _looks[*image].drag((to - _pointer) /
+                      glm::max(glm::vec2(shows.extent), glm::vec2(1.0f)));
 }
 
 // The part of a box under the band of its name, inside its border, on screen.

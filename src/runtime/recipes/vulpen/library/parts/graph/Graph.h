@@ -23,6 +23,8 @@
 #include "Layers.h"
 #include "Layout.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -70,6 +72,32 @@ struct Grab {
   glm::ivec2 at{};
   std::optional<glm::bvec2> corner;
   std::vector<Pulled> pulled;
+};
+
+// How near a box's image shows, and which part of it (5c): at zoom 1 all that fills the
+// box, nearer a part of that, from its top left, as fractions of it, so the same part
+// shows as the box changes size, and no edge of the image shows.
+struct Look {
+  static constexpr float nearest = 16.0f;
+  float zoom = 1.0f;
+  glm::vec2 from{};
+  // Up, a positive turn, zooms in about a point of the box, as a fraction of it, which
+  // stays over the same place of the image, as the graph's wheel does (RV09).
+  void wheel(float turn, glm::vec2 about) {
+    const glm::vec2 under = from + about / zoom;
+    zoom = std::clamp(zoom * std::pow(PanZoom::step, turn), 1.0f, nearest);
+    from = under - about / zoom;
+    keep();
+  }
+  // The image goes as far as the pointer went, as a fraction of the box.
+  void drag(glm::vec2 by) {
+    from -= by / zoom;
+    keep();
+  }
+  void keep() {
+    const float most = 1.0f - 1.0f / zoom;
+    from = {std::clamp(from.x, 0.0f, most), std::clamp(from.y, 0.0f, most)};
+  }
 };
 
 // The box under a point, and the corner of it the point is on, if any.
@@ -194,6 +222,8 @@ private:
   void lay_toggles(double seconds);
   void write_toggles(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
   bool press_toggle(VP::CommandPort &commands, bool focusing);
+  std::size_t image_under(glm::vec2 point) const;
+  void pan_image(glm::vec2 to);
   void write_labels(VP::Cook &frame, glm::uvec2 cell);
   void write_row(glm::vec2 at,
                  std::string_view row,
@@ -269,6 +299,11 @@ private:
   // The image a toggle pressed asks graph preview for, sent at the next cook as
   // _held_select is, once the focus the press gave has taken effect; empty for none.
   std::string _held_preview;
+  // How each image a box showed looks, by node.port, as control with the wheel or a drag
+  // left it; one not here shows all that fills its box.
+  std::map<std::string, Look, std::less<>> _looks;
+  // The box whose image a drag with control moves, until the button is let go.
+  std::size_t _panning = no_box;
   const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
   VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
   bool _head = false; // it answers the graph's commands for all of them
@@ -378,8 +413,9 @@ private:
   bool _dragging = false; // the ground, which the graph follows
   // Where a middle press began, which a drag sideways zooms about until it is let go.
   std::optional<glm::vec2> _zooming;
-  bool _shift = false;   // held, so a press adds a box to the selection or takes it out
-  bool _control = false; // held, so a selects every box
+  bool _shift = false; // held, so a press adds a box to the selection or takes it out
+  // Held, so a selects every box, and the wheel and a drag over a box's image move it.
+  bool _control = false;
 };
 
 } // namespace
