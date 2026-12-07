@@ -1,0 +1,348 @@
+#pragma once
+
+#include "contracts/Palette.h"
+#include "runtime/Operator.h"
+#include "shared/Scroll.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Only CommandLine.cpp includes this header, so what it holds stays in the unnamed
+// namespace of the one file that builds the part, as the class does: a terminal's rows,
+// how each looks, the references a press opens, and how they wrap.
+namespace {
+
+// "Then they that feared the LORD spake often one to another: and the LORD hearkened, and
+// heard it, and a book of remembrance was written before him for them that feared the
+// LORD, and that thought upon his name." Malachi 3:16
+
+// Between the columns the terminal prints: a usage and what it does, or candidates.
+constexpr std::string_view column_gap = "  ";
+constexpr std::string_view prompt_end = "> ";
+constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log marks them
+// What a row a node prints starts with, past its blanks, to show as a line it ran, as a
+// line typed shows, or as a step it took, a dot before it, as the agent part prints them
+// and answers ai; the dot is two bytes the font has no glyph for, so the row keeps * in
+// their place.
+constexpr std::string_view ran_mark = "> ";
+constexpr std::string_view step_mark = "\xc2\xb7 ";
+constexpr std::string_view step_kept = "* ";
+// A span of a row between two of these shows as a line to type, as answers quote them.
+constexpr char quote_mark = '`';
+// Beside the blues of lines to type, two of the graph's layer colors: the build's orange
+// for who speaks, a sticky word and its #tag, as ai #3, and a node's name over what it
+// prints; and the docs' green for the > of a line that worked, as the error's red marks
+// one refused.
+constexpr std::uint32_t sticky_role = VP_VIEW::role("number");
+constexpr std::uint32_t speaker_role = VP_VIEW::role("number");
+constexpr std::uint32_t worked_role = VP_VIEW::role("string");
+constexpr std::uint32_t refused_role = VP_VIEW::role("error");
+constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
+
+// A log line's color: problems in their own, so they stand out as on the console; what
+// a node writes as text, as what lines answer; and the engine's own muted, so the lines
+// typed, their answers and the nodes' lines stand out from it.
+std::uint32_t role_of(const VP::Logged &line) {
+  if (line.level == VP::Level::error)
+    return VP_VIEW::role("error");
+  if (line.level == VP::Level::warn)
+    return VP_VIEW::role("warning");
+  return line.text.starts_with(output_mark) ? VP_VIEW::role("text")
+                                            : VP_VIEW::role("muted");
+}
+
+// What a row of the scrollback is, which its colors follow: a line typed, a node's name
+// over what it printed, a line a node ran, a step it took, a row of help, the dots that
+// wait for a node's next row, or any other.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
+
+// A row of the scrollback: its text, the role its words show in, how many columns in from
+// the rows' left it starts, and for a line typed, a line ran or a step, where the mark
+// before its words ends, or for a row of help where what the command does starts, for an
+// answer in columns where its last starts, which the pieces it wraps to hang under, how
+// many bytes of its words a sticky word takes, the role of its > once its answer is
+// known, the accent's until then, and whether a node printed it, which shows it on a
+// band.
+struct Shown {
+  std::string text;
+  std::uint32_t role = 0;
+  std::uint32_t indent = 0;
+  std::size_t lead = 0;
+  std::size_t hang = 0;
+  std::size_t head = 0;
+  Look look = Look::plain;
+  std::uint32_t mark = VP_VIEW::role("accent");
+  bool spoken = false;
+};
+
+// A run of a row's color: the byte of its text it starts at, and its role; no_role draws
+// nothing, as the * a step's dot is drawn over.
+struct Tint {
+  std::size_t from = 0;
+  std::uint32_t role = 0;
+};
+constexpr std::uint32_t no_role = ~std::uint32_t{0};
+using Tints = std::array<Tint, runs_most>;
+
+// What a reference in a row is, which a press on it opens: a path, as src/x.cpp:12, an ID
+// the ids param's files define, as V07, or a span between backticks, which a press tells
+// apart as it opens it: a line to type, a path or a name.
+enum class Points : std::uint8_t { path, id, quoted };
+
+// A reference's bytes in its row, and what it is.
+struct Reference {
+  std::size_t from = 0;
+  std::size_t to = 0;
+  Points kind = Points::path;
+
+  bool operator==(const Reference &) const = default;
+};
+constexpr std::size_t references_most = 16; // in a row; past them, none
+using References = std::array<Reference, references_most>;
+// Where the ids param's files define each ID: the file, and its row counted from one.
+struct Defined {
+  std::string file;
+  std::size_t row = 0;
+};
+using Ids = std::map<std::string, Defined, std::less<>>;
+// A reference in the scrollback, by its row counted from the first ever kept.
+struct Pointed {
+  std::size_t row = 0;
+  Reference reference;
+
+  bool operator==(const Pointed &) const = default;
+};
+// An ID's capitals, as V, RV or GLSL, and the two digits after them.
+constexpr std::size_t id_letters_most = 4;
+constexpr std::size_t id_digits = 2;
+constexpr std::string_view capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+constexpr std::string_view digits = "0123456789";
+constexpr std::string_view bold = "**"; // around an ID where a file defines it
+
+// What a path, an ID or the row and column after a path are made of.
+bool path_byte(char byte) {
+  const auto code = static_cast<unsigned char>(byte);
+  return std::isalnum(code) != 0 || byte == '_' || byte == '.' || byte == '/' ||
+         byte == '-' || byte == '~' || byte == ':';
+}
+
+// Whether a word names a file as a path does: a name with an extension after a folder,
+// as src/x.cpp, or alone between backticks, then maybe :row and :column. A word with any
+// other colon, as an address's https:, is none.
+bool path_like(std::string_view word, bool quoted) {
+  for (std::size_t colon = word.rfind(':'); colon != std::string_view::npos;
+       colon = word.rfind(':')) {
+    const std::string_view after = word.substr(colon + 1);
+    if (after.empty() || after.find_first_not_of(digits) != std::string_view::npos)
+      return false;
+    word = word.substr(0, colon);
+  }
+  const std::size_t slash = word.rfind('/');
+  if (slash == std::string_view::npos && !quoted)
+    return false;
+  const std::string_view name = word.substr(slash + 1); // npos + 1 is 0
+  const std::size_t dot = name.rfind('.');
+  return dot != std::string_view::npos && dot > 0 && dot + 1 < name.size();
+}
+
+// Whether a word is an ID, as V07 or RV10: capitals, then two digits.
+bool id_like(std::string_view word) {
+  const std::size_t letters = std::min(word.find_first_not_of(capitals), word.size());
+  return letters >= 1 && letters <= id_letters_most &&
+         word.size() == letters + id_digits &&
+         word.substr(letters).find_first_not_of(digits) == std::string_view::npos;
+}
+
+// The references a row holds, in order: each span between backticks, whole; past them,
+// each word that names a file as a path does, or an ID the ids define, as V07 in (V07).
+// A stop or a colon a sentence ends with goes with the sentence.
+std::size_t references_of(std::string_view text, const Ids &ids, References &found) {
+  std::size_t count = 0;
+  for (std::size_t at = 0; at < text.size() && count < found.size();) {
+    if (text[at] == quote_mark) {
+      const std::size_t close = text.find(quote_mark, at + 1);
+      if (close == std::string_view::npos)
+        break;
+      if (close > at + 1)
+        found[count++] = {at, close + 1, Points::quoted};
+      at = close + 1;
+      continue;
+    }
+    std::size_t end = at;
+    while (end < text.size() && path_byte(text[end]))
+      ++end;
+    std::string_view word = text.substr(at, end - at);
+    while (!word.empty() && (word.back() == '.' || word.back() == ':'))
+      word.remove_suffix(1);
+    if (path_like(word, false))
+      found[count++] = {at, at + word.size(), Points::path};
+    else if (id_like(word) && ids.contains(word))
+      found[count++] = {at, at + word.size(), Points::id};
+    at = std::max(end, at + 1);
+  }
+  return count;
+}
+
+// A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
+// its head as a line to type and the rest in its role, and a line a node ran alike from
+// its >; a step leaves its * to the dot drawn over it, and a row of help shows its
+// command as text; then, in any row but those first two, a span between backticks shows
+// as a line to type, its ticks muted, while room is left for the whole span, so its
+// color never runs on past it.
+std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
+  std::size_t count = 0;
+  const auto add = [&](std::size_t from, std::uint32_t role) {
+    if (count < runs.size() && from <= row.text.size())
+      runs[count++] = {from, role};
+  };
+  const std::uint32_t muted = VP_VIEW::role("muted");
+  const std::uint32_t command = VP_VIEW::role("highlight");
+  if (row.look == Look::typed || row.look == Look::ran) {
+    if (row.lead >= prompt_end.size()) {
+      add(0, muted);
+      add(row.lead - prompt_end.size(), row.mark);
+    }
+    if (row.head > 0)
+      add(row.lead, sticky_role);
+    add(row.lead + row.head, row.role);
+    return count;
+  }
+  if (row.look == Look::step)
+    add(row.lead - step_kept.size(), no_role);
+  if (row.look == Look::help)
+    add(0, VP_VIEW::role("text"));
+  add(row.lead, row.role);
+  if (row.look == Look::speaker)
+    return count;
+  References found;
+  const std::size_t made =
+      references_of(std::string_view(row.text).substr(row.lead), ids, found);
+  for (std::size_t at = 0; at < made && count + 4 <= runs.size(); ++at) {
+    const auto [from, to, kind] = found[at];
+    const bool quoted = kind == Points::quoted;
+    add(row.lead + from, quoted ? muted : command);
+    add(row.lead + from + (quoted ? 1 : 0), command);
+    add(row.lead + to - (quoted ? 1 : 0), quoted ? muted : row.role);
+    add(row.lead + to, row.role);
+  }
+  return count;
+}
+
+// A place in the scrollback: its row, counted from the first row it ever kept, so rows
+// dropped from its front leave a mark on its text, and a column of that row.
+struct Mark {
+  std::size_t row = 0;
+  std::size_t column = 0;
+
+  auto operator<=>(const Mark &) const = default;
+};
+
+// A row of the field as the line typed wraps in it: the bytes it shows, and whether a
+// line break or the line's end follows them, so a caret at their end stays on it, where
+// at the end of a row a wrap ends it is on the next.
+struct Wrapped {
+  std::size_t from = 0;
+  std::size_t to = 0;
+  bool ends = true;
+};
+
+// Where a row of text from a byte on ends that shows no more than its room: after the
+// last blank in it or just past it, so a word that fills the row keeps it and the blank
+// after it ends the row unseen; cut where no blank is, as in a word longer than a row.
+std::size_t wrap_end(std::string_view text, std::size_t from, std::size_t room) {
+  const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
+  return blank == std::string_view::npos || blank == 0 ? from + room : from + blank + 1;
+}
+
+// A row of the scrollback as the area shows it, which wraps it to fit: the row, counted
+// from the first ever kept, the bytes of it this piece shows, and how many columns in
+// from the rows' left they start.
+struct Piece {
+  std::size_t row = 0;
+  Wrapped bytes;
+  std::size_t indent = 0;
+};
+
+// The dots' first row, and who spoke last before them and whether it printed the newest
+// row, so the dots go whole as another speaker's row comes.
+struct Dots {
+  std::size_t row = 0;
+  std::string speaker;
+  bool printing = false;
+};
+
+// A row as pieces as wide as the columns, the newest last, its words kept whole. The
+// pieces after its first hang under its words, past a line's prompt or a step's dot, or
+// under an answer's last column, while that leaves them half the columns, so a wrapped
+// line still reads as one, and columns as columns.
+void wrap_row(const Shown &row,
+              std::size_t kept,
+              std::size_t columns,
+              std::deque<Piece> &pieces) {
+  const std::string_view text = row.text;
+  const std::size_t words = row.indent + std::max(row.lead, row.hang);
+  const std::size_t hang = words < columns / 2 ? words : row.indent;
+  for (std::size_t from = 0, indent = row.indent;; indent = hang) {
+    const std::size_t room = columns > indent ? columns - indent : 1;
+    if (text.size() - from <= room)
+      return pieces.push_back({kept, {from, text.size(), true}, indent});
+    const std::size_t to = wrap_end(text, from, room);
+    pieces.push_back({kept, {from, to, false}, indent});
+    from = to;
+  }
+}
+
+// Where a row's last column starts, past a gap of blanks after its first words, as an
+// answer lines its columns up, the card of ai or ls; none for a row of no columns.
+std::size_t last_column(std::string_view line) {
+  const std::size_t words = std::min(line.find_first_not_of(' '), line.size());
+  const std::string_view kept = line.substr(0, line.find_last_not_of(' ') + 1);
+  const std::size_t gap = kept.rfind(column_gap);
+  return gap == std::string_view::npos || gap < words
+             ? 0
+             : std::min(kept.find_first_not_of(' ', gap), kept.size());
+}
+
+// What each tab of a terminal keeps of its rows: the rows as kept, who spoke last, what
+// the dots wait for, the line whose answer is not known yet, and the rows as they wrap,
+// where they scroll and what is selected.
+struct Rows {
+  std::deque<Shown> scrollback;
+  // The node that printed last, whose name shows over its rows, and whether the newest
+  // row is one it printed.
+  std::string speaker;
+  bool printing = false;
+  bool helping = false; // the newest rows it printed answer a line of help it ran
+  // Who the dots wait for, a node or a node's conversation, none for none, and the frame
+  // one last printed, or the wait began, from which they count; and the row the dots
+  // brought first, with who spoke last before them and whether it printed the newest row.
+  std::vector<std::string> waited;
+  std::uint64_t waited_since = 0;
+  Dots dots;
+  // The line typed or run last whose answer is not known yet, by its row counted from
+  // the first ever kept, and the frame it came in, as a refusal comes in the log the
+  // frame after.
+  std::optional<std::size_t> pending;
+  std::uint64_t pending_frame = 0;
+  std::size_t dropped = 0; // rows the scrollback dropped from its front, or clear took
+  // Its rows as the area shows them, wrapped to the columns they were wrapped to last.
+  std::deque<Piece> pieces;
+  std::size_t wrapped_to = 0;
+  Scroll scroll;          // the pieces shown
+  Mark anchor;            // where a drag over the scrollback started
+  Mark end;               // where it is now; the anchor itself for no selection
+  bool selecting = false; // from a press on the scrollback until it is let go
+  bool marked = false;    // a press left a place in the rows, shown as a caret
+};
+
+} // namespace
