@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Fail when a node loads a module while a live build still rewrites the modules (V11, A03).
+
+Two nodes share only the contract on their connection (V11). A live build rewrites a
+view's modules one by one, and swaps them in together once it ends. A node that loaded
+its module from the build tree midway would run code from the new contract beside code
+from the old one, so a call lands in the wrong method with no error at all, or the module
+is read while the linker still writes it.
+
+The test hosts a view whose contract declares first() and second(); node w answers 1 and
+2, node slow takes seconds to compile, so a build stays open. Once hosted, the contract
+swaps the two, which rebuilds every module; as soon as the build has rewritten the module
+of a node r not added yet, r is added, reading w through the contract. r must say first()
+answers 1: it waits for the build's end, then runs the new code beside new code.
+
+Usage: python3 src/tools/tests/loads.py VULPEN
+"""
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from harness import ROOT, unmount
+from soak import SWAP_TIMEOUT, Run  # a run whose lines are read as they come
+
+CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
+SAID_TIMEOUT = 120  # seconds for the build to end and r to speak
+REWRITE_TIMEOUT = 120  # seconds for the build to rewrite r's module
+POLL_S = 0.02
+
+CONTRACT = """#pragma once
+
+#include <vector>
+
+namespace VP_VIEW {{
+
+struct Speaker {{
+  virtual ~Speaker() = default;
+{methods}}};
+
+struct Speakers {{
+  std::vector<const Speaker *> all;
+}};
+
+}} // namespace VP_VIEW
+"""
+FIRST = "  virtual int first() const = 0;\n"
+SECOND = "  virtual int second() const = 0;\n"
+
+NODES = {
+    "w": """#include "contracts/Speaker.h"
+#include "runtime/Operator.h"
+
+namespace {
+
+class W final : public VP::Operator, public VP_VIEW::Speaker {
+  int first() const override { return 1; }
+  int second() const override { return 2; }
+  void bind(VP::Bind &node) override {
+    node.output<VP_VIEW::Speakers>("speakers").all = {this};
+  }
+  void cook(VP::Cook &) override {}
+};
+
+} // namespace
+
+VP_OPERATOR(W);
+""",
+    "r": """#include "contracts/Speaker.h"
+#include "runtime/Operator.h"
+
+#include <format>
+
+namespace {
+
+class R final : public VP::Operator {
+  void bind(VP::Bind &node) override {
+    _speakers = &node.input<VP_VIEW::Speakers>("speakers");
+  }
+  void cook(VP::Cook &frame) override {
+    for (const VP_VIEW::Speaker *speaker : _speakers->all)
+      frame.log(VP::Level::warn, std::format("first says {}", speaker->first()));
+  }
+  const VP_VIEW::Speakers *_speakers = nullptr;
+};
+
+} // namespace
+
+VP_OPERATOR(R);
+""",
+    # Seconds of constant evaluation, so the build is still open once r's module is new.
+    "slow": """#include "contracts/Speaker.h"
+#include "runtime/Operator.h"
+
+namespace {
+
+template <int K> constexpr unsigned long long spin() {
+  unsigned long long sum = K;
+  for (unsigned long long at = 0; at < 200000; ++at)
+    sum += at * at % 7;
+  return sum;
+}
+template <int... K> constexpr unsigned long long all() { return (spin<K>() + ...); }
+constexpr unsigned long long a = all<0, 1, 2, 3, 4, 5, 6, 7>();
+constexpr unsigned long long b = all<8, 9, 10, 11, 12, 13, 14, 15>();
+
+class Slow final : public VP::Operator {
+  void bind(VP::Bind &) override {}
+  void cook(VP::Cook &) override { _sum = a + b; }
+  unsigned long long _sum = 0;
+};
+
+} // namespace
+
+VP_OPERATOR(Slow);
+""",
+}
+
+# r has a folder but no section yet: the build makes its module, and no node loads it.
+MANIFEST = '[manifest]\nversion = 1\n\n[node "w"]\n\n[node "slow"]\n'
+
+
+def written(path: Path) -> int | None:
+    try:
+        return path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
+def main() -> None:
+    vulpen = sys.argv[1]
+    with tempfile.TemporaryDirectory() as temporary:
+        view = Path(temporary) / f"loads-{os.getpid()}"
+        try:
+            (view / "contracts").mkdir(parents=True)
+            contract = view / "contracts" / "Speaker.h"
+            contract.write_text(CONTRACT.format(methods=FIRST + SECOND), encoding="utf-8")
+            for name, code in NODES.items():
+                (view / name).mkdir()
+                (view / name / f"{name.capitalize()}.cpp").write_text(code, encoding="utf-8")
+            (view / "view.vlp").write_text(MANIFEST, encoding="utf-8")
+            one = Run(vulpen, [CLI, "--fps", 60, "--log", "info"], headless=True,
+                      listen=True, typed=True)
+            one.type(f"view load {view}")
+            if "{!!!}" in (line := one.wait_for("and swapped", SWAP_TIMEOUT)):
+                sys.exit(f"hosting the view was refused: {line.strip()}")
+            module = Path(vulpen).resolve().parent / "views" / view.name / "r" / "module.so"
+            if (before := written(module)) is None:
+                sys.exit(f"the build made no module for r: {module} is missing")
+            contract.write_text(CONTRACT.format(methods=SECOND + FIRST), encoding="utf-8")
+            end = time.monotonic() + REWRITE_TIMEOUT
+            while written(module) == before:
+                if time.monotonic() > end:
+                    sys.exit(f"the build did not rewrite {module}")
+                time.sleep(POLL_S)
+            one.type("node add r")
+            one.type("connect speakers w.speakers r.speakers")
+            line = one.wait_for("first says", SAID_TIMEOUT)
+            one.stop()
+        finally:
+            unmount(vulpen, view)
+    if "first says 1" not in line:
+        sys.exit(f"r ran beside code from another build; vulpen said: {line.strip()}")
+    print(f"waited for the build: {line.strip()}")
+
+
+if __name__ == "__main__":
+    main()

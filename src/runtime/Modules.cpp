@@ -9,6 +9,7 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 namespace VP {
 
@@ -130,6 +131,24 @@ Modules::written(const std::string &module, const std::filesystem::path &folder)
       }))
     return std::nullopt;
   return time;
+}
+
+void Modules::building(bool runs) {
+  _building = runs;
+}
+
+// A module entered already runs the code it loaded with till the swap, as every other
+// loaded one does.
+bool Modules::held(const std::string &module, std::string_view view) {
+  if (!_building || _operators.contains(module))
+    return false;
+  if (std::ranges::find(_waited, view) == _waited.end())
+    _waited.emplace_back(view);
+  return true;
+}
+
+std::vector<std::string> Modules::waited() {
+  return std::exchange(_waited, {});
 }
 
 // Its entry goes too, so a module no node loads again is not named rewritten by every

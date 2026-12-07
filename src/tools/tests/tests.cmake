@@ -120,6 +120,9 @@ if(VULPEN_LIVE)
   # A failed live build is named while files beside its view change, not built again
   # unsaid.
   vulpen_test(live ${python} ${tests}/live.py ${vulpen_file})
+  # A node added while a build rewrites the modules waits for it to end, so its code runs
+  # beside code from the same build.
+  vulpen_test(loads ${python} ${tests}/loads.py ${vulpen_file})
   # A second checkout of a view, loaded once the first was built, runs its own code.
   vulpen_test(checkouts ${python} ${tests}/checkouts.py ${vulpen_file})
   # A project run alone ends at quit whatever its files hold, which stay as they are.

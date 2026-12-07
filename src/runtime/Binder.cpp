@@ -654,6 +654,12 @@ Bound Schedule::bind(const Node &node,
                  "again, and says why if it cannot");
     return bound;
   }
+  if (runs_operator(node) && !(old && old->op) && _wiring.modules.held(module, _name)) {
+    bound.unbuilt = true;
+    bound.errors.emplace_back("waits for the build that runs, so its code runs beside "
+                              "code from the same build");
+    return bound;
+  }
   bound.invocations = counted(bound);
   load_shaders(bound, folder, old);
   // So an edit makes blocks only for the nodes it changed.

@@ -78,6 +78,15 @@ public:
   // The next make() loads the rebuilt module. The caller has destroyed the module's
   // operators first: their code is in it.
   void unload(const std::string &module);
+  // While a live build runs, a module not loaded yet is not loaded: the build rewrites
+  // the modules one by one, so one loaded midway would run its new code beside the old
+  // code of those loaded before, and where a contract they share changed, calls would
+  // land in the wrong methods. A node of such a module waits for the build's end.
+  void building(bool runs);
+  // Whether a node of the view must wait to load the module, the view noted if so.
+  bool held(const std::string &module, std::string_view view);
+  // The views whose nodes waited, given once, to bind again as the build ends.
+  std::vector<std::string> waited();
 
 private:
   // A module of a dev build. It holds the platform's Library, so Modules.cpp defines it
@@ -98,6 +107,8 @@ private:
   std::map<std::string, Registered, std::less<>> _operators;
   std::string _entering;
   std::vector<std::string> _failed; // the views whose last live build failed
+  bool _building = false;
+  std::vector<std::string> _waited;
 };
 
 } // namespace VP
