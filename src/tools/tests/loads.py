@@ -95,6 +95,8 @@ class R final : public VP::Operator {
 VP_OPERATOR(R);
 """,
     # Seconds of constant evaluation, so the build is still open once r's module is new.
+    # Each spin is a constant of its own, as the compiler counts each constant's steps
+    # against a limit, which the sanitizers' checks in the asan build reach sooner.
     "slow": """#include "contracts/Speaker.h"
 #include "runtime/Operator.h"
 
@@ -106,7 +108,8 @@ template <int K> constexpr unsigned long long spin() {
     sum += at * at % 7;
   return sum;
 }
-template <int... K> constexpr unsigned long long all() { return (spin<K>() + ...); }
+template <int K> constexpr unsigned long long spun = spin<K>();
+template <int... K> constexpr unsigned long long all() { return (spun<K> + ...); }
 constexpr unsigned long long a = all<0, 1, 2, 3, 4, 5, 6, 7>();
 constexpr unsigned long long b = all<8, 9, 10, 11, 12, 13, 14, 15>();
 
