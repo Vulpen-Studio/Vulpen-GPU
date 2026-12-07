@@ -150,16 +150,19 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     _listed_at.reset();
     _checked = false;
     _dirty = true;
+    // A desk carried to a renamed view sets the project param anew, after the frame it
+    // showed the view in: the view current then is asked about again.
+    _followed.clear();
   }
 
   // The keys before the rows scroll, so a row a key selects comes into view in the frame.
   void cook(VP::Cook &frame) override {
     if (_head && _typed && tree_named(_typed->focus))
       _last_tree = _typed->focus;
-    follow(frame);
     if (!_listed_at || frame.index() - *_listed_at >= every ||
         !frame.files().moved().empty())
       relist(frame);
+    follow(frame);
     if (_typed)
       for (const VP::Event &event : _typed->to(_name))
         if (event.kind == VP::Event::Kind::key && event.down)
@@ -259,8 +262,10 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   // the root has nothing here to show; the start view's desk follows none, as the start
   // view is where vulpen began.
   void follow(VP::Cook &frame) {
+    if (!_project || *_project == start_project)
+      return;
     const std::string_view current = frame.commands().current();
-    if (!_project || *_project == start_project || current == _followed)
+    if (current == _followed)
       return;
     _followed = current;
     const VP::View *const view = frame.view(current);
