@@ -109,6 +109,7 @@ class Agent final : public VP::Operator {
     _home = node.folder();
     _held = Conversations(std::filesystem::path(_home) / mailboxes);
     _name = node.name();
+    _set = std::format("{}: param set {}", node.view_name(), _name);
     _own = std::format("{{out}} {}: ", _name);
     _ai = node.command(
         "ai [<value>...]",
@@ -202,10 +203,10 @@ class Agent final : public VP::Operator {
     for (const std::string &row : form_rows())
       call.reply(row);
     call.reply("");
-    call.reply(std::format("mode    {:<9}`param set {} mode manual` asks before each "
+    call.reply(std::format("mode    {:<9}`{} mode manual` asks before each "
                            "edit and line.",
                            _mode,
-                           _name));
+                           _set));
     call.reply(std::format(
         "effort  {:<9}`ai effort low` answers sooner, high thinks longer.", _effort));
     call.reply(std::format("model   {:<9}`ai model sonnet` picks the model.", _model));
@@ -510,10 +511,8 @@ class Agent final : public VP::Operator {
   // of the cli without the plugin still runs.
   void refuse_missing_bridge() const {
     if (std::error_code none; !std::filesystem::is_regular_file(_bridge, none))
-      throw std::runtime_error(
-          std::format("bridge {} names no file; `: param set {} bridge <path>` names one",
-                      _bridge,
-                      _name));
+      throw std::runtime_error(std::format(
+          "bridge {} names no file; `{} bridge <path>` names one", _bridge, _set));
   }
 
   // The bridge, on a turn written into the mailbox for it.
@@ -528,8 +527,8 @@ class Agent final : public VP::Operator {
           _program, std::vector<std::string>{_bridge, "ask", _mailbox.string(), turn});
     } catch (const std::runtime_error &failure) {
       call.files().remove(file);
-      throw std::runtime_error(std::format(
-          "{}; `: param set {} program <name>` names another", failure.what(), _name));
+      throw std::runtime_error(
+          std::format("{}; `{} program <name>` names another", failure.what(), _set));
     }
   }
 
@@ -585,9 +584,10 @@ class Agent final : public VP::Operator {
   // ai model and ai effort, alike after a /: a turn of Claude Code forgets either as it
   // ends, so this node's param keeps it for every turn after, set by the line a person
   // would type, which a terminal in a window runs as typed, so it shows and undo takes
-  // it back; with none, the refusal names it.
+  // it back; with none, the refusal names it. The line names this node's view, as a
+  // project's desk runs what its terminal types in that project.
   void keep_setting(VP::Call &call, std::string_view key, std::string_view value) const {
-    const std::string line = std::format("param set {} {} {}", _name, key, value);
+    const std::string line = std::format("{} {} {}", _set, key, value);
     const std::vector<VP::Usage> usages = call.commands().usages();
     if (std::ranges::find(usages, type_usage, &VP::Usage::usage) == usages.end())
       throw std::runtime_error(std::format(
@@ -865,6 +865,7 @@ class Agent final : public VP::Operator {
   std::string _effort;
   std::string _model;
   std::string _name;
+  std::string _set; // the line setting a param of this node, from any view
   std::string _own; // how the log marks this node's lines
   VP::Command _ai;
   std::array<VP::Command, options.size()> _options;
