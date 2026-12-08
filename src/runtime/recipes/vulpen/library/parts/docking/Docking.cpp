@@ -2537,8 +2537,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     seat_new(call, copy.content, panel, panel, side);
     if (!holder)
       return;
-    const Copy typing =
-        add_copy(call, terminal, terminals_port, _terminals->back()->name(), true);
+    const Copy typing = add_copy(call,
+                                 terminal,
+                                 terminals_port,
+                                 _terminals->back()->name(),
+                                 true,
+                                 chats_of(terminal));
     connect(
         call,
         {.name = free_name(
@@ -2651,10 +2655,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string name = terminal.name();
     const VP::Connection *const place = into(*call.view(_view), name, place_port);
     std::optional<VP::Connection> placed = place ? std::optional(*place) : std::nullopt;
-    const std::string chats = std::format(
-        "{}.{}", std::string_view(name).substr(parent_of(name).size() + 1), chats_param);
-    const Copy copy =
-        add_copy(call, name, terminals_port, _terminals->back()->name(), true, chats);
+    const Copy copy = add_copy(
+        call, name, terminals_port, _terminals->back()->name(), true, chats_of(name));
     seat_new(call, copy.content, panel, target, side);
     if (placed) {
       send(call, std::format("disconnect {}", placed->name));
@@ -2662,6 +2664,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       connect(call, *placed);
     }
     return copy.node;
+  }
+
+  // The param of a terminal's content naming the conversations its terminal holds a tab
+  // of, as command-line.chats, which a copy leaves out, so a conversation has one tab.
+  static std::string chats_of(std::string_view terminal) {
+    return std::format(
+        "{}.{}", terminal.substr(parent_of(terminal).size() + 1), chats_param);
   }
 
   // The line naming the conversations a terminal holds a tab of, as the terminal writes
