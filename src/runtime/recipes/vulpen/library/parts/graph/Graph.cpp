@@ -695,15 +695,19 @@ void Graph::preview(VP::Call &call) {
                    : std::format("showed {} behind {}'s rows", image, box));
 }
 
-// A file of a node of the view shown, by its path from the view's folder, or from where
-// vulpen started, as a menu names it: its rows behind its box's own, those a range names
+// A file of a node of the view shown, by its path as file_in_view reads it, as a menu
+// names it from where the prompt is: its rows behind its box's own, those a range names
 // or from its first, in place of what the box showed, an image or code, one a box. Shown
-// already and given no range, it hides them again; given one, it shows those rows.
+// already and given no range, it hides them again; given one, it shows those rows. While
+// the graph shows a folder of the view, as graph show went there, its boxes are the
+// folder's files, so the node is the view's, whose box shows the rows a level up.
 void Graph::preview_code(VP::Call &call) {
   const std::span<const std::string_view> words = call.arguments();
-  const std::string file = file_in_view(call.files(), words.front());
+  const std::string file = file_in_view(call, words.front());
   const std::string node = node_of_file(file);
-  if (!_built_flat || std::ranges::none_of(_built_flat->nodes, [&](const VP::Node &each) {
+  const VP::View *const nodes =
+      _relations->folder.empty() ? _built_flat : call.view(_shown);
+  if (!nodes || std::ranges::none_of(nodes->nodes, [&](const VP::Node &each) {
         return each.name == node;
       }))
     throw std::runtime_error(std::format(
@@ -733,18 +737,22 @@ void Graph::preview_code(VP::Call &call) {
                    : std::format("showed {} behind {}'s rows", entry, box));
 }
 
-// A file a line names, as its path from the view's folder, given from there or from where
-// vulpen started; throws where the view's folder holds no such file.
-std::string Graph::file_in_view(VP::FilePort &files, std::string_view word) const {
+// A file a line names, as its path from the view's folder: given from the folder the line
+// was typed at, as a menu names it from where the prompt is and open reads it, from the
+// view's folder, or from where vulpen started; throws where the view's folder holds no
+// such file.
+std::string Graph::file_in_view(VP::Call &call, std::string_view word) const {
   const std::filesystem::path base = std::filesystem::absolute(_base).lexically_normal();
   const std::filesystem::path given(word);
   for (const std::filesystem::path &whole :
-       {(base / given).lexically_normal(),
+       {std::filesystem::path(call.resolved(word)).lexically_normal(),
+        (base / given).lexically_normal(),
         std::filesystem::absolute(given).lexically_normal()}) {
     const std::filesystem::path inside = whole.lexically_relative(base);
     if (inside.empty() || *inside.begin() == "..")
       continue;
-    const std::vector<std::string> names = files.list(whole.parent_path().string());
+    const std::vector<std::string> names =
+        call.files().list(whole.parent_path().string());
     if (std::ranges::find(names, whole.filename().string()) != names.end())
       return inside.generic_string();
   }

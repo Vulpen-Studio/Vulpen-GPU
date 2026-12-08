@@ -222,7 +222,7 @@ private:
   std::size_t image_under(glm::vec2 point) const;
   std::optional<VP_VIEW::Rect> toggle_of(std::size_t at) const;
   void preview_code(VP::Call &call);
-  std::string file_in_view(VP::FilePort &files, std::string_view word) const;
+  std::string file_in_view(VP::Call &call, std::string_view word) const;
   void send_previews(VP::CommandPort &commands,
                      const std::vector<std::string> &previewed) const;
   void follow_code(VP::Cook &frame);
