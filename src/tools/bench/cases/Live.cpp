@@ -257,6 +257,17 @@ void cases(Bench &bench) {
     written_now(tree.views / "w" / "m" / "b.comp");
     said("written again while it builds", polled(live, ended));
     said("once the files settle", polled(live, ended));
+    // A node made and removed again while the build waits for its lock, as a slow build
+    // reads one: w is as the build began, but its failure waits for files that stayed.
+    {
+      const FileLock held(tree.build / build_lock);
+      written_now(tree.views / "w" / "m" / "b.comp");
+      said("a file of w written, its build waiting", polled(live, starts));
+      Files::make(tree.views / "w" / "gone");
+      Files::remove(tree.views / "w" / "gone");
+    }
+    said("a node made and removed while it waited", polled(live, ended));
+    said("once the files settle", polled(live, ended));
     // A view the build lists none of has no target: none of its own builds or fails.
     live.watch(
         {{"v", tree.views / "v"}, {"w", tree.views / "w"}, {"x", tree.views / "x"}});

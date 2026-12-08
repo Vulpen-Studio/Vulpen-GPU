@@ -296,16 +296,39 @@ std::filesystem::file_time_type listed(std::span<const std::filesystem::path> fo
   return time;
 }
 
+// When a folder in a view's folder, or that folder, was last written, the newest: a file
+// or folder made, renamed or removed in one moves it. A node made and removed again while
+// a build ran leaves inputs() as it was, but not this, so a build that failed on it is
+// not taken for one that failed on files that stayed. A save's temp moves it too, so it
+// starts no build; it only tells whether files moved under one. Names that start with .
+// are passed by, as inputs() passes them.
+std::filesystem::file_time_type folders_written(const std::filesystem::path &folder) {
+  auto newest = written(folder);
+  std::error_code gone; // a folder removed mid-scan
+  for (auto entry = std::filesystem::recursive_directory_iterator(folder, gone);
+       entry != std::filesystem::recursive_directory_iterator();
+       entry.increment(gone)) {
+    if (entry->path().filename().string().starts_with('.')) {
+      entry.disable_recursion_pending();
+      continue;
+    }
+    if (entry->is_directory(gone))
+      newest = std::max(newest, written(entry->path()));
+  }
+  return newest;
+}
+
 } // namespace
 
 struct Live::Scan {
   // A view watched: built once what its build reads was seen alike twice, as built_from;
-  // none while no build made it.
+  // none while no build made it. And folders_written() as the last build began.
   struct View {
     std::string name;
     std::filesystem::path folder;
     std::optional<std::size_t> built_from;
     std::size_t pending = 0;
+    std::filesystem::file_time_type folders_from = std::filesystem::file_time_type::min();
   };
 
   Scan(const std::vector<Root> &roots, const std::filesystem::path &build)
@@ -359,10 +382,12 @@ Live::Build Live::poll() {
     // failed while files changed under a view, or in a folder the build reads views
     // from, as a line renames them, may have failed on a file gone mid-build, as the
     // build reads every view's folders, so it builds again once they settle, and its
-    // failure is said once it fails on files that stayed.
+    // failure is said once it fails on files that stayed. Files that came and went, the
+    // view as it began again, moved too.
     const bool moved = listed(scan.read) != scan.read_from ||
                        std::ranges::any_of(scan.views, [](const Scan::View &view) {
-                         return inputs(view.folder) != view.built_from;
+                         return inputs(view.folder) != view.built_from ||
+                                folders_written(view.folder) != view.folders_from;
                        });
     scan.failed.clear();
     for (const std::string &target : scan.builder.failed()) {
@@ -406,6 +431,8 @@ Live::Build Live::poll() {
     if (!targets.empty()) {
       scan.built = std::move(built);
       scan.read_from = listed(scan.read);
+      for (Scan::View &view : scan.views)
+        view.folders_from = folders_written(view.folder);
       scan.builder.start(std::move(targets), std::move(roots));
       build = Build::started;
     }
