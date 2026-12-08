@@ -746,6 +746,7 @@ void Runtime::watch() {
   const Live::Build build = _live->poll();
   switch (build) {
     case Live::Build::started:
+      _modules.building(true);
       _log.write(
           Level::debug, Tag::mod, "a file changed; building the modules and shaders");
       break;
@@ -760,6 +761,9 @@ void Runtime::watch() {
       [[fallthrough]];
     case Live::Build::unsettled:
     case Live::Build::succeeded:
+      // One that met files still changing builds again once they settle, and its
+      // modules stay out till then, so no load takes them either.
+      _modules.building(build == Live::Build::unsettled);
       // A view whose build met files still changing keeps its modules, as a failed one
       // does, till it builds again once they settle; not marked failed, its nodes wait
       // for that build quietly.
@@ -773,6 +777,7 @@ void Runtime::watch() {
                    "live: the engine's headers changed, so the modules built now cannot "
                    "load into this vulpen, and none swaps in; quit restart builds the "
                    "engine and runs it");
+        _views->reload(_modules.waited());
         break;
       }
       swap(_live->failed());
@@ -807,6 +812,8 @@ void Runtime::swap(std::span<const std::string> failed) {
   // A module another build rewrote, as run.sh's, leaves its nodes without their C++
   // until its view rebuilds too.
   std::vector<std::string> views = _live->built();
+  // And those whose nodes waited for the build to load their modules.
+  std::ranges::move(_modules.waited(), std::back_inserter(views));
   for (const std::string &module : rewritten) {
     _modules.unload(module);
     views.push_back(module.substr(0, module.find('/')));

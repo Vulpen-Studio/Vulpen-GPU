@@ -9,6 +9,7 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 namespace VP {
 
@@ -100,6 +101,11 @@ void Modules::builds_ended(std::span<const std::string> built,
     return std::ranges::find(built, view) != built.end();
   });
   _failed.insert(_failed.end(), failed.begin(), failed.end());
+  for (const std::string &view : built)
+    if (std::ranges::find(failed, view) == failed.end())
+      _failed_since.erase(view);
+  for (const std::string &view : failed)
+    _failed_since.try_emplace(view, _began);
 }
 
 bool Modules::build_failed(std::string_view view) const {
@@ -130,6 +136,41 @@ Modules::written(const std::string &module, const std::filesystem::path &folder)
       }))
     return std::nullopt;
   return time;
+}
+
+// One that met files still changing builds again, and the time stays that of the first,
+// as no swap took what it wrote.
+void Modules::building(bool runs) {
+  if (runs && !_building)
+    _began = std::filesystem::file_time_type::clock::now();
+  _building = runs;
+}
+
+// A module entered already runs the code it loaded with till the swap, as every other
+// loaded one does. One written before the running build began, and before the first of
+// its view's builds that failed in a row, was built beside the code loaded already: the
+// swap at the build's end takes it with the rest.
+bool Modules::held(const std::string &module,
+                   const std::filesystem::path &folder,
+                   std::string_view view) {
+  if (_operators.contains(module))
+    return false;
+  std::optional<std::filesystem::file_time_type> since;
+  if (_building)
+    since = _began;
+  const auto failed = _failed_since.find(module.substr(0, module.find('/')));
+  if (failed != _failed_since.end() && (!since || failed->second < *since))
+    since = failed->second;
+  const std::optional<std::filesystem::file_time_type> time = written(module, folder);
+  if (!since || !time || *time < *since)
+    return false;
+  if (std::ranges::find(_waited, view) == _waited.end())
+    _waited.emplace_back(view);
+  return true;
+}
+
+std::vector<std::string> Modules::waited() {
+  return std::exchange(_waited, {});
 }
 
 // Its entry goes too, so a module no node loads again is not named rewritten by every
