@@ -63,6 +63,10 @@ from harness import PROBLEM  # noqa: E402 (the tests' folder is no package)
 ROOT = Path(__file__).resolve().parents[2]
 CLI = Path("src/runtime/recipes/vulpen/cli/view.vlp")
 IDE = Path("src/runtime/recipes/vulpen/ide/view.vlp")
+# The start desk's editor, which takes the files of a project's desk as the project
+# closes, changes and all, and the param naming the files it holds, as info shows it.
+START_EDITOR = "ide.desks.cli.editor"
+EDITOR_FILES = re.compile(r"^param = (?:text\.)?files=(.*)$")
 MENUS = Path("src/runtime/recipes/vulpen/library/parts/menus/menu.ini")
 RECIPES = Path("src/runtime/recipes")
 KEYMAP = Path("src/runtime/recipes/vulpen/library/parts/keys/keymap.ini")
@@ -1022,6 +1026,15 @@ def hosted(vulpen: Vulpen) -> list[str]:
             if line.strip() and not line.startswith(ERROR) and line.split()[0] != ":"]
 
 
+def start_desk_files(vulpen: Vulpen) -> list[str]:
+    """The files the start desk's editor holds, as its files param names them; asked of
+    the ide, the view holding it, as no other view finds it by that name."""
+    for line in vulpen.answer(f"ide: info {START_EDITOR}"):
+        if found := EDITOR_FILES.match(line):
+            return [path for path in found.group(1).split(",") if path]
+    return []
+
+
 def put_back(copy: Copy, vulpen: Vulpen, state: State) -> Vulpen:
     """The state again after an edit: the projects loaded as built, unless the start
     view or the ide was edited, or a view went that none can bring back,
@@ -1037,6 +1050,12 @@ def put_back(copy: Copy, vulpen: Vulpen, state: State) -> Vulpen:
     for name in views:  # with force, as the lines wrote what no view save kept
         if name != "ide":
             vulpen.send(f"view close force {name}")
+    # Their desks' files went to the start desk's editor, where the next open of one in
+    # its project would be refused as held there: closed with force too, once the cook
+    # after the desks went took them.
+    vulpen.frames(FRAMES_A_LINE)
+    for path in start_desk_files(vulpen):
+        vulpen.send(f": close force {path}")
     if copy.put_back(build=False):
         # Code to build again: built while no vulpen runs, whose own build would race it.
         vulpen.end(force=True)
