@@ -111,6 +111,10 @@ constexpr std::string_view deck_name = "output";
 // a terminal given the keys this way shows, as its own tab's press sends panel focus.
 constexpr std::string_view terminal_kind = "terminal";
 constexpr std::string_view own_tab_line = "type begin";
+// The params listing the kinds of panel a desk's lines can add, as tree, and those the
+// desk comes with at its next build.
+constexpr std::string_view kinds_param = "kinds";
+constexpr std::string_view panels_param = "panels";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -435,6 +439,17 @@ std::string joined(std::span<const std::string> names) {
   return text;
 }
 
+// Whether kinds joined so, as a stack holding graph, terminal, name the one given.
+bool has_kind(std::string_view kinds, std::string_view kind) {
+  while (!kinds.empty()) {
+    const std::size_t comma = std::min(kinds.find(", "), kinds.size());
+    if (kinds.substr(0, comma) == kind)
+      return true;
+    kinds.remove_prefix(std::min(comma + 2, kinds.size()));
+  }
+  return false;
+}
+
 // The part of a place a panel dropped at a side takes, the share given, or all of it, as
 // a drop into a panel's middle shares it.
 VP_VIEW::Rect part_at(const VP_VIEW::Rect &area, std::string_view side, float share) {
@@ -535,6 +550,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _written = inside_of(node.view(), _parent);
       _written_read = true;
     }
+    _kinds = node.sets(kinds_param) ? split_names(node.param<std::string>(kinds_param))
+                                    : std::vector<std::string>();
+    follow_panels(node.view(),
+                  node.sets(panels_param)
+                      ? split_names(node.param<std::string>(panels_param))
+                      : _kinds);
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
@@ -574,13 +595,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "or the dock's own when nothing beside it shows; a graph split "
                          "off goes, with its terminal, and a terminal split off goes; "
                          "given a node a panel holds, as a terminal's own tab names it, "
-                         "the panel holding it");
+                         "the panel holding it; a desk comes without a kind whose panels "
+                         "all hid at its next build");
     _show = node.command("panel show <node>",
                          "gives a panel hidden its room again, as its docks' ratios were "
                          "before it hid, or halved; given a node a panel holds, as "
                          "ide.desks.cli.output, or one handing it a port, as "
                          "ide.desks.cli.preview-file, the panel holding it now, its tab "
-                         "in front");
+                         "in front; a panel of a kind its desk came without, back from "
+                         "the desk's lines");
     _restore = node.command("panel restore",
                             "arranges the panels as a person left them, as .vulpen/"
                             "layout.log beside the view's manifest keeps them");
@@ -594,7 +617,49 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "the panel named, showing it if it hides, or the panel holding "
                      "a node named, as a terminal's own tab names its own; again, to "
                      "the next of that kind, so a key bound to it goes round them; a "
-                     "terminal shows its own tab");
+                     "terminal shows its own tab; a kind its desk came without comes "
+                     "back");
+  }
+
+  // The kinds its panels param names, all its kinds param does while it names none: a
+  // kind gained since the bind before shows once a panel of it is seated, and the nodes
+  // that come inside its node, at that bind or the next, as the lines adding the kind
+  // back add them, are its own, as those its desk came with, not ones it added.
+  void follow_panels(const VP::View &view, std::vector<std::string> panels) {
+    if (_binds > 1)
+      for (const std::string &kind : panels)
+        if (std::ranges::find(_panels, kind) == _panels.end()) {
+          if (std::ranges::find(_gained, kind) == _gained.end())
+            _gained.push_back(kind);
+          _gaining = 2;
+        }
+    _panels = std::move(panels);
+    if (!nested() || !_written_read)
+      return;
+    const std::string own = _parent + ".";
+    std::vector<std::string> inside;
+    for (const VP::Node &node : view.nodes)
+      if (node.name.starts_with(own))
+        inside.push_back(node.name);
+    if (_gaining > 0 && take_new(view, inside))
+      _gaining = 0;
+    else if (_gaining > 0)
+      --_gaining;
+    _inside = std::move(inside);
+  }
+
+  // The nodes inside its node new since the bind before join its own, and its own
+  // connections are each reaching a node inside its node now; whether any came.
+  bool take_new(const VP::View &view, std::span<const std::string> inside) {
+    bool taken = false;
+    for (const std::string &name : inside)
+      if (std::ranges::find(_inside, name) == _inside.end() && !node_in(_written, name)) {
+        _written.nodes.push_back(*node_in(view, name));
+        taken = true;
+      }
+    if (taken)
+      _written.connections = inside_of(view, _parent).connections;
+    return taken;
   }
 
   void cook(VP::Cook &frame) override {
@@ -607,6 +672,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       find_divider(frame.view());
       keep(frame);
       follow_shown(frame);
+      give_empty_none(frame);
+      show_gained(frame);
     }
     if (_head)
       hand_buttons();
@@ -1143,10 +1210,121 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
            .current = shows});
     }
+    // After them a button each kind its desk left out, which adds it back.
+    for (const std::string &kind : _kinds)
+      if (left_out(kind))
+        buttons.push_back({.label = kind, .command = adding(kind), .current = false});
     if (buttons != _own_buttons)
       _own_buttons = std::move(buttons);
     if (!_head && _own_buttons != *_buttons)
       *_buttons = _own_buttons;
+  }
+
+  // Whether its kinds param lists a kind no panel seated holds, as its desk left it out.
+  bool left_out(std::string_view kind) const {
+    return std::ranges::find(_kinds, kind) != _kinds.end() &&
+           std::ranges::none_of(_seated, [&](const Seated &seated) {
+             return has_kind(seated.kind, kind);
+           });
+  }
+
+  // The line adding a kind back: its panels param naming it beside those it names, in
+  // the order its kinds param lists them.
+  std::string adding(std::string_view kind) const {
+    std::string listed;
+    for (const std::string &each : _kinds)
+      if (each == kind || std::ranges::find(_panels, each) != _panels.end())
+        listed.append(listed.empty() ? "" : ",").append(each);
+    return std::format("param set {} {} {}", _name, panels_param, listed);
+  }
+
+  // A dock's half that seats no panel, as its desk left one out, gets no room, its other
+  // half all of it, as a hide gives it, the ratio before kept so a panel coming back
+  // there gets it back. Only with kinds listed, whose desk may leave one out.
+  void give_empty_none(VP::Cook &frame) {
+    if (_kinds.empty())
+      return;
+    for (const Seam &seam : _seams) {
+      const bool first = seats(frame.view(), seam.split, half_ports[0]);
+      if (first == seats(frame.view(), seam.split, half_ports[1]) ||
+          (first ? seam.ratio >= 1.0f : seam.ratio <= 0.0f))
+        continue;
+      if (seam.ratio > 0.0f && seam.ratio < 1.0f)
+        _ratios[seam.split] = seam.ratio;
+      frame.commands().send(std::format(
+          "{}: param set {} ratio {}", _view, seam.split, first ? 1 : 0));
+    }
+  }
+
+  // Whether a split's half seats a panel: reaches a bar, or a split whose half does.
+  static bool seats(const VP::View &view,
+                    std::string_view split,
+                    std::string_view half,
+                    std::size_t depth = 0) {
+    for (const VP::Connection &connection : view.connections)
+      if (connection.from.node == split && connection.from.port == half)
+        for (const VP::Endpoint &to : connection.to)
+          if (to.port == area_port &&
+              (!to.node.ends_with(split_node) ||
+               (depth < view.connections.size() &&
+                (seats(view, to.node, half_ports[0], depth + 1) ||
+                 seats(view, to.node, half_ports[1], depth + 1)))))
+            return true;
+    return false;
+  }
+
+  // A kind its panels param gained shows once a panel of it is seated, as lines adding it
+  // back seat it where it hid, its dock giving it none.
+  void show_gained(VP::Cook &frame) {
+    for (auto kind = _gained.begin(); kind != _gained.end();) {
+      bool seated = false;
+      for (const Seated &each : _seated)
+        if (has_kind(each.kind, *kind)) {
+          seated = true;
+          if (each.area.extent.x == 0 || each.area.extent.y == 0)
+            frame.commands().send(std::format("{}: panel show {}", _view, each.panel));
+        }
+      kind = seated ? _gained.erase(kind) : std::next(kind);
+    }
+  }
+
+  // Its panels param names the kinds whose panels show, as a hide or a show leaves them,
+  // so the desk comes next with those and leaves out each kind whose panels all hid, and
+  // still each kind no panel seated holds that it names, as one being added back; not
+  // while a panel is maximized, which hides the others only for a while.
+  void hold_shown(VP::Call &call) {
+    if (_kinds.empty() || !_maximized.panel.empty())
+      return;
+    const VP::View &view = *call.view(_view);
+    const VP::Node *const own = node_in(view, _name);
+    const std::vector<std::string> named = own && own->param(panels_param)
+                                               ? split_names(param_of(*own, panels_param))
+                                               : _kinds;
+    std::string listed;
+    for (const std::string &kind : _kinds)
+      if (left_out(kind) ? std::ranges::find(named, kind) != named.end()
+                         : std::ranges::any_of(_seated, [&](const Seated &seated) {
+                             return has_kind(seated.kind, kind) &&
+                                    shows_in(view, seated.panel);
+                           }))
+        listed.append(listed.empty() ? "" : ",").append(kind);
+    std::string now;
+    for (const std::string &kind : named)
+      now.append(now.empty() ? "" : ",").append(kind);
+    if (!listed.empty() && listed != now)
+      send(call, std::format("param set {} {} {}", _name, panels_param, listed));
+  }
+
+  // Whether a panel gets room in the view as the lines so far left it: each dock above
+  // it gives its half some.
+  static bool shows_in(const VP::View &view, const std::string &panel) {
+    std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
+    if (!seating)
+      return false;
+    for (; seating; seating = seating_of(view, seating->split))
+      if (seating->gives_none(seating->half))
+        return false;
+    return true;
   }
 
   // The buttons of the docking whose panels show, as the last hands them on.
@@ -1569,6 +1747,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (!named.empty() && std::ranges::find(kinds, named) == kinds.end())
         kinds.push_back(named);
     }
+    if (kind.empty() && left_out(word)) {
+      const std::string line = adding(word);
+      send(call, line);
+      call.reply(std::format("added the {} panel back, as {} does: panel focus {} gives it "
+                             "the keys once it shows",
+                             word,
+                             line,
+                             word));
+      return;
+    }
     if (kind.empty())
       throw std::runtime_error(
           std::format("no panel is a {}; the kinds seated are {}", word, joined(kinds)));
@@ -1725,8 +1913,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // no file, or a graph it added, goes with it instead, and so does its button. A node a
   // panel holds, as a terminal's own tab names its own, hides that panel; one the
   // docking part added, which a stack holds beside another tab, as a plus adds it, goes
-  // alone, the stack leaving its panel the content beside it.
+  // alone, the stack leaving its panel the content beside it. Its panels param then names
+  // the kinds that still show.
   void hide(VP::Call &call, const std::string &panel) override {
+    hide_panel(call, panel);
+    hold_shown(call);
+  }
+
+  void hide_panel(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     if (!seating_of(view, panel + std::string(bar_node))) {
       std::optional<Holder> holder = holder_of(view, panel);
@@ -1735,7 +1929,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (holder && !holder->halves.empty() && remove_added(call, view, panel))
         return;
       if (holder)
-        return hide(call, holder->panel);
+        return hide_panel(call, holder->panel);
     }
     if (const std::string deck = deck_in(view, panel);
         !deck.empty() && _written_read && !node_in(_written, deck) &&
@@ -1786,8 +1980,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // panel, each stack it is in showing the half holding it, so a part naming what it
   // shows in finds it after a move took it into another panel. A line to this view, as
   // open's naming where a file goes, finds it in the view as it runs too: a node inside
-  // a component, or one handing a port to a node a panel holds.
+  // a component, or one handing a port to a node a panel holds. A panel of a kind its desk
+  // left out, inside its node, comes back from the desk's lines, as its panels param
+  // naming the kind again adds it back, and shows. Its panels param then names the kinds
+  // that show.
   void show(VP::Call &call, const std::string &panel) override {
+    show_panel(call, panel);
+    hold_shown(call);
+  }
+
+  void show_panel(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     std::vector<Seating> way; // from the panel up, read before a line changes the view
     for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
@@ -1800,7 +2002,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (holder) {
       for (const std::string &line : fronts(view, *holder))
         send(call, line);
-      return show(call, holder->panel);
+      return show_panel(call, holder->panel);
+    }
+    if (const std::string_view kind = kind_of(top_of(_parent, panel));
+        way.empty() && nested() && owns(panel) && left_out(kind)) {
+      send(call, adding(kind));
+      return;
     }
     if (way.empty())
       throw std::runtime_error(
@@ -3107,6 +3314,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP::Upload<VP_VIEW::Character> _characters;
   std::vector<Seated> _seated; // as the docks lay them out now
   std::vector<Seam> _seams;    // and the seams between them
+  // The kinds of panel its kinds param lists, and those its panels param does, all of
+  // them while it lists none; the kinds gained, whose panels show once seated; the binds
+  // left in which nodes new inside its node are its own, as lines adding a kind back add
+  // them; and the nodes inside its node as the last bind found them.
+  std::vector<std::string> _kinds;
+  std::vector<std::string> _panels;
+  std::vector<std::string> _gained;
+  std::uint32_t _gaining = 0;
+  std::vector<std::string> _inside;
   // The dock its area's connection seats, which a drop near an edge goes beside; none
   // while that connection seats a panel alone.
   std::string _outermost;
