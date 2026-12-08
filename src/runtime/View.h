@@ -21,15 +21,21 @@ inline constexpr std::string_view manifest_file = "view.vlp";
 inline constexpr std::string_view contracts_folder = "contracts";
 inline constexpr std::string_view shared_folder = "shared";
 
+// The folder in a view's, or a node's, where a run keeps what it brings back at the next
+// start (RA04).
+inline constexpr std::string_view session_folder = ".vulpen";
+
 // A hidden file, or one in a hidden folder, as .vulpen/ in a view's, which parts rewrite
 // as they go and no node's files list; the folders above it may be hidden too, as a
-// person's checkout can be.
+// person's checkout can be. Anything at any depth in a session folder is hidden, as a
+// part may keep folders of its own there; a checkout is never inside one.
 inline bool hidden(const std::filesystem::path &path) {
   const std::filesystem::path normal = path.lexically_normal();
   const auto dotted = [](const std::filesystem::path &part) {
     return part.string().starts_with('.');
   };
-  return dotted(normal.filename()) || dotted(normal.parent_path().filename());
+  return dotted(normal.filename()) || dotted(normal.parent_path().filename()) ||
+         std::ranges::find(normal, std::filesystem::path(session_folder)) != normal.end();
 }
 
 // A name joins a manifest's section headers, its endpoints, the command line and a

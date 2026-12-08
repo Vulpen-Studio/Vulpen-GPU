@@ -631,7 +631,7 @@ bool Runtime::start() {
     open_window(title(view));
   _ports.attach(_window ? &*_window : nullptr);
   // The kind of GPU a person chose for the launches of this view.
-  const std::filesystem::path choice = kept / ".vulpen" / "gpu.ini";
+  const std::filesystem::path choice = kept / session_folder / "gpu.ini";
   std::string prefer = Preference::read(choice);
   _engine.emplace(_log, _window ? &*_window : nullptr, prefer);
   _preference.emplace(_commands, _log, *_engine, choice, std::move(prefer));
