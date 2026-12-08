@@ -89,6 +89,9 @@ struct Document {
   // A line deleted its file while it held changes, which it keeps until written or
   // closed.
   bool gone = false;
+  // tab new opened it with no name yet: its path is a stand-in in its project's folder,
+  // where no file is, until write <file> names it.
+  bool unnamed = false;
   // The file as it was read or last written, so write sees a change on disk since, by a
   // line or another program, and the editor shows one it holds no changes of.
   std::string disk;
@@ -144,6 +147,10 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   bool changed() const override;
   void show(VP::FilePort &files, std::string_view path, VP::File watched) override;
   void write(VP::Call &call, bool force) override;
+  void write_as(VP::Call &call, std::string_view path, bool force);
+  void begin_name(VP::Call &call, const Document &document) const;
+  void open_unnamed(std::string path);
+  std::string unnamed_path(VP::Call &call, const VP_VIEW::Editor &editor) const;
   void close(VP::Call &call, std::string_view path, bool force) override;
   void
   close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside beside) override;
@@ -217,6 +224,8 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP::Command _close_all;
   VP::Command _find;
   VP::Command _move;
+  VP::Command _new_tab;
+  VP::Command _show_tab;
   VP::Command _jump;
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset

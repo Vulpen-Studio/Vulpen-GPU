@@ -67,6 +67,13 @@ constexpr std::string_view file_param = "file";
 // no value holds those.
 constexpr std::string_view files_param = "files";
 constexpr std::string_view unnamable = ", #";
+// The name of a file tab new opens with no name yet, numbered from 1, the first no file
+// of its folder has and no editor holds; write <file> gives it its name.
+constexpr std::string_view unnamed_name = "untitled-";
+// A file with no name yet takes one in the terminal: write begun there, where a terminal
+// takes type begin, and the keys given to it, where the docking part seats one.
+constexpr std::string_view begin_usage = "type begin [<value>...]";
+constexpr std::string_view panel_focus_usage = "panel focus <value>";
 // How deep source follows the headers a file includes, how many files it reads at most,
 // and how large one, so a key press reads a bounded share of the tree.
 constexpr std::size_t include_depth = 3;
@@ -103,18 +110,19 @@ std::string joined(const std::vector<std::string> &lines, bool crlf) {
   return text;
 }
 
-// Its folder and name, which tell apart the many view.vlp of a project, and a mark while
-// it has changes.
 // Whether a file is in its folder, as the file port lists it.
 bool there(VP::FilePort &files, const std::filesystem::path &path) {
   const std::vector<std::string> names = files.list(path.parent_path().string());
   return std::ranges::find(names, path.filename().string()) != names.end();
 }
 
+// Its folder and name, which tell apart the many view.vlp of a project, or for a file
+// with no name yet its stand-in alone, and a mark while it has changes.
 std::string label_of(const Document &document) {
   const std::filesystem::path path(document.path);
-  return std::format("{}/{}{}{}",
-                     path.parent_path().filename().string(),
+  return std::format("{}{}{}{}",
+                     document.unnamed ? std::string()
+                                      : path.parent_path().filename().string() + "/",
                      path.filename().string(),
                      document.gone ? " (deleted)" : "",
                      document.changed ? "*" : "");
@@ -554,13 +562,16 @@ void Text::bind(VP::Bind &node) {
   *_editors = _before ? *_before : VP_VIEW::Editors{};
   _editors->push_back(this);
   if (_head) {
-    _write = node.command("write",
+    _write = node.command("write [<file>]",
                           "saves the file the editor in focus shows, where a line "
                           "moved it, unless it went or changed on disk since it was "
-                          "read");
-    _write_force = node.command("write force",
+                          "read; with a file, there, unless a file is there, its tab "
+                          "showing it from then on; one with no name yet begins write "
+                          "in the terminal for its name");
+    _write_force = node.command("write force [<file>]",
                                 "saves the file the editor in focus shows where it is "
-                                "named, whatever became of it on disk since");
+                                "named, whatever became of it on disk since; with a "
+                                "file, there, over what is there");
     _close = node.command("close [<file>]",
                           "closes a file an editor holds, or with none the one the "
                           "editor in focus shows, unless it has changes");
@@ -584,6 +595,14 @@ void Text::bind(VP::Bind &node) {
     _move = node.command("tab move <file> <file>",
                          "puts the first file's tab where the second's is, in the editor "
                          "holding both, as a drag of one onto the other does");
+    _new_tab =
+        node.command("tab new [<node>]",
+                     "opens a file with no name yet in the editor named, or in the "
+                     "one in focus, as its panel's plus does; write <file> saves "
+                     "it under a name");
+    _show_tab = node.command("tab show <file>",
+                             "shows a file an editor holds, as a press on its tab does: "
+                             "one with no name yet too, where open finds no file");
     _jump = node.command(
         "jump [<value>]",
         "shows where the name at the caret of the editor in focus comes from, or the "
@@ -1062,11 +1081,19 @@ void Text::write_lines(VP::Cook &frame,
   frame.write(_characters, written.character_count); // the used length glyphs draws
 }
 
+// The editor as the text part it is, as every editor of a chain is one, for what the
+// editors' contract leaves out.
+Text &text_of(VP_VIEW::Editor &editor) {
+  return dynamic_cast<Text &>(editor);
+}
+
 // Only the last of the chain registers commands, for the editors it was handed and
-// itself: write, find and jump act on the editor in focus, or the one in focus last, of
-// the desk shown, and close on the editor holding the file named, or with none on that
-// one. A file the param names opens first, so a script's line after open finds it; one
-// another desk holds waits for the cook, which refuses it, as this line is another's.
+// itself: write, find, jump and tab new act on the editor in focus, or the one in focus
+// last, of the desk shown, and close and tab show on the editor holding the file named,
+// or with none on that one. Write with a file saves the file shown there, unless another
+// tab holds it. A file the param names opens first, so a script's line after open finds
+// it; one another desk holds waits for the cook, which refuses it, as this line is
+// another's.
 void Text::command(VP::Call &call) {
   const auto view_of = [&](std::string_view name) { return call.view(name); };
   const std::string current(call.commands().current());
@@ -1075,8 +1102,38 @@ void Text::command(VP::Call &call) {
     _opening = false;
     route(call.files(), acted_on);
   }
-  if (call.is(_write) || call.is(_write_force)) {
+  if ((call.is(_write) || call.is(_write_force)) && call.arguments().empty()) {
     acted_on.write(call, call.is(_write_force));
+  } else if (call.is(_write) || call.is(_write_force)) {
+    const std::string_view path = call.arguments().front();
+    const VP_VIEW::Editor *const holding = holder(path);
+    if (holding && (holding != &acted_on || acted_on.shown() != path))
+      throw std::runtime_error(
+          std::format("{} is open in an editor: write saves it as its "
+                      "tab shows it, and close closes it",
+                      path));
+    text_of(acted_on).write_as(call, path, call.is(_write_force));
+  } else if (call.is(_new_tab)) {
+    VP_VIEW::Editor *const editor =
+        call.arguments().empty() ? &acted_on : holder_named(call.arguments().front());
+    if (!editor)
+      throw std::runtime_error(
+          std::format("{} is no editor: tab new takes a text node, as the focus names it",
+                      call.arguments().front()));
+    text_of(*editor).open_unnamed(unnamed_path(call, *editor));
+    call.reply(std::format("opened {} in {}, with no name yet: write <file> saves it",
+                           std::filesystem::path(editor->shown()).filename().string(),
+                           editor->name()));
+  } else if (call.is(_show_tab)) {
+    const std::string_view path = call.arguments().front();
+    VP_VIEW::Editor *const editor = holder(path);
+    if (!editor)
+      throw std::runtime_error(
+          std::format("{} is not open in an editor; open opens a file", path));
+    editor->show(call.files(), path, {});
+    call.reply(std::format("showed {} in {}",
+                           std::filesystem::path(path).filename().string(),
+                           editor->name()));
   } else if (call.is(_close) || call.is(_close_force) || call.is(_close_left) ||
              call.is(_close_right) || call.is(_close_all)) {
     const std::string_view named =
@@ -1520,6 +1577,8 @@ void Text::write(VP::Call &call, bool force) {
   if (_documents.empty())
     throw std::runtime_error("no file is open");
   Document &document = _documents[_shown];
+  if (document.unnamed)
+    return begin_name(call, document);
   VP::FilePort &files = call.files();
   if (!force) {
     const std::filesystem::path path(document.path);
@@ -1546,6 +1605,93 @@ void Text::write(VP::Call &call, bool force) {
   call.reply(std::format("wrote {}", document.path));
 }
 
+// The file shown saved as the file named, which its tab shows from then on, as a file
+// with no name yet takes one; the file it was stays as last written, and the param
+// naming it names this one. Not over a file there unasked, nor as a folder (A02).
+void Text::write_as(VP::Call &call, std::string_view path, bool force) {
+  follow(call.files(), call.commands());
+  if (_documents.empty())
+    throw std::runtime_error("no file is open");
+  Document &document = _documents[_shown];
+  if (path == document.path)
+    return write(call, force);
+  VP::FilePort &files = call.files();
+  const std::filesystem::path named(path);
+  const std::vector<std::string> names = files.list(named.parent_path().string());
+  if (std::ranges::find(names, named.filename().string() + '/') != names.end())
+    throw std::runtime_error(
+        std::format("{} is a folder: write takes the path of a file in it", path));
+  if (!force && std::ranges::find(names, named.filename().string()) != names.end())
+    throw std::runtime_error(
+        std::format("a file is at {}: write force {} writes over it", path, path));
+  const std::string was = document.unnamed
+                              ? std::filesystem::path(document.path).filename().string()
+                              : document.path;
+  std::string text = joined(document.lines, document.crlf);
+  files.save(path, text);
+  if (document.path == _file) {
+    _file = path;
+    call.commands().send(std::format("{}: param set {} file {}", _view, _name, path));
+  }
+  document.path = std::string(path);
+  document.unnamed = false;
+  document.syntax = syntax_of(path);
+  document.wraps = path.ends_with(prose);
+  document.restyle = true;
+  document.watched = {}; // of where it was, till the next bind watches it here
+  document.disk = std::move(text);
+  document.changed = false;
+  document.gone = false;
+  document.saved = document.undone.size();
+  name_tabs();
+  call.reply(std::format("wrote {} as {}", was, path));
+}
+
+// A file with no name yet takes one in the terminal, where a terminal takes type begin:
+// write begun there, the keys given to it where the docking part seats one, for the
+// person to type the name after; else the line refuses, naming the line that saves it.
+void Text::begin_name(VP::Call &call, const Document &document) const {
+  const std::vector<VP::Usage> usages = call.commands().usages();
+  const auto takes = [&](std::string_view usage) {
+    return std::ranges::find(usages, usage, &VP::Usage::usage) != usages.end();
+  };
+  const std::string name = std::filesystem::path(document.path).filename().string();
+  if (!takes(begin_usage))
+    throw std::runtime_error(
+        std::format("{} has no name yet: write <file> saves it under one", name));
+  call.commands().send(std::format("{}: type begin write \"\"", _view));
+  if (takes(panel_focus_usage))
+    call.commands().send(std::format("{}: panel focus terminal", _view));
+  call.reply(std::format("began write in the terminal, for the name of {}", name));
+}
+
+// An empty file with no name yet, shown, by its stand-in, as tab new opens it.
+void Text::open_unnamed(std::string path) {
+  _documents.push_back({.path = std::move(path), .lines = lines_of({}), .unnamed = true});
+  _shown = _documents.size() - 1;
+  _dragging = false;
+  _follow = true;
+  name_tabs();
+}
+
+// The stand-in of a file tab new opens in the editor: untitled-1 on, in the folder of the
+// view its desk is for, the first that no file there has and no editor holds.
+std::string Text::unnamed_path(VP::Call &call, const VP_VIEW::Editor &editor) const {
+  const std::optional<std::string> &project = editor.project();
+  const VP::View *const view =
+      call.view(!project || *project == start_project ? std::string_view()
+                                                      : std::string_view(*project));
+  const std::filesystem::path folder =
+      (view ? view->file : call.view().file).parent_path();
+  const std::vector<std::string> names = call.files().list(folder.string());
+  for (std::size_t number = 1;; ++number) {
+    const std::string name = std::format("{}{}", unnamed_name, number);
+    const std::string path = (folder / name).string();
+    if (std::ranges::find(names, name) == names.end() && !holder(path))
+      return path;
+  }
+}
+
 // The file named, as a tab's close mark names it, or the one shown; one with changes only
 // by force, so nothing typed goes unasked. The file shown keeps showing, and when it is
 // the one closed, the one after it, or else the one before.
@@ -1562,9 +1708,10 @@ void Text::close(VP::Call &call, std::string_view path, bool force) {
   }
   if (_documents[at].changed && !force)
     throw std::runtime_error(
-        std::format("{} has changes: {}write saves them, and close force drops them",
+        std::format("{} has changes: {}{} saves them, and close force drops them",
                     label_of(_documents[at]),
-                    at == _shown ? "" : "a press on its tab, then "));
+                    at == _shown ? "" : "a press on its tab, then ",
+                    _documents[at].unnamed ? "write <file>" : "write"));
   const std::string closed =
       std::format("closed {}{}",
                   label_of(_documents[at]),
@@ -1633,11 +1780,13 @@ void Text::reopen(VP::Cook &frame) {
 
 // Its files param names the files it holds, in their tabs' order, set once they change,
 // so the log holds every tab, and a replay, as quit restart's, or a desk's file brings
-// each back, not only the file open named last (V08). Compared without a copy, as a frame
-// allocates nothing (CPP10); never while its node goes, as with its desk.
+// each back, not only the file open named last (V08); a file with no name yet stays out,
+// as no file is there to open. Compared without a copy, as a frame allocates nothing
+// (CPP10); never while its node goes, as with its desk.
 void Text::name_files(VP::Cook &frame) {
   const auto nameable = [](const Document &document) {
-    return document.path.find_first_of(unnamable) == std::string::npos;
+    return !document.unnamed &&
+           document.path.find_first_of(unnamable) == std::string::npos;
   };
   auto paths =
       _documents | std::views::filter(nameable) | std::views::transform(&Document::path);
@@ -1781,10 +1930,13 @@ void Text::name_tabs() {
     _tabs->push_back({.label = std::string(empty_tab), .current = true});
   std::string changed;
   std::size_t count = 0;
+  bool nameless = false;
   for (std::size_t at = 0; at < _documents.size(); ++at) {
-    // open refuses a path that names nothing, so a file gone is shown as open shows it.
+    // open refuses a path that names nothing, so a file gone is shown as open shows it,
+    // and one with no name yet as tab show does.
     const std::string shows =
-        _documents[at].gone
+        _documents[at].unnamed ? std::format("tab show {}", _documents[at].path)
+        : _documents[at].gone
             ? std::format("{}: param set {} file {}", _view, _name, _documents[at].path)
             : std::format("open {}", _documents[at].path);
     _tabs->push_back({.label = label_of(_documents[at]),
@@ -1797,13 +1949,16 @@ void Text::name_tabs() {
                       .menu = std::format("menu tab for {}", _documents[at].path)});
     if (!_documents[at].changed)
       continue;
+    nameless = nameless || _documents[at].unnamed;
     changed.append(count++ == 0 ? "" : ", ").append(_tabs->back().label);
   }
-  _unsaved = count == 0 ? std::string()
-                        : std::format("{} {} changes: write saves the file shown, and "
-                                      "close force drops its changes",
-                                      changed,
-                                      count == 1 ? "has" : "have");
+  _unsaved = count == 0
+                 ? std::string()
+                 : std::format("{} {} changes: write saves the file shown, {}and "
+                               "close force drops its changes",
+                               changed,
+                               count == 1 ? "has" : "have",
+                               nameless ? "write <file> one with no name yet, " : "");
 }
 
 } // namespace

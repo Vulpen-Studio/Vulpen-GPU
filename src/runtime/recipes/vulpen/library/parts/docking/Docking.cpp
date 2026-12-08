@@ -557,7 +557,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "gets an empty one beside it, which graph pin fills; into its "
                          "own middle, as its plus, a panel gets a new tab: a graph's a "
                          "copy, with a terminal of its own, a terminal's a copy holding "
-                         "no conversation, an output panel empty pins");
+                         "no conversation, an editor's a file with no name yet, an "
+                         "output panel empty pins");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows; a graph split "
@@ -1872,13 +1873,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A tab of the panel's kind, as its plus adds one, showing, stacked with what it holds:
   // a copy of the graph it shows, with a terminal of its own, or of the terminal, holding
-  // no conversation, which takes the keys, or in an output panel empty pins, which graph
-  // pin fills.
+  // no conversation, which takes the keys; in an editor a file with no name yet, which
+  // takes them too; in an output panel empty pins, which graph pin fills.
   void add_tab(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     const std::optional<Content> shown = shown_content(view, panel);
     const VP_VIEW::Graph *const graph = shown ? graph_of(*shown) : nullptr;
     const VP_VIEW::Terminal *const terminal = shown ? terminal_in(*shown) : nullptr;
+    const VP_VIEW::Editor *const editor = shown ? editor_of(*shown) : nullptr;
     const std::string pins = pins_of(view, panel);
     const std::string kept = pins.empty() ? deck_in(view, panel) : pins;
     if (graph) {
@@ -1886,12 +1888,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } else if (terminal) {
       send(call,
            std::format("focus {}", add_terminal(call, *terminal, panel, panel, middle)));
+    } else if (editor) {
+      send(call, std::format("tab new {}", editor->name()));
+      send(call, std::format("focus {}", editor->name()));
     } else if (!kept.empty()) {
       const std::string project(param_value(*node_in(view, kept), project_param));
       add_pins(call, project, {}, panel, panel, middle);
     } else {
       throw std::runtime_error(std::format("{} takes no new tab: a graph's panel, a "
-                                           "terminal's or an output panel takes one",
+                                           "terminal's, an editor's or an output panel "
+                                           "takes one",
                                            panel));
     }
   }
@@ -1901,7 +1907,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!pins_of(view, panel).empty() || !deck_in(view, panel).empty())
       return true;
     const std::optional<Content> shown = shown_content(view, panel);
-    return shown && (graph_of(*shown) || terminal_in(*shown));
+    return shown && (graph_of(*shown) || terminal_in(*shown) || editor_of(*shown));
   }
 
   // The content a panel shows, through each stack the half it shows; none for none.

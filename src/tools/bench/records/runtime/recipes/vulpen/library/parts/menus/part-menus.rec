@@ -28,7 +28,7 @@ zoom in <link> -> throws runtime_error: "zoom in <link> takes more columns than 
 "[node\ncd ..\n" -> throws runtime_error: "menu.ini:1: a section is a kind of thing pressed in brackets, as [node]"
 "[point]\ncd ..\n" -> throws runtime_error: "menu.ini:1: [point] is a word the menu command takes itself"
 "cd ..\n" -> throws runtime_error: "menu.ini:1: a line comes under a section, as [node]"
-the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped 18", "port 7", "joined 7", "manifest 10", ..., "tab 3", "chat 2", "terminal 1", "project 7"] (25 items, those between #175f72cf43f0ac1b)
+the library's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped 18", "port 7", "joined 7", "manifest 10", ..., "tab 4", "chat 2", "terminal 1", "project 7"] (25 items, those between #175f72cf43f0ac1b)
 
 ## Lines.h/only_marks
 "" -> true
