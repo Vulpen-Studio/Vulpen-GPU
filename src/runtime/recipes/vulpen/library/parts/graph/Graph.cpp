@@ -333,6 +333,18 @@ float corner_in(const VP_VIEW::Rect &box, float most) {
       most, static_cast<float>(std::min(box.extent.x, box.extent.y)) * corner_share);
 }
 
+// What control does over a box's image while it is held there, so a press or a turn that
+// moves nothing says why: whole, the image fills its box and no edge shows (5c), so only
+// the wheel up brings it nearer, and a drag moves it once it is.
+std::string told_look(const std::string &image, float zoom) {
+  if (zoom <= 1.0f)
+    return std::format("the wheel up brings {} nearer; a drag then moves it", image);
+  return std::format(
+      "{} {:.1f} times nearer: a drag moves it; the wheel down takes it back",
+      image,
+      zoom);
+}
+
 } // namespace
 
 void Graph::bind(VP::Bind &node) {
@@ -2894,12 +2906,18 @@ std::string Graph::cut_under() const {
 
 // The rows of the curve under the pointer, a row each of the curves when several share
 // the place, as a lane's do, of a box's rows past listed_room, or of its name or row cut
-// short, whole, and where they show.
+// short, whole, and where they show; with control over a box's image, what control does
+// there.
 void Graph::write_tip() {
   _tip->clear();
   *_tip_place = {};
   const glm::ivec2 cell(_font->font.cell);
-  if (toggle_under(_pointer) != no_box)
+  if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
+    const std::string &image = *shown_in(at);
+    const auto look = _looks.find(image);
+    _tip->push_back(
+        {.label = told_look(image, look == _looks.end() ? 1.0f : look->second.zoom)});
+  } else if (toggle_under(_pointer) != no_box)
     _tip->push_back({.label = std::string(interact_param)});
   else if (_hovered_more < _boxes.boxes.size() && cell.x > 0)
     tell_more(*_tip,
