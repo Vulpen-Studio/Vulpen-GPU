@@ -226,8 +226,11 @@ class Desks final : public VP::Operator {
   }
 
   // The project of the project tab a number counts to, from 1 at the menubar's left, as
-  // the tabs list them, switched to as a press on the tab does; refused naming the
-  // numbers there are tabs for.
+  // the tabs list them, switched to as a press on the tab does, which sends this line;
+  // refused naming the numbers there are tabs for. The keys go to its desk with the
+  // switch, as the keys part hands on those that came after the press only at the next
+  // frame, which shows the desk: a focus line from the cook that sees the switch would
+  // come a frame after them.
   void show_tab(VP::Call &call, std::string_view word) const {
     std::size_t number = 0;
     const auto [end, error] =
@@ -255,6 +258,7 @@ class Desks final : public VP::Operator {
                     tabs.size()));
     const std::string &view = tabs[number - 1]->view;
     call.commands().send(std::format("view switch {}", view));
+    give_keys(*call.view(_view), call.commands(), *tabs[number - 1]);
     call.reply(
         std::format("switched to {}, the menubar's project tab {}: lines go to it now",
                     view,
@@ -864,7 +868,7 @@ class Desks final : public VP::Operator {
       _tabs_named = false;
       _changed = true; // so the projects' file names the desk shown
       if (first ? focus.empty() : !in_desk(focus, _shown))
-        give_keys(frame, *desk_named(_shown));
+        give_keys(*frame.view(_view), frame.commands(), *desk_named(_shown));
       return;
     }
     if (Desk *const shown = desk_named(_shown);
@@ -876,14 +880,13 @@ class Desks final : public VP::Operator {
   // else to the one its focus param names, while the desk holds that, as it may leave its
   // panel out. A focus line answers nothing as it works, as a press into a panel sends
   // one; one refused says so in the log.
-  void give_keys(VP::Cook &frame, const Desk &desk) {
-    const VP::View &own = *frame.view(_view);
+  void give_keys(const VP::View &own, VP::CommandPort &commands, const Desk &desk) const {
     const std::string to =
         !desk.focus.empty() && holds_member(own, desk.focus) ? desk.focus
         : _focus.empty()                                     ? std::string()
                          : std::format("{}.{}.{}", _name, desk.name, _focus);
     if (!to.empty() && holds_member(own, to))
-      frame.commands().send(std::format("{}: focus {}", _view, to));
+      commands.send(std::format("{}: focus {}", _view, to));
   }
 
   // Each file of lines a desk for the view comes from, in order, handed on.
@@ -960,19 +963,20 @@ class Desks final : public VP::Operator {
            VP::within(node.substr(_name.size() + 1), desk);
   }
 
-  // A tab each project's desk, whose press switches to its view, at the end of the strip
-  // that shows them, so they stay in view: filled green while its desk shows, its label
-  // blue while another does, as one of them is on. Its close mark closes the project, as
-  // the desk is the project's. The start view's and the GUI's own desk have none, as a
-  // line switches to them.
+  // A tab each project's desk, whose press switches to its view by view tab, which gives
+  // its desk the keys at once, at the end of the strip that shows them, so they stay in
+  // view: filled green while its desk shows, its label blue while another does, as one of
+  // them is on. Its close mark closes the project, as the desk is the project's. The
+  // start view's and the GUI's own desk have none, as a line switches to them.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
     _tabs->clear();
+    std::size_t number = 0;
     for (const Desk &desk : _desks)
       if (project(desk))
         _tabs->push_back({.label = desk.view,
-                          .command = std::format("view switch {}", desk.view),
+                          .command = std::format("view tab {}", ++number),
                           .current = desk.name == _shown,
                           .close = std::format("view close {}", desk.view),
                           .toggles = true,
