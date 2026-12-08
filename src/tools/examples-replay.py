@@ -618,8 +618,10 @@ def examples(scratch: Path) -> list[Example]:
         no(f"ide: panel move {desk}.editor2-panel {desk}.graph-panel middle",
            "holds one kind"),
         ok(f"ide: panel move {desk}.editor2-panel {desk}.editor-panel middle"),
-        no(f"ide: panel move {desk}.graph-panel {desk}.graph-panel middle",
-           "only at an edge"),
+        # A panel moved into itself adds a tab of its kind, as its + does: a graph's copy,
+        # whose tab's x hides it again.
+        ok(f"ide: panel move {desk}.graph-panel {desk}.graph-panel middle"),
+        ok(f"ide: panel hide {desk}.graph2.graph"),
         # A graph splits off a copy beside itself, with a terminal of its own, which
         # panel hide takes away again.
         ok(f"ide: panel move {desk}.graph-panel {desk}.graph-panel bottom"),
