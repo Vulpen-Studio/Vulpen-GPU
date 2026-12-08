@@ -293,7 +293,7 @@ void Log::print(Level level,
       std::string_view(_line).substr(mark.text.size() + 1);
   if (shown) {
     emit(mark.text, mark.color, after_mark);
-    keep(level, mark.text, after_mark);
+    keep(level, mark.text, after_mark, view);
   } else {
     to_file(mark.text, after_mark);
   }
@@ -323,7 +323,7 @@ void Log::print_repeats() const {
     return;
   }
   emit(repeat.text, repeat.color, counted);
-  keep(Level::info, repeat.text, counted);
+  keep(Level::info, repeat.text, counted, _previous_view);
 }
 
 std::size_t Log::take(std::vector<Logged> &lines) const {
@@ -331,13 +331,17 @@ std::size_t Log::take(std::vector<Logged> &lines) const {
   return std::exchange(_count, 0);
 }
 
-// Into a line kept before, so its text's room is reused.
-void Log::keep(Level level, std::string_view mark, std::string_view text) const {
+// Into a line kept before, so its text's room is reused, and its view's.
+void Log::keep(Level level,
+               std::string_view mark,
+               std::string_view text,
+               std::string_view view) const {
   if (_count == _kept.size())
     _kept.emplace_back();
   Logged &line = _kept[_count++];
   line.level = level;
   line.text.assign(mark).append(" ").append(text);
+  line.view.assign(view);
 }
 
 void Log::clears_row(bool clears) const {

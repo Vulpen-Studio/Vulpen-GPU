@@ -179,9 +179,11 @@ template <> struct Shown<Tag> {
   }
 };
 
+// With the view it is about, when not the start view, as a desk's terminal sorts it by.
 template <> struct Shown<Logged> {
   static std::string text(const Logged &line, Names &names) {
-    return show(line.level, names) + " " + escaped(line.text);
+    return show(line.level, names) + " " + escaped(line.text) +
+           (line.view.empty() ? "" : " about view " + escaped(line.view));
   }
 };
 

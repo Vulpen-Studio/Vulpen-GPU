@@ -58,6 +58,9 @@ class Crash;
 struct Logged {
   Level level = Level::info;
   std::string text;
+  // The view of the node it is about, by the name a line addresses it with: empty for
+  // the start view's nodes and for a line about none.
+  std::string view;
 };
 
 // The bottom of the tree: every module logs, so this header includes nothing of ours.
@@ -161,7 +164,10 @@ private:
   void emit(std::string_view tag, const char *color, std::string_view text) const;
   void to_file(std::string_view tag, std::string_view text) const;
   void stamp(std::string_view tag, std::string_view text, std::time_t &second) const;
-  void keep(Level level, std::string_view mark, std::string_view text) const;
+  void keep(Level level,
+            std::string_view mark,
+            std::string_view text,
+            std::string_view view) const;
   void add_to_file() const;
   void save() const;
   void remember(Level level, Tag tag, std::string_view node, std::string_view text) const;
