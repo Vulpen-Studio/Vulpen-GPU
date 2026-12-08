@@ -1,13 +1,14 @@
-# GitHub keeps a repository's traffic for 14 days only. Each Monday this keeps it as CSV
+# GitHub keeps a repository's traffic for 14 days only. Each day this keeps it as CSV
 # files on the traffic branch, apart from the code (.github/traffic.py says which). Reading
 # traffic takes a token with read access to the repository's administration, the secret
 # TRAFFIC_TOKEN; the workflow's own token writes the branch, and its pushes start no other
-# workflow. GitHub runs a schedule from the default branch only.
+# workflow. GitHub runs a schedule from the default branch only, and may start it hours
+# late or skip it: run daily, the next run still finds the days a skipped one would keep.
 name: traffic
 
 on:
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:
