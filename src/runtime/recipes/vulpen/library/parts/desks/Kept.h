@@ -1,11 +1,15 @@
 #pragma once
 
+#include "runtime/Operator.h"
 #include "runtime/View.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
 #include <format>
+#include <ranges>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,7 +18,8 @@
 // the one file that builds the part, as the class does: how the lines of a desk's files
 // mark its names, and what the desks part keeps as a person left it, between runs: of a
 // desk, in a file in its view's folder, the lines that add it as it is; of the projects,
-// in a file in the start view's, the lines that host them again and show the one shown.
+// in a file in the start view's, the lines that host them again and show the one shown;
+// and how it reads them back.
 namespace {
 
 // "But Mary kept all these things, and pondered them in her heart." Luke 2:19
@@ -200,6 +205,50 @@ std::string kept_text(const VP::View &own,
           .append(1, '\n');
   }
   return text;
+}
+
+// Whether a file is there, as an empty one reads the same as none.
+bool exists(VP::FilePort &files, const std::string &path) {
+  const std::filesystem::path file(path);
+  const std::vector<std::string> names = files.list(file.parent_path().string());
+  return std::ranges::find(names, file.filename().string()) != names.end();
+}
+
+// The folder of a view's manifest, as a move names it; none for no view.
+std::filesystem::path folder_of(VP::Cook &frame, std::string_view view) {
+  const VP::View *const hosted = frame.view(view);
+  return hosted ? hosted->file.parent_path().lexically_normal() : std::filesystem::path();
+}
+
+// What a desk's file in a view's folder holds; empty for none, and for one that cannot
+// be read, as the log says.
+std::string read_kept(VP::Cook &frame, const std::filesystem::path &folder) {
+  const std::string path = (folder / kept_folder / desk_file).string();
+  if (folder.empty() || !exists(frame.files(), path))
+    return {};
+  try {
+    return frame.files().read(path);
+  } catch (const std::runtime_error &failure) {
+    frame.log(VP::Level::warn, failure.what());
+    return {};
+  }
+}
+
+// Why a line of hosted.log is not for this run; empty for one that is: a view add of a
+// view not hosted yet whose manifest is there, or a view switch to a view hosted.
+std::string left_out(VP::Cook &frame, std::string_view line) {
+  std::vector<std::string_view> words;
+  for (const auto word : std::views::split(line, ' '))
+    words.emplace_back(word.begin(), word.end());
+  if (words.size() == 4 && words[0] == "view" && words[1] == "add")
+    return frame.view(words[2]) ? std::format("{} is hosted already", words[2])
+           : !exists(frame.files(), std::string(words[3]))
+               ? std::format("{} is gone", words[3])
+               : std::string();
+  if (words.size() == 3 && words[0] == "view" && words[1] == "switch")
+    return frame.view(words[2]) ? std::string()
+                                : std::format("{} is not hosted", words[2]);
+  return "it is no view add or view switch";
 }
 
 } // namespace

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -19,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -106,6 +108,10 @@ class Desks final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _name = node.name();
     _view = node.view_name();
+    _view_tab = node.command("view tab <value>",
+                             "shows the project of the menubar's project tab the number "
+                             "counts to, from 1 at the left, as a press on the tab does; "
+                             "alt+1 to alt+4 send it for the first four");
     const std::filesystem::path folder = node.view().file.parent_path();
     const auto files = [&](std::string_view param) {
       std::vector<Lines> read;
@@ -182,6 +188,47 @@ class Desks final : public VP::Operator {
     name_tabs();
   }
 
+  void command(VP::Call &call) override {
+    if (call.is(_view_tab))
+      show_tab(call, call.arguments().front());
+  }
+
+  // The project of the project tab a number counts to, from 1 at the menubar's left, as
+  // the tabs list them, switched to as a press on the tab does; refused naming the
+  // numbers there are tabs for.
+  void show_tab(VP::Call &call, std::string_view word) const {
+    std::size_t number = 0;
+    const auto [end, error] =
+        std::from_chars(word.data(), word.data() + word.size(), number);
+    if (error != std::errc() || end != word.data() + word.size() || number == 0)
+      throw std::runtime_error(std::format(
+          "view tab takes the number of a project tab, counted from 1 at the menubar's "
+          "left: {} is none",
+          word));
+    std::vector<const Desk *> tabs;
+    for (const Desk &desk : _desks)
+      if (project(desk))
+        tabs.push_back(&desk);
+    if (tabs.empty())
+      throw std::runtime_error("the menubar shows no project tab, as no project is "
+                               "hosted: view load <project> hosts one");
+    if (number > tabs.size())
+      throw std::runtime_error(
+          tabs.size() == 1
+              ? std::format("the menubar shows one project tab: view tab 1 shows it")
+              : std::format(
+                    "the menubar shows {} project tabs: view tab 1 to view tab {} "
+                    "shows one",
+                    tabs.size(),
+                    tabs.size()));
+    const std::string &view = tabs[number - 1]->view;
+    call.commands().send(std::format("view switch {}", view));
+    call.reply(
+        std::format("switched to {}, the menubar's project tab {}: lines go to it now",
+                    view,
+                    number));
+  }
+
   // The projects the last run left hosted, from the start view's hosted.log, and the one
   // it showed: at the first frame, while the run hosts none and no desk came back from a
   // replay, as quit restart's, so a run whose lines host projects starts as they say. A
@@ -212,23 +259,6 @@ class Desks final : public VP::Operator {
             std::format("{}: {} was refused, so the run starts without it", path, line));
       return true;
     });
-  }
-
-  // Why a line of hosted.log is not for this run; empty for one that is: a view add of a
-  // view not hosted yet whose manifest is there, or a view switch to a view hosted.
-  static std::string left_out(VP::Cook &frame, std::string_view line) {
-    std::vector<std::string_view> words;
-    for (const auto word : std::views::split(line, ' '))
-      words.emplace_back(word.begin(), word.end());
-    if (words.size() == 4 && words[0] == "view" && words[1] == "add")
-      return frame.view(words[2]) ? std::format("{} is hosted already", words[2])
-             : !exists(frame.files(), std::string(words[3]))
-                 ? std::format("{} is gone", words[3])
-                 : std::string();
-    if (words.size() == 3 && words[0] == "view" && words[1] == "switch")
-      return frame.view(words[2]) ? std::string()
-                                  : std::format("{} is not hosted", words[2]);
-    return "it is no view add or view switch";
   }
 
   // The desks a replay of the log added, as a restart's, each for the view the param its
@@ -324,13 +354,6 @@ class Desks final : public VP::Operator {
   Desk *desk_named(std::string_view name) {
     const auto found = std::ranges::find(_desks, name, &Desk::name);
     return found == _desks.end() ? nullptr : &*found;
-  }
-
-  // The folder of a view's manifest, as a move names it; none for no view.
-  static std::filesystem::path folder_of(VP::Cook &frame, std::string_view view) {
-    const VP::View *const hosted = frame.view(view);
-    return hosted ? hosted->file.parent_path().lexically_normal()
-                  : std::filesystem::path();
   }
 
   // The view coming that a desk's view became: the one hosted from where lines moved
@@ -501,20 +524,6 @@ class Desks final : public VP::Operator {
         add(frame.files().text(file.file));
       }
     return std::format("{:016x}", hash);
-  }
-
-  // What a desk's file in a view's folder holds; empty for none, and for one that cannot
-  // be read, as the log says.
-  static std::string read_kept(VP::Cook &frame, const std::filesystem::path &folder) {
-    const std::string path = (folder / kept_folder / desk_file).string();
-    if (folder.empty() || !exists(frame.files(), path))
-      return {};
-    try {
-      return frame.files().read(path);
-    } catch (const std::runtime_error &failure) {
-      frame.log(VP::Level::warn, failure.what());
-      return {};
-    }
   }
 
   // Each desk's file, once an edit rebuilt the view, written where the desk changed, so
@@ -733,13 +742,6 @@ class Desks final : public VP::Operator {
     return frame.commands().send(std::format("{}: {}", _view, line));
   }
 
-  // Whether a file is there, as an empty one reads the same as none.
-  static bool exists(VP::FilePort &files, const std::string &path) {
-    const std::filesystem::path file(path);
-    const std::vector<std::string> names = files.list(file.parent_path().string());
-    return std::ranges::find(names, file.filename().string()) != names.end();
-  }
-
   std::string _name;
   std::string _view; // the one it runs in, which its lines edit
   std::vector<Lines> _files;
@@ -758,6 +760,7 @@ class Desks final : public VP::Operator {
   std::vector<std::string> _leave;
   const VP_VIEW::Rect *_area = nullptr;
   VP_VIEW::Items *_tabs = nullptr;
+  VP::Command _view_tab;
   std::vector<Room> _rooms;
   const VP_VIEW::Typed *_typed = nullptr; // the keys part's, if connected: whose keys
   std::vector<Desk> _desks;               // in the order they came
