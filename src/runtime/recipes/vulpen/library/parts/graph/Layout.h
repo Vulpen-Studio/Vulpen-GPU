@@ -418,14 +418,26 @@ private:
 
   // As many of the rows a box lists as its height holds below its name and its own rows,
   // the row standing for the rest taking one; every one where all of them fit, so a box
-  // made larger lists more than listed_room.
+  // made larger lists more than listed_room. Where its own rows and that row do not fit
+  // either, the rows from its top that do, and the row standing for every row after
+  // them, so a box made small never cuts a row off unmarked.
   static void list_in(Placed &placed, std::size_t listed, glm::uvec2 cell) {
     const std::int32_t room = static_cast<std::int32_t>(placed.extent.y) - 2 * pad;
     const std::size_t rows = room > 0 ? static_cast<std::size_t>(room) / cell.y : 0;
     const std::size_t own = 1 + placed.list_from + placed.after;
-    const std::size_t free = rows > own ? rows - own : 0;
-    placed.listed = free >= listed ? listed : (free > 0 ? free - 1 : 0);
-    placed.more = listed - placed.listed;
+    if (rows >= own + listed) {
+      placed.listed = listed;
+      placed.more = 0;
+    } else if (rows > own) {
+      placed.listed = rows - own - 1;
+      placed.more = listed - placed.listed;
+    } else {
+      const std::size_t total = placed.list_from + listed + placed.after;
+      placed.list_from = rows > 2 ? rows - 2 : 0; // below the name, above the rest's row
+      placed.listed = 0;
+      placed.more = total - placed.list_from;
+      placed.after = 0;
+    }
   }
 
   // A box a column past every box beside it that it reads from, each column as wide as
