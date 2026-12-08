@@ -69,10 +69,12 @@ param  = switch=ide.desks.cli.output
 # hides it or brings it back; then the run's, edit, perform and gpu, as a panel's tabs;
 # at its right end a tab a project, green while its desk shows, else blue, whose press
 # switches to it. It hands the rest to the desks, past a seam, the divider the docking
-# part draws, which a drag hides the menubar by and shows it again.
+# part draws, which a drag hides the menubar by and shows it again. No close mark ends
+# it, as a desk's panels have, so its tabs run to the window's right edge.
 [node "ide.menubar"]
 recipe = panel
 param  = bar.seam=yes
+param  = tabs.end=0
 
 [node "ide.tabs"]
 recipe = join
