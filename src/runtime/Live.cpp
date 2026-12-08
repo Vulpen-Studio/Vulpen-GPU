@@ -164,6 +164,12 @@ public:
   bool running() const {
     return _running;
   }
+  // Whether it runs, or ended with no done() since: a build that ends just after done()
+  // asked is read before the next starts, as start() clears what it failed on. The
+  // thread marks it finished before it stops running, so one of the two is always seen.
+  bool busy() const {
+    return _running || _finished;
+  }
   // Once, as it ends: whether every target built.
   std::optional<bool> done() {
     if (!_finished.exchange(false))
@@ -405,7 +411,7 @@ Live::Build Live::poll() {
             : moved             ? Build::unsettled
                                 : Build::failed;
   }
-  if (build == Build::none && now >= scan.next_scan && !scan.builder.running()) {
+  if (build == Build::none && now >= scan.next_scan && !scan.builder.busy()) {
     scan.next_scan = now + scan_interval;
     scan.notice_engine();
     std::vector<std::string> targets;
