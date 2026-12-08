@@ -101,6 +101,13 @@ std::string_view node_of(std::string_view port) {
   return port.substr(0, port.rfind('.'));
 }
 
+// The node a previews entry is of: an image's, before its port; a file's, by its folder.
+std::string entry_node(std::string_view entry) {
+  return entry.find('/') == std::string_view::npos
+             ? std::string(node_of(entry))
+             : node_of_file(file_entry(entry).first);
+}
+
 // Whether a node is the one a box shows or inside it, as a node of nodes' box shows an
 // image a node inside it makes (5b).
 bool holds_node(std::string_view box, std::string_view node) {
@@ -438,11 +445,13 @@ void Graph::chain(VP::Bind &node) {
                    "view in the output panel of the desk shown, under a tab of its own "
                    "named for the node, live while the person works elsewhere; its "
                    "close mark lets it go");
-  _preview = node.command("graph preview <port>",
+  _preview = node.command("graph preview <port> [<value>]",
                           "shows the image a node of the view shown makes, by node.port, "
                           "behind the rows of the box showing the node, its own or the "
-                          "box of the node holding it, in place of the image that box "
-                          "showed; given the one shown, hides it again");
+                          "box of the node holding it, in place of what that box showed; "
+                          "or a file of a node, by its path, as tone/Tone.comp, its rows "
+                          "a value names, as 3-8, else from its first, in the editor's "
+                          "colors; given the one shown and no rows, hides it again");
   _arrange = node.command("arrange",
                           "lays out the boxes the graph shows as it does alone, letting "
                           "go of where they were put and the sizes they were given "
@@ -569,6 +578,7 @@ void Graph::cook(VP::Cook &frame) {
     _hovered = under(_pointer);
     _hovered_more = more_under();
     follow_made(frame);
+    follow_code(frame);
     hand(frame);
     curves_under(_pointer);
     _heating.weigh(frame,
@@ -650,7 +660,13 @@ void Graph::pin(VP::Call &call) {
 // by the param set line of the graph's previews, so a save and the desk's file keep it
 // (V06, V08): a box shows none until asked, as an image costs a pass a frame.
 void Graph::preview(VP::Call &call) {
+  if (call.arguments().front().find('/') != std::string_view::npos)
+    return preview_code(call);
   const std::string image(call.arguments().front());
+  if (call.arguments().size() > 1)
+    throw std::runtime_error(std::format("{} is an image; rows go with a file of a node, "
+                                         "as graph preview tone/Tone.comp 3-8",
+                                         image));
   if (std::ranges::find(_made, image) == _made.end())
     throw std::runtime_error(std::format(
         "{} is no image a node of {} makes; info <node> lists a node's ports",
@@ -664,22 +680,85 @@ void Graph::preview(VP::Call &call) {
   const bool shown = std::ranges::find(_previewed, image) != _previewed.end();
   std::vector<std::string> previewed;
   for (const std::string &each : _previewed)
-    if (!holds_node(box, node_of(each)))
+    if (!holds_node(box, entry_node(each)))
       previewed.push_back(each);
   if (!shown)
     previewed.push_back(image);
   else
     _looks.erase(image); // shown again, it fills its box whole
-  call.commands().send(
-      previewed.empty()
-          ? std::format("{}: param unset {} {}", _view, _name, previews_param)
-          : std::format("{}: param set {} {} {}",
-                        _view,
-                        _name,
-                        previews_param,
-                        joined_names(previewed)));
+  send_previews(call.commands(), previewed);
   call.reply(shown ? std::format("hid {} behind {}'s rows", image, box)
                    : std::format("showed {} behind {}'s rows", image, box));
+}
+
+// A file of a node of the view shown, by its path from the view's folder, or from where
+// vulpen started, as a menu names it: its rows behind its box's own, those a range names
+// or from its first, in place of what the box showed, an image or code, one a box. Shown
+// already and given no range, it hides them again; given one, it shows those rows.
+void Graph::preview_code(VP::Call &call) {
+  const std::span<const std::string_view> words = call.arguments();
+  const std::string file = file_in_view(call.files(), words.front());
+  const std::string node = node_of_file(file);
+  if (!_built_flat || std::ranges::none_of(_built_flat->nodes, [&](const VP::Node &each) {
+        return each.name == node;
+      }))
+    throw std::runtime_error(std::format(
+        "{} is no file of a node: a node's files are in its folder, as tone/Tone.comp",
+        words.front()));
+  std::string entry = file;
+  if (words.size() > 1) {
+    const RowRange range = range_of(words[1]);
+    std::format_to(
+        std::back_inserter(entry), "{}{}-{}", range_mark, range.first, range.last);
+  }
+  const std::size_t at = box_holding(node);
+  const std::string_view box =
+      at == no_box ? std::string_view(node) : std::string_view(_boxes.boxes[at].name);
+  const bool hides =
+      words.size() == 1 && std::ranges::any_of(_previewed, [&](const std::string &each) {
+        return file_entry(each).first == file;
+      });
+  std::vector<std::string> previewed;
+  for (const std::string &each : _previewed)
+    if (!holds_node(box, entry_node(each)))
+      previewed.push_back(each);
+  if (!hides)
+    previewed.push_back(entry);
+  send_previews(call.commands(), previewed);
+  call.reply(hides ? std::format("hid {}'s rows behind {}'s", file, box)
+                   : std::format("showed {} behind {}'s rows", entry, box));
+}
+
+// A file a line names, as its path from the view's folder, given from there or from where
+// vulpen started; throws where the view's folder holds no such file.
+std::string Graph::file_in_view(VP::FilePort &files, std::string_view word) const {
+  const std::filesystem::path base = std::filesystem::absolute(_base).lexically_normal();
+  const std::filesystem::path given(word);
+  for (const std::filesystem::path &whole :
+       {(base / given).lexically_normal(),
+        std::filesystem::absolute(given).lexically_normal()}) {
+    const std::filesystem::path inside = whole.lexically_relative(base);
+    if (inside.empty() || *inside.begin() == "..")
+      continue;
+    const std::vector<std::string> names = files.list(whole.parent_path().string());
+    if (std::ranges::find(names, whole.filename().string()) != names.end())
+      return inside.generic_string();
+  }
+  throw std::runtime_error(
+      std::format("{} is no file in the folder of {}", word, base.generic_string()));
+}
+
+// The param set line of the graph's previews, or its unset for none, so a save and the
+// desk's file keep them (V06, V08).
+void Graph::send_previews(VP::CommandPort &commands,
+                          const std::vector<std::string> &previewed) const {
+  commands.send(previewed.empty()
+                    ? std::format("{}: param unset {} {}", _view, _name, previews_param)
+                    : std::format("{}: param set {} {} {}",
+                                  _view,
+                                  _name,
+                                  previews_param,
+                                  joined_names(previewed)));
 }
 
 // What the graph shows, whichever view its line addressed, as its button sends it.
@@ -975,6 +1054,7 @@ void Graph::build(VP::FilePort &files,
   _heating.stale();
   _boxes = {};
   _hovered_curves.clear();
+  _code.clear(); // read anew, as a change of the view's files builds the boxes anew
   _panning = no_box;
   if (edited && flat && (folder.empty() || !flat->nodes.empty())) {
     _base = folder.empty() ? edited->file.parent_path()
@@ -2236,6 +2316,42 @@ const std::string *Graph::shown_in(std::size_t at) const {
   return nullptr;
 }
 
+// The rows of each file previews names, read once it is asked, as the editor colours
+// them; those it no longer names go. One that cannot be read shows none, its cause
+// logged (RC04).
+void Graph::follow_code(VP::Cook &frame) {
+  std::erase_if(_code, [&](const auto &kept) {
+    return std::ranges::find(_previewed, kept.first) == _previewed.end();
+  });
+  for (const std::string &entry : _previewed) {
+    if (entry.find('/') == std::string::npos || _code.contains(entry))
+      continue;
+    const auto [file, rows] = file_entry(entry);
+    std::vector<CodeRow> &code = _code[entry];
+    try {
+      code = code_rows(
+          frame.files().read((std::filesystem::absolute(_base) / file).string()),
+          file,
+          rows ? std::optional(range_of(*rows)) : std::nullopt);
+    } catch (const std::runtime_error &failure) {
+      frame.log(VP::Level::error, failure.what());
+    }
+  }
+}
+
+// The rows a box shows behind its own: of the first file previews names that its node
+// holds, or a node inside it; none for none, a view's box, or one holding boxes.
+const std::vector<CodeRow> *Graph::code_in(std::size_t at) const {
+  const Box &box = _boxes.boxes[at];
+  if (box.view || _layout.placed()[at].frames)
+    return nullptr;
+  for (const std::string &entry : _previewed)
+    if (entry.find('/') != std::string::npos && holds_node(box.name, entry_node(entry)))
+      if (const auto code = _code.find(entry); code != _code.end())
+        return &code->second;
+  return nullptr;
+}
+
 // The box of the level shown that shows a node, as its own or one inside it; none for
 // none, as for a node of another level.
 std::size_t Graph::box_holding(std::string_view node) const {
@@ -2529,6 +2645,8 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
                          0),
                  *_area);
     };
+    if (const std::vector<CodeRow> *code = code_in(at))
+      write_code(*code, text, cell, room(end), written);
     fit(_title,
         _boxes.boxes[at].title,
         static_cast<std::size_t>(std::max(end - text.x, 0.0f) / wide));
@@ -2578,6 +2696,37 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
   }
   frame.write(_labels, written.label_count);
   frame.write(_characters, written.character_count);
+}
+
+// A file's rows behind a box's own, written before them so theirs draw over: from where
+// its first row lies down, each run in the editor's role for it, cut at the box's inside
+// and under the boxes drawn over it.
+void Graph::write_code(std::span<const CodeRow> code,
+                       glm::vec2 text,
+                       glm::uvec2 cell,
+                       const VP_VIEW::Rect &room,
+                       Labels &written) const {
+  const auto wide = static_cast<float>(cell.x);
+  const auto bottom =
+      static_cast<float>(room.offset.y) + static_cast<float>(room.extent.y);
+  for (std::size_t row = 0; row < code.size(); ++row) {
+    const glm::vec2 left = text + glm::vec2(0.0f, static_cast<float>((row + 1) * cell.y));
+    if (on_screen(left).y >= bottom)
+      break;
+    const std::span<const std::pair<std::size_t, std::uint32_t>> runs = code[row].runs;
+    const std::string_view line = code[row].text;
+    for (std::size_t run = 0; run < runs.size(); ++run) {
+      const auto [from, role] = runs[run];
+      const std::size_t to = run + 1 < runs.size() ? runs[run + 1].first : line.size();
+      write_row(on_screen(left + glm::vec2(static_cast<float>(from) * wide, 0.0f)),
+                line.substr(from, to - from),
+                role,
+                cell,
+                room,
+                _over,
+                written);
+    }
+  }
 }
 
 // What of the row shows, a Label a piece: inside the area, and not under a box over it,

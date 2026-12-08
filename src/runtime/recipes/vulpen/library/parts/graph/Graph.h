@@ -17,6 +17,7 @@
 #include "shared/PanZoom.h"
 #include "Arranged.h"
 #include "Boxes.h"
+#include "Code.h"
 #include "Covered.h"
 #include "Heat.h"
 #include "Hover.h"
@@ -220,6 +221,17 @@ private:
   std::size_t box_holding(std::string_view node) const;
   std::size_t image_under(glm::vec2 point) const;
   std::optional<VP_VIEW::Rect> toggle_of(std::size_t at) const;
+  void preview_code(VP::Call &call);
+  std::string file_in_view(VP::FilePort &files, std::string_view word) const;
+  void send_previews(VP::CommandPort &commands,
+                     const std::vector<std::string> &previewed) const;
+  void follow_code(VP::Cook &frame);
+  const std::vector<CodeRow> *code_in(std::size_t at) const;
+  void write_code(std::span<const CodeRow> code,
+                  glm::vec2 text,
+                  glm::uvec2 cell,
+                  const VP_VIEW::Rect &room,
+                  Labels &written) const;
   std::size_t toggle_under(glm::vec2 point) const;
   bool on_interacting(glm::vec2 point) const;
   void hand(VP::Cook &frame);
@@ -287,6 +299,9 @@ private:
   // read from, so they are read again only as those change.
   std::vector<std::string> _made;
   const VP::NodePort *_made_from = nullptr;
+  // The rows of each file previews names, by its entry, read as it is asked and anew as
+  // the boxes are built anew, which the view's files changing does.
+  std::map<std::string, std::vector<CodeRow>, std::less<>> _code;
   // How each image a box showed looks, by node.port, as control with the wheel or a drag
   // left it; one not here shows all that fills its box.
   std::map<std::string, Look, std::less<>> _looks;

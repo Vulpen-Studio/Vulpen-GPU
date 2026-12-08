@@ -12,9 +12,10 @@
 #   project    the view a desk is for, : the start view alone: it shows the view current
 #              only while that is this view or one inside it, and else stays where it is
 #   pins       the pins part of its desk's output panel, which graph pin adds to
-#   previews   the images the boxes show behind their rows, by node.port, a box's one at
-#              most, its node's or a node's inside it, which graph preview sets; none by
-#              default
+#   previews   what the boxes show behind their rows, a box's one at most, its node's or
+#              a node's inside it, which graph preview sets: an image by node.port, or a
+#              file's rows by its path from the view's folder, and its range, as
+#              tone/Tone.comp:3-8; none by default
 #   interact   the node whose box's image takes the pointer's presses and the wheel, as
 #              the output panel's interact gives its picture them, which the toggle at
 #              the right of a box's name sets; none by default
