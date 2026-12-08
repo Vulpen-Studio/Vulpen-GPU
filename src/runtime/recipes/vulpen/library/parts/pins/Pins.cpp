@@ -17,6 +17,16 @@ namespace {
 // "Behold, I have graven thee upon the palms of my hands; thy walls are continually
 // before me." Isaiah 49:16
 
+// The menus' section a right press opens in pins showing nothing, as an output panel's
+// plus makes them, where the menus part runs: the lines that fill them, begun in the
+// terminal, where Tab completes the rest.
+constexpr std::string_view menu_section = "output";
+constexpr std::string_view menu_usage = "menu [<value>...]";
+// The tab of pins of their own holding nothing, so they show as open, empty, and a strip
+// stacking them with other contents has a tab to show them again by; its close mark lets
+// them go, as the docking part takes the pins it added away.
+constexpr std::string_view empty_tab = "output";
+
 // The images a desk's output panel keeps in view, by node.port, as its holds param lists
 // them: each an image a node of the desk's project makes, which a graph's box shows too,
 // here at the panel's size, at its own aspect, live as the project runs, so a stage of a
@@ -26,7 +36,9 @@ namespace {
 // file. A pin tab's press shows it, its close mark lets it go. As a pin is shown, the
 // switch its switch param names shows this half, as image-file shows it as a file opens;
 // as a file opens, that file shows. Pins of a panel of their own, as a pin's tab dragged
-// out makes them, name no switch.
+// out makes them, name no switch; holding nothing, as a plus makes them, they show a tab
+// of their own. Showing neither a pin nor a file, a right press in its area opens the
+// lines that fill it.
 class Pins final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _holds = node.sets(holds_param) ? split_names(node.param<std::string>(holds_param))
@@ -62,6 +74,7 @@ class Pins final : public VP::Operator {
     else if (std::exchange(_changed, false) && !pinned.empty() && !_switch.empty())
       frame.commands().send(std::format("{}: param set {} shown second", _view, _switch));
     name_tabs(pinned);
+    offer(frame, pinned.empty() && files == 0);
     *_file_area = pinned.empty() ? *_area : VP_VIEW::Rect{};
     const std::span<VP_VIEW::Preview> previews = frame.write(_previews);
     std::uint32_t written = 0;
@@ -76,7 +89,7 @@ class Pins final : public VP::Operator {
   }
 
   // The file's tabs as they come, then a pin's each, named for its node; the one shown
-  // current.
+  // current. Pins of their own holding nothing show the empty tab.
   void name_tabs(const std::string &pinned) {
     _tabs->clear();
     if (_file_tabs)
@@ -84,6 +97,10 @@ class Pins final : public VP::Operator {
         tab.current = tab.current && pinned.empty();
         _tabs->push_back(std::move(tab));
       }
+    if (_holds.empty() && _tabs->empty() && _switch.empty())
+      _tabs->push_back({.label = std::string(empty_tab),
+                        .current = true,
+                        .close = std::format("{}: panel hide {}", _view, _name)});
     for (const std::string &image : _holds) {
       std::vector<std::string> rest = _holds;
       std::erase(rest, image);
@@ -102,6 +119,22 @@ class Pins final : public VP::Operator {
     }
   }
 
+  // A right press in its area while it shows nothing opens the menus' output section
+  // for it, where the menus part runs. The events are read in order, so a press is
+  // tested where the pointer was then.
+  void offer(VP::Cook &frame, bool empty) {
+    for (const VP::Event &event : frame.input().events())
+      if (event.kind == VP::Event::Kind::pointer) {
+        _pointer = event.at;
+      } else if (event.kind == VP::Event::Kind::button && event.down &&
+                 event.name == "right" && empty && VP_VIEW::contains(*_area, _pointer)) {
+        const std::vector<VP::Usage> usages = frame.commands().usages();
+        if (std::ranges::find(usages, menu_usage, &VP::Usage::usage) != usages.end())
+          frame.commands().send(
+              std::format("{}: menu {} for {}", _view, menu_section, _name));
+      }
+  }
+
   bool held(const std::string &image) const {
     return !image.empty() && std::ranges::find(_holds, image) != _holds.end();
   }
@@ -114,6 +147,7 @@ class Pins final : public VP::Operator {
   std::string _switch;
   std::string _name;
   std::string _view; // the one it runs in, where its lines go
+  glm::vec2 _pointer{}; // as the events so far left it
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Items *_file_tabs = nullptr; // a connection's; none for none
   VP_VIEW::Items *_tabs = nullptr;

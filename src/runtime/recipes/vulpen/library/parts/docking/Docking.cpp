@@ -1649,13 +1649,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // nothing either, the dock's own dock gives the dock none, and so up, so nothing
   // hidden keeps a seam. A panel holding an editor the docking part added, which holds
   // no file, or a graph it added, goes with it instead, and so does its button. A node a
-  // panel holds, as a terminal's own tab names its own, hides that panel.
+  // panel holds, as a terminal's own tab names its own, hides that panel; one the
+  // docking part added, which a stack holds beside another tab, as a plus adds it, goes
+  // alone, the stack leaving its panel the content beside it.
   void hide(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     if (!seating_of(view, panel + std::string(bar_node))) {
       std::optional<Holder> holder = holder_of(view, panel);
       if (!holder && &call.view() == &view)
         holder = holder_unfolded(call.unfolded(), panel);
+      if (holder && !holder->halves.empty() && remove_added(call, view, panel))
+        return;
       if (holder)
         return hide(call, holder->panel);
     }
@@ -2438,6 +2442,29 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         {.name = free_name(call, std::format("{}-{}", short_name(into), previews_port)),
          .from = {into, std::string(previews_port)},
          .to = {{drawn, std::string(previews_port)}}});
+  }
+
+  // A content the docking part added goes, named as its tab's close mark names it: a
+  // graph or a terminal by its node in the chain, pins by their node; false for any
+  // other.
+  bool remove_added(VP::Call &call, const VP::View &view, const std::string &node) {
+    const auto named = [&](const auto *chain) {
+      return chain && std::ranges::any_of(
+                          *chain, [&](const auto *each) { return each->name() == node; });
+    };
+    if (named(_graphs) && added(node)) {
+      remove_graph(call, node);
+      return true;
+    }
+    if (named(_terminals) && added(node)) {
+      remove_copy(call, node, terminals_port);
+      return true;
+    }
+    const VP::Node *const pins = node_in(view, node);
+    if (!pins || pins->recipe != pins_recipe || !_written_read || node_in(_written, node))
+      return false;
+    remove_pins(call, node);
+    return true;
   }
 
   // Pins a move added go, with the panel holding them and the previews drawing them.
