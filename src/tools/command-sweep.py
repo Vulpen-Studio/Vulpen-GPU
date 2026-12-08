@@ -533,9 +533,15 @@ class Copy:
             self.stale = True
         subprocess.run(["git", "checkout", "-q", "--", "."], cwd=self.tree, check=True)
         # Not a save's temp file: a vulpen still running renames it away mid-clean, and
-        # git stops at the name it listed.
-        subprocess.run(["git", "clean", "-fdxq", "-e", "/out", "-e", "/projects/bf-*",
-                        "-e", "*.vulpen-tmp"], cwd=self.tree, check=True)
+        # git stops at the name it listed. Nor does a folder git empties stay empty while
+        # one runs, as the agent writes its conversations' files into its .vulpen/ as it
+        # goes: git then fails to remove the folder, so it cleans once more, a moment on.
+        clean = ["git", "clean", "-fdxq", "-e", "/out", "-e", "/projects/bf-*",
+                 "-e", "*.vulpen-tmp"]
+        for tries_left in (2, 1, 0):
+            if subprocess.run(clean, cwd=self.tree, check=tries_left == 0).returncode == 0:
+                break
+            time.sleep(0.2)
         # A project a line renamed or removed may have had its code changed first: what
         # the build made of that is newer than its files put back, as for one changed.
         coded = {name for name in SANDBOX if not (self.tree / "projects" / name).exists()}
