@@ -16,6 +16,18 @@ OUT = re.compile(r"\{out\} (.*)$")
 DEVICE = re.compile(r"\{gpu\} runs on (.*)$")
 
 
+def unmark(view: Path, process: int) -> None:
+    """Takes away the mark a run ended by the test's own signal left in its start
+    view's .vulpen folder, while it still names that run's process, so the next run
+    there, a person's own after the tests, is not taken for one after a crash."""
+    mark = view.parent / ".vulpen" / "running.ini"
+    try:
+        if f"process = {process}" in mark.read_text(encoding="utf-8").splitlines():
+            mark.unlink()
+    except OSError:
+        pass
+
+
 def environment(headless: bool = True) -> dict[str, str]:
     """A headless run takes the driver the build chose for tests (lavapipe), when it
     found one; a window takes the machine's own GPU, and so does every run when

@@ -62,6 +62,12 @@ inline constexpr double bytes_per_gib = 1024.0 * 1024.0 * 1024.0;
 // A C++ type as code spells it, from the name typeid gives it, so an error can name it.
 std::string type_name(const char *name);
 
+// This process's number, as the system names it.
+unsigned long process_id();
+// Whether the process a number names runs: one a person may not look at runs too, and 0
+// names none.
+bool process_runs(unsigned long process);
+
 // Machine code loaded while running. Only a dev build loads node C++ this way; a
 // release build links the same code in.
 class Library {

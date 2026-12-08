@@ -691,6 +691,12 @@ public:
   // then, and for no such image; 0 while the image has no pixels yet.
   virtual std::optional<std::uint32_t> preview(std::string_view view,
                                                std::string_view image) = 0;
+  // Whether the run before, of the view vulpen started with, ended some other way than by
+  // itself: a crash, a kill, a lost GPU or the power gone, as the mark a run leaves in
+  // that view's .vulpen folder while it runs says. A part may then bring back less of
+  // what it kept, as the desks part brings back the boxes' previews off, so what crashed
+  // that run cannot crash this one too.
+  virtual bool crashed_before() const = 0;
 };
 
 // One run of a command the node registered: its arguments, the text it answers, and the

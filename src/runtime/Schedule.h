@@ -64,6 +64,9 @@ struct Wiring {
   const std::filesystem::path &views;
   Commands &commands;
   Ports &ports;
+  // Whether the run before of the view vulpen started with ended some other way than by
+  // itself, as its mark says (Cook::crashed_before).
+  bool crashed_before = false;
 };
 
 // Where the graph meets the GPU: runs each node's operator in graph order and turns

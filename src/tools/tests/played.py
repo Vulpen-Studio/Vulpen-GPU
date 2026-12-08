@@ -19,7 +19,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from harness import ROOT, problems, unmount
+from harness import ROOT, problems, unmark, unmount
 from soak import SWAP_TIMEOUT, Run  # a run whose lines are read as they come
 
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
@@ -74,6 +74,7 @@ def main() -> None:
             if cli.process.poll() is None:
                 cli.process.terminate()
                 cli.process.wait()
+                unmark(CLI, cli.process.pid)
             alone = Run(vulpen, [view / "view.vlp", "--fps", 60, "--frames", FRAMES,
                                  "--log", "info"], headless=True, listen=True)
             alone.wait_for("live code:", SWAP_TIMEOUT)

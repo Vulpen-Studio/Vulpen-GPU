@@ -562,6 +562,9 @@ private:
                                        std::string_view image) override {
     return _schedule._wiring.commands.preview(_schedule._name, view, image);
   }
+  bool crashed_before() const override {
+    return _schedule._wiring.crashed_before;
+  }
   std::span<std::byte> block() override {
     return _bound.block->bytes();
   }

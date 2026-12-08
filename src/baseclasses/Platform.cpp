@@ -40,6 +40,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string_view>
@@ -410,10 +411,6 @@ void remove_left(const std::filesystem::path &folder) {
   FindClose(search);
 }
 
-unsigned long process_id() {
-  return GetCurrentProcessId();
-}
-
 // A scanner, as Defender, opens a file just written, and a reader may hold the file it
 // replaces; either keeps it from being renamed over the other for a moment, so a save
 // tries again a while before it fails.
@@ -435,6 +432,14 @@ void rename_over(const std::filesystem::path &from,
 }
 
 } // namespace
+
+unsigned long process_id() {
+  return GetCurrentProcessId();
+}
+
+bool process_runs(unsigned long process) {
+  return process != 0 && running(process);
+}
 
 std::filesystem::path Files::executable() {
   std::wstring file(longest_path, L'\0');
@@ -879,10 +884,6 @@ namespace {
 // A lock file's: read and write for its owner, read for everyone else.
 constexpr mode_t lock_mode = S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
 
-unsigned long process_id() {
-  return static_cast<unsigned long>(getpid());
-}
-
 // Whoever holds either file, Linux renames one over the other.
 void rename_over(const std::filesystem::path &from,
                  const std::filesystem::path &to,
@@ -898,6 +899,18 @@ bool held_elsewhere() {
 }
 
 } // namespace
+
+unsigned long process_id() {
+  return static_cast<unsigned long>(getpid());
+}
+
+// A signal of 0 only asks whether the process could take one; one a person may not
+// signal runs too.
+bool process_runs(unsigned long process) {
+  return process != 0 &&
+         process <= static_cast<unsigned long>(std::numeric_limits<pid_t>::max()) &&
+         (kill(static_cast<pid_t>(process), 0) == 0 || errno == EPERM);
+}
 
 // A read after poll found input never waits; one that finds the end returns nothing.
 std::optional<std::string> Terminal::input() {

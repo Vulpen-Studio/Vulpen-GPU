@@ -13,10 +13,21 @@ the files do not hold, and counts the frames on: the probe prints rising frames 
 the restart, and the run ends after the frames asked for in all. A save's edits replayed
 on its file would refuse a node added twice; any refusal fails the test.
 
+A run also leaves a mark in its start view's .vulpen folder while it runs, and takes it
+away as it ends by itself, quit restart's run before the new vulpen starts, so a start
+that finds the mark of a process gone knows the run before crashed, and the desks bring
+the boxes' previews back off. Gone wrong, every start would seem to follow a crash, or
+none would, and nothing says so: so neither vulpen here may leave its mark, nor the new
+one take quit restart for a crash; then a start that finds the mark of a process gone
+says so, one that finds the mark of a process still running, the test's own, says
+nothing, and both take the mark away again.
+
 Usage: python3 src/tools/tests/restart.py VULPEN
 """
+import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -44,6 +55,7 @@ REPLAYED = [re.compile(r"^view add wave .*wave/view\.vlp$"),
 FRAMES = 600  # at 60 a second, time for the build before the run ends
 STARTED = re.compile(r"\{run\} vulpen ")
 FRAME = re.compile(r"probe: frame +(\d+):")
+CRASHED = "did not end by itself"
 
 
 def main() -> None:
@@ -62,6 +74,17 @@ def main() -> None:
                                     "--log", "info"], timeout=300)
         replay = Path(vulpen).parent / "restart.log"
         lines = replay.read_text(encoding="utf-8").splitlines() if replay.exists() else []
+        mark = folder / "host" / ".vulpen" / "running.ini"
+        left = mark.exists()
+        gone = subprocess.Popen([sys.executable, "-c", ""])
+        gone.wait()
+        found = []  # for a mark of a process gone, then of one running: said, left
+        for process in (gone.pid, os.getpid()):
+            mark.parent.mkdir(exist_ok=True)
+            mark.write_text(f"process = {process}\n", encoding="utf-8")
+            _, said = run(vulpen, [folder / "host" / "view.vlp", "--frames", 2,
+                                   "--log", "info"])
+            found.append((CRASHED in said, mark.exists()))
     frames = [int(frame) for frame in matches(FRAME, output)]
     failures = []
     if code != 0 or problems(output) or "{!!!}" in output:
@@ -74,6 +97,12 @@ def main() -> None:
                         "\n  ".join(lines))
     if not frames or frames != sorted(set(frames)) or frames[-1] < FRAMES - 60:
         failures.append(f"the frames did not count on across the restart: {frames}")
+    if left or CRASHED in output:
+        failures.append("a run left its mark, or the new vulpen took quit restart for a "
+                        "crash")
+    if found != [(True, False), (False, False)]:
+        failures.append(f"a start read a mark wrong (said, left: gone, then running): "
+                        f"{found}")
     if failures:
         sys.exit("restart: " + "; ".join(failures) + f"\n{output}")
 

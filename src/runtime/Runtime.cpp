@@ -82,6 +82,8 @@ std::size_t sound_frames(std::uint64_t frame, std::uint64_t fps) {
 constexpr VkExtent2D window_size{.width = 1280, .height = 720};
 // Beside vulpen, what quit restart hands the new vulpen to replay.
 constexpr const char *restart_file = "restart.log";
+// In .vulpen/ beside the start view's manifest while a run runs (Running).
+constexpr std::string_view running_file = "running.ini";
 // How soon and how near a press must follow the one before, of the same button, to count
 // one more in a row, as a double click's second does: one place for every part (C02).
 constexpr auto press_interval = std::chrono::milliseconds(500);
@@ -268,6 +270,68 @@ private:
   std::string _prefer; // empty for the fastest
   Command _show;
   Command _toggle;
+};
+
+// The mark a run leaves while it runs, in .vulpen/ beside the manifest vulpen starts
+// with: its process's number. The run takes it away as it ends by itself: by quit, as
+// its frames or its input run out, with a node in error as it starts, and by quit
+// restart before the new vulpen runs. One found as a run starts says the run before
+// ended some other way: a crash, a kill, a lost GPU or the power gone. Unless its
+// process still runs, as a run of the same view at once does: the newer takes the mark
+// over, and the older then leaves it be.
+class Running final {
+public:
+  // Throws naming a file it cannot write.
+  explicit Running(std::filesystem::path file) : _file(std::move(file)) {
+    const std::optional<unsigned long> before = process_in(Files::text(_file));
+    _crashed = before && (*before == process_id() || !process_runs(*before));
+    Files::save(_file, std::format("{}{} = {}\n", head, key, process_id()));
+  }
+
+  // Whether the run before ended some other way than by itself.
+  bool crashed() const {
+    return _crashed;
+  }
+
+  // The run ends by itself: its mark goes, unless a run of the same view took it over
+  // since. A mark that cannot go is said, as the next start would take this run for one
+  // that crashed.
+  void end(const Log &log) const {
+    try {
+      if (process_in(Files::text(_file)) == process_id())
+        Files::remove(_file);
+    } catch (const std::exception &failure) {
+      log.write(Level::warn,
+                Tag::run,
+                std::format("{}: the next start takes this run for one that crashed",
+                            failure.what()));
+    }
+  }
+
+private:
+  static constexpr std::string_view head =
+      "# The process running this view, which takes this file away as it ends by\n"
+      "# itself; a start that finds it, its process gone, knows the run crashed.\n";
+  static constexpr std::string_view key = "process";
+
+  // The number its line names; none for none.
+  static std::optional<unsigned long> process_in(std::string_view text) {
+    for (const std::string_view line : lines_in(text)) {
+      const std::size_t equals = line.find('=');
+      if (equals == std::string_view::npos || trim(line.substr(0, equals)) != key)
+        continue;
+      const std::string_view number = trim(line.substr(equals + 1));
+      unsigned long process = 0;
+      const auto [end, error] =
+          std::from_chars(number.data(), number.data() + number.size(), process);
+      if (error == std::errc() && end == number.data() + number.size() && process != 0)
+        return process;
+    }
+    return std::nullopt;
+  }
+
+  const std::filesystem::path _file;
+  bool _crashed = false;
 };
 
 // How the windows show what is drawn: the samples a pixel of every view's window, the
@@ -458,6 +522,7 @@ private:
   std::optional<Edits> _edits;           // goes before the views it changes
   std::optional<Preference> _preference; // goes before the engine it names
   std::optional<Presenting> _presenting; // and this before the engine it changes
+  std::optional<Running> _running;       // this run's mark, while it runs
   std::optional<Relaunch> _relaunch;
   // Every view's, in the order a frame runs them; the passes are gathered only when a
   // schedule changed, so a frame allocates nothing for them (CPP10).
@@ -554,8 +619,11 @@ int Runtime::run() {
   }
   // A failure that ends the run is a log line like any other error (RC04).
   try {
-    if (!start())
+    if (!start()) {
+      if (_running)
+        _running->end(_log);
       return failed();
+    }
     _log.pin();
     host();
     if (!_options.source.empty())
@@ -578,6 +646,9 @@ int Runtime::run() {
     // The last frame's passes may still read the buffers a rebuild would destroy.
     _engine->wait();
     prepare();
+    // The run ended by itself, as a throw out of here, a lost GPU, does not.
+    if (_running)
+      _running->end(_log);
   } catch (const std::exception &failure) {
     _log.write(Level::error, Tag::run, failure.what());
     return failed();
@@ -630,6 +701,20 @@ bool Runtime::start() {
   if (shows)
     open_window(title(view));
   _ports.attach(_window ? &*_window : nullptr);
+  // The mark this run leaves while it runs, made before the GPU is, so a run the driver
+  // ends leaves it too; a run whose folder takes none runs on, unmarked.
+  try {
+    _running.emplace(kept / session_folder / running_file);
+  } catch (const std::exception &failure) {
+    _log.write(Level::warn, Tag::run, failure.what());
+  }
+  const bool crashed = _running && _running->crashed();
+  if (crashed)
+    _log.write(Level::info,
+               Tag::run,
+               std::format("the last run of {} did not end by itself (a crash, a kill or "
+                           "a lost GPU): parts may bring back less of what they kept",
+                           view.file.parent_path().filename().string()));
   // The kind of GPU a person chose for the launches of this view.
   const std::filesystem::path choice = kept / session_folder / "gpu.ini";
   std::string prefer = Preference::read(choice);
@@ -646,7 +731,8 @@ bool Runtime::start() {
                          .log = _log,
                          .views = _mirror,
                          .commands = _commands,
-                         .ports = _ports});
+                         .ports = _ports,
+                         .crashed_before = crashed});
   _views.emplace(*_wiring, std::move(view), _commands, _recipes);
   _commands.look_in(*_views);
   _edits.emplace(_commands, *_views);

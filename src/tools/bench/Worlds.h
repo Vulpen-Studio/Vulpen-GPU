@@ -310,18 +310,25 @@ inline std::string here(std::string text, const std::filesystem::path &folder) {
 
 // A project copied as a checkout holds it: each file keeps its time, so the debug build's
 // mirror is no older than its files, and a bind takes its code as built from them, as
-// in a run (saved_since_built), not as saved since and waiting for a live build.
+// in a run (saved_since_built), not as saved since and waiting for a live build. Of
+// what runs keep in a .vulpen folder only graph.ini comes, as .gitignore keeps it, so a
+// desk, or the mark a run there left as a test crashed it, never reaches the copy.
 inline void copy_built(const std::filesystem::path &from,
                        const std::filesystem::path &to) {
   Files::copy(from, to);
   std::error_code unread;
   for (auto entry = std::filesystem::recursive_directory_iterator(from, unread);
        entry != std::filesystem::recursive_directory_iterator();
-       entry.increment(unread))
-    if (entry->is_regular_file(unread))
-      std::filesystem::last_write_time(to / entry->path().lexically_relative(from),
-                                       entry->last_write_time(unread),
-                                       unread);
+       entry.increment(unread)) {
+    if (!entry->is_regular_file(unread))
+      continue;
+    const std::filesystem::path copied = to / entry->path().lexically_relative(from);
+    if (entry->path().parent_path().filename() == ".vulpen" &&
+        entry->path().filename() != "graph.ini")
+      Files::remove(copied);
+    else
+      std::filesystem::last_write_time(copied, entry->last_write_time(unread), unread);
+  }
 }
 
 // The tree under the folder, each file with its text, each folder with a /, each link

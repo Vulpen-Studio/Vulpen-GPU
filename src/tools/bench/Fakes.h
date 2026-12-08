@@ -354,6 +354,8 @@ public:
   // The views a name finds as the next frame runs them, as a case sets them: none set,
   // refused; a name none holds finds none.
   std::map<std::string, View, std::less<>> unfolded_views;
+  // Whether the run before ended some other way than by itself, as a case sets it.
+  bool crashed = false;
 
   std::uint64_t index() const override {
     return frame;
@@ -494,6 +496,9 @@ private:
                                   levels,
                                   bytes.size(),
                                   hash_of(text) >> 32));
+  }
+  bool crashed_before() const override {
+    return crashed;
   }
 };
 

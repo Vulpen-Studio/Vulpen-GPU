@@ -26,7 +26,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from harness import EXAMPLES, environment, problems, run
+from harness import EXAMPLES, environment, problems, run, unmark
 
 WAVE = EXAMPLES / "wave" / "view.vlp"
 LINES = "node set wave param=amplitude=2.0\nnode set probe param=every=x\n"
@@ -95,6 +95,7 @@ def crashed_run(vulpen: str, folder: Path) -> list[str]:
         return [f"a run sent SIGSEGV had not ended {STARTED_S} s later:\n"
                 f"{''.join(printed)}{rest}"]
     output = "".join(printed) + rest
+    unmark(WAVE, process.pid)
     found = []
     if process.returncode == 0:
         found.append(f"a run sent SIGSEGV ended with exit 0:\n{output}")
