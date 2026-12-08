@@ -711,8 +711,9 @@ class Desks final : public VP::Operator {
 
   // A tab each project's desk, whose press switches to its view, at the end of the strip
   // that shows them, so they stay in view: filled green while its desk shows, its label
-  // blue while another does, as one of them is on. The start view's and the GUI's own
-  // desk have none, as a line switches to them.
+  // blue while another does, as one of them is on. Its close mark closes the project, as
+  // the desk is the project's. The start view's and the GUI's own desk have none, as a
+  // line switches to them.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
@@ -722,6 +723,7 @@ class Desks final : public VP::Operator {
         _tabs->push_back({.label = desk.view,
                           .command = std::format("view switch {}", desk.view),
                           .current = desk.name == _shown,
+                          .close = std::format("view close {}", desk.view),
                           .toggles = true,
                           .role = desk.name == _shown ? shown_role : hosted_role,
                           .end = true});
