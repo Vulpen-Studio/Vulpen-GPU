@@ -10,7 +10,10 @@
 # rows the field keeps, as a drag of the rule above it sets it. Its project param, as the
 # graph's, names the view a desk is for, : the start view alone: the last of a chain of
 # terminals hands a type line to a terminal of the desk shown, the one whose view is
-# current or holds it. Its chats param, which it may go without, names the conversations
+# current or holds it; and of the log, a terminal of a desk shows the rows about the
+# nodes of its desk's view, the start desk's those of a view no desk is for, and each
+# shows every problem and the rows about no node or a node of the start view. Its chats
+# param, which it may go without, names the conversations
 # it holds a tab of each, as 3,5: a line begun of a conversation, as ai #3, shows its
 # tab, the last of the chain naming it in the param of the terminal of the desk shown
 # and in no other's, so a desk's file brings it back. A conversation's rows show in its

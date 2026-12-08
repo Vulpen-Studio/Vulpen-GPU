@@ -859,8 +859,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _frame = frame.index();
     if (!std::exchange(_ids_read, true))
       read_ids(frame);
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
     for (const VP::Logged &line : frame.commands().log())
-      route(line);
+      if (ours(view_of, line))
+        route(line);
     // No refusal in the log of the frame after it: the line worked.
     each_tab([&](std::size_t) {
       if (_rows.pending && _rows.pending_frame != _frame)
@@ -881,6 +883,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         keep_dots();
     });
     lay_out(frame);
+  }
+
+  // Whether a log row is this terminal's: a problem is every terminal's (A02), and so is
+  // a row about no node or about a node of the start view; a row about a node of another
+  // view is the terminals' of the desk for that view, or the start desk's while no desk
+  // is, so each desk's terminal shows its own project's rows.
+  template <class Find> bool ours(const Find &view_of, const VP::Logged &line) const {
+    if (line.level <= VP::Level::warn || line.view.empty() || !_project ||
+        desk_holds(view_of, _project, line.view))
+      return true;
+    return *_project == start_project &&
+           std::ranges::none_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
+             return each->project() && *each->project() != start_project &&
+                    desk_holds(view_of, each->project(), line.view);
+           });
   }
 
   // A log line to the tab it belongs in: a conversation's row to its tab alone, where
