@@ -3,8 +3,7 @@
 // index among the sampled ones (Cook::preview), and how clear it is, so what lies under
 // it shows through. A pin's shows as large as fits at the image's own aspect, centered; a
 // box's fills the Rect at that aspect, cut at its edges, the part from and to of it shown,
-// as a pan and a zoom move it, and only where shown says, as an area's edge or a strip
-// over the box cuts it.
+// as a pan and a zoom move it, and only where shown says, as an area's edge cuts it.
 
 // "For now we see through a glass, darkly; but then face to face: now I know in part; but
 // then shall I know even as also I am known." 1 Corinthians 13:12

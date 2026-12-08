@@ -36,10 +36,8 @@ constexpr std::uint32_t arrow_steps = 3;
 constexpr std::uint32_t mark_room = 12;   // rects of marks a box, on average
 constexpr std::uint32_t select_rects = 4; // the select box's edges
 constexpr std::uint32_t corner_rects = 8; // two a corner of the box the pointer is over
-constexpr std::uint32_t toggle_most = 16; // in the strip of the box the pointer rests on
-constexpr std::uint32_t strip_rects = 1 + toggle_most; // its fill, then a toggle's each
 constexpr std::uint32_t rect_room =
-    (box_rects + mark_room) * node_room + select_rects + corner_rects + strip_rects;
+    (box_rects + mark_room) * node_room + select_rects + corner_rects;
 // The area, whose lines its shaders draw.
 constexpr std::uint32_t ground_room = 1;
 constexpr std::uint32_t label_room = 4096;      // the names, rows and ports together
@@ -52,9 +50,6 @@ constexpr std::int32_t border_width = 1; // in pixels
 constexpr float title_tone = 0.25f;
 // How much of what lies under a box's preview shows through it, so its rows read over it.
 constexpr float preview_clear = 0.5f;
-// The seconds the pointer rests on a box before the strip of its toggles shows: long
-// enough that a pointer passing over the boxes shows none.
-constexpr double toggles_after = 0.4;
 constexpr std::int32_t selected_width = 2; // a selected box's border, in pixels
 constexpr float mark_size = 6.0f;          // a port's mark, in pixels at zoom 1
 // A cubic's handles, of its radius, that keep it on a quarter circle.
@@ -502,9 +497,6 @@ void Graph::cook(VP::Cook &frame) {
   follow(frame.files());
   if (_held_select)
     select(frame.commands(), *std::exchange(_held_select, std::nullopt));
-  if (!_held_preview.empty())
-    frame.commands().send(
-        std::format("graph preview {}", std::exchange(_held_preview, {})));
   for (const VP::Event &event : _typed->to(_name))
     if (event.kind == VP::Event::Kind::key && event.name == "control")
       _control = event.down;
@@ -566,8 +558,6 @@ void Graph::cook(VP::Cook &frame) {
     _hovered = under(_pointer);
     _hovered_more = more_under();
     follow_made(frame);
-    rest(frame.seconds());
-    lay_toggles(frame.seconds());
     curves_under(_pointer);
     _heating.weigh(frame,
                    _boxes,
@@ -973,9 +963,6 @@ void Graph::build(VP::FilePort &files,
   _heating.stale();
   _boxes = {};
   _hovered_curves.clear();
-  _resting = no_box;
-  _strip = {};
-  _toggles.clear();
   _panning = no_box;
   if (edited && flat && (folder.empty() || !flat->nodes.empty())) {
     _base = folder.empty() ? edited->file.parent_path()
@@ -1182,14 +1169,12 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
 // with every box selected, so a drag moves them all; one selected already shift takes out
 // as it is let go where it was, so a drag with shift moves them too. On the ground, with
 // shift, a select box from there to the pointer until the button is let go; without, the
-// selection goes, and the graph follows the pointer until then. On a toggle of a box's
-// strip, graph preview; with control on a box's image, the image follows the pointer.
+// selection goes, and the graph follows the pointer until then. With control on a box's
+// image, the image follows the pointer.
 void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   const bool focusing = _typed->focus != _name;
   if (focusing)
     frame.commands().send(std::format("focus {}", _name));
-  if (press_toggle(frame.commands(), focusing))
-    return;
   if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
     _panning = at; // its image goes with the pointer until let go (5c)
     return;
@@ -2148,7 +2133,6 @@ void Graph::write(VP::Cook &frame, glm::uvec2 cell) {
   for (const std::size_t at : _order)
     write_box(rects, written, at);
   write_corners(rects, written);
-  write_toggles(rects, written);
   if (_select_from)
     write_select_box(rects, written);
   frame.write(_rects, written); // the used length, which rects draws
@@ -2157,7 +2141,7 @@ void Graph::write(VP::Cook &frame, glm::uvec2 cell) {
   write_curves(frame);
 }
 
-// The images the view shown makes, which graph pin, preview and the toggles take, named
+// The images the view shown makes, which graph pin and preview take, named
 // anew as its ports change, as a rebuild hands new ones.
 void Graph::follow_made(VP::Cook &frame) {
   const std::span<const VP::NodePort> ports =
@@ -2174,10 +2158,10 @@ void Graph::follow_made(VP::Cook &frame) {
 // Behind a node's box's rows, under its name, the image of the node graph preview asked
 // for, as Cook::preview hands it from the frame after the graph first asks, toned down
 // so the rows read over it: so a box shows what its node makes. It fills the box, cut at
-// its edges, as near and moved as control with the wheel and a drag left it (5c), and
-// gives way to the strip of toggles over it. None for a box holding
-// boxes, whose inside shows them, and a node of the view the graph runs in, whose images
-// its own connections sample; none until asked, as each costs a pass a frame.
+// its edges, as near and moved as control with the wheel and a drag left it. None for a
+// box holding boxes, whose inside shows them, and a node of the view the graph runs in,
+// whose images its own connections sample; none until asked, as each costs a pass a
+// frame.
 void Graph::write_previews(VP::Cook &frame) {
   const std::span<VP_VIEW::Preview> previews = frame.write(_previews);
   std::uint32_t written = 0;
@@ -2187,11 +2171,7 @@ void Graph::write_previews(VP::Cook &frame) {
       continue;
     const std::optional<std::uint32_t> image = frame.preview(_shown, *asked);
     const VP_VIEW::Rect room = body_of(at);
-    VP_VIEW::Rect shows = cut(room, *_area);
-    if (at == _resting && _strip.extent.y != 0) // under the strip, its fill shows
-      shows = cut(shows,
-                  {.offset = {shows.offset.x, _strip.offset.y + _strip.extent.y},
-                   .extent = shows.extent});
+    const VP_VIEW::Rect shows = cut(room, *_area);
     const auto look = _looks.find(*asked);
     const Look seen = look == _looks.end() ? Look{} : look->second;
     if (image && *image != 0 && shows.extent.x != 0 && shows.extent.y != 0)
@@ -2228,104 +2208,6 @@ std::size_t Graph::box_holding(std::string_view node) const {
     if (!_boxes.boxes[at].view && holds_node(_boxes.boxes[at].name, node))
       return at;
   return no_box;
-}
-
-// The box the pointer rests on, while no drag, corner or select box moves, since the
-// frame it came onto it; on the strip the box shows, the box, as the strip shows over
-// the boxes drawn over it, so the pointer reaches each toggle. Its leaving hides the
-// strip.
-void Graph::rest(double seconds) {
-  const bool moving =
-      _grab || _dragging || _select_from || _zooming || _panning != no_box;
-  std::size_t on = moving ? no_box : _hovered.box;
-  if (!moving && !_toggles.empty() && VP_VIEW::contains(_strip, _pointer))
-    on = _resting;
-  if (on != _resting) {
-    _resting = on;
-    _resting_since = seconds;
-  }
-}
-
-// The strip of the box the pointer rested on toggles_after (5e), under the band of its
-// name, as wide as its inside and a row high, over its first row: a toggle an image its
-// node makes, or a node inside it, named past the box's name, as port or node.port, with
-// a blank either side, a blank apart, from where its name starts, as many as fit whole;
-// the one the box shows on (5b). None for a box holding boxes, whose inside shows them,
-// a view's, or one whose nodes make no image.
-void Graph::lay_toggles(double seconds) {
-  _strip = {};
-  _toggles.clear();
-  if (_resting >= _boxes.boxes.size() || seconds - _resting_since < toggles_after ||
-      _layout.placed()[_resting].frames || _boxes.boxes[_resting].view)
-    return;
-  const std::string &node = _boxes.boxes[_resting].name;
-  const std::string *const lit = shown_in(_resting);
-  const Placed &placed = _layout.placed()[_resting];
-  const float width = static_cast<float>(selected(node) ? selected_width : border_width);
-  const glm::vec2 from = on_screen(glm::vec2(placed.at));
-  const glm::vec2 to = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent)));
-  const glm::vec2 cell = glm::vec2(_laid_cell) * _pan_zoom.zoom;
-  const float top =
-      from.y +
-      (static_cast<float>(pad) + static_cast<float>(_laid_cell.y)) * _pan_zoom.zoom;
-  const float bottom = std::min(top + cell.y, to.y - width);
-  const float end = to.x - width;
-  float x = on_screen(glm::vec2(placed.at) +
-                      glm::vec2(static_cast<float>(name_margin * _laid_cell.x), 0.0f))
-                .x;
-  for (std::size_t image = 0; image < _made.size() && _toggles.size() < toggle_most;
-       ++image) {
-    if (!holds_node(node, node_of(_made[image])))
-      continue;
-    const std::string_view port = std::string_view(_made[image]).substr(node.size() + 1);
-    const float wide = static_cast<float>(port.size() + 2) * cell.x;
-    if (x + wide > end)
-      break;
-    const bool shown = lit && *lit == _made[image];
-    _toggles.emplace_back(
-        image,
-        cut(between({x, top},
-                    {x + wide, bottom},
-                    shown ? VP_VIEW::role("accent") : VP_VIEW::role("panel")),
-            *_area));
-    x += wide + cell.x;
-  }
-  if (!_toggles.empty() && bottom > top)
-    _strip =
-        cut(between({from.x + width, top}, {end, bottom}, VP_VIEW::role("background")),
-            *_area);
-  else
-    _toggles.clear();
-}
-
-// The strip's fill, the background's, a bar apart from the rows, then each toggle whose
-// image shows, in the accent, as a list fills a toggle that is on; those off show their
-// names muted on the bar, as the graph's own buttons do.
-void Graph::write_toggles(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const {
-  if (_strip.extent.x == 0 || _strip.extent.y == 0 || written == rects.size())
-    return;
-  rects[written++] = _strip;
-  for (const auto &[image, place] : _toggles)
-    if (place.role == VP_VIEW::role("accent") && place.extent.x != 0 &&
-        written < rects.size())
-      rects[written++] = place;
-}
-
-// A press on a toggle asks graph preview to show its image behind the box's rows, or
-// hide it, as the box's menu does (V06): at once while the graph has the focus, else at
-// its next cook, as a press's select waits for the focus it gave. Whether one was
-// pressed.
-bool Graph::press_toggle(VP::CommandPort &commands, bool focusing) {
-  const auto pressed = std::ranges::find_if(_toggles, [&](const auto &toggle) {
-    return VP_VIEW::contains(toggle.second, _pointer);
-  });
-  if (pressed == _toggles.end() || pressed->first >= _made.size())
-    return false;
-  if (focusing)
-    _held_preview = _made[pressed->first];
-  else
-    commands.send(std::format("graph preview {}", _made[pressed->first]));
-  return true;
 }
 
 // The box drawn over the others at a point whose image shows there, behind its rows;
@@ -2522,8 +2404,6 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
     for (const VP_VIEW::Rect &cover : std::span(_covers).subspan(drawn + 1))
       if (touches(cover, shown))
         _over.push_back(cover);
-    if (touches(_strip, shown))
-      _over.push_back(_strip); // drawn over every box, as the corners are
     const Placed &placed = _layout.placed()[at];
     const glm::vec2 text = glm::vec2(placed.at) + glm::vec2(margin, pad);
     const glm::ivec2 extent(placed.extent);
@@ -2582,21 +2462,6 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
                   _over,
                   written);
     }
-  }
-  // A toggle's port name, a blank in from its left: over the accent while its image
-  // shows.
-  const float blank = static_cast<float>(cell.x) * _pan_zoom.zoom;
-  const std::size_t past =
-      _resting < _boxes.boxes.size() ? _boxes.boxes[_resting].name.size() + 1 : 0;
-  for (const auto &[image, place] : _toggles) {
-    write_row(glm::vec2(place.offset) + glm::vec2(blank, 0.0f),
-              std::string_view(_made[image]).substr(past),
-              place.role == VP_VIEW::role("accent") ? VP_VIEW::role("background")
-                                                    : VP_VIEW::role("muted"),
-              cell,
-              place,
-              {},
-              written);
   }
   frame.write(_labels, written.label_count);
   frame.write(_characters, written.character_count);

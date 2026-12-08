@@ -52,6 +52,12 @@ constexpr std::string_view image_kind = "image";
 constexpr std::string_view buffer_kind = "buffer";
 constexpr std::string_view object_kind = "object";
 
+// An image of its own, as view show takes: a draw into the window has none, so its port
+// names no format.
+bool own_image(const VP::NodePort &port) {
+  return port.kind == image_kind && port.writes && !port.holds.empty();
+}
+
 // What a press or a line opens: the section of the kind of thing pressed, and those whose
 // lines follow it, muted, as a background's lines for the whole project; where its first
 // column shows, or the area's top left as the frame lays it out; and what it opens for, a
@@ -190,13 +196,11 @@ class Menus final : public VP::Operator {
     _shown = true;
     _sections = std::move(opening.sections);
     _subjects = std::move(opening.subjects);
-    // An image of its own, as view show takes: a draw into the window has none, so its
-    // port names no format.
     _image = false;
     if (_subjects.size() == 1)
       for (const VP::NodePort &port : frame.ports(frame.commands().current()))
         _image =
-            _image || (port.kind == image_kind && port.writes && !port.holds.empty() &&
+            _image || (own_image(port) &&
                        _subjects.front() == std::format("{}.{}", port.node, port.name));
     _group.clear();
     _path.clear();
@@ -376,6 +380,13 @@ class Menus final : public VP::Operator {
       for (const VP::NodePort &port : look.ports)
         if (port.kind == value_kind && port.node == named)
           words.emplace_back(port.name);
+      return words;
+    }
+    if (line.kind == made_kind) {
+      for (const VP::NodePort &port : look.ports)
+        if (own_image(port) && (port.node == named || (port.node.starts_with(named) &&
+                                                       port.node[named.size()] == '.')))
+          words.push_back(std::format("{}.{}", port.node, port.name));
       return words;
     }
     if (line.kind == type_kind || line.kind == field_kind || line.kind == writer_kind)

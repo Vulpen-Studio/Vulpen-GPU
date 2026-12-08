@@ -218,10 +218,6 @@ private:
   VP_VIEW::Rect body_of(std::size_t at) const;
   const std::string *shown_in(std::size_t at) const;
   std::size_t box_holding(std::string_view node) const;
-  void rest(double seconds);
-  void lay_toggles(double seconds);
-  void write_toggles(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
-  bool press_toggle(VP::CommandPort &commands, bool focusing);
   std::size_t image_under(glm::vec2 point) const;
   void pan_image(glm::vec2 to);
   void write_labels(VP::Cook &frame, glm::uvec2 cell);
@@ -287,18 +283,6 @@ private:
   // read from, so they are read again only as those change.
   std::vector<std::string> _made;
   const VP::NodePort *_made_from = nullptr;
-  // The box the pointer rests on, and since when, by the frame's seconds, which a replay
-  // counts the same; a drag, a corner pulled or a select box rests on none.
-  std::size_t _resting = no_box;
-  double _resting_since = 0.0;
-  // Once it has rested toggles_after, the strip under the box's name, and in it a toggle
-  // an image its node makes, each by where _made holds it and where it shows on screen;
-  // none while hidden. Kept so a frame allocates nothing.
-  VP_VIEW::Rect _strip{};
-  std::vector<std::pair<std::size_t, VP_VIEW::Rect>> _toggles;
-  // The image a toggle pressed asks graph preview for, sent at the next cook as
-  // _held_select is, once the focus the press gave has taken effect; empty for none.
-  std::string _held_preview;
   // How each image a box showed looks, by node.port, as control with the wheel or a drag
   // left it; one not here shows all that fills its box.
   std::map<std::string, Look, std::less<>> _looks;

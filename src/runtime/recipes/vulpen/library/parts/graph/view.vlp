@@ -17,8 +17,8 @@
 #              default
 # Its commands: select, selected, select find, arrange, cd, graph show, graph pin and
 # graph preview. A box's image draws through previews, which its host connects to a
-# previews part. A box the pointer rests on shows a strip under its name, a toggle an
-# image its node makes, whose press sends graph preview.
+# previews part. A right press on a box lists graph preview with the images its node, or
+# a node inside it, makes.
 [manifest]
 version = 1
 
