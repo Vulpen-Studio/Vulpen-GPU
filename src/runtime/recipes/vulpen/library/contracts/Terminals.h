@@ -47,6 +47,10 @@ public:
   // as ai #3: so the docking part moves a tab dragged out, as it moves a file's.
   virtual std::size_t shown() const = 0;
   virtual std::string chat_line(std::size_t chat) const = 0;
+  // The conversations whose tabs read (asks), as their claude asks the person, or none
+  // for none: the words after type asks, a node and each of its conversations asking,
+  // as #3.
+  virtual void asks_for(std::span<const std::string_view> words) = 0;
 
 protected:
   ~Terminal() = default;

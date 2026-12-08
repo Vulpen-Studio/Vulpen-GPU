@@ -476,6 +476,7 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 // names, or for a kind or none, to the one whose panels show, and its buttons are theirs.
 class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void bind(VP::Bind &node) override {
+    ++_binds;
     const std::string name = node.name();
     const auto connected = [&](std::string_view port) {
       return std::ranges::any_of(
@@ -551,7 +552,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows; a graph split "
-                         "off goes, with its terminal, and a terminal split off goes");
+                         "off goes, with its terminal, and a terminal split off goes; "
+                         "given a node a panel holds, as a terminal's own tab names it, "
+                         "the panel holding it");
     _show = node.command("panel show <node>",
                          "gives a panel hidden its room again, as its docks' ratios were "
                          "before it hid, or halved; given a node a panel holds, as "
@@ -568,9 +571,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         node.command("panel focus <value>",
                      "gives the keys to a panel of a kind, as its button names it "
                      "without a number, terminal, graph, editor or output, or to "
-                     "the panel named, showing it if it hides; again, to the next of "
-                     "that kind, so a key bound to it goes round them; a terminal "
-                     "shows its own tab");
+                     "the panel named, showing it if it hides, or the panel holding "
+                     "a node named, as a terminal's own tab names its own; again, to "
+                     "the next of that kind, so a key bound to it goes round them; a "
+                     "terminal shows its own tab");
   }
 
   void cook(VP::Cook &frame) override {
@@ -591,6 +595,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (_typed && _typed->focus != _focus_seen) {
       _focus_seen = _typed->focus;
       front_terminal(frame);
+    }
+    if (_showing && _binds > _showing->binds)
+      frame.commands().send(std::exchange(_showing, std::nullopt)->line);
+    if (_fronting && _typed && _typed->focus != _fronting->from) {
+      if (_typed->focus == _fronting->reader)
+        frame.commands().send(std::string(own_tab_line));
+      _fronting.reset();
     }
     sweep(frame);
     const std::span<VP_VIEW::Rect> rects = frame.write(_rects);
@@ -1415,6 +1426,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // keys go.
   void focus(VP::Call &call, std::string_view word) override {
     const VP::View &view = *call.view(_view);
+    const std::optional<Holder> holder =
+        std::ranges::any_of(_seated,
+                            [&](const Seated &seated) {
+                              return seated.panel == word || seated.kind == word;
+                            })
+            ? std::nullopt
+            : holder_of(view, word);
+    if (holder)
+      word = holder->panel;
     std::vector<std::size_t> kind;
     std::vector<std::string> kinds;
     // By the kind it holds, as panel move tells kinds, not by its name: a layout kept
@@ -1441,8 +1461,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (panel.area.extent.x == 0 || panel.area.extent.y == 0)
       show(call, panel.panel);
     send(call, std::format("focus {}", reader));
-    if (kind_of(panel.panel) == terminal_kind && begins(call.commands()))
-      send(call, own_tab_line);
+    // type begin goes to the terminal in focus, which a focus line moves the frame after.
+    if (kind_of(panel.panel) == terminal_kind && begins(call.commands())) {
+      if (!_typed || _typed->focus == reader)
+        send(call, own_tab_line);
+      else
+        _fronting = Fronting{.reader = reader, .from = _typed->focus};
+    }
     call.reply(std::format("focused {}, in {}", reader, panel.panel));
   }
 
@@ -1575,9 +1600,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The dock seating the panel gives its half no room, or, when its other half shows
   // nothing either, the dock's own dock gives the dock none, and so up, so nothing
   // hidden keeps a seam. A panel holding an editor the docking part added, which holds
-  // no file, or a graph it added, goes with it instead, and so does its button.
+  // no file, or a graph it added, goes with it instead, and so does its button. A node a
+  // panel holds, as a terminal's own tab names its own, hides that panel.
   void hide(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
+    if (!seating_of(view, panel + std::string(bar_node))) {
+      std::optional<Holder> holder = holder_of(view, panel);
+      if (!holder && &call.view() == &view)
+        holder = holder_unfolded(call.unfolded(), panel);
+      if (holder)
+        return hide(call, holder->panel);
+    }
     if (const std::string deck = deck_in(view, panel);
         !deck.empty() && _written_read && !node_in(_written, deck) &&
         held(view, *call.view(""), deck).empty()) {
@@ -2507,8 +2540,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       held.push_back(chat);
       send(call, chats_line(leaving, rest));
       send(call, chats_line(took, held));
-      // As a press on the tab sends it, to the view current, whose conversation it is.
-      call.commands().send(showing);
+      // As a press on the tab sends it, to the view current, whose conversation it is,
+      // once the terminals bound anew hold their tabs as these lines left them: sent now,
+      // it would reach the one the tab left, which still held it.
+      _showing = {.line = showing, .binds = _binds};
     }
     if (typed_here)
       send(call, std::format("focus {}", took));
@@ -2728,6 +2763,21 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   const VP_VIEW::Terminals *_terminals = nullptr; // so too
   std::string _focus_seen; // the node in focus as the frame before found it
   const VP_VIEW::Typed *_typed = nullptr; // so too
+  // How often it was bound, and the line showing a conversation's tab moved, which waits
+  // for the bind after the move, as the bind counted then; none for none.
+  std::uint64_t _binds = 0;
+  struct Showing {
+    std::string line;
+    std::uint64_t binds = 0;
+  };
+  std::optional<Showing> _showing;
+  // The terminal panel focus gave the keys, whose own tab shows once they reach it, and
+  // the node in focus then; none for none.
+  struct Fronting {
+    std::string reader;
+    std::string from;
+  };
+  std::optional<Fronting> _fronting;
   // The panel framed, as the focus it was found for and the panels as seated then; none
   // found for yet after a rebuild, or since the panels were seated anew.
   std::optional<std::string> _framed_for;

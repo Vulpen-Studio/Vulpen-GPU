@@ -163,11 +163,16 @@ public:
   // The conversation a bare ai yes, no or stop acts in: the one the view goes on in, when
   // it does what the word acts on, else the only one shown in the view that does; none
   // for none, and refused naming them where several do, so a word never acts in a
-  // conversation the person did not mean.
+  // conversation the person did not mean. One named, as ai #3 stop names it, alone.
   Chat *pick(std::string_view view,
              bool (*does)(const Chat &),
              std::string_view word,
-             std::string_view verb) const {
+             std::string_view verb,
+             std::size_t only) const {
+    if (only > 0) {
+      Chat *const chat = find(only);
+      return chat && does(*chat) ? chat : nullptr;
+    }
     std::vector<std::size_t> numbers;
     Chat *found = nullptr;
     for (const auto &chat : _chats)

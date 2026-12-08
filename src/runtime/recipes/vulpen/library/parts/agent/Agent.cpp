@@ -49,8 +49,10 @@ constexpr std::string_view ai_word = "ai";
 constexpr std::string_view begin_usage = "type begin";
 constexpr std::string_view type_usage = "type <value>...";
 // What a terminal in a window takes to show dots where claude's next lines land while it
-// works, the node and each conversation working after it, and alone to take them away.
+// works, the node and each conversation working after it, and alone to take them away;
+// and to mark the tab of each conversation whose claude asks the person.
 constexpr std::string_view wait_usage = "type wait";
+constexpr std::string_view asks_usage = "type asks";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
 // What names a turn, as the bridge names it back with each file of the turn, by its
@@ -144,19 +146,20 @@ class Agent final : public VP::Operator {
   // What the words after ai ask, in the conversation the view goes on in unless they
   // name one: none the card; an option, alike after a / as Claude Code spells its own,
   // remove only before numbers, so ai remove and words asks claude; a conversation by its
-  // number, and what the words after it ask there; any other of Claude Code's commands
-  // after a /; else claude, the words.
-  void act(VP::Call &call, std::span<const std::string_view> words) {
+  // number, and what the words after it ask there, a yes, a no or a stop in it alone;
+  // any other of Claude Code's commands after a /; else claude, the words.
+  void
+  act(VP::Call &call, std::span<const std::string_view> words, std::size_t only = 0) {
     if (words.empty())
       return card(call);
     const std::string_view head = words.front();
     const std::string_view word = head.substr(head.starts_with(own_mark) ? 1 : 0);
     const std::span<const std::string_view> rest = words.subspan(1);
     if (word == "yes" || word == "no")
-      if (Chat *const asking = _chats.pick(view_of(call), asks, word, "ask"))
+      if (Chat *const asking = _chats.pick(view_of(call), asks, word, "ask", only))
         return answer(call, *asking, words);
     if (rest.empty() && word == "stop")
-      return stop(call);
+      return stop(call, only);
     if (rest.empty() && (word == "new" || head == "/clear"))
       return forget(call);
     if (word == "remove" && !rest.empty() &&
@@ -269,7 +272,7 @@ class Agent final : public VP::Operator {
                        _retyped == number ? std::optional<std::string>()
                                           : std::string(call.commands().current()));
     if (!words.empty())
-      return act(call, words);
+      return act(call, words, number);
     begin(call.commands(), number);
     call.reply(!found ? std::format("started #{}; `ai <words>` asks in it", number)
                       : std::format("went to #{}{}, and `ai <words>` goes on in it",
@@ -561,11 +564,14 @@ class Agent final : public VP::Operator {
   }
 
   // The bridge ends Claude's run when it reads the stop; what it said by then still
-  // prints, and the conversation keeps the answer cut short.
-  void stop(VP::Call &call) {
-    Chat *const chat = _chats.pick(view_of(call), answers, "stop", "answer");
+  // prints, and the conversation keeps the answer cut short. One named, as ai #3 stop
+  // names it, alone, as its tab's menu sends it.
+  void stop(VP::Call &call, std::size_t only) {
+    Chat *const chat = _chats.pick(view_of(call), answers, "stop", "answer", only);
     if (!chat)
-      throw std::runtime_error("claude answers nothing now; ai <words> asks it");
+      throw std::runtime_error(
+          only > 0 ? std::format("claude answers nothing in #{} now", only)
+                   : std::string("claude answers nothing now; ai <words> asks it"));
     call.files().save((_mailbox / to_agent / (chat->turn + ".stop")).string(), "");
     for (const std::filesystem::path &file :
          typed_files(call.files(), _mailbox, chat->turn))
@@ -641,18 +647,30 @@ class Agent final : public VP::Operator {
   }
 
   // Where a terminal in a window takes type wait, dots run there where the next lines of
-  // each conversation claude works in land, and go once it asks the person or ends: the
-  // whole set each time, so a terminal made anew shows them all.
+  // each conversation claude works in land, and go once it asks the person or ends; and
+  // where it takes type asks, the tab of each conversation whose claude asks the person
+  // reads so until it no longer asks: the whole set each time, so a terminal made anew
+  // shows them all.
   void waits(VP::CommandPort &commands) const {
     const std::vector<VP::Usage> usages = commands.usages();
-    if (std::ranges::none_of(usages, [](const VP::Usage &usage) {
-          return usage.usage.starts_with(wait_usage);
-        }))
+    marks(commands, usages, wait_usage, [](const Chat &chat) { return chat.works(); });
+    marks(commands, usages, asks_usage, asks);
+  }
+
+  // The line of a usage a terminal takes, naming the node and each conversation the test
+  // holds for, as #3, or alone none; nothing where no terminal takes it.
+  template <class Test>
+  void marks(VP::CommandPort &commands,
+             std::span<const VP::Usage> usages,
+             std::string_view usage,
+             const Test &test) const {
+    if (std::ranges::none_of(
+            usages, [&](const VP::Usage &each) { return each.usage.starts_with(usage); }))
       return;
-    std::string line(wait_usage);
+    std::string line(usage);
     for (const Chat *const chat : _chats.all())
-      if (chat->works())
-        line.append(line.size() == wait_usage.size() ? std::format(" {}", _name) : "")
+      if (test(*chat))
+        line.append(line.size() == usage.size() ? std::format(" {}", _name) : "")
             .append(std::format(" {}{}", number_mark, chat->number));
     commands.send(line);
   }

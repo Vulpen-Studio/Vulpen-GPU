@@ -84,13 +84,24 @@ constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
 constexpr float spoken_clear = 0.95f;
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // The param naming the conversations a terminal holds a tab of, and the line a press on
-// its own tab sends: the keys to the terminal, which shows that tab, its line as left, so
-// the tab reads as the line it sends (V06).
+// its own tab sends, the terminal named after it: the keys to that terminal, which shows
+// that tab, its line as left, so the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
-constexpr std::string_view own_line = "panel focus terminal";
+constexpr std::string_view own_line = "panel focus";
 // After a conversation's tab while rows came to it behind another, as ai #3*, as an
-// editor's tab marks a file changed since saved; it goes once the tab shows.
+// editor's tab marks a file changed since saved; it goes once the tab shows. And after
+// one whose claude asks the person, as type asks names it, while it asks.
 constexpr std::string_view unseen_mark = "*";
+constexpr std::string_view asks_mark = " (asks)";
+// The word after a sticky word that starts a conversation, as ai new: words typed in the
+// own tab start one so, unless a tab it started so here holds nothing yet.
+constexpr std::string_view new_word = "new";
+// What a right press on a tab opens, as menu.ini names its sections: a conversation's
+// lines, its #tag pressed, and the terminal's own, its node pressed.
+constexpr std::string_view chat_menu = "chat";
+constexpr std::string_view own_menu = "terminal";
+// Before a command of what a sticky word talks to, as ai /usage, which goes where it is.
+constexpr char command_mark = '/';
 // What starts a conversation's mark, as #3, at the head of what a node prints.
 constexpr char conversation_mark = '#';
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
@@ -633,6 +644,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "works on it, as the agent part sends while claude thinks: the "
                      "node, then each of its conversations working, as #3, whose rows "
                      "show under its name and mark; alone, takes them away");
+    _asks = node.command("type asks [<value>...]",
+                         "marks the tab of each conversation whose claude asks the "
+                         "person, as the agent part sends while claude waits for ai yes "
+                         "or no: the node, then each conversation asking, as #3, whose "
+                         "tab reads (asks); alone, takes the marks away");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -867,11 +883,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     lay_out(frame);
   }
 
-  // A log line to the tabs it belongs in: a conversation's row to its tab and the
-  // terminal's own, where this terminal holds its tab, else, while no terminal does, to
-  // the own tab of the last of the chain, which a conversation begun with no terminal
-  // to show it, as on the CLI, comes to; a warning or an error to the own tab and the
-  // tab shown, so no refusal hides behind a tab (A02); any other to the own tab.
+  // A log line to the tab it belongs in: a conversation's row to its tab alone, where
+  // this terminal holds it, else, while no terminal does, to the own tab of the last of
+  // the chain, which a conversation begun with no terminal to show it, as on the CLI,
+  // comes to; a warning or an error to the own tab and the tab shown, so no refusal
+  // hides behind a tab (A02); any other to the own tab, which so keeps the terminal's
+  // own lines.
   void route(const VP::Logged &line) {
     const std::size_t chat = chat_of(line);
     if (chat > 0 && !tab_of(chat)) {
@@ -881,15 +898,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         in_tab(0, [&] { show_logged(line); });
       return;
     }
-    in_tab(0, [&] { show_logged(line); });
-    const std::size_t also = chat > 0                        ? chat
-                             : line.level <= VP::Level::warn ? _shown_chat
-                                                             : 0;
-    if (also == 0)
-      return;
-    in_tab(also, [&] { show_logged(line); });
-    if (also != _shown_chat && !std::exchange(tab_of(also)->unseen, true))
-      name_tab();
+    in_tab(chat, [&] { show_logged(line); });
+    if (chat > 0) {
+      std::erase(_ready, chat);
+      if (chat != _shown_chat && !std::exchange(tab_of(chat)->unseen, true))
+        name_tab();
+    } else if (line.level <= VP::Level::warn && _shown_chat != 0) {
+      in_tab(_shown_chat, [&] { show_logged(line); });
+    }
   }
 
   // The conversation a node's row is of, by the mark at its head, as #3; 0 for none.
@@ -962,6 +978,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show_tab(0);
     std::erase_if(_kept_tabs, [&](const Tab &tab) {
       return tab.chat != 0 && std::ranges::find(chats, tab.chat) == chats.end();
+    });
+    std::erase_if(_ready, [&](std::size_t chat) {
+      return std::ranges::find(chats, chat) == chats.end();
     });
     for (const std::size_t chat : chats)
       if (!tab_of(chat))
@@ -1351,6 +1370,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // part, so the tab is not cut, or with none the view a line goes to unless that is the
   // host, as a shell's title names the folder it is in: terminals stacked under one strip
   // read apart, as each types into its graph. Then a tab for each conversation it holds.
+  // The own tab's close mark hides its panel, as the panel's does, or takes a terminal
+  // a split added away; a conversation's closes its tab, the conversation kept. A right
+  // press on either opens its lines.
   void name_tab() {
     if (!_window)
       return;
@@ -1362,18 +1384,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         where.empty() ? _title : std::format("{} - {}", _title, where);
     _tabs->assign(1,
                   {.label = label,
-                   .command = _chats.empty() ? std::string() : std::string(own_line),
-                   .current = _shown_chat == 0});
+                   .command = _chats.empty() ? std::string() : own_tab_line(),
+                   .current = _shown_chat == 0,
+                   .close = std::format("panel hide {}", _name),
+                   .menu = std::format("menu {} for {}", own_menu, _name)});
     for (const std::size_t chat : _chats) {
       std::vector<std::size_t> rest = _chats;
       std::erase(rest, chat);
       const Tab *const tab = tab_of(chat);
-      _tabs->push_back({.label = std::format("{}{}",
-                                             chat_line(chat),
-                                             tab && tab->unseen ? unseen_mark : ""),
-                        .command = chat_line(chat),
-                        .current = _shown_chat == chat,
-                        .close = chats_line(_name, rest)});
+      _tabs->push_back(
+          {.label = std::format(
+               "{}{}{}",
+               chat_line(chat),
+               tab && tab->unseen ? unseen_mark : "",
+               std::ranges::find(_asking, chat) != _asking.end() ? asks_mark : ""),
+           .command = chat_line(chat),
+           .current = _shown_chat == chat,
+           .close = chats_line(_name, rest),
+           .menu = std::format("menu {} for {}{}", chat_menu, conversation_mark, chat)});
     }
   }
 
@@ -1645,9 +1673,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // A blank line only shows the prompt again, as a shell's does. Either shows the newest
   // rows, so what the line answers shows. The history keeps the line as typed, and the
-  // rows each line it runs, the selection filled in. A line of several lines starting
-  // with a sticky word goes whole, its breaks inside its words, which the command port
-  // splits only at blanks; any other runs a line at a time, as typed one by one.
+  // rows of the tab it runs in each line it runs, the selection filled in. A line of
+  // several lines starting with a sticky word goes whole, its breaks inside its words,
+  // which the command port splits only at blanks; any other runs a line at a time, as
+  // typed one by one.
   void submit(VP::Cook &frame) {
     ++_sent;
     const std::string line = std::exchange(_field.line, {});
@@ -1668,26 +1697,126 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (_history.size() > history_lines)
       _history.erase(_history.begin());
     _recalled = _history.size();
-    for (const std::string &each : filled(frame, line)) {
-      show_typed(each);
-      const std::string answer = run(frame, each);
-      const auto answered = [&] {
-        if (asks_help(each))
-          show_help(answer);
-        else
-          show(answer, VP_VIEW::role("text"));
-      };
-      answered();
-      if (_shown_chat != 0)
-        in_tab(0, [&] {
-          show_typed(each);
-          answered();
-        });
+    std::string ran;
+    for (const std::string &typed : filled(frame, line)) {
+      ran = in_its_tab(frame, typed);
+      std::erase(_ready, _shown_chat);
+      show_typed(ran);
+      const std::size_t brought = _brought.size();
+      const std::string answer = run(frame, ran);
+      if (asks_help(ran))
+        show_help(answer);
+      else
+        show(answer, VP_VIEW::role("text"));
+      if (const std::size_t chat = starts_chat(ran) ? begun_since(brought) : 0; chat > 0)
+        _ready.push_back(chat);
     }
-    if (const std::size_t head = sticky_head(line); head > 0) {
-      _field.line = line.substr(0, head) + ' ';
+    // In the tab it ran in, which keeps a line of its own begun there.
+    if (const std::size_t head = sticky_head(ran); head > 0 && _field.line.empty()) {
+      _field.line = ran.substr(0, head) + ' ';
       _field.caret = _field.line.size();
     }
+  }
+
+  // The line a line typed runs, in the tab it runs in, shown from now: a line of a
+  // conversation this terminal holds a tab of, as ai #3 and words, in that tab, and the
+  // line a press on the own tab sends in the own tab; words typed in the own tab after a
+  // sticky word, as ai and a question, in a conversation of their own, as ai new starts
+  // one, unless a tab started so here holds nothing yet, the line naming it; any other
+  // where it was typed. So the own tab keeps the terminal's own lines, and a
+  // conversation's tab all of it, what was asked too.
+  std::string in_its_tab(VP::Cook &frame, const std::string &line) {
+    if (!_window || _finder)
+      return line;
+    if (line == own_tab_line()) {
+      show_at(0);
+      return line;
+    }
+    const std::vector<std::string_view> words = words_of(line);
+    if (words.size() < 2 || std::ranges::find(_sticky, words[0]) == _sticky.end())
+      return line;
+    if (words[1].starts_with(conversation_mark)) {
+      if (const std::size_t chat = number_in(words[1].substr(1));
+          chat > 0 && tab_of(chat))
+        show_at(chat);
+      return line;
+    }
+    if (_shown_chat != 0 || !asks_words(frame.commands().usages(), words))
+      return line;
+    std::size_t chat = ready_chat();
+    if (chat == 0)
+      chat = started(frame, words[0]);
+    if (chat == 0)
+      return line;
+    show_at(chat);
+    const std::size_t end =
+        static_cast<std::size_t>(words[0].data() - line.data()) + words[0].size();
+    return std::format("{}{}{}{}", words[0], tag_start, chat, line.substr(end));
+  }
+
+  // The line a press on its own tab sends.
+  std::string own_tab_line() const {
+    return std::format("{} {}", own_line, _name);
+  }
+
+  // A tab shown from now, at its newest rows, so what the line run there answers shows.
+  void show_at(std::size_t chat) {
+    show_tab(chat);
+    _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
+  }
+
+  // Whether a line's words after its sticky word are words to someone, as ai and a
+  // question, rather than a word a usage of its own starts with, as ai new and ai model,
+  // or a command of what the sticky word talks to, as ai /usage.
+  static bool asks_words(std::span<const VP::Usage> usages,
+                         std::span<const std::string_view> words) {
+    if (words[1].starts_with(command_mark))
+      return false;
+    return std::ranges::none_of(usages, [&](const VP::Usage &usage) {
+      const std::vector<std::string_view> its = words_of(usage.usage);
+      return its.size() > 1 && its[0] == words[0] && its[1] == words[1];
+    });
+  }
+
+  // The newest conversation a line starting one, as ai new, typed here, started in a tab
+  // of this terminal, which holds nothing yet; 0 for none.
+  std::size_t ready_chat() const {
+    for (auto chat = _ready.rbegin(); chat != _ready.rend(); ++chat)
+      if (std::ranges::find(_kept_tabs, *chat, &Tab::chat) != _kept_tabs.end())
+        return *chat;
+    return 0;
+  }
+
+  // Whether a line starts a conversation, as ai new, which holds nothing until asked in.
+  bool starts_chat(std::string_view line) const {
+    const std::vector<std::string_view> words = words_of(line);
+    return words.size() == 2 && words[1] == new_word &&
+           std::ranges::find(_sticky, words[0]) != _sticky.end();
+  }
+
+  // A conversation started for words typed in the own tab, as ai new starts it: its
+  // number, from the line begun that brings this terminal its tab, the tab made at once,
+  // as that line shows it the next frame; 0 where none came here.
+  std::size_t started(VP::Cook &frame, std::string_view word) {
+    const std::size_t brought = _brought.size();
+    run(frame, std::format("{} {}", word, new_word));
+    const std::size_t chat = begun_since(brought);
+    if (chat > 0 && !tab_of(chat)) {
+      _kept_tabs.push_back(new_tab(chat));
+      _chats.push_back(chat);
+      name_tab();
+    }
+    return chat;
+  }
+
+  // The conversation the newest line begun here since so many were brought is of; 0 for
+  // none.
+  std::size_t begun_since(std::size_t brought) const {
+    for (std::size_t at = _brought.size(); at-- > brought;)
+      if (_brought[at].way != Way::run)
+        if (const std::size_t chat = chat_begun(_brought[at].text); chat > 0)
+          return chat;
+    return 0;
   }
 
   // How many bytes of a line its sticky word takes, with a #tag a blank after it, as
@@ -1721,6 +1850,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (brought.way != Way::run) {
         const std::size_t chat = chat_begun(brought.text);
         if (chat > 0 && !tab_of(chat)) {
+          // Another terminal of the desk shown holds it now, as one a tab moved to
+          // since the line came here: there alone, so a conversation has one tab.
+          if (held_beside(frame, chat))
+            continue;
           _kept_tabs.push_back(new_tab(chat));
           _chats.push_back(chat);
         }
@@ -1732,12 +1865,27 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           complete_word(frame);
         continue;
       }
+      // The line being typed goes back to its tab, as the line run may show another.
+      const std::size_t before = _shown_chat;
       const std::string typed = std::exchange(_field.line, std::move(brought.text));
       const std::size_t caret = _field.caret;
       submit(frame);
-      _field.line = typed;
-      _field.caret = caret;
+      in_tab(before, [&] {
+        _field.line = typed;
+        _field.caret = caret;
+      });
     }
+  }
+
+  // Whether another terminal of the desk shown holds a conversation's tab.
+  bool held_beside(VP::Cook &frame, std::size_t chat) const {
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
+    const std::string_view current = frame.commands().current();
+    return std::ranges::any_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
+      return each != this &&
+             std::ranges::find(each->chats(), chat) != each->chats().end() &&
+             desk_holds(view_of, each->project(), current);
+    });
   }
 
   // A line type brings, its words joined by single blanks, a last "" an empty word, so
@@ -2952,6 +3100,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       for (VP_VIEW::Terminal *const terminal : *_terminals)
         terminal->wait_for(call.arguments());
       call.reply(waits_answer(call.arguments()));
+    } else if (call.is(_asks)) {
+      for (VP_VIEW::Terminal *const terminal : *_terminals)
+        terminal->asks_for(call.arguments());
+      call.reply(asks_answer(call.arguments()));
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       VP_VIEW::Terminal &here = target(view_of, call.commands().current());
@@ -3019,12 +3171,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // each of its conversations named after it; or alone none, the dots gone at once. Named
   // again, as the agent part names them now and then so a terminal made anew shows them
   // too, its dots run on uncounted. The last of the chain hands it to every terminal.
-  // A conversation's tab waits for its own conversation alone, the own tab for all.
+  // A conversation's tab waits for its own conversation alone, as its rows show there
+  // alone; the own tab for the node, and in the last of the chain for each conversation
+  // no terminal holds a tab of, whose rows come to it.
   void wait_for(std::span<const std::string_view> words) override {
     each_tab([&](std::size_t chat) {
       std::vector<std::string> waited;
       for (const std::string_view mark : words.empty() ? words : words.subspan(1))
-        if (chat == 0 || mark == std::format("{}{}", conversation_mark, chat))
+        if (mark == std::format("{}{}", conversation_mark, chat) ||
+            (chat == 0 && _head && unheld(mark)))
           waited.push_back(std::format("{} {}", words.front(), mark));
       if (waited.empty() && !words.empty() && words.size() == 1 && chat == 0)
         waited.emplace_back(words.front());
@@ -3034,6 +3189,41 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (_rows.waited.empty())
         drop_dots(true);
     });
+  }
+
+  // Whether no terminal holds a tab of the conversation a mark names, as #3.
+  bool unheld(std::string_view mark) const {
+    const std::size_t chat =
+        mark.starts_with(conversation_mark) ? number_in(mark.substr(1)) : 0;
+    return chat > 0 &&
+           std::ranges::none_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
+             return std::ranges::find(each->chats(), chat) != each->chats().end();
+           });
+  }
+
+  static std::string asks_answer(std::span<const std::string_view> words) {
+    std::string marks;
+    for (const std::string_view mark : words.empty() ? words : words.subspan(1))
+      marks.append(marks.empty() ? "" : ", ").append(mark);
+    if (marks.empty())
+      return "no tab reads (asks)";
+    return std::format(
+        "the tabs of {} {} read (asks) while it asks", words.front(), marks);
+  }
+
+  // The conversations whose tabs read (asks) from now, each named after the node, as #3;
+  // alone, none. The last of the chain hands it to every terminal.
+  void asks_for(std::span<const std::string_view> words) override {
+    std::vector<std::size_t> asking;
+    for (const std::string_view mark : words.empty() ? words : words.subspan(1))
+      if (const std::size_t chat =
+              mark.starts_with(conversation_mark) ? number_in(mark.substr(1)) : 0;
+          chat > 0)
+        asking.push_back(chat);
+    if (asking == _asking)
+      return;
+    _asking = std::move(asking);
+    name_tab();
   }
 
   // Its rows dropped as the oldest are, so a selection made before selects nothing.
@@ -3176,6 +3366,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _begin;
   VP::Command _list;
   VP::Command _wait;
+  VP::Command _asks;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
   bool _head = false;            // it answers the terminal's commands for all of them
@@ -3206,6 +3397,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::vector<Tab> _kept_tabs{Tab{}};
   std::size_t _shown_chat = 0;
   std::vector<std::size_t> _chats;
+  // Those a line starting one, as ai new, typed here started, while their tabs hold
+  // nothing, the newest last, where words typed in the own tab go; and those whose
+  // claude asks the person, as type asks names them.
+  std::vector<std::size_t> _ready;
+  std::vector<std::size_t> _asking;
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;

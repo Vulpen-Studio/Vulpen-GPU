@@ -1227,6 +1227,8 @@ PRESSED = {
                  []),
     "tab": ("{tree}/projects/bf-one/face/Face.frag", "{tree}/projects/bf-one/face",
             ["open {tree}/projects/bf-one/face/Face.frag"]),
+    "chat": ("#1", "{tree}/projects/bf-one", []),
+    "terminal": ("ide.desks.bf-one.terminal.command-line", "{tree}/projects/bf-one", []),
     "project": ("", "", []),
     "port": ("face.top", "{tree}/projects/bf-one/face", []),
     "joined": ("face.top", "{tree}/projects/bf-one/face", []),
