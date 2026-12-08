@@ -363,4 +363,13 @@ std::string left_out(VP::Cook &frame, std::string_view line) {
   return "it is no view add or view switch";
 }
 
+// The view a line of the projects' file hosts, as view add names it; empty for none.
+std::string_view hosted_by(std::string_view line) {
+  constexpr std::string_view add = "view add ";
+  if (!line.starts_with(add))
+    return {};
+  const std::string_view rest = line.substr(add.size());
+  return rest.substr(0, rest.find(' '));
+}
+
 } // namespace

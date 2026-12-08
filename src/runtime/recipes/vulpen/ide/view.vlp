@@ -117,6 +117,9 @@ recipe = menus
 # start while these files read as they did; a pane, which the panes part adds, it leaves
 # to that part. The projects open, and the desk shown, come back the same way, from
 # hosted.log in the start view's .vulpen folder, in a run that hosts none of its own.
+# After a run that did not end by itself, a crash, a kill or a lost GPU, the desks the
+# start brings back come with no box previewing its image or taking the pointer, so a
+# preview that crashed the run cannot crash this one too.
 [node "ide.desks"]
 recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log
@@ -129,6 +132,7 @@ param  = before=ide.menubar-tip
 param  = last=docking,docking-rects,docking-glyphs
 param  = focus=terminal.command-line
 param  = leave=still-image
+param  = safe=graph.graph.previews,graph.graph.interact
 
 # A pane each project, an image and a still of its own, added inside the project's desk
 # as the project comes and gone as it goes, listed after the desks part so a project

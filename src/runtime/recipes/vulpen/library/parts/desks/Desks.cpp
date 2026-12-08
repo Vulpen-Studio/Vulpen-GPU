@@ -172,6 +172,18 @@ class Desks final : public VP::Operator {
             record));
       _records.push_back({.node = record.substr(0, dot), .key = record.substr(dot + 1)});
     }
+    _safe.clear();
+    if (node.sets("safe"))
+      for (const std::string &safe : split_names(node.param<std::string>("safe"))) {
+        const std::size_t dot = safe.find('.');
+        if (dot == std::string::npos || dot == 0 || dot + 1 == safe.size())
+          throw std::runtime_error(std::format(
+              "{} safe {}: a param a desk leaves off after a crash is a node of the "
+              "desk, then its key, as graph.graph.previews",
+              _name,
+              safe));
+        _safe.push_back({.node = safe.substr(0, dot), .key = safe.substr(dot + 1)});
+      }
     _chains.clear();
     if (node.sets("chains"))
       for (const std::string &chain : split_names(node.param<std::string>("chains"))) {
@@ -206,6 +218,16 @@ class Desks final : public VP::Operator {
     if (!std::exchange(_started, true)) {
       _start = frame.view("")->file.parent_path().filename().string();
       find(frame);
+      // After a run that did not end by itself, the desks this start brings back leave
+      // their safe params off: the start view's and those of the projects hosted so far,
+      // or from the projects' file, but for a desk a replay brought back already.
+      if (frame.crashed_before()) {
+        if (!desk_for(""))
+          _safe_views.emplace_back();
+        for (const VP::Child &child : projects(*frame.view(""), _view))
+          if (!desk_for(child.name))
+            _safe_views.push_back(child.name);
+      }
       host(frame);
     }
     _current.assign(frame.commands().current());
@@ -293,6 +315,9 @@ class Desks final : public VP::Operator {
         frame.log(
             VP::Level::warn,
             std::format("{}: {} was refused, so the run starts without it", path, line));
+      else if (const std::string_view added = hosted_by(line);
+               !added.empty() && frame.crashed_before())
+        _safe_views.emplace_back(added);
       return true;
     });
   }
@@ -549,7 +574,8 @@ class Desks final : public VP::Operator {
                             desk));
     const std::vector<std::string> kinds = kinds_of(frame, view);
     Laying laying{.members = members_of(frame, view, kinds), .held = held_of(kinds, kept)};
-    if (!(fresh && lay_kept(frame, node, desk, mark, kept, folder, laying))) {
+    const bool safe = std::erase(_safe_views, view) > 0;
+    if (!(fresh && lay_kept(frame, node, desk, mark, kept, folder, laying, safe))) {
       laying.waiting.clear();
       if (!lay_files(frame, node, desk, mark, view, laying))
         return false;
@@ -623,23 +649,34 @@ class Desks final : public VP::Operator {
     return true;
   }
 
-  // A desk from the lines its file kept; a line refused takes it away again, naming the
-  // file and the line, so it comes from its files.
+  // A desk from the lines its file kept, safe without the params its safe param names;
+  // a line refused takes it away again, naming the file and the line, so it comes from
+  // its files.
   bool lay_kept(VP::Cook &frame,
                 const std::string &node,
                 const std::string &desk,
                 std::string_view mark,
                 std::string_view kept,
                 const std::filesystem::path &folder,
-                Laying &laying) {
+                Laying &laying,
+                bool safe) {
     const auto sent = [&](std::string_view line) { return !send(frame, line).empty(); };
     if (!sent(std::format("node add {}", node)))
       return false;
+    std::vector<const Record *> left;
     const std::size_t number = refused_at(kept, [&](std::string_view line) {
-      return lay(frame, line, desk, mark, laying);
+      return safe ? lay(frame, without_safe(line, left), desk, mark, laying)
+                  : lay(frame, line, desk, mark, laying);
     });
-    if (number == 0)
+    if (number == 0) {
+      if (!left.empty())
+        frame.log(VP::Level::info,
+                  std::format("desk {} comes back without {}, as the last run did not "
+                              "end by itself",
+                              desk,
+                              names_of(left)));
       return true;
+    }
     frame.log(VP::Level::warn,
               std::format("{}:{} was refused, so desk {} comes as its files have it",
                           (folder / kept_folder / desk_file).string(),
@@ -647,6 +684,48 @@ class Desks final : public VP::Operator {
                           desk));
     sent(std::format("node remove keep {}", node));
     return false;
+  }
+
+  // A line of a desk's file without the params the safe param names, each a word of the
+  // node add of that node of the desk, as param=graph.previews=tone.picture; left gains
+  // each that went.
+  std::string without_safe(std::string_view line,
+                           std::vector<const Record *> &left) const {
+    constexpr std::string_view add = "node add ";
+    constexpr std::string_view param = "param=";
+    const std::string inside = std::format("{}.{}.", _name, desk_mark);
+    if (!line.starts_with(add) || !line.substr(add.size()).starts_with(inside))
+      return std::string(line);
+    std::string_view node = line.substr(add.size() + inside.size());
+    node = node.substr(0, node.find(' '));
+    std::string kept;
+    for (const auto part : std::views::split(line, ' ')) {
+      const std::string_view word(part.begin(), part.end());
+      const std::string_view set =
+          word.starts_with(param) ? word.substr(param.size()) : std::string_view();
+      const auto safe = std::ranges::find_if(_safe, [&](const Record &each) {
+        return each.node == node && set.starts_with(each.key) &&
+               set.substr(each.key.size()).starts_with('=');
+      });
+      if (safe != _safe.end()) {
+        if (std::ranges::find(left, &*safe) == left.end())
+          left.push_back(&*safe);
+        continue;
+      }
+      kept.append(kept.empty() ? "" : " ").append(word);
+    }
+    return kept;
+  }
+
+  // Params of a desk's nodes as the safe param names them, for the log.
+  static std::string names_of(std::span<const Record *const> records) {
+    std::string names;
+    for (const Record *const record : records)
+      names.append(names.empty() ? "" : ", ")
+          .append(record->node)
+          .append(".")
+          .append(record->key);
+    return names;
   }
 
   // The files of lines a desk for the view comes from after every desk's: the start
@@ -1000,6 +1079,11 @@ class Desks final : public VP::Operator {
   // Where a desk's lines say which view it is for, as its view param names them, in
   // order: a node of the desk, and its param.
   std::vector<Record> _records;
+  // The params of a desk's nodes that a desk this start brings back leaves off after a
+  // run that did not end by itself, as its safe param names them; and the views whose
+  // desks it brings back so, "" the start view's, each taken out as its desk comes.
+  std::vector<Record> _safe;
+  std::vector<std::string> _safe_views;
   // The node of a desk listing the kinds of panel its files add and those it comes with,
   // as its panels param names it; none for none.
   std::string _panels;
