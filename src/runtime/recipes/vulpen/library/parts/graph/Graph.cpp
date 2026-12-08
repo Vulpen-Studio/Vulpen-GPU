@@ -680,7 +680,7 @@ void Graph::pin(VP::Call &call) {
 }
 
 // The pins of the desk keeping the image, else the first holding none, as an output
-// panel split beside itself leaves them for a pin, else the desk's own.
+// panel split beside itself or its plus leaves them for a pin, else the desk's own.
 std::string Graph::pins_for(const VP::View &own, std::string_view image) const {
   const std::string desk = _pins.substr(0, _pins.rfind('.') + 1);
   std::string empty;
