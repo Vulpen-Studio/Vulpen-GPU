@@ -219,6 +219,10 @@ private:
   const std::string *shown_in(std::size_t at) const;
   std::size_t box_holding(std::string_view node) const;
   std::size_t image_under(glm::vec2 point) const;
+  std::optional<VP_VIEW::Rect> toggle_of(std::size_t at) const;
+  std::size_t toggle_under(glm::vec2 point) const;
+  bool on_interacting(glm::vec2 point) const;
+  void hand(VP::Cook &frame);
   void pan_image(glm::vec2 to);
   void write_labels(VP::Cook &frame, glm::uvec2 cell);
   void write_row(glm::vec2 at,
@@ -288,6 +292,10 @@ private:
   std::map<std::string, Look, std::less<>> _looks;
   // The box whose image a drag with control moves, until the button is let go.
   std::size_t _panning = no_box;
+  // The node whose box's image takes the pointer, as its interact param names it; none
+  // for none. Whether a press on it hands its project the pointer till it is let go.
+  std::string _interact;
+  bool _handing = false;
   const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
   VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
   bool _head = false; // it answers the graph's commands for all of them

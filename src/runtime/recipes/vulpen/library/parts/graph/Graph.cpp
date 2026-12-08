@@ -36,8 +36,10 @@ constexpr std::uint32_t arrow_steps = 3;
 constexpr std::uint32_t mark_room = 12;   // rects of marks a box, on average
 constexpr std::uint32_t select_rects = 4; // the select box's edges
 constexpr std::uint32_t corner_rects = 8; // two a corner of the box the pointer is over
+// The interact toggle of a box showing an image: its edge, then its fill.
+constexpr std::uint32_t toggle_rects = 2;
 constexpr std::uint32_t rect_room =
-    (box_rects + mark_room) * node_room + select_rects + corner_rects;
+    (box_rects + mark_room + toggle_rects) * node_room + select_rects + corner_rects;
 // The area, whose lines its shaders draw.
 constexpr std::uint32_t ground_room = 1;
 constexpr std::uint32_t label_room = 4096;      // the names, rows and ports together
@@ -50,6 +52,10 @@ constexpr std::int32_t border_width = 1; // in pixels
 constexpr float title_tone = 0.25f;
 // How much of what lies under a box's preview shows through it, so its rows read over it.
 constexpr float preview_clear = 0.5f;
+// The interact toggle's side, of the band of a box's name, and the fewest pixels it
+// shows at: smaller, the box is too far out to press it.
+constexpr float toggle_size = 0.6f;
+constexpr float toggle_least = 4.0f;
 constexpr std::int32_t selected_width = 2; // a selected box's border, in pixels
 constexpr float mark_size = 6.0f;          // a port's mark, in pixels at zoom 1
 // A cubic's handles, of its radius, that keep it on a quarter circle.
@@ -86,6 +92,9 @@ constexpr std::string_view place_port = "place"; // to the terminals whose promp
 constexpr std::string_view terminal_recipe = "command-line";
 // The images the boxes show behind their rows, by node.port, which graph preview sets.
 constexpr std::string_view previews_param = "previews";
+// The node whose box's image takes the pointer's presses and the wheel, as the output
+// panel's interact gives its picture them; its toggle sets it.
+constexpr std::string_view interact_param = "interact";
 
 // The node of a port named node.port.
 std::string_view node_of(std::string_view port) {
@@ -331,6 +340,8 @@ void Graph::bind(VP::Bind &node) {
   _previewed = node.sets(previews_param)
                    ? split_names(node.param<std::string>(previews_param))
                    : std::vector<std::string>();
+  _interact =
+      node.sets(interact_param) ? node.param<std::string>(interact_param) : std::string();
   _relations = &node.input<VP_VIEW::Relations>("relations");
   const bool git =
       std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
@@ -558,6 +569,7 @@ void Graph::cook(VP::Cook &frame) {
     _hovered = under(_pointer);
     _hovered_more = more_under();
     follow_made(frame);
+    hand(frame);
     curves_under(_pointer);
     _heating.weigh(frame,
                    _boxes,
@@ -1127,20 +1139,25 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     }
     _pointer = event.at;
   } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
-    if (!event.down)
+    if (!event.down && !std::exchange(_handing, false))
       release(frame, room);
-    else if (room && inside(*_area, _pointer))
+    else if (event.down && room && inside(*_area, _pointer))
       press(frame, event.presses);
   } else if (event.kind == VP::Event::Kind::button && event.name == "right") {
-    if (event.down && room && inside(*_area, _pointer) && !_grab && !_dragging)
+    if (event.down && room && inside(*_area, _pointer) && !_grab && !_dragging &&
+        !on_interacting(_pointer))
       context(frame);
   } else if (event.kind == VP::Event::Kind::button && event.name == "middle") {
     if (!event.down)
       _zooming.reset();
-    else if (room && inside(*_area, _pointer) && !_grab && !_dragging && !_select_from)
+    else if (room && inside(*_area, _pointer) && !_grab && !_dragging && !_select_from &&
+             !on_interacting(_pointer))
       _zooming = _pointer;
   } else if (event.kind == VP::Event::Kind::wheel && room && inside(*_area, _pointer)) {
-    // With control over a box's image, the image zooms about the pointer (5c).
+    // With control over a box's image, the image zooms about the pointer (5c); over one
+    // that takes the pointer, its project turns it, as the hand gives it.
+    if (on_interacting(_pointer))
+      return;
     if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
       const VP_VIEW::Rect shows = body_of(at);
       _looks[*shown_in(at)].wheel(event.turn.y,
@@ -1170,11 +1187,29 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
 // as it is let go where it was, so a drag with shift moves them too. On the ground, with
 // shift, a select box from there to the pointer until the button is let go; without, the
 // selection goes, and the graph follows the pointer until then. With control on a box's
-// image, the image follows the pointer.
+// image, the image follows the pointer. On a box's interact toggle, the param set that
+// turns it on or off, as the output panel's button sends; on the image of a box that
+// takes the pointer, nothing for the graph, as its project takes the press, past the
+// first, which only gives the graph the focus.
 void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   const bool focusing = _typed->focus != _name;
   if (focusing)
     frame.commands().send(std::format("focus {}", _name));
+  if (const std::size_t at = toggle_under(_pointer); at != no_box) {
+    frame.commands().send(
+        _boxes.boxes[at].name == _interact
+            ? std::format("{}: param unset {} {}", _view, _name, interact_param)
+            : std::format("{}: param set {} {} {}",
+                          _view,
+                          _name,
+                          interact_param,
+                          _boxes.boxes[at].name));
+    return;
+  }
+  if (on_interacting(_pointer)) {
+    _handing = !focusing; // its drag goes on handing, past the image, until let go
+    return;
+  }
   if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
     _panning = at; // its image goes with the pointer until let go (5c)
     return;
@@ -2210,6 +2245,73 @@ std::size_t Graph::box_holding(std::string_view node) const {
   return no_box;
 }
 
+// The interact toggle at the right end of the band of a box's name, square, centered in
+// the band: on a box showing an image; none on any other, or one too far out to press.
+std::optional<VP_VIEW::Rect> Graph::toggle_of(std::size_t at) const {
+  if (at >= _boxes.boxes.size() || _layout.placed()[at].frames || !shown_in(at))
+    return std::nullopt;
+  const Placed &placed = _layout.placed()[at];
+  const float width =
+      static_cast<float>(selected(_boxes.boxes[at].name) ? selected_width : border_width);
+  const glm::vec2 from = on_screen(glm::vec2(placed.at));
+  const float right = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent))).x;
+  const float band =
+      static_cast<float>(pad + static_cast<std::int32_t>(_laid_cell.y)) * _pan_zoom.zoom;
+  const float side = std::round(band * toggle_size);
+  if (side < toggle_least)
+    return std::nullopt;
+  const glm::vec2 high(right - width - (band - side) / 2.0f,
+                       from.y + (band + side) / 2.0f);
+  return between(high - side, high, VP_VIEW::role("accent"));
+}
+
+// The box whose interact toggle is at a point, of the box drawn over the others there;
+// none for none.
+std::size_t Graph::toggle_under(glm::vec2 point) const {
+  const std::size_t at = under(point).box;
+  const std::optional<VP_VIEW::Rect> toggle = toggle_of(at);
+  return toggle && VP_VIEW::contains(*toggle, point) ? at : no_box;
+}
+
+// Whether a point is on the image of the box whose node interact names, while it shows
+// one, where the graph leaves the pointer to its project; never with control, which pans
+// and zooms the image.
+bool Graph::on_interacting(glm::vec2 point) const {
+  if (_interact.empty() || _control)
+    return false;
+  const std::size_t at = image_under(point);
+  return at != no_box && _boxes.boxes[at].name == _interact;
+}
+
+// While a box's image takes the pointer, over it or in a drag begun on it, its project
+// reads the pointer as over its own window where the whole image would show, as the
+// output panel's interact hands its picture's: so its camera turns as a ball under a
+// drag, and comes nearer under the wheel. Only while the graph has the focus, so its
+// first press only gives it that, and a menu open over the image keeps its own.
+void Graph::hand(VP::Cook &frame) {
+  if (_typed->focus != _name)
+    return;
+  const auto named = std::ranges::find(_boxes.boxes, _interact, &Box::name);
+  const std::size_t at = _handing ? static_cast<std::size_t>(named - _boxes.boxes.begin())
+                         : on_interacting(_pointer) ? image_under(_pointer)
+                                                    : no_box;
+  if (at >= _boxes.boxes.size() || !shown_in(at))
+    return;
+  // The whole image, as Previews.vert fills the box with it at its aspect, then nears
+  // and moves it as its look says, for an image of the window's size.
+  const VP_VIEW::Rect room = body_of(at);
+  const glm::vec2 whole = glm::max(glm::vec2(room.extent), glm::vec2(1.0f));
+  const glm::vec2 pixels = glm::max(glm::vec2(frame.resolution()), glm::vec2(1.0f));
+  const glm::vec2 fill =
+      whole * std::min(pixels.x / whole.x, pixels.y / whole.y) / pixels;
+  const auto look = _looks.find(*shown_in(at));
+  const Look seen = look == _looks.end() ? Look{} : look->second;
+  const glm::vec2 size = whole * seen.zoom / fill;
+  const glm::vec2 offset = glm::vec2(room.offset) -
+                           ((1.0f - fill) * 0.5f / fill + seen.from) * whole * seen.zoom;
+  frame.hand_pointer(_shown, offset, size);
+}
+
 // The box drawn over the others at a point whose image shows there, behind its rows;
 // none for none.
 std::size_t Graph::image_under(glm::vec2 point) const {
@@ -2297,6 +2399,17 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
   banner.blend_role = shown.role.value_or(VP_VIEW::role("border"));
   banner.blend = title_tone;
   add(banner);
+  if (const std::optional<VP_VIEW::Rect> toggle = toggle_of(at)) {
+    // Filled in the accent while on, as the output panel's lit button; else framed.
+    const bool on = shown.name == _interact;
+    const glm::vec2 low(toggle->offset);
+    const glm::vec2 high = low + glm::vec2(toggle->extent);
+    const auto edge_width = static_cast<float>(border_width);
+    add(between(low, high, on ? VP_VIEW::role("accent") : VP_VIEW::role("border")));
+    add(between(low + edge_width,
+                high - edge_width,
+                on ? VP_VIEW::role("accent") : VP_VIEW::role("panel")));
+  }
   if (holds) {
     add(between({from.x, below}, {from.x + width, to.y}, edge));
     add(between({to.x - width, below}, to, edge));
@@ -2622,7 +2735,9 @@ void Graph::write_tip() {
   _tip->clear();
   *_tip_place = {};
   const glm::ivec2 cell(_font->font.cell);
-  if (_hovered_more < _boxes.boxes.size() && cell.x > 0)
+  if (toggle_under(_pointer) != no_box)
+    _tip->push_back({.label = std::string(interact_param)});
+  else if (_hovered_more < _boxes.boxes.size() && cell.x > 0)
     tell_more(*_tip,
               rows_in(_boxes, _hovered_more)
                   .subspan(_layout.placed()[_hovered_more].list_from +

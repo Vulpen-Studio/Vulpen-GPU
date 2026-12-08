@@ -15,6 +15,9 @@
 #   previews   the images the boxes show behind their rows, by node.port, a box's one at
 #              most, its node's or a node's inside it, which graph preview sets; none by
 #              default
+#   interact   the node whose box's image takes the pointer's presses and the wheel, as
+#              the output panel's interact gives its picture them, which the toggle at
+#              the right of a box's name sets; none by default
 # Its commands: select, selected, select find, arrange, cd, graph show, graph pin and
 # graph preview. A box's image draws through previews, which its host connects to a
 # previews part. A right press on a box lists graph preview with the images its node, or
