@@ -537,19 +537,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void register_commands(VP::Bind &node) {
     _move = node.command("panel move <node> <node> <value>",
                          "moves a panel beside another, at its left, right, top or "
-                         "bottom, or into one of its kind, middle, which then holds "
-                         "both, or beside a dock, every panel it seats, in a quarter of "
-                         "its room; of a panel holding several, the one it shows, beside "
-                         "itself too, which splits it in two; beside itself, a graph's "
-                         "panel splits off a copy of the graph, with a terminal of its "
-                         "own, and a terminal's a copy of the terminal; of a terminal "
-                         "showing a conversation's tab, as ai #3, that tab, into the "
-                         "terminal in the middle or a copy beside; of an output panel "
-                         "showing a pin, that pin, into the output panel in the middle "
-                         "or one of its own beside; of a deck, the view it shows, which "
-                         "keeps its pane; beside itself, an output panel showing its "
-                         "project alone, or its one pin, gets an empty one beside it, "
-                         "which graph pin fills");
+                         "bottom, or beside a dock, every panel it seats, in a quarter "
+                         "of its room, or merges it into one of its kind, middle, every "
+                         "tab it holds going there: a terminal or pins a split added "
+                         "hand theirs to the terminal or pins there and go, and any "
+                         "other joins it in a stack; at an edge, of a panel holding "
+                         "several, the one it shows, beside itself too, which splits it "
+                         "in two; beside itself, a graph's panel splits off a copy of "
+                         "the graph, with a terminal of its own, and a terminal's a copy "
+                         "of the terminal; of a terminal showing a conversation's tab, "
+                         "as ai #3, that tab, into a copy beside; of an output panel "
+                         "showing a pin, that pin, into one of its own beside; of a "
+                         "deck, the view it shows, which keeps its pane; beside itself, "
+                         "an output panel showing its project alone, or its one pin, "
+                         "gets an empty one beside it, which graph pin fills");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows; a graph split "
@@ -1713,10 +1714,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The panels are its own view's, whichever view the line addressed, and every edit
-  // names that view, in one group. A panel holding one content moves whole: beside the
-  // target, a panel or a dock, or into a panel, which then holds both; a panel holding
-  // several, as a stack, lets go of the one it shows, which goes into the target, or into
-  // a panel of its own beside it.
+  // names that view, in one group. Into another panel's middle a panel merges whole; at
+  // an edge, a panel holding one content moves whole, beside the target, a panel or a
+  // dock, and one holding several, as a stack, lets go of the one it shows, which goes
+  // into a panel of its own beside it.
   void move(VP::Call &call) override {
     const std::string panel(call.arguments()[0]);
     const std::string target(call.arguments()[1]);
@@ -1726,6 +1727,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           std::format("side {}: left, right, top, bottom or middle of {}", side, target));
     // Before a deck's view moves too, which seats a panel in the target's place.
     check_target(call, panel, target, side);
+    if (side == middle && panel != target) {
+      merge(call, panel, target);
+      order_docks(call);
+      return;
+    }
     if (move_output(call, panel, target, side)) {
       order_docks(call);
       return;
@@ -1754,16 +1760,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } else if (terminal && (terminal->shown() > 0 || (panel == target && alone))) {
       move_chat(call, *terminal, panel, target, side);
     } else if (!stack_of(view, *held).empty()) {
-      const Content going = unstack(call, panel);
-      if (side == middle)
-        join(call, going, target);
-      else
-        seat_new(call, going, panel, target, side);
-    } else if (side == middle) {
-      const Content going = *held;
-      leave(call, panel);
-      send(call, std::format("node remove keep {}", panel));
-      join(call, going, target);
+      seat_new(call, unstack(call, panel), panel, target, side);
     } else {
       move_beside(call, panel, target, side);
     }
@@ -1806,19 +1803,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                            into));
   }
 
-  // An output panel's pin or view goes, as a tab of its own, into the target's middle or
-  // a panel of its own beside it; beside itself, one showing its project alone, or pins
-  // of their own their one pin, gets an empty output panel beside it, which graph pin
-  // fills. False for a move of the panel whole, as any other panel's.
+  // At an edge, an output panel's pin or view goes, as a tab of its own, into a panel of
+  // its own beside the target; beside itself, one showing its project alone, or pins of
+  // their own their one pin, gets an empty output panel beside it, which graph pin fills.
+  // False for a move of the panel whole, as any other panel's.
   bool move_output(VP::Call &call,
                    const std::string &panel,
                    const std::string &target,
                    std::string_view side) {
     const VP::View &view = *call.view(_view);
-    const bool itself = panel == target && side != middle;
+    if (side == middle)
+      return false;
+    const bool itself = panel == target;
     const std::string deck = deck_in(view, panel);
-    if (const std::string pins = pinned_in(view, panel);
-        !pins.empty() && (panel != target || side != middle)) {
+    if (const std::string pins = pinned_in(view, panel); !pins.empty()) {
       const VP::Node &node = *node_in(view, pins);
       if (itself && deck.empty() &&
           split_names(param_value(node, holds_param)).size() < 2)
@@ -1830,8 +1828,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     if (deck.empty())
       return false;
-    if ((panel != target && side == middle && !deck_in(view, target).empty()) ||
-        (side != middle && held(view, *call.view(""), deck).size() >= 2)) {
+    if (held(view, *call.view(""), deck).size() >= 2) {
       move_view(call, deck, panel, target, side);
       return true;
     }
@@ -1840,6 +1837,88 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string project(param_value(*node_in(view, deck), project_param));
     add_pins(call, project, {}, panel, panel, side);
     return true;
+  }
+
+  // A panel dropped in another's middle merges into it, every tab it holds going there:
+  // a terminal a split added hands its conversations' tabs to the terminal there, and
+  // pins a move added hand theirs to the pins there, and each goes, so a split folds
+  // back; any other content, a stack whole, joins the target's in a stack, under one
+  // strip of tabs.
+  void merge(VP::Call &call, const std::string &panel, const std::string &target) {
+    const VP::View &view = *call.view(_view);
+    const std::optional<Content> held = content_of(view, panel);
+    const std::optional<Content> there = content_of(view, target);
+    if (!held || !there)
+      throw std::runtime_error(
+          std::format("{} holds nothing to merge into {}", panel, target));
+    const VP_VIEW::Terminal *const terminal = terminal_in(*held);
+    if (const VP_VIEW::Terminal *const taking = terminal_in(*there);
+        terminal && taking && added(terminal->name())) {
+      fold_terminal(call, *terminal, *taking);
+      return;
+    }
+    if (const VP::Node *const pins = node_in(view, held->tabs.node);
+        pins && pins->recipe == pins_recipe && !node_in(_written, pins->name))
+      if (const std::string into = pins_of(view, target); !into.empty()) {
+        fold_pins(call, pins->name, into);
+        return;
+      }
+    const Content going = *held;
+    leave(call, panel);
+    send(call, std::format("node remove keep {}", panel));
+    join(call, going, target);
+  }
+
+  // A terminal a split added goes, the terminal taking its conversations' tabs after its
+  // own and showing the one it showed, and the keys going there if it had them.
+  void fold_terminal(VP::Call &call,
+                     const VP_VIEW::Terminal &terminal,
+                     const VP_VIEW::Terminal &taking) {
+    // Copied first: each edit replaces the view, and binds the terminals anew.
+    const std::string leaving = terminal.name();
+    const std::string took = taking.name();
+    const std::size_t chat = terminal.shown();
+    const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
+    std::vector<std::size_t> chats(taking.chats().begin(), taking.chats().end());
+    for (const std::size_t each : terminal.chats())
+      if (std::ranges::find(chats, each) == chats.end())
+        chats.push_back(each);
+    const bool typed_here = _typed && _typed->focus == leaving;
+    send(call, chats_line(took, chats));
+    remove_copy(call, leaving, terminals_port);
+    if (chat > 0)
+      _showing = {.line = showing, .binds = _binds};
+    if (typed_here)
+      send(call, std::format("focus {}", took));
+  }
+
+  // Pins a move added go, the pins taking theirs after their own, each once, and showing
+  // the one they showed.
+  void fold_pins(VP::Call &call, const std::string pins, const std::string &into) {
+    // Copied first: each edit replaces the view these point into.
+    const VP::View &view = *call.view(_view);
+    const VP::Node &node = *node_in(view, pins);
+    const std::string shown(param_value(node, shown_param));
+    std::vector<std::string> taking =
+        split_names(param_value(*node_in(view, into), holds_param));
+    for (const std::string &pin : split_names(param_value(node, holds_param)))
+      if (std::ranges::find(taking, pin) == taking.end())
+        taking.push_back(pin);
+    remove_pins(call, pins);
+    if (!taking.empty())
+      send(call,
+           std::format("param set {} {} {}", into, holds_param, joined_names(taking)));
+    if (!shown.empty())
+      send(call, std::format("param set {} {} {}", into, shown_param, shown));
+  }
+
+  // The pins a panel's content reaches, shown or not, as the output panel's behind its
+  // switch; empty for none.
+  static std::string pins_of(const VP::View &view, std::string_view panel) {
+    for (const VP::Node &node : view.nodes)
+      if (node.recipe == pins_recipe && holds(view, panel, node.name))
+        return node.name;
+    return {};
   }
 
   // Every dock listed before the panels, each after the dock seating it, from the
@@ -2114,12 +2193,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                     {panel + std::string(hit_node), std::string(items_port)}}});
   }
 
-  // The view a deck shows goes into the deck in the target's middle, or into a deck of
-  // its own, in a new panel beside the target, as a file an editor shows goes into
-  // another editor: the decks' holds and shown params follow, and the connection bringing
-  // the view's pane its room then comes from the deck holding it, so the pane, and what
-  // it holds, as a frame held still, stay. A new deck takes what the deck the view left
-  // takes, but its room, as the keys part's typed.
+  // The view a deck shows goes into a deck of its own, in a new panel beside the target,
+  // as a file an editor shows goes into another editor: the decks' holds and shown params
+  // follow, and the connection bringing the view's pane its room then comes from the deck
+  // holding it, so the pane, and what it holds, as a frame held still, stay. The new deck
+  // takes what the deck the view left takes, but its room, as the keys part's typed.
   void move_view(VP::Call &call,
                  const std::string &deck,
                  const std::string &panel,
@@ -2132,57 +2210,45 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return child.name == name;
       });
     };
-    const auto node_of = [&](std::string_view name) {
-      return std::ranges::find(view.nodes, name, &VP::Node::name);
-    };
+    const VP::Node &node = *node_in(view, deck);
     // Copied first: each edit replaces the view these point into.
-    const std::string moved = deck_shows(*node_of(deck), shown_by(view), hosts);
+    const std::string moved = deck_shows(node, shown_by(view), hosts);
     if (moved.empty())
       throw std::runtime_error(std::format("{} shows no view to move", deck));
-    std::vector<std::string> left = split_names(param_value(*node_of(deck), holds_param));
+    std::vector<std::string> left = split_names(param_value(node, holds_param));
     std::erase(left, moved);
-    std::string into = side == middle ? deck_in(view, target) : std::string();
-    std::vector<std::string> taking =
-        into.empty() ? std::vector<std::string>()
-                     : split_names(param_value(*node_of(into), holds_param));
     const VP::Connection *const room = from(view, deck, moved);
     const std::optional<VP::Connection> pane = room ? std::optional(*room) : std::nullopt;
-    if (into.empty()) {
-      into = free_node(view, std::format("{}.{}", parent_of(target), deck_name));
-      std::vector<VP::Connection> grown;
-      for (const VP::Connection &connection : view.connections) {
-        VP::Connection more = connection;
-        for (const VP::Endpoint &to : connection.to)
-          if (to.node == deck && to.port != area_port)
-            more.to.push_back({into, to.port});
-        if (more.to.size() != connection.to.size())
-          grown.push_back(std::move(more));
-      }
-      send(call,
-           std::format("node add {} recipe={} param={}={} param={}={}",
-                       into,
-                       deck_recipe,
-                       holds_param,
-                       moved,
-                       shown_param,
-                       moved));
-      send(call, std::format("node move {} {}", into, _name));
-      for (const VP::Connection &connection : grown) {
-        send(call, std::format("disconnect {}", connection.name));
-        connect(call, connection);
-      }
-      seat_new(call,
-               {.area = {{into, std::string(area_port)}},
-                .tabs = {into, std::string(tabs_port)}},
-               panel,
-               target,
-               side);
-    } else {
-      taking.push_back(moved);
-      send(call,
-           std::format("param set {} {} {}", into, holds_param, joined_names(taking)));
-      send(call, std::format("param set {} {} {}", into, shown_param, moved));
+    const std::string into =
+        free_node(view, std::format("{}.{}", parent_of(target), deck_name));
+    std::vector<VP::Connection> grown;
+    for (const VP::Connection &connection : view.connections) {
+      VP::Connection more = connection;
+      for (const VP::Endpoint &to : connection.to)
+        if (to.node == deck && to.port != area_port)
+          more.to.push_back({into, to.port});
+      if (more.to.size() != connection.to.size())
+        grown.push_back(std::move(more));
     }
+    send(call,
+         std::format("node add {} recipe={} param={}={} param={}={}",
+                     into,
+                     deck_recipe,
+                     holds_param,
+                     moved,
+                     shown_param,
+                     moved));
+    send(call, std::format("node move {} {}", into, _name));
+    for (const VP::Connection &connection : grown) {
+      send(call, std::format("disconnect {}", connection.name));
+      connect(call, connection);
+    }
+    seat_new(call,
+             {.area = {{into, std::string(area_port)}},
+              .tabs = {into, std::string(tabs_port)}},
+             panel,
+             target,
+             side);
     send(call,
          left.empty()
              ? std::format("param unset {} {}", deck, holds_param)
@@ -2205,11 +2271,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return {};
   }
 
-  // The pin a pins node shows goes into the pins in the target's middle, which show it,
-  // or into pins of their own, in a new output panel beside the target, as a deck's view
-  // goes; they keep it in view as the ones it left did, drawn by previews of their own.
-  // The pins it left show the next they hold, or, holding none, give the switch's half
-  // back to the project, or, added by a move, go with their panel.
+  // The pin a pins node shows goes into pins of their own, in a new output panel beside
+  // the target, as a deck's view goes; they keep it in view as the ones it left did,
+  // drawn by previews of their own. The pins it left show the next they hold, or,
+  // holding none, give the switch's half back to the project, or, added by a move, go
+  // with their panel.
   void move_pin(VP::Call &call,
                 const std::string &pins,
                 const std::string &panel,
@@ -2224,27 +2290,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::vector<std::string> left = split_names(param_value(node, holds_param));
     std::erase(left, moved);
     const bool own = node_in(_written, pins) != nullptr;
-    std::string into;
-    if (side == middle)
-      for (const VP::Node &each : view.nodes)
-        if (each.recipe == pins_recipe && holds(view, target, each.name))
-          into = each.name;
-    if (side == middle && into.empty())
-      throw std::runtime_error(
-          std::format("{} keeps no pins: {} goes beside it, left, right, top or bottom, "
-                      "or into an output panel's middle",
-                      target,
-                      moved));
-    if (into.empty()) {
-      add_pins(call, project, moved, panel, target, side);
-    } else {
-      std::vector<std::string> taking =
-          split_names(param_value(*node_in(view, into), holds_param));
-      taking.push_back(moved);
-      send(call,
-           std::format("param set {} {} {}", into, holds_param, joined_names(taking)));
-      send(call, std::format("param set {} {} {}", into, shown_param, moved));
-    }
+    add_pins(call, project, moved, panel, target, side);
     if (left.empty() && !own) {
       remove_pins(call, pins);
       return;
@@ -2319,10 +2365,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return found == _editors->end() ? nullptr : *found;
   }
 
-  // The file the editor shows goes into the editor in the target's middle, or into a new
-  // one, in a panel of its own beside the target, or stacked in its middle; then it
-  // closes in the editor it left, so a file is open in one editor at a time. A file with
-  // changes stays, as closing it would drop them.
+  // The file the editor shows goes into a new editor, in a panel of its own beside the
+  // target; then it closes in the editor it left, so a file is open in one editor at a
+  // time. A file with changes stays, as closing it would drop them.
   void move_file(VP::Call &call,
                  VP_VIEW::Editor &editor,
                  const std::string &panel,
@@ -2332,16 +2377,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (editor.changed())
       throw std::runtime_error(
           std::format("{} has changes: write saves them before it moves", file));
-    const std::optional<Content> there = content_of(*call.view(_view), target);
-    VP_VIEW::Editor *const taking = side == middle && there ? editor_of(*there) : nullptr;
-    const std::string text =
-        taking ? taking->name() : add_editor(call, editor, panel, target, side);
+    const std::string text = add_editor(call, editor, panel, target, side);
     send(call, std::format("param set {} file {}", text, file));
     send(call, std::format("close {}", file));
   }
 
-  // A text-area like the editor's, in a panel of its own beside the target, or stacked in
-  // its middle. Returns its text node.
+  // A text-area like the editor's, in a panel of its own beside the target. Returns its
+  // text node.
   std::string add_editor(VP::Call &call,
                          const VP_VIEW::Editor &editor,
                          const std::string &panel,
@@ -2349,10 +2391,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          std::string_view side) {
     const Copy text =
         add_copy(call, editor.name(), editors_port, _editors->back()->name(), false);
-    if (side == middle)
-      join(call, text.content, target);
-    else
-      seat_new(call, text.content, panel, target, side);
+    seat_new(call, text.content, panel, target, side);
     return text.node;
   }
 
@@ -2562,12 +2601,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     remove_copy(call, graph, graphs_port);
   }
 
-  // The tab a terminal shows goes: a conversation's to the terminal in the target's
-  // middle, or to a copy of the terminal in a panel of its own beside the target, which
-  // shows it, as a press on its tab there would; its own, beside itself, makes a copy
-  // holding none. The terminal it left lets the tab go, so a conversation has one tab,
-  // and the keys go with it where it had them. Each terminal is named in its chats param
-  // by a line, as the terminals move a tab when a conversation goes on in another desk.
+  // The tab a terminal shows goes: a conversation's to a copy of the terminal in a panel
+  // of its own beside the target, which shows it, as a press on its tab there would; its
+  // own, beside itself, makes a copy holding none. The terminal it left lets the tab go,
+  // so a conversation has one tab, and the keys go with it where it had them. Each
+  // terminal is named in its chats param by a line, as the terminals move a tab when a
+  // conversation goes on in another desk.
   void move_chat(VP::Call &call,
                  const VP_VIEW::Terminal &terminal,
                  const std::string &panel,
@@ -2579,19 +2618,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
     std::vector<std::size_t> rest(terminal.chats().begin(), terminal.chats().end());
     std::erase(rest, chat);
-    const std::optional<Content> there =
-        side == middle ? content_of(*call.view(_view), target) : std::nullopt;
-    const VP_VIEW::Terminal *const taking = there ? terminal_in(*there) : nullptr;
-    std::vector<std::size_t> held;
-    if (taking)
-      held.assign(taking->chats().begin(), taking->chats().end());
     const bool typed_here = _typed && _typed->focus == leaving;
-    const std::string took =
-        taking ? taking->name() : add_terminal(call, terminal, panel, target, side);
+    const std::string took = add_terminal(call, terminal, panel, target, side);
     if (chat > 0) {
-      held.push_back(chat);
       send(call, chats_line(leaving, rest));
-      send(call, chats_line(took, held));
+      send(call, chats_line(took, std::array{chat}));
       // As a press on the tab sends it, to the view current, whose conversation it is,
       // once the terminals bound anew hold their tabs as these lines left them: sent now,
       // it would reach the one the tab left, which still held it.
