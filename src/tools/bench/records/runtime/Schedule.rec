@@ -1,5 +1,25 @@
 # The rows of src/runtime/Schedule.h and src/runtime/Schedule.cpp, a call each (src/tools/bench/bench.py).
 
+## Schedule.cpp/a chain waiting for a node not built yet
+a schedule, ok false, 4 nodes
+a schedule, ok true, 0 nodes
+after them, node cells: waits, "connection cells: waits for engine2, which waits for land"
+after them, node engine2: waits, "invocations = seeded: waits for engine, which waits for land"
+after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
+after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+node cells: waits, "connection cells: waits for engine2, which waits for land"
+node engine2: waits, "invocations = seeded: waits for engine, which waits for land"
+node engine: waits, "invocations = seeded: waits for land, which the live build builds"
+node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+port cells.cells: buffer read Cell, joined
+port cells.out_color: image written -
+port engine.frames_per_generation: value read uint, joined
+port engine.generations: value read -
+port engine2.frames_per_generation: value read uint, joined
+port engine2.generations: value read -
+the device goes -> done
+three frames -> done
+
 ## Schedule.cpp/a draw counted on the GPU, its depth kept
 a schedule, ok true, 4 nodes
 after them, node count: cooks false, runs true

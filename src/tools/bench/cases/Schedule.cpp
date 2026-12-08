@@ -70,15 +70,23 @@ std::string shown_port(const NodePort &port) {
                                         : ", alike " + joined(port.alike));
 }
 
-// The view's schedules as built, then after three frames cooked and run, a row each.
+// The view's schedules as built, then after three frames cooked and run, a row each;
+// with a manifest beside, its view hosted too, as view add hosts a project, whose nodes
+// wait for a live build.
 std::vector<std::string> scheduled(Stage &stage,
                                    const std::filesystem::path &mirror,
-                                   const std::filesystem::path &manifest) {
+                                   const std::filesystem::path &manifest,
+                                   const std::filesystem::path &beside = {}) {
   std::vector<std::string> said;
   Session session(stage, mirror);
   std::optional<Views> &views = session.views;
   try {
     session.start(stage, manifest);
+    if (!beside.empty()) {
+      session.commands.send_typed("view add " + beside.string(),
+                                  manifest.parent_path().string());
+      views->rebuild();
+    }
   } catch (const std::exception &) {
     said.push_back("not built: " + thrown());
     return said;
@@ -271,6 +279,54 @@ void cases(Bench &bench) {
       });
     });
   });
+
+  // A node dropped into a project and connected in the same frame, its code not built
+  // yet: what reads it waits, as does each node down the chain, quietly and naming the
+  // node it waits for, one counting its threads from a node that waits too, rather than
+  // cook with no pass block (RC04) or say nothing writes what it reads (A02). Life's
+  // nodes, in a mirror of the case's own: land, seed-cells' copy that no build made;
+  // engine, counting from it; engine2, engine's copy, built, counting from engine; and
+  // cells, drawing engine2's.
+  bench.check("Schedule.cpp/a chain waiting for a node not built yet", [](Rows &rows) {
+    const std::filesystem::path folder =
+        planted(rows, {"start/view.vlp=[manifest]\nversion = 1\n"});
+    const std::filesystem::path life = folder / "life";
+    copy_built(rows.repo() / "projects" / "life", life);
+    copy_built(life / "engine", life / "engine2");
+    copy_built(life / "seed-cells", life / "land");
+    Files::copy(debug_mirror(rows) / "life", folder / "views" / "life");
+    Files::copy(folder / "views" / "life" / "engine",
+                folder / "views" / "life" / "engine2");
+    Files::save(life / "view.vlp",
+                "[manifest]\nversion = 1\n"
+                "[node \"land\"]\ninvocations = 65536\n"
+                "param = alive_percent=30\nparam = seed=1\n"
+                "[node \"engine\"]\ninvocations = seeded\n"
+                "param = grid_xy=256,256\nparam = frames_per_generation=3\n"
+                "[node \"engine2\"]\ninvocations = seeded\n"
+                "param = grid_xy=256,256\nparam = frames_per_generation=3\n"
+                "[node \"cells\"]\nvertex_count = 6\ninstance_count = cells\n"
+                "[connection \"seeded\"]\nfrom = land.seeded\nto = engine.seeded\n"
+                "[connection \"stepped\"]\nfrom = engine.cells\nto = engine2.seeded\n"
+                "[connection \"cells\"]\nfrom = engine2.cells\nto = cells.cells\n");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      const std::vector<std::string> said = rows.quiet([&] {
+        return scheduled(
+            *stage, folder / "views", folder / "start" / "view.vlp", life / "view.vlp");
+      });
+      for (const std::string &line : said)
+        rows.row(here(line, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  bench.leaves_out(
+      "Schedule.cpp/a chain waiting for a node not built yet",
+      "release",
+      "a release build links its nodes in, so nothing of it waits for a build");
 
   // What a rebuild keeps of the schedule it replaces, which the log says at debug: a
   // buffer of the same size and memory with what it holds, a stored image of the same

@@ -1,7 +1,8 @@
 // A schedule's checks of a view as it binds. It runs past 800 lines (CPP12): the checks
 // of each node's stages and fields, of each connection and of the ports none joins share
 // the search for a port alike, so an error names the line that fixes it (A02), and so
-// does the list of ports a part reads.
+// does the list of ports a part reads; a count and a connection share how a wait for
+// the build goes down a chain.
 #include "runtime/Schedule.h"
 
 #include "baseclasses/Fail.h"
@@ -11,9 +12,11 @@
 #include <algorithm>
 #include <format>
 #include <functional>
+#include <map>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace VP {
@@ -35,6 +38,38 @@ void waits(Bound &bound, std::string why) {
     return;
   bound.errors.push_back(std::move(why));
   ++bound.waits;
+}
+
+// Whether a node is left out only to wait for a build, so what reads it waits as well.
+bool waiting(const Bound &bound) {
+  return !bound.errors.empty() && bound.only_waits();
+}
+
+// The node whose build a writer that waits waits for: its own, or up the chain of nodes
+// it reads from that wait, the one the build has yet to make. Asked only while one waits.
+const Node &awaited(const Bound &writer,
+                    const View &view,
+                    std::span<const Bound> bound,
+                    const std::map<std::string_view, std::size_t> &places) {
+  if (writer.unbuilt || writer.rebuilding)
+    return *writer.node;
+  for (const Connection &connection : view.connections) {
+    const auto from = places.find(connection.from.node);
+    if (from != places.end() && connection.from.node != writer.node->name &&
+        waiting(bound[from->second]) &&
+        std::ranges::find(connection.to, writer.node->name, &Endpoint::node) !=
+            connection.to.end())
+      return awaited(bound[from->second], view, bound, places);
+  }
+  return *writer.node;
+}
+
+// Why a reader of a writer that waits for a build waits too, naming the node it waits
+// for.
+std::string waits_for(const Bound &writer, const Node &built) {
+  if (&built == writer.node)
+    return std::format("waits for {}, which the live build builds", built.name);
+  return std::format("waits for {}, which waits for {}", writer.node->name, built.name);
 }
 
 std::ptrdiff_t count_stage(const std::vector<std::string> &shaders,
@@ -291,6 +326,45 @@ bool Schedule::check_counts(Bound &bound) const {
     return false; // its port counted none, as counted said, and it makes no buffers
   }
   return !shaders.empty() && bound.errors.size() == before;
+}
+
+// A dispatch's threads, as its word gives them, or as the buffer at the port it names
+// holds elements: as many as the node writing it gives it, which binds before its
+// readers, so a count shared along a chain is written once and no reader counts past the
+// buffer's end (GLSL02). A writer left out gives none, so its reader is left out too,
+// waiting with it or naming it, as one left out without a word would cook with no pass
+// block (RC04).
+std::uint32_t Schedule::counted(Bound &bound) const {
+  const Node &node = *bound.node;
+  if (node.invocations_port.empty())
+    return node.invocations;
+  for (const Connection &connection : _view.connections)
+    if (const auto writer = _places.find(connection.from.node);
+        writer != _places.end() && !connection.from.view() &&
+        std::ranges::any_of(connection.to, [&](const Endpoint &to) {
+          return to.node == node.name && to.port == node.invocations_port;
+        })) {
+      const Bound &from = _bound[writer->second];
+      if (waiting(from))
+        waits(bound,
+              std::format("invocations = {}: {}",
+                          node.invocations_port,
+                          waits_for(from, awaited(from, _view, _bound, _places))));
+      else if (!from.errors.empty())
+        bound.errors.push_back(
+            std::format("invocations = {}: {} is left out, so it counts none",
+                        node.invocations_port,
+                        from.node->name));
+      if (!from.errors.empty())
+        return 0;
+      const Bound::Written *const upload = from.upload(connection.from.port);
+      return std::max(invocations_of(from), upload ? upload->count : 0);
+    }
+  bound.errors.push_back(
+      std::format("invocations = {}: no connection brings a buffer there from a node, "
+                  "whose length would count them",
+                  node.invocations_port));
+  return 0;
 }
 
 // A draw's shaders only read buffers: storing from them needs features beyond the
@@ -619,17 +693,26 @@ void Schedule::check_fields(Bound &bound) const {
                       runs_operator(*bound.node) ? ", or set it from the operator" : ""));
 }
 
-// Each connection, then the ports no connection joins: a read buffer, and a buffer C++
-// fills. A port no connection joins names the line that joins it, where another node's
-// port holds the same the other way round (A02): what to type, beside what is wrong.
+// Each connection, in the order its writer bound, so a writer that waits does before its
+// readers are checked, and they wait with it to the end of a chain; then the ports no
+// connection joins: a read buffer, and a buffer C++ fills. A port no connection joins
+// names the line that joins it, where another node's port holds the same the other way
+// round (A02): what to type, beside what is wrong.
 void Schedule::check_connections() {
-  for (const Connection &connection : _view.connections)
-    check_connection(connection);
+  std::vector<std::pair<std::size_t, const Connection *>> placed;
+  placed.reserve(_view.connections.size());
+  for (const Connection &connection : _view.connections) {
+    const auto writer = _places.find(connection.from.node);
+    placed.emplace_back(writer == _places.end() ? 0 : writer->second, &connection);
+  }
+  std::ranges::stable_sort(placed, {}, [](const auto &each) { return each.first; });
+  for (const auto &[place, connection] : placed)
+    check_connection(*connection);
   check_loose_reads();
   check_loose_uploads();
 }
 
-// A connection by who writes it: a view, a writer the build has not made yet, objects
+// A connection by who writes it: a view, a writer that waits for a build, objects
 // between operators, a varying; else by what it writes.
 void Schedule::check_connection(const Connection &connection) {
   if (connection.from.view()) {
@@ -637,13 +720,16 @@ void Schedule::check_connection(const Connection &connection) {
     return;
   }
   Bound &writer = *find(connection.from.node);
-  // Its readers wait for a writer the build has not made yet, which the build starts.
-  if (writer.unbuilt) {
+  // Its readers wait for a writer the build has not made yet, which the build starts, or
+  // for one left out as it waits for such a node, so it writes nothing they could read; a
+  // reader that waits already, as for the count it takes from it, says it once.
+  if (waiting(writer)) {
+    const Node &built = awaited(writer, _view, _bound, _places);
     for (const Endpoint &to : connection.to)
-      waits(*find(to.node),
-            std::format("connection {}: waits for {}, which the live build builds",
-                        connection.name,
-                        writer.node->name));
+      if (Bound &reader = *find(to.node); !waiting(reader))
+        waits(
+            reader,
+            std::format("connection {}: {}", connection.name, waits_for(writer, built)));
     return;
   }
   if (std::ranges::find(writer.outputs, connection.from.port) != writer.outputs.end()) {
