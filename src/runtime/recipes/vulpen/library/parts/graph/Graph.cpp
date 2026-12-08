@@ -36,8 +36,9 @@ constexpr std::uint32_t arrow_steps = 3;
 constexpr std::uint32_t mark_room = 12;   // rects of marks a box, on average
 constexpr std::uint32_t select_rects = 4; // the select box's edges
 constexpr std::uint32_t corner_rects = 8; // two a corner of the box the pointer is over
-// The interact toggle of a box showing an image: its edge, then its fill.
-constexpr std::uint32_t toggle_rects = 2;
+// The interact toggle of a box showing an image: its edge, its fill, and while on the
+// square lit inside it.
+constexpr std::uint32_t toggle_rects = 3;
 constexpr std::uint32_t rect_room =
     (box_rects + mark_room + toggle_rects) * node_room + select_rects + corner_rects;
 // The area, whose lines its shaders draw.
@@ -56,6 +57,9 @@ constexpr float preview_clear = 0.5f;
 // shows at: smaller, the box is too far out to press it.
 constexpr float toggle_size = 0.6f;
 constexpr float toggle_least = 4.0f;
+// The square lit inside a toggle that is on, as a share of the gap from its edge to its
+// middle, so it still reads as a button to press off.
+constexpr float toggle_lit_inset = 0.5f;
 constexpr std::int32_t selected_width = 2; // a selected box's border, in pixels
 constexpr float mark_size = 6.0f;          // a port's mark, in pixels at zoom 1
 // A cubic's handles, of its radius, that keep it on a quarter circle.
@@ -2516,15 +2520,18 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
   banner.blend = title_tone;
   add(banner);
   if (const std::optional<VP_VIEW::Rect> toggle = toggle_of(at)) {
-    // Filled in the accent while on, as the output panel's lit button; else framed.
+    // Framed alike on and off, so it reads as a button either way; while on, a smaller
+    // square inside is lit in the accent, as the output panel's lit button.
     const bool on = shown.name == _interact;
     const glm::vec2 low(toggle->offset);
     const glm::vec2 high = low + glm::vec2(toggle->extent);
     const auto edge_width = static_cast<float>(border_width);
     add(between(low, high, on ? VP_VIEW::role("accent") : VP_VIEW::role("border")));
-    add(between(low + edge_width,
-                high - edge_width,
-                on ? VP_VIEW::role("accent") : VP_VIEW::role("panel")));
+    add(between(low + edge_width, high - edge_width, VP_VIEW::role("panel")));
+    if (on) {
+      const float inset = std::round((high.x - low.x) / 2.0f * toggle_lit_inset);
+      add(between(low + inset, high - inset, VP_VIEW::role("accent")));
+    }
   }
   if (holds) {
     add(between({from.x, below}, {from.x + width, to.y}, edge));
