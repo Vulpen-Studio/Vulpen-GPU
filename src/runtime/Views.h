@@ -69,7 +69,8 @@ public:
   // hosted view draws over a host that draws nothing there itself.
   void gather(std::vector<Pass> &passes) const;
   // Whether a node of a view said it read nothing at an input as the frame before
-  // cooked (Cook::unread), by the view's name, the node's and the port's.
+  // cooked (Cook::unread), or as this one cooks so far, by the view's name, the node's
+  // and the port's.
   using Unread = std::function<bool(
       std::string_view view, std::string_view node, std::string_view port)>;
   // Before a frame, after rebuild: which views rest, none of their nodes cooking,
@@ -83,6 +84,13 @@ public:
   // schedules are new, so each takes that again. True when what runs changed, so the
   // passes are gathered again.
   bool pull(const Unread &unread, bool rebuilt);
+  // As a frame cooks, before next cooks: its view, resting while its host runs, wakes
+  // once a view that cooked before it this frame read its window, as the ide does a
+  // project's in the frame that shows its desk, so that frame draws it anew rather than
+  // showing what it drew last; unread gives this frame's reads. A view read only by
+  // views cooking after it wakes at the next pull. True when it woke, so the passes are
+  // gathered again before they run.
+  bool wake(const Schedule &next, const Unread &unread);
   // The folders the live scan watches, each view's, by the name the build tree mirrors
   // the view by, which names its target.
   std::vector<std::pair<std::string, std::filesystem::path>> roots() const;

@@ -67,9 +67,9 @@ public:
                     std::string_view view,
                     std::string_view node,
                     Shown shown);
-  // A node of a view reads nothing at an input this frame (Cook::unread). Until the next
-  // frame, whether a node said so as the frame before cooked, which decides the views
-  // that rest.
+  // A node of a view reads nothing at an input this frame (Cook::unread). Whether a node
+  // said so: as this frame cooks, so far, which wakes a view as it cooks; before the next
+  // frame, as the frame before cooked, which decides the views that rest.
   void unread(std::string_view view, std::string_view node, std::string_view port);
   bool
   was_unread(std::string_view view, std::string_view node, std::string_view port) const;

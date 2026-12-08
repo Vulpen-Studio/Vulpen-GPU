@@ -500,6 +500,35 @@ bool Views::pull(const Unread &unread, bool rebuilt) {
   return changed;
 }
 
+// As rests decides, with the reads of the views before it in the order hosted, whose
+// schedules cooked this frame before its own; a view after it read nothing yet. So a view
+// a host hosts, resting as its host did, wakes once the host woke before it.
+bool Views::wake(const Schedule &next, const Unread &unread) {
+  const auto at = std::ranges::find_if(_hosted, [&](const std::unique_ptr<Hosted> &each) {
+    return each->schedule.get() == &next;
+  });
+  if (at == _hosted.end() || (*at)->removed || !(*at)->resting)
+    return false;
+  const auto now =
+      [&](std::string_view view, std::string_view node, std::string_view port) {
+        return std::ranges::none_of(_hosted.begin(),
+                                    at,
+                                    [&](const std::unique_ptr<Hosted> &each) {
+                                      return each->name == view;
+                                    }) ||
+               unread(view, node, port);
+      };
+  // By reference, so the function copies no closure, which a frame would allocate for
+  // (CPP10).
+  if (rests(**at, Unread(std::ref(now))))
+    return false;
+  _wiring.log.write(
+      Level::info, Tag::run, std::format("{} wakes, shown again", (*at)->name));
+  (*at)->resting = false;
+  (*at)->schedule->rest(false);
+  return true;
+}
+
 // Of the view the line addresses, which a view taking its window shows: a project, not
 // the start view, whose window nothing takes.
 void Views::show_image(Call &call) {

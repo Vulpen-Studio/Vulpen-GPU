@@ -194,7 +194,9 @@ std::string framed_views(Views &views) {
 // (Runtime::prepare): the rebuild, the pull with what the frame before read, and the
 // passes gathered; a row each, with the views and the passes. A line starting with # is
 // the bench's own, between two frames: "#unread view/node/port" says that input read
-// nothing the frame before (Cook::unread), "#read" takes that back; "#write file text"
+// nothing the frame before (Cook::unread), "#read" takes that back, and
+// "#wake view/node/port" says it read as this frame cooks, then wakes the views, each as
+// its schedule would cook (Views::wake), naming those that woke; "#write file text"
 // writes a file of the folder, as an editor does; "#reload view" is what a live build
 // reloads, the view the build tree mirrors by that name.
 void framed(Rows &rows,
@@ -252,7 +254,19 @@ void framed(Rows &rows,
         unread.erase(std::string(line.substr(6)));
       else if (line.starts_with("#reload "))
         run->views->reload(std::vector<std::string>{std::string(line.substr(8))});
-      else if (line.starts_with("#write ")) {
+      else if (line.starts_with("#wake ")) {
+        unread.erase(std::string(line.substr(6)));
+        Views &views = *run->views;
+        ViewLookup &lookup = views;
+        const std::vector<std::string> names = lookup.names();
+        const std::span<Schedule *const> schedules = views.schedules();
+        std::string woke;
+        for (std::size_t at = 0; at < schedules.size(); ++at)
+          if (views.wake(*schedules[at], reads))
+            woke.append(woke.empty() ? "" : ", ")
+                .append(at < names.size() ? names[at] : std::string("?"));
+        return " -> woke " + (woke.empty() ? std::string("none") : woke);
+      } else if (line.starts_with("#write ")) {
         const std::string_view rest = line.substr(7);
         const std::size_t space = rest.find(' ');
         Files::save(folder / rest.substr(0, space), rest.substr(space + 1));
@@ -486,6 +500,27 @@ void cases(Bench &bench) {
             "#read tc/screen/picture",
             "tc: disconnect show",
             "view close force tc"});
+  });
+  // As a frame cooks, a view resting wakes before it cooks once a view that cooked before
+  // it reads its window, as the ide's pane does a project's in the frame that shows its
+  // desk, and so does the view it hosts, which rested as it did. tc hosted again comes
+  // after raster and cooks after it, so its read wakes raster only at the next pull.
+  bench.check("Views.cpp/frames, a view woken as a frame cooks", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add tc ../triangle-compute/view.vlp",
+            "view add raster ../triangle/view.vlp",
+            "raster: view add inner ../triangle-points/view.vlp",
+            "tc: disconnect canvas",
+            "tc: connect show raster: screen.picture",
+            "#unread tc/screen/picture",
+            "#wake tc/screen/picture",
+            "view close force tc",
+            "view add tc ../triangle-compute/view.vlp",
+            "tc: disconnect canvas",
+            "tc: connect show raster: screen.picture",
+            "#unread tc/screen/picture",
+            "#wake tc/screen/picture"});
   });
   // Views closed, and where the lines that went to one go then. A view beside one that
   // goes keeps its connections from others. An app's view, which a plain view save

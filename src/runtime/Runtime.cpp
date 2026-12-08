@@ -672,6 +672,12 @@ void Runtime::loop() {
   const double rate = _options.fps == 0 ? default_fps : _options.fps;
   const auto started = std::chrono::steady_clock::now();
   auto next = started;
+  // What the nodes read nothing at as this frame cooks so far, which decides the views
+  // that wake as it cooks.
+  const Views::Unread reads =
+      [this](std::string_view view, std::string_view node, std::string_view port) {
+        return _ports.was_unread(view, node, port);
+      };
   std::uint64_t frames = 0;
   for (; !_commands.quitting() && (_options.frames == 0 || frames < _options.frames);
        ++frames) {
@@ -718,11 +724,17 @@ void Runtime::loop() {
     const VkExtent2D resolution = _window ? _window->size() : _options.size;
     _clears.clear();
     _copies.clear();
+    // A view resting that a view cooked before it shows now, as a desk shown this frame
+    // does its project, wakes before it cooks, so this frame draws it anew.
+    bool woke = false;
     for (Schedule *const schedule : _views->schedules()) {
+      woke = _views->wake(*schedule, reads) || woke;
       schedule->cook(frame, seconds, resolution);
       std::ranges::copy(schedule->take_clears(), std::back_inserter(_clears));
       std::ranges::copy(schedule->take_copies(), std::back_inserter(_copies));
     }
+    if (woke)
+      gather();
     const glm::vec2 cursor = static_cast<const InputPort &>(_ports).pointer();
     _engine->run(
         _clears, _copies, _passes, frame, seconds, {cursor.x, cursor.y}, _options.size);
