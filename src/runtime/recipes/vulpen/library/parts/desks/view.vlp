@@ -5,11 +5,13 @@
 # each a file beside its host's manifest, in order: files, every desk's; start, the start
 # view's desk's after them; project, a project's desk's after them. A line marked {desk}
 # names the desk there, and {view} the view it is for, : for the start view. Its view
-# param names the param of a desk's node that a line gives {view}, the node, then the
-# key, as graph.graph.project, by which it knows the desks a restart's replay brought
-# back. Its chains param names the chains a desk's members join at the front, a member
-# then the port it hands the chain on by, as graph.graph:graphs, joined by commas, so the
-# start view's desk keeps the last of each. Its before param names the node each desk is
+# param names the params of a desk's nodes that a line gives {view}, each the node, then
+# the key, as graph.graph.project, joined by commas, the first a desk holds saying which
+# view it is for, by which it knows the desks a restart's replay brought back. Its chains
+# param names the chains a desk's members join at the front, a member then the port it
+# hands the chain on by, as graph.graph:graphs, joined by commas, so the start view's
+# desk keeps the last of each, a member coming later joining at the end of its chain
+# there. Its before param names the node each desk is
 # listed before, its last param the nodes inside a desk listed after the desk's panels,
 # joined by commas, as what draws over them, and its focus param the node inside a desk
 # that has the keys as it shows, unless one of it had them last, or a line gave them
@@ -29,6 +31,14 @@
 # view add and view switch lines, which the first frame of a run that hosts no project
 # and brings back no desk, as a replay of the log does, sends again: a project whose
 # manifest is gone is left out, and a line refused is named.
+# Its panels param names a node of a desk whose kinds param lists the kinds of panel its
+# files add, each by the file named for it, as tree.log adds the tree, and whose panels
+# param lists those it comes with, all while it names none, as the docking part's do. A
+# kind its file kept unnamed there, as a hide left it, a desk leaves out as it comes
+# next, from its file or its files, or after a restart's replay: the nodes its file adds,
+# and each line needing one of them, a connection's reader apart from the others, wait
+# in the desk's file, after its own lines, until a param set of panels names the kind
+# again, which sends them.
 [manifest]
 version = 1
 

@@ -12,7 +12,11 @@ node add ide.desks.{desk}.dock recipe=dock param=split.axis=y param=split.ratio=
 node add ide.desks.{desk}.top recipe=dock param=split.axis=x param=split.ratio=0.5
 node add ide.desks.{desk}.left recipe=dock param=split.axis=x param=split.ratio=0.25
 node add ide.desks.{desk}.side recipe=dock param=split.axis=y param=split.ratio=0.5
-node add ide.desks.{desk}.docking recipe=docking
+# Its kinds, the panels the files after this one add, each the file named for it, as
+# tree.log adds the tree; its panels param, which a hide and a show set, those the desk
+# comes with at its next build, so a panel hidden then is left out, and its button adds
+# it back.
+node add ide.desks.{desk}.docking recipe=docking param=kinds=tree,editor,graph,output,terminal
 # The frame round the panel holding the node in focus, and where a drop of a panel
 # dragged would put it; a close mark at the end of each panel's strip, which hides it.
 node add ide.desks.{desk}.docking-rects recipe=rects

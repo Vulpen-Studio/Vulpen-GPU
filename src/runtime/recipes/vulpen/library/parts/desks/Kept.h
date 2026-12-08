@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <filesystem>
 #include <format>
+#include <iterator>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -16,10 +18,10 @@
 
 // Only Desks.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: how the lines of a desk's files
-// mark its names, and what the desks part keeps as a person left it, between runs: of a
-// desk, in a file in its view's folder, the lines that add it as it is; of the projects,
-// in a file in the start view's, the lines that host them again and show the one shown;
-// and how it reads them back.
+// mark its names, and which kinds of panel each needs, and what the desks part keeps as a
+// person left it, between runs: of a desk, in a file in its view's folder, the lines that
+// add it as it is; of the projects, in a file in the start view's, the lines that host
+// them again and show the one shown; and how it reads them back.
 namespace {
 
 // "But Mary kept all these things, and pondered them in her heart." Luke 2:19
@@ -40,6 +42,10 @@ constexpr std::string_view desk_head =
     "# start in place of the lines of its files, while those read as they did when\n"
     "# it was kept: its panels, the files its editors hold and where its graphs are.\n"
     "# Deleting this file brings the desk as its files have it.\n";
+// The note before the lines of the panels a desk left out, which come back with them.
+constexpr std::string_view waiting_head =
+    "# The lines of the panels left out, which come back as a param set of panels\n"
+    "# names them again.\n";
 constexpr std::string_view hosted_file = "hosted.log";
 constexpr std::string_view hosted_head =
     "# The projects a person left hosted, and the one shown, which the desks part\n"
@@ -81,6 +87,112 @@ std::string marked(std::string_view line, std::string_view desk, std::string_vie
     text.append(line.substr(0, at)).append(names_desk ? desk : view);
     line.remove_prefix(at + (names_desk ? desk_mark : view_mark).size());
   }
+}
+
+// A line's words, as spaces part them.
+std::vector<std::string_view> words_in(std::string_view line) {
+  std::vector<std::string_view> words;
+  for (const auto word : std::views::split(line, ' '))
+    if (!std::ranges::empty(word))
+      words.emplace_back(word.begin(), word.end());
+  return words;
+}
+
+// A node the file of a kind of panel adds, as marked there: ide.desks.{desk}.tree of
+// tree.log, the file named for the kind.
+struct Member {
+  std::string kind;
+  std::string node;
+};
+
+// The nodes a file of a kind adds, as its node add lines name them.
+void add_members(std::vector<Member> &members, std::string_view kind, std::string_view text) {
+  refused_at(text, [&](std::string_view line) {
+    const std::vector<std::string_view> words = words_in(line);
+    if (words.size() >= 3 && words[0] == "node" && words[1] == "add")
+      members.push_back({.kind = std::string(kind), .node = std::string(words[2])});
+    return true;
+  });
+}
+
+// The kind whose file adds the node a name is, or is inside, or names a port of; empty
+// for none.
+std::string_view kind_named(std::span<const Member> members, std::string_view name) {
+  for (const Member &member : members)
+    if (name.starts_with(member.node) &&
+        (name.size() == member.node.size() || name[member.node.size()] == '.'))
+      return member.kind;
+  return {};
+}
+
+// A line of a desk's, or a part of one, and the kinds of panel it needs, each once.
+struct Part {
+  std::vector<std::string> needs;
+  std::string line;
+};
+
+// A line as parts needing different kinds of panel: an edit of a node needs the kind
+// whose file adds it; a connection, named as each line of a desk's names one, the kind of
+// the node it is from, and each reader the kind of its own node too, readers needing the
+// same kinds in one part, as connect named again takes them beside the others; any other
+// line none.
+std::vector<Part> parts_of(std::string_view line, std::span<const Member> members) {
+  const std::vector<std::string_view> words = words_in(line);
+  const auto need = [&](std::vector<std::string> needs, std::string_view name) {
+    const std::string_view kind = kind_named(members, name);
+    if (!kind.empty() && std::ranges::find(needs, kind) == needs.end())
+      needs.emplace_back(kind);
+    return needs;
+  };
+  if (words.size() >= 4 && words[0] == "connect") {
+    const std::vector<std::string> from = need({}, words[2]);
+    std::vector<Part> parts;
+    for (const std::string_view reader : std::span(words).subspan(3)) {
+      std::vector<std::string> needs = need(from, reader);
+      auto part = std::ranges::find(parts, needs, &Part::needs);
+      if (part == parts.end()) {
+        parts.push_back({.needs = std::move(needs),
+                         .line = std::format("connect {} {}", words[1], words[2])});
+        part = std::prev(parts.end());
+      }
+      part->line.append(1, ' ').append(reader);
+    }
+    return parts;
+  }
+  std::vector<std::string> needs;
+  if (words.size() >= 3 && (words[0] == "node" || words[0] == "param")) {
+    const bool removes = words[1] == "remove"; // node remove keep <node>
+    if (!removes)
+      needs = need({}, words[2]);
+    if ((removes || words[1] == "move") && words.size() >= 4)
+      needs = need(std::move(needs), words[3]);
+  }
+  return {{.needs = std::move(needs), .line = std::string(line)}};
+}
+
+// Whether the kinds held hold each one a part needs.
+bool holds_all(std::span<const std::string> held, std::span<const std::string> needs) {
+  return std::ranges::all_of(needs, [&](const std::string &kind) {
+    return std::ranges::find(held, kind) != held.end();
+  });
+}
+
+// The value the line of a text adding a node, as marked there, gives a param of it; none
+// for none.
+std::optional<std::string_view>
+param_added(std::string_view text, std::string_view node, std::string_view key) {
+  std::optional<std::string_view> found;
+  refused_at(text, [&](std::string_view line) {
+    const std::vector<std::string_view> words = words_in(line);
+    if (words.size() < 3 || words[0] != "node" || words[1] != "add" || words[2] != node)
+      return true;
+    for (std::string_view word : std::span(words).subspan(3))
+      if (word.starts_with("param=") && word.substr(6).starts_with(key) &&
+          word.substr(6 + key.size()).starts_with('='))
+        found = word.substr(7 + key.size());
+    return false; // the line found ends the search
+  });
+  return found;
 }
 
 // A desk's names marked as its files mark them, which marked reads back for the desk and

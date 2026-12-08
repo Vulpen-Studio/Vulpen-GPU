@@ -102,10 +102,13 @@ recipe = menus
 # as it is hosted and goes as it closes, and the ide's own once it is current, from the
 # files of lines beside this manifest, and lists each before the menubar's tooltip and
 # the menus' columns, its docking after its panels, so what the docking draws is over
-# the panels, and a tip and the menus over all of it; the graph's project param says
-# which view a desk is for. Each member
-# of a chain a desk holds joins the chain at its front, so the start view's desk keeps
-# the last of each. The desk shown follows the current view; its terminal has the keys
+# the panels, and a tip and the menus over all of it; the project param of the first of
+# its panels a desk holds says which view it is for. Each member of a chain a desk holds
+# joins the chain at its front, so the start view's desk keeps the last of each. A panel
+# hidden as the desk was kept it leaves out as the desk comes next, as the docking's
+# panels param, which a hide and a show set, names the kinds of panel the desk comes
+# with: a param set of panels naming it again, as its button along the menubar sends,
+# adds it back. The desk shown follows the current view; its terminal has the keys
 # as it comes, at first too, also after a restart brought the desks back, so a line can
 # be typed before anything is pressed, unless a line gave them to a node first, as the
 # keys show it, and as it comes again, the node of it that had them last. A desk keeps
@@ -119,7 +122,8 @@ recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log
 param  = start=start.log
 param  = project=project.log
-param  = view=graph.graph.project
+param  = view=graph.graph.project,terminal.command-line.project,editor.text.project,tree.folders.project,output.project
+param  = panels=docking
 param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:terminals,tree.folders:trees,docking:dockings
 param  = before=ide.menubar-tip
 param  = last=docking,docking-rects,docking-glyphs
