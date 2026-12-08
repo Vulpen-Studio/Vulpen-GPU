@@ -178,6 +178,12 @@ Pipelines::Pipelines(VkDevice device, const Resources &resources)
   check(vkCreatePipelineLayout(_device, &layout, nullptr, &made_layout),
         "vkCreatePipelineLayout");
   _layout = {_device, made_layout};
+  const VkPipelineCacheCreateInfo cache{.sType =
+                                            VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+  VkPipelineCache made_cache = VK_NULL_HANDLE;
+  check(vkCreatePipelineCache(_device, &cache, nullptr, &made_cache),
+        "vkCreatePipelineCache");
+  _cache = {_device, made_cache};
 }
 
 VkPipelineLayout Pipelines::layout() const {
@@ -344,7 +350,7 @@ Pipeline::Pipeline(const Pipelines &pipelines, const Shader &compute) {
       .layout = pipelines.layout()};
   VkPipeline made = VK_NULL_HANDLE;
   check(vkCreateComputePipelines(
-            pipelines._device, VK_NULL_HANDLE, 1, &info, nullptr, &made),
+            pipelines._device, pipelines._cache, 1, &info, nullptr, &made),
         "vkCreateComputePipelines");
   _pipeline = {pipelines._device, made};
 }
@@ -442,7 +448,7 @@ Pipeline::Pipeline(const Pipelines &pipelines,
       .renderPass = render_pass};
   VkPipeline made = VK_NULL_HANDLE;
   check(vkCreateGraphicsPipelines(
-            pipelines._device, VK_NULL_HANDLE, 1, &info, nullptr, &made),
+            pipelines._device, pipelines._cache, 1, &info, nullptr, &made),
         "vkCreateGraphicsPipelines");
   _pipeline = {pipelines._device, made};
 }

@@ -104,6 +104,10 @@ private:
   mutable std::vector<std::uint32_t> _free;
   Owned<VkDescriptorSetLayout, vkDestroyDescriptorSetLayout, VkDevice> _pass;
   Owned<VkPipelineLayout, vkDestroyPipelineLayout, VkDevice> _layout;
+  // Every pipeline is made through it, so one made again from the same shaders and
+  // state, as each desk's panels make, or a node bound again, is the driver's copy, not
+  // a compile. Held for the run, in memory alone.
+  Owned<VkPipelineCache, vkDestroyPipelineCache, VkDevice> _cache;
   mutable std::vector<Pool> _pools;
   mutable std::optional<Frame> _frame;
   struct Made {
