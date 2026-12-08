@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <span>
@@ -142,9 +143,18 @@ constexpr std::string_view close_text = "x";
 constexpr std::string_view plus_text = "+";
 constexpr std::uint32_t close_room = 32; // panels seated whose marks show, at most
 constexpr std::uint32_t mark_room = 2 * close_room; // a close mark and a plus each
+// The pointer at rest over a mark this long, 0.8 s at the run's default 60 a second,
+// counted in frames, so a replay shows it alike (C01), shows below the mark the line a
+// press there sends, as a strip's tabs show theirs: in a frame and its fill, a margin
+// round the line, which has room for a long panel's name.
+constexpr std::uint64_t rest_frames = 48;
+constexpr std::uint32_t tip_rects = 2;
+constexpr std::int32_t tip_margin = 3;
+constexpr std::int32_t tip_frame = 1;
+constexpr std::uint32_t tip_room = 256; // characters
 // A divider, then a frame round each panel shown, as many as show marks, then a drop's,
-// and its fill.
-constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects + 1;
+// and its fill, then a tip's.
+constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects + 1 + tip_rects;
 
 // A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
 // where the view lists its bar, which orders the buttons; and what kind it holds, so a
@@ -528,8 +538,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
-    _labels = node.upload<VP_VIEW::Label>("labels", mark_room);
-    _characters = node.upload<VP_VIEW::Character>("characters", mark_room);
+    _labels = node.upload<VP_VIEW::Label>("labels", mark_room + 1);
+    _characters = node.upload<VP_VIEW::Character>("characters", mark_room + tip_room);
     _laid_out.reset(); // a rebuild may have moved every panel
     _swept = false;    // and changed what a deck holds
     _slid.reset();     // its ratio set, as the drag let go of it sent it
@@ -614,6 +624,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _fronting.reset();
     }
     sweep(frame);
+    const bool tipped = tip_at(frame, cell);
     const std::span<VP_VIEW::Rect> rects = frame.write(_rects);
     std::uint32_t written = 0;
     if (_divider && _divider->seam.extent.x != 0)
@@ -637,8 +648,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                              .blend = focus_fade});
     if (const std::optional<Drop> drop = dropped(cell))
       written += drop_at(rects.subspan(written), drop->place);
+    if (tipped) {
+      rects[written++] =
+          around(_tip_row, tip_margin + tip_frame, VP_VIEW::role("border"));
+      rects[written++] = around(_tip_row, tip_margin, VP_VIEW::role("panel"));
+    }
     frame.write(_rects, written);
-    write_marks(frame, cell);
+    write_marks(frame, cell, tipped);
   }
 
   // A panel whose content the docking part added, an editor or a deck, goes once that
@@ -1016,9 +1032,59 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return plus;
   }
 
+  // The line a press on a panel's close mark sends, or on its plus, written into line,
+  // so a tip reuses its room each frame (CPP10).
+  void mark_line(std::string &line, const Seated &seated, bool closes) const {
+    line.clear();
+    if (closes)
+      std::format_to(std::back_inserter(line), "{}: panel hide {}", _view, seated.panel);
+    else
+      std::format_to(std::back_inserter(line),
+                     "{}: panel move {} {} {}",
+                     _view,
+                     seated.panel,
+                     seated.panel,
+                     middle);
+  }
+
+  // With the pointer at rest over a mark, rest_frames since it last moved or pressed, the
+  // line a press there sends, in _tip, and where it shows: below the mark, its end under
+  // the mark's, moved in to keep its frame inside the window. Whether one shows.
+  bool tip_at(VP::Cook &frame, glm::uvec2 cell) {
+    if (!_moved_at || frame.index() < *_moved_at + rest_frames || _dragging || _dividing)
+      return false;
+    for (const Seated &seated : _seated)
+      for (const bool closes : {true, false}) {
+        const VP_VIEW::Rect mark =
+            closes ? close_of(seated, cell) : plus_of(seated, cell);
+        if (mark.extent.x == 0 || !VP_VIEW::contains(mark, _pointer))
+          continue;
+        mark_line(_tip, seated, closes);
+        constexpr std::int32_t edge = tip_margin + tip_frame;
+        const auto wide = static_cast<std::int32_t>(_tip.size() * cell.x);
+        const std::int32_t right =
+            mark.offset.x + static_cast<std::int32_t>(mark.extent.x);
+        _tip_row = {
+            .offset = {std::max(right - edge - wide, edge),
+                       mark.offset.y + static_cast<std::int32_t>(mark.extent.y) + edge},
+            .extent = {static_cast<std::uint32_t>(wide), cell.y}};
+        return true;
+      }
+    return false;
+  }
+
+  // A Rect by pixels larger each way than another, in a role, as a tip's frame and fill.
+  static VP_VIEW::Rect
+  around(const VP_VIEW::Rect &rect, std::int32_t by, std::uint32_t role) {
+    return {.offset = rect.offset - by,
+            .extent = rect.extent + glm::uvec2(static_cast<std::uint32_t>(2 * by)),
+            .role = role};
+  }
+
   // An x a panel shown, in the middle of its close mark's cells, and a plus before it,
-  // muted, or in the text's color under the pointer.
-  void write_marks(VP::Cook &frame, glm::uvec2 cell) {
+  // muted, or in the text's color under the pointer; and a tip's line, as tip_at found
+  // it.
+  void write_marks(VP::Cook &frame, glm::uvec2 cell, bool tipped) {
     Labels written{frame.write(_labels),
                    frame.write(_characters),
                    static_cast<float>(_font->font.cell.x)};
@@ -1034,6 +1100,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       mark(close_of(seated, cell), close_text);
       mark(plus_of(seated, cell), plus_text);
     }
+    if (tipped)
+      written.add({.offset = _tip_row.offset,
+                   .extent = _tip_row.extent,
+                   .role = VP_VIEW::role("text")},
+                  _tip);
     frame.write(_labels, written.label_count);
     frame.write(_characters, written.character_count); // the used length glyphs draws
   }
@@ -1130,6 +1201,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // panels beside it as it goes, their strips and marks with them, as the split works out
   // its ratio, which it sets as it is let go.
   void follow(VP::Cook &frame, const VP::Event &event, glm::uvec2 cell) {
+    if (event.kind == VP::Event::Kind::pointer || event.kind == VP::Event::Kind::button)
+      _moved_at = frame.index();
     if (event.kind == VP::Event::Kind::pointer) {
       _pointer = event.at;
       _dragging = _dragging || (_grabbed && glm::distance(_pointer, _from) > drag_from);
@@ -1155,11 +1228,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       } else if (!event.down && _dividing) {
         let_go_divider(frame, cell);
       } else if (event.down && closing != _seated.end()) {
-        frame.commands().send(std::format("{}: panel hide {}", _view, closing->panel));
+        mark_line(_tip, *closing, true);
+        frame.commands().send(_tip);
         _grabbed.reset();
       } else if (event.down && adding != _seated.end()) {
-        frame.commands().send(std::format(
-            "{}: panel move {} {} {}", _view, adding->panel, adding->panel, middle));
+        mark_line(_tip, *adding, false);
+        frame.commands().send(_tip);
         _grabbed.reset();
       } else if (event.down && seam != _seams.end()) {
         _slid = Slid{*seam};
@@ -3029,7 +3103,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   VP::Upload<VP_VIEW::Rect> _rects;
-  VP::Upload<VP_VIEW::Label> _labels; // the close marks'
+  VP::Upload<VP_VIEW::Label> _labels; // the marks', and a tip's
   VP::Upload<VP_VIEW::Character> _characters;
   std::vector<Seated> _seated; // as the docks lay them out now
   std::vector<Seam> _seams;    // and the seams between them
@@ -3055,6 +3129,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::uint32_t _shown_size = 1;   // the bar's size while it showed last, in rows
   bool _dividing = false;          // its divider was pressed, and is not let go yet
   glm::vec2 _pointer{};
+  // The frame the pointer last moved or pressed in, none until it first does, so a run
+  // that never points shows no tip; and the line a mark it rests over sends, and where
+  // that shows.
+  std::optional<std::uint64_t> _moved_at;
+  std::string _tip;
+  VP_VIEW::Rect _tip_row{};
   glm::vec2 _from{};                   // where the press that grabbed a panel was
   std::optional<std::size_t> _grabbed; // the panel whose strip was pressed
   bool _splits = false;                // it holds several, so a drop on itself splits it
