@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -36,6 +37,15 @@ constexpr std::int32_t name_margin = 1; // in cells, either side of a row in its
 constexpr glm::uvec2 least_cells{4, 1};
 // What the row standing for the rows a box lists past those it shows reads.
 constexpr std::string_view more_text = "... {} more";
+// A preview under a box's rows: as tall, as it first shows an image, as this share of the
+// box's width, or as many rows as it first shows of a file; and never less than
+// preview_least rows. Its divider is a pixel tall at the top of it.
+constexpr float preview_aspect = 9.0f / 16.0f;
+constexpr std::size_t preview_rows = 8;
+constexpr std::size_t preview_least = 2;
+// The mark at the name of what a box's preview shows: its two characters, a blank and
+// the arrow, after a row on its left or before one on its right.
+constexpr std::size_t shown_mark = 2;
 constexpr std::size_t no_gap = static_cast<std::size_t>(-1); // a track's, in a channel
 // How much wider than tall a level whose columns wrap aims to be, as a window is.
 constexpr float wrap_aspect = 1.6f;
@@ -89,6 +99,25 @@ struct Placed {
   std::int32_t inside = 0; // from its top, where the boxes inside it start
   bool frames = false;     // it holds boxes, which show through below its rows
   std::size_t column = 0;  // among the boxes inside the box it is in
+  // Where its rows end, from its top, and the preview under them starts: as tall as it
+  // is, for a box showing none. Its rows' part as it is without a preview, which its
+  // preview starts under, as tall as every row needs, and the preview as tall as it
+  // starts, before a person makes the rows or the preview taller or shorter.
+  std::int32_t split = 0;
+  std::int32_t split_natural = 0;
+  std::int32_t rows_natural = 0;
+  std::int32_t preview_natural = 0;
+};
+
+// What a box shows under its rows, as the graph's previews param asks: an image, or so
+// many rows of a file; neither for none, nor for a box holding boxes, whose inside shows
+// them.
+struct Shows {
+  bool image = false;
+  std::size_t code = 0;
+  bool any() const {
+    return image || code != 0;
+  }
 };
 
 // A piece of a curve at one level, the box holding both its ends there or the top: from
@@ -179,9 +208,13 @@ struct Turn {
 // a box and out of it at the box's edges; so it runs over no box and no other's lane.
 class Layout {
 public:
-  void lay_out(const Boxes &boxes, const Arranged &arranged, glm::uvec2 cell) {
+  void lay_out(const Boxes &boxes,
+               const Arranged &arranged,
+               std::span<const Shows> shows,
+               glm::uvec2 cell) {
     const std::size_t count = boxes.boxes.size();
     _placed.assign(count, {});
+    _shows = shows;
     // Cleared, not made anew, so a layout allocates nothing once they grew (CPP10).
     _children.resize(count + 1); // the top's last
     for (std::vector<std::size_t> &inner : _children)
@@ -223,11 +256,26 @@ public:
 
   // The middle of a box's row from its top, the row standing for the rest for one it
   // lists past those it shows, or of its last row shown where it is made smaller than
-  // its rows, so a curve to a row cut off lands on the box.
+  // its rows, above its preview, so a curve to a row cut off lands on the box.
   float row_in(std::size_t box, std::size_t row, glm::uvec2 cell) const {
     return std::min(row_y(slot_of(_placed[box], row), cell),
-                    static_cast<float>(_placed[box].extent.y) - static_cast<float>(pad) -
+                    static_cast<float>(_placed[box].split) - static_cast<float>(pad) -
                         static_cast<float>(cell.y) / 2.0f);
+  }
+
+  // How tall the rows' part of a box as tall as total may be with a preview under it, as
+  // its divider snaps: its name and at least one row, at most as tall as every row needs,
+  // whole rows each, and a preview of preview_least rows left under them. The nearest of
+  // those to a height.
+  static std::int32_t
+  split_near(std::int32_t natural, std::int32_t total, float height, glm::uvec2 cell) {
+    const auto row = static_cast<float>(cell.y);
+    const auto fewest = static_cast<std::int32_t>(2 * cell.y) + 2 * pad;
+    const auto most = std::max(
+        fewest,
+        std::min(natural, total - static_cast<std::int32_t>(preview_least * cell.y)));
+    const float rows = std::round((height - 2.0f * static_cast<float>(pad)) / row);
+    return std::clamp(static_cast<std::int32_t>(rows * row) + 2 * pad, fewest, most);
   }
 
   // How many rows a box shows below its name: its own, those it lists that show, one for
@@ -375,6 +423,7 @@ private:
     const auto margin = static_cast<std::int32_t>(name_margin * cell.x);
     const Box &shown = boxes.boxes[box];
     const std::span<const BoxRow> rows = rows_in(boxes, box);
+    const Shows wants = box < _shows.size() && inner.empty() ? _shows[box] : Shows{};
     {
       Placed &listing = _placed[box];
       listing.list_from = shown.list_from;
@@ -382,14 +431,16 @@ private:
       listing.more = shown.listed - listing.listed;
       listing.after = shown.rows - shown.list_from - shown.listed;
     }
-    std::size_t widest = shown.title.size();
+    // Each row as wide as the mark at what a preview shows, which may be any of them.
+    const std::size_t marked = wants.any() ? shown_mark : 0;
+    std::size_t widest = shown.title.size() + marked;
     for (std::size_t slot = 0; slot < shown_rows(_placed[box]); ++slot) {
       const std::size_t row = row_at(_placed[box], slot);
       widest = std::max(
           widest,
           row == more_row
               ? std::formatted_size(more_text, _placed[box].more)
-              : rows[row].text.size() + rows[row].written.size() +
+              : rows[row].text.size() + rows[row].written.size() + marked +
                     (rows[row].text.empty() || rows[row].written.empty() ? 0 : 1));
     }
     const std::int32_t apart = inner.empty() ? 0 : static_cast<std::int32_t>(cell.y) / 2;
@@ -409,11 +460,47 @@ private:
                                 on_lines(std::max(placed.inside, holds.y)));
     placed.least = glm::uvec2(glm::max(least_of(cell), holds));
     placed.extent = placed.natural;
-    if (const auto sized = arranged.sizes.find(boxes.boxes[box].name);
-        sized != arranged.sizes.end()) {
+    const auto sized = arranged.sizes.find(shown.name);
+    if (sized != arranged.sizes.end())
       placed.extent = glm::max(placed.least, glm::uvec2(glm::max(sized->second, 0)));
+    placed.split_natural = static_cast<std::int32_t>(placed.extent.y);
+    placed.rows_natural = static_cast<std::int32_t>(placed.natural.y);
+    // While it shows a preview, its rows as tall as a drag on its divider or a corner
+    // left them; its size is its own without one.
+    const auto kept =
+        wants.any() ? arranged.previews.find(shown.name) : arranged.previews.end();
+    if (kept != arranged.previews.end())
+      placed.extent.y = static_cast<std::uint32_t>(
+          std::max(kept->second.x, static_cast<std::int32_t>(placed.least.y)));
+    if (sized != arranged.sizes.end() || kept != arranged.previews.end())
       list_in(placed, shown.listed, cell);
-    }
+    placed.split = static_cast<std::int32_t>(placed.extent.y);
+    if (wants.any())
+      under_rows(placed,
+                 wants,
+                 kept == arranged.previews.end() ? std::nullopt
+                                                 : std::optional(kept->second.y),
+                 cell);
+  }
+
+  // A preview under a box's rows: as tall as a person made it, or as it starts, an
+  // image's as preview_aspect of the box's width, a file's as the rows it shows; the box
+  // grows by it, so its rows keep their room.
+  static void under_rows(Placed &placed,
+                         const Shows &wants,
+                         std::optional<std::int32_t> kept,
+                         glm::uvec2 cell) {
+    const auto least = static_cast<std::int32_t>(preview_least * cell.y);
+    const std::int32_t starts =
+        wants.image ? on_lines(static_cast<std::int32_t>(std::round(
+                          static_cast<float>(placed.extent.x) * preview_aspect)))
+                    : static_cast<std::int32_t>(wants.code * cell.y) + 2 * pad;
+    placed.preview_natural = std::max(least, starts);
+    const std::int32_t preview = std::max(least, kept.value_or(placed.preview_natural));
+    placed.extent.y = static_cast<std::uint32_t>(placed.split + preview);
+    placed.natural.y =
+        static_cast<std::uint32_t>(placed.rows_natural + placed.preview_natural);
+    placed.least.y += static_cast<std::uint32_t>(least);
   }
 
   // As many of the rows a box lists as its height holds below its name and its own rows,
@@ -1058,6 +1145,7 @@ private:
   }
 
   std::vector<Placed> _placed;
+  std::span<const Shows> _shows; // by box, what each shows under its rows, as laid out
   std::vector<Leg> _legs; // each end's in the order it runs, end after end
   std::vector<std::vector<std::size_t>> _children; // by box, the top's last
   std::vector<Walk> _walked;

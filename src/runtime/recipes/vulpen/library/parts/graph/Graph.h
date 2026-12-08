@@ -46,7 +46,8 @@ namespace {
 
 // A box a drag on a corner pulls, as it was when the corner was pressed: its place, from
 // the top left of the boxes inside the box holding it and from the graph's top left, its
-// size, the least it may be and the size its rows need.
+// size, the least it may be and the size its rows need; and where its rows end over a
+// preview, and how tall they and the preview are as they start, for a box showing one.
 struct Pulled {
   std::size_t box = 0;
   glm::ivec2 offset{};
@@ -54,6 +55,10 @@ struct Pulled {
   glm::ivec2 extent{};
   glm::ivec2 least{};
   glm::ivec2 natural{};
+  std::int32_t split = 0;
+  std::int32_t split_natural = 0;
+  std::int32_t rows_natural = 0;
+  std::int32_t preview_natural = 0;
 };
 
 // A box pressed: which, where the pointer was then, the boxes a drag moves, each with
@@ -73,6 +78,7 @@ struct Grab {
   glm::ivec2 at{};
   std::optional<glm::bvec2> corner;
   std::vector<Pulled> pulled;
+  bool divider = false; // the divider over the box's preview, which a drag moves
 };
 
 // How near a box's image shows, and which part of it (5c): at zoom 1 all that fills the
@@ -105,6 +111,7 @@ struct Look {
 struct Under {
   std::size_t box = no_box;
   std::optional<glm::bvec2> corner;
+  bool divider = false; // the divider over its preview
 };
 
 // Lays out and draws the graph of the current view, a level at a time: the nodes and the
@@ -180,6 +187,8 @@ private:
   void grab_corner(VP::Cook &frame, const Under &under);
   void drag(glm::vec2 to);
   void pull(glm::vec2 to);
+  void keep_preview(const Pulled &pulled, glm::ivec2 from, glm::ivec2 end, bool top);
+  void move_divider(glm::vec2 to);
   void nudge(VP::Cook &frame, glm::ivec2 way);
   void remember();
   void undo(VP::Cook &frame, bool again);
@@ -216,7 +225,10 @@ private:
   void write_select_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
   void follow_made(VP::Cook &frame);
   void write_previews(VP::Cook &frame);
-  VP_VIEW::Rect body_of(std::size_t at) const;
+  VP_VIEW::Rect preview_of(std::size_t at) const;
+  float divider_of(std::size_t at) const;
+  void lay_shows();
+  std::optional<std::pair<std::size_t, bool>> marked(std::size_t at) const;
   const std::string *shown_in(std::size_t at) const;
   std::size_t box_holding(std::string_view node) const;
   std::size_t image_under(glm::vec2 point) const;
@@ -302,6 +314,7 @@ private:
   // The rows of each file previews names, by its entry, read as it is asked and anew as
   // the boxes are built anew, which the view's files changing does.
   std::map<std::string, std::vector<CodeRow>, std::less<>> _code;
+  std::vector<Shows> _shows; // by box, what each shows under its rows, as laid out
   // How each image a box showed looks, by node.port, as control with the wheel or a drag
   // left it; one not here shows all that fills its box.
   std::map<std::string, Look, std::less<>> _looks;
