@@ -28,6 +28,10 @@ constexpr std::string_view presenting = "present";
 constexpr std::string_view deck_recipe = "deck";
 constexpr std::string_view holds_param = "holds";
 constexpr std::string_view shown_param = "shown";
+// The pins part's recipe, which keeps the images a desk's project makes in its output
+// panel by the same params, a pin a tab, as graph pin adds them and the docking part
+// moves them between output panels.
+constexpr std::string_view pins_recipe = "pins";
 
 // The view presented, as the view's connections are; empty for none.
 inline std::string_view shown_by(const VP::View &view) {

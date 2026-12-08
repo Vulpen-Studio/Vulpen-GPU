@@ -211,6 +211,7 @@ private:
   void cd(VP::Call &call) override;
   void show_path(VP::Call &call) override;
   void pin(VP::Call &call) override;
+  std::string pins_for(const VP::View &own, std::string_view image) const;
   void preview(VP::Call &call) override;
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);

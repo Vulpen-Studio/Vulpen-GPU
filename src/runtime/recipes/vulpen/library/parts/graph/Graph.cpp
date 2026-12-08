@@ -650,8 +650,8 @@ const std::string &Graph::name() const {
   return _name;
 }
 
-// The image goes after the pins the desk keeps, or, kept already, shows again, each by
-// the param set line of the pins part, so a save and the desk's file keep them (V06,
+// The image goes into the pins pins_for names, or, kept there already, shows again, each
+// by the param set line of the pins part, so a save and the desk's file keep them (V06,
 // V08). Refused for one no node of the view shown makes, naming the line that lists them.
 void Graph::pin(VP::Call &call) {
   const std::string image(call.arguments().front());
@@ -663,7 +663,8 @@ void Graph::pin(VP::Call &call) {
         image,
         _shown.empty() ? std::string_view("the view vulpen started with") : _shown));
   const VP::View *const own = call.view(_view);
-  const auto node = own ? std::ranges::find(own->nodes, _pins, &VP::Node::name)
+  const std::string pins = own ? pins_for(*own, image) : _pins;
+  const auto node = own ? std::ranges::find(own->nodes, pins, &VP::Node::name)
                         : std::vector<VP::Node>::const_iterator();
   std::vector<std::string> held = own && node != own->nodes.end()
                                       ? split_names(param_value(*node, holds_param))
@@ -671,11 +672,28 @@ void Graph::pin(VP::Call &call) {
   if (std::ranges::find(held, image) == held.end()) {
     held.push_back(image);
     call.commands().send(std::format(
-        "{}: param set {} {} {}", _view, _pins, holds_param, joined_names(held)));
+        "{}: param set {} {} {}", _view, pins, holds_param, joined_names(held)));
   }
   call.commands().send(
-      std::format("{}: param set {} {} {}", _view, _pins, shown_param, image));
+      std::format("{}: param set {} {} {}", _view, pins, shown_param, image));
   call.reply(std::format("pinned {} in the output panel", image));
+}
+
+// The pins of the desk keeping the image, else the first holding none, as an output
+// panel split beside itself leaves them for a pin, else the desk's own.
+std::string Graph::pins_for(const VP::View &own, std::string_view image) const {
+  const std::string desk = _pins.substr(0, _pins.rfind('.') + 1);
+  std::string empty;
+  for (const VP::Node &node : own.nodes) {
+    if (node.recipe != pins_recipe || !node.name.starts_with(desk))
+      continue;
+    const std::vector<std::string> kept = split_names(param_value(node, holds_param));
+    if (std::ranges::find(kept, image) != kept.end())
+      return node.name;
+    if (kept.empty() && empty.empty() && node.name != _pins)
+      empty = node.name;
+  }
+  return empty.empty() ? _pins : empty;
 }
 
 // The box shows the image in place of another it shows, its node's or a node's inside

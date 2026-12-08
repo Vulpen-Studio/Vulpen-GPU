@@ -73,10 +73,9 @@ constexpr std::string_view shown_switch = "switch.shown";
 constexpr std::string_view stack_recipe = "stack";
 constexpr std::string_view panel_recipe = "panel";
 constexpr std::string_view dock_recipe = "dock";
-// What a desk's output panel keeps in view, a pin a tab, which a tab dragged out takes
-// into pins of their own, named for the output panel's kind, drawn by previews of their
-// own; and the half of the switch they stand in that shows the project.
-constexpr std::string_view pins_recipe = "pins";
+// The previews drawing pins a move added, in an output panel of their own, as a pin's
+// tab dragged out goes into, named for the output panel's kind; and the half of the
+// switch the desk's own pins stand in that shows the project.
 constexpr std::string_view previews_recipe = "previews";
 constexpr std::string_view previews_port = "previews";
 constexpr std::string_view project_half = "first";
@@ -548,7 +547,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "terminal in the middle or a copy beside; of an output panel "
                          "showing a pin, that pin, into the output panel in the middle "
                          "or one of its own beside; of a deck, the view it shows, which "
-                         "keeps its pane");
+                         "keeps its pane; beside itself, an output panel showing its "
+                         "project alone, or its one pin, gets an empty one beside it, "
+                         "which graph pin fills");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows; a graph split "
@@ -671,10 +672,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       std::vector<std::string> emptied;
       std::vector<std::string> previewed;
       for (const VP::Node &node : frame.view().nodes) {
-        // Pins of their own panel, which a move added, go once their last pin does.
+        // Pins of their own panel, which a move added, go once their last pin does; added
+        // empty, as beside an output panel itself, only once they held one.
         if (node.recipe == pins_recipe && _written_read &&
-            !node_in(_written, node.name) && param_value(node, holds_param).empty())
-          emptied.push_back(node.name);
+            !node_in(_written, node.name)) {
+          const bool holding = !param_value(node, holds_param).empty();
+          if (std::exchange(_pins_seen[node.name], holding) && !holding)
+            emptied.push_back(node.name);
+        }
         if (node.recipe != deck_recipe)
           continue;
         const bool own = node_in(_written, node.name);
@@ -1137,7 +1142,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         _grabbed = pressed == _seated.end()
                        ? std::nullopt
                        : std::optional(std::size_t(pressed - _seated.begin()));
-        _splits = _grabbed && several(frame.view(), *frame.view(""), pressed->panel);
+        _splits = _grabbed && splits(frame.view(), *frame.view(""), pressed->panel);
         _from = _pointer;
         if (pressed != _seated.end())
           give_keys(frame, pressed->panel);
@@ -1160,9 +1165,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // Where a drag would drop the panel taken: near an edge of the docks' area, beside the
   // outermost dock, so beside every panel at that side, in edge_share of the room; else
   // on the panel under the pointer, by the edge of it the pointer is nearest, in half its
-  // place; onto itself only a panel holding several, at an edge, which the one it shows
-  // leaves, but never on its own strip, where a tab let go on another moves among them;
-  // into another's middle only one of its kind, as panel move refuses the rest.
+  // place; onto itself only at an edge, of a panel that splits there, but never on its
+  // own strip, where a tab let go on another moves among them; into another's middle only
+  // one of its kind, as panel move refuses the rest.
   std::optional<Drop> dropped(glm::uvec2 cell) const {
     if (!_dragging || !_grabbed)
       return std::nullopt;
@@ -1213,6 +1218,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (*nearest >= static_cast<float>(band))
       return std::nullopt;
     return sides[nearest - near.begin()];
+  }
+
+  // Whether panel move splits a panel at its own edge, as a drag then offers: one holding
+  // several lets the one it shows go; a graph or a terminal gets a copy beside it, a
+  // terminal's taking the conversation's tab it shows; an output panel gives the pin it
+  // shows a panel of its own, or an empty one beside it, as its project alone does.
+  bool splits(const VP::View &view, const VP::View &top, const std::string &panel) const {
+    if (several(view, top, panel) || !deck_in(view, panel).empty() ||
+        !pinned_in(view, panel).empty())
+      return true;
+    const std::optional<Content> held = content_of(view, panel);
+    return held && (graph_of(*held) || terminal_in(*held));
   }
 
   // Whether a panel holds several contents, as a stack, or an editor holding several
@@ -1709,23 +1726,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           std::format("side {}: left, right, top, bottom or middle of {}", side, target));
     // Before a deck's view moves too, which seats a panel in the target's place.
     check_target(call, panel, target, side);
-    const VP::View &view = *call.view(_view);
-    const VP::View &top = *call.view("");
-    if (const std::string pins = pinned_in(view, panel);
-        !pins.empty() && (panel != target || side != middle)) {
-      move_pin(call, pins, panel, target, side);
+    if (move_output(call, panel, target, side)) {
       order_docks(call);
       return;
     }
-    if (const std::string deck = deck_in(view, panel); !deck.empty()) {
-      const bool into_deck =
-          panel != target && side == middle && !deck_in(view, target).empty();
-      if (into_deck || (side != middle && held(view, top, deck).size() >= 2)) {
-        move_view(call, deck, panel, target, side);
-        order_docks(call);
-        return;
-      }
-    }
+    const VP::View &view = *call.view(_view);
+    const VP::View &top = *call.view("");
     const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
     const std::optional<Content> held = content_of(view, panel);
     const VP_VIEW::Graph *const graph = held ? graph_of(*held) : nullptr;
@@ -1734,8 +1740,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (panel == target && (side == middle || (!graph && !terminal && alone)))
       throw std::runtime_error(std::format(
           "{} splits beside itself only at an edge: holding several, the one it shows "
-          "leaves it, and holding a graph or a terminal, a copy of it comes beside it, "
-          "a terminal's with the conversation's tab it shows",
+          "leaves it, holding a graph or a terminal, a copy of it comes beside it, a "
+          "terminal's with the conversation's tab it shows, and an output panel gives "
+          "the pin it shows a panel of its own, or an empty one comes beside it",
           panel));
     if (!into || !into->from.node.ends_with(split_node) || !held)
       throw std::runtime_error(
@@ -1797,6 +1804,42 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                            kind,
                                            target,
                                            into));
+  }
+
+  // An output panel's pin or view goes, as a tab of its own, into the target's middle or
+  // a panel of its own beside it; beside itself, one showing its project alone, or pins
+  // of their own their one pin, gets an empty output panel beside it, which graph pin
+  // fills. False for a move of the panel whole, as any other panel's.
+  bool move_output(VP::Call &call,
+                   const std::string &panel,
+                   const std::string &target,
+                   std::string_view side) {
+    const VP::View &view = *call.view(_view);
+    const bool itself = panel == target && side != middle;
+    const std::string deck = deck_in(view, panel);
+    if (const std::string pins = pinned_in(view, panel);
+        !pins.empty() && (panel != target || side != middle)) {
+      const VP::Node &node = *node_in(view, pins);
+      if (itself && deck.empty() &&
+          split_names(param_value(node, holds_param)).size() < 2)
+        add_pins(
+            call, std::string(param_value(node, project_param)), {}, panel, panel, side);
+      else
+        move_pin(call, pins, panel, target, side);
+      return true;
+    }
+    if (deck.empty())
+      return false;
+    if ((panel != target && side == middle && !deck_in(view, target).empty()) ||
+        (side != middle && held(view, *call.view(""), deck).size() >= 2)) {
+      move_view(call, deck, panel, target, side);
+      return true;
+    }
+    if (!itself)
+      return false;
+    const std::string project(param_value(*node_in(view, deck), project_param));
+    add_pins(call, project, {}, panel, panel, side);
+    return true;
   }
 
   // Every dock listed before the panels, each after the dock seating it, from the
@@ -2193,34 +2236,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       target,
                       moved));
     if (into.empty()) {
-      const std::string parent(parent_of(target));
-      into = free_node(view, std::format("{}.{}", parent, deck_name));
-      const std::string drawn =
-          free_node(view, std::format("{}.pin-{}", parent, previews_recipe));
-      send(call,
-           std::format("node add {} recipe={} param={}={} param={}={} param={}={}",
-                       into,
-                       pins_recipe,
-                       project_param,
-                       project,
-                       holds_param,
-                       moved,
-                       shown_param,
-                       moved));
-      seat_new(call,
-               {.area = {{into, std::string(area_port)}},
-                .tabs = {into, std::string(tabs_port)}},
-               panel,
-               target,
-               side);
-      // After the panel, so the picture draws over its ground.
-      send(call, std::format("node add {} recipe={}", drawn, previews_recipe));
-      send(call, std::format("node move {} {}", drawn, _name));
-      connect(
-          call,
-          {.name = free_name(call, std::format("{}-{}", short_name(into), previews_port)),
-           .from = {into, std::string(previews_port)},
-           .to = {{drawn, std::string(previews_port)}}});
+      add_pins(call, project, moved, panel, target, side);
     } else {
       std::vector<std::string> taking =
           split_names(param_value(*node_in(view, into), holds_param));
@@ -2243,6 +2259,42 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
              : std::format("param set {} {} {}", pins, shown_param, left.front()));
     if (left.empty() && !switcher.empty())
       send(call, std::format("param set {} {} {}", switcher, shown_param, project_half));
+  }
+
+  // Pins of their own for the project, in a new output panel beside the target, holding
+  // the pin given, shown, or none, as graph pin then fills them; drawn by previews of
+  // their own, added after the panel, so the picture draws over its ground. Listed before
+  // the docking part, as the panel's tabs, which read theirs, then draw under its marks.
+  void add_pins(VP::Call &call,
+                const std::string &project,
+                const std::string &pin,
+                const std::string &panel,
+                const std::string &target,
+                std::string_view side) {
+    const VP::View &view = *call.view(_view);
+    const std::string parent(parent_of(target));
+    const std::string into = free_node(view, std::format("{}.{}", parent, deck_name));
+    const std::string drawn =
+        free_node(view, std::format("{}.pin-{}", parent, previews_recipe));
+    std::string add = std::format(
+        "node add {} recipe={} param={}={}", into, pins_recipe, project_param, project);
+    if (!pin.empty())
+      add += std::format(" param={}={} param={}={}", holds_param, pin, shown_param, pin);
+    send(call, add);
+    send(call, std::format("node move {} {}", into, _name));
+    seat_new(call,
+             {.area = {{into, std::string(area_port)}},
+              .tabs = {into, std::string(tabs_port)}},
+             panel,
+             target,
+             side);
+    send(call, std::format("node add {} recipe={}", drawn, previews_recipe));
+    send(call, std::format("node move {} {}", drawn, _name));
+    connect(
+        call,
+        {.name = free_name(call, std::format("{}-{}", short_name(into), previews_port)),
+         .from = {into, std::string(previews_port)},
+         .to = {{drawn, std::string(previews_port)}}});
   }
 
   // Pins a move added go, with the panel holding them and the previews drawing them.
@@ -2782,9 +2834,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // found for yet after a rebuild, or since the panels were seated anew.
   std::optional<std::string> _framed_for;
   std::optional<std::size_t> _framed;
-  // How many files each editor held and the one it showed, by its text node, and whether
-  // each deck held a view or, beside the manifest's own, a preview a file, as last seen,
-  // so one that held some and holds none goes, or hides, and a file opened shows.
+  // How many files each editor held and the one it showed, by its text node, whether
+  // each deck held a view or, beside the manifest's own, a preview a file, and whether
+  // pins a move added held a pin, as last seen, so one that held some and holds none
+  // goes, or hides, and a file opened shows.
   struct EditorSeen {
     std::size_t count = 0;
     std::string shown;
@@ -2795,6 +2848,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   };
   std::map<std::string, EditorSeen, std::less<>> _editors_seen;
   std::map<std::string, DeckSeen, std::less<>> _decks_seen;
+  std::map<std::string, bool, std::less<>> _pins_seen;
   bool _swept = false; // the decks, since the last rebuild
   // A dock's ratio before it hid a half, by its split, so showing it gives it back; and
   // the panel maximized last, with the splits its maximize gave the panel's half all of.
