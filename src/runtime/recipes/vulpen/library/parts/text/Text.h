@@ -12,7 +12,7 @@
 #include "shared/Paths.h"
 #include "shared/Scroll.h"
 #include "Sources.h"
-#include "Syntax.h"
+#include "shared/Syntax.h"
 
 #include <compare>
 #include <filesystem>

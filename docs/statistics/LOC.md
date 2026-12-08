@@ -159,7 +159,7 @@ Code lines, each part with all its subfolders. Vulpen is the program: `src/main.
 | `src/runtime/recipes/vulpen/library/parts/projects/` | 2 | 428 | 87 | 34 |
 | `src/runtime/recipes/vulpen/library/parts/rects/` | 4 | 29 | 15 | 10 |
 | `src/runtime/recipes/vulpen/library/parts/relations/` | 3 | 950 | 186 | 70 |
-| `src/runtime/recipes/vulpen/library/parts/shared/` | 17 | 1331 | 333 | 206 |
+| `src/runtime/recipes/vulpen/library/parts/shared/` | 18 | 1548 | 375 | 232 |
 | `src/runtime/recipes/vulpen/library/parts/snapshot/` | 3 | 145 | 39 | 21 |
 | `src/runtime/recipes/vulpen/library/parts/sound-file/` | 2 | 65 | 14 | 10 |
 | `src/runtime/recipes/vulpen/library/parts/sound-record/` | 2 | 67 | 16 | 11 |
@@ -167,7 +167,7 @@ Code lines, each part with all its subfolders. Vulpen is the program: `src/main.
 | `src/runtime/recipes/vulpen/library/parts/still/` | 3 | 120 | 35 | 20 |
 | `src/runtime/recipes/vulpen/library/parts/switch-tabs/` | 2 | 74 | 18 | 13 |
 | `src/runtime/recipes/vulpen/library/parts/switch/` | 2 | 35 | 14 | 11 |
-| `src/runtime/recipes/vulpen/library/parts/text/` | 5 | 2040 | 390 | 159 |
+| `src/runtime/recipes/vulpen/library/parts/text/` | 4 | 1823 | 348 | 133 |
 | `src/runtime/recipes/vulpen/library/parts/viewport/` | 2 | 17 | 7 | 8 |
 | `src/tools/` | 11 | 4593 | 386 | 607 |
 | `src/tools/bench/` | 16 | 4070 | 411 | 401 |

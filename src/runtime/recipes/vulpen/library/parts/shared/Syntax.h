@@ -10,8 +10,8 @@
 #include <string_view>
 #include <utility>
 
-// Only Text.h includes this header, so what it holds stays in the unnamed namespace of
-// the one file that builds the part, as the class does.
+// Shared code (RV09): the text part's rows and the graph's code rows behind a box tell a
+// file's words apart alike, in the unnamed namespace, so each part holds its own copy.
 namespace {
 
 // "The officers answered, Never man spake like this man." John 7:46

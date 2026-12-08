@@ -1,7 +1,7 @@
 #pragma once
 
 #include "shared/Paths.h"
-#include "Syntax.h"
+#include "shared/Syntax.h"
 
 #include <cstddef>
 #include <filesystem>
