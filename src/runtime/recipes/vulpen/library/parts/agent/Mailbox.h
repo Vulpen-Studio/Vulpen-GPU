@@ -20,8 +20,8 @@
 // each side hands the other there, and how a mailbox is named, beats and goes.
 namespace {
 
-// "Write the vision, and make it plain upon tables, that he may run that readeth it."
-// Habakkuk 2:2
+// "And the LORD answered me, and said, Write the vision, and make it plain upon tables,
+// that he may run that readeth it." Habakkuk 2:2
 
 // Each run keeps its mailbox in a folder of its own, in .vulpen/ beside the part's own
 // manifest, as parts keep theirs beside a manifest (RP02): the person's own tree, which
