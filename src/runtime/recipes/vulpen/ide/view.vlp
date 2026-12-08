@@ -32,7 +32,8 @@
 #   Menubar    panel + join + join    a tab a project, a button a panel of the desk
 #                                     shown and the run's, along the top
 #   Menu       menus + menu           the menus of menu.ini, at a right press in the graph
-#   Tooltip    tooltip
+#   Tooltip    tooltip                the line a menubar button sends, below it, as the
+#                                     pointer rests there, over the desk
 #   Modes      modes + image          edit or perform: the desk, or the view presented
 [manifest]
 version = 1
@@ -70,11 +71,14 @@ param  = switch=ide.desks.cli.output
 # at its right end a tab a project, green while its desk shows, else blue, whose press
 # switches to it. It hands the rest to the desks, past a seam, the divider the docking
 # part draws, which a drag hides the menubar by and shows it again. No close mark ends
-# it, as a desk's panels have, so its tabs run to the window's right edge.
+# it, as a desk's panels have, so its tabs run to the window's right edge. The line a
+# press on a tab sends, shown below it as the pointer rests there, it hands to the
+# menubar's tooltip, which draws over the desk.
 [node "ide.menubar"]
 recipe = panel
 param  = bar.seam=yes
 param  = tabs.end=0
+param  = tabs.tip=out
 
 [node "ide.tabs"]
 recipe = join
@@ -96,9 +100,10 @@ recipe = menus
 
 # Adds a desk for the view vulpen started with at the first frame, one for each project
 # as it is hosted and goes as it closes, and the ide's own once it is current, from the
-# files of lines beside this manifest, and lists each before the menus' columns, its
-# docking after its panels, so what the docking draws is over the panels and the menus
-# drop over both; the graph's project param says which view a desk is for. Each member
+# files of lines beside this manifest, and lists each before the menubar's tooltip and
+# the menus' columns, its docking after its panels, so what the docking draws is over
+# the panels, and a tip and the menus over all of it; the graph's project param says
+# which view a desk is for. Each member
 # of a chain a desk holds joins the chain at its front, so the start view's desk keeps
 # the last of each. The desk shown follows the current view; its terminal has the keys
 # as it comes, at first too, also after a restart brought the desks back, so a line can
@@ -116,7 +121,7 @@ param  = start=start.log
 param  = project=project.log
 param  = view=graph.graph.project
 param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:terminals,tree.folders:trees,docking:dockings
-param  = before=ide.menu
+param  = before=ide.menubar-tip
 param  = last=docking,docking-rects,docking-glyphs
 param  = focus=terminal.command-line
 param  = leave=still-image
@@ -141,6 +146,12 @@ param  = rooms=image.area,still.area
 param  = keys=image.typed,still.typed
 param  = pictures=image.picture,still.picture
 param  = interact=yes
+
+# The line a menubar button sends, which the menubar's tabs hand on, listed after the
+# desks, so it shows over the panels below the menubar and what the docking draws on
+# them.
+[node "ide.menubar-tip"]
+recipe = tooltip
 
 # The menus' columns, listed after the desk and what its docking draws over its panels,
 # so they drop over all of it.
@@ -186,6 +197,15 @@ from = ide.buttons.items
 to   = ide.menubar.tabs.items
 to   = ide.menubar.hit.items
 
+# The line a menubar button the pointer rests on sends, and where it shows.
+[connection "menubar-tip"]
+from = ide.menubar.tabs.tip
+to   = ide.menubar-tip.list.items
+
+[connection "menubar-tip-place"]
+from = ide.menubar.tabs.tip-place
+to   = ide.menubar-tip.list.place
+
 [connection "perform"]
 from = ide.modes.perform
 to   = ide.screen.area
@@ -225,6 +245,8 @@ to   = ide.panes.typed
 from = ide.palette.palette
 to   = ide.menubar.rects.palette
 to   = ide.menubar.glyphs.palette
+to   = ide.menubar-tip.rects.palette
+to   = ide.menubar-tip.glyphs.palette
 to   = ide.menu.first-rects.palette
 to   = ide.menu.first-glyphs.palette
 to   = ide.menu.second-rects.palette
@@ -235,6 +257,7 @@ to   = ide.menu.third-glyphs.palette
 [connection "font"]
 from = ide.font.font
 to   = ide.menubar.glyphs.font
+to   = ide.menubar-tip.glyphs.font
 to   = ide.menu.first-glyphs.font
 to   = ide.menu.second-glyphs.font
 to   = ide.menu.third-glyphs.font
@@ -242,6 +265,7 @@ to   = ide.menu.third-glyphs.font
 [connection "atlas"]
 from = ide.font.atlas
 to   = ide.menubar.glyphs.atlas
+to   = ide.menubar-tip.glyphs.atlas
 to   = ide.menu.first-glyphs.atlas
 to   = ide.menu.second-glyphs.atlas
 to   = ide.menu.third-glyphs.atlas
@@ -250,6 +274,7 @@ to   = ide.menu.third-glyphs.atlas
 from = ide.font.metrics
 to   = ide.menubar.bar.font
 to   = ide.menubar.tabs.font
+to   = ide.menubar-tip.list.font
 to   = ide.menu.first.font
 to   = ide.menu.second.font
 to   = ide.menu.third.font

@@ -1,9 +1,11 @@
 # The graph-editor component: the graph part and what it needs, in the order they draw.
 # relations finds what links the files the graph shows. A bar keeps a row along the
 # bottom for buttons and gives the rest to the graph, which draws its ground; over it
-# its curves, its boxes, in each the image its node makes, if any, and their names. The buttons are a list with rects, glyphs and a
-# hit of their own, each turning a layer, a kind of heat or manhattan on or off. Last, a
-# tooltip shows the details of the curve under the pointer, or what a box costs.
+# its curves, its boxes, in each the image its node makes, if any, and their names. The
+# buttons are a list with rects, glyphs and a hit of their own, each turning a layer, a
+# kind of heat or manhattan on or off, the line each sends showing above it as the
+# pointer rests there, over the graph, since a panel below draws over all below the bar.
+# Last, a tooltip shows the details of the curve under the pointer, or what a box costs.
 # Its host connects a Rect to bar.area; the font's metrics to bar.font, graph.font,
 # buttons.font and tip.list.font; the keys part's typed to graph.typed; the theme to the
 # graph and the seven drawing parts; and the font and its atlas to the three glyphs. A
@@ -41,6 +43,7 @@ recipe = glyphs
 [node "graph-editor.buttons"]
 recipe = list
 param  = axis=x
+param  = tip=above
 
 [node "graph-editor.button-rects"]
 recipe = rects

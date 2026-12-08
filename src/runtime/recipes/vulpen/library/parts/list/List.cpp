@@ -43,6 +43,14 @@ constexpr float wheel_cells = 4.0f;       // a strip scrolls across a step of th
 // half a second at the run's default 60 a second: frames, as the caret counts its blink,
 // so a replay draws it alike (C01).
 constexpr std::uint64_t flash_frames = 30;
+// The pointer at rest over a strip's Item this long, 0.8 s at the run's default 60 a
+// second, counted in frames as a flash is, shows the line a press there sends, or its
+// close mark's over that, as the menus show terminal words.
+constexpr std::uint64_t rest_frames = 48;
+// Where a strip's tip shows: below it; above it, as a bar along a panel's bottom has it,
+// over what the panel shows; or below it, handed out as tip and tip-place for a tooltip
+// to draw, which its host lists after all the tip may cover.
+enum class Tip : std::uint8_t { below, above, out };
 // Behind a column, a frame and the fill inside it, so it reads as raised over what it
 // covers, the row under the pointer, with hover=yes, and the current Item's row, so the
 // menu open reads apart. Behind a row, its ground, then a Rect an Item, so each reads as
@@ -96,6 +104,9 @@ class List final : public VP::Operator {
     const std::string framed = node.param<std::string>("frame");
     check_word("frame", framed, {"yes", "no"});
     _framed = framed == "yes";
+    const std::string tip = node.param<std::string>("tip");
+    check_word("tip", tip, {"below", "above", "out"});
+    _tip_side = tip == "above" ? Tip::above : tip == "out" ? Tip::out : Tip::below;
     _end = node.param<std::uint32_t>("end");
     _items = &node.input<VP_VIEW::Items>("items");
     _place = &node.input<VP_VIEW::Rect>("place");
@@ -108,6 +119,8 @@ class List final : public VP::Operator {
     _marks = &node.output<VP_VIEW::Rects>("marks");
     _marks->reserve(row_room);
     _current = &node.output<VP_VIEW::Rect>("current");
+    _tip_out = &node.output<VP_VIEW::Items>("tip");
+    _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
     _laid.reserve(row_room);
   }
 
@@ -128,6 +141,7 @@ class List final : public VP::Operator {
     for (std::size_t at = 0; at < _shown->size(); ++at)
       if ((*_items)[at].current)
         *_current = (*_shown)[at];
+    hand_tip();
     back(frame, place);
     write_labels(frame, cell);
   }
@@ -185,8 +199,9 @@ class List final : public VP::Operator {
   // and as wide as its label, up to tab_cells, and its close mark, with a cell either
   // side; the strip is the place but its end cells. What lies outside the strip is cut,
   // a tab wholly outside it showing nowhere, and its mark only whole. The pointer over a
-  // tab whose label is cut shows it whole. An Item with no label is a divider, a line in
-  // a cell of its own; Items that toggle, side by side, join with no gap between them.
+  // tab whose label is cut shows it whole, and at rest the line a press there sends. An
+  // Item with no label is a divider, a line in a cell of its own; Items that toggle, side
+  // by side, join with no gap between them.
   // The first Item marked end, and those after it, stand at the strip's right, the rest
   // scrolling in what they leave.
   void side_by_side(VP::Cook &frame, const VP_VIEW::Rect &place, glm::uvec2 cell) {
@@ -255,9 +270,17 @@ class List final : public VP::Operator {
                                     mark.extent
                             ? VP_VIEW::Rect{}
                             : mark);
-      if (item.label.size() > tab_cells && VP_VIEW::contains(_shown->back(), _pointer)) {
+      if (!VP_VIEW::contains(_shown->back(), _pointer))
+        continue;
+      const std::string &line =
+          VP_VIEW::contains(_marks->back(), _pointer) ? item.close : item.command;
+      const bool resting =
+          _moved_at && frame.index() >= *_moved_at + rest_frames && !line.empty();
+      if (resting || item.label.size() > tab_cells) {
         _tip = at;
-        _tip_row = tip_row(tab, item.label.size(), cell, place, frame.resolution());
+        _tip_text = resting ? std::string_view(line) : std::string_view(item.label);
+        _tip_row =
+            tip_row(tab, _tip_text.size(), cell, place, frame.resolution(), _tip_side);
       }
     }
     if (const std::optional<glm::vec2> pressed = std::exchange(_pressed, std::nullopt))
@@ -294,13 +317,14 @@ class List final : public VP::Operator {
     return item.current ? VP_VIEW::role("background") : VP_VIEW::role("muted");
   }
 
-  // Below the tab, as long as its label, from where the label starts, moved in to keep
-  // its frame inside the place and the window.
+  // Below the tab, or above it, as long as its text, from where the label starts, moved
+  // in to keep its frame inside the place and the window.
   static VP_VIEW::Rect tip_row(const VP_VIEW::Rect &tab,
                                std::size_t length,
                                glm::uvec2 cell,
                                const VP_VIEW::Rect &place,
-                               glm::uvec2 window) {
+                               glm::uvec2 window,
+                               Tip side) {
     constexpr std::int32_t edge = margin + frame_width;
     const auto wide = static_cast<std::int32_t>(length * cell.x);
     const std::int32_t most =
@@ -308,8 +332,31 @@ class List final : public VP::Operator {
     const std::int32_t x =
         std::max(std::min(tab.offset.x + static_cast<std::int32_t>(cell.x), most),
                  place.offset.x + edge);
-    return {.offset = {x, tab.offset.y + static_cast<std::int32_t>(tab.extent.y) + edge},
-            .extent = {static_cast<std::uint32_t>(wide), cell.y}};
+    const std::int32_t y =
+        side == Tip::above
+            ? tab.offset.y - edge - static_cast<std::int32_t>(cell.y)
+            : tab.offset.y + static_cast<std::int32_t>(tab.extent.y) + edge;
+    return {.offset = {x, y}, .extent = {static_cast<std::uint32_t>(wide), cell.y}};
+  }
+
+  // A tip handed out, for a tooltip to draw: its text as one row, and where it shows;
+  // none while there is none, or while this list draws its own. The row's text keeps its
+  // room from frame to frame, so a tip that stays allocates nothing (CPP10).
+  void hand_tip() {
+    if (_tip_side != Tip::out || !_tip) {
+      _tip_out->clear();
+      *_tip_place = {};
+      return;
+    }
+    if (_tip_out->empty())
+      _tip_out->emplace_back();
+    _tip_out->front().label.assign(_tip_text);
+    *_tip_place = _tip_row;
+  }
+
+  // Whether this list draws a tip itself.
+  bool draws_tip() const {
+    return _tip && _tip_side != Tip::out;
   }
 
   // As the wheel turns over the strip, either way, and as the current tab changes, or how
@@ -321,7 +368,10 @@ class List final : public VP::Operator {
               std::int32_t reach,
               std::optional<std::size_t> current,
               std::int32_t across) {
-    for (const VP::Event &event : frame.input().events())
+    for (const VP::Event &event : frame.input().events()) {
+      if (event.kind == VP::Event::Kind::pointer ||
+          event.kind == VP::Event::Kind::wheel || event.kind == VP::Event::Kind::button)
+        _moved_at = frame.index();
       if (event.kind == VP::Event::Kind::pointer)
         _pointer = event.at;
       else if (event.kind == VP::Event::Kind::wheel && VP_VIEW::contains(strip, _pointer))
@@ -330,6 +380,7 @@ class List final : public VP::Operator {
       else if (event.kind == VP::Event::Kind::button && event.name == "left" &&
                event.down)
         _pressed = _pointer;
+    }
     const auto room = static_cast<float>(strip.extent.x);
     if (current != _followed || _laid.size() != _followed_count) {
       _followed = current;
@@ -353,7 +404,7 @@ class List final : public VP::Operator {
     } else if (_side_by_side) {
       const auto tabs = static_cast<std::uint32_t>(_shown->size());
       const std::span<VP_VIEW::Rect> rects =
-          frame.write(_rects, 1 + tabs + (_tip ? frame_and_fill : 0));
+          frame.write(_rects, 1 + tabs + (draws_tip() ? frame_and_fill : 0));
       rects[0] = grown(place, 0, VP_VIEW::role("panel"));
       std::ranges::copy(*_shown, rects.begin() + 1);
       if (_flash && _flash->tab < tabs) {
@@ -362,7 +413,7 @@ class List final : public VP::Operator {
         flashed.blend = 1.0f - static_cast<float>(frame.index() - _flash->from) /
                                    static_cast<float>(flash_frames);
       }
-      if (_tip) {
+      if (draws_tip()) {
         rects[1 + tabs] = grown(_tip_row, margin + frame_width, VP_VIEW::role("border"));
         rects[2 + tabs] = grown(_tip_row, margin, VP_VIEW::role("panel"));
       }
@@ -443,11 +494,11 @@ class List final : public VP::Operator {
                      .role = VP_VIEW::role("muted")},
                     mark_text);
     }
-    if (_tip)
+    if (draws_tip())
       written.add({.offset = _tip_row.offset,
                    .extent = _tip_row.extent,
                    .role = VP_VIEW::role("text")},
-                  (*_items)[*_tip].label);
+                  _tip_text);
     frame.write(_labels, written.label_count);
     frame.write(_characters, written.character_count); // the used length glyphs draws
   }
@@ -488,6 +539,7 @@ class List final : public VP::Operator {
   };
   bool _side_by_side = false;
   Drop _drop = Drop::no;
+  Tip _tip_side = Tip::below;
   bool _hover = false; // whether a column's row under the pointer shows a faint fill
   bool _framed = true; // whether a column has its frame and fill, or only its rows show
   // The side a column dropped beside its place opened at, its fill joining there: 1
@@ -502,18 +554,23 @@ class List final : public VP::Operator {
   VP_VIEW::Rects *_shown = nullptr;  // a Rect each Item shown, in the order of the Items
   VP_VIEW::Rects *_marks = nullptr;  // and its close mark's, none for no mark
   VP_VIEW::Rect *_current = nullptr; // where the current Item shows; none for none
+  VP_VIEW::Items *_tip_out = nullptr;  // a tip handed out, as one row
+  VP_VIEW::Rect *_tip_place = nullptr; // and where it shows
   // Side by side: the cells a strip leaves free at its end, how far it is scrolled, in
   // pixels, the pointer as the events so far left it, as a column with hover=yes follows
-  // it too, each tab whole before the strip cuts it, the current tab it scrolled to last
-  // and how many there were then, and the tab whose whole label shows below it, and
-  // where.
+  // it too, and the frame it last moved, pressed or turned the wheel in, none until it
+  // first does, so a run that never points shows no tip, each tab whole before the strip
+  // cuts it, the current tab it scrolled to last and how many there were then, and the
+  // tab whose whole label, or line, shows as its tip, and where.
   std::uint32_t _end = 0;
   float _pan = 0.0f;
   glm::vec2 _pointer{};
+  std::optional<std::uint64_t> _moved_at;
   std::vector<VP_VIEW::Rect> _laid;
   std::optional<std::size_t> _followed;
   std::size_t _followed_count = 0;
   std::optional<std::size_t> _tip;
+  std::string_view _tip_text; // into its Item, which lasts the frame
   VP_VIEW::Rect _tip_row{};
   std::string _fitted; // a tab's label as it shows, kept so a frame allocates none
   // Where the pointer was at the frame's last press, until the tabs are laid out, and the

@@ -1,13 +1,16 @@
 # The list part: one node whose operator is List; it lays out the Items it is handed in
 # the Rect its place gives, stacked or, with axis=x, side by side, or with drop=below or
 # drop=right in a column below or right of its place, sized to them, for a rects and a
-# glyphs node to draw, and hands
-# on where each shows as shown, and where an Item's close mark shows as marks, for hit to
-# find the one pressed, and where the current one shows as current. Side by side, its
-# end param leaves so many cells free at the end of its place, for a mark its host draws
-# there. Stacked, with hover=yes, the row under the pointer shows a faint fill, as a
-# tree's rows do. With frame=no a stacked column has no frame or fill of its own, only
-# its rows, as a panel's text has.
+# glyphs node to draw, and hands on where each shows as shown, and where an Item's close
+# mark shows as marks, for hit to find the one pressed, and where the current one shows
+# as current. Side by side, its end param leaves so many cells free at the end of its
+# place, for a mark its host draws there; and the pointer at rest over an Item shows the
+# line a press there sends, or its close mark's, below the strip, with tip=above above
+# it, as a bar along a panel's bottom has it, and with tip=out below it, handed on as
+# tip, a row, and tip-place, for a tooltip its host lists after all the tip may cover,
+# as the menubar's is. Stacked, with hover=yes, the row under the pointer shows a faint
+# fill, as a tree's rows do. With frame=no a stacked column has no frame or fill of its
+# own, only its rows, as a panel's text has.
 [manifest]
 version = 1
 
@@ -21,3 +24,4 @@ param = drop=no
 param = end=0
 param = hover=no
 param = frame=yes
+param = tip=below

@@ -30,9 +30,11 @@ node add ide.desks.{desk}.pin-previews recipe=previews
 # Along the bottom of the output panel's room, a button a setting of what it shows, as
 # the graph panel's: interact, the panes part's, lit as it starts, whose project in a
 # pane takes the pointer's presses there, as perform mode gives it the window, in place
-# of the drag and the wheel moving its picture.
+# of the drag and the wheel moving its picture. The line a button sends shows above it
+# as the pointer rests there, over the picture, since the panel below draws over all
+# below the bar.
 node add ide.desks.{desk}.output-bar recipe=bar param=edge=bottom
-node add ide.desks.{desk}.output-buttons recipe=list param=axis=x
+node add ide.desks.{desk}.output-buttons recipe=list param=axis=x param=tip=above
 node add ide.desks.{desk}.output-button-rects recipe=rects
 node add ide.desks.{desk}.output-button-glyphs recipe=glyphs
 node add ide.desks.{desk}.output-hit recipe=hit
