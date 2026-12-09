@@ -14,13 +14,14 @@
 #include <format>
 #include <iterator>
 #include <limits>
-#include <map>
 #include <optional>
 #include <ranges>
 #include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace VP {
@@ -301,13 +302,15 @@ bool reaches(const View &view, std::string_view writer, std::string_view reader)
         return connection.from.node == writer;
       }))
     return false;
-  std::multimap<std::string_view, std::string_view> readers;
+  // Hashed: an app's view holds hundreds of connections, which each connect line walks
+  // (C03).
+  std::unordered_map<std::string_view, std::vector<std::string_view>> readers;
   for (const Connection &connection : view.connections)
     for (const Endpoint &to : connection.to)
       if (to.node != connection.from.node)
-        readers.emplace(connection.from.node, to.node);
+        readers[connection.from.node].push_back(to.node);
   std::vector<std::string_view> left{writer};
-  std::set<std::string_view> seen;
+  std::unordered_set<std::string_view> seen;
   while (!left.empty()) {
     const std::string_view node = left.back();
     left.pop_back();
@@ -315,8 +318,8 @@ bool reaches(const View &view, std::string_view writer, std::string_view reader)
       return true;
     if (!seen.insert(node).second)
       continue;
-    for (auto [at, end] = readers.equal_range(node); at != end; ++at)
-      left.push_back(at->second);
+    if (const auto found = readers.find(node); found != readers.end())
+      std::ranges::copy(found->second, std::back_inserter(left));
   }
   return false;
 }

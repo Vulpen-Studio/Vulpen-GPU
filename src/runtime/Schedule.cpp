@@ -12,11 +12,13 @@
 #include <cmath>
 #include <cstring>
 #include <format>
-#include <map>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <queue>
 #include <set>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 
 namespace VP {
@@ -144,29 +146,32 @@ struct Schedule::Stored {
 // them. Every rebuild reorders the view, so the connections are indexed once, not
 // searched for each node placed.
 std::vector<const Node *> Schedule::order(const View &view) {
-  std::map<std::string_view, std::size_t> index; // into view.nodes, by name
+  std::unordered_map<std::string_view, std::size_t> index; // into view.nodes, by name
+  index.reserve(view.nodes.size());
   for (const Node &node : view.nodes)
     index.emplace(node.name, index.size());
   std::vector<std::size_t> waits(view.nodes.size()); // writers not placed yet
-  std::multimap<std::size_t, std::size_t> readers;
+  std::vector<std::vector<std::size_t>> readers(view.nodes.size());
   // A view's window comes from its own schedule, whose passes run before this one's.
   for (const Connection &connection : view.connections)
     for (const Endpoint &to : connection.to)
       if (!connection.from.view() && to.node != connection.from.node) {
-        readers.emplace(index.at(connection.from.node), index.at(to.node));
+        readers[index.at(connection.from.node)].push_back(index.at(to.node));
         ++waits[index.at(to.node)];
       }
-  std::set<std::size_t> ready;
+  // The smallest index first: the first in the manifest.
+  std::priority_queue<std::size_t, std::vector<std::size_t>, std::greater<>> ready;
   for (std::size_t node = 0; node < waits.size(); ++node)
     if (waits[node] == 0)
-      ready.insert(node);
+      ready.push(node);
   std::vector<const Node *> placed;
   while (!ready.empty()) {
-    const std::size_t node = ready.extract(ready.begin()).value();
+    const std::size_t node = ready.top();
+    ready.pop();
     placed.push_back(&view.nodes[node]);
-    for (auto [reader, end] = readers.equal_range(node); reader != end; ++reader)
-      if (--waits[reader->second] == 0)
-        ready.insert(reader->second);
+    for (const std::size_t reader : readers[node])
+      if (--waits[reader] == 0)
+        ready.push(reader);
   }
   if (placed.size() < view.nodes.size()) {
     const auto left =

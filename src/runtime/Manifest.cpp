@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -522,6 +523,9 @@ struct Unfolding {
   std::filesystem::path root; // the library's
   Recipes &recipes;
   std::vector<std::string> using_recipes; // outermost first, so a cycle shows
+  // The kept recipes whose files this flatten found unchanged. Each is looked at once,
+  // as many nodes use one recipe, and every edit flattens its view (C03).
+  std::vector<std::string> unchanged;
 };
 
 View flattened(View view, Unfolding &unfolding);
@@ -619,14 +623,19 @@ View read_recipe(const std::string &name,
 View recipe_of(const std::string &name, Unfolding &unfolding) {
   std::vector<Recipes::Kept> &kept = unfolding.recipes.kept;
   if (const auto found = kept_of(unfolding, name); found != kept.end()) {
+    if (std::ranges::find(unfolding.unchanged, name) != unfolding.unchanged.end())
+      return found->recipe;
     if (std::ranges::all_of(found->read, [](const Recipes::Kept::Read &read) {
           return written(read.path) == read.written;
-        }))
+        })) {
+      unfolding.unchanged.push_back(name);
       return found->recipe;
+    }
     kept.erase(found);
   }
   Recipes::Kept fresh{.name = name, .root = unfolding.root};
   fresh.recipe = read_recipe(name, unfolding, fresh.read);
+  unfolding.unchanged.push_back(name);
   return kept.emplace_back(std::move(fresh)).recipe;
 }
 
@@ -694,13 +703,22 @@ void check_copies(const View &view) {
            node.name);
 }
 
+// The view's node names, so a flatten's checks find a name without walking every node:
+// every edit flattens its view, which may hold hundreds of nodes (C03).
+using Names = std::unordered_set<std::string_view>;
+Names names_in(const View &flat) {
+  Names names(flat.nodes.size());
+  for (const Node &node : flat.nodes)
+    names.insert(node.name);
+  return names;
+}
+
 // A node inside another is inside a node of the view, whose folder holds its own.
-void check_inside(const View &flat) {
+void check_inside(const View &flat, const Names &names) {
   for (const Node &node : flat.nodes) {
     const std::size_t dot = node.name.rfind('.');
     if (dot != std::string::npos &&
-        std::ranges::find(flat.nodes, node.name.substr(0, dot), &Node::name) ==
-            flat.nodes.end())
+        !names.contains(std::string_view(node.name).substr(0, dot)))
       fail("{}node {} is inside {}, which is no node",
            at(node),
            node.name,
@@ -779,12 +797,12 @@ View Manifest::flatten(const View &view, Recipes &recipes) {
     check_copies(view);
   Unfolding unfolding{.root = root(view), .recipes = recipes};
   View flat = flattened(view, unfolding);
-  check_inside(flat);
+  const Names names = names_in(flat);
+  check_inside(flat, names);
   // A view's window names a view the edits found it hosts.
   for (const Connection &connection : flat.connections) {
     const auto check = [&](const Endpoint &end) {
-      if (!end.view() &&
-          std::ranges::find(flat.nodes, end.node, &Node::name) == flat.nodes.end())
+      if (!end.view() && !names.contains(end.node))
         fail("connection {} joins {}, which is no node", connection.name, end.node);
     };
     check(connection.from);
