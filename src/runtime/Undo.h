@@ -31,8 +31,10 @@ inline constexpr std::uintmax_t kept_most = 16 * 1024 * 1024;
 // changed as it was before the line and after, and each change it made to files through
 // the port the lines reach files through. Each view keeps its own steps, the lines that
 // named it, so undo in one takes back none of another's; a line that hosted a view or
-// let one go is its host's. The hosted views are the views', which a step reaches through
-// the port's lookup (A01), so a step brings back what it changed and nothing else.
+// let one go is its host's, and one to an app's view, as a desk's layout line to the ide,
+// is the view's that lines went to as it ran. The hosted views are the views', which a
+// step reaches through the port's lookup (A01), so a step brings back what it changed and
+// nothing else.
 class Undo final {
 public:
   // files: the command port's own; views: the hosted views, which a step comes back to;
@@ -72,6 +74,8 @@ private:
   [[noreturn]] void nothing(std::string_view view, bool again) const;
   void check_others(const Step &step, bool again) const;
   static std::optional<std::string> shared(const Step &one, const Step &other);
+  static std::optional<std::string>
+  changed_both(const Step &one, const Step &other, const std::string &view);
   static std::optional<std::string> relies(const Step &later, const Step &earlier);
   void check(const Step &step, bool again);
   static void check_renames(const Step &step, bool again);

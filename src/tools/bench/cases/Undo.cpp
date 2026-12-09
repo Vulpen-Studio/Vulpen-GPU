@@ -4,7 +4,12 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <format>
 #include <functional>
+#include <map>
+#include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -84,6 +89,199 @@ stepped(const Rows &rows,
     return session.run(
         folder, change, between ? [&] { between(folder); } : std::function<void()>{});
   });
+}
+
+std::vector<std::string_view> words(std::string_view text) {
+  std::vector<std::string_view> each;
+  for (const auto word : std::views::split(text, ' '))
+    each.emplace_back(word.begin(), word.end());
+  return each;
+}
+
+// The views ./run.sh --ide hosts: the cli, the view vulpen started with, hosting the ide,
+// both apps, the ide holding two desks' layout nodes, and the projects wave and tri. An
+// edit replaces its view as Views::replace does, noting the view to the step first.
+class AppViews final : public ViewLookup {
+public:
+  explicit AppViews(FilePort &files) : _files(files) {
+    _views[""].nodes = {{.name = "terminal"}};
+    View &app = _views["ide"];
+    app.nodes = {{.name = "menubar", .params = {{"x", "0"}}},
+                 {.name = "d1"},
+                 {.name = "d1.split", .params = {{"ratio", "0.5"}}},
+                 {.name = "d1.tabs", .params = {{"shown", "1"}}},
+                 {.name = "d1.tabs.one"},
+                 {.name = "d2"},
+                 {.name = "d2.split", .params = {{"ratio", "0.5"}}}};
+    app.connections = {
+        {.name = "c1", .from = {"d1.split", "out"}, .to = {{"d1.tabs", "in"}}}};
+    for (const char *const name : {"wave", "tri"})
+      _views[name].nodes = {{.name = "a"}};
+  }
+  Undo *undo = nullptr;
+
+  // set <node> <key>=<value>, add <node>, remove <node> and the nodes in it, move <node>
+  // <before>, as node move does, connect <name> <from> <to>, or disconnect <name>.
+  void edit(std::string_view name, std::string_view line) {
+    View view = _views.at(std::string(name));
+    const std::vector<std::string_view> word = words(line);
+    if (word[0] == "set") {
+      Node &node = *std::ranges::find(view.nodes, word[1], &Node::name);
+      const std::size_t equals = word[2].find('=');
+      const std::string key(word[2].substr(0, equals));
+      std::erase_if(node.params, [&](const Param &param) { return param.key == key; });
+      node.params.push_back({key, std::string(word[2].substr(equals + 1))});
+    } else if (word[0] == "add") {
+      view.nodes.push_back({.name = std::string(word[1])});
+    } else if (word[0] == "remove") {
+      std::erase_if(view.nodes,
+                    [&](const Node &node) { return within(node.name, word[1]); });
+    } else if (word[0] == "move") {
+      const auto moving = std::ranges::stable_partition(
+          view.nodes, [&](const Node &node) { return !within(node.name, word[1]); });
+      std::vector<Node> moved(moving.begin(), moving.end());
+      view.nodes.erase(moving.begin(), moving.end());
+      view.nodes.insert(std::ranges::find(view.nodes, word[2], &Node::name),
+                        moved.begin(),
+                        moved.end());
+    } else if (word[0] == "connect") {
+      view.connections.push_back({.name = std::string(word[1]),
+                                  .from = {std::string(word[2]), "out"},
+                                  .to = {{std::string(word[3]), "in"}}});
+    } else {
+      std::erase_if(view.connections, [&](const Connection &connection) {
+        return connection.name == word[1];
+      });
+    }
+    replace(name, std::move(view));
+  }
+  // The ide's nodes with their params and its connections, then wave's nodes.
+  std::string shown() const {
+    const auto nodes = [](const View &view) {
+      std::vector<std::string> each;
+      for (const Node &node : view.nodes) {
+        std::string text = node.name;
+        for (const Param &param : node.params)
+          text += std::format(" {}={}", param.key, param.value);
+        each.push_back(std::move(text));
+      }
+      return joined(each);
+    };
+    std::vector<std::string> connections;
+    for (const Connection &connection : _views.at("ide").connections)
+      connections.push_back(connection.name);
+    return std::format("ide [{}] [{}], wave [{}]",
+                       nodes(_views.at("ide")),
+                       joined(connections),
+                       nodes(_views.at("wave")));
+  }
+
+  const View *find(std::string_view name) override {
+    const auto found = _views.find(name);
+    return found == _views.end() ? nullptr : &found->second;
+  }
+  const View *unfolded(std::string_view name) override {
+    return find(name);
+  }
+  std::span<const Cost> costs(std::string_view) override {
+    return {};
+  }
+  std::span<const NodePort> ports(std::string_view) override {
+    return {};
+  }
+  void write(std::string_view) override {}
+  std::vector<std::string> names() override {
+    return {"", "ide", "wave", "tri"};
+  }
+  std::vector<std::string> unkept(std::string_view) override {
+    return {};
+  }
+  void put_back(std::string_view) override {}
+  void replace(std::string_view name, View view) override {
+    View &now = _views.at(std::string(name));
+    undo->note(name, name == "wave" || name == "tri", now);
+    now = std::move(view);
+  }
+  std::optional<std::string> host_of(std::string_view name) override {
+    return name.empty() ? std::nullopt : std::optional<std::string>("");
+  }
+  void check(std::string_view, const View &) override {}
+  void begin_step(std::string_view, std::string_view) override {}
+  void end_step(std::optional<Groups>) override {}
+  FilePort &files() override {
+    return _files;
+  }
+  std::size_t done(std::string_view) const override {
+    return 0;
+  }
+  bool played() override {
+    return false; // an app among them
+  }
+  std::optional<std::uint32_t>
+  preview(std::string_view, std::string_view, std::string_view) override {
+    return std::nullopt;
+  }
+  Alone preview_alone(std::string_view,
+                      std::string_view,
+                      std::string_view,
+                      std::string_view,
+                      glm::uvec2,
+                      std::string_view) override {
+    return {};
+  }
+
+private:
+  FilePort &_files;
+  std::map<std::string, View, std::less<>> _views;
+};
+
+// Each line as `<current>> <line>`, run while lines go to the view current names: `look
+// <edit>`, a line to the ide that no step keeps, as one moving where a person looks;
+// `<view>: undo` or `<view>: redo`; or `<view>: <edit>`, a step (AppViews::edit). What
+// each answered and left, then how many steps each view can undo.
+std::string run_views(std::span<const std::string_view> lines) {
+  Log log{Level::error, "bench"};
+  SandboxFiles files;
+  NoProcesses processes;
+  AppViews views{files};
+  Commands port{log, files, processes};
+  Undo undo{files, views, port};
+  views.undo = &undo;
+  port.look_in(views);
+  std::string said;
+  for (const std::string_view line : lines) {
+    const std::size_t mark = line.find("> ");
+    port.switch_to(line.substr(0, mark));
+    const std::string_view rest = line.substr(mark + 2);
+    ReplyCall call;
+    std::string answered = "done";
+    try {
+      const std::size_t colon = rest.find(": ");
+      const std::string view(rest.substr(0, colon));
+      if (rest.starts_with("look ")) {
+        views.edit("ide", rest.substr(5));
+      } else if (const std::string_view command = rest.substr(colon + 2);
+                 command == "undo" || command == "redo") {
+        undo.take_back(call, view, command == "redo");
+      } else {
+        undo.begin(rest, view);
+        views.edit(view, command);
+        undo.end(std::nullopt);
+      }
+      if (!call.replies.empty())
+        answered = call.replies.front();
+    } catch (const std::exception &failure) {
+      answered = "refused: " + escaped(failure.what());
+    }
+    said += std::format(
+        "{}{} -> {}; {}", said.empty() ? "" : " / ", line, answered, views.shown());
+  }
+  return std::format("{}; wave can undo {}, tri {}, the cli {}, the ide {}",
+                     said,
+                     undo.done("wave"),
+                     undo.done("tri"),
+                     undo.done(""),
+                     undo.done("ide"));
 }
 
 } // namespace
@@ -379,6 +577,67 @@ void cases(Bench &bench) {
                            session.undo.done("b"));
       })));
     }
+  });
+
+  // A line to an app's view, as a desk's layout line to the ide, is a step of the view
+  // lines went to as it ran, a project or the cli, so undo there takes back whichever
+  // came last, that view's own or this. An app's view comes back only in what its step
+  // changed: the params it set, the nodes it added, removed or moved, back where they
+  // were, and its connections. So two desks' steps go back in either order, and what
+  // lines moved only where a person looks stays, unless both changed one node.
+  bench.check("Undo.cpp/an app's view, by what each step changed", [](Rows &rows) {
+    struct Case {
+      std::string_view said;
+      std::vector<std::string_view> lines;
+    };
+    const std::vector<Case> cases{
+        {"a desk's step and its project's",
+         {"wave> wave: add c",
+          "wave> ide: set d1.split ratio=0.3",
+          "tri> ide: set d2.split ratio=0.7",
+          "wave> look set d1.tabs shown=2",
+          "wave> wave: undo",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: redo",
+          "wave> wave: redo"}},
+        {"two desks and the cli's, taken back in any order",
+         {"wave> ide: set d1.split ratio=0.3",
+          "tri> ide: set d2.split ratio=0.7",
+          "> ide: set menubar x=1",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "tri> tri: redo",
+          "wave> wave: redo",
+          "> : undo"}},
+        {"one node changed in two desks",
+         {"wave> ide: set menubar x=1",
+          "tri> ide: set menubar x=2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo"}},
+        {"a move, a remove and a connection, each back where it was",
+         {"wave> ide: move d1.tabs d1.split",
+          "tri> ide: add d2.extra",
+          "wave> ide: remove d1.tabs",
+          "wave> ide: disconnect c1",
+          "wave> wave: undo",
+          "wave> wave: undo",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: redo"}},
+        {"a connection made, then taken in another desk's step",
+         {"wave> ide: connect c2 d1.split d1.tabs",
+          "tri> ide: disconnect c2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo"}},
+        {"a line to the ide while it is current stays the ide's",
+         {"ide> ide: set d1.split ratio=0.3", "wave> wave: undo", "ide> ide: undo"}},
+    };
+    for (const Case &each : cases)
+      rows.row(std::format(
+          "{} -> {}", each.said, rows.quiet([&] { return run_views(each.lines); })));
   });
 
   for (const char *const id : {"Undo.cpp/a save",

@@ -1,6 +1,7 @@
 // Undo and redo. It runs past 800 lines (CPP12): recording a step, the checks that refuse
 // what would lose a change, and taking back and making again all read the private Step,
-// so each step's record has one owner (A01).
+// so each step's record has one owner (A01). Bringing an app's view back in what a step
+// changed serves only those, so it stays beside them.
 #include "runtime/Undo.h"
 
 #include "baseclasses/Fail.h"
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <map>
 #include <ranges>
 #include <stdexcept>
@@ -58,6 +60,161 @@ void add_homes(Homes &homes, const std::vector<std::string> &names, ViewLookup &
       homes.try_emplace(name, found->file.parent_path());
 }
 
+// A node, a connection or a view hosted, by its name; null for none.
+template <class Item>
+const Item *named(const std::vector<Item> &items, std::string_view name) {
+  const auto found = std::ranges::find(items, name, &Item::name);
+  return found == items.end() ? nullptr : &*found;
+}
+
+// The names both lists hold whose order the step changed: those off the longest run that
+// both hold in the same order, as node move moves the fewest.
+template <class Item>
+std::vector<std::string> moved_in(const std::vector<Item> &was,
+                                  const std::vector<Item> &is) {
+  std::vector<std::string_view> before;
+  std::vector<std::string_view> after;
+  for (const Item &item : was)
+    if (named(is, item.name))
+      before.push_back(item.name);
+  for (const Item &item : is)
+    if (named(was, item.name))
+      after.push_back(item.name);
+  if (before == after)
+    return {};
+  // The longest run of before's first i and after's first j, at i * width + j.
+  const std::size_t width = after.size() + 1;
+  std::vector<std::uint32_t> run((before.size() + 1) * width);
+  for (std::size_t i = 1; i <= before.size(); ++i)
+    for (std::size_t j = 1; j <= after.size(); ++j)
+      run[i * width + j] =
+          before[i - 1] == after[j - 1]
+              ? run[(i - 1) * width + j - 1] + 1
+              : std::max(run[(i - 1) * width + j], run[i * width + j - 1]);
+  std::vector<std::string> moved;
+  for (std::size_t i = before.size(), j = after.size(); i > 0;)
+    if (j > 0 && before[i - 1] == after[j - 1]) {
+      --i;
+      --j;
+    } else if (j > 0 && run[i * width + j - 1] >= run[(i - 1) * width + j]) {
+      --j;
+    } else {
+      moved.emplace_back(before[--i]);
+    }
+  return moved;
+}
+
+// The names of what the step added, removed, moved or changed of the list.
+template <class Item>
+std::vector<std::string> changed_in(const std::vector<Item> &was,
+                                    const std::vector<Item> &is) {
+  std::vector<std::string> names = moved_in(was, is);
+  for (const Item &item : was)
+    if (const Item *const then = named(is, item.name); !then || !(*then == item))
+      names.push_back(item.name);
+  for (const Item &item : is)
+    if (!named(was, item.name))
+      names.push_back(item.name);
+  return names;
+}
+
+std::vector<std::string> changed_items(const View &was, const View &is) {
+  std::vector<std::string> items;
+  for (const std::string &node : changed_in(was.nodes, is.nodes))
+    items.push_back("node " + node);
+  for (const std::string &connection : changed_in(was.connections, is.connections))
+    items.push_back("connection " + connection);
+  if (was.children != is.children)
+    items.emplace_back("the views it hosts");
+  return items;
+}
+
+// The node as now has it, but as was has it where the step changed it: each param it
+// set or took, or all of it when the step changed more than its params.
+Node merged(Node now, const Node &was, const Node &is) {
+  const auto rest = [](Node node) {
+    node.params.clear();
+    node.where.clear(); // which a typed line empties
+    return node;
+  };
+  if (rest(was) != rest(is))
+    return was;
+  for (const Param &param : is.params)
+    if (!was.param(param.key))
+      std::erase_if(now.params, [&](const Param &its) { return its.key == param.key; });
+  for (std::size_t index = 0; index < was.params.size(); ++index) {
+    const Param &param = was.params[index];
+    if (const Param *const then = is.param(param.key); then && then->value == param.value)
+      continue;
+    if (const auto at = std::ranges::find(now.params, param.key, &Param::key);
+        at != now.params.end())
+      at->value = param.value;
+    else
+      now.params.insert(now.params.begin() + static_cast<std::ptrdiff_t>(
+                                                 std::min(index, now.params.size())),
+                        param);
+  }
+  return now;
+}
+
+// A connection comes back whole.
+Connection merged(const Connection &, const Connection &was, const Connection &) {
+  return was;
+}
+
+// Where the item goes back in now: just after the nearest item before it in was that now
+// holds, or first.
+template <class Item>
+auto back_at(std::vector<Item> &now,
+             const std::vector<Item> &was,
+             std::string_view name) {
+  const auto in_was = std::ranges::find(was, name, &Item::name);
+  for (auto earlier = std::make_reverse_iterator(in_was); earlier != was.rend();
+       ++earlier)
+    if (const auto at = std::ranges::find(now, earlier->name, &Item::name);
+        at != now.end())
+      return std::next(at);
+  return now.begin();
+}
+
+// What the step changed of the list, from is back to was, made on now: what it added
+// goes, what it removed or moved goes back where was has it, and what it changed comes
+// back as merged makes it. What a later line took stays gone, and the rest stays as later
+// lines left it.
+template <class Item>
+void put_back(std::vector<Item> &now,
+              const std::vector<Item> &was,
+              const std::vector<Item> &is) {
+  const std::vector<std::string> moved = moved_in(was, is);
+  std::erase_if(now, [&](const Item &item) {
+    return named(is, item.name) && !named(was, item.name);
+  });
+  for (const Item &item : was) {
+    const Item *const then = named(is, item.name);
+    auto at = std::ranges::find(now, item.name, &Item::name);
+    if (at != now.end() && then && !(*then == item))
+      *at = merged(*at, item, *then);
+    if (then && (at == now.end() || std::ranges::find(moved, item.name) == moved.end()))
+      continue;
+    Item back = item;
+    if (at != now.end()) {
+      back = std::move(*at);
+      now.erase(at);
+    }
+    now.insert(back_at(now, was, item.name), std::move(back));
+  }
+}
+
+// What a step changed of an app's view, from is back to was, made on the view as later
+// lines left it: as the ide holds every desk's layout, a step in one desk takes back
+// nothing of another's, nor what lines moved only where a person looks.
+void bring_back(View &now, const View &was, const View &is) {
+  put_back(now.nodes, was.nodes, is.nodes);
+  put_back(now.connections, was.connections, is.connections);
+  if (was.children != is.children)
+    now.children = was.children;
+}
+
 } // namespace
 
 // A line a person ran: each view it changed as it was before the line and after, and each
@@ -70,6 +227,9 @@ struct Undo::Step {
     bool whole = false; // all of it comes back, else only which views it hosts
     View before;
     std::optional<View> after; // none once the line closed it
+    // Of an app's view the line named: each node and connection it changed, and the
+    // views it hosts, by which two steps share the view (changed_both).
+    std::vector<std::string> changed;
   };
   // A save, with the text it found, none for no file, and the text it wrote; a remove of
   // a file with its text, or of an empty folder with none; a copy or a rename to another
@@ -280,8 +440,11 @@ void Undo::end(std::optional<Groups> groups) {
   std::erase_if(step->views,
                 [&](const Step::Viewed &viewed) { return !viewed.whole && !hosting; });
   for (Step::Viewed &viewed : step->views)
-    if (const View *const found = _views.find(viewed.name))
+    if (const View *const found = _views.find(viewed.name)) {
       viewed.after = *found;
+      if (!viewed.project && viewed.whole)
+        viewed.changed = changed_items(viewed.before, *viewed.after);
+    }
   step->groups = groups;
   step->left = _views.names();
   add_homes(step->homes, step->left, _views);
@@ -292,6 +455,14 @@ void Undo::end(std::optional<Groups> groups) {
     return viewed.after && !same_hosts(viewed.before, *viewed.after);
   });
   step->view = host != step->views.end() ? host->name : step->named;
+  // A step of an app's view the line named, as a desk's layout line in the ide, is the
+  // view's lines went to as it began, so undo there takes back whichever came last, its
+  // own step or this one; the engine knows no desk.
+  if (host == step->views.end() && step->went != step->view && _views.find(step->went) &&
+      std::ranges::any_of(step->views, [&](const Step::Viewed &viewed) {
+        return viewed.name == step->named && !viewed.project;
+      }))
+    step->view = step->went;
   step->order = ++_steps;
   drop_undone(*step);
   _done.push_back(std::move(*step));
@@ -440,7 +611,8 @@ void Undo::nothing(std::string_view view, bool again) const {
                           other)
             : std::format("nothing to undo in {}: undo takes back the last line typed to "
                           "it, picked from a menu or sent by the graph's keys, that "
-                          "changed a project, the app it named, or files{}",
+                          "changed a project, the app it named, an app while it was "
+                          "current, or files{}",
                           where,
                           other));
 }
@@ -509,7 +681,8 @@ std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
   const std::vector<std::string> theirs = views(other);
   for (const std::string &name : views(one))
     if (std::ranges::find(theirs, name) != theirs.end())
-      return name.empty() ? std::string(start_view) : std::format("the view {}", name);
+      if (std::optional<std::string> both = changed_both(one, other, name))
+        return both;
   const auto files = [](const Step &step) {
     std::vector<std::filesystem::path> paths;
     for (const Step::Change &change : step.changes)
@@ -523,6 +696,30 @@ std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
     for (const std::filesystem::path &their : their_paths)
       if (inside(path, their) || inside(their, path))
         return (inside(path, their) ? path : their).string();
+  return std::nullopt;
+}
+
+// What of the view both steps changed, as a refusal names it: the view, but of an app's
+// view both named, as the ide, only a node, a connection or the views it hosts that both
+// changed, as layout steps in two desks change nodes of their own.
+std::optional<std::string>
+Undo::changed_both(const Step &one, const Step &other, const std::string &view) {
+  const std::string whole =
+      view.empty() ? std::string(start_view) : std::format("the view {}", view);
+  const auto in_place = [&](const Step &step) -> const std::vector<std::string> * {
+    const auto viewed = std::ranges::find(step.views, view, &Step::Viewed::name);
+    return viewed != step.views.end() && !viewed->project && viewed->whole &&
+                   viewed->after
+               ? &viewed->changed
+               : nullptr;
+  };
+  const std::vector<std::string> *const mine = in_place(one);
+  const std::vector<std::string> *const theirs = in_place(other);
+  if (!mine || !theirs)
+    return whole;
+  for (const std::string &item : *mine)
+    if (std::ranges::find(*theirs, item) != theirs->end())
+      return std::format("{} of {}", item, whole);
   return std::nullopt;
 }
 
@@ -830,17 +1027,23 @@ void Undo::remove_tree(const std::filesystem::path &path) {
 }
 
 // The apps first, as they host the projects, so a view the line closed is hosted again
-// before its own state comes back; a view whole when the step keeps all of it, else only
-// in what it hosts.
+// before its own state comes back. A project comes back whole; an app's view the line
+// named only in what the step changed, as the ide holds every desk's layout, which lines
+// in other desks change too; another app's view only in what it hosts.
 void Undo::restore_views(const Step &step, bool again) {
   for (const bool project : {false, true})
     for (const Step::Viewed &viewed : step.views) {
       const View *const found = _views.find(viewed.name);
       if (viewed.project != project || !found || (again && !viewed.after))
         continue;
-      View back = viewed.whole ? (again ? *viewed.after : viewed.before) : *found;
+      const View &to = again ? *viewed.after : viewed.before;
+      View back = *found;
       if (!viewed.whole)
-        back.children = (again ? *viewed.after : viewed.before).children;
+        back.children = to.children;
+      else if (viewed.project || !viewed.after)
+        back = to;
+      else
+        bring_back(back, to, again ? viewed.before : *viewed.after);
       _views.replace(viewed.name, std::move(back));
     }
 }
