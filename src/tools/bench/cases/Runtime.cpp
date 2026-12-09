@@ -176,7 +176,8 @@ std::vector<std::string> ran(const Rows &rows,
   std::string relaunch;
   const std::string code = rows.quiet([&] {
     try {
-      Runtime runtime(argv, "bench");
+      const Stop stop;
+      Runtime runtime(argv, "bench", stop);
       const int exit = runtime.run();
       if (restarts) {
         // Its replay goes beside the program, which the bench is: it is not read back,
@@ -517,8 +518,8 @@ void cases(Bench &bench) {
   bench.leaves_out(
       "Runtime.cpp/a run",
       "threads",
-      "a run holds the process's std::cout and std::cerr for its nodes' prints, "
-      "which two at once would take from each other");
+      "a run holds the process's std::cout and std::cerr for its nodes' prints, and "
+      "its signals for a stop, which two at once would take from each other");
   bench.leaves_out(
       "Runtime.cpp/a run",
       "release",

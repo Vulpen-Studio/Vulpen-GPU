@@ -38,6 +38,9 @@ ALLOWED = {
     # The crash a signal handler or Windows' exception filter hands on, which is given
     # no context, so only a global reaches it (src/baseclasses/Platform.cpp, RC09).
     "VP::(anonymous namespace)::crash_held",
+    # The stop a signal's handler or Windows' console handler notes, which is given no
+    # context either (src/baseclasses/Platform.cpp): Ctrl+C, a logout or a shutdown.
+    "VP::(anonymous namespace)::stop_asked",
     "VmaBufferImageUsage::UNKNOWN",  # vk_mem_alloc.h, compiled into Resources.cpp
     # stb_image.h, compiled into the image-file part's ImageFile.cpp: its settings, which
     # the part never changes, its failure's reason, a thread's own, and its tables.

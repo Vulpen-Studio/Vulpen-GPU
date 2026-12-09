@@ -24,18 +24,26 @@ number since, as the test's own does; one that finds the lock held, as a run of 
 still living holds it and the test does here, says nothing; and each takes the mark
 away again.
 
+A stop from outside, as Ctrl+C, a logout or a shutdown asks one, is no crash either (not
+on Windows here): a run of the wave sent a hang-up, which it started out ignoring, as
+nohup starts it, then SIGINT, once its probe printed, must say the stop, end by itself
+before its next frame, take its mark away, and end as SIGINT ends a process, which the
+shell that started it reads a stop by.
+
 Usage: python3 src/tools/tests/restart.py VULPEN
 """
 import contextlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
-from harness import EXAMPLES, matches, problems, run
+from harness import EXAMPLES, environment, matches, problems, run
 
 SCRIPT = """\
 view add wave wave/view.vlp
@@ -59,6 +67,8 @@ FRAMES = 600  # at 60 a second, time for the build before the run ends
 STARTED = re.compile(r"\{run\} vulpen ")
 FRAME = re.compile(r"probe: frame +(\d+):")
 CRASHED = "did not end by itself"
+STOPPED = "stop asked by SIGINT: the run ends as quit force ends it"
+STOP_S = 60  # for the probe's first line and the stop's end, then the run is killed
 
 
 @contextlib.contextmanager
@@ -71,6 +81,39 @@ def held(lock: Path):
             import fcntl
             fcntl.flock(handle.fileno(), fcntl.LOCK_SH)
         yield
+
+
+def stopped(vulpen: str, view: Path) -> list[str]:
+    """What a run of view stopped from outside did wrong."""
+    def started() -> None:
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+
+    process = subprocess.Popen([vulpen, view, "--size", "64x64", "--log", "info"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace", env=environment(),
+                               preexec_fn=started)
+    stuck = threading.Timer(STOP_S, process.kill)
+    stuck.start()
+    said = []
+    assert process.stdout is not None
+    for line in process.stdout:
+        said.append(line)
+        if FRAME.search(line):
+            process.send_signal(signal.SIGHUP)
+            process.send_signal(signal.SIGINT)
+            break
+    said.append(process.communicate()[0])
+    stuck.cancel()
+    output = "".join(said)
+    found = []
+    if process.returncode != -signal.SIGINT:
+        found.append(f"a run sent SIGINT ended with {process.returncode}, not by SIGINT")
+    if STOPPED not in output or CRASHED in output or "{!!!}" in output:
+        found.append("a run sent SIGINT did not say its stop, or crashed")
+    if (view.parent / ".vulpen" / "running.ini").exists():
+        found.append("a run sent SIGINT left its mark")
+    return [f"{problem}:\n{output}" for problem in found]
 
 
 def main() -> None:
@@ -105,6 +148,7 @@ def main() -> None:
                 _, said = run(vulpen, [folder / "host" / "view.vlp", "--frames", 2,
                                        "--log", "info"])
             found.append((CRASHED in said, mark.exists()))
+        stops = stopped(vulpen, folder / "wave" / "view.vlp") if os.name != "nt" else []
     frames = [int(frame) for frame in matches(FRAME, output)]
     failures = []
     if code != 0 or problems(output) or "{!!!}" in output:
@@ -123,6 +167,7 @@ def main() -> None:
     if found != [(True, False), (True, False), (False, False)]:
         failures.append(f"a start read a mark wrong (said, left: gone, a number held, "
                         f"a run living): {found}")
+    failures += stops
     if failures:
         sys.exit("restart: " + "; ".join(failures) + f"\n{output}")
 

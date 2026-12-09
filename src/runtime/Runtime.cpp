@@ -451,7 +451,7 @@ private:
 // Owns every module and runs the loop.
 class Runtime {
 public:
-  Runtime(std::span<char *const> arguments, std::string_view build);
+  Runtime(std::span<char *const> arguments, std::string_view build, const Stop &stop);
   ~Runtime();
   Runtime(const Runtime &) = delete;
   Runtime &operator=(const Runtime &) = delete;
@@ -504,6 +504,7 @@ private:
   int failed() const;
 
   const Options _options;
+  const Stop &_stop; // a stop asked from outside, which ends the run at its next frame
   // Its path as it started: a build that replaces the file leaves the running one
   // nameless.
   const std::filesystem::path _executable = Files::executable();
@@ -544,8 +545,11 @@ private:
 
 } // namespace
 
-Runtime::Runtime(std::span<char *const> arguments, std::string_view build)
-    : _options(parse(arguments)), _log(_options.log, build, _options.log_file.string()),
+Runtime::Runtime(std::span<char *const> arguments,
+                 std::string_view build,
+                 const Stop &stop)
+    : _options(parse(arguments)), _stop(stop),
+      _log(_options.log, build, _options.log_file.string()),
       _commands(_log, _ports, _ports) {
   _ports.listen(_commands);
 }
@@ -784,6 +788,17 @@ void Runtime::loop() {
   std::uint64_t frames = 0;
   for (; !_commands.quitting() && (_options.frames == 0 || frames < _options.frames);
        ++frames) {
+    // A stop from outside, as Ctrl+C or a shutdown asks one, ends the run as quit force
+    // does, each project's files put back as its last view save left them; ended by
+    // itself, the run leaves no mark of a crash.
+    if (const std::string_view asked = _stop.asked(); !asked.empty()) {
+      _log.write(
+          Level::info,
+          Tag::run,
+          std::format("stop asked by {}: the run ends as quit force ends it", asked));
+      _commands.send("quit force");
+      break;
+    }
     // The close button asks as quit does, so a node holding work keeps the run (V06);
     // pressed again once quit refused, with nothing saved, closed or changed since, it
     // ends the run anyway, as quit force does, so a window never stays open for good. A
@@ -1065,15 +1080,18 @@ const std::optional<Runtime::Relaunch> &Runtime::relaunch() const {
 }
 
 // The new vulpen runs only once this one is gone, its window, its GPU and its terminal
-// given back, as it takes them all anew.
+// given back, as it takes them all anew. A stop asked from outside ends the process once
+// the run ended by itself, as the stop would have ended it.
 int run(std::span<char *const> arguments, std::string_view build) {
+  const Stop stop;
   std::optional<Runtime::Relaunch> relaunch;
   int code = 0;
   {
-    Runtime runtime(arguments, build);
+    Runtime runtime(arguments, build, stop);
     code = runtime.run();
     relaunch = runtime.relaunch();
   }
+  stop.pass_on();
   if (relaunch)
     Shell::replace(relaunch->program, relaunch->arguments);
   return code;

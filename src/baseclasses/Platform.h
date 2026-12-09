@@ -127,6 +127,29 @@ private:
   std::unique_ptr<Held> _held;
 };
 
+// A stop asked from outside the run, as Ctrl+C in the terminal that started it, a logout
+// or a shutdown asks one. While one lives, the first of each kind is noted rather than
+// ending the process, so the run can end by itself and leave no mark of a crash, and a
+// second Ctrl+C ends it at once, as the system would have. A kind the process started
+// out ignoring stays ignored, as a hang-up under nohup. One lives at a time.
+class Stop {
+public:
+  Stop();
+  ~Stop();
+  Stop(const Stop &) = delete;
+  Stop &operator=(const Stop &) = delete;
+
+  // What asked first, as SIGINT; empty while nothing has.
+  std::string_view asked() const;
+  // Once the run ended by itself: ends the process as what asked would have, so the
+  // shell that started it knows a stop ended it. Returns while nothing has asked.
+  void pass_on() const;
+
+private:
+  struct Held;
+  std::unique_ptr<Held> _held; // what each kind did before
+};
+
 // A file held for one process at a time while this lives, which the next to ask waits
 // for: one build at a time on a build tree, as two at once corrupt it. The file is made
 // when missing. Throws naming the file.

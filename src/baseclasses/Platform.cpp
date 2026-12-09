@@ -1760,6 +1760,144 @@ Crash::~Crash() {
 
 namespace {
 
+// The stop asked first, as its kind's place in stop_kinds counted from 1; 0 while none
+// has. A stop's handler is handed no context, so only a global reaches it (C13): the one
+// tools/mutable-globals.py allows. Lock-free, as a signal's handler may not lock.
+std::atomic<int> stop_asked{0};
+static_assert(std::atomic<int>::is_always_lock_free);
+
+// False when a stop had asked before.
+bool note_stop(std::size_t kind) {
+  int none = 0;
+  return stop_asked.compare_exchange_strong(none, static_cast<int>(kind) + 1);
+}
+
+} // namespace
+
+#ifdef _WIN32
+
+namespace {
+
+// What a console hands the processes in it: Ctrl+C and Ctrl+Break typed, its window
+// closed, a logoff and a shutdown. The last two reach a process only while it loads no
+// window library; one that does meets them through its windows.
+constexpr std::array<DWORD, 5> stop_kinds{CTRL_C_EVENT,
+                                          CTRL_BREAK_EVENT,
+                                          CTRL_CLOSE_EVENT,
+                                          CTRL_LOGOFF_EVENT,
+                                          CTRL_SHUTDOWN_EVENT};
+constexpr std::array<std::string_view, stop_kinds.size()> stop_names{
+    "Ctrl+C", "Ctrl+Break", "the console's close", "a logoff", "a shutdown"};
+
+bool typed(DWORD event) {
+  return event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT;
+}
+
+// Runs on a thread the system makes for it. A typed stop is held here, the first one; a
+// second goes on to the system's handler, which ends the process. The rest end the
+// process once this returns, so it waits for the run to end first, as long as the
+// system lets it.
+BOOL WINAPI stopping(DWORD event) {
+  const auto kind =
+      static_cast<std::size_t>(std::ranges::find(stop_kinds, event) - stop_kinds.begin());
+  if (kind == stop_kinds.size())
+    return FALSE;
+  const bool first = note_stop(kind);
+  if (typed(event))
+    return first ? TRUE : FALSE;
+  Sleep(INFINITE);
+  return TRUE;
+}
+
+} // namespace
+
+struct Stop::Held {};
+
+// A process with no console meets no stop here, and goes on as before.
+Stop::Stop() : _held(std::make_unique<Held>()) {
+  stop_asked.store(0);
+  SetConsoleCtrlHandler(stopping, TRUE);
+}
+
+Stop::~Stop() {
+  SetConsoleCtrlHandler(stopping, FALSE);
+}
+
+// A typed stop ends the process with the code the system's handler gives it; the others
+// end it as the run returns, the system's own way.
+void Stop::pass_on() const {
+  const int asked = stop_asked.load();
+  if (asked == 0 || !typed(stop_kinds[static_cast<std::size_t>(asked - 1)]))
+    return;
+  std::fflush(nullptr);
+  ExitProcess(static_cast<UINT>(STATUS_CONTROL_C_EXIT));
+}
+
+#else
+
+namespace {
+
+// What asks a stop: Ctrl+C typed in the terminal, the term a kill and a shutdown send,
+// and the hang-up a terminal's close and a logout send, the latter right after the term.
+constexpr std::array stop_kinds{SIGINT, SIGTERM, SIGHUP};
+constexpr std::array<std::string_view, stop_kinds.size()> stop_names{
+    "SIGINT", "SIGTERM", "SIGHUP"};
+
+// Each kind's handler goes as its signal comes (SA_RESETHAND), so a second of the kind
+// meets the system's action, which ends the process.
+void stopping(int number) {
+  note_stop(static_cast<std::size_t>(std::ranges::find(stop_kinds, number) -
+                                     stop_kinds.begin()));
+}
+
+} // namespace
+
+struct Stop::Held {
+  std::array<struct sigaction, stop_kinds.size()> before{};
+  std::array<bool, stop_kinds.size()> caught{}; // false for a kind left ignored
+};
+
+Stop::Stop() : _held(std::make_unique<Held>()) {
+  stop_asked.store(0);
+  struct sigaction action {};
+  action.sa_handler = stopping;
+  action.sa_flags = SA_RESETHAND | SA_RESTART;
+  sigemptyset(&action.sa_mask);
+  for (std::size_t kind = 0; kind < stop_kinds.size(); ++kind)
+    _held->caught[kind] =
+        sigaction(stop_kinds[kind], nullptr, &_held->before[kind]) == 0 &&
+        _held->before[kind].sa_handler != SIG_IGN &&
+        sigaction(stop_kinds[kind], &action, nullptr) == 0;
+}
+
+Stop::~Stop() {
+  for (std::size_t kind = 0; kind < stop_kinds.size(); ++kind)
+    if (_held->caught[kind])
+      sigaction(stop_kinds[kind], &_held->before[kind], nullptr);
+}
+
+// The signal again, its action as before this lived: the system's, which ends the
+// process as the signal would have, what the shell reads a stop by.
+void Stop::pass_on() const {
+  const int asked = stop_asked.load();
+  if (asked == 0)
+    return;
+  const auto kind = static_cast<std::size_t>(asked - 1);
+  sigaction(stop_kinds[kind], &_held->before[kind], nullptr);
+  std::fflush(nullptr);
+  std::raise(stop_kinds[kind]);
+}
+
+#endif
+
+std::string_view Stop::asked() const {
+  const int asked = stop_asked.load();
+  return asked == 0 ? std::string_view()
+                    : stop_names[static_cast<std::size_t>(asked - 1)];
+}
+
+namespace {
+
 // What crashed, to the crash's owner, whose parts go into its file whole.
 void hand_on(const Crash::Held &held, std::string_view what) {
   std::array<std::string_view, crash_parts> parts{};
