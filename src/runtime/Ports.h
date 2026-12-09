@@ -74,7 +74,8 @@ public:
   bool
   was_unread(std::string_view view, std::string_view node, std::string_view port) const;
   // An event for the next frame, from the window or the input command; the pointer's
-  // moves in a row keep only the last.
+  // moves in a row keep only the last. A press of a button held already comes after the
+  // release that never came, so no node keeps a drag from before it.
   void add(Event event);
   // An exported program's player keeps their own files apart from what it ships: from
   // now on a write under from lands at the same path under into, and a read finds it
@@ -195,6 +196,10 @@ private:
   bool _keyed = false;               // whether this frame read keys
   std::vector<Event> _events;        // this frame's
   std::vector<Event> _pending;       // the next frame's
+  // The keys and the pointer's buttons held, by name, as the events added so far leave
+  // them: what a window losing the focus lets go of (input focus off).
+  std::vector<std::string> _keys_down;
+  std::vector<std::string> _buttons_down;
   // The inputs read nothing at as the frame cooks: the first count are this frame's and
   // the rest are written over next, so a frame allocates nothing once they grew (CPP10).
   struct Unread {

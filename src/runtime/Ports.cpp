@@ -435,6 +435,15 @@ glm::vec2 over(const Ports::Shown &shown, glm::vec2 at) {
           std::clamp(on.y, 0.0f, std::max(shown.window.y - 1.0f, 0.0f))};
 }
 
+// A key or a button pressed is held until it is let go; a key's repeats change nothing.
+void note_held(std::vector<std::string> &down, const Event &event) {
+  const auto at = std::ranges::find(down, event.name);
+  if (event.down && at == down.end())
+    down.push_back(event.name);
+  else if (!event.down && at != down.end())
+    down.erase(at);
+}
+
 } // namespace
 
 // What a node reads of the input but all of it as the window gave it, from one of the
@@ -620,6 +629,13 @@ bool Ports::was_unread(std::string_view view,
 }
 
 void Ports::add(Event event) {
+  if (event.kind == Event::Kind::button) {
+    if (event.down && std::ranges::find(_buttons_down, event.name) != _buttons_down.end())
+      add({.kind = Event::Kind::button, .name = event.name});
+    note_held(_buttons_down, event);
+  } else if (event.kind == Event::Kind::key) {
+    note_held(_keys_down, event);
+  }
   if (event.kind == Event::Kind::pointer && !_pending.empty() &&
       _pending.back().kind == Event::Kind::pointer)
     _pending.back() = std::move(event);
@@ -646,7 +662,9 @@ void Ports::listen(Commands &commands) {
       .button_up = form("input button up <value>", "lets a pointer button go"),
       .wheel = form("input wheel <value> <value>", "turns the wheel by x and y"),
       .focus_on = form("input focus on", "gives the window focus"),
-      .focus_off = form("input focus off", "takes focus from the window"),
+      .focus_off = form("input focus off",
+                        "takes focus from the window, letting go of each key and button "
+                        "held, as a window losing it does"),
       .axis =
           form("input axis <value> <value> <value>",
                "moves a gamepad's stick, gamepad_left or gamepad_right, to x and y, "
@@ -905,6 +923,13 @@ void Ports::command(Call &call) {
          .at = checked_axis(words[0], {number(words[1]), number(words[2])})});
   } else if (call.is(_input.focus_on) || call.is(_input.focus_off)) {
     add({.kind = Event::Kind::focus, .down = call.is(_input.focus_on)});
+    // Then, as a window losing the focus does, each key held and each button let go.
+    if (call.is(_input.focus_off)) {
+      for (std::string &key : std::exchange(_keys_down, {}))
+        add({.kind = Event::Kind::key, .name = std::move(key)});
+      for (std::string &button : std::exchange(_buttons_down, {}))
+        add({.kind = Event::Kind::button, .name = std::move(button)});
+    }
   } else {
     window(call);
   }

@@ -243,6 +243,44 @@ void cases(Bench &bench) {
         rows.row(std::string(line));
   });
 
+  // A release that never came comes anyway, so no part stays in a drag: input focus off
+  // lets go of each key and each button held, as a window losing the focus does, and a
+  // press of a button held comes after its release. Each frame is numbered in order.
+  bench.check("Ports.cpp/a release that never came", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::string said = rows.quiet([&] {
+      Rig rig(folder);
+      std::string text;
+      int number = 0;
+      const auto frame = [&](std::string_view what) {
+        rig.ports.frame();
+        text += std::format("{:02} {}: reads {}\n", ++number, what, rig.read("v", "a"));
+      };
+      frame("nothing held");
+      rig.commands.run("input button down left");
+      frame("left pressed");
+      frame("left held");
+      rig.commands.run("input key down a");
+      rig.commands.run("input focus off");
+      frame("a pressed, then the focus lost");
+      frame("the frame after");
+      rig.commands.run("input focus on");
+      rig.commands.run("input button down left");
+      frame("the focus back, left pressed");
+      rig.commands.run("input button down left 2");
+      frame("left pressed again, held");
+      rig.commands.run("input button up left");
+      frame("left let go");
+      frame("the frame after");
+      rig.commands.run("input focus off");
+      frame("the focus lost with nothing held");
+      return text;
+    });
+    for (const auto piece : std::views::split(said, '\n'))
+      if (const std::string_view line(piece.begin(), piece.end()); !line.empty())
+        rows.row(std::string(line));
+  });
+
   // A gamepad's axes as lines: a stick, a trigger, and refusals past their ranges or of
   // a name no axis has; the window lines with no window, which wait for one; and a
   // frame's sound: the samples nodes add, mixed, clamped, a sample no number holds as

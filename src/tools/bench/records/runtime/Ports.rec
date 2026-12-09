@@ -18,6 +18,18 @@ save save.txt -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=s
 save the view -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=# the game, as its maker wrote it\n[manifest]\nversion = 1\n, home/, home/player/, home/player/view.vlp=# the game, as its maker wrote it\n[manifest]\nversion = 1\n\n[node "n"]\n]
 save the view twice -> done; then [game/, game/n/, game/n/N.comp=main, game/save.txt=shipped, game/view.vlp=# the game, as its maker wrote it\n[manifest]\nversion = 1\n, home/, home/player/, home/player/view.vlp=# the game, as its maker wrote it\n[manifest]\nversion = 1\n\n[node "n"]\n\n[node "m"]\n]
 
+## Ports.cpp/a release that never came
+01 nothing held: reads []
+02 left pressed: reads [button down "left" x1]
+03 left held: reads []
+04 a pressed, then the focus lost: reads [key down "a", focus up, key up "a", button up "left"]
+05 the frame after: reads []
+06 the focus back, left pressed: reads [focus down, button down "left" x1]
+07 left pressed again, held: reads [button up "left", button down "left" x2]
+08 left let go: reads [button up "left"]
+09 the frame after: reads []
+10 the focus lost with nothing held: reads [focus up]
+
 ## Ports.cpp/axes, window lines and sound, with no window
 a frame of 4: 4 frames
 attached to no window, a title set: done
@@ -214,7 +226,7 @@ handed over a picture, the pointer past it: menu.items.b reads [pointer (400,300
 handed to game: menu.items.b reads [button down "right" x1]; other reads []; game's reads [button down "right" x1]
 handed with no picture, the pointer moved: menu.items.b reads [pointer (5,5)]; other reads [pointer (5,5)]; game's reads [pointer (5,5)]
 held as the frame before cooked: a view drawn into an image, outside the hold, reads []
-held as the frame before cooked: menu.items.b reads [button down "left" x1, wheel (0,1), key down "a"]; other reads [key down "a"]; game's reads [key down "a"]
+held as the frame before cooked: menu.items.b reads [button up "left", button down "left" x1, wheel (0,1), key down "a"]; other reads [key down "a"]; game's reads [key down "a"]
 held as the frame before cooked: menu.items2, named alike but beside the menu, reads [key down "a"]
 let go: menu.items.b reads [button down "middle" x1]; other reads [button down "middle" x1]; game's reads [button down "middle" x1]
 the frame after: menu.items.b reads []; other reads []; game's reads []
