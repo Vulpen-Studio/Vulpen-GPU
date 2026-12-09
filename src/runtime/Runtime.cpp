@@ -619,7 +619,10 @@ int Runtime::run() {
     std::puts(usage);
     return 0;
   }
-  // A failure that ends the run is a log line like any other error (RC04).
+  // A failure that ends the run is a log line like any other error (RC04). One before the
+  // frames, as a line of --source refused, ends the run by itself too, so its mark goes;
+  // one out of them, as a lost GPU, leaves the mark for the next start, as a crash does.
+  bool framing = false;
   try {
     if (!start()) {
       if (_running)
@@ -644,6 +647,7 @@ int Runtime::run() {
                    std::format("restart: {}; the views go on as replayed so far",
                                failure.what()));
       }
+    framing = true;
     loop();
     // The last frame's passes may still read the buffers a rebuild would destroy.
     _engine->wait();
@@ -653,6 +657,8 @@ int Runtime::run() {
       _running->end(_log);
   } catch (const std::exception &failure) {
     _log.write(Level::error, Tag::run, failure.what());
+    if (_running && !framing)
+      _running->end(_log);
     return failed();
   }
   return ok() ? 0 : failed();

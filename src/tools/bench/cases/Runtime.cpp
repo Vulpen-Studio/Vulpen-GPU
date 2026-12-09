@@ -3,7 +3,9 @@
 #include "tools/bench/Bench.h"
 #include "tools/bench/Worlds.h"
 
+#include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <format>
 #include <ranges>
 #include <string>
@@ -154,8 +156,9 @@ void mirror_beside(const Rows &rows) {
 // the device, its driver and its layers, how long the frames took, and whether a build a
 // hosted view began still runs as they end, which the machine's load decides; of the last
 // lines a failing run leaves, only that it left them, as each holds its time and
-// tests/logs.py reads them whole; then the exit code, and
-// with restarts, what quit restart would start in its place had it come after the first
+// tests/logs.py reads them whole; then the exit code, whether the run left the mark a
+// run that ends otherwise than by itself leaves in a folder of its views, and with
+// restarts, what quit restart would start in its place had it come after the first
 // frame.
 std::vector<std::string> ran(const Rows &rows,
                              const std::filesystem::path &folder,
@@ -215,6 +218,12 @@ std::vector<std::string> ran(const Rows &rows,
     lines.push_back(here(said, folder));
   }
   lines.push_back(code);
+  std::vector<std::string> marks; // in the order of their paths, not the folder's
+  for (const auto &entry : std::filesystem::recursive_directory_iterator(folder))
+    if (entry.path().filename() == running_file)
+      marks.push_back(std::filesystem::relative(entry.path(), folder).generic_string());
+  std::ranges::sort(marks);
+  lines.push_back("marks left: " + (marks.empty() ? std::string("none") : joined(marks)));
   if (!relaunch.empty())
     lines.push_back(here(relaunch, folder));
   return lines;
