@@ -193,8 +193,11 @@ private:
   // nothing (CPP10).
   mutable std::string _line;
   mutable std::string _previous;
-  mutable std::string _previous_view; // the view of the line before, which a repeat keeps
-  mutable bool _previous_shown = true;     // and where it went, where its count goes
+  // The level and view of the line before, which its count keeps, so a terminal shows the
+  // count where it shows the line, and where the line went, where its count goes.
+  mutable Level _previous_level = Level::info;
+  mutable std::string _previous_view;
+  mutable bool _previous_shown = true;
   mutable std::vector<std::string> _views; // as keep_to named them
   mutable std::uint64_t _repeats = 0;
   // The second the last line printed at, apart for lines only the file keeps, so the

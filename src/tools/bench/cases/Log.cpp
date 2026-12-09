@@ -400,6 +400,21 @@ void cases(Bench &bench) {
       domain::Type{},
       domain::ViewName{});
 
+  // A line about a node of view b, the same three times, at each level: its count keeps
+  // the line's level and view, so a terminal shows the count where it shows the line.
+  bench.sweep(
+      "Log.cpp/Log::print repeats at a level",
+      [](const Rows &rows, Level level) {
+        return rows.quiet([&] {
+          const Log log(Level::debug, title, fresh(rows).string());
+          for (int time = 0; time < 3; ++time)
+            log.write(level, Level::debug, Tag::nod, "b", "a", "same");
+          log.write(Level::info, Tag::run, "other");
+          return Said{written(log), taken(log)};
+        });
+      },
+      domain::Type{});
+
   // What a node printed: to std::cout at the warn level unless the node's level is
   // error, to std::cerr as an error, a line at a time; a line not ended prints as the
   // Printed goes, after the speaker went, as the log's owner holds it for the run.

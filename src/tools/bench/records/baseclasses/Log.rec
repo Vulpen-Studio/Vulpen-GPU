@@ -360,6 +360,12 @@ a ring filled exactly to its end -> 1782 kept, first "      <time> debug {run} x
 ~(9, false, "b") -> printed ["{nod} a: same", "{rep} previous line repeated 3x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same" about view "b", info "{rep} previous line repeated 3x" about view "b", info "{run} other"]
 ~(97, true, "ide") -> printed ["{nod} a: same", "{nod} a: same", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same" about view "ide", info "{nod} a: same" about view "ide", info "{run} other"]
 
+## Log.cpp/Log::print repeats at a level
+(debug) -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", debug "{nod} a: same" about view "b", debug "{rep} previous line repeated 2x" about view "b", info "{run} other"]
+(error) -> printed ["{!!!} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", error "{!!!} a: same" about view "b", error "{rep} previous line repeated 2x" about view "b", info "{run} other"]
+(info) -> printed ["{nod} a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", info "{nod} a: same" about view "b", info "{rep} previous line repeated 2x" about view "b", info "{run} other"]
+(warn) -> printed ["{ ! } a: same", "{rep} previous line repeated 2x", "{run} other"] kept [info "{run} bench", info "{run} <machine>", warn "{ ! } a: same" about view "b", warn "{rep} previous line repeated 2x" about view "b", info "{run} other"]
+
 ## Log.cpp/Log::save
 a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <root>/run.log: cannot be written: Is a directory", "{!!!} second"] kept [error "{!!!} first", error "{!!!} <root>/run.log: cannot be written: Is a directory", error "{!!!} second"]
 
@@ -1139,10 +1145,10 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ~("\x1b ", "b\n\r\t\tb", warn) -> printed ["{!!!} n: b", "{out} n: \\x1b ", "{!!!} n: \\x0d\t\tb"] kept [info "{run} bench", error "{!!!} n: b", info "{out} n: \\x1b ", error "{!!!} n: \\x0d\t\tb"]
 ~("\x1b\t", "\x1b bab\x1b\ra\r", debug) -> printed ["{out} n: \\x1b\t", "{!!!} n: \\x1b bab\\x1b\\x0da"] kept [info "{run} bench", info "{out} n: \\x1b\t", error "{!!!} n: \\x1b bab\\x1b\\x0da"]
 ~("\x1b\x1b\t\r\x1b\r \ra\n", "\n \nb\tb\x1b\x1b\x1b\x1b", debug) -> printed ["{out} n: \\x1b\\x1b\t\\x0d\\x1b\\x0d \\x0da", "{!!!} n: ", "{!!!} n:  ", "{!!!} n: b\tb\\x1b\\x1b\\x1b\\x1b"] kept [info "{run} bench", info "{out} n: \\x1b\\x1b\t\\x0d\\x1b\\x0d \\x0da", error "{!!!} n: ", error "{!!!} n:  ", error "{!!!} n: b\tb\\x1b\\x1b\\x1b\\x1b"]
-~("\x1b\x1b\t\t", "\n\naa\x1b\r\t", warn) -> printed ["{!!!} n: ", "{rep} previous line repeated 1x", "{out} n: \\x1b\\x1b\t\t", "{!!!} n: aa\\x1b\\x0d\t"] kept [info "{run} bench", error "{!!!} n: ", info "{rep} previous line repeated 1x", info "{out} n: \\x1b\\x1b\t\t", error "{!!!} n: aa\\x1b\\x0d\t"]
+~("\x1b\x1b\t\t", "\n\naa\x1b\r\t", warn) -> printed ["{!!!} n: ", "{rep} previous line repeated 1x", "{out} n: \\x1b\\x1b\t\t", "{!!!} n: aa\\x1b\\x0d\t"] kept [info "{run} bench", error "{!!!} n: ", error "{rep} previous line repeated 1x", info "{out} n: \\x1b\\x1b\t\t", error "{!!!} n: aa\\x1b\\x0d\t"]
 ~("\x1ba\t\r\ra \nb\x1b", "ab\r\t", error) -> printed ["{out} n: \\x1ba\t\\x0d\\x0da ", "{out} n: b\\x1b", "{!!!} n: ab\\x0d\t"] kept [info "{run} bench", error "{!!!} n: ab\\x0d\t"]
 ~("\x1bb\r\n\n\t\n", " \t\x1b\rb", error) -> printed ["{out} n: \\x1bb", "{out} n: ", "{out} n: \t", "{!!!} n:  \t\\x1b\\x0db"] kept [info "{run} bench", error "{!!!} n:  \t\\x1b\\x0db"]
-~("\x1bb\t\x1b\ta\x1b", "\n\n b", info) -> printed ["{!!!} n: ", "{rep} previous line repeated 1x", "{out} n: \\x1bb\t\\x1b\ta\\x1b", "{!!!} n:  b"] kept [info "{run} bench", error "{!!!} n: ", info "{rep} previous line repeated 1x", info "{out} n: \\x1bb\t\\x1b\ta\\x1b", error "{!!!} n:  b"]
+~("\x1bb\t\x1b\ta\x1b", "\n\n b", info) -> printed ["{!!!} n: ", "{rep} previous line repeated 1x", "{out} n: \\x1bb\t\\x1b\ta\\x1b", "{!!!} n:  b"] kept [info "{run} bench", error "{!!!} n: ", error "{rep} previous line repeated 1x", info "{out} n: \\x1bb\t\\x1b\ta\\x1b", error "{!!!} n:  b"]
 ~("a\n\t  \t\t", "\t\n", warn) -> printed ["{out} n: a", "{!!!} n: \t", "{out} n: \t  \t\t"] kept [info "{run} bench", info "{out} n: a", error "{!!!} n: \t", info "{out} n: \t  \t\t"]
 ~("a\nabb ", "\naa\n\r", error) -> printed ["{out} n: a", "{!!!} n: ", "{!!!} n: aa", "{out} n: abb ", "{!!!} n: "] kept [info "{run} bench", error "{!!!} n: ", error "{!!!} n: aa", error "{!!!} n: "]
 ~("aab", "\t\x1bb", debug) -> printed ["{out} n: aab", "{!!!} n: \t\\x1bb"] kept [info "{run} bench", info "{out} n: aab", error "{!!!} n: \t\\x1bb"]

@@ -298,6 +298,7 @@ void Log::print(Level level,
     to_file(mark.text, after_mark);
   }
   _line.swap(_previous);
+  _previous_level = level;
   _previous_view.assign(view);
   _previous_shown = shown;
   if (level <= Level::warn)
@@ -323,7 +324,7 @@ void Log::print_repeats() const {
     return;
   }
   emit(repeat.text, repeat.color, counted);
-  keep(Level::info, repeat.text, counted, _previous_view);
+  keep(_previous_level, repeat.text, counted, _previous_view);
 }
 
 std::size_t Log::take(std::vector<Logged> &lines) const {
