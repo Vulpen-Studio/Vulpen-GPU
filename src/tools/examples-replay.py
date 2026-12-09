@@ -576,12 +576,14 @@ def examples(scratch: Path) -> list[Example]:
     ]
     every.append(e)
 
-    # wave: two nodes by new; the words from a file of lines, sourced; the panels moved
-    # about: the output panel beside the outermost dock, at the window's left, but not
-    # into it, as a dock holds no tabs, refused into the graph's, as a panel holds one
-    # kind, and beside it, a project made while it is there; a file the editor shows into an editor
-    # beside it, that editor's panel into the first's, which then holds both, and out
-    # again; the modes switched, the graph zoomed and arranged.
+    # wave: two nodes by new; the words from a file of lines, sourced; a port misspelled
+    # once the build bound its node, refused naming the ports it reads, then spelled
+    # right; the panels moved about: the output panel beside the outermost dock, at the
+    # window's left, but not into it, as a dock holds no tabs, refused into the graph's,
+    # as a panel holds one kind, and beside it, a project made while it is there; a file
+    # the editor shows into an editor beside it, that editor's panel into the first's,
+    # which then holds both, and out again; the modes switched, the graph zoomed and
+    # arranged.
     e = Example("wave")
     desk = f"ide.desks.{e.copy}"  # the copy's desk, shown as it is current
     lines = scratch / "wave-words.txt"
@@ -596,8 +598,10 @@ def examples(scratch: Path) -> list[Example]:
         *made(e.name, "probe"),
         no("source nowhere.txt", "nowhere.txt"),
         ok(f"source {lines}"),
-        ok("connect values wave.values probe.value"),
-        ok("disconnect values"),
+        # Once the build is idle: a node it has not built yet takes any port's name, and
+        # whether the build ends before this line depends on how fast the lines run.
+        settled("connect values wave.values probe.value",
+                refused="probe.value names no port"),
         ok("connect values wave.values probe.values"),
         ok(f"ide: panel maximize {desk}.graph-panel"),
         ok(f"ide: panel maximize {desk}.graph-panel"),
