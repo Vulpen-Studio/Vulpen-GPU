@@ -6,6 +6,7 @@
 #include "tools/bench/Stage.h"
 #include "tools/bench/Worlds.h"
 
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <limits>
@@ -332,6 +333,50 @@ void cases(Bench &bench) {
       "release",
       "a release build links its nodes in, so nothing of it waits for a build");
 
+  // Wave's nodes, their modules in a mirror of the case's own, which a live build writes
+  // again: while it runs, each waits for it to end; after it failed on wave, for a build
+  // of wave that succeeds; after one did, they load and run (Modules::held). The views
+  // that waited by the name the build tree gives them, as the start view's is empty.
+  bench.check("Schedule.cpp/a node whose module a build holds", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    copy_built(rows.repo() / "projects" / "wave", folder / "wave");
+    Files::copy(debug_mirror(rows) / "wave", folder / "views" / "wave");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      const std::vector<std::string> wave{"wave"};
+      const auto step = [&](std::string_view what) {
+        const std::vector<std::string> said = rows.quiet([&] {
+          return scheduled(*stage, folder / "views", folder / "wave" / "view.vlp");
+        });
+        for (const std::string &line : said)
+          rows.row(std::format("{}: {}", what, here(line, folder)));
+        // As the build tree names the view, which the build's end binds again by.
+        rows.row(std::format(
+            "{}: views that waited [{}]", what, joined(stage->modules.waited())));
+      };
+      stage->modules.building(true);
+      for (const char *const node : {"wave", "probe"})
+        std::filesystem::last_write_time(
+            folder / "views" / "wave" / node / ("module" VP_MODULE_SUFFIX),
+            std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
+      step("a build runs");
+      stage->modules.building(false);
+      stage->modules.builds_ended(wave, wave);
+      step("it failed on wave");
+      stage->modules.building(true);
+      stage->modules.building(false);
+      stage->modules.builds_ended(wave, {});
+      step("wave built");
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  bench.leaves_out("Schedule.cpp/a node whose module a build holds",
+                   "release",
+                   "a release build links its nodes in, so no build holds them");
+
   // What a rebuild keeps of the schedule it replaces, which the log says at debug: a
   // buffer of the same size and memory with what it holds, a stored image of the same
   // size and format, an image the C++ fills, a node's pipeline while its code is the
@@ -652,6 +697,7 @@ void cases(Bench &bench) {
   });
   for (const char *const id : {"Schedule.cpp/every project",
                                "Schedule.cpp/Schedule::time",
+                               "Schedule.cpp/a node whose module a build holds",
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
                                "Schedule.cpp/a mistake said once until the view changes",

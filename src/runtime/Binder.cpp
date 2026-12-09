@@ -636,8 +636,10 @@ Bound Schedule::bind(const Node &node,
   // module is older than its C++: the live build builds a project hosted after the start
   // at once, and the old code would read the files that came with the new, naming
   // mistakes that are none. An app's builds with the library, only as a file changes.
+  // The live build names a view as the build tree mirrors it, by its folder, which the
+  // name lines address it by need not be: the start view's is empty.
   const std::string module = module_of(_view, node);
-  const bool waits = waits_for_build(_name) && !_wiring.modules.build_failed(_name);
+  const bool waits = waits_for_build(_name) && !_wiring.modules.build_failed(_view.name);
   // A checkout loaded while the tree holds another of its name binds none of the other's
   // code: its nodes wait for a build from their own folder, and after one that failed
   // name both folders (A02, V03).
@@ -664,11 +666,17 @@ Bound Schedule::bind(const Node &node,
                  "again, and says why if it cannot");
     return bound;
   }
+  // A module the running build wrote waits for its end; one a build of the view that
+  // failed wrote, for a build of the view that succeeds, as no swap took that one.
   if (runs_operator(node) && !(old && old->op) &&
-      _wiring.modules.held(module, folder, _name)) {
+      _wiring.modules.held(module, folder, _view.name)) {
     bound.unbuilt = true;
-    bound.errors.emplace_back("waits for its view's build to end and swap in, so its "
-                              "code runs beside code from the same build");
+    bound.errors.emplace_back(
+        _wiring.modules.build_failed(_view.name)
+            ? "waits for a build of its view that succeeds: the last one failed, so the "
+              "module it wrote would run beside its view's older code"
+            : "waits for its view's build to end and swap in, so its code runs beside "
+              "code from the same build");
     return bound;
   }
   bound.invocations = counted(bound);

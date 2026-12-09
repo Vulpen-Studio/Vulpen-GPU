@@ -80,6 +80,39 @@ the device goes -> done
 5 loaded again as it was, once more: says 0
 the device goes -> done
 
+## Schedule.cpp/a node whose module a build holds
+a build runs: a schedule, ok false, 2 nodes
+a build runs: after them, node probe: waits, "waits for its view's build to end and swap in, so its code runs beside code from the same build"
+a build runs: after them, node wave: waits, "waits for its view's build to end and swap in, so its code runs beside code from the same build"
+a build runs: node probe: waits, "waits for its view's build to end and swap in, so its code runs beside code from the same build"
+a build runs: node wave: waits, "waits for its view's build to end and swap in, so its code runs beside code from the same build"
+a build runs: three frames -> done
+a build runs: views that waited [wave]
+it failed on wave: a schedule, ok false, 2 nodes
+it failed on wave: after them, node probe: waits, "waits for a build of its view that succeeds: the last one failed, so the module it wrote would run beside its view's older code"
+it failed on wave: after them, node wave: waits, "waits for a build of its view that succeeds: the last one failed, so the module it wrote would run beside its view's older code"
+it failed on wave: node probe: waits, "waits for a build of its view that succeeds: the last one failed, so the module it wrote would run beside its view's older code"
+it failed on wave: node wave: waits, "waits for a build of its view that succeeds: the last one failed, so the module it wrote would run beside its view's older code"
+it failed on wave: three frames -> done
+it failed on wave: views that waited [wave]
+the device goes -> done
+wave built: a schedule, ok true, 2 nodes
+wave built: after them, node probe: cooks true, runs true
+wave built: after them, node wave: cooks true, runs true
+wave built: node probe: cooks false, runs true
+wave built: node wave: cooks false, runs true
+wave built: pass dispatch of 1 groups, reads 1, writes 1
+wave built: pass dispatch of 16 groups, reads 1, writes 1
+wave built: port probe.every: value read uint, joined
+wave built: port probe.samples: buffer written float
+wave built: port probe.step: value read uint, joined
+wave built: port probe.values: buffer read float, joined
+wave built: port wave.amplitude: value read float, joined
+wave built: port wave.speed: value read float, joined
+wave built: port wave.values: buffer written float, joined
+wave built: three frames -> done
+wave built: views that waited []
+
 ## Schedule.cpp/a rebuild keeps what it can
 mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} fill: values of 256 bytes on the GPU
