@@ -268,20 +268,23 @@ private:
 // starts no build. Nor does a manifest's text, which the build only finds, never reads,
 // so an edit a line saves into it, as param set's, starts none. A folder's own time moves
 // with every file made in it, a save's temp too, so it counts for nothing. Summed, as a
-// folder lists its files in no order the system promises.
+// folder lists its files in no order the system promises. Names are read as the system
+// holds them: on Windows, one the narrow encoding cannot hold would throw out of the scan
+// and end the run.
 std::size_t inputs(const std::filesystem::path &folder) {
+  const std::filesystem::path manifest(manifest_file);
   std::size_t sum = 0;
   std::error_code gone; // a file an editor is replacing may vanish mid-scan
   for (auto entry = std::filesystem::recursive_directory_iterator(folder, gone);
        entry != std::filesystem::recursive_directory_iterator();
        entry.increment(gone)) {
-    const std::string name = entry->path().filename().string();
-    if (name.starts_with('.')) {
+    const std::filesystem::path name = entry->path().filename();
+    if (name.native().starts_with('.')) {
       entry.disable_recursion_pending();
       continue;
     }
     std::size_t seen = std::filesystem::hash_value(entry->path());
-    if (name != manifest_file && entry->is_regular_file(gone))
+    if (name != manifest && entry->is_regular_file(gone))
       seen ^= std::hash<std::filesystem::file_time_type::rep>{}(
           entry->last_write_time(gone).time_since_epoch().count());
     sum += seen;
@@ -314,7 +317,7 @@ std::filesystem::file_time_type folders_written(const std::filesystem::path &fol
   for (auto entry = std::filesystem::recursive_directory_iterator(folder, gone);
        entry != std::filesystem::recursive_directory_iterator();
        entry.increment(gone)) {
-    if (entry->path().filename().string().starts_with('.')) {
+    if (entry->path().filename().native().starts_with('.')) {
       entry.disable_recursion_pending();
       continue;
     }
