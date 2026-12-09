@@ -585,6 +585,7 @@ void cases(Bench &bench) {
                                "Views.cpp/connect lines, a name left out",
                                "Views.cpp/param set and connect lines the bind checks",
                                "Views.cpp/frames, a view beside taking the window",
+                               "Views.cpp/frames, a view woken as a frame cooks",
                                "Views.cpp/frames, views closed and where lines go",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, images shown and cleared"}) {

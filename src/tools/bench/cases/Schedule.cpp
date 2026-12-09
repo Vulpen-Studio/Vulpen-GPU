@@ -332,6 +332,7 @@ void cases(Bench &bench) {
       "Schedule.cpp/a chain waiting for a node not built yet",
       "release",
       "a release build links its nodes in, so nothing of it waits for a build");
+  takes_the_main_thread(bench, "Schedule.cpp/a chain waiting for a node not built yet");
 
   // Wave's nodes, their modules in a mirror of the case's own, which a live build writes
   // again: while it runs, each waits for it to end; after it failed on wave, for a build
