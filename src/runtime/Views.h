@@ -120,6 +120,12 @@ private:
   std::span<const NodePort> ports(std::string_view name) override;
   std::optional<std::uint32_t>
   preview(std::string_view from, std::string_view name, std::string_view image) override;
+  Alone preview_alone(std::string_view from,
+                      std::string_view by,
+                      std::string_view name,
+                      std::string_view node,
+                      glm::uvec2 size,
+                      std::string_view lender) override;
   // Whether a node of the view from sampled an image of the view named the frame before,
   // so the view named comes first in the passes and does not rest.
   bool previewed(std::string_view from, std::string_view name) const;

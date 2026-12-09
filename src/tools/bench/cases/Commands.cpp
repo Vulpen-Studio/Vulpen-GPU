@@ -205,6 +205,14 @@ public:
   preview(std::string_view, std::string_view, std::string_view) override {
     return std::nullopt;
   }
+  Alone preview_alone(std::string_view,
+                      std::string_view,
+                      std::string_view,
+                      std::string_view,
+                      glm::uvec2,
+                      std::string_view) override {
+    return {};
+  }
 
 private:
   static std::string shown(std::string_view name) {

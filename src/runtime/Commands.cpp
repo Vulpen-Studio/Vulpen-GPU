@@ -925,6 +925,15 @@ Commands::preview(std::string_view from, std::string_view name, std::string_view
   return _views ? _views->preview(from, name, image) : std::nullopt;
 }
 
+Alone Commands::preview_alone(std::string_view from,
+                              std::string_view by,
+                              std::string_view name,
+                              std::string_view node,
+                              glm::uvec2 size,
+                              std::string_view lender) {
+  return _views ? _views->preview_alone(from, by, name, node, size, lender) : Alone{};
+}
+
 bool Commands::quitting() const {
   return _quitting;
 }

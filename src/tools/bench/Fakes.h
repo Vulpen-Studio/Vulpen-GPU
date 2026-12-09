@@ -356,6 +356,10 @@ public:
   std::map<std::string, View, std::less<>> unfolded_views;
   // Whether the run before ended some other way than by itself, as a case sets it.
   bool crashed = false;
+  // What preview_alone hands a node drawn alone, by view:node, which preview's list of
+  // asks names with its size and lender; none for one a case gives none, as while no
+  // frame drew it yet.
+  std::map<std::string, Alone, std::less<>> drawn_alone;
 
   std::uint64_t index() const override {
     return frame;
@@ -499,6 +503,15 @@ private:
   }
   bool crashed_before() const override {
     return crashed;
+  }
+  Alone preview_alone(std::string_view view,
+                      std::string_view node,
+                      glm::uvec2 extent,
+                      std::string_view lender) override {
+    previewed.push_back(std::format(
+        "{}:{} alone at {}x{} by {}", view, node, extent.x, extent.y, lender));
+    const auto found = drawn_alone.find(std::format("{}:{}", view, node));
+    return found == drawn_alone.end() ? Alone{} : found->second;
   }
 };
 
@@ -720,6 +733,14 @@ public:
   std::optional<std::uint32_t>
   preview(std::string_view, std::string_view, std::string_view) override {
     return std::nullopt; // as Views answers with none hosted
+  }
+  Alone preview_alone(std::string_view,
+                      std::string_view,
+                      std::string_view,
+                      std::string_view,
+                      glm::uvec2,
+                      std::string_view) override {
+    return {}; // as Views answers with none hosted
   }
 
 private:

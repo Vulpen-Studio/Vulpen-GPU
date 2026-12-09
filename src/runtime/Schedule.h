@@ -24,6 +24,7 @@ class Modules;
 class Pipelines;
 enum class Depth; // in baseclasses/Pipelines.h
 class Ports;
+struct Alone; // in runtime/Operator.h
 struct Connection;
 struct Copy;
 struct Cost;
@@ -167,12 +168,27 @@ public:
   // The readers of the window of a view it takes, by `<view>:`, sample the image at the
   // slot instead, as that view shows an image in its window's place; none, their own.
   void show_instead(const std::string &window, std::optional<std::uint32_t> slot);
+  // A node of its view drawn alone, as a node of the view from asks to sample it
+  // (Cook::preview_alone): none until the passes gathered its draw, so nothing samples an
+  // image no pass drew yet, and why it draws nothing while it cannot. by: the node
+  // asking, so two asking for one node each get theirs, at their size.
+  Alone alone(std::string_view from,
+              std::string_view by,
+              std::string_view node,
+              VkExtent2D size,
+              std::string_view lender);
+  // Before the frame's passes are gathered, as Views::pull runs while no pass runs:
+  // drops each node drawn alone that no node asked for since, and makes the pipeline,
+  // image and draw of each other as its stages and size are now, its lender looked for
+  // among the schedules. Whether what the passes hold of them changed.
+  bool ready_alone(std::span<Schedule *const> schedules);
 
 private:
   // Binder and Cooker are in runtime/Binder.cpp, so this header includes none of what
   // they hold (CPP13).
   struct Rendered; // in runtime/Schedule.cpp, the one file that reaches its parts
   struct Stored;   // so is this
+  struct Lone;     // and this
   class Binder;
   class Cooker;
   // Each port a connection joins, by its node and port: the first connection naming it.
@@ -253,6 +269,14 @@ private:
   const Connection *connection_of(std::string_view node, std::string_view port) const;
   std::string buffer_name(std::string_view node, std::string_view port) const;
   std::string image_name(std::string_view node, std::string_view port) const;
+  bool make_alone(Lone &lone, const Schedule *asker);
+  std::pair<const Bound *, const Bound *> alone_stages(const Lone &lone,
+                                                       const Schedule *asker);
+  const Bound *lender_of(std::string_view lender, std::string_view stage) const;
+  static void meets(const Bound &vertices, const Bound &colors);
+  void fit_alone(Lone &lone, const Bound &vertices, const Bound &colors);
+  Pass alone_pass(Lone &lone, const Bound &vertices);
+  void take_alone(Schedule &replaced);
 
   const Wiring _wiring;
   const std::string _name;
@@ -297,6 +321,9 @@ private:
   std::string _pulled_for;   // the image they are what is needed of
   // The windows whose readers sample another image, by `<view>:`, and its slot.
   std::map<std::string, std::uint32_t, std::less<>> _instead;
+  // Its nodes drawn alone for other views' boxes; each stays where it is, as its pass
+  // points to its image.
+  std::vector<std::unique_ptr<Lone>> _lones;
 };
 
 } // namespace VP

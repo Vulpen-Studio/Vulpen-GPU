@@ -1,6 +1,7 @@
 // A view's GPU work, built from its graph. It runs past 800 lines (CPP12): the order of
 // its nodes, the buffers and images their connections carry and the passes and
-// barriers between them are worked out together, from one view, by one owner (A01).
+// barriers between them are worked out together, from one view, by one owner (A01), as
+// are the draws of its nodes drawn alone for another view's boxes, which read them.
 #include "runtime/Schedule.h"
 
 #include "baseclasses/Fail.h"
@@ -9,10 +10,12 @@
 #include "runtime/Text.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <queue>
@@ -141,6 +144,36 @@ struct Schedule::Stored {
   std::optional<Sampled> image;
 };
 
+// A node of the view drawn alone into an image a node of another view samples, as a box
+// of a graph shows a lone .vert or .frag (Cook::preview_alone): its stage with the one it
+// lacks, lent by a node of the view asking. One for each node asking for it, so two boxes
+// showing one node get theirs at their sizes. Asked each frame it shows, made before the
+// next frame's passes are gathered (ready_alone), which hand on its draw after the view's
+// work, and dropped once a frame asks for it no more. A rebuild keeps it, its image and
+// its pipeline while its stages stay the same, so a box shows what it drew till it draws
+// again.
+struct Schedule::Lone {
+  std::string from;   // the view asking, which holds the lender
+  std::string by;     // the node asking
+  std::string node;   // the node drawn
+  std::string lender; // as the node asking names it
+  VkExtent2D size{};  // as last asked
+  bool asked = true;  // since ready_alone last ran
+  // Its draw is among the passes gathered since its image was made, so a frame draws the
+  // image before anything samples it.
+  bool gathered = false;
+  std::string refused; // why it draws nothing, as a box shows it; empty while it draws
+  // The SPIR-V its pipeline came from, its node's and the lent stage's, and when the
+  // build wrote each, so a change of either makes the pipeline again.
+  std::vector<std::filesystem::path> spirv;
+  std::vector<std::filesystem::file_time_type> built;
+  std::optional<Pipeline> pipeline;
+  VkRenderPass render_pass = VK_NULL_HANDLE; // which its pipeline and image fit
+  std::optional<Drawn> drawn;                // none while it has no size
+  Offscreen offscreen;
+  Pass pass;
+};
+
 // Of the nodes whose writers are all placed, the first in the manifest goes next, so
 // nodes the connections leave unordered, such as two draws, run as the manifest lists
 // them. Every rebuild reorders the view, so the connections are indexed once, not
@@ -221,6 +254,8 @@ Schedule::Schedule(const Wiring &wiring,
   if (replaced)
     keep_stored(*replaced);
   make_passes();
+  if (replaced)
+    take_alone(*replaced);
   cost_from(replaced);
   // A node left out answers no command either.
   for (Bound &bound : _bound)
@@ -963,6 +998,12 @@ void Schedule::work(std::vector<Pass> &passes) {
       _landed[at] = passes.size();
       passes.push_back(_passes[at]);
     }
+  // Its nodes drawn alone after them, as they read what that work writes.
+  for (const std::unique_ptr<Lone> &lone : _lones)
+    if (!_resting && lone->pass.pipeline && lone->offscreen.framebuffer) {
+      passes.push_back(lone->pass);
+      lone->gathered = true;
+    }
 }
 
 bool Schedule::draws(std::vector<Pass> &passes, const Offscreen *into) {
@@ -1092,6 +1133,258 @@ void Schedule::show_instead(const std::string &window,
                     slot              ? *slot
                     : rendered->drawn ? rendered->drawn->sampled().slot()
                                       : 0);
+}
+
+Alone Schedule::alone(std::string_view from,
+                      std::string_view by,
+                      std::string_view node,
+                      VkExtent2D size,
+                      std::string_view lender) {
+  const auto found = std::ranges::find_if(_lones, [&](const std::unique_ptr<Lone> &lone) {
+    return lone->from == from && lone->by == by && lone->node == node;
+  });
+  if (found == _lones.end()) {
+    Lone &lone = *_lones.emplace_back(std::make_unique<Lone>());
+    lone.from = from;
+    lone.by = by;
+    lone.node = node;
+    lone.lender = lender;
+    lone.size = size;
+    return {};
+  }
+  Lone &lone = **found;
+  lone.asked = true;
+  lone.size = size;
+  if (lone.lender != lender)
+    lone.lender = lender;
+  if (!lone.refused.empty())
+    return {.refused = lone.refused};
+  if (!lone.gathered || !lone.drawn)
+    return {};
+  return {.image = lone.drawn->sampled().slot()};
+}
+
+bool Schedule::ready_alone(std::span<Schedule *const> schedules) {
+  const std::size_t before = _lones.size();
+  std::erase_if(_lones, [](const std::unique_ptr<Lone> &lone) { return !lone->asked; });
+  bool changed = _lones.size() != before;
+  for (const std::unique_ptr<Lone> &lone : _lones) {
+    lone->asked = false;
+    const auto asker = std::ranges::find_if(schedules, [&](const Schedule *each) {
+      return each && each->_name == lone->from;
+    });
+    changed = make_alone(*lone, asker == schedules.end() ? nullptr : *asker) || changed;
+  }
+  return changed;
+}
+
+// Its pipeline and image as its stages and size are now, and its draw as its node is
+// bound, or why it cannot draw (A02), said once at info, as the box shows it. Whether
+// what the passes hold of it changed.
+bool Schedule::make_alone(Lone &lone, const Schedule *asker) {
+  const VkPipeline was = lone.pass.pipeline;
+  const VkFramebuffer framed = lone.offscreen.framebuffer;
+  const bool refused = !lone.refused.empty();
+  try {
+    const auto [vertices, colors] = alone_stages(lone, asker);
+    fit_alone(lone, *vertices, *colors);
+    lone.pass = alone_pass(lone, *vertices);
+    lone.refused.clear();
+  } catch (const std::exception &failure) {
+    if (lone.refused != failure.what()) {
+      const std::string text =
+          std::format("drawn alone for {}: {}", lone.by, failure.what());
+      if (const Bound *const bound = find(lone.node))
+        log(Level::info, Tag::nod, *bound, text);
+      else
+        _wiring.log.write(Level::info, Tag::nod, std::format("{} {}", lone.node, text));
+    }
+    lone.refused = failure.what();
+    lone.pipeline.reset();
+    lone.drawn.reset();
+    lone.offscreen = {};
+    lone.pass = {};
+    lone.gathered = false;
+  }
+  return lone.pass.pipeline != was || lone.offscreen.framebuffer != framed ||
+         lone.refused.empty() == refused;
+}
+
+// The node's lone stage and the one a node of the view asking lends it, the vertex stage
+// first; throws naming why the node cannot draw alone (A02).
+std::pair<const Bound *, const Bound *> Schedule::alone_stages(const Lone &lone,
+                                                               const Schedule *asker) {
+  const Bound *const bound = find(lone.node);
+  if (!bound)
+    fail("{} is no node of the view", lone.node);
+  if (!bound->errors.empty())
+    fail("it is left out: {}", bound->errors.front());
+  const bool vertex = is_vertex(*bound->node);
+  if (!vertex && !is_fragment(*bound->node))
+    fail("its folder holds no lone .vert or .frag, which a box draws alone");
+  if (!bound->loaded())
+    fail("its {} is not built yet", bound->shaders_named.front());
+  const std::string_view lacks = vertex ? fragment_stage : vertex_stage;
+  const Bound *const lent = asker ? asker->lender_of(lone.lender, lacks) : nullptr;
+  if (!lent && lone.lender.empty())
+    fail("no node is named to lend it a {}, as the stand-ins part does", lacks);
+  if (!lent)
+    fail(
+        "{} holds no lone {} to lend it, as the stand-ins part does", lone.lender, lacks);
+  if (!lent->fields.empty())
+    fail("{}'s {} declares a pass block, which a lent stage may not",
+         lent->node->name,
+         lent->shaders_named.front());
+  const Bound &vertices = vertex ? *bound : *lent;
+  const Bound &colors = vertex ? *lent : *bound;
+  for (const Field &field : vertices.fields)
+    if (field.buffer() && writes(field.access))
+      fail("its .vert writes {}, which a draw alone would write a second time",
+           field.name);
+  meets(vertices, colors);
+  return {&vertices, &colors};
+}
+
+// The node named, or the first inside it, whose folder holds the stage alone, bound
+// whole; null for none.
+const Bound *Schedule::lender_of(std::string_view lender, std::string_view stage) const {
+  if (lender.empty())
+    return nullptr;
+  for (const Bound &each : _bound) {
+    const std::string_view name = each.node->name;
+    const bool inside =
+        name == lender || (name.starts_with(lender) && name.size() > lender.size() &&
+                           name[lender.size()] == '.');
+    if (inside && holds_alone(*each.node, stage) && each.loaded() && each.errors.empty())
+      return &each;
+  }
+  return nullptr;
+}
+
+// The .frag reads only what the .vert writes, each at its location as its type, and
+// writes one color, as a draw does; throws naming the first that does not (GLSL02).
+void Schedule::meets(const Bound &vertices, const Bound &colors) {
+  const std::vector<Varying> &written = vertices.stage(vertex_stage).outputs();
+  for (const Varying &input : colors.stage(fragment_stage).inputs())
+    if (std::ranges::none_of(written, [&](const Varying &output) {
+          return output.location == input.location && output.type == input.type;
+        })) {
+      std::vector<std::string> listed;
+      for (const Varying &output : written)
+        listed.push_back(
+            std::format("{}, a {} at {}", output.name, output.type, output.location));
+      fail("{}'s .frag reads {}, a {} at location {}, which {}'s .vert does not write; "
+           "it writes {}",
+           colors.node->name,
+           input.name,
+           input.type,
+           input.location,
+           vertices.node->name,
+           listed.empty() ? std::string("none") : joined(listed, " and "));
+    }
+  const std::size_t colors_written = colors.stage(fragment_stage).outputs().size();
+  if (colors_written != 1)
+    fail("its .frag writes {} colors, but a draw writes one", colors_written);
+}
+
+// Its pipeline, in a render pass of the format the .frag's color takes, with a depth
+// while the .vert's pass block declares one, and its image at the size asked; each made
+// again only as what it fits changes.
+void Schedule::fit_alone(Lone &lone, const Bound &vertices, const Bound &colors) {
+  const std::vector<ImagePort> &words = colors.node->images;
+  const auto word = std::ranges::find(
+      words, colors.stage(fragment_stage).outputs().front().name, &ImagePort::port);
+  const std::string_view named = word == words.end() ? default_format : word->format;
+  const PixelFormat *const format = pixel_format(named);
+  if (!format || !_wiring.resources.samples(format->format, Fill::draw))
+    fail("this GPU cannot draw into {} images", named);
+  const Depth depth =
+      std::ranges::any_of(vertices.fields, &Field::depth) ? Depth::dropped : Depth::none;
+  const VkRenderPass render_pass = _wiring.pipelines.render_pass(format->format, depth);
+  std::vector<std::filesystem::path> spirv = vertices.spirv;
+  std::ranges::copy(colors.spirv, std::back_inserter(spirv));
+  std::vector<std::filesystem::file_time_type> built = vertices.built;
+  std::ranges::copy(colors.built, std::back_inserter(built));
+  if (!lone.pipeline || lone.render_pass != render_pass || lone.spirv != spirv ||
+      lone.built != built) {
+    const std::array shaders{ShaderStage{.stage = VK_SHADER_STAGE_VERTEX_BIT,
+                                         .shader = &vertices.stage(vertex_stage)},
+                             ShaderStage{.stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+                                         .shader = &colors.stage(fragment_stage)}};
+    lone.pipeline.reset();
+    lone.pipeline.emplace(_wiring.pipelines, shaders, render_pass);
+    lone.spirv = std::move(spirv);
+    lone.built = std::move(built);
+    _wiring.log.write(
+        Level::info,
+        Tag::nod,
+        std::format("{} drawn alone for {}: pipeline from {}'s {} and {}'s {}",
+                    lone.node,
+                    lone.by,
+                    vertices.node->name,
+                    vertices.shaders_named.front(),
+                    colors.node->name,
+                    colors.shaders_named.front()));
+  }
+  const VkExtent2D now = lone.offscreen.extent;
+  if (lone.render_pass == render_pass && lone.drawn && now.width == lone.size.width &&
+      now.height == lone.size.height)
+    return;
+  lone.render_pass = render_pass;
+  lone.offscreen = {};
+  lone.drawn.reset();
+  lone.gathered = false;
+  if (lone.size.width == 0 || lone.size.height == 0)
+    return;
+  const Drawn &drawn =
+      lone.drawn.emplace(_wiring.pipelines,
+                         _wiring.resources.image(lone.size, format->format, Fill::draw),
+                         depth);
+  lone.offscreen = {.render_pass = render_pass,
+                    .framebuffer = drawn.framebuffer(),
+                    .extent = lone.size,
+                    .depth = depth != Depth::none};
+  _wiring.log.write(Level::info,
+                    Tag::mem,
+                    std::format("{} drawn alone for {}: {} by {} pixels of {}",
+                                lone.node,
+                                lone.by,
+                                lone.size.width,
+                                lone.size.height,
+                                format->name));
+}
+
+// Its draw: the .vert's pass block and counts, a number of instances or the used length
+// of a buffer C++ writes, and what it reads, into its image.
+Pass Schedule::alone_pass(Lone &lone, const Bound &vertices) {
+  const std::optional<std::uint32_t> instances = instance_number(*vertices.node);
+  Pass pass{.bind_point = VK_PIPELINE_BIND_POINT_GRAPHICS,
+            .pipeline = lone.pipeline->handle(),
+            .block = vertices.block ? vertices.block->set() : VK_NULL_HANDLE,
+            .vertex_count = vertices.node->vertex_count,
+            .instance_count = instances.value_or(0),
+            .offscreen = &lone.offscreen};
+  if (!instances) {
+    const std::string_view counted = vertices.node->instance_count;
+    const Field *const field = vertices.field(counted);
+    if (!field || field->type == draw_count_type)
+      fail("its instances are counted on the GPU, which a box does not draw alone yet");
+    pass.instances = &_used.at(buffer_name(vertices.node->name, counted));
+  }
+  for (const Field &field : vertices.fields)
+    if (field.buffer() && reads(field.access))
+      pass.reads.push_back(
+          _buffers.at(buffer_name(vertices.node->name, field.name)).handle());
+  return pass;
+}
+
+// Each node drawn alone that the schedule replaced drew, with its image and pipeline,
+// which the next ready_alone fits to the nodes as bound now; till then it draws nothing,
+// as its draw read what the old schedule held.
+void Schedule::take_alone(Schedule &replaced) {
+  _lones = std::exchange(replaced._lones, {});
+  for (const std::unique_ptr<Lone> &lone : _lones)
+    lone->pass = {};
 }
 
 // A node's own log level covers every line about it (V09).

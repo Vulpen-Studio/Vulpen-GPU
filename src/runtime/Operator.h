@@ -33,6 +33,9 @@
 // module built against an older copy of this header then still finds everything older
 // at its vtable slot or offset, as a dev build swaps modules into a running vulpen. So
 // some classes open public: again after private:.
+//
+// It runs past 800 lines (CPP12): every port a node reaches is here, so a node includes
+// one header, and a port split off would be one more include edge for every node.
 
 namespace VP {
 
@@ -556,6 +559,15 @@ struct NodePort {
   std::vector<std::string> alike;
 };
 
+// A node of another view drawn alone, as Cook::preview_alone hands it: the slot of the
+// image it draws into, which a node's draws may sample this frame by that index into the
+// sampled images, none until a frame drew it; and why it draws nothing, in words a box
+// shows (A02), empty while it draws or waits. Read it while the node cooks.
+struct Alone {
+  std::optional<std::uint32_t> image;
+  std::string_view refused;
+};
+
 // What a node's C++ gets every frame, before the GPU runs the node's pass.
 class Cook {
 public:
@@ -697,6 +709,18 @@ public:
   // what it kept, as the desks part brings back the boxes' previews off, so what crashed
   // that run cannot crash this one too.
   virtual bool crashed_before() const = 0;
+  // A node of another view drawn alone, by the view's name as costs takes it, as a box
+  // of a graph shows a lone .vert or .frag: into an image of the size given, with the
+  // stage it lacks lent by the node named of this node's own view, or the node inside
+  // that whose folder holds that stage alone, as the stand-ins part's. The lent stage
+  // declares no pass block, and the .frag reads only what the .vert writes, at the same
+  // locations and types. It asks each frame it shows the image: the draw is made before
+  // the next frame's passes, after that view's work and before this view's draws (V10),
+  // and dropped once a frame asks no more; the view does not rest while asked.
+  virtual Alone preview_alone(std::string_view view,
+                              std::string_view node,
+                              glm::uvec2 size,
+                              std::string_view lender) = 0;
 };
 
 // One run of a command the node registered: its arguments, the text it answers, and the

@@ -77,6 +77,15 @@ public:
   // (Cook::preview).
   virtual std::optional<std::uint32_t>
   preview(std::string_view from, std::string_view name, std::string_view image) = 0;
+  // A node of a view drawn alone, which a node of the view from asks to sample
+  // (Cook::preview_alone); by: the node asking, so two boxes showing one node each get
+  // theirs at their size.
+  virtual Alone preview_alone(std::string_view from,
+                              std::string_view by,
+                              std::string_view name,
+                              std::string_view node,
+                              glm::uvec2 size,
+                              std::string_view lender) = 0;
 
 protected:
   ~ViewLookup() = default;
@@ -238,6 +247,14 @@ public:
   // Cook::preview hands it; none without views.
   std::optional<std::uint32_t>
   preview(std::string_view from, std::string_view name, std::string_view image);
+  // A node of a view drawn alone, which a node of the view from samples, as
+  // Cook::preview_alone hands it; none without views.
+  Alone preview_alone(std::string_view from,
+                      std::string_view by,
+                      std::string_view name,
+                      std::string_view node,
+                      glm::uvec2 size,
+                      std::string_view lender);
   // Whether quit, or quit force, ran, so the run ends before its next frame.
   bool quitting() const;
   // This frame's holds, then those of the frame before, `node: what` a line, each once:

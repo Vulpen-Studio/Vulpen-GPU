@@ -479,7 +479,8 @@ const Views::Hosted *Views::taker(const Hosted &hosted) const {
 
 bool Views::pull(const Unread &unread, bool rebuilt) {
   // The previews of the frame before decide this one's order and rests; a change of them
-  // gathers the passes again.
+  // gathers the passes again, as does a change of the nodes drawn alone, which are made
+  // and dropped here, while the GPU runs no pass that reads them.
   bool changed = std::exchange(_previewed, std::exchange(_previewing, {})) != _previewed;
   for (const std::unique_ptr<Hosted> &hosted : _hosted) {
     if (hosted->removed || !hosted->schedule)
@@ -496,6 +497,7 @@ bool Views::pull(const Unread &unread, bool rebuilt) {
       changed = true;
     }
     changed = show(*hosted, rebuilt) || changed;
+    changed = hosted->schedule->ready_alone(_schedules) || changed;
   }
   return changed;
 }
@@ -828,6 +830,24 @@ Views::preview(std::string_view from, std::string_view name, std::string_view im
   if (!previewed(from, name))
     return std::nullopt;
   return found->schedule->image_slot(image);
+}
+
+// As for an image: the view asked of comes first in the passes and does not rest, and
+// its schedule makes the draw before the next frame's passes, which hand it on.
+Alone Views::preview_alone(std::string_view from,
+                           std::string_view by,
+                           std::string_view name,
+                           std::string_view node,
+                           glm::uvec2 size,
+                           std::string_view lender) {
+  const Hosted *const found = hosted(name);
+  if (from == name || !found || found->removed || !found->schedule)
+    return {};
+  const std::pair<std::string, std::string> pair(from, name);
+  if (std::ranges::find(_previewing, pair) == _previewing.end())
+    _previewing.push_back(pair);
+  const Alone alone = found->schedule->alone(from, by, node, {size.x, size.y}, lender);
+  return previewed(from, name) ? alone : Alone{.refused = alone.refused};
 }
 
 bool Views::previewed(std::string_view from, std::string_view name) const {

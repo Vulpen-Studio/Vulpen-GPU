@@ -35,6 +35,7 @@ views/library/vulpen/library/parts/mesh/Mesh draw -> made
 views/library/vulpen/library/parts/previews/Previews draw -> made
 views/library/vulpen/library/parts/rects/Rects draw -> made
 views/library/vulpen/library/parts/snapshot/Snapshot comp -> made
+views/library/vulpen/library/parts/stand-ins/vertex/Vertex draw -> made
 views/library/vulpen/library/parts/still/Still comp -> made
 views/life/cells/Cells draw -> made
 views/life/engine/Engine comp -> made

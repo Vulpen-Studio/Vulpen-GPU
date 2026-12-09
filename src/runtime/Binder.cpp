@@ -565,6 +565,13 @@ private:
   bool crashed_before() const override {
     return _schedule._wiring.crashed_before;
   }
+  Alone preview_alone(std::string_view view,
+                      std::string_view node,
+                      glm::uvec2 size,
+                      std::string_view lender) override {
+    return _schedule._wiring.commands.preview_alone(
+        _schedule._name, _bound.node->name, view, node, size, lender);
+  }
   std::span<std::byte> block() override {
     return _bound.block->bytes();
   }

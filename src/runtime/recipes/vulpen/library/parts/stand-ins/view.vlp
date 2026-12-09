@@ -1,0 +1,21 @@
+# The stand-ins part: two lone stages, no C++ and no draw of its own, which a graph's box
+# draws a node's lone .vert or .frag with, as the graph's stand_ins param names this node
+# (Cook::preview_alone). vertex, one triangle over the whole image with color and uv
+# across it, as the start's .vert writes them, lends a lone .frag the stage it lacks;
+# fragment, lit by how each facet slopes away, lends a lone .vert its. No connection
+# pairs them, so neither draws, and the part says only errors, as each would say it
+# draws nothing yet (V09).
+[manifest]
+version = 1
+
+# "Being confident of this very thing, that he which hath begun a good work in you will
+# perform it until the day of Jesus Christ:" Philippians 1:6
+
+[node "stand-ins"]
+log = error
+
+# Three corners: the one triangle.
+[node "stand-ins.vertex"]
+vertex_count = 3
+
+[node "stand-ins.fragment"]

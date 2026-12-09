@@ -447,13 +447,146 @@ void cases(Bench &bench) {
       });
     });
   });
-  for (const char *const id :
-       {"Schedule.cpp/every project",
-        "Schedule.cpp/the fail-loud view",
-        "Schedule.cpp/a rebuild keeps what it can",
-        "Schedule.cpp/a mistake said once until the view changes",
-        "Schedule.cpp/the fail-loud view, more mistakes",
-        "Schedule.cpp/a draw counted on the GPU, its depth kept"}) {
+  // A node of another view drawn alone, as a box of a graph shows a lone .vert or .frag
+  // (Cook::preview_alone), a frame at a time as Runtime::loop runs one: rebuild, pull,
+  // the passes gathered as either changed, the asks as a node of the start view cooks,
+  // and the GPU's run. The start view holds the stand-ins part's two stages where the
+  // build's mirror has them, as the library's, under a node at log = error, so they say
+  // nothing of drawing nothing (V09); it hosts triangle-files as tf, whose face and blend
+  // it asks for. A row a frame: what each ask answered, the passes, and each line the log
+  // said of drawing alone, or at warn or worse. The first ask answers none, and the image
+  // comes once the passes drew it (V10); a refusal names why (A02); an ask that stops is
+  // dropped; a rebuild and a new size keep the box showing an image.
+  bench.check("Schedule.cpp/a lone stage drawn alone", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::filesystem::path part = "vulpen/library/parts/stand-ins";
+    for (const char *const stage : {"vertex", "fragment"})
+      copy_built(rows.repo() / "src/runtime/recipes" / part / stage,
+                 folder / "library" / part / stage);
+    Files::save(folder / "library" / "view.vlp",
+                "[manifest]\nversion = 1\n"
+                "[node \"vulpen\"]\nlog = error\n"
+                "[node \"vulpen.library\"]\n[node \"vulpen.library.parts\"]\n"
+                "[node \"vulpen.library.parts.stand-ins\"]\n"
+                "[node \"vulpen.library.parts.stand-ins.vertex\"]\nvertex_count = 3\n"
+                "[node \"vulpen.library.parts.stand-ins.fragment\"]\n");
+    copy_built(rows.repo() / "projects/triangles/triangle-files",
+               folder / "triangle-files");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::info); });
+      const std::vector<std::string> said = rows.quiet([&] {
+        std::vector<std::string> lines;
+        Session session(*stage, debug_mirror(rows));
+        try {
+          session.start(*stage, folder / "library" / "view.vlp");
+          session.commands.send_typed("view add tf ../triangle-files/view.vlp",
+                                      (folder / "library").string());
+        } catch (...) {
+          lines.push_back("not built: " + thrown());
+          return lines;
+        }
+        struct Ask {
+          std::string_view node;
+          std::string_view lender = "vulpen.library.parts.stand-ins";
+          glm::uvec2 size{64, 64};
+        };
+        std::vector<Pass> passes;
+        std::uint64_t frame = 0;
+        const auto step = [&](std::string_view what,
+                              std::string_view typed,
+                              const std::vector<Ask> &asks) {
+          if (!typed.empty())
+            session.commands.send_typed(typed, (folder / "library").string());
+          stage->engine.wait();
+          const bool rebuilt = session.views->rebuild();
+          const bool pulled = session.views->pull(
+              [](std::string_view, std::string_view, std::string_view) { return false; },
+              rebuilt);
+          if (rebuilt || pulled) {
+            passes.clear();
+            session.views->gather(passes);
+          }
+          session.ports.frame();
+          std::vector<std::string> answers;
+          for (const Ask &ask : asks) {
+            const Alone alone = session.commands.preview_alone(
+                "", "graph", "tf", ask.node, ask.size, ask.lender);
+            answers.push_back(std::format("{} {}",
+                                          ask.node,
+                                          !alone.refused.empty()
+                                              ? std::format("refused: {}", alone.refused)
+                                          : alone.image ? std::string("an image")
+                                                        : std::string("none yet")));
+          }
+          std::vector<VkBuffer> clears;
+          std::vector<Copy> copies;
+          for (Schedule *const schedule : session.views->schedules()) {
+            schedule->cook(frame, static_cast<double>(frame) / 60, {64, 64});
+            std::ranges::copy(schedule->take_clears(), std::back_inserter(clears));
+            std::ranges::copy(schedule->take_copies(), std::back_inserter(copies));
+          }
+          stage->engine.run(clears,
+                            copies,
+                            passes,
+                            frame,
+                            static_cast<double>(frame) / 60,
+                            {0, 0},
+                            {64, 64});
+          ++frame;
+          session.commands.frame();
+          std::vector<std::string> drawn;
+          for (const Pass &pass : passes)
+            drawn.push_back(shown_pass(pass));
+          lines.push_back(
+              std::format("{:02} {}: {}; passes [{}]",
+                          frame,
+                          what,
+                          answers.empty() ? std::string("no ask") : joined(answers, "; "),
+                          joined(drawn, "; ")));
+          for (const Logged &each : session.commands.log())
+            if (each.level <= Level::warn ||
+                each.text.find("drawn alone") != std::string::npos)
+              lines.push_back(std::format("{:02} said {}", frame, each.text));
+        };
+        step("started", {}, {});
+        step("face and blend asked", {}, {{"face"}, {"blend"}});
+        step("asked again", {}, {{"face"}, {"blend"}});
+        step("face at 96 by 48", {}, {{.node = "face", .size = {96, 48}}, {"blend"}});
+        step("asked again", {}, {{.node = "face", .size = {96, 48}}, {"blend"}});
+        step("tf: param set clock frames_per_turn 300",
+             "tf: param set clock frames_per_turn 300",
+             {{.node = "face", .size = {96, 48}}, {"blend"}});
+        step("corners, and face lent by missing",
+             {},
+             {{"corners"},
+              {.node = "face", .lender = "missing", .size = {96, 48}},
+              {"blend"}});
+        step("asked again",
+             {},
+             {{"corners"},
+              {.node = "face", .lender = "missing", .size = {96, 48}},
+              {"blend"}});
+        step("none asked", {}, {});
+        step("none asked again", {}, {});
+        stage->engine.wait();
+        return lines;
+      });
+      for (const std::string &each : said)
+        rows.row(here(each, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  for (const char *const id : {"Schedule.cpp/every project",
+                               "Schedule.cpp/the fail-loud view",
+                               "Schedule.cpp/a rebuild keeps what it can",
+                               "Schedule.cpp/a mistake said once until the view changes",
+                               "Schedule.cpp/the fail-loud view, more mistakes",
+                               "Schedule.cpp/a draw counted on the GPU, its depth kept",
+                               "Schedule.cpp/a lone stage drawn alone"}) {
     carries_layer(bench, id);
     takes_the_main_thread(bench, id);
     bench.leaves_out(id,
