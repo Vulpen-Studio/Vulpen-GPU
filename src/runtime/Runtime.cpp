@@ -861,15 +861,14 @@ void Runtime::watch() {
       [[fallthrough]];
     case Live::Build::unsettled:
     case Live::Build::succeeded:
-      // One that met files still changing builds again once they settle, and its
-      // modules stay out till then, so no load takes them either.
-      _modules.building(build == Live::Build::unsettled);
       // A view whose build met files still changing keeps its modules, as a failed one
       // does, till it builds again once they settle; not marked failed, its nodes wait
-      // for that build quietly.
-      _modules.builds_ended(_live->built(),
-                            build == Live::Build::failed ? _live->failed()
-                                                         : std::vector<std::string>());
+      // for that build quietly. The other views' modules swap in now, as the build
+      // ended, and so their nodes need not wait on a build that may never come, as for
+      // a view closed before the files settle.
+      _modules.building(false);
+      _modules.builds_ended(
+          _live->built(), _live->failed(), build == Live::Build::unsettled);
       // Each module would refuse to load, and every node with C++ would drop out.
       if (!Modules::builds_loadable()) {
         _log.write(Level::warn,

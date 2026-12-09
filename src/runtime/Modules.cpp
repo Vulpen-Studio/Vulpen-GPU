@@ -95,12 +95,17 @@ Modules::built_at(const std::string &module) const {
   return found == _loaded.end() ? std::nullopt : std::optional(found->built);
 }
 
+// A view it failed on keeps out the modules the build rewrote, from as the first of the
+// view's builds that failed in a row began, whether the files settled or not: a module
+// the build wrote before the files moved holds the code the view's others do not.
 void Modules::builds_ended(std::span<const std::string> built,
-                           std::span<const std::string> failed) {
+                           std::span<const std::string> failed,
+                           bool unsettled) {
   std::erase_if(_failed, [&](const std::string &view) {
     return std::ranges::find(built, view) != built.end();
   });
-  _failed.insert(_failed.end(), failed.begin(), failed.end());
+  if (!unsettled)
+    _failed.insert(_failed.end(), failed.begin(), failed.end());
   for (const std::string &view : built)
     if (std::ranges::find(failed, view) == failed.end())
       _failed_since.erase(view);
@@ -138,10 +143,8 @@ Modules::written(const std::string &module, const std::filesystem::path &folder)
   return time;
 }
 
-// One that met files still changing builds again, and the time stays that of the first,
-// as no swap took what it wrote.
 void Modules::building(bool runs) {
-  if (runs && !_building)
+  if (runs)
     _began = std::filesystem::file_time_type::clock::now();
   _building = runs;
 }

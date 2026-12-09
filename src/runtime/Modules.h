@@ -71,9 +71,12 @@ public:
   // A live build for these views ended, failed on those, so a node of a view it failed
   // on that it made none of the code of is in error, naming the code missing, where it
   // waited while a build could still make it (A02). A view no build was for keeps what
-  // its last build ended as.
+  // its last build ended as. Unsettled: it failed while files changed under the views, so
+  // the views it failed on build again once the files settle, and their nodes wait for
+  // that build quietly, not in error.
   void builds_ended(std::span<const std::string> built,
-                    std::span<const std::string> failed);
+                    std::span<const std::string> failed,
+                    bool unsettled = false);
   bool build_failed(std::string_view view) const;
   // The next make() loads the rebuilt module. The caller has destroyed the module's
   // operators first: their code is in it.
@@ -81,9 +84,9 @@ public:
   // While a live build runs, a module it rewrote already is not loaded: the build
   // rewrites the modules one by one, so one loaded midway would run its new code beside
   // the old code of those loaded before, and where a contract they share changed, calls
-  // would land in the wrong methods. A node of such a module waits for the build's end.
-  // So does one of a module a failed build of its view rewrote, which no swap took, till
-  // a build of the view succeeds.
+  // would land in the wrong methods. A node of such a module waits for the build's end,
+  // which every build has. So does one of a module a failed build of its view rewrote,
+  // which no swap took, till a build of the view succeeds, unsettled or not.
   void building(bool runs);
   // Whether a node of the view must wait to load the module, the view noted if so.
   bool held(const std::string &module,

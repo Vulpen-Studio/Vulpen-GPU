@@ -5,6 +5,15 @@ after life again, none failed: life failed false
 after wave and life, life failed: wave failed false, life failed true
 failed with none built: life failed true
 
+## Modules.cpp/Modules::held
+a build runs and wrote both: v/m held true, w/m held true; v failed false; waited v, w
+and failed again as files changed, its module from the first: v/m held true, w/m held false; v failed false; waited v
+it ended, failing on v as files changed: v/m held true, w/m held false; v failed false; waited v
+no build yet, none written: v/m held false, w/m held false; v failed false; waited 
+v built again as they settled: v/m held false, w/m held false; v failed false; waited 
+v built again: v/m held false, w/m held false; v failed false; waited 
+v failed: v/m held true, w/m held false; v failed true; waited v
+
 ## Modules.cpp/Modules::sole and make
 life/engine: built true; sole "Engine"; make Engine made; make Nope throws runtime_error: "the C++ of life/engine registers no operator Nope; it registers: Engine"
 mistakes/scratch: built true; sole "Scratch"; make Scratch made; make Nope throws runtime_error: "the C++ of mistakes/scratch registers no operator Nope; it registers: Scratch"

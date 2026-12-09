@@ -171,6 +171,59 @@ void cases(Bench &bench) {
                          modules.build_failed("life")));
   });
 
+  // What a node of a module a live build wrote waits for: the build's end, and where the
+  // build failed on the module's view, while files changed or not, a build of the view
+  // that succeeds. Modules of views v and w, written in a folder of the sandbox as the
+  // builds run, as a build writes them; none loaded, as a node waiting loads none.
+  bench.check("Modules.cpp/Modules::held", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    Modules modules;
+    const auto write = [&](std::string_view view, std::chrono::seconds later) {
+      Files::save(folder / view / module_file, "");
+      std::filesystem::last_write_time(folder / view / module_file,
+                                       std::filesystem::file_time_type::clock::now() +
+                                           later);
+    };
+    const auto step = [&](std::string_view what) {
+      const bool v = modules.held("v/m", folder / "v", "v");
+      const bool w = modules.held("w/m", folder / "w", "w");
+      rows.row(std::format("{}: v/m held {}, w/m held {}; v failed {}; waited {}",
+                           what,
+                           v,
+                           w,
+                           modules.build_failed("v"),
+                           joined(modules.waited())));
+    };
+    const std::vector<std::string> both{"v", "w"};
+    const std::vector<std::string> v{"v"};
+    step("no build yet, none written");
+    modules.building(true);
+    write("v", std::chrono::seconds(5));
+    write("w", std::chrono::seconds(5));
+    step("a build runs and wrote both");
+    modules.building(false);
+    modules.builds_ended(both, v, true);
+    step("it ended, failing on v as files changed");
+    modules.building(true);
+    write("v", std::chrono::seconds(10));
+    modules.building(false);
+    modules.builds_ended(v, {});
+    step("v built again as they settled");
+    modules.building(true);
+    write("v", std::chrono::seconds(0));
+    modules.building(false);
+    modules.builds_ended(v, v);
+    step("v failed");
+    modules.building(true);
+    modules.building(false);
+    modules.builds_ended(v, v, true);
+    step("and failed again as files changed, its module from the first");
+    modules.building(true);
+    modules.building(false);
+    modules.builds_ended(v, {});
+    step("v built again");
+  });
+
   for (const char *const id : {"Modules.cpp/Modules::sole and make",
                                "Modules.cpp/a module the build writes again",
                                "Modules.cpp/a module built against other headers"}) {
