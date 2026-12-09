@@ -102,6 +102,9 @@ constexpr std::string_view previews_param = "previews";
 // The node whose box's image takes the pointer's presses and the wheel, as the output
 // panel's interact gives its picture them; its toggle sets it.
 constexpr std::string_view interact_param = "interact";
+// The node of its own view that lends a lone .vert or .frag the stage it lacks, so its
+// box draws it alone, as the stand-ins part does.
+constexpr std::string_view stand_ins_param = "stand_ins";
 
 // The node of a port named node.port.
 std::string_view node_of(std::string_view port) {
@@ -119,6 +122,51 @@ std::string entry_node(std::string_view entry) {
 // image a node inside it makes (5b).
 bool holds_node(std::string_view box, std::string_view node) {
   return node.starts_with(box) && (node.size() == box.size() || node[box.size()] == '.');
+}
+
+// The files of a view that are their node's one draw stage, a .vert or a .frag alone, as
+// the engine reads a folder holding no other draw stage, by their path from the view's
+// folder, as a previews entry names a file.
+std::vector<std::string> lone_stages(const VP::View &flat) {
+  std::vector<std::string> lone;
+  for (const VP::Node &node : flat.nodes)
+    for (const std::string_view stage : {VP::vertex_stage, VP::fragment_stage}) {
+      if (!std::ranges::all_of(VP::stages, [&](std::string_view each) {
+            return each == VP::compute_stage ||
+                   VP::holds_stage(node, each) == (each == stage);
+          }))
+        continue;
+      std::string folder = node.name;
+      std::ranges::replace(folder, '.', '/');
+      const auto file = std::ranges::find_if(
+          node.files, [&](const std::string &each) { return each.ends_with(stage); });
+      lone.push_back(std::format("{}/{}", folder, *file));
+    }
+  return lone;
+}
+
+// Why a lone stage draws nothing alone, as rows of at most columns characters, broken
+// between words, in the error role, which its box shows in the image's place (A02).
+std::vector<CodeRow> refusal_rows(std::string_view text, std::size_t columns) {
+  std::vector<CodeRow> rows;
+  std::string row;
+  const auto end_row = [&] {
+    rows.push_back(
+        {.text = std::exchange(row, {}), .runs = {{0, VP_VIEW::role("error")}}});
+  };
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t space = std::min(text.find(' ', at), text.size());
+    const std::string_view word = text.substr(at, space - at);
+    if (!row.empty() && row.size() + 1 + word.size() > columns)
+      end_row();
+    if (!row.empty())
+      row += ' ';
+    row += word;
+    at = space + 1;
+  }
+  if (!row.empty())
+    end_row();
+  return rows;
 }
 
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
@@ -371,6 +419,8 @@ void Graph::bind(VP::Bind &node) {
   _previewed = std::move(previewed);
   _interact =
       node.sets(interact_param) ? node.param<std::string>(interact_param) : std::string();
+  _stand_ins = node.sets(stand_ins_param) ? node.param<std::string>(stand_ins_param)
+                                          : std::string();
   _relations = &node.input<VP_VIEW::Relations>("relations");
   const bool git =
       std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
@@ -1104,6 +1154,9 @@ void Graph::build(VP::FilePort &files,
   _boxes = {};
   _hovered_curves.clear();
   _code.clear(); // read anew, as a change of the view's files builds the boxes anew
+  _alone_refused.clear();
+  // A folder shown in the view's place holds its files, not the view's nodes.
+  _lone = folder.empty() && flat ? lone_stages(*flat) : std::vector<std::string>();
   _panning = no_box;
   if (edited && flat && (folder.empty() || !flat->nodes.empty())) {
     _base = folder.empty() ? edited->file.parent_path()
@@ -2396,20 +2449,32 @@ void Graph::follow_made(VP::Cook &frame) {
 // edges, as near and moved as control with the wheel and a drag left it. None for a
 // box holding boxes, whose inside shows them, and a node of the view the graph runs in,
 // whose images its own connections sample; none until asked, as each costs a pass a
-// frame.
+// frame. A lone .vert or .frag asked for with no range is drawn alone, at the box's size,
+// and asked for only while its box shows, as each draws an image of its own.
 void Graph::write_previews(VP::Cook &frame) {
   const std::span<VP_VIEW::Preview> previews = frame.write(_previews);
   std::uint32_t written = 0;
   for (const std::size_t at : _order) {
     const std::string *const asked = shown_in(at);
-    if (!asked || _layout.placed()[at].frames || written == previews.size())
+    const Placed &placed = _layout.placed()[at];
+    if (!asked || placed.frames || written == previews.size())
       continue;
-    const std::optional<std::uint32_t> image = frame.preview(_shown, *asked);
     const VP_VIEW::Rect room = preview_of(at);
     const VP_VIEW::Rect shows = cut(room, *_area);
+    const bool visible = shows.extent.x != 0 && shows.extent.y != 0;
+    std::optional<std::uint32_t> image;
+    if (!drawn_alone(*asked))
+      image = frame.preview(_shown, *asked);
+    else if (visible && _laid_cell.x != 0) {
+      const auto cells = static_cast<std::int32_t>(placed.extent.x / _laid_cell.x);
+      image = alone_image(frame,
+                          *asked,
+                          room,
+                          static_cast<std::size_t>(std::max(cells - 2 * name_margin, 1)));
+    }
     const auto look = _looks.find(*asked);
     const Look seen = look == _looks.end() ? Look{} : look->second;
-    if (image && *image != 0 && shows.extent.x != 0 && shows.extent.y != 0)
+    if (image && *image != 0 && visible)
       previews[written++] = {.offset = room.offset,
                              .extent = room.extent,
                              .image = *image,
@@ -2424,27 +2489,34 @@ void Graph::write_previews(VP::Cook &frame) {
 }
 
 // The image a box shows behind its rows: the first graph preview asked for that its
-// node makes, or a node inside it; none for none, or for a view's box.
+// node makes, or a node inside it, or the lone stage of either that it draws alone; none
+// for none, or for a view's box.
 const std::string *Graph::shown_in(std::size_t at) const {
   const Box &box = _boxes.boxes[at];
   if (box.view)
     return nullptr;
-  for (const std::string &image : _previewed)
-    if (holds_node(box.name, node_of(image)) &&
-        std::ranges::find(_made, image) != _made.end())
-      return &image;
+  for (const std::string &entry : _previewed)
+    if (drawn_alone(entry) ? holds_node(box.name, entry_node(entry))
+                           : holds_node(box.name, node_of(entry)) &&
+                                 std::ranges::find(_made, entry) != _made.end())
+      return &entry;
   return nullptr;
 }
 
 // The rows of each file previews names, read once it is asked, as the editor colours
-// them; those it no longer names go. One that cannot be read shows none, its cause
-// logged (RC04).
+// them, but a lone stage drawn alone; those it no longer names go, as does why one drawn
+// alone drew nothing. One that cannot be read shows none, its cause logged (RC04).
 void Graph::follow_code(VP::Cook &frame) {
   std::erase_if(_code, [&](const auto &kept) {
     return std::ranges::find(_previewed, kept.first) == _previewed.end();
   });
+  std::erase_if(_alone_refused, [&](const auto &kept) {
+    return std::ranges::find(_previewed, kept.first) == _previewed.end() ||
+           !drawn_alone(kept.first);
+  });
   for (const std::string &entry : _previewed) {
-    if (entry.find('/') == std::string::npos || _code.contains(entry))
+    if (entry.find('/') == std::string::npos || _code.contains(entry) ||
+        drawn_alone(entry))
       continue;
     const auto [file, rows] = file_entry(entry);
     std::vector<CodeRow> &code = _code[entry];
@@ -2460,16 +2532,71 @@ void Graph::follow_code(VP::Cook &frame) {
 }
 
 // The rows a box shows behind its own: of the first file previews names that its node
-// holds, or a node inside it; none for none, a view's box, or one holding boxes.
+// holds, or a node inside it, or for a lone stage drawn alone, why it drew nothing, in
+// the image's place; none for none, a view's box, or one holding boxes.
 const std::vector<CodeRow> *Graph::code_in(std::size_t at) const {
   const Box &box = _boxes.boxes[at];
   if (box.view || _layout.placed()[at].frames)
     return nullptr;
-  for (const std::string &entry : _previewed)
-    if (entry.find('/') != std::string::npos && holds_node(box.name, entry_node(entry)))
-      if (const auto code = _code.find(entry); code != _code.end())
-        return &code->second;
+  for (const std::string &entry : _previewed) {
+    if (entry.find('/') == std::string::npos || !holds_node(box.name, entry_node(entry)))
+      continue;
+    if (drawn_alone(entry)) {
+      const auto refused = _alone_refused.find(entry);
+      return refused == _alone_refused.end() ? nullptr : &refused->second.rows;
+    }
+    if (const auto code = _code.find(entry); code != _code.end())
+      return &code->second;
+  }
   return nullptr;
+}
+
+// Whether a previews entry is a lone .vert or .frag given no range, which its box draws
+// alone, the stage it lacks lent by the node the stand_ins param names; with none, its
+// rows show, as any file's.
+bool Graph::drawn_alone(std::string_view entry) const {
+  if (_stand_ins.empty() || entry.find('/') == std::string_view::npos)
+    return false;
+  const auto [file, rows] = file_entry(entry);
+  return !rows && std::ranges::find(_lone, file) != _lone.end();
+}
+
+// The image a lone stage draws alone into, at its box's size, scaled down whole while
+// that is more than the window, which the engine draws after its view's work: none while
+// it waits, and none while refused, its cause then the rows its box shows instead, said
+// once (A02).
+std::optional<std::uint32_t> Graph::alone_image(VP::Cook &frame,
+                                                const std::string &entry,
+                                                const VP_VIEW::Rect &room,
+                                                std::size_t columns) {
+  const glm::vec2 window(frame.resolution());
+  const glm::vec2 extent(room.extent);
+  const float scale =
+      window.x == 0.0f || window.y == 0.0f || extent.x == 0.0f || extent.y == 0.0f
+          ? 0.0f
+          : std::min({1.0f, window.x / extent.x, window.y / extent.y});
+  const VP::Alone alone = frame.preview_alone(_shown,
+                                              node_of_file(file_entry(entry).first),
+                                              glm::uvec2(glm::floor(extent * scale)),
+                                              _stand_ins);
+  const auto kept = _alone_refused.find(entry);
+  if (alone.refused.empty()) {
+    if (kept != _alone_refused.end())
+      _alone_refused.erase(kept);
+    return alone.image;
+  }
+  if (kept == _alone_refused.end() || kept->second.why != alone.refused) {
+    frame.log(VP::Level::warn, std::format("{}: {}", entry, alone.refused));
+    _alone_refused.insert_or_assign(
+        entry,
+        Refusal{.why = std::string(alone.refused),
+                .columns = columns,
+                .rows = refusal_rows(alone.refused, columns)});
+  } else if (kept->second.columns != columns) {
+    kept->second.columns = columns;
+    kept->second.rows = refusal_rows(alone.refused, columns);
+  }
+  return std::nullopt;
 }
 
 // The box of the level shown that shows a node, as its own or one inside it; none for
@@ -2534,12 +2661,15 @@ void Graph::hand(VP::Cook &frame) {
   if (at >= _boxes.boxes.size() || !shown_in(at))
     return;
   // The whole image, as Previews.vert fills the box with it at its aspect, then nears
-  // and moves it as its look says, for an image of the window's size.
+  // and moves it as its look says, for an image of the window's size; a lone stage drawn
+  // alone draws at the box's aspect, so it fills the box.
   const VP_VIEW::Rect room = preview_of(at);
   const glm::vec2 whole = glm::max(glm::vec2(room.extent), glm::vec2(1.0f));
   const glm::vec2 pixels = glm::max(glm::vec2(frame.resolution()), glm::vec2(1.0f));
   const glm::vec2 fill =
-      whole * std::min(pixels.x / whole.x, pixels.y / whole.y) / pixels;
+      drawn_alone(*shown_in(at))
+          ? glm::vec2(1.0f)
+          : whole * std::min(pixels.x / whole.x, pixels.y / whole.y) / pixels;
   const auto look = _looks.find(*shown_in(at));
   const Look seen = look == _looks.end() ? Look{} : look->second;
   const glm::vec2 size = whole * seen.zoom / fill;
@@ -2645,7 +2775,8 @@ std::optional<std::pair<std::size_t, bool>> Graph::marked(std::size_t at) const 
     return std::nullopt;
   };
   std::optional<std::pair<std::size_t, bool>> found;
-  if (const std::string *const image = shown_in(at)) {
+  // A lone stage drawn alone is marked at its file's row, as its rows would be.
+  if (const std::string *const image = shown_in(at); image && !drawn_alone(*image)) {
     const std::string_view node = node_of(*image);
     if (node != box.name) {
       if (const std::optional<std::size_t> row = inner(node))

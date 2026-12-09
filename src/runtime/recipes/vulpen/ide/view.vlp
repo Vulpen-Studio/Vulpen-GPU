@@ -35,6 +35,8 @@
 #   Tooltip    tooltip                the line a menubar button sends, below it, as the
 #                                     pointer rests there, over the desk
 #   Modes      modes + image          edit or perform: the desk, or the view presented
+#   Stand-ins  stand-ins              the stage a lone .vert or .frag lacks, which a
+#                                     desk's graph lends it to draw it alone in its box
 [manifest]
 version = 1
 
@@ -169,6 +171,11 @@ recipe = menu
 # What is presented, over the whole window in perform mode; in edit mode it has no room.
 [node "ide.screen"]
 recipe = image
+
+# The stages a lone .vert or .frag lacks, which each desk's graph names in its stand_ins
+# param (graph.log); they draw nothing themselves.
+[node "ide.stand-ins"]
+recipe = stand-ins
 
 [connection "viewport"]
 from = ide.viewport.area

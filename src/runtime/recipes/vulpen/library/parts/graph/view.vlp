@@ -15,10 +15,14 @@
 #   previews   what the boxes show behind their rows, a box's one at most, its node's or
 #              a node's inside it, which graph preview sets: an image by node.port, or a
 #              file's rows by its path from the view's folder, and its range, as
-#              tone/Tone.comp:3-8; none by default
+#              tone/Tone.comp:3-8; none by default. A lone .vert or .frag given no range
+#              is drawn alone instead, while stand_ins is set
 #   interact   the node whose box's image takes the pointer's presses and the wheel, as
 #              the output panel's interact gives its picture them, which the toggle at
 #              the right of a box's name sets; none by default
+#   stand_ins  the node of its own view, as the stand-ins part, that lends a node's lone
+#              .vert or .frag the stage it lacks, so its box draws it alone at its size,
+#              or says why it cannot; none by default
 # Its commands: select, selected, select find, arrange, cd, graph show, graph pin and
 # graph preview. A box's image draws through previews, which its host connects to a
 # previews part. A right press on a box lists graph preview with the images its node, or

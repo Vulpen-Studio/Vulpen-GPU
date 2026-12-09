@@ -240,6 +240,11 @@ private:
                      const std::vector<std::string> &previewed) const;
   void follow_code(VP::Cook &frame);
   const std::vector<CodeRow> *code_in(std::size_t at) const;
+  bool drawn_alone(std::string_view entry) const;
+  std::optional<std::uint32_t> alone_image(VP::Cook &frame,
+                                           const std::string &entry,
+                                           const VP_VIEW::Rect &room,
+                                           std::size_t columns);
   void write_code(std::span<const CodeRow> code,
                   glm::vec2 text,
                   glm::uvec2 cell,
@@ -325,6 +330,21 @@ private:
   // for none. Whether a press on it hands its project the pointer till it is let go.
   std::string _interact;
   bool _handing = false;
+  // The node of its own view that lends a lone .vert or .frag the stage it lacks, so a
+  // box asked to show that file given no range draws it alone, as its stand_ins param
+  // names it; none for none, and the box shows the file's rows, as for any file.
+  std::string _stand_ins;
+  // The files of the view shown that are their node's one draw stage, a .vert or a .frag
+  // alone, by their path from the view's folder, as a previews entry names a file.
+  std::vector<std::string> _lone;
+  // Why each previews entry drawn alone draws nothing, said once, with the rows its box
+  // shows in the image's place, laid out columns wide.
+  struct Refusal {
+    std::string why;
+    std::size_t columns = 0;
+    std::vector<CodeRow> rows;
+  };
+  std::map<std::string, Refusal, std::less<>> _alone_refused;
   const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
   VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
   bool _head = false; // it answers the graph's commands for all of them
