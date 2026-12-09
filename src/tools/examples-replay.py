@@ -447,9 +447,8 @@ def examples(scratch: Path) -> list[Example]:
     ]
     every.append(e)
 
-    # triangle-compute: two nodes by new, a connection to a misspelled port, which the line
-    # takes and the bind refuses; made again by its name, it joins the misspelled reader,
-    # so it is let go of and made again.
+    # triangle-compute: two nodes by new; a port misspelled once the build bound its node,
+    # refused naming the ports it reads, then spelled right.
     e = Example("triangle-compute")
     e.steps = [
         ok(f"view new {e.copy}"),
@@ -457,9 +456,10 @@ def examples(scratch: Path) -> list[Example]:
         *made(e.name, "screen"),
         ok("node set raster invocations=65536 param=frames_per_turn=600",
            "node set screen vertex_count=3 instance_count= param="),
-        ok("connect canvas raster.canvas screen.pictur"),
-        ok("connect canvas raster.canvas screen.picture"),
-        ok("disconnect canvas"),
+        # Once the build is idle: a node it has not built yet takes any port's name, and
+        # whether the build ends before this line depends on how fast the lines run.
+        settled("connect canvas raster.canvas screen.pictur",
+                refused="screen.pictur names no port"),
         ok("connect canvas raster.canvas screen.picture"),
         no("image clear screen.picture", "no image a node's C++ fills"),
         ok("view save"),
