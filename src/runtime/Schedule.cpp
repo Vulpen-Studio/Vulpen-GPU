@@ -185,8 +185,8 @@ struct Schedule::Lone {
 std::vector<const Node *> Schedule::order(const View &view) {
   std::unordered_map<std::string_view, std::size_t> index; // into view.nodes, by name
   index.reserve(view.nodes.size());
-  for (const Node &node : view.nodes)
-    index.emplace(node.name, index.size());
+  for (std::size_t at = 0; at < view.nodes.size(); ++at)
+    index.emplace(view.nodes[at].name, at);
   std::vector<std::size_t> waits(view.nodes.size()); // writers not placed yet
   std::vector<std::vector<std::size_t>> readers(view.nodes.size());
   // A view's window comes from its own schedule, whose passes run before this one's.

@@ -704,12 +704,18 @@ void check_copies(const View &view) {
 }
 
 // The view's node names, so a flatten's checks find a name without walking every node:
-// every edit flattens its view, which may hold hundreds of nodes (C03).
+// every edit flattens its view, which may hold hundreds of nodes (C03). A load refuses a
+// name given twice in a file, but a node of the view may take the name of one a recipe
+// unfolds, and the two would share the connections that name them.
 using Names = std::unordered_set<std::string_view>;
 Names names_in(const View &flat) {
   Names names(flat.nodes.size());
   for (const Node &node : flat.nodes)
-    names.insert(node.name);
+    if (!names.insert(node.name).second)
+      fail("{}node {} is named twice in the view as it runs: a recipe a node uses "
+           "unfolds a node of that name too",
+           at(node),
+           node.name);
   return names;
 }
 

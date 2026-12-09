@@ -313,6 +313,11 @@ two to lines -> the same
 ~("a/:Z0a") -> true
 ~("a90") -> true
 
+## Manifest.cpp/names_in
+a x x.y x.y: throws "view.vlp:9: node x.y is named twice in the view as it runs: a recipe a node uses unfolds a node of that name too"
+a x x.y: a x x.y
+none: 
+
 ## Manifest.cpp/place
 ("", "", "1") -> "\n\n"
 ("", ".", "1") -> "\n.\n"

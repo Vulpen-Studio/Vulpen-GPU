@@ -252,6 +252,28 @@ void cases(Bench &bench) {
     }
   });
 
+  // The names a flatten's checks look in: a name twice is refused, as a node of a view
+  // taking the name of one a recipe unfolds gives it, the second named where it was read.
+  bench.check("Manifest.cpp/names_in", [](Rows &rows) {
+    const auto names = [](std::vector<std::string> named) {
+      View view;
+      for (std::string &name : named)
+        view.nodes.push_back({.name = std::move(name), .where = "view.vlp:9"});
+      try {
+        std::vector<std::string> sorted;
+        for (const std::string_view name : names_in(view))
+          sorted.emplace_back(name);
+        std::ranges::sort(sorted);
+        return joined(sorted, " ");
+      } catch (const std::exception &refused) {
+        return "throws " + escaped(refused.what());
+      }
+    };
+    rows.row("none: " + names({}));
+    rows.row("a x x.y: " + names({"a", "x", "x.y"}));
+    rows.row("a x x.y x.y: " + names({"a", "x", "x.y", "x.y"}));
+  });
+
   // Its callers pass an absolute path, as a manifest's folder and the command port
   // resolve them (RP02), so its rows' paths are from the sandbox.
   bench.sweep(
