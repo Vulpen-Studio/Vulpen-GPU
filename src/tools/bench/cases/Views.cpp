@@ -193,9 +193,9 @@ std::string framed_views(Views &views) {
 
 // Lines one after another, as session's, on copies of wave, the triangle, its computed
 // twin and its points, ray-cubes and the fail-loud view, each followed by what a run
-// does before a frame
-// (Runtime::prepare): the rebuild, the pull with what the frame before read, and the
-// passes gathered; a row each, with the views and the passes. A line starting with # is
+// does before a frame (Runtime::prepare): the rebuild, the pull with what the frame
+// before read, and the passes gathered; a row each, with the views and the passes, and
+// the lines the log kept at level, from warn up. A line starting with # is
 // the bench's own, between two frames: "#unread view/node/port" says that input read
 // nothing the frame before (Cook::unread), "#read" takes that back, and
 // "#wake view/node/port" says it read as this frame cooks, then wakes the views, each as
@@ -208,7 +208,8 @@ std::string framed_views(Views &views) {
 // it does (Cook::preview), answering the slot handed or none.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
-            const std::vector<std::string_view> &lines) {
+            const std::vector<std::string_view> &lines,
+            Level level = Level::error) {
   on_window(rows, [&](Gpu &, const Window &window) {
     const std::filesystem::path folder = planted(rows, tree);
     for (const char *const project : {"projects/wave",
@@ -219,7 +220,7 @@ void framed(Rows &rows,
                                       "src/tools/tests/mistakes"})
       copy_built(rows.repo() / project,
                  folder / std::filesystem::path(project).filename());
-    auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+    auto stage = rows.quiet([&] { return std::make_unique<Stage>(window, level); });
     auto run =
         rows.quiet([&] { return std::make_unique<Session>(*stage, debug_mirror(rows)); });
     const std::string started = rows.quiet([&] {
@@ -645,6 +646,32 @@ void cases(Bench &bench) {
             "view close rc",
             "#image tc rc/tone.picture"});
   });
+  // An image of a view that needs the view asking first, as it hosts it, or asks for the
+  // asker's image in turn, is refused, as its passes cannot come first: none, said once
+  // as the refusal begins. Of two views asking each other, the one asking already keeps
+  // its image; the other's ask goes through once it no longer does. A view asked of runs
+  // while its host rests: inner, the fail-loud view hosted by rc, which rests beside tc
+  // presenting raster.
+  bench.check("Views.cpp/frames, an image asked round a cycle", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "view add tc ../triangle-compute/view.vlp",
+            "tc: disconnect canvas",
+            "tc: connect show raster: screen.picture",
+            "view add rc ../ray-cubes/view.vlp",
+            "rc: view add inner ../mistakes/view.vlp",
+            "#image inner rc/tone.picture",
+            "#image inner rc/tone.picture",
+            "#image tc inner/paint.color",
+            "#image tc inner/paint.color",
+            "#image tc rc/tone.picture, rc tc/raster.canvas",
+            "#image tc rc/tone.picture, rc tc/raster.canvas",
+            "#image rc tc/raster.canvas",
+            "#image rc tc/raster.canvas",
+            "#image rc tc/raster.canvas"},
+           Level::warn);
+  });
   for (const char *const id : {"Views.cpp/edits, undo and redo",
                                "Views.cpp/a line that moved where lines go, undone",
                                "Views.cpp/undo of a line that moved no lines",
@@ -659,7 +686,8 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, images shown and cleared",
-                               "Views.cpp/frames, another view's image asked"}) {
+                               "Views.cpp/frames, another view's image asked",
+                               "Views.cpp/frames, an image asked round a cycle"}) {
     carries_layer(bench, id);
     takes_the_main_thread(bench, id);
     bench.leaves_out(id,

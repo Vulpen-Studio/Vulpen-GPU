@@ -487,6 +487,8 @@ bool Views::pull(const Unread &unread, bool rebuilt, bool framed) {
   if (framed) {
     _previewed.swap(_previewing);
     _previewing.clear();
+    _refused.swap(_refusing);
+    _refusing.clear();
   }
   for (const std::unique_ptr<Hosted> &hosted : _hosted) {
     if (hosted->removed || !hosted->schedule)
@@ -609,10 +611,11 @@ bool Views::show(Hosted &hosted, bool rebuilt) {
 bool Views::rests(const Hosted &hosted, const Unread &unread) const {
   if (hosted.name.empty())
     return false;
-  if (const Hosted *const host = this->hosted(hosted.parent); host && host->resting)
-    return true;
+  // Before its host's rest, as a view asked of does not rest (Cook::preview).
   if (previewed(hosted.name))
     return false;
+  if (const Hosted *const host = this->hosted(hosted.parent); host && host->resting)
+    return true;
   const auto presenting = [&](const std::unique_ptr<Hosted> &other) {
     return other.get() != &hosted && !other->removed && other->parent == hosted.parent &&
            presents(*other);
@@ -827,12 +830,17 @@ std::span<const NodePort> Views::ports(std::string_view name) {
 
 // Another view's image only: a view's own images its nodes sample by connections, which
 // place the barriers (V10). Handed from the frame after the first ask, once the passes
-// were gathered with the sampled view's first.
+// were gathered with the sampled view's first; never by a view that needs the view
+// asking first (needs), which the log says once.
 std::optional<std::uint32_t>
 Views::preview(std::string_view from, std::string_view name, std::string_view image) {
   const Hosted *const found = hosted(name);
   if (from == name || !found || found->removed || !found->schedule)
     return std::nullopt;
+  if (const Hosted *const asker = hosted(from); asker && needs(*found, *asker)) {
+    refusing(from, name);
+    return std::nullopt;
+  }
   asking(from, name);
   if (!previewed(from, name))
     return std::nullopt;
@@ -841,8 +849,9 @@ Views::preview(std::string_view from, std::string_view name, std::string_view im
 
 // As for an image: the view asked of comes first in the passes and does not rest, and
 // its schedule makes the draw before the next frame's passes, which hand it on. A node of
-// the view asking is refused, as its own draws would sample the image before its pass;
-// one of a view not hosted, or not built yet, answers none.
+// the view asking is refused, as its own draws would sample the image before its pass,
+// and one of a view that needs the view asking first; one of a view not hosted, or not
+// built yet, answers none.
 Alone Views::preview_alone(std::string_view from,
                            std::string_view by,
                            std::string_view name,
@@ -855,6 +864,9 @@ Alone Views::preview_alone(std::string_view from,
   const Hosted *const found = hosted(name);
   if (!found || found->removed || !found->schedule)
     return {};
+  if (const Hosted *const asker = hosted(from); asker && needs(*found, *asker))
+    return {.refused = "its view needs the view asking first, as it hosts it, takes its "
+                       "window or previews it, or a view that does"};
   asking(from, name);
   const Alone alone = found->schedule->alone(from, by, node, {size.x, size.y}, lender);
   return previewed(from, name) ? alone : Alone{.refused = alone.refused};
@@ -867,6 +879,59 @@ void Views::asking(std::string_view from, std::string_view name) {
         return pair.first == from && pair.second == name;
       }))
     _previewing.emplace_back(from, name);
+}
+
+// Breadth first from then, each view once, in a list whose room is kept, so asking every
+// frame allocates nothing (CPP10). A connection from a view's window is looked for before
+// taker, which reads every view's.
+bool Views::needs(const Hosted &then, const Hosted &first) {
+  const auto asked =
+      [](const Previews &pairs, std::string_view from, std::string_view to) {
+        return std::ranges::any_of(pairs, [&](const auto &pair) {
+          return pair.first == from && pair.second == to;
+        });
+      };
+  _walked.assign(1, &then);
+  for (std::size_t at = 0; at < _walked.size(); ++at) {
+    const Hosted &view = *_walked[at];
+    for (const std::unique_ptr<Hosted> &other : _hosted) {
+      if (other->removed || std::ranges::find(_walked, other.get()) != _walked.end())
+        continue;
+      const auto takes = [&](const Connection &connection) {
+        return connection.from.view() && connection.from.node == other->name;
+      };
+      if ((!other->name.empty() && other->parent == view.name) ||
+          asked(_previewed, view.name, other->name) ||
+          asked(_previewing, view.name, other->name) ||
+          (std::ranges::any_of(view.next().connections, takes) &&
+           taker(*other) == &view)) {
+        if (other.get() == &first)
+          return true;
+        _walked.push_back(other.get());
+      }
+    }
+  }
+  return false;
+}
+
+void Views::refusing(std::string_view from, std::string_view name) {
+  const auto pair = [&](const auto &each) {
+    return each.first == from && each.second == name;
+  };
+  if (std::ranges::any_of(_refusing, pair))
+    return;
+  _refusing.emplace_back(from, name);
+  const auto named = [](std::string_view view) {
+    return view.empty() ? std::string_view("the view vulpen started with") : view;
+  };
+  if (std::ranges::none_of(_refused, pair))
+    _wiring.log.write(Level::warn,
+                      Tag::run,
+                      std::format("{} shows no image of {}, which needs it first, as it "
+                                  "hosts it, takes its window or previews it, or a view "
+                                  "that does",
+                                  named(from),
+                                  named(name)));
 }
 
 bool Views::previewed(std::string_view from, std::string_view name) const {

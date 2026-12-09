@@ -134,6 +134,13 @@ private:
   bool previewed(std::string_view from, std::string_view name) const;
   bool previewed(std::string_view name) const;
   void asking(std::string_view from, std::string_view name);
+  // Whether the view then needs the view first before it, as gather orders them: then
+  // hosts it, takes its window or previews it, the frame before or this one so far, or
+  // needs a view that does, in turn. So a view may not preview one that needs it, as the
+  // one asked of could not come first, and a pass would wait on itself (V10).
+  bool needs(const Hosted &then, const Hosted &first);
+  // Said once as it begins: an ask refused the frame before too was said then.
+  void refusing(std::string_view from, std::string_view name);
   void check(std::string_view name, const View &view) override;
   void write(std::string_view name) override;
   std::vector<std::string> names() override;
@@ -205,6 +212,11 @@ private:
   using Previews = std::vector<std::pair<std::string, std::string>>;
   Previews _previewing;
   Previews _previewed;
+  // The asks refused as the view asked of needs the view asking: this frame's and the
+  // frame before's, so each refusal is said once.
+  Previews _refusing;
+  Previews _refused;
+  std::vector<const Hosted *> _walked; // needs' views, its room kept (CPP10)
   const Hosted *_owner = nullptr; // the window's, as the last rebuild chose it
   bool _refit = false;            // since refit, till the next rebuild
   std::unique_ptr<Undo> _steps;   // the lines undo takes back, and their file port
