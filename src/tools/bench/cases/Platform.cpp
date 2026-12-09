@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -264,19 +265,40 @@ void cases(Bench &bench) {
       },
       domain::CodePoint{});
 
-  // Whether a number names a process that runs, as a run's mark is read: none is 0;
-  // 4194304 is past the largest number Linux gives, so none runs, and this process runs,
-  // asked after it, whose signal left errno as no process (ESRCH); a number past what
-  // pid_t holds would signal every process, so none runs.
-  bench.check("Platform.cpp/process_runs", [](Rows &rows) {
-    const std::array<std::pair<std::string_view, unsigned long>, 4> named{{
-        {"0", 0},
-        {"4194304", 4194304},
-        {"this process", process_id()},
-        {"the largest unsigned long", std::numeric_limits<unsigned long>::max()},
-    }};
-    for (const auto &[said, process] : named)
-      rows.row(std::format("{} -> {}", said, process_runs(process) ? "runs" : "ended"));
+  // The lock each run of a view holds while it lives, as a start reads it: alone with
+  // none held; beside another while one holds it, here a second open of this process, as
+  // flock and Windows' sharing hold an open file, not a process; still beside the one
+  // left once the first lets go, and alone once each has; its folder is made when
+  // missing, and one that cannot be, under a file, throws naming the lock.
+  bench.check("Platform.cpp/SharedLock", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {"a=1"});
+    const std::filesystem::path file = folder / "running.lock";
+    std::vector<std::unique_ptr<SharedLock>> held;
+    const auto take = [&](std::string_view said) {
+      held.push_back(std::make_unique<SharedLock>(file));
+      rows.row(std::format(
+          "{} -> {}", said, held.back()->alone() ? "alone" : "beside another"));
+    };
+    take("none held");
+    take("the first holding it");
+    held.erase(held.begin());
+    take("the first let go, the second holding it");
+    held.clear();
+    take("each let go");
+    held.clear();
+    for (const auto &[said, lock] :
+         {std::pair{"a folder missing", folder / "missing" / "running.lock"},
+          std::pair{"a folder under a file", folder / "a" / "b" / "running.lock"}}) {
+      try {
+        const SharedLock taken(lock);
+        rows.row(
+            std::format("{} -> {}", said, taken.alone() ? "alone" : "beside another"));
+      } catch (const std::exception &failure) {
+        const bool named = std::string_view(failure.what()).find(lock.string()) !=
+                           std::string_view::npos;
+        rows.row(std::format("{} -> throws{}", said, named ? ", naming it" : ""));
+      }
+    }
   });
 
   // The terminal as a run sees it: whether it shows colors and how wide a row is follow

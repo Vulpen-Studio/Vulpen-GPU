@@ -18,12 +18,15 @@ away as it ends by itself, quit restart's run before the new vulpen starts, so a
 that finds the mark of a process gone knows the run before crashed, and the desks bring
 the boxes' previews back off. Gone wrong, every start would seem to follow a crash, or
 none would, and nothing says so: so neither vulpen here may leave its mark, nor the new
-one take quit restart for a crash; then a start that finds the mark of a process gone
-says so, one that finds the mark of a process still running, the test's own, says
-nothing, and both take the mark away again.
+one take quit restart for a crash. Then a start that finds the mark while no run holds
+the lock beside it says so, whether its process is gone or another process holds its
+number since, as the test's own does; one that finds the lock held, as a run of the view
+still living holds it and the test does here, says nothing; and each takes the mark
+away again.
 
 Usage: python3 src/tools/tests/restart.py VULPEN
 """
+import contextlib
 import os
 import re
 import shutil
@@ -58,6 +61,18 @@ FRAME = re.compile(r"probe: frame +(\d+):")
 CRASHED = "did not end by itself"
 
 
+@contextlib.contextmanager
+def held(lock: Path):
+    """The lock beside the mark, held as a run of the view holds it while it lives:
+    shared, by flock; on Windows an open file alone keeps a start from opening it with
+    no sharing, which it tries first."""
+    with open(lock, "a+b") as handle:
+        if os.name != "nt":
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_SH)
+        yield
+
+
 def main() -> None:
     vulpen = sys.argv[1]
     with tempfile.TemporaryDirectory() as temporary:
@@ -78,12 +93,17 @@ def main() -> None:
         left = mark.exists()
         gone = subprocess.Popen([sys.executable, "-c", ""])
         gone.wait()
-        found = []  # for a mark of a process gone, then of one running: said, left
-        for process in (gone.pid, os.getpid()):
+        # A mark of a process gone, of one running that holds no lock, and of a run
+        # still living, which holds it: what the start said, and whether the mark is left.
+        found = []
+        for process, living in ((gone.pid, False), (os.getpid(), False),
+                                (os.getpid(), True)):
             mark.parent.mkdir(exist_ok=True)
             mark.write_text(f"process = {process}\n", encoding="utf-8")
-            _, said = run(vulpen, [folder / "host" / "view.vlp", "--frames", 2,
-                                   "--log", "info"])
+            lock = mark.with_name("running.lock")
+            with held(lock) if living else contextlib.nullcontext():
+                _, said = run(vulpen, [folder / "host" / "view.vlp", "--frames", 2,
+                                       "--log", "info"])
             found.append((CRASHED in said, mark.exists()))
     frames = [int(frame) for frame in matches(FRAME, output)]
     failures = []
@@ -100,9 +120,9 @@ def main() -> None:
     if left or CRASHED in output:
         failures.append("a run left its mark, or the new vulpen took quit restart for a "
                         "crash")
-    if found != [(True, False), (False, False)]:
-        failures.append(f"a start read a mark wrong (said, left: gone, then running): "
-                        f"{found}")
+    if found != [(True, False), (True, False), (False, False)]:
+        failures.append(f"a start read a mark wrong (said, left: gone, a number held, "
+                        f"a run living): {found}")
     if failures:
         sys.exit("restart: " + "; ".join(failures) + f"\n{output}")
 

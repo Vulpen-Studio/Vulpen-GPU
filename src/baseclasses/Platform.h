@@ -64,9 +64,6 @@ std::string type_name(const char *name);
 
 // This process's number, as the system names it.
 unsigned long process_id();
-// Whether the process a number names runs: one a person may not look at runs too, and 0
-// names none.
-bool process_runs(unsigned long process);
 
 // Machine code loaded while running. Only a dev build loads node C++ this way; a
 // release build links the same code in.
@@ -139,6 +136,26 @@ public:
   ~FileLock();
   FileLock(const FileLock &) = delete;
   FileLock &operator=(const FileLock &) = delete;
+
+private:
+  struct Held;
+  std::unique_ptr<Held> _held; // the open file, whose closing lets go
+};
+
+// A file held while this lives, beside every other process holding it too, which the
+// system lets go of however the process ends, a kill or the power gone included: so a
+// run can tell whether another run still lives, where a process number another process
+// may hold since could not. The file and its folder are made when missing, and stay.
+// Throws naming the file.
+class SharedLock {
+public:
+  explicit SharedLock(const std::filesystem::path &file);
+  ~SharedLock();
+  SharedLock(const SharedLock &) = delete;
+  SharedLock &operator=(const SharedLock &) = delete;
+
+  // Whether no other process held the file as this one took it.
+  bool alone() const;
 
 private:
   struct Held;

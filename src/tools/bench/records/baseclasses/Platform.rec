@@ -1333,6 +1333,14 @@ holds: a save then a read gives the text back, over 70 rows
 a library no file holds -> false
 libc.so.6 -> true
 
+## Platform.cpp/SharedLock
+a folder missing -> alone
+a folder under a file -> throws, naming it
+each let go -> alone
+none held -> alone
+the first holding it -> beside another
+the first let go, the second holding it -> beside another
+
 ## Platform.cpp/Terminal
 colors -> false; columns -> 80
 
@@ -1448,12 +1456,6 @@ a warning of no message -> message none, item 11, fresh true
 an error -> message "the device went away", item 9, fresh true
 information -> message none, item 0, fresh false
 this build hears sound -> true
-
-## Platform.cpp/process_runs
-0 -> ended
-4194304 -> ended
-the largest unsigned long -> ended
-this process -> runs
 
 ## Platform.cpp/resting
 buttons 000000000000000; axes 0 0 0 0 -1 -1

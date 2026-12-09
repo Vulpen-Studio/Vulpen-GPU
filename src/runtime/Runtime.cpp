@@ -275,16 +275,18 @@ private:
 // The mark a run leaves while it runs, in .vulpen/ beside the manifest vulpen starts
 // with: its process's number. The run takes it away as it ends by itself: by quit, as
 // its frames or its input run out, with a node in error as it starts, and by quit
-// restart before the new vulpen runs. One found as a run starts says the run before
-// ended some other way: a crash, a kill, a lost GPU or the power gone. Unless its
-// process still runs, as a run of the same view at once does: the newer takes the mark
-// over, and the older then leaves it be.
+// restart before the new vulpen runs. Every run of the view also holds the lock beside
+// it while it lives, which the system lets go of however the run ends. So a mark found
+// while no other run holds the lock says the run before ended some other way: a crash, a
+// kill, a lost GPU or the power gone, whichever process holds its number since. A run of
+// the same view at once finds the lock held: the newer takes the mark over, and the
+// older then leaves it be.
 class Running final {
 public:
   // Throws naming a file it cannot write.
-  explicit Running(std::filesystem::path file) : _file(std::move(file)) {
-    const std::optional<unsigned long> before = process_in(Files::text(_file));
-    _crashed = before && (*before == process_id() || !process_runs(*before));
+  explicit Running(std::filesystem::path file)
+      : _file(std::move(file)), _lock(lock_beside(_file)) {
+    _crashed = _lock.alone() && process_in(Files::text(_file));
     Files::save(_file, std::format("{}{} = {}\n", head, key, process_id()));
   }
 
@@ -311,8 +313,14 @@ public:
 private:
   static constexpr std::string_view head =
       "# The process running this view, which takes this file away as it ends by\n"
-      "# itself; a start that finds it, its process gone, knows the run crashed.\n";
+      "# itself; a start that finds it while no run holds running.lock knows the run\n"
+      "# crashed.\n";
   static constexpr std::string_view key = "process";
+  static constexpr std::string_view lock_file = "running.lock";
+
+  static std::filesystem::path lock_beside(const std::filesystem::path &mark) {
+    return std::filesystem::path(mark).replace_filename(lock_file);
+  }
 
   // The number its line names; none for none.
   static std::optional<unsigned long> process_in(std::string_view text) {
@@ -331,6 +339,7 @@ private:
   }
 
   const std::filesystem::path _file;
+  const SharedLock _lock; // held from before the mark is read till the run ends
   bool _crashed = false;
 };
 

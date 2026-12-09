@@ -231,6 +231,14 @@ void on_focus(GLFWwindow *window, int focused) {
     input->focus(focused == GLFW_TRUE);
 }
 
+// The folder a file goes in, made when missing; one that cannot be made is left for the
+// file's own open to name.
+void make_folder_of(const std::filesystem::path &file) {
+  std::error_code failed;
+  if (file.has_parent_path())
+    std::filesystem::create_directories(file.parent_path(), failed);
+}
+
 } // namespace
 
 // Its message where the build keeps them, else its number, each a value that outlives
@@ -435,10 +443,6 @@ void rename_over(const std::filesystem::path &from,
 
 unsigned long process_id() {
   return GetCurrentProcessId();
-}
-
-bool process_runs(unsigned long process) {
-  return process != 0 && running(process);
 }
 
 std::filesystem::path Files::executable() {
@@ -804,6 +808,46 @@ FileLock::~FileLock() {
   CloseHandle(_held->file);
 }
 
+struct SharedLock::Held {
+  HANDLE file = INVALID_HANDLE_VALUE;
+  bool alone = false;
+};
+
+// Opened first with no sharing, which fails while another process has it open, then
+// opened again shared for as long as this lives. Another start's open with no sharing
+// in between is waited out, as it closes at once.
+SharedLock::SharedLock(const std::filesystem::path &file)
+    : _held(std::make_unique<Held>()) {
+  make_folder_of(file);
+  const auto opened = [&](DWORD share) {
+    return CreateFileW(file.c_str(),
+                       GENERIC_READ | GENERIC_WRITE,
+                       share,
+                       nullptr,
+                       OPEN_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL,
+                       nullptr);
+  };
+  if (const HANDLE alone = opened(0); alone != INVALID_HANDLE_VALUE) {
+    _held->alone = true;
+    CloseHandle(alone);
+  } else if (GetLastError() != ERROR_SHARING_VIOLATION) {
+    throw last_error("CreateFileW " + file.string());
+  }
+  for (;;) {
+    _held->file = opened(FILE_SHARE_READ | FILE_SHARE_WRITE);
+    if (_held->file != INVALID_HANDLE_VALUE)
+      return;
+    if (GetLastError() != ERROR_SHARING_VIOLATION)
+      throw last_error("CreateFileW " + file.string());
+    Sleep(lock_retry);
+  }
+}
+
+SharedLock::~SharedLock() {
+  CloseHandle(_held->file);
+}
+
 #else
 
 std::filesystem::path Files::executable() {
@@ -902,14 +946,6 @@ bool held_elsewhere() {
 
 unsigned long process_id() {
   return static_cast<unsigned long>(getpid());
-}
-
-// A signal of 0 only asks whether the process could take one; one a person may not
-// signal runs too.
-bool process_runs(unsigned long process) {
-  return process != 0 &&
-         process <= static_cast<unsigned long>(std::numeric_limits<pid_t>::max()) &&
-         (kill(static_cast<pid_t>(process), 0) == 0 || errno == EPERM);
 }
 
 // A read after poll found input never waits; one that finds the end returns nothing.
@@ -1056,6 +1092,42 @@ FileLock::FileLock(const std::filesystem::path &file) : _held(std::make_unique<H
 }
 
 FileLock::~FileLock() {
+  close(_held->file);
+}
+
+struct SharedLock::Held {
+  int file = -1;
+  bool alone = false;
+};
+
+// flock as FileLock takes it, but tried alone first without waiting, which fails while
+// another process holds it, then held shared. flock lets go before it turns the one into
+// the other, so a start in between may find itself alone too, before either wrote what
+// it found.
+SharedLock::SharedLock(const std::filesystem::path &file)
+    : _held(std::make_unique<Held>()) {
+  make_folder_of(file);
+  _held->file = open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, lock_mode);
+  if (_held->file < 0)
+    throw std::system_error(errno, std::generic_category(), "open " + file.string());
+  const auto locked = [&](int how) {
+    while (flock(_held->file, how) != 0) {
+      if (errno == EWOULDBLOCK && (how & LOCK_NB) != 0)
+        return false;
+      if (errno != EINTR) {
+        const std::system_error failure(
+            errno, std::generic_category(), "flock " + file.string());
+        close(_held->file);
+        throw failure;
+      }
+    }
+    return true;
+  };
+  _held->alone = locked(LOCK_EX | LOCK_NB);
+  locked(LOCK_SH);
+}
+
+SharedLock::~SharedLock() {
   close(_held->file);
 }
 
@@ -1348,6 +1420,10 @@ VkSurfaceKHR Window::surface(VkInstance instance) const {
   if (glfwCreateWindowSurface(instance, _window, nullptr, &surface) != VK_SUCCESS)
     glfw_failed("glfwCreateWindowSurface");
   return surface;
+}
+
+bool SharedLock::alone() const {
+  return _held->alone;
 }
 
 namespace {
