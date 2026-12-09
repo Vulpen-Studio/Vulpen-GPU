@@ -234,7 +234,9 @@ Schedule::Schedule(const Wiring &wiring,
 // schedule it replaces ran it, rebuilt for the build's new code or for where its draws
 // go, says only what that one did not say as loud, so each is said once until the view
 // changes (A02): a project loaded, which the build swaps into right after, says it once,
-// and a mistake said quietly while its node waited for that build is said loud then.
+// and a mistake said quietly while its node waited for that build is said loud then. A
+// node's own log level, or the nearest it is inside, holds for these too (V09): a node at
+// log = error says no warning, as a stage that draws nothing on purpose.
 void Schedule::say_messages(const Schedule *replaced) const {
   const std::string file =
       (_view.file.parent_path().filename() / _view.file.filename()).generic_string();
@@ -270,7 +272,8 @@ void Schedule::say_messages(const Schedule *replaced) const {
                     bound.node->name);
     for (const std::string &message : says(bound))
       if (!said(message))
-        _wiring.log.write(level, Tag::nod, std::format("{}: {}", named, message));
+        _wiring.log.write(
+            level, bound.log, Tag::nod, {}, {}, std::format("{}: {}", named, message));
   }
 }
 
