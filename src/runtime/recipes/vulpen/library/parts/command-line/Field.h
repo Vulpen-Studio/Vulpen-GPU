@@ -16,8 +16,8 @@
 // it wraps in the field, with its edits and its search.
 namespace {
 
-// "Let your speech be alway with grace, seasoned with salt, that ye may know how ye ought
-// to answer every man." Colossians 4:6
+// "And it shall come to pass, that before they call, I will answer; and while they are
+// yet speaking, I will hear." Isaiah 65:24
 
 // A line typed, as an edit found it: its text and where its caret was.
 struct Line {
