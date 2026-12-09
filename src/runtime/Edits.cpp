@@ -1051,7 +1051,7 @@ void Edits::command(Call &call) {
 
 // A view closes only while no node of it, or of a view it hosts, holds work, as an
 // editor's changes, as quit refuses (A02), and a project only as its last view save left
-// it (1c): view close refuses, naming them, so a close never loses work by a slip, and
+// it: view close refuses, naming them, so a close never loses work by a slip, and
 // view close force goes on, a project's files put back first. Called once the close is
 // known to be one, so a refused one puts nothing back.
 void Edits::let_go(std::string_view view, bool force) {

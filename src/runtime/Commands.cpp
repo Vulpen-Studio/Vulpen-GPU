@@ -988,7 +988,7 @@ void Commands::command(Call &call) {
 }
 
 // The run ends before its next frame, unless quit finds what the end would lose, each
-// named: work a node holds, and a project's files no view save kept (1c). quit force
+// named: work a node holds, and a project's files no view save kept. quit force
 // ends it anyway, each such project's files put back as its last view save left them.
 // A run of projects alone, as a project vulpen started with and no app as the cli or the
 // ide, plays them rather than edits them: their files, changed meanwhile in an editor or
