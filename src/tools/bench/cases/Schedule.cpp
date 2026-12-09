@@ -8,9 +8,13 @@
 
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 // runtime/Schedule.cpp, with Checks.cpp and Binder.cpp, the three files of one class:
@@ -597,7 +601,57 @@ void cases(Bench &bench) {
       });
     });
   });
+  // What each pass of a frame took on the GPU, by its place among the frame's passes, as
+  // the engine reads it once the frame's fence passed: wave's two dispatches timed, then
+  // the first with no time, as a draw given nothing records none, then both again, then
+  // a frame of a GPU with no timestamps, which leaves them as they were.
+  bench.check("Schedule.cpp/Schedule::time", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    copy_built(rows.repo() / "projects/wave", folder / "wave");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      const std::string said = rows.quiet([&] {
+        Session session(*stage, debug_mirror(rows));
+        std::string text;
+        try {
+          session.start(*stage, folder / "wave" / "view.vlp");
+          std::vector<Pass> passes;
+          session.views->gather(passes);
+          Schedule &schedule = *session.views->schedules().front();
+          constexpr float none = std::numeric_limits<float>::quiet_NaN();
+          const std::vector<std::pair<std::string_view, std::vector<float>>> frames{
+              {"both timed", {0.5f, 0.25f}},
+              {"the first with no time", {none, 0.5f}},
+              {"both again", {1.0f, 0.5f}},
+              {"no timestamps", {}}};
+          for (const auto &[what, took] : frames) {
+            schedule.time(took);
+            text += std::string(what) + ":";
+            for (const Cost &cost : schedule.costs())
+              text += std::format(" {} timed {}, gpu {} last {};",
+                                  cost.node,
+                                  cost.timed,
+                                  cost.gpu,
+                                  cost.gpu_last);
+            text += "\n";
+          }
+        } catch (...) {
+          text = thrown();
+        }
+        session.views.reset();
+        return text;
+      });
+      for (const auto piece : std::views::split(said, '\n'))
+        if (const std::string_view line(piece.begin(), piece.end()); !line.empty())
+          rows.row(std::string(line));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   for (const char *const id : {"Schedule.cpp/every project",
+                               "Schedule.cpp/Schedule::time",
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
                                "Schedule.cpp/a mistake said once until the view changes",
