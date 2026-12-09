@@ -34,3 +34,9 @@ projects/wave/view.vlp node wave, invocations 4294967295 of local_size_x 64 -> e
 projects/wave/view.vlp node wave, invocations 64 of local_size_x 64 -> errors ""; warnings ""
 projects/wave/view.vlp node wave, invocations 65 of local_size_x 64 -> errors "invocations = 65 is not a multiple of local_size_x = 64"; warnings ""
 the device goes -> done
+
+## Checks.cpp/waits_for
+corners, drawing with face: waits for corners, which waits for its fragment node face, which the live build builds
+engine, counting from land: waits for engine, which waits for land
+land, not built: waits for land, which the live build builds
+land, saved since built: waits for land, which the live build builds

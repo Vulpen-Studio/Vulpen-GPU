@@ -105,6 +105,35 @@ void stages_of(Rows &rows, Stage &stage, const std::filesystem::path &project) {
 } // namespace
 
 void cases(Bench &bench) {
+  // Why a reader of a writer that waits waits too: for the writer, which the build makes,
+  // or rebuilds; for the node up the writer's chain it waits for; and for the writer
+  // whose wait is for a node its chain does not reach, as a vertex node's for its
+  // fragment node, which it says.
+  bench.check("Checks.cpp/waits_for", [](Rows &rows) {
+    const Node land{.name = "land"};
+    const Node engine{.name = "engine"};
+    const Node corners{.name = "corners"};
+    Bound unbuilt;
+    unbuilt.node = &land;
+    unbuilt.unbuilt = true;
+    unbuilt.errors = {"is not built yet: the live build builds it"};
+    rows.row("land, not built: " + waits_for(unbuilt, land));
+    unbuilt.unbuilt = false;
+    unbuilt.rebuilding = true;
+    rows.row("land, saved since built: " + waits_for(unbuilt, land));
+    Bound counting;
+    counting.node = &engine;
+    counting.errors = {
+        "invocations = seeded: waits for land, which the live build builds"};
+    counting.waits = 1;
+    rows.row("engine, counting from land: " + waits_for(counting, land));
+    Bound vertex;
+    vertex.node = &corners;
+    vertex.errors = {"waits for its fragment node face, which the live build builds"};
+    vertex.waits = 1;
+    rows.row("corners, drawing with face: " + waits_for(vertex, corners));
+  });
+
   bench.check("Checks.cpp/Schedule::check_stages", [](Rows &rows) {
     on_window(rows, [&](Gpu &, const Window &window) {
       auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });

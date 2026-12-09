@@ -65,11 +65,14 @@ const Node &awaited(const Bound &writer,
 }
 
 // Why a reader of a writer that waits for a build waits too, naming the node it waits
-// for.
+// for. A writer that waits for none up its chain, the build making it, or for a node the
+// chain does not reach, as a vertex node for its fragment node, says its own wait.
 std::string waits_for(const Bound &writer, const Node &built) {
-  if (&built == writer.node)
+  if (&built != writer.node)
+    return std::format("waits for {}, which waits for {}", writer.node->name, built.name);
+  if (writer.unbuilt || writer.rebuilding)
     return std::format("waits for {}, which the live build builds", built.name);
-  return std::format("waits for {}, which waits for {}", writer.node->name, built.name);
+  return std::format("waits for {}, which {}", built.name, writer.errors.front());
 }
 
 std::ptrdiff_t count_stage(const std::vector<std::string> &shaders,
