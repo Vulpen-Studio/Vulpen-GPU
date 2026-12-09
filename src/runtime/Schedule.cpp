@@ -159,6 +159,10 @@ struct Schedule::Lone {
   std::string lender; // as the node asking names it
   VkExtent2D size{};  // as last asked
   bool asked = true;  // since ready_alone last ran
+  // To be made again at the next ready_alone: new, asked at another size or of another
+  // lender, or a view rebuilt since. Else what it made stands, and a refusal too, so a
+  // box asking every frame costs no work and says nothing twice.
+  bool stale = true;
   // Its draw is among the passes gathered since its image was made, so a frame draws the
   // image before anything samples it.
   bool gathered = false;
@@ -1154,9 +1158,12 @@ Alone Schedule::alone(std::string_view from,
   }
   Lone &lone = **found;
   lone.asked = true;
-  lone.size = size;
-  if (lone.lender != lender)
+  if (lone.size.width != size.width || lone.size.height != size.height ||
+      lone.lender != lender) {
+    lone.size = size;
     lone.lender = lender;
+    lone.stale = true;
+  }
   if (!lone.refused.empty())
     return {.refused = lone.refused};
   if (!lone.gathered || !lone.drawn)
@@ -1170,6 +1177,8 @@ bool Schedule::ready_alone(std::span<Schedule *const> schedules) {
   bool changed = _lones.size() != before;
   for (const std::unique_ptr<Lone> &lone : _lones) {
     lone->asked = false;
+    if (!std::exchange(lone->stale, false))
+      continue;
     const auto asker = std::ranges::find_if(schedules, [&](const Schedule *each) {
       return each && each->_name == lone->from;
     });
@@ -1178,9 +1187,15 @@ bool Schedule::ready_alone(std::span<Schedule *const> schedules) {
   return changed;
 }
 
+void Schedule::stale_alone() {
+  for (const std::unique_ptr<Lone> &lone : _lones)
+    lone->stale = true;
+}
+
 // Its pipeline and image as its stages and size are now, and its draw as its node is
-// bound, or why it cannot draw (A02), said once at info, as the box shows it. Whether
-// what the passes hold of it changed.
+// bound, or why it cannot draw (A02), said once at info, as the box shows it. A refusal
+// keeps what was made, which a draw made again fits or remakes. Whether what the passes
+// hold of it changed.
 bool Schedule::make_alone(Lone &lone, const Schedule *asker) {
   const VkPipeline was = lone.pass.pipeline;
   const VkFramebuffer framed = lone.offscreen.framebuffer;
@@ -1200,9 +1215,6 @@ bool Schedule::make_alone(Lone &lone, const Schedule *asker) {
         _wiring.log.write(Level::info, Tag::nod, std::format("{} {}", lone.node, text));
     }
     lone.refused = failure.what();
-    lone.pipeline.reset();
-    lone.drawn.reset();
-    lone.offscreen = {};
     lone.pass = {};
     lone.gathered = false;
   }
@@ -1222,43 +1234,58 @@ std::pair<const Bound *, const Bound *> Schedule::alone_stages(const Lone &lone,
   const bool vertex = is_vertex(*bound->node);
   if (!vertex && !is_fragment(*bound->node))
     fail("its folder holds no lone .vert or .frag, which a box draws alone");
-  if (!bound->loaded())
-    fail("its {} is not built yet", bound->shaders_named.front());
   const std::string_view lacks = vertex ? fragment_stage : vertex_stage;
-  const Bound *const lent = asker ? asker->lender_of(lone.lender, lacks) : nullptr;
-  if (!lent && lone.lender.empty())
+  if (lone.lender.empty())
     fail("no node is named to lend it a {}, as the stand-ins part does", lacks);
-  if (!lent)
-    fail(
-        "{} holds no lone {} to lend it, as the stand-ins part does", lone.lender, lacks);
-  if (!lent->fields.empty())
+  if (!asker)
+    fail("{}, the view asking, is not built", lone.from);
+  const Bound &lent = asker->lender_of(lone.lender, lacks);
+  if (!lent.fields.empty())
     fail("{}'s {} declares a pass block, which a lent stage may not",
-         lent->node->name,
-         lent->shaders_named.front());
-  const Bound &vertices = vertex ? *bound : *lent;
-  const Bound &colors = vertex ? *lent : *bound;
+         lent.node->name,
+         lent.shaders_named.front());
+  const Bound &vertices = vertex ? *bound : lent;
+  const Bound &colors = vertex ? lent : *bound;
   for (const Field &field : vertices.fields)
     if (field.buffer() && writes(field.access))
       fail("its .vert writes {}, which a draw alone would write a second time",
            field.name);
+  if (!instance_number(*vertices.node)) {
+    const Field *const counted = vertices.field(vertices.node->instance_count);
+    if (!counted || counted->type == draw_count_type)
+      fail("its instances are counted on the GPU, which a box does not draw alone yet");
+  }
   meets(vertices, colors);
   return {&vertices, &colors};
 }
 
 // The node named, or the first inside it, whose folder holds the stage alone, bound
-// whole; null for none.
-const Bound *Schedule::lender_of(std::string_view lender, std::string_view stage) const {
-  if (lender.empty())
-    return nullptr;
+// whole; throws naming why none lends it (A02).
+const Bound &Schedule::lender_of(std::string_view lender, std::string_view stage) const {
+  bool named = false;
+  const Bound *waits = nullptr; // the first that holds it, left out or not built
   for (const Bound &each : _bound) {
-    const std::string_view name = each.node->name;
-    const bool inside =
-        name == lender || (name.starts_with(lender) && name.size() > lender.size() &&
-                           name[lender.size()] == '.');
-    if (inside && holds_alone(*each.node, stage) && each.loaded() && each.errors.empty())
-      return &each;
+    if (!within(each.node->name, lender))
+      continue;
+    named = true;
+    if (!holds_alone(*each.node, stage))
+      continue;
+    if (each.errors.empty() && each.loaded())
+      return each;
+    waits = waits ? waits : &each;
   }
-  return nullptr;
+  if (waits && !waits->errors.empty())
+    fail("{}, which lends it a {}, is left out: {}",
+         waits->node->name,
+         stage,
+         waits->errors.front());
+  if (waits)
+    fail("{}'s {}, which it lends, is not built yet",
+         waits->node->name,
+         waits->shaders_named.front());
+  if (!named)
+    fail("{} is no node of the view asking", lender);
+  fail("{} holds no lone {} to lend it, as the stand-ins part does", lender, stage);
 }
 
 // The .frag reads only what the .vert writes, each at its location as its type, and
@@ -1284,7 +1311,9 @@ void Schedule::meets(const Bound &vertices, const Bound &colors) {
     }
   const std::size_t colors_written = colors.stage(fragment_stage).outputs().size();
   if (colors_written != 1)
-    fail("its .frag writes {} colors, but a draw writes one", colors_written);
+    fail("{}'s .frag writes {} colors, but a draw writes one",
+         colors.node->name,
+         colors_written);
 }
 
 // Its pipeline, in a render pass of the format the .frag's color takes, with a depth
@@ -1301,6 +1330,7 @@ void Schedule::fit_alone(Lone &lone, const Bound &vertices, const Bound &colors)
   const Depth depth =
       std::ranges::any_of(vertices.fields, &Field::depth) ? Depth::dropped : Depth::none;
   const VkRenderPass render_pass = _wiring.pipelines.render_pass(format->format, depth);
+  const Bound &own = vertices.node->name == lone.node ? vertices : colors;
   std::vector<std::filesystem::path> spirv = vertices.spirv;
   std::ranges::copy(colors.spirv, std::back_inserter(spirv));
   std::vector<std::filesystem::file_time_type> built = vertices.built;
@@ -1315,11 +1345,10 @@ void Schedule::fit_alone(Lone &lone, const Bound &vertices, const Bound &colors)
     lone.pipeline.emplace(_wiring.pipelines, shaders, render_pass);
     lone.spirv = std::move(spirv);
     lone.built = std::move(built);
-    _wiring.log.write(
-        Level::info,
+    log(Level::info,
         Tag::nod,
-        std::format("{} drawn alone for {}: pipeline from {}'s {} and {}'s {}",
-                    lone.node,
+        own,
+        std::format("drawn alone for {}: pipeline from {}'s {} and {}'s {}",
                     lone.by,
                     vertices.node->name,
                     vertices.shaders_named.front(),
@@ -1344,18 +1373,18 @@ void Schedule::fit_alone(Lone &lone, const Bound &vertices, const Bound &colors)
                     .framebuffer = drawn.framebuffer(),
                     .extent = lone.size,
                     .depth = depth != Depth::none};
-  _wiring.log.write(Level::info,
-                    Tag::mem,
-                    std::format("{} drawn alone for {}: {} by {} pixels of {}",
-                                lone.node,
-                                lone.by,
-                                lone.size.width,
-                                lone.size.height,
-                                format->name));
+  log(Level::info,
+      Tag::mem,
+      own,
+      std::format("drawn alone for {}: {} by {} pixels of {}",
+                  lone.by,
+                  lone.size.width,
+                  lone.size.height,
+                  format->name));
 }
 
 // Its draw: the .vert's pass block and counts, a number of instances or the used length
-// of a buffer C++ writes, and what it reads, into its image.
+// of a buffer C++ writes, as alone_stages let through, and what it reads, into its image.
 Pass Schedule::alone_pass(Lone &lone, const Bound &vertices) {
   const std::optional<std::uint32_t> instances = instance_number(*vertices.node);
   Pass pass{.bind_point = VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -1364,13 +1393,9 @@ Pass Schedule::alone_pass(Lone &lone, const Bound &vertices) {
             .vertex_count = vertices.node->vertex_count,
             .instance_count = instances.value_or(0),
             .offscreen = &lone.offscreen};
-  if (!instances) {
-    const std::string_view counted = vertices.node->instance_count;
-    const Field *const field = vertices.field(counted);
-    if (!field || field->type == draw_count_type)
-      fail("its instances are counted on the GPU, which a box does not draw alone yet");
-    pass.instances = &_used.at(buffer_name(vertices.node->name, counted));
-  }
+  if (!instances)
+    pass.instances =
+        &_used.at(buffer_name(vertices.node->name, vertices.node->instance_count));
   for (const Field &field : vertices.fields)
     if (field.buffer() && reads(field.access))
       pass.reads.push_back(
@@ -1383,8 +1408,10 @@ Pass Schedule::alone_pass(Lone &lone, const Bound &vertices) {
 // as its draw read what the old schedule held.
 void Schedule::take_alone(Schedule &replaced) {
   _lones = std::exchange(replaced._lones, {});
-  for (const std::unique_ptr<Lone> &lone : _lones)
+  for (const std::unique_ptr<Lone> &lone : _lones) {
     lone->pass = {};
+    lone->stale = true;
+  }
 }
 
 // A node's own log level covers every line about it (V09).

@@ -232,7 +232,7 @@ void framed(Rows &rows,
     const auto frame = [&] {
       Views &views = *run->views;
       const bool rebuilt = views.rebuild();
-      const bool pulled = views.pull(reads, rebuilt);
+      const bool pulled = views.pull(reads, rebuilt, true);
       passes.clear();
       views.gather(passes);
       run->commands.frame();

@@ -477,11 +477,16 @@ const Views::Hosted *Views::taker(const Hosted &hosted) const {
   return nullptr;
 }
 
-bool Views::pull(const Unread &unread, bool rebuilt) {
+bool Views::pull(const Unread &unread, bool rebuilt, bool framed) {
   // The previews of the frame before decide this one's order and rests; a change of them
   // gathers the passes again, as does a change of the nodes drawn alone, which are made
-  // and dropped here, while the GPU runs no pass that reads them.
-  bool changed = std::exchange(_previewed, std::exchange(_previewing, {})) != _previewed;
+  // and dropped here, while the GPU runs no pass that reads them. The two lists swap, so
+  // their room is kept.
+  bool changed = framed && _previewing != _previewed;
+  if (framed) {
+    _previewed.swap(_previewing);
+    _previewing.clear();
+  }
   for (const std::unique_ptr<Hosted> &hosted : _hosted) {
     if (hosted->removed || !hosted->schedule)
       continue;
@@ -497,7 +502,10 @@ bool Views::pull(const Unread &unread, bool rebuilt) {
       changed = true;
     }
     changed = show(*hosted, rebuilt) || changed;
-    changed = hosted->schedule->ready_alone(_schedules) || changed;
+    if (rebuilt)
+      hosted->schedule->stale_alone();
+    if (framed)
+      changed = hosted->schedule->ready_alone(_schedules) || changed;
   }
   return changed;
 }
@@ -824,30 +832,40 @@ Views::preview(std::string_view from, std::string_view name, std::string_view im
   const Hosted *const found = hosted(name);
   if (from == name || !found || found->removed || !found->schedule)
     return std::nullopt;
-  const std::pair<std::string, std::string> pair(from, name);
-  if (std::ranges::find(_previewing, pair) == _previewing.end())
-    _previewing.push_back(pair);
+  asking(from, name);
   if (!previewed(from, name))
     return std::nullopt;
   return found->schedule->image_slot(image);
 }
 
 // As for an image: the view asked of comes first in the passes and does not rest, and
-// its schedule makes the draw before the next frame's passes, which hand it on.
+// its schedule makes the draw before the next frame's passes, which hand it on. A node of
+// the view asking is refused, as its own draws would sample the image before its pass;
+// one of a view not hosted, or not built yet, answers none.
 Alone Views::preview_alone(std::string_view from,
                            std::string_view by,
                            std::string_view name,
                            std::string_view node,
                            glm::uvec2 size,
                            std::string_view lender) {
+  if (from == name)
+    return {.refused = "it is a node of the view asking, which draws only another view's "
+                       "alone, whose passes come first"};
   const Hosted *const found = hosted(name);
-  if (from == name || !found || found->removed || !found->schedule)
+  if (!found || found->removed || !found->schedule)
     return {};
-  const std::pair<std::string, std::string> pair(from, name);
-  if (std::ranges::find(_previewing, pair) == _previewing.end())
-    _previewing.push_back(pair);
+  asking(from, name);
   const Alone alone = found->schedule->alone(from, by, node, {size.x, size.y}, lender);
   return previewed(from, name) ? alone : Alone{.refused = alone.refused};
+}
+
+// Each pair once a frame, found by its names before it is made, so asking again every
+// frame makes no strings.
+void Views::asking(std::string_view from, std::string_view name) {
+  if (std::ranges::none_of(_previewing, [&](const auto &pair) {
+        return pair.first == from && pair.second == name;
+      }))
+    _previewing.emplace_back(from, name);
 }
 
 bool Views::previewed(std::string_view from, std::string_view name) const {

@@ -48,20 +48,21 @@ three frames -> done
 01 started: no ask; passes []
 02 face and blend asked: face none yet; blend none yet; passes []
 03 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-03 said {mem} blend drawn alone for graph: 64 by 64 pixels of R8G8B8A8_UNORM
-03 said {mem} face drawn alone for graph: 64 by 64 pixels of R8G8B8A8_UNORM
-03 said {nod} blend drawn alone for graph: pipeline from vulpen.library.parts.stand-ins.vertex's Vertex.vert and blend's Blend.frag
-03 said {nod} face drawn alone for graph: pipeline from face's Face.vert and vulpen.library.parts.stand-ins.fragment's Fragment.frag
+03 said {mem} blend: drawn alone for graph: 64 by 64 pixels of R8G8B8A8_UNORM
+03 said {mem} face: drawn alone for graph: 64 by 64 pixels of R8G8B8A8_UNORM
+03 said {nod} blend: drawn alone for graph: pipeline from vulpen.library.parts.stand-ins.vertex's Vertex.vert and blend's Blend.frag
+03 said {nod} face: drawn alone for graph: pipeline from face's Face.vert and vulpen.library.parts.stand-ins.fragment's Fragment.frag
 04 face at 96 by 48: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
 05 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-05 said {mem} face drawn alone for graph: 96 by 48 pixels of R8G8B8A8_UNORM
-06 tf: param set clock frames_per_turn 300: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-07 corners, and face lent by missing: corners none yet; face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-08 asked again: corners refused: its folder holds no lone .vert or .frag, which a box draws alone; face refused: missing holds no lone .frag to lend it, as the stand-ins part does; blend an image; passes [draw of 3 vertices, 1 instances, into an image]
-08 said {nod} corners: drawn alone for graph: its folder holds no lone .vert or .frag, which a box draws alone
-08 said {nod} face: drawn alone for graph: missing holds no lone .frag to lend it, as the stand-ins part does
-09 none asked: no ask; passes [draw of 3 vertices, 1 instances, into an image]
-10 none asked again: no ask; passes []
+05 said {mem} face: drawn alone for graph: 96 by 48 pixels of R8G8B8A8_UNORM
+06 two pulls first, as a swap's: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
+07 tf: param set clock frames_per_turn 300, and two pulls first: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
+08 corners, face lent by missing, and one of the view asking: corners none yet; face an image; blend an image; vulpen.library.parts.stand-ins.vertex refused: it is a node of the view asking, which draws only another view's alone, whose passes come first; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
+09 asked again: corners refused: its folder holds no lone .vert or .frag, which a box draws alone; face refused: missing is no node of the view asking; blend an image; passes [draw of 3 vertices, 1 instances, into an image]
+09 said {nod} corners: drawn alone for graph: its folder holds no lone .vert or .frag, which a box draws alone
+09 said {nod} face: drawn alone for graph: missing is no node of the view asking
+10 none asked: no ask; passes [draw of 3 vertices, 1 instances, into an image]
+11 none asked again: no ask; passes []
 the device goes -> done
 
 ## Schedule.cpp/a mistake said once until the view changes

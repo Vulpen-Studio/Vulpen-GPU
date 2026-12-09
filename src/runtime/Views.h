@@ -81,9 +81,12 @@ public:
   // rests. One with no such view beside it, as a project the cli alone hosts, never rests
   // (V07). A view that shows an image in its window's place (view show) runs only what
   // that image needs, and the views taking its window sample it there; rebuilt: the
-  // schedules are new, so each takes that again. True when what runs changed, so the
-  // passes are gathered again.
-  bool pull(const Unread &unread, bool rebuilt);
+  // schedules are new, so each takes that again. A view previewed by another, as a
+  // graph's box asks for its image or a node of it drawn alone (Cook::preview), runs too.
+  // framed: a frame cooked since the pull before, whose asks this one takes; a swap pulls
+  // more than once before the frame that follows cooks. True when what runs changed, so
+  // the passes are gathered again.
+  bool pull(const Unread &unread, bool rebuilt, bool framed);
   // As a frame cooks, before next cooks: its view, resting while its host runs, wakes
   // once a view that cooked before it this frame read its window, as the ide does a
   // project's in the frame that shows its desk, so that frame draws it anew rather than
@@ -130,6 +133,7 @@ private:
   // so the view named comes first in the passes and does not rest.
   bool previewed(std::string_view from, std::string_view name) const;
   bool previewed(std::string_view name) const;
+  void asking(std::string_view from, std::string_view name);
   void check(std::string_view name, const View &view) override;
   void write(std::string_view name) override;
   std::vector<std::string> names() override;

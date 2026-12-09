@@ -455,8 +455,9 @@ void cases(Bench &bench) {
   // nothing of drawing nothing (V09); it hosts triangle-files as tf, whose face and blend
   // it asks for. A row a frame: what each ask answered, the passes, and each line the log
   // said of drawing alone, or at warn or worse. The first ask answers none, and the image
-  // comes once the passes drew it (V10); a refusal names why (A02); an ask that stops is
-  // dropped; a rebuild and a new size keep the box showing an image.
+  // comes once the passes drew it (V10); a refusal names why (A02), a node of the view
+  // asking too; an ask that stops is dropped; a rebuild and a new size keep the box
+  // showing an image, as do the pulls a swap makes before the frame cooks.
   bench.check("Schedule.cpp/a lone stage drawn alone", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::filesystem::path part = "vulpen/library/parts/stand-ins";
@@ -490,19 +491,29 @@ void cases(Bench &bench) {
           std::string_view node;
           std::string_view lender = "vulpen.library.parts.stand-ins";
           glm::uvec2 size{64, 64};
+          std::string_view view = "tf";
+        };
+        const auto unread = [](std::string_view, std::string_view, std::string_view) {
+          return false;
         };
         std::vector<Pass> passes;
         std::uint64_t frame = 0;
+        std::size_t swaps = 0; // pulls before the frame's, as Runtime::swap prepares
         const auto step = [&](std::string_view what,
                               std::string_view typed,
                               const std::vector<Ask> &asks) {
           if (!typed.empty())
             session.commands.send_typed(typed, (folder / "library").string());
           stage->engine.wait();
+          for (; swaps > 0; --swaps) {
+            const bool again = session.views->rebuild();
+            if (session.views->pull(unread, again, false) || again) {
+              passes.clear();
+              session.views->gather(passes);
+            }
+          }
           const bool rebuilt = session.views->rebuild();
-          const bool pulled = session.views->pull(
-              [](std::string_view, std::string_view, std::string_view) { return false; },
-              rebuilt);
+          const bool pulled = session.views->pull(unread, rebuilt, true);
           if (rebuilt || pulled) {
             passes.clear();
             session.views->gather(passes);
@@ -511,7 +522,7 @@ void cases(Bench &bench) {
           std::vector<std::string> answers;
           for (const Ask &ask : asks) {
             const Alone alone = session.commands.preview_alone(
-                "", "graph", "tf", ask.node, ask.size, ask.lender);
+                "", "graph", ask.view, ask.node, ask.size, ask.lender);
             answers.push_back(std::format("{} {}",
                                           ask.node,
                                           !alone.refused.empty()
@@ -554,14 +565,20 @@ void cases(Bench &bench) {
         step("asked again", {}, {{"face"}, {"blend"}});
         step("face at 96 by 48", {}, {{.node = "face", .size = {96, 48}}, {"blend"}});
         step("asked again", {}, {{.node = "face", .size = {96, 48}}, {"blend"}});
-        step("tf: param set clock frames_per_turn 300",
+        swaps = 2;
+        step("two pulls first, as a swap's",
+             {},
+             {{.node = "face", .size = {96, 48}}, {"blend"}});
+        swaps = 2;
+        step("tf: param set clock frames_per_turn 300, and two pulls first",
              "tf: param set clock frames_per_turn 300",
              {{.node = "face", .size = {96, 48}}, {"blend"}});
-        step("corners, and face lent by missing",
+        step("corners, face lent by missing, and one of the view asking",
              {},
              {{"corners"},
               {.node = "face", .lender = "missing", .size = {96, 48}},
-              {"blend"}});
+              {"blend"},
+              {.node = "vulpen.library.parts.stand-ins.vertex", .view = ""}});
         step("asked again",
              {},
              {{"corners"},

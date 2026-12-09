@@ -486,7 +486,9 @@ private:
   void swap(std::span<const std::string> failed);
   void open_window(const std::string &title);
   Relaunch restarted(std::uint64_t ran);
-  void prepare();
+  // framed: the frame before cooked, so its previews are taken (Views::pull); a swap
+  // prepares too, before the frame after it cooks.
+  void prepare(bool framed = false);
   void gather();
   bool ok() const;
   // The run ends failing: the log keeps what led there (RC09). Returns the run's code.
@@ -800,7 +802,7 @@ void Runtime::loop() {
       }
     if (_ports.relisted())
       _views->relist();
-    prepare();
+    prepare(true);
     _ports.frame();
     _commands.frame();
     const std::uint64_t frame = _options.first_frame + frames;
@@ -933,7 +935,7 @@ void Runtime::swap(std::span<const std::string> failed) {
 // draw into, and closes once no node of any view draws into it, which the log says at
 // the level a run prints by default, as a window gone with the run going on is never
 // silent.
-void Runtime::prepare() {
+void Runtime::prepare(bool framed) {
   if (_views->shows() != _window.has_value() && !_windowless) {
     _log.write(_window ? Level::warn : Level::info,
                Tag::run,
@@ -975,7 +977,8 @@ void Runtime::prepare() {
       [&](std::string_view view, std::string_view node, std::string_view port) {
         return _ports.was_unread(view, node, port);
       },
-      rebuilt);
+      rebuilt,
+      framed);
   if (rebuilt || pulled)
     gather();
 }

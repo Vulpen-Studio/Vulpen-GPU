@@ -177,11 +177,15 @@ public:
               std::string_view node,
               VkExtent2D size,
               std::string_view lender);
-  // Before the frame's passes are gathered, as Views::pull runs while no pass runs:
-  // drops each node drawn alone that no node asked for since, and makes the pipeline,
-  // image and draw of each other as its stages and size are now, its lender looked for
-  // among the schedules. Whether what the passes hold of them changed.
+  // Before a frame's passes are gathered, once a frame, as Views::pull runs while no pass
+  // runs: drops each node drawn alone that no node asked for in the frame before, and
+  // makes again the pipeline, image and draw of each other whose stages, size or lender
+  // may have changed, its lender looked for among the schedules. Whether what the passes
+  // hold of them changed.
   bool ready_alone(std::span<Schedule *const> schedules);
+  // A view rebuilt may hold another lender, or another node of the name: each node drawn
+  // alone is made again at the next ready_alone, as it is when it is new.
+  void stale_alone();
 
 private:
   // Binder and Cooker are in runtime/Binder.cpp, so this header includes none of what
@@ -272,7 +276,7 @@ private:
   bool make_alone(Lone &lone, const Schedule *asker);
   std::pair<const Bound *, const Bound *> alone_stages(const Lone &lone,
                                                        const Schedule *asker);
-  const Bound *lender_of(std::string_view lender, std::string_view stage) const;
+  const Bound &lender_of(std::string_view lender, std::string_view stage) const;
   static void meets(const Bound &vertices, const Bound &colors);
   void fit_alone(Lone &lone, const Bound &vertices, const Bound &colors);
   Pass alone_pass(Lone &lone, const Bound &vertices);
