@@ -6,6 +6,7 @@
 #include "tools/bench/Stage.h"
 #include "tools/bench/Worlds.h"
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -291,7 +292,11 @@ void cases(Bench &bench) {
   // cook with no pass block (RC04) or say nothing writes what it reads (A02). Life's
   // nodes, in a mirror of the case's own: land, seed-cells' copy that no build made;
   // engine, counting from it; engine2, engine's copy, built, counting from engine; and
-  // cells, drawing engine2's.
+  // cells, drawing engine2's. Then with engine2 counting its own threads, so it waits by
+  // the connection from engine alone, and the connections listed from the chain's end:
+  // each is checked after its writer all the same, so cells waits with engine2; then with
+  // engine2's module gone too, so cells waits for engine2, which the build makes, not for
+  // land up the chain.
   bench.check("Schedule.cpp/a chain waiting for a node not built yet", [](Rows &rows) {
     const std::filesystem::path folder =
         planted(rows, {"start/view.vlp=[manifest]\nversion = 1\n"});
@@ -302,26 +307,45 @@ void cases(Bench &bench) {
     Files::copy(debug_mirror(rows) / "life", folder / "views" / "life");
     Files::copy(folder / "views" / "life" / "engine",
                 folder / "views" / "life" / "engine2");
-    Files::save(life / "view.vlp",
-                "[manifest]\nversion = 1\n"
-                "[node \"land\"]\ninvocations = 65536\n"
-                "param = alive_percent=30\nparam = seed=1\n"
-                "[node \"engine\"]\ninvocations = seeded\n"
-                "param = grid_xy=256,256\nparam = frames_per_generation=3\n"
-                "[node \"engine2\"]\ninvocations = seeded\n"
-                "param = grid_xy=256,256\nparam = frames_per_generation=3\n"
-                "[node \"cells\"]\nvertex_count = 6\ninstance_count = cells\n"
-                "[connection \"seeded\"]\nfrom = land.seeded\nto = engine.seeded\n"
-                "[connection \"stepped\"]\nfrom = engine.cells\nto = engine2.seeded\n"
-                "[connection \"cells\"]\nfrom = engine2.cells\nto = cells.cells\n");
+    const auto manifest = [](bool turned) {
+      const std::array<std::string_view, 3> connections{
+          "[connection \"seeded\"]\nfrom = land.seeded\nto = engine.seeded\n",
+          "[connection \"stepped\"]\nfrom = engine.cells\nto = engine2.seeded\n",
+          "[connection \"cells\"]\nfrom = engine2.cells\nto = cells.cells\n"};
+      std::string text =
+          std::format("[manifest]\nversion = 1\n"
+                      "[node \"land\"]\ninvocations = 65536\n"
+                      "param = alive_percent=30\nparam = seed=1\n"
+                      "[node \"engine\"]\ninvocations = seeded\n"
+                      "param = grid_xy=256,256\nparam = frames_per_generation=3\n"
+                      "[node \"engine2\"]\ninvocations = {}\n"
+                      "param = grid_xy=256,256\nparam = frames_per_generation=3\n"
+                      "[node \"cells\"]\nvertex_count = 6\ninstance_count = cells\n",
+                      turned ? "65536" : "seeded");
+      for (std::size_t at = 0; at < connections.size(); ++at)
+        text += connections[turned ? connections.size() - 1 - at : at];
+      return text;
+    };
+    Files::save(life / "view.vlp", manifest(false));
     on_window(rows, [&](Gpu &, const Window &window) {
       auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
-      const std::vector<std::string> said = rows.quiet([&] {
-        return scheduled(
-            *stage, folder / "views", folder / "start" / "view.vlp", life / "view.vlp");
-      });
-      for (const std::string &line : said)
-        rows.row(here(line, folder));
+      const std::array<std::string_view, 3> sessions{
+          "",
+          "engine2 counting its own, connections listed from the end: ",
+          "engine2 not built either: "};
+      for (std::size_t session = 0; session < sessions.size(); ++session) {
+        if (session == 1)
+          Files::save(life / "view.vlp", manifest(true));
+        if (session == 2)
+          Files::remove(folder / "views" / "life" / "engine2" /
+                        ("module" VP_MODULE_SUFFIX));
+        const std::vector<std::string> said = rows.quiet([&] {
+          return scheduled(
+              *stage, folder / "views", folder / "start" / "view.vlp", life / "view.vlp");
+        });
+        for (const std::string &line : said)
+          rows.row(std::string(sessions[session]) + here(line, folder));
+      }
       rows.quiet([&] {
         stage.reset();
         return 0;
@@ -337,7 +361,8 @@ void cases(Bench &bench) {
   // Wave's nodes, their modules in a mirror of the case's own, which a live build writes
   // again: while it runs, each waits for it to end; after it failed on wave, for a build
   // of wave that succeeds; after one did, they load and run (Modules::held). The views
-  // that waited by the name the build tree gives them, as the start view's is empty.
+  // that waited by the name the build tree gives them, as the start view's is empty. The
+  // view vulpen started with waits for no build, so a module gone from it is an error.
   bench.check("Schedule.cpp/a node whose module a build holds", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     copy_built(rows.repo() / "projects" / "wave", folder / "wave");
@@ -367,6 +392,11 @@ void cases(Bench &bench) {
       stage->modules.building(true);
       stage->modules.building(false);
       stage->modules.builds_ended(wave, {});
+      const std::filesystem::path probe =
+          folder / "views" / "wave" / "probe" / ("module" VP_MODULE_SUFFIX);
+      Files::rename(probe, probe.parent_path() / "aside");
+      step("wave built, probe's module gone");
+      Files::rename(probe.parent_path() / "aside", probe);
       step("wave built");
       rows.quiet([&] {
         stage.reset();
@@ -503,11 +533,13 @@ void cases(Bench &bench) {
   // and the GPU's run. The start view holds the stand-ins part's two stages where the
   // build's mirror has them, as the library's, under a node at log = error, so they say
   // nothing of drawing nothing (V09); it hosts triangle-files as tf, whose face and blend
-  // it asks for. A row a frame: what each ask answered, the passes, and each line the log
-  // said of drawing alone, or at warn or worse. The first ask answers none, and the image
-  // comes once the passes drew it (V10); a refusal names why (A02), a node of the view
-  // asking too; an ask that stops is dropped; a rebuild and a new size keep the box
-  // showing an image, as do the pulls a swap makes before the frame cooks.
+  // it asks for. A row a frame: what each ask answered, the passes, an image's with its
+  // size, and each line the log said of drawing alone, or at warn or worse. The first ask
+  // answers none, and the image comes once the passes drew it (V10); a refusal names why
+  // (A02), a node of the view asking too, and a lender that holds no stage to lend; an
+  // ask that stops is dropped; a rebuild and a new size, its width alone and then its
+  // height, keep the box showing an image, at that size, as do the pulls a swap makes
+  // before the frame cooks; a box shrunk to no width has none.
   bench.check("Schedule.cpp/a lone stage drawn alone", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::filesystem::path part = "vulpen/library/parts/stand-ins";
@@ -598,7 +630,11 @@ void cases(Bench &bench) {
           session.commands.frame();
           std::vector<std::string> drawn;
           for (const Pass &pass : passes)
-            drawn.push_back(shown_pass(pass));
+            drawn.push_back(pass.offscreen ? std::format("{} {}x{}",
+                                                         shown_pass(pass),
+                                                         pass.offscreen->extent.width,
+                                                         pass.offscreen->extent.height)
+                                           : shown_pass(pass));
           lines.push_back(
               std::format("{:02} {}: {}; passes [{}]",
                           frame,
@@ -613,6 +649,7 @@ void cases(Bench &bench) {
         step("started", {}, {});
         step("face and blend asked", {}, {{"face"}, {"blend"}});
         step("asked again", {}, {{"face"}, {"blend"}});
+        step("face at 96 by 64", {}, {{.node = "face", .size = {96, 64}}, {"blend"}});
         step("face at 96 by 48", {}, {{.node = "face", .size = {96, 48}}, {"blend"}});
         step("asked again", {}, {{.node = "face", .size = {96, 48}}, {"blend"}});
         swaps = 2;
@@ -634,6 +671,15 @@ void cases(Bench &bench) {
              {{"corners"},
               {.node = "face", .lender = "missing", .size = {96, 48}},
               {"blend"}});
+        step("face lent by the stand-ins' vertex, which holds no .frag",
+             {},
+             {{.node = "face",
+               .lender = "vulpen.library.parts.stand-ins.vertex",
+               .size = {96, 48}}});
+        step("face at 0 by 48, a box shrunk to no width",
+             {},
+             {{.node = "face", .size = {0, 48}}});
+        step("asked again", {}, {{.node = "face", .size = {0, 48}}});
         step("none asked", {}, {});
         step("none asked again", {}, {});
         stage->engine.wait();

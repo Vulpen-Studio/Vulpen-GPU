@@ -31,6 +31,7 @@ a draw with no pipeline but an instance -> done
 a triangle each side, then their picture -> done; (16,26) #9aa09bff, (48,26) #9aa09bff, (32,50) #000000ff, (2,60) #000000ff
 the device goes -> done
 the triangle -> done
+the triangle given no instances -> done; untimed: true
 the triangle into an image with no size yet -> done
 the triangle, then its picture -> done; (32,26) #9aa09bff, (16,26) #000000ff, (48,26) #000000ff, (2,60) #000000ff
 times after it: 1 pass, untimed: true

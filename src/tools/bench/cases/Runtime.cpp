@@ -9,6 +9,7 @@
 #include <format>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -373,7 +374,11 @@ void cases(Bench &bench) {
   // on bench.py's own display where a view draws into one: what each logs, numbered in
   // order, and how it exits. A script's lines run before the first frame and a restart's
   // after them, a failing one ending no run; the view vulpen starts with fails loud on
-  // any error, as a gpu.ini naming no kind stops the run.
+  // any error, as a gpu.ini naming no kind stops the run. A mark the run before left
+  // says it crashed while its process is gone, and so while it names this very process,
+  // as quit restart's vulpen runs in the old one's place on Linux; one naming no process,
+  // whatever number another key holds, says nothing. Each run takes the mark over and
+  // takes it away as it ends.
   bench.check("Runtime.cpp/a run", [](Rows &rows) {
     struct Scenario {
       std::string_view said;
@@ -422,6 +427,18 @@ void cases(Bench &bench) {
         {"wave, a gpu.ini naming no kind",
          {"wave"},
          {"wave/.vulpen/gpu.ini=prefer = gpu\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        {"wave, the mark of a run whose process is gone",
+         {"wave"},
+         {"wave/.vulpen/running.ini=process = 4294967295\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        {"wave, the mark of a run of this very process",
+         {"wave"},
+         {std::format("wave/.vulpen/running.ini=process = {}\n", process_id())},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        {"wave, a mark naming no process, a number under another key",
+         {"wave"},
+         {"wave/.vulpen/running.ini=other = 4294967295\n"},
          {"<here>/wave/view.vlp", "--frames", "1"}},
         {"wave hosting triangle-compute",
          {"wave", "triangles/triangle-compute"},

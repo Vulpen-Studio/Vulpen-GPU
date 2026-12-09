@@ -462,6 +462,16 @@ void cases(Bench &bench) {
                    "threads",
                    "std::cout and std::cerr are the process's, which one Printed holds");
 
+  // A Windows line break's \r is part of the break wherever it stands, the text's first
+  // character too, and a \r alone shows as its code.
+  bench.check("Log.cpp/compose, a Windows line break", [](Rows &rows) {
+    std::string line;
+    for (const std::string_view text : {"\r\na", "a\r\nb", "\ra"}) {
+      compose(line, Level::info, Tag::run, {}, text);
+      rows.row(std::format("{} -> {}", escaped(text), escaped(line)));
+    }
+  });
+
   // A run that fails leaves in its file its last lines at every level, each once, a
   // repeat counted, then the session's lines; a line each row, numbered, as the record
   // sorts its rows, their clock as <time>.

@@ -14,6 +14,43 @@ after them, node cells: waits, "connection cells: waits for engine2, which waits
 after them, node engine2: waits, "invocations = seeded: waits for engine, which waits for land"
 after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 counting its own, connections listed from the end: a schedule, ok false, 4 nodes
+engine2 counting its own, connections listed from the end: a schedule, ok true, 0 nodes
+engine2 counting its own, connections listed from the end: after them, node cells: waits, "connection cells: waits for engine2, which waits for land"
+engine2 counting its own, connections listed from the end: after them, node engine2: waits, "connection stepped: waits for engine, which waits for land"
+engine2 counting its own, connections listed from the end: after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
+engine2 counting its own, connections listed from the end: after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 counting its own, connections listed from the end: node cells: waits, "connection cells: waits for engine2, which waits for land"
+engine2 counting its own, connections listed from the end: node engine2: waits, "connection stepped: waits for engine, which waits for land"
+engine2 counting its own, connections listed from the end: node engine: waits, "invocations = seeded: waits for land, which the live build builds"
+engine2 counting its own, connections listed from the end: node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 counting its own, connections listed from the end: port cells.cells: buffer read Cell, joined
+engine2 counting its own, connections listed from the end: port cells.out_color: image written -
+engine2 counting its own, connections listed from the end: port engine.frames_per_generation: value read uint, joined
+engine2 counting its own, connections listed from the end: port engine.generations: value read -
+engine2 counting its own, connections listed from the end: port engine2.cell_a: buffer written Cell
+engine2 counting its own, connections listed from the end: port engine2.cell_b: buffer written Cell
+engine2 counting its own, connections listed from the end: port engine2.cells: buffer written Cell, joined
+engine2 counting its own, connections listed from the end: port engine2.frames_per_generation: value read uint, joined
+engine2 counting its own, connections listed from the end: port engine2.generations: value read -
+engine2 counting its own, connections listed from the end: port engine2.grid_xy: value read ivec2, joined
+engine2 counting its own, connections listed from the end: port engine2.seeded: buffer read Cell, joined
+engine2 counting its own, connections listed from the end: three frames -> done
+engine2 not built either: a schedule, ok false, 4 nodes
+engine2 not built either: a schedule, ok true, 0 nodes
+engine2 not built either: after them, node cells: waits, "connection cells: waits for engine2, which the live build builds"
+engine2 not built either: after them, node engine2: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 not built either: after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
+engine2 not built either: after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 not built either: node cells: waits, "connection cells: waits for engine2, which the live build builds"
+engine2 not built either: node engine2: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 not built either: node engine: waits, "invocations = seeded: waits for land, which the live build builds"
+engine2 not built either: node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 not built either: port cells.cells: buffer read Cell, joined
+engine2 not built either: port cells.out_color: image written -
+engine2 not built either: port engine.frames_per_generation: value read uint, joined
+engine2 not built either: port engine.generations: value read -
+engine2 not built either: three frames -> done
 node cells: waits, "connection cells: waits for engine2, which waits for land"
 node engine2: waits, "invocations = seeded: waits for engine, which waits for land"
 node engine: waits, "invocations = seeded: waits for land, which the live build builds"
@@ -54,22 +91,28 @@ three frames -> done
 ## Schedule.cpp/a lone stage drawn alone
 01 started: no ask; passes []
 02 face and blend asked: face none yet; blend none yet; passes []
-03 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
+03 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 64x64; draw of 3 vertices, 1 instances, into an image 64x64]
 03 said {mem} blend: drawn alone for graph: 64 by 64 pixels of R8G8B8A8_UNORM
 03 said {mem} face: drawn alone for graph: 64 by 64 pixels of R8G8B8A8_UNORM
 03 said {nod} blend: drawn alone for graph: pipeline from vulpen.library.parts.stand-ins.vertex's Vertex.vert and blend's Blend.frag
 03 said {nod} face: drawn alone for graph: pipeline from face's Face.vert and vulpen.library.parts.stand-ins.fragment's Fragment.frag
-04 face at 96 by 48: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-05 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-05 said {mem} face: drawn alone for graph: 96 by 48 pixels of R8G8B8A8_UNORM
-06 two pulls first, as a swap's: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-07 tf: param set clock frames_per_turn 300, and two pulls first: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-08 corners, face lent by missing, and one of the view asking: corners none yet; face an image; blend an image; vulpen.library.parts.stand-ins.vertex refused: it is a node of the view asking, which draws only another view's alone, whose passes come first; passes [draw of 3 vertices, 1 instances, into an image; draw of 3 vertices, 1 instances, into an image]
-09 asked again: corners refused: its folder holds no lone .vert or .frag, which a box draws alone; face refused: missing is no node of the view asking; blend an image; passes [draw of 3 vertices, 1 instances, into an image]
-09 said {nod} corners: drawn alone for graph: its folder holds no lone .vert or .frag, which a box draws alone
-09 said {nod} face: drawn alone for graph: missing is no node of the view asking
-10 none asked: no ask; passes [draw of 3 vertices, 1 instances, into an image]
-11 none asked again: no ask; passes []
+04 face at 96 by 64: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 64x64; draw of 3 vertices, 1 instances, into an image 64x64]
+05 face at 96 by 48: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 96x64; draw of 3 vertices, 1 instances, into an image 64x64]
+05 said {mem} face: drawn alone for graph: 96 by 64 pixels of R8G8B8A8_UNORM
+06 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 96x48; draw of 3 vertices, 1 instances, into an image 64x64]
+06 said {mem} face: drawn alone for graph: 96 by 48 pixels of R8G8B8A8_UNORM
+07 two pulls first, as a swap's: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 96x48; draw of 3 vertices, 1 instances, into an image 64x64]
+08 tf: param set clock frames_per_turn 300, and two pulls first: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 96x48; draw of 3 vertices, 1 instances, into an image 64x64]
+09 corners, face lent by missing, and one of the view asking: corners none yet; face an image; blend an image; vulpen.library.parts.stand-ins.vertex refused: it is a node of the view asking, which draws only another view's alone, whose passes come first; passes [draw of 3 vertices, 1 instances, into an image 96x48; draw of 3 vertices, 1 instances, into an image 64x64]
+10 asked again: corners refused: its folder holds no lone .vert or .frag, which a box draws alone; face refused: missing is no node of the view asking; blend an image; passes [draw of 3 vertices, 1 instances, into an image 64x64]
+10 said {nod} corners: drawn alone for graph: its folder holds no lone .vert or .frag, which a box draws alone
+10 said {nod} face: drawn alone for graph: missing is no node of the view asking
+11 face lent by the stand-ins' vertex, which holds no .frag: face refused: missing is no node of the view asking; passes [draw of 3 vertices, 1 instances, into an image 64x64]
+12 face at 0 by 48, a box shrunk to no width: face refused: vulpen.library.parts.stand-ins.vertex holds no lone .frag to lend it, as the stand-ins part does; passes []
+12 said {nod} face: drawn alone for graph: vulpen.library.parts.stand-ins.vertex holds no lone .frag to lend it, as the stand-ins part does
+13 asked again: face none yet; passes []
+14 none asked: no ask; passes []
+15 none asked again: no ask; passes []
 the device goes -> done
 
 ## Schedule.cpp/a mistake said once until the view changes
@@ -96,6 +139,20 @@ it failed on wave: node wave: waits, "waits for a build of its view that succeed
 it failed on wave: three frames -> done
 it failed on wave: views that waited [wave]
 the device goes -> done
+wave built, probe's module gone: a schedule, ok false, 2 nodes
+wave built, probe's module gone: after them, node probe: left out, "wave/probe has no C++ built: <here>/views/wave/probe/module.so is missing"
+wave built, probe's module gone: after them, node wave: cooks true, runs true
+wave built, probe's module gone: node probe: left out, "wave/probe has no C++ built: <here>/views/wave/probe/module.so is missing"
+wave built, probe's module gone: node wave: cooks false, runs true
+wave built, probe's module gone: pass dispatch of 16 groups, reads 1, writes 1
+wave built, probe's module gone: port probe.samples: buffer written float
+wave built, probe's module gone: port probe.step: value read uint, joined
+wave built, probe's module gone: port probe.values: buffer read float, joined
+wave built, probe's module gone: port wave.amplitude: value read float, joined
+wave built, probe's module gone: port wave.speed: value read float, joined
+wave built, probe's module gone: port wave.values: buffer written float, joined
+wave built, probe's module gone: three frames -> done
+wave built, probe's module gone: views that waited []
 wave built: a schedule, ok true, 2 nodes
 wave built: after them, node probe: cooks true, runs true
 wave built: after them, node wave: cooks true, runs true

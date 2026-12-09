@@ -227,8 +227,9 @@ void cases(Bench &bench) {
   // only clears it, as the schedule's clears() makes for a hosted window, no pipeline and
   // no instance, and one with no pipeline but an instance, which only clears it too, as a
   // dispatch with none records nothing; the triangle, its corners read from a buffer
-  // through its pass block; two of them; and draws into an image with no size yet, which
-  // record nothing.
+  // through its pass block; the triangle given no instances, as what is hidden is, which
+  // binds nothing and writes no timestamps, so it is untimed; two of them; and draws into
+  // an image with no size yet, which record nothing.
   bench.check("Engine.cpp/Engine::run draws into an image", [](Rows &rows) {
     on_gpu(rows, [&](Gpu &gpu) {
       const std::filesystem::path folder =
@@ -300,6 +301,16 @@ void cases(Bench &bench) {
                frames.run({}, {}, unpiped));
       rows.row("a dispatch with no pipeline -> " + frames.run({}, {}, unpiped_dispatch));
       rows.row("the triangle -> " + frames.run({}, {}, one));
+      const std::array hidden{[&] {
+        Pass pass = triangle(sized, middle);
+        pass.instance_count = 0;
+        return pass;
+      }()};
+      const std::string ran_hidden = frames.run({}, {}, hidden);
+      rows.row(std::format("the triangle given no instances -> {}; untimed: {}",
+                           ran_hidden,
+                           frames.engine.times().size() == 1 &&
+                               std::isnan(frames.engine.times()[0])));
       rows.row("two triangles into one image, in one render pass -> " +
                frames.run({}, {}, two));
       // What the draws left, read back in the frame that drew it: a pass after the draws,

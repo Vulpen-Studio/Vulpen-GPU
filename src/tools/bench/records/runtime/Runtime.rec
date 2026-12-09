@@ -251,6 +251,20 @@ wave, a gpu.ini naming no kind: 04 {!!!} <here>/wave/.vulpen/gpu.ini: prefer = g
 wave, a gpu.ini naming no kind: 05 {!!!} the run failed; its last lines, at every level, led there:
 wave, a gpu.ini naming no kind: 06 exit 1
 wave, a gpu.ini naming no kind: 07 marks left: none
+wave, a mark naming no process, a number under another key: 01 {run} bench
+wave, a mark naming no process, a number under another key: 02 {run} <machine>
+wave, a mark naming no process, a number under another key: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, a mark naming no process, a number under another key: 04 {nod} wave: pipeline from Wave.comp
+wave, a mark naming no process, a number under another key: 05 {nod} wave: new operator Wave
+wave, a mark naming no process, a number under another key: 06 {nod} probe: pipeline from Probe.comp
+wave, a mark naming no process, a number under another key: 07 {nod} probe: new operator Probe
+wave, a mark naming no process, a number under another key: 08 {mem} wave: values of 4096 bytes on the GPU
+wave, a mark naming no process, a number under another key: 09 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, a mark naming no process, a number under another key: 10 {mod} live code: a save under <here>/wave swaps in
+wave, a mark naming no process, a number under another key: 11 {out} probe: frame      0:
+wave, a mark naming no process, a number under another key: 12 {run} ran 1 frames
+wave, a mark naming no process, a number under another key: 13 exit 0
+wave, a mark naming no process, a number under another key: 14 marks left: none
 wave, a restart line that fails: 01 {run} bench
 wave, a restart line that fails: 02 {run} <machine>
 wave, a restart line that fails: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
@@ -340,3 +354,33 @@ wave, restarted: 12 {run} ran 2 frames
 wave, restarted: 13 exit 0
 wave, restarted: 14 marks left: none
 wave, restarted: 15 quit restart after a frame would run bench-Runtime <here>/wave/view.vlp --restart <replay> --first-frame 1 --fps 60 --log info --frames 1 --size 64x48 --log-file <here>/run.log
+wave, the mark of a run of this very process: 01 {run} bench
+wave, the mark of a run of this very process: 02 {run} <machine>
+wave, the mark of a run of this very process: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark of a run of this very process: 04 {run} the last run of wave did not end by itself (a crash, a kill or a lost GPU): parts may bring back less of what they kept
+wave, the mark of a run of this very process: 05 {nod} wave: pipeline from Wave.comp
+wave, the mark of a run of this very process: 06 {nod} wave: new operator Wave
+wave, the mark of a run of this very process: 07 {nod} probe: pipeline from Probe.comp
+wave, the mark of a run of this very process: 08 {nod} probe: new operator Probe
+wave, the mark of a run of this very process: 09 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark of a run of this very process: 10 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark of a run of this very process: 11 {mod} live code: a save under <here>/wave swaps in
+wave, the mark of a run of this very process: 12 {out} probe: frame      0:
+wave, the mark of a run of this very process: 13 {run} ran 1 frames
+wave, the mark of a run of this very process: 14 exit 0
+wave, the mark of a run of this very process: 15 marks left: none
+wave, the mark of a run whose process is gone: 01 {run} bench
+wave, the mark of a run whose process is gone: 02 {run} <machine>
+wave, the mark of a run whose process is gone: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark of a run whose process is gone: 04 {run} the last run of wave did not end by itself (a crash, a kill or a lost GPU): parts may bring back less of what they kept
+wave, the mark of a run whose process is gone: 05 {nod} wave: pipeline from Wave.comp
+wave, the mark of a run whose process is gone: 06 {nod} wave: new operator Wave
+wave, the mark of a run whose process is gone: 07 {nod} probe: pipeline from Probe.comp
+wave, the mark of a run whose process is gone: 08 {nod} probe: new operator Probe
+wave, the mark of a run whose process is gone: 09 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark of a run whose process is gone: 10 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark of a run whose process is gone: 11 {mod} live code: a save under <here>/wave swaps in
+wave, the mark of a run whose process is gone: 12 {out} probe: frame      0:
+wave, the mark of a run whose process is gone: 13 {run} ran 1 frames
+wave, the mark of a run whose process is gone: 14 exit 0
+wave, the mark of a run whose process is gone: 15 marks left: none

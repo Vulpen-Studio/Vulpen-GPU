@@ -60,6 +60,13 @@
 "make[2]: *** [CMakeFiles/x.dir/build.make:76: x] Error 1\n/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n" -> "make[2]: *** [CMakeFiles/x.dir/build.make:76: x] Error 1\n/r/projects/wave/wave/Wave.cpp:1:1: warning: unused variable 'x'\n"
 no folders, one error -> "/r/a.cpp:1:1: error: x\n"
 
+## Live.cpp/folders_written
+1. as planted: 0 h on
+2. b/c/f written 4 h on: 0 h on
+3. b/c 2 h on: 2 h on
+4. .h 5 h on: 2 h on
+5. the view's folder 3 h on: 3 h on
+
 ## Live.cpp/inputs
 1. view.vlp written: same
 2. b/.e made: same

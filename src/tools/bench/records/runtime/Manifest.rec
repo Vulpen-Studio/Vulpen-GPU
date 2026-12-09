@@ -87,6 +87,11 @@ src/runtime/recipes/vulpen/library/parts/switch/view.vlp: 1 nodes, 0 connections
 src/runtime/recipes/vulpen/library/parts/text/view.vlp: 1 nodes, 0 connections, words #665f489adeff1211; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/viewport/view.vlp: 1 nodes, 0 connections, words #094322ee0cd1795e; kept [], read from 0 files; 0 folders no node's
 
+## Manifest.cpp/Manifest::flatten, a library's app
+1. x uses p, b sees the window of view shown -> nodes x b; connections c w
+2. and d joins x.inner, which p lacks -> refused, "connection d joins x.inner, which is no node"
+3. again, p written since with p.inner -> nodes x x.inner b; connections c w d
+
 ## Manifest.cpp/Manifest::load
 ("") -> throws runtime_error: "<root>/m/view.vlp: version 0 is not one this build reads; it reads version 1, and no migrate command exists yet (RV03)"
 ("# a comment\n[manifest]\nversion = 1\n# about a\n[node \"a\"] # at the end\nlog = info # too\n") -> "{view \"m\" nodes [a log=\"info\" at \"m/view.vlp:5\"] connections [] children []}"

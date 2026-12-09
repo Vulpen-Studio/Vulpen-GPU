@@ -3,6 +3,7 @@
 #include "tools/bench/Bench.h"
 #include "tools/bench/Worlds.h"
 
+#include <chrono>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -250,6 +251,51 @@ void cases(Bench &bench) {
             "{}: refused, {}", relative.generic_string(), escaped(refused.what())));
       }
     }
+  });
+
+  // A library's app, as the ide is, flattened with the recipes its nodes use as they
+  // are: a connection may join a node inside a recipe, or a hosted view's window, and one
+  // joining a node no recipe unfolds is refused. A recipe written since a flatten read it
+  // is read again at the next, with the same recipes kept.
+  bench.check("Manifest.cpp/Manifest::flatten, a library's app", [](Rows &rows) {
+    const std::filesystem::path recipes = rows.root() / "lib" / "recipes";
+    const std::filesystem::path recipe =
+        recipes / "vulpen" / "library" / "parts" / "p" / manifest_file;
+    const std::filesystem::path app = recipes / "vulpen" / "app" / manifest_file;
+    const std::string head = "[manifest]\nversion = 1\n\n";
+    const std::string app_text = head +
+                                 "[view \"shown\"]\nfile = ../shown/view.vlp\n\n"
+                                 "[node \"x\"]\nrecipe = p\n\n[node \"b\"]\n\n"
+                                 "[connection \"c\"]\nfrom = x.out\nto   = b.in\n\n"
+                                 "[connection \"w\"]\nfrom = shown:\nto   = b.seen\n";
+    const std::string inside =
+        "\n[connection \"d\"]\nfrom = x.inner.out\nto   = b.more\n";
+    Recipes kept;
+    const auto flattened = [&](std::string_view said, const std::string &text) {
+      Files::save(app, text);
+      try {
+        const View flat = Manifest::flatten(Manifest::load(app), kept);
+        std::vector<std::string> nodes;
+        for (const Node &node : flat.nodes)
+          nodes.push_back(node.name);
+        std::vector<std::string> connections;
+        for (const Connection &connection : flat.connections)
+          connections.push_back(connection.name);
+        rows.row(std::format("{} -> nodes {}; connections {}",
+                             said,
+                             joined(nodes, " "),
+                             joined(connections, " ")));
+      } catch (const std::exception &refused) {
+        rows.row(std::format("{} -> refused, {}", said, escaped(refused.what())));
+      }
+    };
+    Files::save(recipe, head + "[node \"p\"]\n");
+    flattened("1. x uses p, b sees the window of view shown", app_text);
+    flattened("2. and d joins x.inner, which p lacks", app_text + inside);
+    Files::save(recipe, head + "[node \"p\"]\n\n[node \"p.inner\"]\n");
+    std::filesystem::last_write_time(
+        recipe, std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
+    flattened("3. again, p written since with p.inner", app_text + inside);
   });
 
   // The names a flatten's checks look in: a name twice is refused, as a node of a view

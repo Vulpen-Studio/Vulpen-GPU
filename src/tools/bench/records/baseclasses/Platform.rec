@@ -1449,6 +1449,12 @@ an error -> message "the device went away", item 9, fresh true
 information -> message none, item 0, fresh false
 this build hears sound -> true
 
+## Platform.cpp/process_runs
+0 -> ended
+4194304 -> ended
+the largest unsigned long -> ended
+this process -> runs
+
 ## Platform.cpp/resting
 buttons 000000000000000; axes 0 0 0 0 -1 -1
 

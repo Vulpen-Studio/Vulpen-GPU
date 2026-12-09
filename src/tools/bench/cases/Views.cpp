@@ -7,8 +7,11 @@
 #include "tools/bench/Stage.h"
 #include "tools/bench/Worlds.h"
 
+#include <cstdint>
 #include <format>
 #include <memory>
+#include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -198,7 +201,11 @@ std::string framed_views(Views &views) {
 // "#wake view/node/port" says it read as this frame cooks, then wakes the views, each as
 // its schedule would cook (Views::wake), naming those that woke; "#write file text"
 // writes a file of the folder, as an editor does; "#reload view" is what a live build
-// reloads, the view the build tree mirrors by that name.
+// reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
+// node of that view holds work, as an editor its unsaved file (Commands::hold), which
+// the next line sees, as a hold lasts the frame after the one it was made in; "#image
+// from view/image, ..." asks each image of another view for the view from, as a node of
+// it does (Cook::preview), answering the slot handed or none.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines) {
@@ -270,6 +277,28 @@ void framed(Rows &rows,
         const std::string_view rest = line.substr(7);
         const std::size_t space = rest.find(' ');
         Files::save(folder / rest.substr(0, space), rest.substr(space + 1));
+      } else if (line.starts_with("#hold ")) {
+        const std::string_view rest = line.substr(6);
+        const std::size_t slash = rest.find('/');
+        const std::size_t space = rest.find(' ', slash);
+        run->commands.hold(rest.substr(slash + 1, space - slash - 1),
+                           rest.substr(space + 1),
+                           rest.substr(0, slash));
+      } else if (line.starts_with("#image ")) {
+        std::string said;
+        for (const auto piece :
+             std::views::split(line.substr(7), std::string_view(", "))) {
+          const std::string_view ask(piece.begin(), piece.end());
+          const std::size_t space = ask.find(' ');
+          const std::size_t slash = ask.find('/', space);
+          const std::optional<std::uint32_t> slot =
+              run->commands.preview(ask.substr(0, space),
+                                    ask.substr(space + 1, slash - space - 1),
+                                    ask.substr(slash + 1));
+          said.append(said.empty() ? " -> " : ", ")
+              .append(slot ? std::format("slot {}", *slot) : "none");
+        }
+        return said;
       } else
         return " -> " +
                escaped(run->commands.send_typed(line, (folder / "wave").string()));
@@ -522,6 +551,25 @@ void cases(Bench &bench) {
             "#unread tc/screen/picture",
             "#wake tc/screen/picture"});
   });
+  // view close refuses while a node of the view, or of a view it hosts however deep,
+  // holds work, naming each hold (Edits::let_go); the hold of a view that does not go
+  // with it, beside it or its host, keeps no close back.
+  bench.check("Views.cpp/frames, view close while a node holds work", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "raster: view add inner ../triangle-points/view.vlp",
+            "view add tc ../triangle-compute/view.vlp",
+            "#hold inner/editor a.txt",
+            "view close tc",
+            "#hold inner/editor a.txt",
+            "view close raster",
+            "#hold raster/editor b.txt",
+            "view close inner",
+            "#hold raster/editor b.txt",
+            "view close raster",
+            "view close force raster"});
+  });
   // Views closed, and where the lines that went to one go then. A view beside one that
   // goes keeps its connections from others. An app's view, which a plain view save
   // leaves; two apps of one recipes' folder share the name it builds by. The current view
@@ -576,6 +624,27 @@ void cases(Bench &bench) {
             "m: image clear picture.picture",
             "m: view show"});
   });
+  // Another view's image, as a graph's box asks for it (Cook::preview): none in the
+  // frame it is first asked, as the passes gather with the view asked of first from the
+  // next, then its slot; each pair once a frame however often it asks, and a second view
+  // asking gets its own; a view's own image and a view not hosted answer none. ray-cubes
+  // rests beside tc, which presents raster, as nothing shows it, but runs while a view
+  // asks for its image, and rests again once none does.
+  bench.check("Views.cpp/frames, another view's image asked", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "view add tc ../triangle-compute/view.vlp",
+            "tc: disconnect canvas",
+            "tc: connect show raster: screen.picture",
+            "view add rc ../ray-cubes/view.vlp",
+            "#image tc rc/tone.picture",
+            "#image tc rc/tone.picture, raster rc/tone.picture, tc rc/tone.picture",
+            "#image tc rc/tone.picture, raster rc/tone.picture",
+            "#image rc rc/tone.picture, tc nothere/tone.picture",
+            "view close rc",
+            "#image tc rc/tone.picture"});
+  });
   for (const char *const id : {"Views.cpp/edits, undo and redo",
                                "Views.cpp/a line that moved where lines go, undone",
                                "Views.cpp/undo of a line that moved no lines",
@@ -587,8 +656,10 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, a view beside taking the window",
                                "Views.cpp/frames, a view woken as a frame cooks",
                                "Views.cpp/frames, views closed and where lines go",
+                               "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
-                               "Views.cpp/frames, images shown and cleared"}) {
+                               "Views.cpp/frames, images shown and cleared",
+                               "Views.cpp/frames, another view's image asked"}) {
     carries_layer(bench, id);
     takes_the_main_thread(bench, id);
     bench.leaves_out(id,

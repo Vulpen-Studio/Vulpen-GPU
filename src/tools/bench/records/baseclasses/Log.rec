@@ -1162,6 +1162,11 @@ a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <
 ## Log.cpp/Printed, a character at a time
 "ab" and std::endl, put 'c' and '\n', to errors put 'e' and std::endl -> printed ["{out} n: ab", "{out} n: c", "{!!!} n: e"] kept [info "{out} n: ab", info "{out} n: c", error "{!!!} n: e"]
 
+## Log.cpp/compose, a Windows line break
+"\r\na" -> "{run} \na"
+"\ra" -> "{run} \\x0da"
+"a\r\nb" -> "{run} a\nb"
+
 ## Log.h/level_named
 (" 1") -> none
 ("") -> none

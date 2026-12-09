@@ -233,6 +233,38 @@ void cases(Bench &bench) {
                          inputs(folder / "none") == inputs(planted(rows, {}))));
   });
 
+  // When a view's folder, or a folder in it, was last written, the newest, as a failed
+  // build tells files that moved under it by: a folder in it moved on counts, a hidden
+  // one does not, nor a file's time. Each row moves one time on from the planted one.
+  bench.check("Live.cpp/folders_written", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {{"b/c/f", "1"}, {".h/g", "2"}});
+    const auto planted_at =
+        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1);
+    for (const std::filesystem::path &each : {folder,
+                                              folder / "b",
+                                              folder / "b" / "c",
+                                              folder / ".h",
+                                              folder / "b" / "c" / "f"})
+      std::filesystem::last_write_time(each, planted_at);
+    std::size_t step = 0;
+    const auto row = [&](std::string_view what) {
+      const auto newest = std::chrono::duration_cast<std::chrono::hours>(
+          folders_written(folder) - planted_at);
+      rows.row(std::format("{}. {}: {} h on", ++step, what, newest.count()));
+    };
+    row("as planted");
+    std::filesystem::last_write_time(folder / "b" / "c" / "f",
+                                     planted_at + std::chrono::hours(4));
+    row("b/c/f written 4 h on");
+    std::filesystem::last_write_time(folder / "b" / "c",
+                                     planted_at + std::chrono::hours(2));
+    row("b/c 2 h on");
+    std::filesystem::last_write_time(folder / ".h", planted_at + std::chrono::hours(5));
+    row(".h 5 h on");
+    std::filesystem::last_write_time(folder, planted_at + std::chrono::hours(3));
+    row("the view's folder 3 h on");
+  });
+
   // A session's saves under the views, each a step polled to its end, then what the live
   // build says, numbered, as a step follows the one before.
   bench.check("Live.cpp/Live::poll", [](Rows &rows) {

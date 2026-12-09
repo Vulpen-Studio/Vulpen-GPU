@@ -148,6 +148,55 @@ void cases(Bench &bench) {
       domain::Tree{},
       domain::InsidePath{});
 
+  // What parts keep in a session folder (.vulpen/), as a desk's layout, is no step: a
+  // save, a folder made, a move between two hidden paths there leave undo nothing to take
+  // back. A move between a hidden path and one in sight, as remove's into the trash, is a
+  // step, both ways.
+  bench.check("Undo.cpp/hidden files", [](Rows &rows) {
+    struct Case {
+      std::string_view said;
+      std::vector<std::string> tree;
+      Change change;
+    };
+    const std::vector<Case> cases{
+        {"save .vulpen/a",
+         {".vulpen/", ".vulpen/a=1"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.save((folder / ".vulpen" / "a").string(), "new");
+         }},
+        {"save d/.vulpen/x/y",
+         {"d/", "d/.vulpen/", "d/.vulpen/x/"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.save((folder / "d" / ".vulpen" / "x" / "y").string(), "new");
+         }},
+        {"make .vulpen/f",
+         {".vulpen/"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.make((folder / ".vulpen" / "f").string());
+         }},
+        {"rename .vulpen/a to .vulpen/b",
+         {".vulpen/", ".vulpen/a=1"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.rename((folder / ".vulpen" / "a").string(),
+                        (folder / ".vulpen" / "b").string());
+         }},
+        {"rename a to .vulpen/trash/a",
+         {"a=1", ".vulpen/", ".vulpen/trash/"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.rename((folder / "a").string(),
+                        (folder / ".vulpen" / "trash" / "a").string());
+         }},
+        {"rename .vulpen/trash/a to a",
+         {".vulpen/", ".vulpen/trash/", ".vulpen/trash/a=1"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.rename((folder / ".vulpen" / "trash" / "a").string(),
+                        (folder / "a").string());
+         }},
+    };
+    for (const Case &each : cases)
+      rows.row(std::format("{} -> {}", each.said, stepped(rows, each.tree, each.change)));
+  });
+
   // A person's own editor saves a file between the step and the undo, as the undo's
   // comment says it refuses to lose: "What would lose a change made since is refused
   // before anything changes."
