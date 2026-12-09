@@ -502,6 +502,9 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 // from, and keeps no file of them. Dockings chain as graphs do, one a desk: the last
 // registers the panel commands and hands each line to the docking seating the panel it
 // names, or for a kind or none, to the one whose panels show, and its buttons are theirs.
+// What a person's press or drag changes, a panel moved, hidden or added and the divider
+// let go, it sends as a person's line, so undo takes each back as one step; a maximize,
+// which hides the others only for a while, stays a plain line, as where a person looks.
 class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void bind(VP::Bind &node) override {
     ++_binds;
@@ -1073,8 +1076,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
             ? 0
             : _shown_size;
     if (wanted != _divider->size)
-      frame.commands().send(
-          std::format("{}: param set {} size {}", _view, _divider->bar, wanted));
+      frame.commands().send_typed(
+          std::format("{}: param set {} size {}", _view, _divider->bar, wanted), {});
   }
 
   // Where a panel's close mark is: the cells at the end of its strip; none while the
@@ -1407,11 +1410,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         let_go_divider(frame, cell);
       } else if (event.down && closing != _seated.end()) {
         mark_line(_tip, *closing, true);
-        frame.commands().send(_tip);
+        frame.commands().send_typed(_tip, {});
         _grabbed.reset();
       } else if (event.down && adding != _seated.end()) {
         mark_line(_tip, *adding, false);
-        frame.commands().send(_tip);
+        frame.commands().send_typed(_tip, {});
         _grabbed.reset();
       } else if (event.down && seam != _seams.end()) {
         _slid = Slid{*seam};
@@ -1434,11 +1437,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
               std::format("{}: panel maximize {}", _view, pressed->panel));
       } else {
         if (const std::optional<Drop> drop = dropped(cell))
-          frame.commands().send(std::format("{}: panel move {} {} {}",
-                                            _view,
-                                            _seated[*_grabbed].panel,
-                                            drop->target,
-                                            drop->side));
+          frame.commands().send_typed(std::format("{}: panel move {} {} {}",
+                                                  _view,
+                                                  _seated[*_grabbed].panel,
+                                                  drop->target,
+                                                  drop->side),
+                                      {});
         _grabbed.reset();
         _dragging = false;
       }

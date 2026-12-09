@@ -191,7 +191,7 @@
 
 ## Split.cpp/Split::follow
 dragged to x 25 -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam accent, sent []
-let go -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam accent, sent [": param set n ratio 0.240"]
+let go -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam accent, sent [": param set n ratio 0.240 (typed at .)"]
 no events -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam border, sent []
 pressed off the seam and moved -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam border, sent []
 pressed there -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam accent, sent []

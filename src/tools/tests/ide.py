@@ -7,7 +7,9 @@ completions listed, the edits and the arrows, history, a line the command port r
 help, which the cli answers, and control with l, which sends clear from the terminal, so
 what the cli answers clears it. The pointer drags the dock's seam, whose param set
 rebuilds the running app, and drags over the rows the terminal shows, selecting them; no
-run copies or pastes, as that would write over the clipboard of whoever runs it. A second
+run copies or pastes, as that would write over the clipboard of whoever runs it. A frame
+later, undo typed in the terminal takes the drag back, the one step it is, so the desk
+must keep the seam where it was, and undo again must find nothing more. A second
 run edits a file in its editor, selecting, stepping over a character past ASCII and
 deleting it whole, and saves it with the keymap's chord, so the file must hold just the
 edits; then the keymap's chords zoom in and out, so the font bakes its atlas larger and
@@ -163,6 +165,14 @@ EDITED = "first line!\nScond \n  x line\nthird\n"
 REFUSED = "quit would lose what nodes hold"
 HELD = re.compile(r"ide\.desks\.cli\.editor\.text: \S+/note\.txt\* has changes")
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode
+# Typed a frame after the seam's drag, as standard input sources them then: the line
+# emptied of the node Tab left on it, then undo, which takes the drag back, and undo
+# again, which finds nothing more, as the drag was the one step.
+UNDO = [*["input key down backspace"] * 8,
+        *["input text undo", "input key down enter"] * 2]
+NOTHING = "nothing to undo in the view vulpen started with"
+# The dock's node as the cli's desk keeps it, with its seam's ratio.
+SEAM = re.compile(r"^node add ide\.desks\.\{desk\}\.dock .*\bsplit\.ratio=(\S+)", re.M)
 # Typed once the panels moved: the output panel into the graph's, of another kind, which
 # panel move refuses, naming both.
 INTO = "ide: panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel middle"
@@ -494,9 +504,18 @@ def test() -> None:
             sys.exit(f"ide: expected the log to name the window's size, and ls typed on "
                      f"standard input to print {LISTED.pattern}, got:\n{presented}")
         width, height = int(size.group(1)), int(size.group(2))
-        if UNPERFORMED not in (said := drive(folder, "terminal", typed(width, height))):
+        undo = folder / "undo.txt"
+        undo.write_text("\n".join(UNDO) + "\n", encoding="utf-8")
+        said = drive(folder, "terminal", typed(width, height), typed=f"source {undo}\n")
+        if UNPERFORMED not in said:
             sys.exit(f"ide: expected mode perform with nothing presented to warn "
                      f"{UNPERFORMED!r}, got:\n{said}")
+        laid = DESKS[0].read_text(encoding="utf-8") if DESKS[0].exists() else ""
+        seam = SEAM.search(laid)
+        if said.count(NOTHING) != 1 or not seam or seam.group(1) != "0.65":
+            sys.exit(f"ide: expected undo to take the seam's drag back, the desk keeping "
+                     f"split.ratio=0.65, and undo again to answer {NOTHING!r} once, got "
+                     f"the desk\n{laid}\nand:\n{said}")
         note = folder / "note.txt"
         # Its breaks as NOTE gives them, so the bytes the editor writes are alike everywhere.
         note.write_text(NOTE, encoding="utf-8", newline="\n")
