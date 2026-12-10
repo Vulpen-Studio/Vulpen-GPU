@@ -1,7 +1,9 @@
 # The switch part: one node whose operator is Switch; it hands the Rect its area gives to
 # first or second, the half its shown param names, and none to the other. Its project
 # param, which it may go without, names the view a desk holding it is for, : the start
-# view alone, by which the modes part finds the one of a project's desk.
+# view alone, by which the modes part finds the one of a project's desk. Its typed, which
+# its host may leave unconnected, takes the keys part's: then the half holding the node
+# with the keys shows, as it gets them, and with the keys in neither, the half shown last.
 [manifest]
 version = 1
 

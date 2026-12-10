@@ -2,6 +2,8 @@
 
 ## Switch.cpp/Switch::bind
 ["input area", "output first", "output second"]
+typed false: ["input area", "output first", "output second"]
+typed true: ["input typed", "input area", "output first", "output second"]
 
 ## Switch.cpp/Switch::cook
 ("", (-50,-50)+(100,100)) -> ((0,0)+(0,0), (-50,-50)+(100,100))
@@ -92,3 +94,11 @@
 ~("second", (882,611)+(516,3921)) -> ((0,0)+(0,0), (882,611)+(516,3921))
 ~("second", (954,357)+(3566,8)) -> ((0,0)+(0,0), (954,357)+(3566,8))
 ~("second", (991,965)+(1842,2810)) -> ((0,0)+(0,0), (991,965)+(1842,2810))
+
+## Switch.cpp/Switch::cook, following the keys
+first: c second, e second, dock.split first, none first
+first: none first, p.bar first, d second, menu second
+first: t second, s second, host second
+second: c second, e second, dock.split first, none first
+second: none second, p.bar first, d second, menu second
+second: t second, s second, host second

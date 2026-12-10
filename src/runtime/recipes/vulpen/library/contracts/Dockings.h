@@ -14,8 +14,8 @@ namespace VP_VIEW {
 
 // A docking a docking part is, as the docking node that answers the panel commands
 // reaches it: a command has one owner, so one node registers them and hands each line to
-// the docking seating the panel the line names, or for a kind or none, to the one whose
-// panels show, however many dockings a view holds, as a desk each. Each answers as if it
+// the docking seating the panel the line names, or for a kind or none, to the one holding
+// the keys, however many dockings a view holds, as a desk each. Each answers as if it
 // had registered the command itself.
 class Docking {
 public:
@@ -35,6 +35,8 @@ public:
   virtual void restore(VP::Call &call) = 0;
   virtual void maximize(VP::Call &call, const std::string &panel) = 0;
   virtual void focus(VP::Call &call, std::string_view word) = 0;
+  // Whether a panel it seats holds the node with the keys, in the view given, its own.
+  virtual bool holds_keys(const VP::View &view) = 0;
 
 protected:
   ~Docking() = default;

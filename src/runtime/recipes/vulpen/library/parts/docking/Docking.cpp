@@ -501,7 +501,7 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 // lines add with its panels, seats the panels inside that node, which it names them
 // from, and keeps no file of them. Dockings chain as graphs do, one a desk: the last
 // registers the panel commands and hands each line to the docking seating the panel it
-// names, or for a kind or none, to the one whose panels show, and its buttons are theirs.
+// names, or for a kind or none, to the one holding the keys, and its buttons are theirs.
 // What a person's press or drag changes, a panel moved, hidden or added and the divider
 // let go, it sends as a person's line, so undo takes each back as one step; a maximize,
 // which hides the others only for a while, stays a plain line, as where a person looks.
@@ -679,7 +679,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       show_gained(frame);
     }
     if (_head)
-      hand_buttons();
+      hand_buttons(frame.view());
     for (const VP::Event &event : frame.input().events())
       follow(frame, event, cell);
     if (_typed && _typed->focus != _focus_seen) {
@@ -703,13 +703,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::uint32_t ringed = 0;
     for (std::size_t at = 0; at < _seated.size() && ringed + 1 < close_room; ++at) {
       const VP_VIEW::Rect &area = _seated[at].area;
-      if (at == framed || area.extent.x == 0 || area.extent.y == 0)
+      if (at == framed || area.extent.x == 0 || area.extent.y == 0 ||
+          _seated[at].strip.extent.y == 0)
         continue;
       ++ringed;
       written += ring_round(
           rects.subspan(written), area, focus_ring, {.role = VP_VIEW::role("border")});
     }
-    if (framed)
+    if (framed && _seated[*framed].strip.extent.y != 0)
       written += ring_round(rects.subspan(written),
                             _seated[*framed].area,
                             focus_ring,
@@ -1330,9 +1331,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return true;
   }
 
-  // The buttons of the docking whose panels show, as the last hands them on.
-  void hand_buttons() {
-    const VP_VIEW::Items &shown = docking_for({}).buttons();
+  // The buttons of the docking a kind's line goes to, as the last hands them on.
+  void hand_buttons(const VP::View &view) {
+    const VP_VIEW::Items &shown = docking_for(view, {}).buttons();
     if (shown != *_buttons)
       *_buttons = shown;
   }
@@ -1673,7 +1674,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void command(VP::Call &call) override {
     const std::string panel =
         call.arguments().empty() ? std::string() : std::string(call.arguments().front());
-    VP_VIEW::Docking &docking = docking_for(panel);
+    VP_VIEW::Docking &docking = docking_for(*call.view(_view), panel);
     if (call.is(_move)) {
       docking.move(call);
     } else if (call.is(_hide)) {
@@ -1692,17 +1693,31 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
   }
 
-  // The docking a line is for: the one whose own the node it names is, else, for a kind
-  // or none, the one whose panels show, else this one, which refuses what none takes.
-  VP_VIEW::Docking &docking_for(std::string_view named) {
-    if (!named.empty())
+  // The docking a line is for: of those whose own the node it names is, the most
+  // specific, as a desk's before the one seating the desks, which owns every node; for a
+  // kind or none, the most specific seating a panel that holds the node with the keys, as
+  // of two desks shown the one a person types in; else the first whose panels show, else
+  // this one, which refuses what none takes. A word naming a node has a dot, as a view's
+  // nodes are inside its top node, and a kind none.
+  VP_VIEW::Docking &docking_for(const VP::View &view, std::string_view named) {
+    const auto most = [&](const auto &takes) {
+      VP_VIEW::Docking *found = nullptr;
       for (VP_VIEW::Docking *const docking : *_dockings)
-        if (docking->owns(named))
-          return *docking;
+        if (takes(*docking) && (!found || parent_of(docking->name()).size() >
+                                              parent_of(found->name()).size()))
+          found = docking;
+      return found;
+    };
+    VP_VIEW::Docking *found = nullptr;
+    if (named.find('.') != std::string_view::npos)
+      found = most([&](const VP_VIEW::Docking &each) { return each.owns(named); });
+    if (!found)
+      found = most(
+          [&](VP_VIEW::Docking &each) { return each.shown() && each.holds_keys(view); });
     for (VP_VIEW::Docking *const docking : *_dockings)
-      if (docking->shown())
-        return *docking;
-    return *this;
+      if (!found && docking->shown())
+        found = docking;
+    return found ? *found : *this;
   }
 
   const std::string &name() const override {
@@ -1721,6 +1736,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   const VP_VIEW::Items &buttons() const override {
     return _own_buttons;
+  }
+
+  bool holds_keys(const VP::View &view) override {
+    return focused(view).has_value();
   }
 
   // The next panel of the kind after the one in focus, else its first, which shows if it
