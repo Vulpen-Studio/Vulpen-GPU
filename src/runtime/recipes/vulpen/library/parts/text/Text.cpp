@@ -79,14 +79,6 @@ constexpr std::string_view panel_focus_usage = "panel focus <value>";
 constexpr std::size_t include_depth = 3;
 constexpr std::size_t source_room = 128;
 constexpr std::size_t source_largest = 1 << 19;
-// UTF-8 (RFC 3629): a byte that only continues a character starts with the bits 10.
-constexpr unsigned char continuation_mask = 0xC0;
-constexpr unsigned char continuation = 0x80;
-
-bool continues(char byte) {
-  return (static_cast<unsigned char>(byte) & continuation_mask) == continuation;
-}
-
 // Each line without its break, \n or Windows' \r\n, so joined with the file's breaks they
 // give back the text, a last break included: a file changes only where it was edited.
 std::vector<std::string> lines_of(std::string_view text) {
@@ -380,15 +372,6 @@ bool commented(Document &document) {
   }
   document.changed = document.restyle = true;
   return true;
-}
-
-// Where a row of text from a byte on ends that shows no more than its room, as the
-// terminal wraps its rows: after the last blank in it or just past it, so a word that
-// fills the row keeps it and the blank after it ends the row unseen; cut where no blank
-// is, as in a word longer than a row.
-std::size_t wrap_end(std::string_view text, std::size_t from, std::size_t room) {
-  const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
-  return blank == std::string_view::npos || blank == 0 ? from + room : from + blank + 1;
 }
 
 // A row as the pieces it shows, as wide as the columns, or with none as one. The pieces

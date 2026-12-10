@@ -27,8 +27,33 @@ inline std::vector<std::string> rows_of_text(std::string_view text) {
   return rows;
 }
 
-// UTF-8 (RFC 3629): each byte of a character past ASCII is at least this.
+// UTF-8 (RFC 3629): each byte of a character past ASCII is at least this, and a byte
+// that only continues a character starts with the bits 10.
 constexpr unsigned char past_ascii = 0x80;
+constexpr unsigned char continuation_mask = 0xC0;
+constexpr unsigned char continuation = 0x80;
+
+inline bool continues(char byte) {
+  return (static_cast<unsigned char>(byte) & continuation_mask) == continuation;
+}
+
+// Where a row of text from a byte on ends that shows no more than its room, as the editor
+// and the terminal wrap their rows alike: after the last blank in it or just past it, so
+// a word that fills the row keeps it and the blank after it ends the row unseen; cut
+// where no blank is, as in a word longer than a row, at a character's start, so no piece
+// of a row starts inside a character, nor a caret put at a piece's start, as home puts
+// it.
+inline std::size_t wrap_end(std::string_view text, std::size_t from, std::size_t room) {
+  const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
+  if (blank != std::string_view::npos && blank != 0)
+    return from + blank + 1;
+  std::size_t cut = std::min(from + room, text.size());
+  while (cut > from + 1 && cut < text.size() && continues(text[cut]))
+    --cut;
+  while (cut < text.size() && continues(text[cut]))
+    ++cut; // a room narrower than the character: the whole character, past the room
+  return cut;
+}
 
 // The kinds of byte a run holds one of.
 enum class Run : unsigned char { word, blank, other };

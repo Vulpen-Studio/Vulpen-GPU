@@ -3,6 +3,7 @@
 #include "contracts/Palette.h"
 #include "runtime/Operator.h"
 #include "shared/Scroll.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <array>
@@ -255,14 +256,6 @@ struct Wrapped {
   std::size_t to = 0;
   bool ends = true;
 };
-
-// Where a row of text from a byte on ends that shows no more than its room: after the
-// last blank in it or just past it, so a word that fills the row keeps it and the blank
-// after it ends the row unseen; cut where no blank is, as in a word longer than a row.
-std::size_t wrap_end(std::string_view text, std::size_t from, std::size_t room) {
-  const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
-  return blank == std::string_view::npos || blank == 0 ? from + room : from + blank + 1;
-}
 
 // A row of the scrollback as the area shows it, which wraps it to fit: the row, counted
 // from the first ever kept, the bytes of it this piece shows, and how many columns in

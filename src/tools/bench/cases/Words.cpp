@@ -178,6 +178,29 @@ void cases(Bench &bench) {
       rows.row(std::format(
           "{} lacks {}", show(files, rows.names()), show(lacking(files), rows.names())));
   });
+
+  bench.sweep("Words.h/wrap_end", wrap_end);
+  bench.holds(
+      "Words.h/wrap_end",
+      "a row wrapped from a character on ends past it, within the text; cut where "
+      "no blank is, at a character's start, within its room but for a character "
+      "wider than it",
+      [](std::string_view text, std::size_t from, std::size_t room) {
+        if (room == 0 || from >= text.size() || text.size() - from <= room ||
+            continues(text[from]))
+          return true; // as rows are wrapped: from a character on, past the room
+        const std::size_t end = wrap_end(text, from, room);
+        if (end <= from || end > text.size())
+          return false;
+        const std::size_t blank = text.substr(from, room + 1).find_last_of(' ');
+        if (blank != std::string_view::npos && blank != 0)
+          return true;
+        std::size_t first = from + 1;
+        while (first < text.size() && continues(text[first]))
+          ++first;
+        return (end == text.size() || !continues(text[end])) &&
+               (end - from <= room || end == first);
+      });
 }
 
 } // namespace VP::bench
