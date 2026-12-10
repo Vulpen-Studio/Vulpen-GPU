@@ -251,14 +251,20 @@ class Inspect final : public VP::Operator {
   // folder, or / at the top of the view vulpen started with, the view whole; a node's
   // folder, its inside, its files and the nodes inside it as ls lists them, each recipe
   // unfolded, as the graph shows it; else a folder, its names one a row, a folder's with
-  // a / after it.
+  // a / after it. A desk shown with no graph, whose cd refuses as it left its graph
+  // out, lists the view whole, never another desk's place.
   static void here(VP::Call &call) {
     if (!registered(call, "cd [<folder>]"))
       return ls(call, call.view());
     if (const VP::View *const shown = call.view(call.commands().current());
         !shown || shown->file != call.view().file)
       return ls(call, call.view());
-    const std::string answer = call.commands().send("cd");
+    std::string answer;
+    try {
+      answer = call.commands().send("cd");
+    } catch (const std::runtime_error &) {
+      return ls(call, call.view());
+    }
     const std::string where = answer.substr(0, answer.find('\n'));
     const std::filesystem::path folder =
         std::filesystem::absolute(where).lexically_normal();

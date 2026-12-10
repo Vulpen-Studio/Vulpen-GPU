@@ -110,15 +110,22 @@ std::optional<std::pair<std::string, std::string>> running(VP::Call &call,
 // A target of open's in the desk shown, the one for the current view, where the view
 // holds desks, each node of them naming the view its desk is for; else the target itself.
 // So a picture opened in a project's desk previews there, and the editor's panel shown
-// is that desk's.
+// is that desk's. Refused while the desk shown holds none, as it left the kind of panel
+// holding it out, as the ide's desks name the kinds: a file opened never goes to another,
+// hidden desk.
 std::pair<std::string, std::string>
-of_desk_shown(VP::Call &call, const std::pair<std::string, std::string> &target) {
+of_desk_shown(VP::Call &call,
+              const std::pair<std::string, std::string> &target,
+              std::string_view what,
+              std::string_view kind) {
   const std::string node =
       desk_node([&](std::string_view name) { return call.view(name); },
                 *call.view(target.first),
                 target.second,
                 call.commands().current());
-  return {target.first, node.empty() ? target.second : node};
+  if (node.empty())
+    throw std::runtime_error(desk_left_out(what, kind));
+  return {target.first, node};
 }
 
 // Refused while an editor of another desk than the one shown holds the file, as its
@@ -202,14 +209,15 @@ class Editor final : public VP::Operator {
       call.commands().send(std::format("cd {}", path));
       call.reply(std::format("opened {} in the graph", named));
     } else if (images && !path.empty() && image(path)) {
-      const auto previewer = of_desk_shown(call, *images);
+      const auto previewer = of_desk_shown(call, *images, "preview", "output");
       handed(call, previewer, previewer, "file", path);
       call.reply(std::format("opened {} as a preview", named));
     } else if (window) {
       const std::string file = path.empty() ? call.view().file.string() : path;
       readable(call, file);
       refuse_elsewhere(call, *window, file);
-      handed(call, of_desk_shown(call, *window), *window, "file", file);
+      handed(
+          call, of_desk_shown(call, *window, "editor", "editor"), *window, "file", file);
       call.reply(std::format("opened {} in the editor", named));
     } else {
       in_program(call, path);

@@ -172,10 +172,10 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &source);
 
   template <class Find>
-  VP_VIEW::Editor &target(const Find &view_of, std::string_view current);
+  VP_VIEW::Editor *target(const Find &view_of, std::string_view current);
   VP_VIEW::Editor *holder(std::string_view path) const;
   VP_VIEW::Editor *holder_named(std::string_view name) const;
-  void route(VP::FilePort &files, VP_VIEW::Editor &into);
+  void route(VP::FilePort &files, VP_VIEW::Editor *into);
   template <class Find>
   std::string held_elsewhere(const Find &view_of,
                              std::string_view current,

@@ -69,6 +69,17 @@ bool desk_holds(const Find &view_of,
   return top.empty() ? view.empty() : holds(view_of, top, view);
 }
 
+// The refusal of a line for a part the desk shown holds none of, as a desk a replay
+// brought back leaves out the kind of panel a hide took before the run ended: a desk's
+// lines never act in another, hidden desk, and panel focus of the kind brings one back.
+inline std::string desk_left_out(std::string_view what, std::string_view kind) {
+  return std::format("the desk shown has no {}, as it left its {} panel out; panel focus "
+                     "{} brings one back",
+                     what,
+                     kind,
+                     kind);
+}
+
 // The view a desk's part shows: the current one while the desk is for it, else the one
 // it shows while the desk is for that, else the view the desk is for; with no project,
 // the current one, wherever it is. So a part of a hidden desk keeps its place while

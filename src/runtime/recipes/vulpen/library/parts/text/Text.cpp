@@ -622,7 +622,8 @@ void Text::cook(VP::Cook &frame) {
       unname(frame.commands());
     } else {
       try {
-        route(frame.files(), target(view_of, current));
+        VP_VIEW::Editor *const shown = target(view_of, current);
+        route(frame.files(), shown ? shown : this);
       } catch (const std::runtime_error &failure) {
         frame.log(VP::Level::error, failure.what());
       }
@@ -1080,25 +1081,31 @@ Text &text_of(VP_VIEW::Editor &editor) {
 void Text::command(VP::Call &call) {
   const auto view_of = [&](std::string_view name) { return call.view(name); };
   const std::string current(call.commands().current());
-  VP_VIEW::Editor &acted_on = target(view_of, current);
+  VP_VIEW::Editor *const shown = target(view_of, current);
+  const auto acted_on = [&]() -> VP_VIEW::Editor & {
+    if (!shown)
+      throw std::runtime_error(desk_left_out("editor", "editor"));
+    return *shown;
+  };
   if (_opening && held_elsewhere(view_of, current, _file).empty()) {
     _opening = false;
-    route(call.files(), acted_on);
+    route(call.files(), shown ? shown : this);
   }
   if ((call.is(_write) || call.is(_write_force)) && call.arguments().empty()) {
-    acted_on.write(call, call.is(_write_force));
+    acted_on().write(call, call.is(_write_force));
   } else if (call.is(_write) || call.is(_write_force)) {
     const std::string_view path = call.arguments().front();
     const VP_VIEW::Editor *const holding = holder(path);
-    if (holding && (holding != &acted_on || acted_on.shown() != path))
+    VP_VIEW::Editor &writing = acted_on();
+    if (holding && (holding != &writing || writing.shown() != path))
       throw std::runtime_error(
           std::format("{} is open in an editor: write saves it as its "
                       "tab shows it, and close closes it",
                       path));
-    text_of(acted_on).write_as(call, path, call.is(_write_force));
+    text_of(writing).write_as(call, path, call.is(_write_force));
   } else if (call.is(_new_tab)) {
     VP_VIEW::Editor *const editor =
-        call.arguments().empty() ? &acted_on : holder_named(call.arguments().front());
+        call.arguments().empty() ? &acted_on() : holder_named(call.arguments().front());
     if (!editor)
       throw std::runtime_error(
           std::format("{} is no editor: tab new takes a text node, as the focus names it",
@@ -1121,7 +1128,7 @@ void Text::command(VP::Call &call) {
              call.is(_close_right) || call.is(_close_all)) {
     const std::string_view named =
         call.arguments().empty() ? std::string_view() : call.arguments().front();
-    VP_VIEW::Editor *const editor = named.empty() ? &acted_on : holder(named);
+    VP_VIEW::Editor *const editor = named.empty() ? &acted_on() : holder(named);
     if (!editor)
       throw std::runtime_error(std::format("{} is not open in an editor", named));
     if (call.is(_close_left) || call.is(_close_right) || call.is(_close_all))
@@ -1135,9 +1142,9 @@ void Text::command(VP::Call &call) {
     if (!_file.empty() && !holder(_file))
       unname(call.commands());
   } else if (call.is(_find)) {
-    acted_on.find(call);
+    acted_on().find(call);
   } else if (call.is(_jump)) {
-    jump(call, acted_on);
+    jump(call, acted_on());
   } else if (call.is(_move)) {
     const std::span<const std::string_view> files = call.arguments();
     VP_VIEW::Editor *const editor = holder(files[0]);
@@ -1409,19 +1416,20 @@ void Text::show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &so
 // The editor the chain's commands act on, of the desk shown, the one for the current
 // view, as a desk's panels never answer for another desk: the one in focus, or the one in
 // focus last; else the desk's first, as a desk shows before any of its editors had the
-// keys, so a file opened as it shows goes where a person looks.
+// keys, so a file opened as it shows goes where a person looks; none while the desk
+// shown holds none, as it left its editor out, which the commands needing one refuse.
 template <class Find>
-VP_VIEW::Editor &Text::target(const Find &view_of, std::string_view current) {
+VP_VIEW::Editor *Text::target(const Find &view_of, std::string_view current) {
   const auto shown = [&](const VP_VIEW::Editor &editor) {
     return desk_holds(view_of, editor.project(), current);
   };
   for (const std::string &wanted : {_typed->focus, _last})
     if (VP_VIEW::Editor *const editor = holder_named(wanted); editor && shown(*editor))
-      return *editor;
+      return editor;
   for (VP_VIEW::Editor *const editor : *_editors)
     if (shown(*editor))
-      return *editor;
-  return *this;
+      return editor;
+  return nullptr;
 }
 
 // The editor holding the file; none for none.
@@ -1440,15 +1448,15 @@ VP_VIEW::Editor *Text::holder_named(std::string_view name) const {
 
 // The file its param names: the last of the chain shows it in the editor holding it, or
 // else in the one given, the chain's target, as a file is open in one editor at a time,
-// one of the desk shown, as held_elsewhere refuses the others first; any other text node
-// in itself.
-void Text::route(VP::FilePort &files, VP_VIEW::Editor &into) {
+// one of the desk shown, as held_elsewhere refuses the others first, or itself while that
+// desk holds none, as a replay names the file; any other text node in itself.
+void Text::route(VP::FilePort &files, VP_VIEW::Editor *into) {
   if (!_head) {
     open(files, _file, _watched);
     return;
   }
   VP_VIEW::Editor *const holding = holder(_file);
-  (holding ? *holding : into).show(files, _file, _watched);
+  (holding ? holding : into)->show(files, _file, _watched);
 }
 
 // Refused while an editor of another desk than the one shown holds the file, as a file

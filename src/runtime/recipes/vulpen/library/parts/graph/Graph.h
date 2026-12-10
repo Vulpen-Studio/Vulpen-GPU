@@ -149,7 +149,7 @@ private:
   void arrange(VP::Call &call) override;
   void answer_selection(VP::Call &call, bool choosing);
   template <class Find>
-  VP_VIEW::Graph &target(const Find &view_of, std::string_view current);
+  VP_VIEW::Graph *target(const Find &view_of, std::string_view current);
   VP_VIEW::Graph *focused_graph(std::string_view focus) const;
   void chain(VP::Bind &node);
   void key(VP::Cook &frame, std::string_view key);

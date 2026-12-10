@@ -534,19 +534,20 @@ void Graph::chain(VP::Bind &node) {
 // a desk's panels never answer for another desk: the one in focus, or whose terminal is,
 // or the one of those in focus last; else the desk's first, as a desk shows before any of
 // its graphs had the keys, so a line sent as it shows, as a script's in its first frame,
-// acts where a person looks.
+// acts where a person looks; none while the desk shown holds none, as it left its graph
+// out, which the commands refuse.
 template <class Find>
-VP_VIEW::Graph &Graph::target(const Find &view_of, std::string_view current) {
+VP_VIEW::Graph *Graph::target(const Find &view_of, std::string_view current) {
   const auto shown = [&](const VP_VIEW::Graph &graph) {
     return desk_holds(view_of, graph.project(), current);
   };
   for (const std::string &wanted : {_typed->focus, _last})
     if (VP_VIEW::Graph *const graph = focused_graph(wanted); graph && shown(*graph))
-      return *graph;
+      return graph;
   for (VP_VIEW::Graph *const graph : *_graphs)
     if (shown(*graph))
-      return *graph;
-  return *this;
+      return graph;
+  return nullptr;
 }
 
 // The current view, where the terminals' lines go, the start view too, or
@@ -557,11 +558,12 @@ void Graph::cook(VP::Cook &frame) {
     share(frame);
     if (focused_graph(_typed->focus))
       _last = _typed->focus;
-    // Read by the menus, whose lines the terminal of that graph runs, from its place.
-    if (const VP_VIEW::Place &at =
-            target([&](std::string_view name) { return frame.view(name); },
-                   frame.commands().current())
-                .place();
+    // Read by the menus, whose lines the terminal of that graph runs, from its place: the
+    // last's while the desk shown holds none.
+    const VP_VIEW::Graph *const shown =
+        target([&](std::string_view name) { return frame.view(name); },
+               frame.commands().current());
+    if (const VP_VIEW::Place &at = (shown ? shown : this)->place();
         _here->folder != at.folder || _here->graph != at.graph)
       *_here = at;
   }
@@ -674,10 +676,13 @@ void Graph::cook(VP::Cook &frame) {
 
 // Only the last of the chain registers the graph's commands, for the graphs it was handed
 // and itself: each acts on the graph in focus, or whose terminal is, or the one of those
-// in focus last.
+// in focus last, refused while the desk shown holds none.
 void Graph::command(VP::Call &call) {
-  VP_VIEW::Graph &here = target([&](std::string_view name) { return call.view(name); },
-                                call.commands().current());
+  VP_VIEW::Graph *const shown = target(
+      [&](std::string_view name) { return call.view(name); }, call.commands().current());
+  if (!shown)
+    throw std::runtime_error(desk_left_out("graph", "graph"));
+  VP_VIEW::Graph &here = *shown;
   if (call.is(_arrange))
     here.arrange(call);
   else if (call.is(_find))
