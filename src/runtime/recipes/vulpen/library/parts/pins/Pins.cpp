@@ -68,7 +68,10 @@ class Pins final : public VP::Operator {
   void cook(VP::Cook &frame) override {
     const std::string pinned = held(_shown) ? _shown : std::string();
     const std::size_t files = _file_tabs ? _file_tabs->size() : 0;
-    if (std::exchange(_files, files) != files && files > 0 && !pinned.empty())
+    // A file opened shows: not a close of another, nor the files a restart brings back
+    // with a pin shown, there at its first frame.
+    if (const std::optional<std::size_t> had = std::exchange(_files, files);
+        had && files > *had && !pinned.empty())
       frame.commands().send(
           std::format("{}: param unset {} {}", _view, _name, shown_param));
     else if (std::exchange(_changed, false) && !pinned.empty() && !_switch.empty())
@@ -142,7 +145,7 @@ class Pins final : public VP::Operator {
   std::vector<std::string> _holds; // as its param names them
   std::string _shown;              // the pin shown, as its shown param names it
   bool _changed = false;           // the pin shown changed since the frame before
-  std::size_t _files = 0;          // the file tabs as the frame before had them
+  std::optional<std::size_t> _files; // the file tabs as the frame before had them
   std::string _project;            // the view whose nodes' images it holds
   std::string _switch;
   std::string _name;

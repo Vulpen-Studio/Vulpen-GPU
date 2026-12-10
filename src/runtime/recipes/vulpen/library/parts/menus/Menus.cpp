@@ -788,9 +788,12 @@ class Menus final : public VP::Operator {
     if (!terminal.empty() || !_shows.empty())
       call.commands().send(
           std::format("{}: panel show {}", _view, terminal.empty() ? _shows : terminal));
-    if (!terminal.empty() || !_line.empty())
+    // The focus stays only where they gave it: with no terminal here to give it, as a
+    // desk's hidden at its start, it goes back as they shut, not to the shut menus.
+    if (!terminal.empty() || !_line.empty()) {
       call.commands().send(std::format("focus {}", terminal.empty() ? _line : terminal));
-    _begun = true;
+      _begun = true;
+    }
   }
 
   // The terminal of the graph the lines act on, which runs a line the menus hand it, as

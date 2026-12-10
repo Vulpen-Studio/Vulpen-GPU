@@ -613,6 +613,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // so a desk's file and a replay bring their tabs back.
     hold_chats(node.sets(chats_param) ? numbers_in(node.param<std::string>(chats_param))
                                       : std::vector<std::size_t>());
+    _chats_sent.clear();
     // A graph's place, which the prompt shows, when a connection brings it.
     _place =
         reached(node, place_port) ? &node.input<VP_VIEW::Place>(place_port) : nullptr;
@@ -1702,8 +1703,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (line.find_first_not_of(" \n") == std::string::npos)
       return show_typed(line.substr(0, line.find('\n')));
     if (line.find('\n') != std::string::npos && sticky_head(line) == 0) {
+      // Each from the tab they were typed in, as a line of a conversation shows its tab:
+      // the next line goes into that tab's field no more, over a line begun there.
+      const std::size_t typed_in = _shown_chat;
       for (const std::string_view each : lines_of(line))
         if (each.find_first_not_of(' ') != std::string_view::npos) {
+          show_tab(typed_in);
           _field.line = each;
           submit(frame);
         }
@@ -1875,6 +1880,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           _chats.push_back(chat);
         }
         show_tab(chat);
+        // A search ends, as escape ends it, its words kept for the next, so the line
+        // begun is the line typed, not the words searched.
+        if (std::exchange(_field.finding, false)) {
+          _field.words = std::move(_field.line);
+          _field.set_aside.clear();
+        }
         _field.line = std::move(brought.text);
         _field.caret = _field.line.size();
         _field.from.reset();
@@ -1966,6 +1977,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // Read before the line changes, since a word not completed points into it.
     const bool begun = !word.empty();
     const std::string_view shared = typeable.empty() ? word : shared_start(typeable);
+    // A word the candidates do not start with, as "" typed, which complete reads as no
+    // word begun: they are listed, and the word stays.
+    if (!shared.starts_with(word))
+      return list(candidates, 0);
     const std::size_t typed = shared.size(); // the word at the caret, as completed
     const std::size_t name = shared.find_last_of(separators) + 1; // 0 for no folder
     const bool goes_on = shared.ends_with('/') || shared.ends_with(word_equals);
@@ -2813,8 +2828,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                  _field.wrapped.size() - 1);
     const float across = std::round((at.x - static_cast<float>(_line_left)) / cell.x);
     const Wrapped &each = _field.wrapped[row];
-    return std::min(each.from + static_cast<std::size_t>(std::max(across, 0.0f)),
-                    last_place(each));
+    // Within the line as it is: a line brought since the field last wrapped, in the frame
+    // of a press, is wrapped only at the next lay_out.
+    std::size_t place =
+        std::min({each.from + static_cast<std::size_t>(std::max(across, 0.0f)),
+                  last_place(each),
+                  _field.line.size()});
+    while (place > 0 && continues(_field.line[place]))
+      --place;
+    return place;
   }
 
   // Up and down move the caret a row of the field, to the column nearest the one it was
@@ -3146,13 +3168,22 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t chat = chat_begun(text);
     if (chat == 0)
       return here;
+    // As this sent each one's since the last bind, so a second begun in a frame finds the
+    // first: a param set reaches a terminal only at the next rebuild.
+    const auto held_by = [&](const VP_VIEW::Terminal &each) {
+      const auto sent = _chats_sent.find(each.name());
+      return sent != _chats_sent.end()
+                 ? sent->second
+                 : std::vector<std::size_t>(each.chats().begin(), each.chats().end());
+    };
     const std::string_view current = call.commands().current();
     for (VP_VIEW::Terminal *const each : *_terminals)
-      if (std::ranges::find(each->chats(), chat) != each->chats().end() &&
+      if (const std::vector<std::size_t> held = held_by(*each);
+          std::ranges::find(held, chat) != held.end() &&
           desk_holds(view_of, each->project(), current))
         return *each;
     for (VP_VIEW::Terminal *const each : *_terminals) {
-      std::vector<std::size_t> held(each->chats().begin(), each->chats().end());
+      std::vector<std::size_t> held = held_by(*each);
       const bool holds = std::ranges::find(held, chat) != held.end();
       if (each == &here && !holds)
         held.push_back(chat);
@@ -3161,6 +3192,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       else
         continue;
       call.commands().send(chats_line(each->name(), held));
+      _chats_sent[each->name()] = std::move(held);
     }
     return here;
   }
@@ -3414,6 +3446,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::vector<Tab> _kept_tabs{Tab{}};
   std::size_t _shown_chat = 0;
   std::vector<std::size_t> _chats;
+  // Each terminal's chats as this sent them since the last bind, which brings them.
+  std::map<std::string, std::vector<std::size_t>, std::less<>> _chats_sent;
   // Those a line starting one, as ai new, typed here started, while their tabs hold
   // nothing, the newest last, where words typed in the own tab go; and those whose
   // claude asks the person, as type asks names them.

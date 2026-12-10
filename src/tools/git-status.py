@@ -116,8 +116,10 @@ def main() -> None:
         found = [f"error {failed}"]
     # Named by this run, so two vulpens of one tree never write one file at once.
     temporary = out.with_name(f"{out.name}.{os.getpid()}")
+    # Its rows end in \n on every system, as the part splits them there: Windows' text
+    # mode would end each in \r\n, and no path would match.
     temporary.write_text("".join(f"{row}\n" for row in found[:ROWS_MOST]),
-                         encoding="utf-8")
+                         encoding="utf-8", newline="\n")
     temporary.replace(out)
 
 
