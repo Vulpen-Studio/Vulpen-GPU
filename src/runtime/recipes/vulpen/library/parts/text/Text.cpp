@@ -510,7 +510,7 @@ void Text::bind(VP::Bind &node) {
   for (Document &document : _documents)
     document.watched = node.file(document.path);
   // The files its files param names, as it set it or a replay brought it back; those it
-  // holds not open as it cooks.
+  // holds not open as the last of its chain cooks.
   _files_named.clear();
   _reopening.clear();
   if (node.sets(files_param))
@@ -609,10 +609,10 @@ void Text::bind(VP::Bind &node) {
 void Text::cook(VP::Cook &frame) {
   if (!frame.files().moved().empty())
     follow(frame.files(), frame.commands());
-  if (!_reopening.empty())
+  if (_head) {
     reopen(frame);
-  if (_head)
     take_going(*frame.view(_view));
+  }
   const auto view_of = [&](std::string_view name) { return frame.view(name); };
   if (std::exchange(_opening, false)) {
     const std::string current(frame.commands().current());
@@ -1470,25 +1470,36 @@ std::string Text::held_elsewhere(const Find &view_of,
 // of a project that closed, come to the last of the chain, changes and all, so a close
 // never loses typed text (A02): the node goes at the next build, after the cook that
 // sees it gone, as the desks part cooks before the editors it seats. A node of the view
-// that holds the editor but not the last, as its desk, says it stays. Each editor of a
-// chain is a text node, as only the text part is one.
+// that holds the editor but not the last, as its desk, says it stays. The last's own, as
+// its desk goes where the start desk left its editor out, come to the nearest before it
+// that stays, the last once the chain closes over it; with none, nothing can keep them.
+// Each editor of a chain is a text node, as only the text part is one.
 void Text::take_going(const VP::View &own) {
+  const auto stays = [&](const Text &editor, const Text &beside) {
+    return std::ranges::any_of(own.nodes, [&](const VP::Node &node) {
+      return VP::within(editor._name, node.name) && !VP::within(beside._name, node.name);
+    });
+  };
+  Text *into = this;
+  for (auto before = std::next(_editors->rbegin()); before != _editors->rend(); ++before)
+    if (auto *const text = dynamic_cast<Text *>(*before); text && stays(*text, *this)) {
+      if (!stays(*this, *text))
+        into = text;
+      break;
+    }
   for (VP_VIEW::Editor *const editor : *_editors) {
     auto *const going = dynamic_cast<Text *>(editor);
-    if (!going || going == this || going->_documents.empty() ||
-        std::ranges::any_of(own.nodes, [&](const VP::Node &node) {
-          return VP::within(going->_name, node.name) && !VP::within(_name, node.name);
-        }))
+    if (!going || going == into || going->_documents.empty() || stays(*going, *into))
       continue;
     for (Document &document : going->_documents)
-      if (!holds(document.path)) {
+      if (!into->holds(document.path)) {
         document.restyle = true;
-        _documents.push_back(std::move(document));
+        into->_documents.push_back(std::move(document));
       }
     going->_documents.clear();
     going->_shown = 0;
     going->name_tabs();
-    name_tabs();
+    into->name_tabs();
   }
 }
 
@@ -1596,7 +1607,8 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   if (_documents.empty())
     throw std::runtime_error("no file is open");
   Document &document = _documents[_shown];
-  if (path == document.path)
+  // A file with no name yet named by its stand-in's path takes it, as any name.
+  if (path == document.path && !document.unnamed)
     return write(call, force);
   VP::FilePort &files = call.files();
   const std::filesystem::path named(path);
@@ -1707,6 +1719,14 @@ void Text::close(VP::Call &call, std::string_view path, bool force) {
 void Text::drop(VP::CommandPort &commands, std::size_t at) {
   if (_documents[at].path == _file)
     unname(commands);
+  take_out(at);
+}
+
+// The file at a place among the tabs leaves them, as it closes or another editor takes
+// it back: the file shown keeps showing, and when it is the one leaving, the one after
+// it, or else the one before.
+Document Text::take_out(std::size_t at) {
+  Document document = std::move(_documents[at]);
   _documents.erase(_documents.begin() + static_cast<std::ptrdiff_t>(at));
   if (at < _shown)
     --_shown;
@@ -1715,6 +1735,7 @@ void Text::drop(VP::CommandPort &commands, std::size_t at) {
   _dragging = false;
   _follow = true;
   name_tabs();
+  return document;
 }
 
 // The param names the file no longer, so open names it again as a change.
@@ -1739,22 +1760,47 @@ std::string Text::named(const VP::View &own) const {
   return value.empty() ? std::string() : (_library / value).string();
 }
 
+// The files each editor of the chain names that it held not as it bound open as the last
+// cooks, for them all, as only the last sees every editor, and a file is open in one at a
+// time (A01): an editor before it sees only those before it, as a project's desk joins
+// the chain at its front.
+void Text::reopen(VP::Cook &frame) {
+  for (VP_VIEW::Editor *const editor : *_editors)
+    if (auto *const text = dynamic_cast<Text *>(editor);
+        text && !text->_reopening.empty())
+      text->open_named(frame, *this);
+}
+
 // The files its files param names that it held not as it bound, as a replay of the log,
 // quit restart's, or a desk's file brought the param back, open in that order, the file
-// it showed staying shown. One another editor holds stays there, as a file is open in one
-// at a time (A01); one gone since stays closed, as the log says; the param, set again,
-// names neither then.
-void Text::reopen(VP::Cook &frame) {
+// it showed staying shown. One the last of the chain holds comes back from it, changes
+// and all, as a project loaded again takes back the files its desk gave the start desk's
+// as it closed; one another editor holds stays there; one gone since stays closed, as the
+// log says; the param, set again, names neither then.
+void Text::open_named(VP::Cook &frame, Text &last) {
   const bool showing = !_documents.empty();
   const std::size_t shown = _shown;
   for (const Reopening &file : std::exchange(_reopening, {})) {
-    if (holder(file.path))
-      continue;
-    try {
-      open(frame.files(), file.path, file.watched);
-    } catch (const std::runtime_error &failure) {
-      frame.log(VP::Level::warn,
-                std::format("{}: {}, so its tab does not come back", _name, failure.what()));
+    const VP_VIEW::Editor *const holding = last.holder(file.path);
+    if (holding && holding == &last && &last != this) {
+      const auto found = std::ranges::find(last._documents, file.path, &Document::path);
+      Document document =
+          last.take_out(static_cast<std::size_t>(found - last._documents.begin()));
+      document.watched = file.watched;
+      document.restyle = true;
+      _documents.push_back(std::move(document));
+      _shown = _documents.size() - 1;
+      _dragging = false;
+      _follow = true;
+      name_tabs();
+    } else if (!holding) {
+      try {
+        open(frame.files(), file.path, file.watched);
+      } catch (const std::runtime_error &failure) {
+        frame.log(
+            VP::Level::warn,
+            std::format("{}: {}, so its tab does not come back", _name, failure.what()));
+      }
     }
   }
   if (showing)
@@ -1765,7 +1811,8 @@ void Text::reopen(VP::Cook &frame) {
 // so the log holds every tab, and a replay, as quit restart's, or a desk's file brings
 // each back, not only the file open named last (V08); a file with no name yet stays out,
 // as no file is there to open. Compared without a copy, as a frame allocates nothing
-// (CPP10); never while its node goes, as with its desk.
+// (CPP10); never while its node goes, as with its desk, nor while files it names wait for
+// the last of the chain to open them.
 void Text::name_files(VP::Cook &frame) {
   const auto nameable = [](const Document &document) {
     return !document.unnamed &&
@@ -1773,7 +1820,8 @@ void Text::name_files(VP::Cook &frame) {
   };
   auto paths =
       _documents | std::views::filter(nameable) | std::views::transform(&Document::path);
-  if (std::ranges::equal(paths, _files_named) || !own_node(*frame.view(_view), _name))
+  if (!_reopening.empty() || std::ranges::equal(paths, _files_named) ||
+      !own_node(*frame.view(_view), _name))
     return;
   _files_named.clear();
   for (const std::string &path : paths)

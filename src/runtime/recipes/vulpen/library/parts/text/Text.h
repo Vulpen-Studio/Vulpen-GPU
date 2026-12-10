@@ -105,8 +105,8 @@ struct Document {
   std::optional<std::size_t> saved = 0;
 };
 
-// A file its files param names that it held not as it bound, to open as it cooks, and the
-// file port's watch of it from that bind.
+// A file its files param names that it held not as it bound, to open as the last of its
+// chain cooks, and the file port's watch of it from that bind.
 struct Reopening {
   std::string path;
   VP::File watched;
@@ -209,9 +209,11 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void reread(VP::Cook &frame, Document &document);
   void follow(VP::FilePort &files, VP::CommandPort &commands);
   void drop(VP::CommandPort &commands, std::size_t at);
+  Document take_out(std::size_t at);
   void unname(VP::CommandPort &commands);
   std::string named(const VP::View &own) const;
   void reopen(VP::Cook &frame);
+  void open_named(VP::Cook &frame, Text &last);
   void name_files(VP::Cook &frame);
   void name_tabs();
 
@@ -242,8 +244,8 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string _file;
   VP::File _watched;     // its watch, which the editor showing it takes
   bool _opening = false; // the param named another file, which opens where the port is
-  // What its files param names, as it last set it or bound, and of those the files it held
-  // not as it bound, to open as it cooks.
+  // What its files param names, as it last set it or bound, and of those the files it
+  // held not as it bound, to open as the last of its chain cooks.
   std::vector<std::string> _files_named;
   std::vector<Reopening> _reopening;
   const VP_VIEW::Rect *_area = nullptr;
