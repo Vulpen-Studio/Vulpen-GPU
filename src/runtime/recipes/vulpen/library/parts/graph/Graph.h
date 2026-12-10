@@ -31,6 +31,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -219,6 +220,8 @@ private:
   void save(VP::Cook &frame);
   void keep(VP::FilePort &files);
   void follow(VP::FilePort &files);
+  void set_previewed(std::vector<std::string> previewed);
+  void follow_previews(VP::Cook &frame);
   void write(VP::Cook &frame, glm::uvec2 cell);
   void
   write_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written, std::size_t at) const;
@@ -230,6 +233,7 @@ private:
   float divider_of(std::size_t at) const;
   void lay_shows();
   std::optional<std::pair<std::size_t, bool>> marked(std::size_t at) const;
+  const std::string *entry_in(std::size_t at) const;
   const std::string *shown_in(std::size_t at) const;
   std::size_t box_holding(std::string_view node) const;
   std::size_t image_under(glm::vec2 point) const;
@@ -315,16 +319,20 @@ private:
   VP::Command _pin;
   VP::Command _preview;
   std::string _pins; // the node keeping its desk's pins, as its pins param names it
-  // The images the boxes show behind their rows, by node.port, a box's one at most as the
-  // level it was asked at shows them, as its previews param names them.
+  // What the boxes show behind their rows, as its previews param names them: an image by
+  // node.port, or a file by its path from the view's folder and its range; a box shows
+  // the first it holds. Then the node each is of, by its place.
   std::vector<std::string> _previewed;
+  std::vector<std::string> _previewed_nodes;
   // The images the nodes of the view shown make, by node.port, and the ports they were
   // read from, so they are read again only as those change.
   std::vector<std::string> _made;
   const VP::NodePort *_made_from = nullptr;
-  // The rows of each file previews names, by its entry, read as it is asked and anew as
-  // the boxes are built anew, which the view's files changing does.
+  // The rows of each file previews names, by its entry, read as it is asked, and anew
+  // only as the boxes are built anew; then each entry whose file could not be read, as
+  // that is said once.
   std::map<std::string, std::vector<CodeRow>, std::less<>> _code;
+  std::set<std::string, std::less<>> _unread;
   std::vector<Shows> _shows; // by box, what each shows under its rows, as laid out
   // How each image a box showed looks, by node.port, as control with the wheel or a drag
   // left it; one not here shows all that fills its box.

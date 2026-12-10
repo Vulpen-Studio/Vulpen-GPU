@@ -100,8 +100,9 @@ std::size_t row_count(std::string_view text) {
 }
 
 // The rows of a file a range names, as many as code_most from its first without one, each
-// in the runs the editor colours it in; the rows before are scanned too, so a comment one
-// opens runs on into the range. A tab shows as a blank, so each run keeps its column.
+// in the runs the editor colours it in, those of one role after another one run, as each
+// costs a Label; the rows before are scanned too, so a comment one opens runs on into the
+// range. A tab shows as a blank, so each run keeps its column.
 std::vector<CodeRow>
 code_rows(std::string_view text, std::string_view path, std::optional<RowRange> asked) {
   const RowRange range = asked.value_or(RowRange{.first = 1, .last = code_most});
@@ -119,7 +120,7 @@ code_rows(std::string_view text, std::string_view path, std::optional<RowRange> 
                               : nullptr;
     open =
         scan(row, syntax, open, [&](std::size_t from, std::size_t, std::uint32_t role) {
-          if (kept)
+          if (kept && (kept->runs.empty() || kept->runs.back().second != role))
             kept->runs.emplace_back(from, role);
         });
     if (kept)
