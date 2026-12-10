@@ -244,11 +244,11 @@ class Agent final : public VP::Operator {
   }
 
   // ai #<n>: the conversation numbered so, one the card lists or, where none is held, a
-  // new one, which the view goes on in from now, and the words after the number are
-  // asked in; its log shows again under the answer, as the next look prints it, where
-  // none of it showed since it came to this view. One another view goes on in stays
-  // there while that view is hosted, as a file another desk holds does: its turns run
-  // their lines in the view its words are about.
+  // new one, held from now as ai new holds one, which the view goes on in from now, and
+  // the words after the number are asked in; its log shows again under the answer, as
+  // the next look prints it, where none of it showed since it came to this view. One
+  // another view goes on in stays there while that view is hosted, as a file another
+  // desk holds does: its turns run their lines in the view its words are about.
   void
   go_to(VP::Call &call, std::size_t number, std::span<const std::string_view> words) {
     if (number == 0)
@@ -270,6 +270,8 @@ class Agent final : public VP::Operator {
                        found ? found->session : std::string(),
                        _retyped == number ? std::optional<std::string>()
                                           : std::string(call.commands().current()));
+    if (!found)
+      remember(call.files(), chat, false);
     if (!words.empty())
       return act(call, words, number);
     begin(call.commands(), number);
@@ -429,10 +431,13 @@ class Agent final : public VP::Operator {
   // One turn at a time in a conversation, as two would write to one: words asked while it
   // answers go to it as typed, but while it asks the person, and Claude Code's own
   // commands, which wait. Another conversation answers beside it. The bridge runs apart,
-  // as a turn takes minutes.
+  // as a turn takes minutes. Words refused where the view goes on in none, as with no
+  // bridge to start, leave no new conversation behind.
   void ask(VP::Call &call, const std::string &words) {
     const std::string view(call.commands().current());
     const std::size_t going = _retyped > 0 ? _retyped : current(call);
+    if (going == 0)
+      refuse_missing_bridge(); // before a new conversation is made for the words
     Chat &chat = go_on(call.files(),
                        call.commands(),
                        going > 0 ? going : _chats.next(_held.next(call.files())),
@@ -454,7 +459,15 @@ class Agent final : public VP::Operator {
       chat.view = view;
     }
     chat.turn = std::format("{}{}", turn_name, ++_turns);
-    start(call, chat.turn, chat, words);
+    try {
+      start(call, chat.turn, chat, words);
+    } catch (const std::runtime_error &) {
+      if (going == 0) { // the conversation made for the words goes with them
+        _chats.drop(chat.number);
+        _held.keep_currents(call.files(), _chats.currents());
+      }
+      throw;
+    }
     _chats.started(chat.turn, chat.number);
     chat.answering = true;
     chat.heard = false;
@@ -614,10 +627,13 @@ class Agent final : public VP::Operator {
 
   // A new conversation takes the next number now, so the line begun shows it, in a tab
   // of its own beside the one before, though that has no words yet; one that answers
-  // goes on answering beside it.
+  // goes on answering beside it. It is held from now, as one asked in is, so ai remove
+  // takes it and its log stays.
   void forget(VP::Call &call) {
     const std::size_t number = _chats.next(_held.next(call.files()));
-    go_on(call.files(), call.commands(), number, {}, view_of(call));
+    remember(call.files(),
+             go_on(call.files(), call.commands(), number, {}, view_of(call)),
+             false);
     begin(call.commands(), number);
     call.reply(std::format("started #{}; `ai <words>` asks in it", number));
   }

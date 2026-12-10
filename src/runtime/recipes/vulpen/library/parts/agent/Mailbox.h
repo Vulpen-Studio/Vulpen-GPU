@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -37,9 +38,10 @@ constexpr std::string_view to_vulpen = ".vulpen";
 constexpr std::string_view to_agent = ".agent";
 constexpr std::string_view about = ".about";
 // What the person typed while claude answered a turn, a file a message, numbered so they
-// sort as typed, which the bridge hands Claude Code as typed until the answer ends.
+// sort as typed, as wide as any count, which the bridge hands Claude Code as typed until
+// the answer ends.
 constexpr std::string_view typed_kind = ".typed";
-constexpr std::size_t typed_digits = 4;
+constexpr std::size_t typed_digits = std::numeric_limits<std::size_t>::digits10 + 1;
 // A run that starts clears the mailboxes whose beat stopped ten minutes ago, as every run
 // that ended leaves one, so they stay as few as the runs of those minutes (A03).
 constexpr auto silent_most = std::chrono::minutes(10);

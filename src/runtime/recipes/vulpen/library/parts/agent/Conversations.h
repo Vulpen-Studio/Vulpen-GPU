@@ -39,7 +39,7 @@ constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
-constexpr std::size_t words_shown = 60; // of the words that began one, on its row
+constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
 constexpr char number_mark = '#';       // before a conversation's number, as ai #3
 
 std::int64_t seconds_now() {
@@ -148,15 +148,20 @@ std::vector<std::string> rows_of(std::span<const Conversation> held,
                                  std::size_t current) {
   std::vector<std::string> rows;
   const std::size_t listed = std::min(held.size(), listed_most);
-  for (const Conversation &each : held.first(listed))
-    rows.push_back(std::format(
-        "{} #{:<3} {:<12}{:<9}{}",
-        each.number == current ? '*' : ' ',
-        each.number,
-        ago(each.used),
-        std::format("{} turn{}", each.turns, each.turns == 1 ? "" : "s"),
-        each.words.size() > words_shown ? each.words.substr(0, words_shown) + "..."
-                                        : each.words));
+  for (const Conversation &each : held.first(listed)) {
+    // Cut where a character starts, so none shows half.
+    std::size_t shown = std::min(each.words.size(), words_shown);
+    while (shown > 0 && shown < each.words.size() && continues(each.words[shown]))
+      --shown;
+    rows.push_back(
+        std::format("{} #{:<3} {:<12}{:<9}{}{}",
+                    each.number == current ? '*' : ' ',
+                    each.number,
+                    ago(each.used),
+                    std::format("{} turn{}", each.turns, each.turns == 1 ? "" : "s"),
+                    std::string_view(each.words).substr(0, shown),
+                    shown < each.words.size() ? "..." : ""));
+  }
   std::string older;
   for (const Conversation &each : held.subspan(listed))
     older.append(std::format(" {}#{}", each.number == current ? "*" : "", each.number));

@@ -127,10 +127,13 @@ public:
     _current.emplace_back(view, number);
   }
 
-  // Gone from this run, as a conversation removed: no view goes on in it.
+  // Gone from this run, as a conversation removed: no view goes on in it, and what a turn
+  // of it still sends, as a stopped turn's last lines or an aside's, prints in none, not
+  // in a new conversation given its number.
   void drop(std::size_t number) {
     std::erase_if(_current, [&](const Current &each) { return each.second == number; });
     std::erase_if(_shown, [&](const Current &each) { return each.second == number; });
+    std::erase_if(_flying, [&](const Flying &each) { return each.number == number; });
     std::erase_if(_chats, [&](const auto &chat) { return chat->number == number; });
   }
 
