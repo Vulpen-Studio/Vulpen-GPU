@@ -41,6 +41,8 @@ constexpr std::string_view about = ".about";
 // sort as typed, as wide as any count, which the bridge hands Claude Code as typed until
 // the answer ends.
 constexpr std::string_view typed_kind = ".typed";
+// What tells a turn's bridge to end Claude's run, as ai stop does.
+constexpr std::string_view stop_kind = ".stop";
 constexpr std::size_t typed_digits = std::numeric_limits<std::size_t>::digits10 + 1;
 // A run that starts clears the mailboxes whose beat stopped ten minutes ago, as every run
 // that ended leaves one, so they stay as few as the runs of those minutes (A03).
@@ -77,6 +79,10 @@ void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
       remove_all(files, folder / std::string_view(name).substr(0, name.size() - 1));
     else
       files.remove((folder / name).string());
+}
+
+std::string stop_name(std::string_view turn) {
+  return std::format("{}{}", turn, stop_kind);
 }
 
 std::string typed_name(std::string_view turn, std::size_t count) {

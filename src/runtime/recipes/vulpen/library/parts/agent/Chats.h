@@ -45,9 +45,7 @@ struct Chat {
   std::string question; // the stem of what Claude asks, while it waits for ai yes or no
   std::string asking;   // and what it asks to do
   std::vector<std::string> details; // and all it would do, as the question showed it
-  bool heard = false;               // whether the turn's bridge said anything yet
-  std::chrono::steady_clock::time_point began;
-  std::size_t replay = 0; // its rows the next look shows again
+  std::size_t replay = 0;           // its rows the next look shows again
 
   bool works() const {
     return answering && question.empty();
@@ -154,6 +152,27 @@ public:
     std::erase_if(_flying, [&](const Flying &each) { return each.turn == turn; });
   }
 
+  // The turn's bridge said something, as its beat says it lives: heard, and quiet anew.
+  void heard(std::string_view turn) {
+    for (Flying &each : _flying)
+      if (each.turn == turn) {
+        each.heard = true;
+        each.quiet = {};
+      }
+  }
+
+  // Each turn's quiet grows by the time a look counts; the turns quiet longer than most
+  // are named, with whether their bridge was heard before.
+  std::vector<std::pair<std::string, bool>>
+  quiet(std::chrono::steady_clock::duration counted,
+        std::chrono::steady_clock::duration most) {
+    std::vector<std::pair<std::string, bool>> found;
+    for (Flying &each : _flying)
+      if ((each.quiet += counted) > most)
+        found.emplace_back(each.turn, each.heard);
+    return found;
+  }
+
   // The number a new conversation takes: one past every number the file holds, as given
   // by the file, and every number held here, as one no ai asked in yet is in no file.
   std::size_t next(std::size_t past_file) const {
@@ -240,6 +259,8 @@ private:
     std::string turn;
     std::size_t number =
         0; // 0 for a turn of none, as one run beside a view going on in none
+    bool heard = false;                          // whether its bridge said anything yet
+    std::chrono::steady_clock::duration quiet{}; // since it last did, as the looks count
   };
 
   std::vector<std::unique_ptr<Chat>> _chats;

@@ -25,7 +25,7 @@ renames it, so the other never reads half of one; the reader removes what it rea
                several conversations answer at once: say (lines to print), session (the
                conversation's id), end (a turn ended), run (a line to run as typed, and
                allowed after it once the person allowed it), log (asks for the log), ask
-               (a question for the person)
+               (a question for the person), beat (the turn's bridge lives)
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), answer (yes or no, and why)
 """
@@ -51,6 +51,10 @@ ALIVE_SECONDS = 30
 FOUND_SECONDS = 6
 QUESTION_LINES = 40  # of a question's details, as the terminal shows them
 POLL_SECONDS = 0.05
+# A bridge beats for its turn this often while Claude Code runs, so the part ends a turn
+# whose bridge ended without its end; the part waits a minute.
+BEAT_SECONDS = 10
+KILL_SECONDS = 5  # Claude Code asked to end is made to after these
 RUN_WAIT_SECONDS = 30  # a line answers within a frame or two
 STEP_MOST = 80  # a step's characters shown, so a long command stays one row
 # How long Claude Code lets a tool run, in milliseconds: a question waits on the person.
@@ -186,26 +190,38 @@ ASCII = str.maketrans({
     "\u2265": ">=", "\u2260": "!=", "\u2248": "~", "\u2713": "ok", "\u2717": "x"})
 
 
+# The last name posted, as two posts may come from two threads at once.
+STEMS = {"lock": threading.Lock(), "last": 0}
+
+
 def stem() -> str:
-    """A name that sorts as written, and no other process of this file writes."""
-    return f"{time.time_ns():020d}-{os.getpid()}"
+    """A name that sorts as written, and no other process of this file writes: the
+    clock's nanoseconds, or one past the last name's where the clock has not moved on, as
+    on Windows it ticks every 15.6 ms, so no post takes another's name or sorts before
+    the one posted before it."""
+    with STEMS["lock"]:
+        STEMS["last"] = max(time.time_ns(), STEMS["last"] + 1)
+        return f"{STEMS['last']:020d}-{os.getpid()}"
 
 
 def post(box: Path, kind: str, text: str = "") -> str:
-    """Hands Vulpen a file whole: under .part first, which the part passes over."""
+    """Hands Vulpen a file whole: under .part first, which the part passes over. What
+    UTF-8 cannot hold, as half a surrogate pair, is written as ?, so the post goes."""
     folder = box / ".vulpen"
     name = stem()
     part = folder / f"{name}.{kind}.part"
     for attempt in range(3):  # the part removes the folder once it took its last file
         folder.mkdir(parents=True, exist_ok=True)
         try:
-            with open(part, "w", encoding="utf-8", newline="\n") as written:
+            with open(part, "w", encoding="utf-8", errors="replace",
+                      newline="\n") as written:
                 written.write(text)
             os.replace(part, folder / f"{name}.{kind}")
             return name
-        except FileNotFoundError:
+        except (FileNotFoundError, PermissionError):  # Windows refuses a folder going
             if attempt == 2:
                 raise
+            time.sleep(POLL_SECONDS)
     return name
 
 
@@ -254,13 +270,22 @@ class Beating:
         return time.monotonic() - self.moved < self.seconds
 
 
+# Replies a wait gave up on, which the part may still write: each goes once it came, at
+# a wait after, so none stays in the mailbox. Tools run on threads of their own.
+GIVEN_UP = {"lock": threading.Lock(), "paths": set()}
+
+
 def wait_for(path: Path, box: Path, seconds: float | None) -> str | None:
     """What the part replies, once it is there; None after seconds, or once the run
     stops beating."""
+    with GIVEN_UP["lock"]:
+        GIVEN_UP["paths"] = {late for late in GIVEN_UP["paths"] if taken(late) is None}
     end = None if seconds is None else time.monotonic() + seconds
     beating = Beating(box)
     while (text := taken(path)) is None:
         if (end is not None and time.monotonic() > end) or not beating():
+            with GIVEN_UP["lock"]:
+                GIVEN_UP["paths"].add(path)
             return None
         time.sleep(POLL_SECONDS)
     return text
@@ -417,15 +442,18 @@ def prompt(fields: dict[str, str], log: list[str]) -> str:
 
 
 def ask(box: Path, turn: str) -> None:
-    """Never ends without an end, so the part takes the next ai; what went wrong it says."""
+    """Never ends without an end, so the part takes the next ai, though the say before
+    it failed; what went wrong it says."""
     try:
-        said = answer(box, turn)
-    except Exception as failure:  # noqa: BLE001: whatever it was, the terminal names it
-        said = f"claude: the bridge failed: {failure}"
+        try:
+            said = answer(box, turn)
+        except Exception as failure:  # noqa: BLE001: whatever it was, the terminal names it
+            said = f"claude: the bridge failed: {failure}"
+        finally:
+            (box / f"{turn}.told").unlink(missing_ok=True)
+        post(box, "say", f"{turn}\n{said}")
     finally:
-        (box / f"{turn}.told").unlink(missing_ok=True)
-    post(box, "say", f"{turn}\n{said}")
-    post(box, "end", turn)
+        post(box, "end", turn)
 
 
 def answer(box: Path, turn: str) -> str:
@@ -451,9 +479,10 @@ def answer(box: Path, turn: str) -> str:
     stopped = threading.Event()
     threading.Thread(target=watch, args=(process, box, turn, stopped), daemon=True).start()
     typed = {"lock": threading.RLock(), "closed": False, "handed": []}
+    relaying = threading.Thread(target=relay, args=(process, box, turn, typed), daemon=True)
     try:
         hand(process, typed, prompt(fields, blocks["log"]))
-        threading.Thread(target=relay, args=(process, box, turn, typed), daemon=True).start()
+        relaying.start()
         result = None
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
                 "aside": turn.startswith(ASIDE), "turn": turn}
@@ -470,8 +499,10 @@ def answer(box: Path, turn: str) -> str:
         process.wait()
     finally:
         if process.poll() is None:
-            process.terminate()  # a failure here must not leave Claude acting alone
+            stop_claude(process)  # a failure here must not leave Claude acting alone
     reader.join(timeout=1)
+    if relaying.is_alive():  # words it could not hand are back before the end goes
+        relaying.join(timeout=1)
     return closing(result, stopped.is_set(), errors, process.returncode,
                    time.monotonic() - began, held(result, seen))
 
@@ -494,15 +525,20 @@ def hand(process: subprocess.Popen, typed: dict, words: str) -> bool:
 def relay(process: subprocess.Popen, box: Path, turn: str, typed: dict):
     """Hands Claude Code what the person types while it works, which it takes in at its
     next step, until its answer ends; what comes later the part asks as a turn of its
-    own, so nothing typed waits on a run that ends."""
+    own, so nothing typed waits on a run that ends. Words Claude Code ended before it
+    could take go back, for the part to ask so too."""
     while process.poll() is None and not typed["closed"]:
         for path in sorted((box / ".agent").glob(f"{turn}.*.typed")):
             with typed["lock"]:
                 if typed["closed"]:
                     return
                 words = taken(path)
-                if words is not None and hand(process, typed, words):
+                if words is None:
+                    continue
+                if hand(process, typed, words):
                     typed["handed"].append(words.strip())
+                else:
+                    written(path, words)
         time.sleep(POLL_SECONDS * 4)
 
 
@@ -533,15 +569,33 @@ def close(process: subprocess.Popen, typed: dict):
 
 
 def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):
-    """Ends the run on ai stop, or once Vulpen stops beating, as nobody reads it then."""
+    """Ends the run on ai stop, or once Vulpen stops beating, as nobody reads it then.
+    Beats for the turn meanwhile, so the part knows its bridge still lives."""
     stop = box / ".agent" / f"{turn}.stop"
     beating = Beating(box)
+    beaten = None
     while process.poll() is None:
+        if beaten is None or time.monotonic() - beaten >= BEAT_SECONDS:
+            beaten = time.monotonic()
+            try:
+                post(box, "beat", turn)
+            except OSError:
+                pass  # the next beat tries again
         if taken(stop) is not None or not beating():
             stopped.set()
-            process.terminate()
+            stop_claude(process)
             return
         time.sleep(POLL_SECONDS * 4)
+
+
+def stop_claude(process: subprocess.Popen) -> None:
+    """Asks Claude Code to end, then makes it, as one that takes no ask would go on
+    acting where nobody reads it, and its answer would never end."""
+    process.terminate()
+    try:
+        process.wait(timeout=KILL_SECONDS)
+    except subprocess.TimeoutExpired:
+        process.kill()
 
 
 def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:

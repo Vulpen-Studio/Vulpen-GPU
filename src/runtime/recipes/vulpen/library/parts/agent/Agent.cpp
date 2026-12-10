@@ -40,8 +40,12 @@ constexpr auto look_every = std::chrono::milliseconds(100);
 constexpr auto beat_every = std::chrono::seconds(2);
 constexpr std::size_t log_given = 40; // the log's newest lines, handed over with each ask
 // A bridge that said nothing this long after ai is taken as never started, as its own
-// errors go nowhere a person reads (A02).
+// errors go nowhere a person reads (A02); one heard before, which beats while it lives,
+// as ended without its end.
 constexpr auto heard_within = std::chrono::seconds(60);
+// A look counts at most this much toward a turn's quiet, so a sleep of the machine or a
+// frame that took long, while the bridge's beats wait to be read, ends no turn.
+constexpr auto look_counts_most = std::chrono::seconds(1);
 constexpr std::string_view left_to_claude = "default";
 // The command the part owns, before the number of the conversation the next line goes
 // on in, as ai #3, which a terminal in a window shows begun.
@@ -363,9 +367,11 @@ class Agent final : public VP::Operator {
     const auto now = std::chrono::steady_clock::now();
     if (now - _looked < look_every)
       return;
+    const auto counted =
+        std::min<std::chrono::steady_clock::duration>(now - _looked, look_counts_most);
     _looked = now;
     try {
-      look(frame, now);
+      look(frame, now, counted);
     } catch (const std::runtime_error &failure) {
       frame.log(VP::Level::warn, std::format("ai's mailbox: {}", failure.what()));
     }
@@ -374,7 +380,9 @@ class Agent final : public VP::Operator {
   // The dots are named again each beat while claude works, as a terminal made anew, by a
   // view loaded again or a swap of its module, shows none until told. The log ai #<n>
   // went back to prints here, as what a command prints is no node's, under its answer.
-  void look(VP::Cook &frame, std::chrono::steady_clock::time_point now) {
+  void look(VP::Cook &frame,
+            std::chrono::steady_clock::time_point now,
+            std::chrono::steady_clock::duration counted) {
     if (open(frame.files()))
       waits(frame.commands());
     resume(frame);
@@ -393,29 +401,33 @@ class Agent final : public VP::Operator {
     finish(frame.files());
     for (const std::string &name : frame.files().list(_inbox))
       take(frame, name);
-    unheard(frame, now);
+    unheard(frame, counted);
     _chats.let_go([&](Chat &chat) { keep_said(frame.files(), chat); });
     for (Chat *const chat : _chats.all())
       keep_said(frame.files(), *chat);
   }
 
-  // A turn whose bridge said nothing in a minute ends, as its errors go nowhere a person
-  // reads, so the next words are taken; its stop goes to the bridge as ai stop's does,
-  // so one only slow ends too, and no claude acts on unseen beside the next turn's.
-  void unheard(VP::Cook &frame, std::chrono::steady_clock::time_point now) {
-    std::vector<std::string> silent;
-    for (const Chat *const chat : _chats.all())
-      if (chat->answering && !chat->heard && now - chat->began > heard_within)
-        silent.push_back(chat->turn);
-    for (const std::string &turn : silent) {
-      _chats.of_turn(turn)->said.print(
-          std::format("claude's bridge said nothing in a minute, so ai takes the next "
-                      "words; {} {} ask {} {} shows why",
-                      _program,
-                      _bridge,
-                      _mailbox.string(),
-                      turn));
-      frame.files().save((_mailbox / to_agent / (turn + ".stop")).string(), "");
+  // A turn whose bridge said nothing for a minute ends, so the next words are taken: one
+  // never heard, as its errors go nowhere a person reads, and one heard, as its bridge
+  // beats while it lives, so its quiet is a bridge that ended without its end. Its stop
+  // goes to the bridge as ai stop's does, so one only slow ends too, and no claude acts
+  // on unseen beside the next turn's. An aside or a stopped turn goes so too, saying
+  // nothing, as no answer waits on it (A03).
+  void unheard(VP::Cook &frame, std::chrono::steady_clock::duration counted) {
+    for (const auto &[turn, heard] : _chats.quiet(counted, heard_within)) {
+      Chat *const chat = _chats.of_turn(turn);
+      if (chat && chat->turn == turn && chat->answering)
+        chat->said.print(
+            heard
+                ? std::string("claude's bridge has said nothing for a minute, so ai ends "
+                              "the answer and takes the next words")
+                : std::format("claude's bridge said nothing in a minute, so ai takes "
+                              "the next words; {} {} ask {} {} shows why",
+                              _program,
+                              _bridge,
+                              _mailbox.string(),
+                              turn));
+      frame.files().save((_mailbox / to_agent / stop_name(turn)).string(), "");
       ended(frame, turn);
     }
   }
@@ -470,8 +482,6 @@ class Agent final : public VP::Operator {
     }
     _chats.started(chat.turn, chat.number);
     chat.answering = true;
-    chat.heard = false;
-    chat.began = std::chrono::steady_clock::now();
     chat.asked =
         first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     remember(call.files(), chat, false);
@@ -588,7 +598,7 @@ class Agent final : public VP::Operator {
       throw std::runtime_error(
           only > 0 ? std::format("claude answers nothing in #{} now", only)
                    : std::string("claude answers nothing now; ai <words> asks it"));
-    call.files().save((_mailbox / to_agent / (chat->turn + ".stop")).string(), "");
+    call.files().save((_mailbox / to_agent / stop_name(chat->turn)).string(), "");
     for (const std::filesystem::path &file :
          typed_files(call.files(), _mailbox, chat->turn))
       call.files().remove(file.string()); // what was typed meanwhile stops with it
@@ -711,8 +721,8 @@ class Agent final : public VP::Operator {
     frame.files().remove(file.string());
     const std::string stem = file.stem().string();
     Chat *const chat = _chats.of_turn(first_line(text));
-    if (chat && kind != ".run")
-      chat->heard = true;
+    if (kind != ".run")
+      _chats.heard(first_line(text));
     if (kind == ".say")
       (chat ? chat->said : _plain)
           .say(text.starts_with(turn_name) || text.starts_with(aside_name)
@@ -727,11 +737,21 @@ class Agent final : public VP::Operator {
     else if (kind == ".session" && chat) {
       chat->session = first_line(after_first(text));
       remember(frame.files(), *chat, false);
-    } else if (kind == ".end")
+    } else if (kind == ".end") {
+      drop_stop(frame.files(), first_line(text));
       ended(frame, first_line(text));
-    else if (kind != ".session")
+    } else if (kind != ".session" && kind != ".beat")
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
+  }
+
+  // A stop its bridge never took, as ai stop sent after the end, goes with the turn
+  // (A03); the port refuses to remove a file that is not there.
+  void drop_stop(VP::FilePort &files, std::string_view turn) const {
+    const std::string name = stop_name(turn);
+    const std::vector<std::string> names = files.list((_mailbox / to_agent).string());
+    if (std::ranges::find(names, name) != names.end())
+      files.remove((_mailbox / to_agent / name).string());
   }
 
   std::string reply(const std::string &stem, std::string_view kind) const {
