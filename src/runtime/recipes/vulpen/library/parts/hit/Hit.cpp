@@ -29,16 +29,17 @@ constexpr std::string_view type_command = "type";
 // shown in it: rects[i] is where items[i] shows, as a list hands them on; a press on its
 // close mark, where marks[i] is, sends its close command instead. The pointer coming onto
 // an Item that is not current sends its hover, as a menu's word opens the words after
-// it. An Item dragged onto another, both with a move, sends its move with the
-// other's last word after it, as a tab moves among its strip's; a right press on one
-// sends its menu, as a tab's opens what to do with it. Connecting it makes
-// anything laid out as Rects pressable, so no drawing part reads the pointer, and what is
-// drawn is what is pressed. A press's line runs at the next cook, once the focus the
-// press gave has taken effect, as a docking part gives a panel's content the keys at a
-// press on its strip and the keys part hands them over at its cook: a tab's line then
-// acts on what the tab names. With typed=no a press sends its command at once, as it is,
-// as a menu's word does: the menus hand the line it ends to the terminal themselves, and
-// its press must reach them in the frame the press shuts them.
+// it. An Item dragged onto another, both with a move, sends its move with the other's
+// last word after it, as a tab moves among its strip's; one dragged off them all sends
+// its grab once, as a project tab gives its desk to a docking to drop; a right press on
+// one sends its menu, as a tab's opens what to do with it. Connecting it makes anything
+// laid out as Rects pressable, so no drawing part reads the pointer, and what is drawn is
+// what is pressed. A press's line runs at the next cook, once the focus the press gave
+// has taken effect, as a docking part gives a panel's content the keys at a press on its
+// strip and the keys part hands them over at its cook: a tab's line then acts on what
+// the tab names. With typed=no a press sends its command at once, as it is, as a menu's
+// word does: the menus hand the line it ends to the terminal themselves, and its press
+// must reach them in the frame the press shuts them.
 class Hit final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string typed = node.param<std::string>("typed");
@@ -59,6 +60,7 @@ class Hit final : public VP::Operator {
       if (event.kind == VP::Event::Kind::pointer) {
         _pointer = event.at;
         hover(frame);
+        drag_out(frame);
       } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
         if (event.down)
           press(frame);
@@ -81,6 +83,7 @@ class Hit final : public VP::Operator {
   // press. The move is the one the press found, as the Items may have changed since, as
   // a press on a close mark closes its tab the frame after.
   void release(VP::Cook &frame) {
+    _grabbing.clear();
     const std::string moving = std::exchange(_moving, {});
     const std::optional<std::size_t> onto = under();
     if (moving.empty() || !onto || glm::distance(_pointer, _from) <= drag_from)
@@ -108,14 +111,17 @@ class Hit final : public VP::Operator {
   void press(VP::Cook &frame) {
     const std::optional<std::size_t> at = under();
     _moving.clear();
+    _grabbing.clear();
     _from = _pointer;
     if (!at)
       return;
     const VP_VIEW::Item &item = (*_items)[*at];
     const bool marked =
         *at < _marks->size() && VP_VIEW::contains((*_marks)[*at], _pointer);
-    if (!marked)
+    if (!marked) {
       _moving = item.move;
+      _grabbing = item.grab;
+    }
     std::string command = marked ? item.close : item.command;
     if (command.empty())
       return;
@@ -131,6 +137,14 @@ class Hit final : public VP::Operator {
   void send(VP::CommandPort &commands, const std::string &line) const {
     const bool terminal = _typed && registered(type_command, commands.usages());
     commands.send(terminal ? std::format("{} {}", type_command, line) : line);
+  }
+
+  // Past a few pixels from the press and off every Item, once: what takes it then, as a
+  // docking the desk, follows the pointer from there.
+  void drag_out(VP::Cook &frame) {
+    if (_grabbing.empty() || glm::distance(_pointer, _from) <= drag_from || under())
+      return;
+    frame.commands().send(std::exchange(_grabbing, {}));
   }
 
   // Once as the pointer comes onto an Item, so resting on it sends nothing more.
@@ -150,6 +164,7 @@ class Hit final : public VP::Operator {
   glm::vec2 _pointer{};                // as the events so far left it
   std::optional<std::size_t> _hovered; // the Item the pointer is on, as last seen
   std::string _moving;                 // the move of the Item pressed, until let go
+  std::string _grabbing;               // its grab, until let go or sent
   glm::vec2 _from{};                   // where that press was
   std::vector<std::string> _held;      // the lines this frame's presses run at the next
 };

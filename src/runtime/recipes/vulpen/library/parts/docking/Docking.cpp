@@ -553,6 +553,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      ? &node.input<VP_VIEW::Terminals>(terminals_port)
                      : nullptr;
     _typed = connected(typed_port) ? &node.input<VP_VIEW::Typed>(typed_port) : nullptr;
+    _gripped.clear();
     if (_head)
       register_commands(node);
     _manifest = node.view().file.string();
@@ -608,7 +609,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "own middle, as its plus, a panel gets a new tab: a graph's a "
                          "copy, with a terminal of its own, a terminal's a copy holding "
                          "no conversation, an editor's a file with no name yet, an "
-                         "output panel empty pins");
+                         "output panel empty pins; given a node a panel holds, as a "
+                         "desk, moves that node, out of its stack too, shown or not");
+    _grab = node.command("panel move grab <node>",
+                         "the pointer takes the node a panel holds while the left button "
+                         "is held, as a project tab dragged off the menubar gives it its "
+                         "desk: letting go moves the node where a drag drops a panel; "
+                         "answers nothing, as a drag sends it");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
                          "or the dock's own when nothing beside it shows; a graph split "
@@ -1453,6 +1460,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         seat_all(frame.view(), cell);
       }
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
+      _pressing = event.down;
       const auto closing = std::ranges::find_if(_seated, [&](const Seated &seated) {
         return VP_VIEW::contains(close_of(seated, cell), _pointer);
       });
@@ -1488,6 +1496,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         _grabbed = pressed == _seated.end()
                        ? std::nullopt
                        : std::optional(std::size_t(pressed - _seated.begin()));
+        _gripped.clear();
         _splits = _grabbed && splits(frame.view(), *frame.view(""), pressed->panel);
         _from = _pointer;
         if (pressed != _seated.end())
@@ -1497,13 +1506,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
               std::format("{}: panel maximize {}", _view, pressed->panel));
       } else {
         if (const std::optional<Drop> drop = dropped(cell))
-          frame.commands().send_typed(std::format("{}: panel move {} {} {}",
-                                                  _view,
-                                                  _seated[*_grabbed].panel,
-                                                  drop->target,
-                                                  drop->side),
-                                      {});
+          frame.commands().send_typed(
+              std::format("{}: panel move {} {} {}",
+                          _view,
+                          _gripped.empty() ? _seated[*_grabbed].panel : _gripped,
+                          drop->target,
+                          drop->side),
+              {});
         _grabbed.reset();
+        _gripped.clear();
         _dragging = false;
       }
     }
@@ -1514,9 +1525,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // on the panel under the pointer, by the edge of it the pointer is nearest, in half its
   // place; onto itself only at an edge, of a panel that splits there, but never on its
   // own strip, where a tab let go on another moves among them; into another's middle only
-  // one of its kind, as panel move refuses the rest.
+  // one of its kind, as panel move refuses the rest. A tab grabbed outside the area, as a
+  // project tab, let go there again, as along the menubar, drops nowhere.
   std::optional<Drop> dropped(glm::uvec2 cell) const {
-    if (!_dragging || !_grabbed)
+    if (!_dragging || !_grabbed ||
+        (!_gripped.empty() && _pointer.y < static_cast<float>(_area->offset.y)))
       return std::nullopt;
     if (const std::optional<std::string_view> side = edge_near(cell))
       return Drop{.target = _outermost,
@@ -1735,11 +1748,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         call.arguments().empty() ? std::string() : std::string(call.arguments().front());
     // A node panel move names that no docking owns, as a desk, goes to the docking
     // owning the panel holding it.
-    const std::optional<Holder> holder =
-        call.is(_move) ? holding(*call.view(_view), panel) : std::nullopt;
+    const std::optional<Holder> holder = call.is(_move) || call.is(_grab)
+                                             ? holding(*call.view(_view), panel)
+                                             : std::nullopt;
     VP_VIEW::Docking &docking = docking_for(holder ? holder->panel : panel);
     if (call.is(_move)) {
       docking.move(call);
+    } else if (call.is(_grab)) {
+      docking.grab(call, panel);
     } else if (call.is(_hide)) {
       docking.hide(call, panel);
       call.reply(std::format("hid {}", panel));
@@ -2615,6 +2631,26 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return shown_in(view, stack);
   }
 
+  // The pointer takes the panel holding the node, as a press on its strip would, while
+  // the press that sent the line still holds, and a drop moves the node, so a project
+  // tab dragged off the menubar moves its desk. Refused for a node no panel it seats
+  // holds; nothing for a press let go already, as in the frame that sent it.
+  void grab(VP::Call &call, const std::string &node) override {
+    const VP::View &view = *call.view(_view);
+    const std::optional<Holder> holder = holding(view, node);
+    const auto seated = holder ? std::ranges::find(_seated, holder->panel, &Seated::panel)
+                               : _seated.end();
+    if (seated == _seated.end())
+      throw std::runtime_error(
+          std::format("{} is in no panel {} seats; ls lists the nodes", node, _name));
+    if (!_pressing)
+      return;
+    _grabbed = std::size_t(seated - _seated.begin());
+    _gripped = node;
+    _splits = splits(view, *call.view(""), seated->panel);
+    _dragging = true;
+  }
+
   // A content a stack holds in a half, as a desk, goes: the stack lets go of it, the
   // other half taking its place, and it joins what the target's middle holds, or at an
   // edge goes beside the target, in a panel of its own.
@@ -3434,6 +3470,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   VP::Command _move;
+  VP::Command _grab;
   VP::Command _hide;
   VP::Command _show;
   VP::Command _focus;
@@ -3554,6 +3591,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP_VIEW::Rect _tip_row{};
   glm::vec2 _from{};                   // where the press that grabbed a panel was
   std::optional<std::size_t> _grabbed; // the panel whose strip was pressed
+  std::string _gripped;                // the node a grab gave it, as a desk
+  bool _pressing = false;              // the left button is down, as events said
   bool _splits = false;                // it holds several, so a drop on itself splits it
   bool _dragging = false;              // it went far enough from the press to drag
 };

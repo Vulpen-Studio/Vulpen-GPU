@@ -22,9 +22,9 @@
 # of its nodes its room param names, joined by commas, as docking.area, and its tab
 # from its port named for it, as cli-tabs; its desk.log keeps neither, as a desk's place
 # is the layout's. Its tabs are a tab each project's desk, whose press switches to its
-# view. The first line refused, or
-# answering nothing, as only an edit answers each time, takes the desk away again,
-# naming the file and the line.
+# view, and whose drag off the menubar sends panel move grab of its desk, which the
+# room's docking then drops. The first line refused, or answering nothing, as only an
+# edit answers each time, takes the desk away again, naming the file and the line.
 # Each desk keeps itself in desk.log in the .vulpen folder beside its view's manifest:
 # as an edit changes it, the lines that add it as it is, with a line naming what its
 # files held. At the next start the desk comes from those lines in place of its files'
