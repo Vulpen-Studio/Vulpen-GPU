@@ -637,7 +637,7 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"ide: panel hide {desk}.editor2-panel"),
         # A desk's panels come back from its desk.log at the next start, so its docking
         # restores none.
-        no("ide: panel restore", "is a desk's docking: its panels come back"),
+        no("ide: panel restore", "keeps no file: its panels come back"),
         ok(f"close {at(e.copy, 'probe', 'Probe.comp')}",
            f"close {at(e.copy, 'wave', 'Wave.comp')}"),
         ok("zoom in", "zoom out", "zoom reset"),

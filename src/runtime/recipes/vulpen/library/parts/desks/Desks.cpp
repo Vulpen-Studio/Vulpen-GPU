@@ -519,6 +519,16 @@ class Desks final : public VP::Operator {
     return found == _desks.end() ? nullptr : &*found;
   }
 
+  // Where a desk joins the others: the panel the seat param names while the view holds
+  // it, else the start view's desk, whose panel the docking finds, as a move of that desk
+  // into another's panel empties the seat and the docking takes it away.
+  std::string seat_of(const VP::View &own) const {
+    const Desk *const start = desk_for("");
+    if (!start || std::ranges::find(own.nodes, _seat, &VP::Node::name) != own.nodes.end())
+      return _seat;
+    return std::format("{}.{}", _name, start->name);
+  }
+
   // The view coming that a desk's view became: the one hosted from where lines moved
   // the folder of the desk's view, as view rename moves it and hosts it anew under the
   // new name, through each move of a frame, as view rename after view rename makes;
@@ -635,6 +645,7 @@ class Desks final : public VP::Operator {
   // the layout's, not the desk's, so its desk.log keeps none of this.
   void seat(VP::Cook &frame, const std::string &desk) {
     const VP::View &own = *frame.view(_view);
+    const std::string seat = seat_of(own);
     const std::string_view kind =
         std::string_view(_seat).substr(0, _seat.size() - panel_suffix.size());
     std::string panel;
@@ -658,9 +669,9 @@ class Desks final : public VP::Operator {
       if (send(frame, line).empty())
         frame.log(VP::Level::warn,
                   std::format(
-                      "desk {} takes no place in {}: {} was refused", desk, _seat, line));
+                      "desk {} takes no place in {}: {} was refused", desk, seat, line));
     // It answers nothing as it works, as a drag sends it (RV10).
-    send(frame, std::format("panel move {} {} middle", panel, _seat));
+    send(frame, std::format("panel move {} {} middle", panel, seat));
   }
 
   // A line of a desk's, as its parts: each needing only kinds of panel the desk comes
@@ -824,7 +835,7 @@ class Desks final : public VP::Operator {
       std::string text = hosted_text(projects(*frame.view(""), _view),
                                      shown && !shown->view.empty() ? shown->view : "");
       if (!_seat.empty())
-        refused_at(send(frame, std::format("panel lines {}", _seat)),
+        refused_at(send(frame, std::format("panel lines {}", seat_of(own))),
                    [&](std::string_view line) {
                      if (line.starts_with(placing))
                        text.append(line).append(1, '\n');
@@ -960,7 +971,7 @@ class Desks final : public VP::Operator {
     // connection stays: the docking folds the stack it sat in, whose half its room no
     // longer reaches, and the connection goes with the stack, its only reader. Taken
     // first, the stack would bind once reading no tabs.
-    send(frame, std::format("panel move {} {} middle", node, _seat));
+    send(frame, std::format("panel move {} {} middle", node, seat_of(own)));
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
       send(frame, line);

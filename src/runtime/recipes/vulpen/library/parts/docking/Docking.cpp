@@ -643,8 +643,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                           "answers the panel move lines that put what the panels beside "
                           "a panel hold where it is now, from that panel holding it all, "
                           "naming only what they hold, as hosted.log keeps the desks "
-                          "beside each other for the next start; one saying so when "
-                          "nothing is beside it");
+                          "beside each other for the next start; given a node a panel "
+                          "holds, as a desk, means that panel and keeps that node where "
+                          "it is; one saying so when nothing is beside it");
     _grab = node.command("panel move grab <node>",
                          "the pointer takes the node a panel holds while the left button "
                          "is held, as a project tab dragged off the menubar gives it its "
@@ -1023,9 +1024,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void restore(VP::Call &call) override {
     if (nested())
       throw std::runtime_error(std::format(
-          "{} is a desk's docking: its panels come back as a person left them from the "
-          "desk's .vulpen/desk.log at the next start, not by panel restore",
-          _name));
+          "{} sits inside {} and keeps no file: its panels come back as what adds that "
+          "node brings them, as a desk's from its .vulpen/desk.log at the next start and "
+          "the desks beside each other from hosted.log, not by panel restore",
+          _name,
+          _parent));
     const std::filesystem::path kept(_kept);
     const std::vector<std::string> names = call.files().list(kept.parent_path().string());
     if (std::ranges::find(names, kept.filename().string()) == names.end())
@@ -1126,13 +1129,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // The bar its area is the rest of, when that bar parts its strip from the rest by a
   // seam: the seam, just above the area, its size, and the size it showed at last; from
-  // the view as it runs, the bar's own node holding its params.
+  // the view as it runs, the bar's own node holding its params. The docking seating the
+  // desks finds the menubar's, as its area is that bar's rest.
   void find_divider(const VP::View &view) {
     _divider.reset();
-    const VP::Connection *root = feeding(view, _name);
-    // Through a node handing a bar's rest on, as the desks part hands a desk its room.
-    if (root && (root->from.port != rest_port || !root->from.node.ends_with(bar_node)))
-      root = feeding(view, root->from.node);
+    const VP::Connection *const root = feeding(view, _name);
     if (!root || root->from.port != rest_port || !root->from.node.ends_with(bar_node))
       return;
     const auto node = std::ranges::find(view.nodes, root->from.node, &VP::Node::name);
@@ -1786,11 +1787,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void command(VP::Call &call) override {
     const std::string panel =
         call.arguments().empty() ? std::string() : std::string(call.arguments().front());
-    // A node panel move names that no docking owns, as a desk, goes to the docking
-    // owning the panel holding it.
-    const std::optional<Holder> holder = call.is(_move) || call.is(_grab)
-                                             ? holding(*call.view(_view), panel)
-                                             : std::nullopt;
+    // A node panel move, grab or lines names that no docking owns, as a desk, goes to
+    // the docking owning the panel holding it.
+    const std::optional<Holder> holder =
+        call.is(_move) || call.is(_grab) || call.is(_lines)
+            ? holding(*call.view(_view), panel)
+            : std::nullopt;
     VP_VIEW::Docking &docking = docking_for(holder ? holder->panel : panel);
     if (call.is(_move)) {
       docking.move(call);
@@ -2720,17 +2722,25 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // not holding the one the panel keeps gets its first moved beside that one, with the
   // half's share, then each half is laid out in its place, a panel's others joining its
   // first. They name only what panels hold, as desks, never a panel or a dock, whose
-  // names a next start chooses anew, so hosted.log can keep them.
-  void lines(VP::Call &call, const std::string &panel) override {
+  // names a next start chooses anew, so hosted.log can keep them. A node a panel holds
+  // stands for that panel and is the one kept, as the start's desk once its seat went.
+  void lines(VP::Call &call, const std::string &named) override {
     const VP::View &view = *call.view(_view);
+    const std::optional<Holder> holder = holding(view, named);
+    const std::string panel = holder ? holder->panel : named;
     const VP::Node *const own = node_in(view, panel);
     const VP::Endpoint start{panel + std::string(bar_node), std::string(area_port)};
     const VP::Connection *const root = feeding(view, _name);
     if (!own || own->recipe != panel_recipe || !feeding(view, start.node) || !root)
       throw std::runtime_error(
-          std::format("{} is no panel {} seats; ls lists the nodes", panel, _name));
+          std::format("{} is no panel {} seats, nor a node one holds; ls lists the nodes",
+                      named,
+                      _name));
     std::vector<std::string> kept;
-    held_under(view, start, kept);
+    if (holder)
+      kept.push_back(named);
+    else
+      held_under(view, start, kept);
     std::vector<std::string> lines;
     for (const VP::Endpoint &top : root->to) {
       std::vector<std::string> held;
@@ -3639,7 +3649,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // The name wanted, or with a number after it while a connection has it; a nested
   // docking's named for the node it sits in too, as cli.graph-tabs inside ide.desks.cli,
-  // so two desks' never meet.
+  // so the connections of two nodes' dockings never meet, as two desks'.
   std::string free_name(VP::Call &call, std::string_view wanted) const {
     const VP::View &view = *call.view(_view);
     const std::string base = nested() ? std::format("{}.{}", short_name(_parent), wanted)
