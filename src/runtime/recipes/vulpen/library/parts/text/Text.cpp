@@ -479,18 +479,6 @@ bool write_run(Labels &written,
   return true;
 }
 
-// The node of the view holding a text node's params, as the lines so far left it: its
-// own, or the node of the recipe it is inside, which holds them named from it, as
-// text.file; none once it went, as with its desk.
-const VP::Node *own_node(const VP::View &own, std::string_view name) {
-  const VP::Node *holding = nullptr;
-  for (const VP::Node &node : own.nodes)
-    if (VP::within(name, node.name) &&
-        (!holding || node.name.size() > holding->name.size()))
-      holding = &node;
-  return holding;
-}
-
 } // namespace
 
 namespace {
@@ -1755,16 +1743,7 @@ void Text::unname(VP::CommandPort &commands) {
 // The file its param names as the lines so far left the view, from its folder, as its
 // bind reads it; empty for none.
 std::string Text::named(const VP::View &own) const {
-  const VP::Node *const holding = own_node(own, _name);
-  if (!holding)
-    return {};
-  const std::string key =
-      holding->name.size() == _name.size()
-          ? std::string(file_param)
-          : std::format("{}.{}",
-                        std::string_view(_name).substr(holding->name.size() + 1),
-                        file_param);
-  const std::string_view value = param_value(*holding, key);
+  const std::string_view value = held_param(own, _name, file_param);
   return value.empty() ? std::string() : (_library / value).string();
 }
 
@@ -1829,7 +1808,7 @@ void Text::name_files(VP::Cook &frame) {
   auto paths =
       _documents | std::views::filter(nameable) | std::views::transform(&Document::path);
   if (!_reopening.empty() || std::ranges::equal(paths, _files_named) ||
-      !own_node(*frame.view(_view), _name))
+      !holding_node(*frame.view(_view), _name))
     return;
   _files_named.clear();
   for (const std::string &path : paths)

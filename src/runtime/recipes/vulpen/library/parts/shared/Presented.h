@@ -179,6 +179,32 @@ inline std::string_view param_value(const VP::Node &node, std::string_view key) 
   return found == node.params.end() ? std::string_view() : std::string_view(found->value);
 }
 
+// The node of a view holding a node's params, as the lines so far left it: the node's
+// own, or the node using the recipe it is inside, which holds them named from it, as
+// text.file; none once it went, as with its desk.
+inline const VP::Node *holding_node(const VP::View &view, std::string_view name) {
+  const VP::Node *holding = nullptr;
+  for (const VP::Node &node : view.nodes)
+    if (VP::within(name, node.name) &&
+        (!holding || node.name.size() > holding->name.size()))
+      holding = &node;
+  return holding;
+}
+
+// A param of a node as the lines so far left the view holding it, as holding_node finds
+// it, so a line reads what the lines before it in its frame set, before the node binds
+// again; empty for none.
+inline std::string_view
+held_param(const VP::View &view, std::string_view name, std::string_view key) {
+  const VP::Node *const holding = holding_node(view, name);
+  if (!holding)
+    return {};
+  if (holding->name.size() == name.size())
+    return param_value(*holding, key);
+  return param_value(*holding,
+                     std::format("{}.{}", name.substr(holding->name.size() + 1), key));
+}
+
 // The names a param joins by commas, in order, none empty.
 inline std::vector<std::string> split_names(std::string_view joined) {
   std::vector<std::string> names;

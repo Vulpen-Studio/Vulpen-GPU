@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/View.h"
 #include "shared/Syntax.h"
 
 #include <algorithm>
@@ -75,11 +76,27 @@ file_entry(std::string_view entry) {
   return {entry.substr(0, mark), entry.substr(mark + 1)};
 }
 
-// The node a file of a view is of: its folder's path, dotted (RV08).
+// The node a file of a view is of, by its path from the view's folder: its folder's path,
+// dotted (RV08), or the top node's for a file beside the manifest, as ./Glow.frag.
 std::string node_of_file(std::string_view path) {
-  std::string node = std::filesystem::path(path).parent_path().generic_string();
+  std::string node =
+      std::filesystem::path(path).lexically_normal().parent_path().generic_string();
+  if (node.empty())
+    return std::string(VP::top_node);
   std::ranges::replace(node, '/', '.');
   return node;
+}
+
+// A file of a view as a previews entry names it, by its path from the view's folder: one
+// beside the manifest after ./, so every file's entry holds a /, as no image's does.
+std::string entry_path(const std::filesystem::path &file) {
+  const std::filesystem::path normal = file.lexically_normal();
+  return (normal.has_parent_path() ? normal : "." / normal).generic_string();
+}
+
+// The rows a file's text holds, as code_rows counts them: one more than its line breaks.
+std::size_t row_count(std::string_view text) {
+  return static_cast<std::size_t>(std::ranges::count(text, '\n')) + 1;
 }
 
 // The rows of a file a range names, as many as code_most from its first without one, each
