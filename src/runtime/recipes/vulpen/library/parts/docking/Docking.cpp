@@ -354,6 +354,21 @@ std::optional<Holder> holder_of(const VP::View &view, std::string_view node) {
   }
 }
 
+// The panel holding a node that is no panel, as a desk, and each stack it is in, by
+// where its room comes in from outside it, as a desk's from the stack it sits in, past
+// the panels inside it; none for a panel or a node no panel's room reaches.
+std::optional<Holder> holding(const VP::View &view, std::string_view node) {
+  const VP::Node *const own = node_in(view, node);
+  if (!own || own->recipe == panel_recipe)
+    return std::nullopt;
+  for (const VP::Connection &connection : view.connections)
+    if (!VP::within(connection.from.node, node))
+      for (const VP::Endpoint &to : connection.to)
+        if (to.port == area_port && VP::within(to.node, node))
+          return holder_of(view, to.node);
+  return std::nullopt;
+}
+
 // The panel holding a node in the view as it runs, each recipe unfolded, where a
 // component's nodes hand rooms and ports on inside it: the one its room reaches, as the
 // graph's in a graph-editor, or for a node no room reaches, as an image-file part or the
@@ -1718,7 +1733,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void command(VP::Call &call) override {
     const std::string panel =
         call.arguments().empty() ? std::string() : std::string(call.arguments().front());
-    VP_VIEW::Docking &docking = docking_for(panel);
+    // A node panel move names that no docking owns, as a desk, goes to the docking
+    // owning the panel holding it.
+    const std::optional<Holder> holder =
+        call.is(_move) ? holding(*call.view(_view), panel) : std::nullopt;
+    VP_VIEW::Docking &docking = docking_for(holder ? holder->panel : panel);
     if (call.is(_move)) {
       docking.move(call);
     } else if (call.is(_hide)) {
@@ -2098,14 +2117,22 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // names that view, in one group. Into another panel's middle a panel merges whole, and
   // into its own it gets a new tab; at an edge, a panel holding one content moves whole,
   // beside the target, a panel or a dock, and one holding several, as a stack, lets go of
-  // the one it shows, which goes into a panel of its own beside it.
+  // the one it shows, which goes into a panel of its own beside it. A node a panel holds,
+  // as a desk, moves as that panel, or out of the stack holding it, though it hides.
   void move(VP::Call &call) override {
-    const std::string panel(call.arguments()[0]);
+    std::string panel(call.arguments()[0]);
     const std::string target(call.arguments()[1]);
     const std::string side(call.arguments()[2]);
     if (side != middle && std::ranges::find(sides, side) == sides.end())
       throw std::runtime_error(
           std::format("side {}: left, right, top, bottom or middle of {}", side, target));
+    if (const std::optional<Holder> holder = holding(*call.view(_view), panel)) {
+      if (side == middle && holder->panel == target)
+        return; // there already
+      if (!holder->halves.empty())
+        return move_held(call, *holder, target, side);
+      panel = holder->panel;
+    }
     // Before a deck's view moves too, which seats a panel in the target's place.
     check_target(call, panel, target, side);
     if (side == middle) {
@@ -2548,21 +2575,63 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   Content unstack(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     const std::string stack = stack_of(view, *content_of(view, panel));
-    const auto node = std::ranges::find(view.nodes, stack, &VP::Node::name);
-    const std::size_t shown = param_of(*node, shown_switch) == half_ports[1] ? 1 : 0;
-    const std::optional<Content> going = half_of(view, stack, shown);
-    const std::optional<Content> staying = half_of(view, stack, 1 - shown);
-    if (!going || !staying)
+    return let_go(call, stack, shown_of(view, stack));
+  }
+
+  // A stack lets go of a half's content, which it returns unconnected, for its new
+  // place: the other half's takes the stack's place, its room and its tabs, in a panel or
+  // in a stack's half.
+  Content let_go(VP::Call &call, const std::string &stack, std::size_t half) {
+    const VP::View &view = *call.view(_view);
+    const std::optional<Content> going = half_of(view, stack, half);
+    const std::optional<Content> staying = half_of(view, stack, 1 - half);
+    const VP::Connection *const room = feeding(view, stack + std::string(switch_node));
+    const VP::Connection *const tabs =
+        from(view, stack + std::string(switch_tabs_node), tabs_port);
+    if (!going || !staying || !room || !tabs)
       throw std::runtime_error(std::format("{} holds no content in a half", stack));
-    const VP::Connection room = *from(view, panel + std::string(bar_node), rest_port);
-    const VP::Connection tabs = *into(view, panel + std::string(tabs_node), items_port);
+    const VP::Connection into_room = *room; // copied: each edit replaces the view
+    const VP::Connection out_tabs = *tabs;
     send(call, std::format("node remove keep {}", stack));
-    connect(call, {.name = room.name, .from = room.from, .to = staying->area});
+    connect(call, {.name = into_room.name, .from = into_room.from, .to = staying->area});
     const std::string named_tabs =
         std::format("{}-{}", content_name(*staying), tabs_port);
-    connect(call,
-            {.name = free_name(call, named_tabs), .from = staying->tabs, .to = tabs.to});
+    connect(
+        call,
+        {.name = free_name(call, named_tabs), .from = staying->tabs, .to = out_tabs.to});
     return *going;
+  }
+
+  // The half a stack shows: while its switch follows the keys, the one whose room reaches
+  // the node with them, as the switch finds it; else the one its param names.
+  std::size_t shown_of(const VP::View &view, const std::string &stack) const {
+    const std::string switcher = stack + std::string(switch_node);
+    if (_typed && !_typed->focus.empty() && into(view, switcher, typed_port))
+      for (std::size_t half = 0; half < half_ports.size(); ++half)
+        if (const VP::Connection *const room = from(view, switcher, half_ports[half]))
+          for (const VP::Endpoint &to : room->to)
+            if (reaches(view, {to.node}, _typed->focus))
+              return half;
+    return shown_in(view, stack);
+  }
+
+  // A content a stack holds in a half, as a desk, goes: the stack lets go of it, the
+  // other half taking its place, and it joins what the target's middle holds, or at an
+  // edge goes beside the target, in a panel of its own.
+  void move_held(VP::Call &call,
+                 const Holder &holder,
+                 const std::string &target,
+                 std::string_view side) {
+    check_target(call, holder.panel, target, side);
+    const auto &[stack, half] = holder.halves.front();
+    const Content going = let_go(call, stack, half);
+    if (side != middle)
+      seat_new(call, going, holder.panel, target, side);
+    else if (holds_nothing(*call.view(_view), target))
+      fill(call, going, target);
+    else
+      join(call, going, target);
+    order_docks(call);
   }
 
   // A stack in the target's place holds what it held and the content, which shows.
@@ -2673,7 +2742,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string seat = seat_of(view, target);
     const float ratio = ratio_beside(view, target, side);
     const VP::Connection seats = *feeding(view, seat);
-    send(call, std::format("node add {} recipe={}", panel, panel_recipe));
+    // From a panel with no strip, as the desks', into one with none.
+    send(call,
+         std::format("node add {} recipe={}{}",
+                     panel,
+                     panel_recipe,
+                     stripless(view, source) ? " param=bar.size=0" : ""));
     send(call, std::format("node move {} {}", panel, _name));
     send(call,
          std::format("node add {} recipe={} param=split.axis={} param=split.ratio={}",

@@ -941,9 +941,12 @@ class Desks final : public VP::Operator {
         skipped = false;
       }
     }
-    // Its tab's connection stays: the docking folds the stack it sat in, whose half its
-    // room no longer reaches, and the connection goes with the stack, its only reader.
-    // Taken first, the stack would bind once reading no tabs.
+    // A desk beside goes back among the others first, so the panel and the dock it had
+    // there go, as a drag back would take them; one among them stays. Its tab's
+    // connection stays: the docking folds the stack it sat in, whose half its room no
+    // longer reaches, and the connection goes with the stack, its only reader. Taken
+    // first, the stack would bind once reading no tabs.
+    send(frame, std::format("panel move {} {} middle", node, _seat));
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
       send(frame, line);
