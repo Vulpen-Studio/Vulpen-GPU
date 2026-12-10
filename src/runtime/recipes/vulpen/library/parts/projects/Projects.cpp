@@ -168,8 +168,7 @@ class Projects final : public VP::Operator {
     else if (call.is(_remove))
       remove(call);
     else if (call.is(_list))
-      for (const std::string &project : projects(call))
-        call.reply(project);
+      list(call);
     else if (call.is(_export))
       export_view(call);
   }
@@ -289,6 +288,17 @@ class Projects final : public VP::Operator {
             folder.lexically_normal())
           return _folder / project;
     return folder;
+  }
+
+  // A row a project; with none, a row saying so, as an answer of no row reads as a
+  // refusal (RV10).
+  void list(VP::Call &call) const {
+    const std::vector<std::string> listed = projects(call);
+    for (const std::string &project : listed)
+      call.reply(project);
+    if (listed.empty())
+      call.reply(std::format("{} holds no project; view new makes one",
+                             _folder.lexically_normal().generic_string()));
   }
 
   // The projects, each by its folder from the projects' folder: one there holding a view,

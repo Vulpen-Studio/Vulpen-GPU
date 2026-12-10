@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -55,12 +56,14 @@ bool reaches(const VP::View &view,
 // host connects the keys part's typed, the half holding the node with the keys shows, in
 // the frame the keys go there, as a desk shows once its project gets them. The keys then
 // say which half shows, so a replay of the focus lines repeats it, and nothing is set
-// (C02); with the keys in neither half, the half shown last stays.
+// (C02); with the keys in neither half, the half shown last stays, a rebuild too: the
+// param's half shows as a line sets it anew.
 class Switch final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string shown = node.param<std::string>("shown");
     check_word("shown", shown, {halves[0], halves[1]});
-    _shown = shown == halves[0] ? 0 : 1;
+    if (std::exchange(_named, shown) != shown)
+      _shown = shown == halves[0] ? 0 : 1;
     // The view a desk holding it is for, which the modes part reads from the view, as a
     // desk's lines give it, to show the first half of the one of a project's desk.
     node.sets("project");
@@ -93,6 +96,7 @@ class Switch final : public VP::Operator {
   }
 
   std::size_t _shown = 0;
+  std::string _named; // its shown param, as it bound last
   std::string _name;
   const VP_VIEW::Typed *_typed = nullptr; // while its host connects it
   std::optional<std::string> _followed;   // the focus it showed the half of

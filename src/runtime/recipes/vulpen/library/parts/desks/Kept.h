@@ -199,14 +199,50 @@ param_added(std::string_view text, std::string_view node, std::string_view key) 
   return found;
 }
 
+// A param a desk's files of lines give {view}, the view the desk is for: the node, as
+// marked there, and its key, as text.project of ide.desks.{desk}.editor.
+struct Viewed {
+  std::string node;
+  std::string key;
+};
+
+// Those a file's lines give, as a node add's param=<key>={view} and a param set's
+// <node> <key> {view}.
+void add_viewed(std::vector<Viewed> &viewed, std::string_view text) {
+  const std::string mark = std::format("={}", view_mark);
+  refused_at(text, [&](std::string_view line) {
+    const std::vector<std::string_view> words = words_in(line);
+    if (words.size() >= 3 && words[0] == "node" && words[1] == "add") {
+      for (const std::string_view word : std::span(words).subspan(3))
+        if (word.starts_with("param=") && word.ends_with(mark))
+          viewed.push_back(
+              {.node = std::string(words[2]),
+               .key = std::string(word.substr(6, word.size() - 6 - mark.size()))});
+    } else if (words.size() == 5 && words[0] == "param" && words[1] == "set" &&
+               words[4] == view_mark) {
+      viewed.push_back({.node = std::string(words[2]), .key = std::string(words[3])});
+    }
+    return true;
+  });
+}
+
+// Whether the desk's files give a param of a node {view}, the node as they mark it.
+bool is_viewed(std::span<const Viewed> viewed,
+               std::string_view node,
+               std::string_view key) {
+  return std::ranges::any_of(
+      viewed, [&](const Viewed &each) { return each.node == node && each.key == key; });
+}
+
 // A desk's names marked as its files mark them, which marked reads back for the desk and
 // the view of the run that reads them: the desks part's node, the desk's own, its name,
-// and the view it is for, : for the start view.
+// the view it is for, : for the start view, and the params its files give that view.
 struct Marks {
   std::string_view desks;
   std::string_view node;
   std::string_view desk;
   std::string_view view;
+  std::span<const Viewed> viewed;
 
   // A node inside the desk.
   std::string name(std::string_view inside) const {
@@ -229,10 +265,13 @@ struct Marks {
                ? std::format("{}{}", desk_mark, named.substr(desk.size()))
                : std::string(named);
   }
-  // A param's value: the view the desk is for, or each name in it of the desk's node or
-  // one inside it, as a find bar's host.
-  std::string value(std::string_view value) const {
-    if (value == view)
+  // A param's value: the view the desk is for, where its files give the param {view},
+  // so a value only equal to the view's name, as the sticky word ai of a project named
+  // ai, stays as it is; else each name in it of the desk's node or one inside it, as a
+  // find bar's host.
+  std::string
+  value(std::string_view of, std::string_view key, std::string_view value) const {
+    if (value == view && is_viewed(viewed, name(of), key))
       return std::string(view_mark);
     std::string text;
     for (std::size_t at; (at = value.find(node)) != std::string_view::npos;) {
@@ -303,7 +342,9 @@ std::string kept_text(const VP::View &own,
         text.append(word.value);
       else
         text.append(word.value, 0, equals + 1)
-            .append(marks.value(std::string_view(word.value).substr(equals + 1)));
+            .append(marks.value(each.name,
+                                std::string_view(word.value).substr(0, equals),
+                                std::string_view(word.value).substr(equals + 1)));
     }
     text.append(1, '\n');
   }

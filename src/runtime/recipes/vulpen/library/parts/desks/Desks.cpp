@@ -353,10 +353,12 @@ class Desks final : public VP::Operator {
   // leaves out the kinds of panel it hid before the run ended.
   void find(VP::Cook &frame) {
     const VP::View &own = *frame.view(_view);
+    const std::size_t known = _desks.size();
     for (const VP::Node &node : own.nodes) {
       const std::string_view name = node.name;
       if (!VP::within(name, _name) || name.size() == _name.size() ||
-          name.substr(_name.size() + 1).find('.') != std::string_view::npos)
+          name.substr(_name.size() + 1).find('.') != std::string_view::npos ||
+          desk_named(name.substr(_name.size() + 1)))
         continue;
       std::string_view view;
       for (const Record &record : _records) {
@@ -374,7 +376,7 @@ class Desks final : public VP::Operator {
                         .folder = folder,
                         .saved = read_kept(frame, folder)});
     }
-    for (Desk &desk : _desks)
+    for (Desk &desk : std::span(_desks).subspan(known))
       leave_out(frame, desk);
   }
 
@@ -417,7 +419,8 @@ class Desks final : public VP::Operator {
   // for the desk; then its nodes and what draws over them are listed as a desk comes,
   // and each member of a chain coming joins it. A part refused is named in the log.
   void gain(VP::Cook &frame) {
-    for (Desk &desk : _desks) {
+    for (std::size_t at = 0; at < _desks.size(); ++at) {
+      Desk &desk = _desks[at];
       std::vector<std::string> held = held_now(*frame.view(_view), desk.name);
       const bool gained = !holds_all(desk.held, held);
       desk.held = std::move(held);
@@ -442,7 +445,14 @@ class Desks final : public VP::Operator {
       desk.waiting = std::move(still);
       if (!sent)
         continue;
-      send(frame, std::format("node move {} {}", node, _before));
+      // Before the desk after it, so the desks stay listed as they came, which a restart
+      // finds them by, and the tabs keep their order.
+      send(frame,
+           std::format("node move {} {}",
+                       node,
+                       at + 1 < _desks.size()
+                           ? std::format("{}.{}", _name, _desks[at + 1].name)
+                           : _before));
       for (const std::string &last : _last)
         send(frame, std::format("node move {}.{} {}", node, last, _before));
       join(frame, desk);
@@ -471,6 +481,9 @@ class Desks final : public VP::Operator {
                          });
     if (!changed)
       return;
+    // A desk lines built since the first frame, as a log read in parts brings, is taken
+    // as it is, not added again (V08).
+    find(frame);
     std::vector<std::string> going;
     for (const Desk &desk : _desks)
       if (project(desk) && !hosted(desk.view))
@@ -555,15 +568,23 @@ class Desks final : public VP::Operator {
 
   // A desk goes on for another view: each param of its nodes that named the view it was
   // for, as its lines gave {view}, names the new one, as the deck's holds does, so its
-  // graph, editor, terminal, tree and pane go on as that view's. A param of a node inside
-  // a recipe's, as text.project, is set on that node, as param set takes it.
+  // graph, editor, terminal, tree and pane go on as that view's; one only equal to the
+  // view's name, as the sticky word ai of a project named ai, stays. A param of a node
+  // inside a recipe's, as text.project, is set on that node, as param set takes it.
   void carry(VP::Cook &frame, Desk &desk, const std::string &view) {
     const std::string node = std::format("{}.{}", _name, desk.name);
+    const std::vector<Viewed> viewed = viewed_of(frame, desk.view);
     std::vector<std::string> lines;
     for (const VP::Node &each : frame.view(_view)->nodes)
       if (VP::within(each.name, node))
         for (const VP::Param &param : each.params) {
-          if (param.value != desk.view)
+          if (param.value != desk.view ||
+              !is_viewed(viewed,
+                         std::format("{}.{}{}",
+                                     _name,
+                                     desk_mark,
+                                     std::string_view(each.name).substr(node.size())),
+                         param.key))
             continue;
           const std::size_t dot = param.key.rfind('.');
           lines.push_back(
@@ -855,10 +876,12 @@ class Desks final : public VP::Operator {
       if (desk.folder.empty())
         continue;
       const std::string node = std::format("{}.{}", _name, desk.name);
+      const std::vector<Viewed> viewed = viewed_of(frame, desk.view);
       const Marks marks{.desks = _name,
                         .node = node,
                         .desk = desk.name,
-                        .view = desk.view.empty() ? start_project : desk.view};
+                        .view = desk.view.empty() ? start_project : desk.view,
+                        .viewed = viewed};
       std::vector<std::string> placed;
       for (const Record &room : _room)
         placed.push_back(std::format("{}.{}.{}", node, room.node, room.key));
@@ -1062,15 +1085,32 @@ class Desks final : public VP::Operator {
 
   // The keys to the node of a desk shown that had them last, while the view holds it,
   // else to the one its focus param names, while the desk holds that, as it may leave its
-  // panel out. A focus line answers nothing as it works, as a press into a panel sends
-  // one; one refused says so in the log.
+  // panel out, else to the first of its nodes the keys part reaches, as its docking, so
+  // the keys come into the desk and the stack holding the desks shows it. A focus line
+  // answers nothing as it works, as a press into a panel sends one; one refused says so
+  // in the log.
   void give_keys(const VP::View &own, VP::CommandPort &commands, const Desk &desk) const {
-    const std::string to =
-        !desk.focus.empty() && holds_member(own, desk.focus) ? desk.focus
-        : _focus.empty()                                     ? std::string()
-                         : std::format("{}.{}.{}", _name, desk.name, _focus);
-    if (!to.empty() && holds_member(own, to))
+    std::string to = !desk.focus.empty() && holds_member(own, desk.focus) ? desk.focus
+                     : _focus.empty()                                     ? std::string()
+                                      : std::format("{}.{}.{}", _name, desk.name, _focus);
+    if (to.empty() || !holds_member(own, to))
+      to = reading_keys(own, desk);
+    if (!to.empty())
       commands.send(std::format("{}: focus {}", _view, to));
+  }
+
+  // The first node of a desk the keys part's typed reaches, as it reaches this part's;
+  // empty for none.
+  std::string reading_keys(const VP::View &own, const Desk &desk) const {
+    const std::string node = std::format("{}.{}", _name, desk.name);
+    for (const VP::Connection &connection : own.connections)
+      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
+            return to.node == _name && to.port == typed_port;
+          }))
+        for (const VP::Endpoint &to : connection.to)
+          if (to.port == typed_port && to.node != node && VP::within(to.node, node))
+            return to.node;
+    return {};
   }
 
   // Each file of lines a desk for the view comes from, in order, handed on.
@@ -1092,6 +1132,15 @@ class Desks final : public VP::Operator {
           kinds = split_names(*listed);
       });
     return kinds;
+  }
+
+  // The params a desk's files give {view}, the view it is for.
+  std::vector<Viewed> viewed_of(VP::Cook &frame, std::string_view view) const {
+    std::vector<Viewed> viewed;
+    each_file(view, [&](const Lines &file) {
+      add_viewed(viewed, frame.files().text(file.file));
+    });
+    return viewed;
   }
 
   // The nodes the file of each kind adds, as marked there, the file named for its kind,
