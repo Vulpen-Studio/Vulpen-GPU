@@ -999,7 +999,8 @@ class Desks final : public VP::Operator {
   // of its nodes has them already, as a line gave them; at the first frame, as after a
   // restart, unless a line gave them to any node, as its typed input from the keys part
   // shows: no replay gives them, as a focus line edits nothing the log keeps. The node of
-  // it with the keys is kept as it changes.
+  // it with the keys is kept as it changes. Keys coming into another desk, as a press in
+  // a desk beside gives them, switch to its view, as its tab does, once.
   void show(VP::Cook &frame) {
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     const Desk *wanted = _current.empty() ? desk_for("") : nullptr;
@@ -1010,6 +1011,8 @@ class Desks final : public VP::Operator {
       wanted = desk_for(""); // the one shown went
     const std::string_view focus =
         _typed ? std::string_view(_typed->focus) : std::string_view();
+    const bool came = focus != _keys;
+    _keys.assign(focus);
     if (wanted && wanted->name != _shown) {
       const bool first = _shown.empty();
       _shown = wanted->name;
@@ -1017,6 +1020,14 @@ class Desks final : public VP::Operator {
       _changed = true; // so the projects' file names the desk shown
       if (first ? focus.empty() : !in_desk(focus, _shown))
         give_keys(*frame.view(_view), frame.commands(), *desk_named(_shown));
+      return;
+    }
+    const auto holding = std::ranges::find_if(
+        _desks, [&](const Desk &desk) { return in_desk(focus, desk.name); });
+    if (came && holding != _desks.end() && holding->name != _shown) {
+      frame.commands().send(holding->view.empty()
+                                ? std::string("view switch")
+                                : std::format("view switch {}", holding->view));
       return;
     }
     if (Desk *const shown = desk_named(_shown);
@@ -1182,6 +1193,7 @@ class Desks final : public VP::Operator {
   std::string _start;                // the start view's folder, its desk's name
   std::string _shown;                // the desk shown; empty before the first
   std::string _current;              // the current view, as the frame began
+  std::string _keys;                 // the node with the keys, as the frame before saw
   bool _tabs_named = false;
   bool _started = false; // whether its first frame looked for the desks
   // It bound, or the desk shown changed, since it last kept the desks and the projects.

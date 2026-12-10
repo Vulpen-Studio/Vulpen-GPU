@@ -139,6 +139,11 @@ constexpr std::uint32_t frame_rects = 4;
 // panel ends shows too, quieter than the one in focus.
 constexpr std::int32_t focus_ring = 2;
 constexpr float focus_fade = 0.5f;
+// A panel with no strip has no frame, as what it holds draws its own: the one holding the
+// node in focus, while another shows, gets a line this many pixels high in the accent
+// along its top instead, as of two desks beside each other the current one, along the
+// menubar's lower edge.
+constexpr std::uint32_t top_line = 2;
 // A panel's close mark, in the cells at the end of its tab strip that its tabs leave
 // free, as the panel component's list param end does, which a press hides the panel by;
 // and before it, on a panel taking a new tab of its kind, its plus, which adds one.
@@ -156,8 +161,9 @@ constexpr std::uint32_t tip_rects = 2;
 constexpr std::int32_t tip_margin = 3;
 constexpr std::int32_t tip_frame = 1;
 constexpr std::uint32_t tip_room = 256; // characters
-// A divider, then a frame round each panel shown, as many as show marks, then a drop's,
-// and its fill, then a tip's.
+// A divider, then a frame round each panel shown, as many as show marks, the one in focus
+// taking its top line in its frame's place where it has no strip, then a drop's, and its
+// fill, then a tip's.
 constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects + 1 + tip_rects;
 
 // A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
@@ -740,6 +746,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                             {.role = VP_VIEW::role("text"),
                              .blend_role = VP_VIEW::role("background"),
                              .blend = focus_fade});
+    else if (framed && std::ranges::count_if(_seated, [](const Seated &seated) {
+                         return seated.area.extent.x != 0 && seated.area.extent.y != 0;
+                       }) > 1)
+      rects[written++] = {.offset = _seated[*framed].area.offset,
+                          .extent = {_seated[*framed].area.extent.x, top_line},
+                          .role = VP_VIEW::role("accent")};
     if (const std::optional<Drop> drop = dropped(cell))
       written += drop_at(rects.subspan(written), drop->place);
     if (tipped) {
