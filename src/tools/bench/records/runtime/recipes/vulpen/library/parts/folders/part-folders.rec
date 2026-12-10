@@ -6,11 +6,12 @@ no root -> ["input area", "input font", "output rows", "output place", "upload t
 root ../../src/, open runtime -> ["input area", "input font", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "output trees", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [src/]
 
 ## Folders.cpp/Folders::command
-a file two shut folders down -> sent ["ide: param set ide.tree.folders open src,src/runtime", "ide: panel show ide.tree.folders"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp, selected)
+a file two shut folders down -> sent ["ide: panel show ide.tree.folders", "ide: param set ide.tree.folders open src,src/runtime"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp, selected)
 a folder, typed where it is -> sent ["ide: panel show ide.tree.folders"]; answered ["showed src/runtime in the tree"]; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
 a path naming nothing -> throws runtime_error: "<here>/src/nope.cpp is no file or folder"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
 a path outside the root -> throws runtime_error: "<here>/../elsewhere is outside <here>, the folder the tree shows"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
 narrow, a file deep down -> sent ["ide: panel show ide.tree.folders"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "ntime/" (folder) | "Run.cpp" (cpp, selected) | "in.cpp" (cpp) | "NSE" (file)
+no docking part, a file in a shut folder -> sent ["ide: param set ide.tree.folders open docs,src,src/runtime"]; answered ["showed docs/a.md in the tree"]; rows "  - docs/" (folder) | "      a.md" (markdown, selected) | "  - src/" (folder) | "    - runtime/" (folder)
 no room, a folder at the top -> sent ["ide: panel show ide.tree.folders"]; answered ["showed docs in the tree"]; rows no rows
 room again -> nothing called; rows "  + docs/" (folder, selected) | "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp)
 the last row, its folder the root -> sent ["ide: panel show ide.tree.folders"]; answered ["showed run.sh in the tree"]; rows "      main.cpp" (cpp) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)

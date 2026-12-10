@@ -62,8 +62,8 @@ class Switch final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string shown = node.param<std::string>("shown");
     check_word("shown", shown, {halves[0], halves[1]});
-    if (std::exchange(_named, shown) != shown)
-      _shown = shown == halves[0] ? 0 : 1;
+    if (std::exchange(_named, shown) != shown) // none named, the first, as at the start
+      _shown = shown == halves[1] ? 1 : 0;
     // The view a desk holding it is for, which the modes part reads from the view, as a
     // desk's lines give it, to show the first half of the one of a project's desk.
     node.sets("project");

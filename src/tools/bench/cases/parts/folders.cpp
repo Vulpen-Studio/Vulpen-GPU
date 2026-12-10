@@ -448,6 +448,7 @@ void cases(Bench &bench) {
     frame.node.cooked();
     FakeCommands commands;
     commands.now = ""; // the start view current; the tree is of no desk
+    commands.listed = {"panel show <node>"}; // a docking part shows panels
     std::uint64_t at = 0;
     const auto cooked = [&](std::string_view what, std::string_view said) {
       frame.node.cook.frame = ++at;
@@ -498,6 +499,11 @@ void cases(Bench &bench) {
     shown("no room, a folder at the top", (folder / "docs").string());
     frame.area({200, 82});
     cooked("room again", "nothing called");
+    // In a view with no docking part, the folders open and no panel show goes, which
+    // that view would refuse after the open.
+    commands.listed = std::vector<std::string>{};
+    shown("no docking part, a file in a shut folder",
+          (folder / "docs" / "a.md").string());
   });
 }
 
