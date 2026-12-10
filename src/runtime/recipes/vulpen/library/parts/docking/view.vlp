@@ -7,8 +7,13 @@
 # round where a drop would put the panel dragged, filled faintly in the accent, and, while
 # it connects the keys part's typed to its typed, a fainter one a pixel inside the panel
 # that holds the node in focus, but round a panel whose bar leaves no strip, which is its
-# content alone; and its labels and characters, an x at the end of each panel's tab strip,
-# whose press hides the panel. A panel whose content holds a deck splits as one holding
+# content alone: that one gets a line in the accent along its top while another shows, as
+# of two desks beside each other the current one; and its labels and characters, an x at
+# the end of each panel's tab strip, whose press hides the panel. panel move also moves a
+# node a panel holds, as a desk, beside or into the panel holding another, taking the
+# share of the room a last word gives; panel move grab gives such a node to the pointer,
+# as a project tab dragged off the menubar sends it; and panel lines answers the lines
+# that lay out what the panels beside a panel hold, as hosted.log keeps the desks. A panel whose content holds a deck splits as one holding
 # several, the view the deck shows going into a deck and a panel of its own, and goes once
 # a deck it added holds nothing. A docking inside a node inside its view's top node, as a
 # desk's in ide.desks.cli, seats that node's panels, which lines add with it, names what

@@ -28,9 +28,11 @@ public:
   virtual bool shown() const = 0;
   // A button a panel it seats, lit while it shows, as its own buttons hand them on.
   virtual const Items &buttons() const = 0;
-  // panel move, move grab, hide, show, restore, maximize and focus, on this docking.
+  // panel move, move grab, lines, hide, show, restore, maximize and focus, on this
+  // docking.
   virtual void move(VP::Call &call) = 0;
   virtual void grab(VP::Call &call, const std::string &node) = 0;
+  virtual void lines(VP::Call &call, const std::string &panel) = 0;
   virtual void hide(VP::Call &call, const std::string &panel) = 0;
   virtual void show(VP::Call &call, const std::string &panel) = 0;
   virtual void restore(VP::Call &call) = 0;

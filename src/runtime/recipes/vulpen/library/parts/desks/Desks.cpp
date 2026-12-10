@@ -254,6 +254,8 @@ class Desks final : public VP::Operator {
     }
     _current.assign(frame.commands().current());
     come_and_go(frame);
+    for (const std::string &line : std::exchange(_placing, {}))
+      send(frame, line); // a refusal names itself in the log
     show(frame);
     if (std::exchange(_changed, false)) {
       gain(frame);
@@ -311,7 +313,9 @@ class Desks final : public VP::Operator {
   // it showed: at the first frame, while the run hosts none and no desk came back from a
   // replay, as quit restart's, so a run whose lines host projects starts as they say. A
   // project whose manifest went is left out, as view add would host an empty view there,
-  // and one hosted already; a line refused is named, and the rest go on.
+  // and one hosted already; a line refused is named, and the rest go on. The lines laying
+  // the desks out beside each other wait until the desks sit in their panel, which the
+  // same frame's come and go seats.
   void host(VP::Cook &frame) {
     const std::filesystem::path folder = folder_of(frame, "");
     if (folder.empty() || !_desks.empty() ||
@@ -328,7 +332,9 @@ class Desks final : public VP::Operator {
       return;
     }
     refused_at(text, [&](std::string_view line) {
-      if (const std::string why = left_out(frame, line); !why.empty())
+      if (line.starts_with(placing))
+        _placing.emplace_back(line);
+      else if (const std::string why = left_out(frame, line); !why.empty())
         frame.log(VP::Level::info,
                   std::format("{}: {} is left out: {}", path, line, why));
       else if (frame.commands().send(line).empty())
@@ -808,14 +814,22 @@ class Desks final : public VP::Operator {
 
   // Each desk's file, once an edit rebuilt the view, written where the desk changed, so
   // a run started anew brings it back as it was left, the parts of lines waiting for a
-  // kind of panel it left out after its own, and the projects' file, where they or the
-  // desk shown changed; a file that cannot be written is named once.
+  // kind of panel it left out after its own, and the projects' file, where they, the
+  // desk shown or the desks beside each other changed, as the docking seating them
+  // answers panel lines; a file that cannot be written is named once.
   void keep(VP::Cook &frame) {
     const VP::View &own = *frame.view(_view);
     if (const std::filesystem::path start = folder_of(frame, ""); !start.empty()) {
       const Desk *const shown = desk_named(_shown);
       std::string text = hosted_text(projects(*frame.view(""), _view),
                                      shown && !shown->view.empty() ? shown->view : "");
+      if (!_seat.empty())
+        refused_at(send(frame, std::format("panel lines {}", _seat)),
+                   [&](std::string_view line) {
+                     if (line.starts_with(placing))
+                       text.append(line).append(1, '\n');
+                     return true;
+                   });
       if (text != _hosted)
         try {
           frame.files().save((start / kept_folder / hosted_file).string(), text);
@@ -1199,6 +1213,7 @@ class Desks final : public VP::Operator {
   // It bound, or the desk shown changed, since it last kept the desks and the projects.
   bool _changed = false;
   std::string _hosted;    // what the projects' file holds, as last written
+  std::vector<std::string> _placing; // its lines laying the desks out, till they sit
   bool _unhosted = false; // writing it failed, which the log said once
 };
 

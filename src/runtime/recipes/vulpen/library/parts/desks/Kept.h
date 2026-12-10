@@ -48,9 +48,13 @@ constexpr std::string_view waiting_head =
     "# names them again.\n";
 constexpr std::string_view hosted_file = "hosted.log";
 constexpr std::string_view hosted_head =
-    "# The projects a person left hosted, and the one shown, which the desks part\n"
-    "# hosts and shows again at the next start that hosts none and brings back no\n"
-    "# desk, as a replay of the log does. Deleting this file starts with none.\n";
+    "# The projects a person left hosted, the one shown, and the desks beside each\n"
+    "# other, which the desks part hosts, shows and lays out again at the next start\n"
+    "# that hosts none and brings back no desk, as a replay of the log does. Deleting\n"
+    "# this file starts with none.\n";
+// The lines in it that lay the desks out beside each other, as the docking seating them
+// answers panel lines, sent once the desks sit in their panel.
+constexpr std::string_view placing = "panel move ";
 
 // Each line of a file's text, but its notes and its empty lines, with its number, handed
 // on until one is refused: the number of that one; none for none.
