@@ -219,15 +219,18 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   // The folders holding a file or a folder open, by the line a press on each sends, so a
-  // save keeps them (V08), and the tree's panel shown, as a person asking for a row looks
-  // at it; the row selected at once, and brought into view once the rows list it, after
-  // the bind the line brings.
+  // save keeps them (V08), and the tree's panel shown first, where a docking part shows
+  // panels, as a person asking for a row looks at it, so a show refused changes nothing;
+  // the row selected at once, and brought into view once the rows list it, after the bind
+  // the line brings.
   void show_path(VP::Call &call) override {
     std::filesystem::path path(call.resolved(call.arguments().front()));
     if (path.filename().empty())
       path = path.parent_path();
-    reveal(call.commands(), path, below_root(call.files(), path), false);
-    call.commands().send(std::format("{}: panel show {}", _view, _name));
+    const std::filesystem::path below = below_root(call.files(), path);
+    if (registered("panel show", call.commands().usages()))
+      call.commands().send(std::format("{}: panel show {}", _view, _name));
+    reveal(call.commands(), path, below, false);
     call.reply(std::format("showed {} in the tree", _revealing));
   }
 
@@ -455,7 +458,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const std::optional<std::size_t> at = row_at(_pointer);
     if (!at)
       return;
-    const Entry &row = _rows[*at];
+    const Entry &row = _drawn[*at];
     if (presses == 1)
       select(row);
     if (presses == 1 && row.folder)
@@ -472,7 +475,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const std::optional<std::size_t> at = row_at(_pointer);
     if (!at)
       return;
-    const Entry &row = _rows[*at];
+    const Entry &row = _drawn[*at];
     select(row);
     if (const std::string path = whole_of(row).generic_string();
         path.find_first_of(" \t") == std::string::npos)
@@ -480,17 +483,18 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
           std::format("menu {} for {}", row.folder ? "tree-folder" : "tree-file", path));
   }
 
-  // The row in view at a point, as the list stacks them from its place's top, a cell
-  // tall each; none past the last or outside the place.
+  // The row at a point among those the list drew last, as it stacks them from its
+  // place's top, a cell tall each, so a press in the frame the rows are listed anew acts
+  // on the row it landed on; none past the last or outside the place.
   std::optional<std::size_t> row_at(glm::vec2 point) const {
     const std::uint32_t tall = _font->font.cell.y;
     if (tall == 0 || !VP_VIEW::contains(*_place, point))
       return std::nullopt;
     const auto down = static_cast<std::size_t>(
         (point.y - static_cast<float>(_place->offset.y)) / static_cast<float>(tall));
-    if (down >= _fit || _first + down >= _rows.size())
+    if (down >= _drawn.size())
       return std::nullopt;
-    return _first + down;
+    return down;
   }
 
   // Keys while the tree has them: up and down select the row above or below, from the
@@ -607,15 +611,17 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     frame.write(_thumbs, count);
   }
 
-  // The file the editor in focus shows, or the editor in focus last, or with neither
-  // the first of the chain, selected as it changes; none without editors.
+  // The file the editor of its desk in focus shows, or the one of them in focus last, or
+  // with neither the last of the chain it is handed, its desk's, selected as it changes;
+  // none without editors. The chain holds the editors of the desks before its own too,
+  // whose files a press on its rows would act on.
   void light() {
     if (!_editors || _editors->empty())
       return;
     const auto named = [&](std::string_view name) -> const VP_VIEW::Editor * {
       const auto found =
           std::ranges::find_if(*_editors, [&](const VP_VIEW::Editor *editor) {
-            return editor->name() == name;
+            return editor->name() == name && editor->project() == _project;
           });
       return found == _editors->end() ? nullptr : *found;
     };
@@ -634,8 +640,11 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   void hand_rows() {
     VP_VIEW::Items items;
     const std::size_t last = std::min(_rows.size(), _first + _fit);
-    for (std::size_t at = _first; at < last; ++at)
+    _drawn.clear();
+    for (std::size_t at = _first; at < last; ++at) {
       items.push_back(item_of(_rows[at]));
+      _drawn.push_back(_rows[at]);
+    }
     if (items != *_items)
       *_items = std::move(items);
   }
@@ -730,6 +739,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   // since the bind, and those it named at the check, sorted; the listing under way, kept
   // so a listing allocates less.
   std::vector<Entry> _rows;
+  std::vector<Entry> _drawn; // those in view as it handed them on, which a press lands on
   std::size_t _widest = 0; // cells
   std::vector<std::string> _listed_open;
   std::optional<std::uint64_t> _listed_at;
