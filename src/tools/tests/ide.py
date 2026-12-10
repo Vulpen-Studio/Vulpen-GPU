@@ -441,8 +441,10 @@ def desk(view: str = "") -> list[str]:
     replay brings them back: the start view's desk, or with a view, that project's, named
     for it. The desk's node; the edits of every desk's files, then of its own kind's, its
     name for each {desk} in them and its view's, : for the start view, for each {view};
-    the moves after; and for a project's, each chain's member joining that chain at the
-    front, before the start view's desk's, as the first project's desk does."""
+    the moves after; for a project's, each chain's member joining that chain at the
+    front, before the start view's desk's, as the first project's desk does; and its place
+    in the desks' panel, as panel move leaves it: the start view's desk all of the panel,
+    and a project's beside it in a stack following the keys, its second half."""
     section = IDE.read_text(encoding="utf-8").split('[node "ide.desks"]')[1].split("\n[")[0]
     param = dict(re.findall(r"^param\s*=\s*(\w+)=(\S+)$", section, re.M))
     name = view or DESK.rsplit(".", 1)[1]
@@ -456,6 +458,38 @@ def desk(view: str = "") -> list[str]:
               for inside in ["", *(f".{last}" for last in param["last"].split(","))]]
     for member, port in (chain.split(":") for chain in param["chains"].split(",") if view):
         lines.append(f"connect {name}.{port} {node}.{member}.{port} {DESK}.{member}.before")
+    panel = param["seat"]
+    stack = f"{panel.rsplit('.', 1)[0]}.stack"
+    room = " ".join(f"{node}.{to}" for to in param["room"].split(","))
+    start = DESK.rsplit(".", 1)[1]
+    # What feeds the panel's tabs while it holds nothing, which the first desk's replace,
+    # going on to feed the rest it fed.
+    fed = []
+    for named, body in re.findall(r'^\[connection "([^"]+)"\]\n((?:(?:from|to)\s*=.*\n)+)',
+                                  IDE.read_text(encoding="utf-8"), re.M):
+        source, *readers = re.findall(r"^(?:from|to)\s*=\s*(\S+)$", body, re.M)
+        if f"{panel}.tabs.items" in readers:
+            rest = [to for to in readers if to not in (f"{panel}.tabs.items",
+                                                       f"{panel}.hit.items")]
+            fed = [f"disconnect {named}",
+                   *([f"connect {named} {source} {' '.join(rest)}"] if rest else [])]
+    if not view:
+        lines += [*fed,
+                  f"connect {name}.room {panel}.bar.rest {room}",
+                  f"connect {name}.tabs ide.desks.{name}-tabs {panel}.tabs.items "
+                  f"{panel}.hit.items"]
+    else:
+        first = " ".join(f"{DESK}.{to}" for to in param["room"].split(","))
+        lines += [f"node add {stack} recipe=stack param=switch.shown=second",
+                  f"disconnect {start}.room", f"disconnect {start}.tabs",
+                  f"connect {stack}.room {panel}.bar.rest {stack}.switch.area",
+                  f"connect typed ide.keys.typed {stack}.switch.typed",
+                  f"connect {start}.room {stack}.switch.first {first} {stack}.tabs.first",
+                  f"connect {name}.room {stack}.switch.second {room}",
+                  f"connect {start}.tabs ide.desks.{start}-tabs {stack}.tabs.first-tabs",
+                  f"connect {name}.tabs ide.desks.{name}-tabs {stack}.tabs.second-tabs",
+                  f"connect {stack}.tabs {stack}.tabs.tabs {panel}.tabs.items "
+                  f"{panel}.hit.items"]
     return [f"ide: {line}" for line in lines]
 
 

@@ -35,8 +35,8 @@ public:
   virtual void restore(VP::Call &call) = 0;
   virtual void maximize(VP::Call &call, const std::string &panel) = 0;
   virtual void focus(VP::Call &call, std::string_view word) = 0;
-  // Whether a panel it seats holds the node with the keys, in the view given, its own.
-  virtual bool holds_keys(const VP::View &view) = 0;
+  // Whether the node with the keys is one of its own, though the panel holding it hides.
+  virtual bool holds_keys() const = 0;
 
 protected:
   ~Docking() = default;

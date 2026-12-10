@@ -15,9 +15,14 @@
 # listed before, its last param the nodes inside a desk listed after the desk's panels,
 # joined by commas, as what draws over them, and its focus param the node inside a desk
 # that has the keys as it shows, unless one of it had them last, or a line gave them
-# first, as its typed input from the keys part shows. Its area is the room of the desk
-# shown, each desk's room its port named for it, as cli-room, and its tabs a tab each
-# project's desk, whose press switches to its view. The first line refused, or
+# first, as its typed input from the keys part shows. Its seat param names the panel
+# the desks sit in, a node of its host's, as ide.room.desks-panel: each desk takes its
+# place there as it comes, as a panel of that panel's kind dropped into its middle, by
+# panel move, in a stack showing the desk holding the keys, its room going to the ports
+# of its nodes its room param names, joined by commas, as docking.area, and its tab
+# from its port named for it, as cli-tabs; its desk.log keeps neither, as a desk's place
+# is the layout's. Its tabs are a tab each project's desk, whose press switches to its
+# view. The first line refused, or
 # answering nothing, as only an edit answers each time, takes the desk away again,
 # naming the file and the line.
 # Each desk keeps itself in desk.log in the .vulpen folder beside its view's manifest:

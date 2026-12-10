@@ -260,10 +260,12 @@ std::string hosted_text(Projects &&projects, std::string_view shown) {
 // them; then each connection from it, with its ends in it or outside the desks, and each
 // from outside the desks, with its ends in it, the desk's names marked. A chain the desks
 // part joins, and a node another part adds in it, as the panes part a pane, by a recipe
-// leave names, are left to them.
+// leave names, are left to them, and so are the ports placed names, as "node.port", which
+// take the desk's room from where the desks sit: the desk's place is the layout's.
 std::string kept_text(const VP::View &own,
                       const Marks &marks,
                       std::span<const std::string> leave,
+                      std::span<const std::string> placed,
                       std::string_view written) {
   std::vector<std::string_view> left;
   for (const VP::Node &each : own.nodes)
@@ -276,7 +278,8 @@ std::string kept_text(const VP::View &own,
                left, [&](std::string_view gone) { return VP::within(name, gone); });
   };
   const auto here = [&](const VP::Endpoint &end) {
-    return !end.view() && kept(end.node);
+    return !end.view() && kept(end.node) &&
+           std::ranges::find(placed, end.text()) == placed.end();
   };
   const auto in_desks = [&](const VP::Endpoint &end) {
     return !end.view() && end.node.size() > marks.desks.size() &&

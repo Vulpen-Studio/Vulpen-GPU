@@ -37,8 +37,12 @@ constexpr std::string_view tabs_port = "tabs";
 // view's box.
 constexpr std::uint32_t shown_role = VP_VIEW::role("string");
 constexpr std::uint32_t hosted_role = VP_VIEW::role("view");
-// The port handing a desk its room, named for the desk: the area while it shows.
-constexpr std::string_view room_suffix = "-room";
+// The port handing a desk's tab, named for the desk, which the panel it sits in takes,
+// as a panel takes its content's tabs.
+constexpr std::string_view tabs_suffix = "-tabs";
+// What ends a panel's name, after its kind, as the docking part reads it, and a number
+// for a second of the kind before it, as desks2-panel.
+constexpr std::string_view panel_suffix = "-panel";
 // The port a member of a chain takes the members before it by.
 constexpr std::string_view before_port = "before";
 // The params of the node of a desk listing the kinds of panel its files add, and those
@@ -74,11 +78,12 @@ reaching(const VP::View &view, std::string_view node, std::string_view port) {
 // Keeps a desk for each view a person works in, a node inside its own, which the lines of
 // its files fill with panels, as a person typing them would: the start view's, named for
 // its folder, as cli, from the first frame on; a project's, named for it, from the frame
-// it is hosted until it closes; and the GUI's own, once it is current, from then
-// on. One shows, as the current view says, and gets its area as its room; the others get
-// none, so their panels draw nothing. A desk a replay of the log added already, as a
-// restart's, is left as it is: which view it is for, the param its view param names
-// says, as its graph's project param, which its lines give {view}. A kind of panel its
+// it is hosted until it closes; and the GUI's own, once it is current, from then on.
+// Each sits in the panel its seat param names, in a stack showing the one holding the
+// keys, which go to the current view's desk, so the others' panels draw nothing. A desk
+// a replay of the log added already, as a restart's, is left as it is: which view it is
+// for, the param its view param names says, as its graph's project param, which its
+// lines give {view}. A kind of panel its
 // panels node no longer names, as a hide leaves it, it leaves out as it comes next, with
 // the lines needing it, which wait until a param set names the kind again.
 class Desks final : public VP::Operator {
@@ -127,10 +132,10 @@ class Desks final : public VP::Operator {
     std::string port;
   };
 
-  // A desk's room, as its port is named for the desk.
-  struct Room {
+  // A desk's tab, as its port is named for the desk.
+  struct DeskTab {
     std::string desk;
-    VP_VIEW::Rect *rect = nullptr;
+    VP_VIEW::Items *items = nullptr;
   };
 
   void bind(VP::Bind &node) override {
@@ -196,21 +201,38 @@ class Desks final : public VP::Operator {
               chain));
         _chains.push_back({chain.substr(0, colon), chain.substr(colon + 1)});
       }
-    _area = &node.input<VP_VIEW::Rect>("area");
+    _seat = node.param<std::string>("seat");
+    if (!_seat.ends_with(panel_suffix))
+      throw std::runtime_error(
+          std::format("{} seat {}: the desks sit in a panel, named for its kind, as "
+                      "ide.room.desks-panel",
+                      _name,
+                      _seat));
+    _room.clear();
+    for (const std::string &room : split_names(node.param<std::string>("room"))) {
+      const std::size_t dot = room.rfind('.');
+      if (dot == std::string::npos || dot == 0 || dot + 1 == room.size())
+        throw std::runtime_error(std::format(
+            "{} room {}: a desk's room goes to a port of one of its nodes, as "
+            "docking.area",
+            _name,
+            room));
+      _room.push_back({.node = room.substr(0, dot), .key = room.substr(dot + 1)});
+    }
     _tabs = &node.output<VP_VIEW::Items>(tabs_port);
     _tabs_named = false; // its tabs anew, for the buffer it has now
     _typed = nullptr;
-    _rooms.clear();
+    _desk_tabs.clear();
     for (const VP::Connection &connection : node.view().connections) {
       if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
             return to.node == _name && to.port == typed_port;
           }))
         _typed = &node.input<VP_VIEW::Typed>(typed_port);
       const std::string_view port = connection.from.port;
-      if (connection.from.node == _name && port.ends_with(room_suffix))
-        _rooms.push_back(
-            {.desk = std::string(port.substr(0, port.size() - room_suffix.size())),
-             .rect = &node.output<VP_VIEW::Rect>(port)});
+      if (connection.from.node == _name && port.ends_with(tabs_suffix))
+        _desk_tabs.push_back(
+            {.desk = std::string(port.substr(0, port.size() - tabs_suffix.size())),
+             .items = &node.output<VP_VIEW::Items>(port)});
     }
   }
 
@@ -237,8 +259,6 @@ class Desks final : public VP::Operator {
       gain(frame);
       keep(frame);
     }
-    for (const Room &room : _rooms)
-      *room.rect = room.desk == _shown ? *_area : VP_VIEW::Rect{};
     name_tabs();
   }
 
@@ -598,7 +618,43 @@ class Desks final : public VP::Operator {
                       .waiting = std::move(laying.waiting)});
     if (!view.empty())
       join(frame, _desks.back());
+    seat(frame, desk);
     return true;
+  }
+
+  // A desk takes its place in the panel its seat param names, as a panel of the desks'
+  // kind dropped into its middle: in a panel of its own, with no strip, its room going to
+  // the ports its room param names and its tab from the port named for it, which panel
+  // move merges there. The lines go in one frame, so that panel never binds. Its place is
+  // the layout's, not the desk's, so its desk.log keeps none of this.
+  void seat(VP::Cook &frame, const std::string &desk) {
+    const VP::View &own = *frame.view(_view);
+    const std::string_view kind =
+        std::string_view(_seat).substr(0, _seat.size() - panel_suffix.size());
+    std::string panel;
+    for (int number = 2;
+         panel.empty() ||
+         std::ranges::find(own.nodes, panel, &VP::Node::name) != own.nodes.end();
+         ++number)
+      panel = std::format("{}{}{}", kind, number, panel_suffix);
+    std::string room = std::format("connect {}.room {}.bar.rest", desk, panel);
+    for (const Record &to : _room)
+      room += std::format(" {}.{}.{}.{}", _name, desk, to.node, to.key);
+    for (const std::string &line :
+         {std::format("node add {} recipe=panel param=bar.size=0", panel),
+          room,
+          std::format("connect {}.tabs {}.{}{} {}.tabs.items",
+                      desk,
+                      _name,
+                      desk,
+                      tabs_suffix,
+                      panel)})
+      if (send(frame, line).empty())
+        frame.log(VP::Level::warn,
+                  std::format(
+                      "desk {} takes no place in {}: {} was refused", desk, _seat, line));
+    // It answers nothing as it works, as a drag sends it (RV10).
+    send(frame, std::format("panel move {} {} middle", panel, _seat));
   }
 
   // A line of a desk's, as its parts: each needing only kinds of panel the desk comes
@@ -778,7 +834,11 @@ class Desks final : public VP::Operator {
                         .node = node,
                         .desk = desk.name,
                         .view = desk.view.empty() ? start_project : desk.view};
-      std::string text = kept_text(own, marks, _leave, fingerprint_of(frame, desk.view));
+      std::vector<std::string> placed;
+      for (const Record &room : _room)
+        placed.push_back(std::format("{}.{}.{}", node, room.node, room.key));
+      std::string text =
+          kept_text(own, marks, _leave, placed, fingerprint_of(frame, desk.view));
       if (!desk.waiting.empty())
         text.append(waiting_head);
       for (const Part &part : desk.waiting)
@@ -841,11 +901,14 @@ class Desks final : public VP::Operator {
     }
   }
 
-  // Whether a member hands its chain on, its port reaching another's before.
-  static bool hands_on(const VP::View &own, std::string_view member, std::string_view port) {
+  // Whether a member hands its chain on, its port reaching another desk's member's
+  // before; the last handing it on past the desks, as to the docking seating them, is
+  // still the last of theirs.
+  bool
+  hands_on(const VP::View &own, std::string_view member, std::string_view port) const {
     const VP::Connection *const out = written(own, member, port);
-    return out && std::ranges::any_of(out->to, [](const VP::Endpoint &to) {
-             return to.port == before_port;
+    return out && std::ranges::any_of(out->to, [&](const VP::Endpoint &to) {
+             return to.port == before_port && VP::within(to.node, _name);
            });
   }
 
@@ -878,6 +941,9 @@ class Desks final : public VP::Operator {
         skipped = false;
       }
     }
+    // Its tab's connection stays: the docking folds the stack it sat in, whose half its
+    // room no longer reaches, and the connection goes with the stack, its only reader.
+    // Taken first, the stack would bind once reading no tabs.
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
       send(frame, line);
@@ -1050,6 +1116,14 @@ class Desks final : public VP::Operator {
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
+    // Each desk's own, as the panel it sits in takes it, whose strip shows none.
+    for (const DeskTab &tab : _desk_tabs) {
+      const Desk *const desk = desk_named(tab.desk);
+      tab.items->clear();
+      if (desk)
+        tab.items->push_back({.label = desk->view.empty() ? _start : desk->view,
+                              .current = desk->name == _shown});
+    }
     _tabs->clear();
     std::size_t number = 0;
     for (const Desk &desk : _desks)
@@ -1090,10 +1164,13 @@ class Desks final : public VP::Operator {
   std::vector<Chain> _chains;
   // The recipes of nodes another part adds in a desk, which a desk's file leaves to it.
   std::vector<std::string> _leave;
-  const VP_VIEW::Rect *_area = nullptr;
+  // The panel the desks sit in, as its seat param names it, and the
+  // ports of a desk's nodes its room goes to, as its room param names them.
+  std::string _seat;
+  std::vector<Record> _room;
   VP_VIEW::Items *_tabs = nullptr;
   VP::Command _view_tab;
-  std::vector<Room> _rooms;
+  std::vector<DeskTab> _desk_tabs;
   const VP_VIEW::Typed *_typed = nullptr; // the keys part's, if connected: whose keys
   std::vector<Desk> _desks;               // in the order they came
   std::vector<std::string> _refused; // views whose desk a line refused, which get none

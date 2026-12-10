@@ -1,15 +1,17 @@
 # The lines the desks part adds the start view's desk by after the files every desk's
 # come from; each {desk} names the desk. Its chains' members are the last of each, as
 # each desk added after it joins them at their front, so the ones that answer the chains'
-# commands are its, and what the ide takes from a chain it takes from them: the panel
-# buttons along the menubar, of the desk shown, before the run's; where the graph
-# lines act on is, the one in focus or in focus last, from which the menus name a path in
-# a line they hand its terminal; and the terminals, by which the menus hand that line to
-# the terminal of the graph it is for.
+# commands are its, and what the ide takes from a chain it takes from them: where the
+# graph lines act on is, the one in focus or in focus last, from which the menus name a
+# path in a line they hand its terminal; and the terminals, by which the menus hand that
+# line to the terminal of the graph it is for. The dockings' chain goes on to the room's.
 
 # "So the last shall be first, and the first last: for many be called, but few chosen."
 # Matthew 20:16
 
-connect {desk}.panel-buttons ide.desks.{desk}.docking.buttons ide.tabs.first
+# This desk's docking, the last of the desks', hands them on to the one seating the
+# desks, which answers the panel commands for all of them and hands on the buttons of
+# the desk shown along the menubar.
+connect desks-dockings ide.desks.{desk}.docking.dockings ide.room.docking.before
 connect {desk}.here ide.desks.{desk}.graph.graph.here ide.menus.place
 connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.menus.terminals

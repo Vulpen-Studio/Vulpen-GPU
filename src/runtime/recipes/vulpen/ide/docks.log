@@ -21,9 +21,8 @@ node add ide.desks.{desk}.docking recipe=docking param=kinds=tree,editor,graph,o
 # dragged would put it; a close mark at the end of each panel's strip, which hides it.
 node add ide.desks.{desk}.docking-rects recipe=rects
 node add ide.desks.{desk}.docking-glyphs recipe=glyphs
-# The outermost dock's Rect, the desk's room, the rest of the menubar while the desk shows
-# and none while another does, from which docking finds where every panel shows.
-connect {desk}.room ide.desks.{desk}-room ide.desks.{desk}.dock.split.area ide.desks.{desk}.docking.area
+# The outermost dock's Rect, the desk's room, which the desks part connects as the desk
+# takes its place among the desks, from which docking finds where every panel shows.
 connect {desk}.top ide.desks.{desk}.dock.split.first ide.desks.{desk}.top.split.area
 connect {desk}.left ide.desks.{desk}.top.split.first ide.desks.{desk}.left.split.area
 connect {desk}.side ide.desks.{desk}.top.split.second ide.desks.{desk}.side.split.area

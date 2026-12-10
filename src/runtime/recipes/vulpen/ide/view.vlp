@@ -8,11 +8,12 @@
 #
 #   Look       palette + font         one theme and one atlas for every drawing part
 #   Keys       keys                   keymap chords to commands, other keys to the focus
-#   Desk       viewport + desks       seats the menubar and the desk shown in the window:
-#                                     the desks part adds a desk for the view vulpen
-#                                     started with, one for each project as it is
-#                                     hosted, and the ide's own once it is current, by
-#                                     the lines of
+#   Desk       viewport + desks       seats the menubar and the desk shown in the window,
+#              + room                 in the room's panel holding the desks, which its
+#                                     docking seats: the desks part adds a desk for the
+#                                     view vulpen started with, one for each project
+#                                     as it is hosted, and the ide's own once it is
+#                                     current, by the lines of
 #              docks.log              its docks and the docking, which moves its panels
 #              tree.log               the repository's folders and files, a press
 #                                     selecting a row and opening or shutting a
@@ -100,28 +101,28 @@ recipe = git-status
 [node "ide.menus"]
 recipe = menus
 
-# Adds a desk for the view vulpen started with at the first frame, one for each project
-# as it is hosted and goes as it closes, and the ide's own once it is current, from the
-# files of lines beside this manifest, and lists each before the menubar's tooltip and
-# the menus' columns, its docking after its panels, so what the docking draws is over
-# the panels, and a tip and the menus over all of it; the project param of the first of
-# its panels a desk holds says which view it is for. Each member of a chain a desk holds
-# joins the chain at its front, so the start view's desk keeps the last of each. A panel
-# hidden as the desk was kept it leaves out as the desk comes next, as the docking's
-# panels param, which a hide and a show set, names the kinds of panel the desk comes
-# with: a param set of panels naming it again, as its button along the menubar sends,
-# adds it back. The desk shown follows the current view; its terminal has the keys
-# as it comes, at first too, also after a restart brought the desks back, so a line can
-# be typed before anything is pressed, unless a line gave them to a node first, as the
-# keys show it, and as it comes again, the node of it that had them last. A desk keeps
-# itself as a person leaves it, its panels, the files its editors hold and where its
-# graphs are, in desk.log in its view's .vulpen folder, and comes from that at the next
-# start while these files read as they did; a pane, which the panes part adds, it leaves
-# to that part. The projects open, and the desk shown, come back the same way, from
-# hosted.log in the start view's .vulpen folder, in a run that hosts none of its own.
-# After a run that did not end by itself, a crash, a kill or a lost GPU, the desks the
-# start brings back come with no box previewing its image or taking the pointer, and no
-# pin in the output panel, so a preview that crashed the run cannot crash this one too.
+# Adds a desk for the view vulpen started with at the first frame, one for each project as
+# it is hosted and goes as it closes, and the ide's own once it is current, from the files
+# of lines beside this manifest, and lists each before the room, so before the menubar's
+# tooltip and the menus' columns, its docking after its panels, so what the docking draws
+# is over the panels, and a tip and the menus over all of it; the project param of the
+# first of its panels a desk holds says which view it is for. Each member of a chain a
+# desk holds joins the chain at its front, so the start view's desk keeps the last of
+# each. A panel hidden as the desk was kept it leaves out as the desk comes next, as the
+# docking's panels param, which a hide and a show set, names the kinds of panel the desk
+# comes with: a param set of panels naming it again, as its button along the menubar
+# sends, adds it back. The desk shown follows the current view; its terminal has the keys
+# as it comes, at first too, also after a restart brought the desks back, so a line can be
+# typed before anything is pressed, unless a line gave them to a node first, as the keys
+# show it, and as it comes again, the node of it that had them last. A desk keeps itself
+# as a person leaves it, its panels, the files its editors hold and where its graphs are,
+# in desk.log in its view's .vulpen folder, and comes from that at the next start while
+# these files read as they did; a pane, which the panes part adds, it leaves to that part.
+# The projects open, and the desk shown, come back the same way, from hosted.log in the
+# start view's .vulpen folder, in a run that hosts none of its own. After a run that did
+# not end by itself, a crash, a kill or a lost GPU, the desks the start brings back come
+# with no box previewing its image or taking the pointer, and no pin in the output panel,
+# so a preview that crashed the run cannot crash this one too.
 [node "ide.desks"]
 recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log
@@ -130,15 +131,18 @@ param  = project=project.log
 param  = view=graph.graph.project,terminal.command-line.project,editor.text.project,tree.folders.project,output.project
 param  = panels=docking
 param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:terminals,tree.folders:trees,docking:dockings
-param  = before=ide.menubar-tip
+param  = before=ide.room
+param  = seat=ide.room.desks-panel
+param  = room=dock.split.area,docking.area
 param  = last=docking,docking-rects,docking-glyphs
 param  = focus=terminal.command-line
 param  = leave=still-image
 param  = safe=graph.graph.previews,graph.graph.interact,pins.holds,pins.shown
 
 # A pane each project, an image and a still of its own, added inside the project's desk
-# as the project comes and gone as it goes, listed after the desks part so a project
-# hosted has its desk, whose deck holds it, before the pane looks for its deck. With
+# as the project comes and gone as it goes, listed after the desks part and before the
+# room, which the desks are listed before, so a project hosted has its desk, whose deck
+# holds it, before the pane looks for its deck, though a desk's terminal hosted it. With
 # interact on, as it starts, a press on the pane gives it the focus, and from then on the
 # project takes the pointer there as it would filling the window, the picture standing
 # for the whole screen: a press a third of the way across lands a third of the way across
@@ -156,6 +160,28 @@ param  = rooms=image.area,still.area
 param  = keys=image.typed,still.typed
 param  = pictures=image.picture,still.picture
 param  = interact=yes
+
+# The room below the menubar: the panel the desks sit in, with no strip, so a panel with
+# no tabs is its content alone, each desk joining it as it comes, as a panel of its kind
+# dropped into its middle, in a stack of the desks that shows the one holding the keys,
+# so a desk shows as its project gets them; and the docking seating it, inside a node of
+# its own, as each desk's docking is inside its desk, so it keeps no file of what lines
+# add there and owns only what seats the desks. It finds the menubar's divider, and its
+# rects and glyphs, listed after the desks, draw over them.
+[node "ide.room"]
+
+[node "ide.room.desks-panel"]
+recipe = panel
+param  = bar.size=0
+
+[node "ide.room.docking"]
+recipe = docking
+
+[node "ide.room.docking-rects"]
+recipe = rects
+
+[node "ide.room.docking-glyphs"]
+recipe = glyphs
 
 # The line a menubar button sends, which the menubar's tabs hand on, listed after the
 # desks, so it shows over the panels below the menubar and what the docking draws on
@@ -185,9 +211,17 @@ to   = ide.modes.area
 from = ide.modes.edit
 to   = ide.menubar.bar.area
 
-# The start view's desk's docking's buttons, as start.log connects them, which are those
-# of the desk shown, then the run's; then the project tabs, which stand at the
-# menubar's right end.
+# The panel buttons of the desk shown, which the room's docking, the last of the
+# dockings, hands on, then the run's; then the project tabs, which stand at the
+# menubar's right end. Until the first desk comes, the room's docking's buttons are the
+# desks' panel's tabs too, which the first desk's tab takes the place of; a panel with
+# no strip has no button, so they are none.
+[connection "panel-buttons"]
+from = ide.room.docking.buttons
+to   = ide.tabs.first
+to   = ide.room.desks-panel.tabs.items
+to   = ide.room.desks-panel.hit.items
+
 [connection "run-buttons"]
 from = ide.modes.buttons
 to   = ide.tabs.second
@@ -204,8 +238,21 @@ to   = ide.buttons.second
 # a line opens drops, at its top left.
 [connection "desk"]
 from = ide.menubar.bar.rest
-to   = ide.desks.area
+to   = ide.room.desks-panel.bar.area
+to   = ide.room.docking.area
 to   = ide.menus.area
+
+[connection "desks-docking"]
+from = ide.room.docking.rects
+to   = ide.room.docking-rects.rects
+
+[connection "desks-docking-labels"]
+from = ide.room.docking.labels
+to   = ide.room.docking-glyphs.labels
+
+[connection "desks-docking-characters"]
+from = ide.room.docking.characters
+to   = ide.room.docking-glyphs.characters
 
 [connection "buttons"]
 from = ide.buttons.items
@@ -254,6 +301,7 @@ from = ide.keys.typed
 to   = ide.modes.typed
 to   = ide.menus.typed
 to   = ide.desks.typed
+to   = ide.room.docking.typed
 to   = ide.panes.typed
 
 [connection "palette"]
@@ -268,6 +316,10 @@ to   = ide.menu.second-rects.palette
 to   = ide.menu.second-glyphs.palette
 to   = ide.menu.third-rects.palette
 to   = ide.menu.third-glyphs.palette
+to   = ide.room.desks-panel.rects.palette
+to   = ide.room.desks-panel.glyphs.palette
+to   = ide.room.docking-rects.palette
+to   = ide.room.docking-glyphs.palette
 
 [connection "font"]
 from = ide.font.font
@@ -276,6 +328,8 @@ to   = ide.menubar-tip.glyphs.font
 to   = ide.menu.first-glyphs.font
 to   = ide.menu.second-glyphs.font
 to   = ide.menu.third-glyphs.font
+to   = ide.room.desks-panel.glyphs.font
+to   = ide.room.docking-glyphs.font
 
 [connection "atlas"]
 from = ide.font.atlas
@@ -284,6 +338,8 @@ to   = ide.menubar-tip.glyphs.atlas
 to   = ide.menu.first-glyphs.atlas
 to   = ide.menu.second-glyphs.atlas
 to   = ide.menu.third-glyphs.atlas
+to   = ide.room.desks-panel.glyphs.atlas
+to   = ide.room.docking-glyphs.atlas
 
 [connection "metrics"]
 from = ide.font.metrics
@@ -293,3 +349,6 @@ to   = ide.menubar-tip.list.font
 to   = ide.menu.first.font
 to   = ide.menu.second.font
 to   = ide.menu.third.font
+to   = ide.room.desks-panel.bar.font
+to   = ide.room.desks-panel.tabs.font
+to   = ide.room.docking.font
