@@ -60,7 +60,8 @@ constexpr std::string_view shell_specials = "0123456789#?@*$!-";
 bool listed(std::string_view words, std::string_view word) {
   for (std::size_t at = words.find(word); at != std::string_view::npos && !word.empty();
        at = words.find(word, at + 1))
-    if (words[at - 1] == ' ' && words[at + word.size()] == ' ')
+    if (at > 0 && at + word.size() < words.size() && words[at - 1] == ' ' &&
+        words[at + word.size()] == ' ')
       return true;
   return false;
 }

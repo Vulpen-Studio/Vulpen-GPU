@@ -1077,7 +1077,7 @@ std::string Graph::line_name(std::size_t at) const {
     return box.name;
   if (!box.opens.empty())
     return typed_path(box.opens);
-  if (box.role == VP_VIEW::role("folder") || box.role == VP_VIEW::role("hidden"))
+  if (box.folder)
     return typed_path(folder_of(at));
   return box.name;
 }
@@ -1407,7 +1407,7 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   const bool chosen_here = _selected_in == _shown && !_selection.empty();
   const Under pressed_at = under(_pointer);
   if (pressed_at.corner || pressed_at.divider) {
-    grab_corner(frame, pressed_at);
+    grab_corner(frame, pressed_at, focusing);
     return;
   }
   if (const std::size_t at = pressed_at.box; at != no_box) {
@@ -1551,7 +1551,7 @@ Graph::menu_of(VP::Cook &frame, std::size_t at, bool by_row) const {
     return node_menu(frame, box.name);
   if (!box.opens.empty())
     return path_kind(frame, box.opens);
-  if (box.role == VP_VIEW::role("folder") || box.role == VP_VIEW::role("hidden"))
+  if (box.folder)
     return path_kind(frame, folder_of(at));
   return ground(frame);
 }
@@ -1595,12 +1595,14 @@ std::pair<std::string, std::string> Graph::ground(VP::Cook &frame) const {
   return {"ground", typed_path(view->file.parent_path())};
 }
 
-// A corner pressed selects its box as a press on it does, and grabs the corner of it and
-// of every other box selected, which a drag pulls alike.
-void Graph::grab_corner(VP::Cook &frame, const Under &under) {
+// A corner pressed selects its box as a press on it does, held while the press gives the
+// graph the focus, and grabs the corner of it and, were it selected already, of every
+// other box selected, which a drag pulls alike.
+void Graph::grab_corner(VP::Cook &frame, const Under &under, bool focusing) {
   const Box &pressed = _boxes.boxes[under.box];
-  if (!selected(pressed.name))
-    select(frame.commands(), std::span(&pressed.name, 1));
+  const bool was = selected(pressed.name);
+  if (!was)
+    select_after(frame.commands(), {pressed.name}, focusing);
   _grab = Grab{.box = under.box,
                .from = _pointer,
                .corner = under.corner,
@@ -1619,7 +1621,7 @@ void Graph::grab_corner(VP::Cook &frame, const Under &under) {
                              .preview_natural = placed[at].preview_natural});
   };
   pull(under.box);
-  for (std::size_t at = 0; !under.divider && at < placed.size(); ++at)
+  for (std::size_t at = 0; was && !under.divider && at < placed.size(); ++at)
     if (at != under.box && selected(_boxes.boxes[at].name))
       pull(at);
 }
@@ -2113,13 +2115,13 @@ void Graph::find(VP::Call &call) {
 
 // With none, where the graph is, from where vulpen started, as a prompt shows it, or / at
 // the top of the view vulpen started with, which shows no folder, as cd / goes there, so
-// ls tells that top from the folder vulpen started in. Else the graph's panel shows
-// first, as for graph show, as open hands a folder here: .. up a level, as , goes, from
-// home; / the top of the view shown, or of the repository a folder shown is in; a word, a
-// box of the level shown by its name, or in a folder shown a folder in it; a path, by
-// either separator the system knows, from where it was typed, a folder, or the view whose
-// folder it is, as a second press on its box goes there. Any other place is refused,
-// naming why.
+// ls tells that top from the folder vulpen started in. Else the graph's panel shows, as
+// for graph show, as open hands a folder here, once the place is known, so a line refused
+// moves nothing: .. up a level, as , goes, from home; / the top of the view shown, or of
+// the repository a folder shown is in; a word, a box of the level shown by its name, or
+// in a folder shown a folder in it; a path, by either separator the system knows, from
+// where it was typed, a folder, or the view whose folder it is, as a second press on its
+// box goes there. Any other place is refused, naming why.
 void Graph::cd(VP::Call &call) {
   if (call.arguments().empty()) {
     call.reply(_place->folder.empty()
@@ -2129,30 +2131,38 @@ void Graph::cd(VP::Call &call) {
                          .generic_string());
     return;
   }
-  show_panel(call.commands(), _view, _name);
-  _showing.clear();
+  // Another level, where the box graph show asked for stays out of focus.
+  const auto go = [&] {
+    show_panel(call.commands(), _view, _name);
+    _showing.clear();
+  };
+  const auto goes_in = [](const Box &box) { return box.view || box.has_inside; };
   const std::string_view to = call.arguments().front();
   const std::string &folder = _relations->asked;
   // A folder shown at the top goes no further up, so the line says why, and where else.
   if (const std::filesystem::path top(_relations->top);
       to == ".." && !folder.empty() && !top.empty() &&
       std::filesystem::path(folder).lexically_relative(top).lexically_normal() == ".") {
+    show_panel(call.commands(), _view, _name);
     call.reply(std::format(
         "{} is as far up as cd .. goes: its repository's top, or "
         "outside one the first folder gone into; cd <path> goes "
         "anywhere",
         top.lexically_proximate(std::filesystem::current_path()).generic_string()));
   } else if (to == "..") {
+    go();
     leave(call);
     _left.clear();
     call.reply("went up a level");
   } else if (to == "/" && !folder.empty()) {
+    go();
     into_folder(call, _relations->top);
     call.reply(std::format("went to {}, its repository's top",
                            std::filesystem::path(_relations->top)
                                .lexically_proximate(std::filesystem::current_path())
                                .generic_string()));
   } else if (to == "/") {
+    go();
     if (!_inside.empty())
       call.commands().send(std::format("{}: param unset {} inside", _view, _name));
     call.reply("went to the view's top");
@@ -2169,11 +2179,14 @@ void Graph::cd(VP::Call &call) {
       for (const VP::Node &node : call.unfolded().nodes)
         if (!node.folder.empty() && node.folder.lexically_normal() == path) {
           const auto box = std::ranges::find(_boxes.boxes, node.name, &Box::name);
+          if (box != _boxes.boxes.end() && !goes_in(*box))
+            throw std::runtime_error(std::format("{} holds nothing to go into", to));
+          go();
           if (box == _boxes.boxes.end())
             call.commands().send(
                 std::format("{}: param set {} inside {}", _view, _name, node.name));
-          else if (!enter(call, static_cast<std::size_t>(box - _boxes.boxes.begin())))
-            throw std::runtime_error(std::format("{} holds nothing to go into", to));
+          else
+            enter(call, static_cast<std::size_t>(box - _boxes.boxes.begin()));
           call.reply(std::format("went into {}", node.name));
           return;
         }
@@ -2185,6 +2198,7 @@ void Graph::cd(VP::Call &call) {
       throw std::runtime_error(std::format(
           "{} is no folder",
           path.lexically_proximate(std::filesystem::current_path()).generic_string()));
+    go();
     into_folder(call, path);
     call.reply(std::format(
         "went to {}",
@@ -2196,8 +2210,10 @@ void Graph::cd(VP::Call &call) {
     if (named == _boxes.boxes.end())
       throw std::runtime_error(
           std::format("no box the graph shows is named {}; ls lists what is here", to));
-    if (!enter(call, static_cast<std::size_t>(named - _boxes.boxes.begin())))
+    if (!goes_in(*named))
       throw std::runtime_error(std::format("{} holds nothing to go into", to));
+    go();
+    enter(call, static_cast<std::size_t>(named - _boxes.boxes.begin()));
     call.reply(std::format("went into {}", to));
   }
 }

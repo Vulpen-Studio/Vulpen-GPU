@@ -84,6 +84,9 @@ struct Box {
   // A node's or a folder's, whose inside zooming into it or a second press on it shows,
   // empty or not, as a shell goes into an empty folder.
   bool has_inside = false;
+  // A folder's, in a folder shown, which its menu and a line name by its path, whatever
+  // role a git mark gives it.
+  bool folder = false;
   std::size_t first = 0; // its rows, in Boxes::rows
   std::size_t rows = 0;
   std::size_t ports = 0; // of its rows, the first, a port read or written on each
@@ -212,7 +215,8 @@ VP_VIEW::GitMark git_of(const Building &building, const std::filesystem::path &p
 }
 
 // A box git marks, as the tree marks its row: its name in the mark's role and its letter
-// after its title, as M for changed.
+// after its title, as M for changed. What the box is stays in its other fields, as a
+// folder's in Box::folder.
 void mark_git(Box &box, VP_VIEW::GitMark mark) {
   if (mark == VP_VIEW::GitMark::none)
     return;
@@ -605,7 +609,8 @@ void node_boxes(Boxes &boxes,
                                    : node.name.substr(past).starts_with('.')
                                        ? VP_VIEW::role("hidden")
                                        : VP_VIEW::role("folder"),
-                           .has_inside = true});
+                           .has_inside = true,
+                           .folder = building.folders});
     if (building.folders)
       mark_git(boxes.boxes.back(), git_of(building, node.folder));
   }

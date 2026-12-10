@@ -184,7 +184,7 @@ private:
   void fit_box(const Placed &placed);
   // A folder box's folder, as an absolute path.
   std::filesystem::path folder_of(std::size_t box) const;
-  void grab_corner(VP::Cook &frame, const Under &under);
+  void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
   void drag(glm::vec2 to);
   void pull(glm::vec2 to);
   void keep_preview(const Pulled &pulled, glm::ivec2 from, glm::ivec2 end, bool top);
