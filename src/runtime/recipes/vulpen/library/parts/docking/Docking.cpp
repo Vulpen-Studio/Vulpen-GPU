@@ -1857,9 +1857,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The docking a line is for: of those whose own the node it names is, the most
   // specific, as a desk's before the one seating the desks; for a kind or none, the most
   // specific shown whose own node has the keys, as of two desks shown the one a person
-  // types in, though the panel holding it hides; else the most specific shown, else this
-  // one, which refuses what none takes. A word naming a node has a dot, as a view's nodes
-  // are inside its top node, and a kind none.
+  // types in, though the panel holding it hides; with the keys in no node, the one that
+  // had them last, as the desk a person typed in last, never the one whose name is
+  // longer; else the most specific shown, else this one, which refuses what none takes.
+  // A word naming a node has a dot, as a view's nodes are inside its top node, and a
+  // kind none. The head, which takes the lines, looks each frame for its buttons, so it
+  // knows the one that had the keys last.
   VP_VIEW::Docking &docking_for(std::string_view named) {
     const auto most = [&](const auto &takes) {
       VP_VIEW::Docking *found = nullptr;
@@ -1872,9 +1875,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     VP_VIEW::Docking *found = nullptr;
     if (named.find('.') != std::string_view::npos)
       found = most([&](const VP_VIEW::Docking &each) { return each.owns(named); });
-    if (!found)
+    if (!found) {
       found = most(
           [](const VP_VIEW::Docking &each) { return each.shown() && each.holds_keys(); });
+      if (found)
+        _keys_were = found->name();
+    }
+    if (!found)
+      found = most([&](const VP_VIEW::Docking &each) {
+        return each.shown() && each.name() == _keys_were;
+      });
     if (!found)
       found = most([](const VP_VIEW::Docking &each) { return each.shown(); });
     return found ? *found : *this;
@@ -3759,6 +3769,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // is the last, which registers the panel commands.
   const VP_VIEW::Dockings *_before = nullptr;
   VP_VIEW::Dockings *_dockings = nullptr;
+  std::string _keys_were; // the docking that had the keys last, by its name
   bool _head = true;
   const VP_VIEW::Editors *_editors = nullptr; // as its host connects them; none for none
   const VP_VIEW::Graphs *_graphs = nullptr;   // so too
