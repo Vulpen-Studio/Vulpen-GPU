@@ -216,17 +216,20 @@ public:
   }
 
   // Those no view goes on in, no turn answers or prints into, and none shows again go,
-  // each handed to keep first, as its log is saved.
+  // each handed to keep first, as its log is saved: all of them before any goes, so a
+  // save that fails leaves every conversation in its place, to go at a later look, where
+  // a throw inside erase_if would leave one moved from, empty, for the next look to read.
   template <class Keep> void let_go(Keep keep) {
-    std::erase_if(_chats, [&](const auto &chat) {
-      const bool held =
-          chat->answering || chat->replay > 0 ||
-          std::ranges::find(_current, chat->number, &Current::second) != _current.end() ||
-          std::ranges::find(_flying, chat->number, &Flying::number) != _flying.end();
-      if (!held)
+    const auto going = [&](const auto &chat) {
+      return !chat->answering && chat->replay == 0 &&
+             std::ranges::find(_current, chat->number, &Current::second) ==
+                 _current.end() &&
+             std::ranges::find(_flying, chat->number, &Flying::number) == _flying.end();
+    };
+    for (const auto &chat : _chats)
+      if (going(chat))
         keep(*chat);
-      return !held;
-    });
+    std::erase_if(_chats, going);
   }
 
 private:

@@ -80,6 +80,17 @@ constexpr std::array<std::string_view, 6> modes{
 // leaves the model, to Claude Code.
 constexpr std::array<std::string_view, 6> efforts{
     "default", "low", "medium", "high", "xhigh", "max"};
+
+// Why an effort is refused, empty for one of the efforts: ai effort refuses what bind
+// would refuse, as the param it sets leaves the node out of the view at the next bind,
+// and every answer running with it.
+inline std::string effort_refused(std::string_view effort) {
+  return std::ranges::find(efforts, effort) != efforts.end()
+             ? std::string()
+             : std::format(
+                   "effort {} is none of default, low, medium, high, xhigh or max",
+                   effort);
+}
 // Claude Code's own commands among the options, which pass to it after a /: those that
 // only read, which run beside the answer, then the rest; and its settings, which this
 // part's params of the same names keep.

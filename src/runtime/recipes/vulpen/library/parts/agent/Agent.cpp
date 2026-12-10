@@ -104,9 +104,8 @@ class Agent final : public VP::Operator {
           "mode {} is none of auto, manual, default, acceptEdits, plan or dontAsk",
           _mode));
     _effort = node.param<std::string>("effort");
-    if (std::ranges::find(efforts, _effort) == efforts.end())
-      throw std::runtime_error(std::format(
-          "effort {} is none of default, low, medium, high, xhigh or max", _effort));
+    if (const std::string refusal = effort_refused(_effort); !refusal.empty())
+      throw std::runtime_error(refusal);
     _model = node.param<std::string>("model");
     _home = node.folder();
     _held = Conversations(std::filesystem::path(_home) / mailboxes);
@@ -399,7 +398,8 @@ class Agent final : public VP::Operator {
   }
 
   // A turn whose bridge said nothing in a minute ends, as its errors go nowhere a person
-  // reads, so the next words are taken.
+  // reads, so the next words are taken; its stop goes to the bridge as ai stop's does,
+  // so one only slow ends too, and no claude acts on unseen beside the next turn's.
   void unheard(VP::Cook &frame, std::chrono::steady_clock::time_point now) {
     std::vector<std::string> silent;
     for (const Chat *const chat : _chats.all())
@@ -413,14 +413,17 @@ class Agent final : public VP::Operator {
                       _bridge,
                       _mailbox.string(),
                       turn));
+      frame.files().save((_mailbox / to_agent / (turn + ".stop")).string(), "");
       ended(frame, turn);
     }
   }
 
   // The log of a conversation, saved as it grows, a look at a time.
   void keep_said(VP::FilePort &files, Chat &chat) {
-    if (chat.said.unsaved())
+    if (chat.said.unsaved()) {
       _held.keep_log(files, chat.number, chat.said.rows());
+      chat.said.saved();
+    }
   }
 
   // One turn at a time in a conversation, as two would write to one: words asked while it
@@ -593,6 +596,10 @@ class Agent final : public VP::Operator {
   // it back; with none, the refusal names it. The line names this node's view, as a
   // project's desk runs what its terminal types in that project.
   void keep_setting(VP::Call &call, std::string_view key, std::string_view value) const {
+    if (const std::string refusal =
+            key == "effort" ? effort_refused(value) : std::string();
+        !refusal.empty())
+      throw std::runtime_error(refusal);
     const std::string line = std::format("{} {} {}", _set, key, value);
     const std::vector<VP::Usage> usages = call.commands().usages();
     if (std::ranges::find(usages, type_usage, &VP::Usage::usage) == usages.end())
@@ -736,7 +743,9 @@ class Agent final : public VP::Operator {
     Said &said = chat ? chat->said : _plain;
     said.print({});
     said.print(std::string(ran_mark).append(line));
-    if (const std::string refusal = refused(text.substr(0, named), line, allowed);
+    if (const std::string refusal = chat && !chat->view.empty() && !frame.view(chat->view)
+                                        ? closed(*chat)
+                                        : refused(text.substr(0, named), line, allowed);
         !refusal.empty()) {
       said.say(refusal, answer_indent);
       said.print({});
@@ -752,9 +761,20 @@ class Agent final : public VP::Operator {
       frame.files().save(reply(stem, ".ran"), answered);
   }
 
-  // As a terminal sends it: to the view the conversation's lines go to, while it is
-  // hosted, its paths from the folder ai was typed in; a person's own Claude Code's, and
-  // a conversation's once its view closed, to the view lines go to now. A line that moved
+  // A conversation's line once its project closed runs nowhere: run in the view lines go
+  // to now, it would edit a project nobody asked claude about (A00).
+  static std::string closed(const Chat &chat) {
+    return std::format(
+        "#{}'s project {} closed, so its lines run nowhere; ai #{} stop ends "
+        "the answer",
+        chat.number,
+        chat.view,
+        chat.number);
+  }
+
+  // As a terminal sends it: to the view the conversation's lines go to, its paths from
+  // the folder ai was typed in, as run refuses a conversation's line once that view
+  // closed; a person's own Claude Code's to the view lines go to now. A line that moved
   // the view lines go to, as view load does, takes the conversation's on with it.
   std::string send(VP::Cook &frame, Chat *chat, const std::string &line) {
     const std::string now(frame.commands().current());
@@ -773,22 +793,25 @@ class Agent final : public VP::Operator {
 
   // A stopped turn's lines never act. Claude changes no param of this node, as a mode
   // that skips the person's questions, asks no ai of itself, and never ends the person's
-  // run unless they allowed it, as the bridge asks them before a quit (A00).
+  // run or sources a file of lines unless they allowed it, as the bridge asks them first
+  // (A00). Its words part as the engine parts them, and type, which runs the rest of a
+  // line as typed, is looked past, so neither a tab nor type hides what a line does.
   std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (const Chat *const chat = _chats.of_turn(turn);
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
       return "that turn was stopped";
     bool first = true;
     for (std::size_t at = 0; at < line.size();) {
-      const std::size_t end = std::min(line.find(' ', at), line.size());
+      const std::size_t end = std::min(line.find_first_of(VP::blanks, at), line.size());
       const std::string_view word = line.substr(at, end - at);
       at = end + 1;
-      if (word.empty() || (first && word.ends_with(':')))
+      if (word.empty() || (first && (word.ends_with(':') || word == "type")))
         continue;
-      if (word == _name || (first && (word == "ai" || (word == "quit" && !allowed))))
-        return std::format(
-            "claude runs no line on {}, no ai, and no quit the person did not allow",
-            _name);
+      if (word == _name ||
+          (first && (word == "ai" || ((word == "quit" || word == "source") && !allowed))))
+        return std::format("claude runs no line on {}, no ai, and no quit or source the "
+                           "person did not allow",
+                           _name);
       first = false;
     }
     return {};
@@ -853,8 +876,8 @@ class Agent final : public VP::Operator {
   }
 
   // What was typed while claude answered that the bridge handed on too late, as the
-  // answer had ended: asked as the conversation's next turn, from the folder ai was typed
-  // in.
+  // answer had ended: asked as the conversation's next turn, in its view while hosted and
+  // from the folder ai was typed in, so the turn tells claude the project it works in.
   void ask_typed(VP::Cook &frame, Chat &chat) {
     std::string words;
     for (const std::filesystem::path &file :
@@ -865,9 +888,11 @@ class Agent final : public VP::Operator {
     if (words.empty())
       return;
     _retyped = chat.number;
+    const std::string line =
+        std::format("{} {}{} {}", ai_word, number_mark, chat.number, words);
+    const bool hosted = !chat.view.empty() && frame.view(chat.view);
     chat.said.echo(frame.commands().send_typed(
-        std::format("{} {}{} {}", ai_word, number_mark, chat.number, words),
-        chat.folder));
+        hosted ? std::format("{}: {}", chat.view, line) : line, chat.folder));
     _retyped = 0;
   }
 

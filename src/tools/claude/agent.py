@@ -236,12 +236,31 @@ def alive(box: Path, seconds: float = ALIVE_SECONDS) -> bool:
     return beat.isdigit() and time.time() - int(beat) < seconds
 
 
+class Beating:
+    """Whether the run still beats, by this bridge's own steady clock: a beat that moved
+    within the seconds is a run alive. A sleep of the machine stops this clock as it stops
+    the run's, and a wall clock set on or back moves neither, so neither ends an answer,
+    as comparing the beat with the wall clock would once the machine wakes; nor does a
+    read of .about that fails while the run renames it."""
+
+    def __init__(self, box: Path, seconds: float = ALIVE_SECONDS):
+        self.box, self.seconds = box, seconds
+        self.beat, self.moved = None, time.monotonic()
+
+    def __call__(self) -> bool:
+        beat = about(self.box).get("beat")
+        if beat is not None and beat != self.beat:
+            self.beat, self.moved = beat, time.monotonic()
+        return time.monotonic() - self.moved < self.seconds
+
+
 def wait_for(path: Path, box: Path, seconds: float | None) -> str | None:
     """What the part replies, once it is there; None after seconds, or once the run
     stops beating."""
     end = None if seconds is None else time.monotonic() + seconds
+    beating = Beating(box)
     while (text := taken(path)) is None:
-        if (end is not None and time.monotonic() > end) or not alive(box):
+        if (end is not None and time.monotonic() > end) or not beating():
             return None
         time.sleep(POLL_SECONDS)
     return text
@@ -516,8 +535,9 @@ def close(process: subprocess.Popen, typed: dict):
 def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):
     """Ends the run on ai stop, or once Vulpen stops beating, as nobody reads it then."""
     stop = box / ".agent" / f"{turn}.stop"
+    beating = Beating(box)
     while process.poll() is None:
-        if taken(stop) is not None or not alive(box):
+        if taken(stop) is not None or not beating():
             stopped.set()
             process.terminate()
             return
@@ -704,11 +724,16 @@ def mailbox() -> Path:
 def asks_first(line: str) -> bool:
     """A line that ends or restarts the run, closes a view, or goes past what a refusal
     keeps, as force does: each may lose what a node holds unsaved, as an editor's
-    changes, or end what the person works in, so the person allows it first (A00)."""
+    changes, or end what the person works in, so the person allows it first (A00). So
+    does a source, whose lines pass no ask of their own; type, which runs the rest of the
+    line as typed, is looked past, as the part looks past it."""
     words = line.split()
     if words[:1] and words[0].endswith(":"):
         words = words[1:]
-    return words[:1] == ["quit"] or words[:2] == ["view", "close"] or "force" in words
+    if words[:1] == ["type"]:
+        words = words[1:]
+    return (words[:1] in (["quit"], ["source"]) or words[:2] == ["view", "close"]
+            or "force" in words)
 
 
 def run_lines(box: Path, lines: str) -> tuple[str, bool]:

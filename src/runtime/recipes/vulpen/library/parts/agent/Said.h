@@ -107,9 +107,14 @@ public:
     return _rows;
   }
 
-  // Whether a row came since the last ask, which a save of the log answers.
-  bool unsaved() {
-    return std::exchange(_unsaved, false);
+  // Whether a row came since the log was saved, which saved() says once a save worked,
+  // so a save that failed is made again at the next look.
+  bool unsaved() const {
+    return _unsaved;
+  }
+
+  void saved() {
+    _unsaved = false;
   }
 
 private:
