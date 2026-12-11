@@ -2,7 +2,11 @@
 # names, in its folder, into an atlas, a cell a glyph as wide as the widest, at the
 # height its param gives in pixels, and hands the parts that lay text out its metrics:
 # the Font and each glyph's advance, so a proportional face lays out as it is drawn. To bake another face, put its file in the folder and name it; two
-# faces or heights at once are two font nodes.
+# faces or heights at once are two font nodes. With a frame_height param, the height is
+# for a frame that many pixels tall, and the font bakes at it sized to the frame it
+# draws into, as a game's text keeps its size beside the picture at any window or panel
+# size, on whole pixels: a value worked out while it runs, so a resize writes no param,
+# and the view stays as saved.
 [manifest]
 version = 1
 

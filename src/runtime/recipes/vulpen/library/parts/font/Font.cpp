@@ -97,7 +97,8 @@ bool whole(std::string_view bytes) {
 // a texel a pixel; and how far each glyph moves the next on, its advance, for the parts
 // that lay text out (Metrics), as a proportional face's letters are as wide as they are
 // drawn. It bakes once the face's bytes or the height change, as an edit of either param
-// or a new file does, once the zoom changes the height, and once image clear empties the
+// or a new file does, or the frame's height with a frame_height param, once the zoom
+// changes the height, and once image clear empties the
 // atlas, so neither a frame nor a rebind for another node's edit bakes (CPP10, C03). The
 // zoom is a look at the text, not the view, so it stays out of the manifest, in
 // .vulpen/font.ini in the node's folder, which a restart reads, and every part that lays
@@ -115,6 +116,8 @@ class Font final : public VP::Operator {
     _zoom_reset = node.command("zoom reset", "draws the text at the font's height again");
     _kept = node.file(kept_file);
     _height = node.param<std::uint32_t>("height");
+    _frame_height =
+        node.sets("frame_height") ? node.param<std::uint32_t>("frame_height") : 0;
     _face = node.param<std::string>("face");
     _rebound = true;
     // In its folder, so the font moves with its view (V03).
@@ -129,6 +132,7 @@ class Font final : public VP::Operator {
   // from metrics, so both measure with the font that draws.
   void cook(VP::Cook &frame) override {
     look(frame);
+    _sized = sized(frame.resolution().y);
     // Once after a bind: another face, or its file changed on disk, reads as new bytes.
     if (std::exchange(_rebound, false) && frame.files().text(_file) != _baked_from)
       _baked = {};
@@ -169,10 +173,24 @@ class Font final : public VP::Operator {
     call.files().save(_kept, std::format("{}zoom = {:.3f}\n", kept_header, to));
   }
 
+  // The height param, or with a frame_height param that height for a frame as tall as
+  // it, sized to this frame's: so the text keeps its size beside what the frame shows,
+  // on whole pixels, as a value worked out while it runs, which no edit of the view
+  // writes; at least a pixel, and the param's own for a frame of no height, as a panel
+  // shut leaves.
+  std::uint32_t sized(std::uint32_t frame_height) const {
+    if (_frame_height == 0 || _height == 0 || frame_height == 0)
+      return _height;
+    return std::max<std::uint32_t>(
+        1,
+        static_cast<std::uint32_t>(std::lround(
+            static_cast<float>(_height) *
+            (static_cast<float>(frame_height) / static_cast<float>(_frame_height)))));
+  }
   // At least a pixel for a height of one, as zoom_least is a half; 0 stays 0, which
   // bake refuses.
   std::uint32_t height() const {
-    return static_cast<std::uint32_t>(std::lround(static_cast<float>(_height) * _zoom));
+    return static_cast<std::uint32_t>(std::lround(static_cast<float>(_sized) * _zoom));
   }
   VP_VIEW::Metrics bake(VP::Cook &frame) const;
 
@@ -184,6 +202,8 @@ class Font final : public VP::Operator {
   std::optional<std::string> _read; // the .ini the zoom is from
   float _zoom = 1.0f;
   std::uint32_t _height = 0;
+  std::uint32_t _frame_height = 0; // the frame's height its height is for; 0: any
+  std::uint32_t _sized = 0;        // the height sized to the frame, before the zoom
   std::string _face;
   VP::File _file;
   VP_VIEW::Metrics _baked;
@@ -191,9 +211,9 @@ class Font final : public VP::Operator {
   bool _rebound = false;
 };
 
-// A cell is as wide as the widest glyph's advance and as tall as the height param times
-// the zoom, its baseline where the font's ascent puts it. Ink past a cell's edge is cut,
-// so no glyph reaches into its neighbor's cell in the atlas.
+// A cell is as wide as the widest glyph's advance and as tall as the height, sized to the
+// frame, times the zoom, its baseline where the font's ascent puts it. Ink past a cell's
+// edge is cut, so no glyph reaches into its neighbor's cell in the atlas.
 VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
   const std::string_view bytes = frame.files().text(_file);
   if (bytes.empty())
@@ -216,9 +236,15 @@ VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
     metrics.advance[glyph] =
         static_cast<std::uint32_t>(std::lround(static_cast<float>(advance) * scale));
   }
-  const glm::ivec2 cell(std::lround(static_cast<float>(widest) * scale), tall);
-  const float unzoomed = stbtt_ScaleForPixelHeight(&font, static_cast<float>(_height));
-  const glm::uvec2 base(std::lround(static_cast<float>(widest) * unzoomed), _height);
+  // A pixel wide at least, as a height of a few pixels rounds a cell's width to none,
+  // and the graph divides by the base's.
+  const glm::ivec2 cell(
+      tall == 0 ? 0 : std::max(1L, std::lround(static_cast<float>(widest) * scale)),
+      tall);
+  const float unzoomed = stbtt_ScaleForPixelHeight(&font, static_cast<float>(_sized));
+  const glm::uvec2 base(
+      _sized == 0 ? 0 : std::max(1L, std::lround(static_cast<float>(widest) * unzoomed)),
+      _sized);
   if (cell.x <= 0 || cell.y <= 0)
     throw std::runtime_error(std::format("height = {} makes a cell of no size", tall));
   const glm::ivec2 size = cell * glm::ivec2(columns, glyph_rows);

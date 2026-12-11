@@ -36,6 +36,18 @@ the first frame -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 9
 the frame after -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads []; logged []
 then bound again -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads ["image 0 128x108, 1 levels, 13824 bytes #1099b222"]; logged []
 
+## Font.cpp/Font::sized
+a frame 0 tall -> cell 77x170 base 77x170 atlas 1232x1020 columns 16 first 32 count 95; advance of A 77, of i 77; uploads ["image 0 1232x1020, 1 levels, 1256640 bytes #9da99aa4"]; logged []
+a frame 1080 tall -> cell 19x41 base 19x41 atlas 304x246 columns 16 first 32 count 95; advance of A 19, of i 19; uploads ["image 0 304x246, 1 levels, 74784 bytes #b613b8d1"]; logged []
+a frame 1081 tall -> cell 19x41 base 19x41 atlas 304x246 columns 16 first 32 count 95; advance of A 19, of i 19; uploads []; logged []
+a frame 20 tall -> cell 1x1 base 1x1 atlas 16x6 columns 16 first 32 count 95; advance of A 0, of i 0; uploads ["image 0 16x6, 1 levels, 96 bytes #0133be2a"]; logged []
+a frame 2160 tall -> cell 37x82 base 37x82 atlas 592x492 columns 16 first 32 count 95; advance of A 37, of i 37; uploads ["image 0 592x492, 1 levels, 291264 bytes #8b4030bf"]; logged []
+a frame 900 tall -> cell 15x34 base 15x34 atlas 240x204 columns 16 first 32 count 95; advance of A 15, of i 15; uploads ["image 0 240x204, 1 levels, 48960 bytes #81373492"]; logged []
+a frame 900 tall -> cell 15x34 base 15x34 atlas 240x204 columns 16 first 32 count 95; advance of A 15, of i 15; uploads []; logged []
+no frame_height, a frame 2160 tall -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads []; logged []
+no frame_height, a frame 900 tall -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads ["image 0 128x108, 1 levels, 13824 bytes #1099b222"]; logged []
+zoom 2, 2160 tall -> cell 75x164 base 37x82 atlas 1200x984 columns 16 first 32 count 95; advance of A 75, of i 75; uploads ["image 0 1200x984, 1 levels, 1180800 bytes #0dd2f860"]; logged []
+
 ## Font.cpp/zoom_of
 "" -> 1
 "# a comment\nzoom = 2\n" -> 2

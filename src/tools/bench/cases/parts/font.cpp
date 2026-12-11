@@ -176,6 +176,28 @@ void cases(Bench &bench) {
     record.row("the .ini saved, zoom 9 -> " + frame.cooked(record));
   });
 
+  // With a frame_height param, the height is for a frame that tall, sized to the frame's
+  // as it changes, which bakes it again, at least a pixel; the zoom on top; with none,
+  // the frame's height changes nothing.
+  bench.check("Font.cpp/Font::sized", [](Rows &record) {
+    Framed frame(
+        record,
+        {{"face", std::string(face)}, {"height", "170"}, {"frame_height", "4500"}});
+    for (const unsigned tall : {0u, 900u, 900u, 1080u, 1081u, 2160u, 20u}) {
+      frame.node.cook.size = {1600, tall};
+      record.row(std::format("a frame {} tall -> {}", tall, frame.cooked(record)));
+    }
+    frame.node.cook.size = {1600, 2160};
+    Files::save((frame.place / ".vulpen" / "font.ini").string(), "zoom = 2\n");
+    record.row("zoom 2, 2160 tall -> " + frame.cooked(record));
+    Framed fixed(record, dropped());
+    for (const unsigned tall : {900u, 2160u}) {
+      fixed.node.cook.size = {1600, tall};
+      record.row(std::format(
+          "no frame_height, a frame {} tall -> {}", tall, fixed.cooked(record)));
+    }
+  });
+
   // A face it cannot bake, named: one not there, or empty, a height that makes a cell of
   // no size, and a file that is no font, or a font cut short.
   bench.check("Font.cpp/Font::bake", [](Rows &record) {
