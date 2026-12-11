@@ -137,7 +137,7 @@ class Hit final : public VP::Operator {
     if (!_typed)
       return static_cast<void>(commands.send(line));
     const bool terminal = registered(type_command, commands.usages());
-    const std::string sent = typed_line(line, terminal, commands.current());
+    const std::string sent = typed_line(line, terminal, commands);
     if (terminal)
       commands.send(sent);
     else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())

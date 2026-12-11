@@ -32,8 +32,8 @@ the window's focus gone, then s -> sent []; focus terminal; handed [key down "s"
 ## Keys.cpp/Keys::cook, no terminal
 1 the first frame -> sent []; focus none; handed []
 2 control+s, after control handed on -> sent []; focus none; handed [key down "control"]
-3 the frame after -> sent ["write"]; focus none; handed []
-4 control+f, whose line no command takes -> sent ["save all"]; focus none; handed []
+3 the frame after -> sent ["game: write (typed at .)"]; focus none; handed []
+4 control+f, whose line no command takes -> sent ["game: save all (typed at .)"]; focus none; handed []
 
 ## Keys.cpp/Keys::cook, the keymap edited
 control+f added, then control+f -> sent []; focus none; handed [key down "control"]

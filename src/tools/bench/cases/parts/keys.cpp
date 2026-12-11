@@ -193,10 +193,12 @@ void cases(Bench &bench) {
   });
 
   // With no terminal and no focus param: no focus given at the start, and a chord's line
-  // sent as it is, one no command takes too, which the port then refuses.
+  // sent as typed, addressed to the current view, one no command takes too, which the
+  // port then refuses.
   bench.check("Keys.cpp/Keys::cook, no terminal", [](Rows &rows) {
     Framed frame(rows, "control+s = write\ncontrol+f = save all\n", {});
     frame.commands.listed = std::vector<std::string>{"write", "find", "zoom in"};
+    frame.commands.now = "game";
     const auto step = [&](std::vector<Event> events, std::string_view what) {
       rows.row(std::format("{} -> {}", what, frame.cooked(std::move(events), rows)));
     };

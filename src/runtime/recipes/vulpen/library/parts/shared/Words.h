@@ -176,11 +176,13 @@ constexpr std::string_view type_command = "type";
 // The line a key's chord, a press or a menu's line goes by: through a terminal's type,
 // while one registers it; else the line itself, addressed to the current view as a
 // terminal addresses one typed, which the part sends as typed and logs the answer of,
-// as no row shows it (RV10). One rule for every part that hands a line on (C02).
-inline std::string
-typed_line(std::string_view line, bool terminal, std::string_view current) {
+// as no row shows it (RV10). The port is asked which view is current only then. One
+// rule for every part that hands a line on (C02).
+template <class Commands>
+std::string typed_line(std::string_view line, bool terminal, Commands &commands) {
   if (terminal)
     return std::string(type_command).append(" ").append(line);
+  const std::string_view current = commands.current();
   return current.empty() || addressed(line)
              ? std::string(line)
              : std::string(current).append(": ").append(line);

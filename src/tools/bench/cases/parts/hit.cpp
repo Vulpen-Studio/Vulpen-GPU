@@ -175,14 +175,16 @@ void cases(Bench &bench) {
       }
   });
 
-  // Where a press goes: through type with a terminal's registered; as it is with none,
-  // or with typed=no, which asks the port for no usages.
+  // Where a press goes: through type with a terminal's registered; with none, as typed,
+  // addressed to the current view; with typed=no, as it is, which asks the port for no
+  // usages.
   bench.check("Hit.cpp/Hit::send", [](Rows &rows) {
     for (const auto &[typed, listed] :
          std::vector<std::pair<std::string, std::vector<std::string>>>{
              {"yes", {"type <line>"}}, {"yes", {"types <line>"}}, {"yes", {}}}) {
       Framed frame({{"typed", typed}});
       frame.commands.listed = listed;
+      frame.commands.now = "game";
       rows.row(
           std::format("typed {}, usages {} -> {}",
                       typed,

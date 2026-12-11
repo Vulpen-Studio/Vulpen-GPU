@@ -176,7 +176,7 @@ class Keys final : public VP::Operator {
   static void hand_on(VP::Cook &frame, std::string_view line) {
     VP::CommandPort &commands = frame.commands();
     const bool terminal = registered(type_command, commands.usages());
-    const std::string sent = typed_line(line, terminal, commands.current());
+    const std::string sent = typed_line(line, terminal, commands);
     if (terminal)
       commands.send(sent);
     else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())

@@ -35,5 +35,5 @@ d's close mark pressed -> sent ["close d"]; d gone, dragged onto a and let go ->
 ## Hit.cpp/Hit::send
 typed no, no usages listed -> sent ["peek a", "open a"]
 typed yes, usages ["type <line>"] -> sent ["peek a"], the next frame ["type open a"]
-typed yes, usages ["types <line>"] -> sent ["peek a"], the next frame ["open a"]
-typed yes, usages [] -> sent ["peek a"], the next frame ["open a"]
+typed yes, usages ["types <line>"] -> sent ["peek a"], the next frame ["game: open a (typed at .)"]
+typed yes, usages [] -> sent ["peek a"], the next frame ["game: open a (typed at .)"]
