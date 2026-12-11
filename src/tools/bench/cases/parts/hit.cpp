@@ -15,9 +15,10 @@
 // The library's parts/hit: the Rect under the pointer, and a press there sends the
 // command of the Item shown in it, or its close command on its close mark; the pointer
 // coming onto an Item not current sends its hover; an Item dragged onto another of the
-// same move sends its move with the other's last word; a right press sends its menu. A
-// press goes through the terminal's type, where one is registered, at the cook after the
-// press, unless typed=no, which sends it at once.
+// same move sends its move with the other's last word, and one pulled off them all its
+// grab, once; a right press sends its menu. A press goes through the terminal's type,
+// where one is registered, at the cook after the press, unless typed=no, which sends it
+// at once.
 
 namespace VP::bench {
 
@@ -173,6 +174,35 @@ void cases(Bench &bench) {
                         label,
                         frame.cooked({pointer({10, 10}), button("left", false)}, rows)));
       }
+  });
+
+  // A tab with a grab, as a project tab gives its desk to a docking: pressed, dragged
+  // over another tab, which sends nothing, pulled off them all past 8 pixels, which sends
+  // its grab, and on further, which sends it no more; pulled off 7 pixels, then on; its
+  // close mark pulled off; a tab with no grab pulled off; and a tab let go before the
+  // pointer leaves the strip. typed=no, so a press's line is sent at once, in its frame.
+  bench.check("Hit.cpp/Hit::drag_out", [](Rows &rows) {
+    Framed frame({{"typed", "no"}});
+    frame.node.port<VP_VIEW::Items>("items")[0].grab = "desk grab a";
+    const auto step = [&](std::vector<Event> events, std::string_view what) {
+      rows.row(std::format("{} -> {}", what, frame.cooked(std::move(events), rows)));
+    };
+    const auto left = [](bool down) { return button("left", down); };
+    step({pointer({10, 10}), left(true)}, "a pressed");
+    step({pointer({60, 10})}, "dragged onto b");
+    step({pointer({60, 40})}, "pulled off every tab");
+    step({pointer({60, 80})}, "on further, off them still");
+    step({left(false)}, "let go off them");
+    step({pointer({10, 15}), left(true), pointer({10, 22})},
+         "a pressed and pulled off the strip 7 pixels");
+    step({pointer({10, 30})}, "on to 15 pixels from the press");
+    step({left(false)}, "let go");
+    step({pointer({40, 10}), left(true), pointer({40, 40}), left(false)},
+         "a's close mark pressed and pulled off");
+    step({pointer({60, 10}), left(true), pointer({60, 40}), left(false)},
+         "b, with no grab, pressed and pulled off");
+    step({pointer({10, 10}), left(true), left(false), pointer({10, 40})},
+         "a pressed and let go, then the pointer off the strip");
   });
 
   // Where a press goes: through type with a terminal's registered; with none, as typed,

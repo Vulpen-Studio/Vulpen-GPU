@@ -26,6 +26,19 @@ onto b, current -> sent []
 onto nothing -> sent []
 where d is drawn over c -> sent [], the next frame ["type open d"]
 
+## Hit.cpp/Hit::drag_out
+a pressed -> sent ["peek a", "open a"]
+a pressed and let go, then the pointer off the strip -> sent ["peek a", "open a"]
+a pressed and pulled off the strip 7 pixels -> sent ["peek a", "open a"]
+a's close mark pressed and pulled off -> sent ["peek a", "close a"]
+b, with no grab, pressed and pulled off -> sent ["open b"]
+dragged onto b -> sent []
+let go -> sent []
+let go off them -> sent []
+on further, off them still -> sent []
+on to 15 pixels from the press -> sent ["desk grab a"]
+pulled off every tab -> sent ["desk grab a"]
+
 ## Hit.cpp/Hit::release, the Items changed under a press
 c pressed -> sent []; c gone, dragged onto a and let go -> sent ["tab move c a"]
 c's close mark pressed -> sent ["close c"]; c gone, dragged onto a and let go -> sent []
