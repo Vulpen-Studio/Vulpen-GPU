@@ -48,7 +48,8 @@ public:
   // start. Failed
   // when any view failed to build; unsettled when it failed while files changed under the
   // views, as a file gone mid-build fails one, so those views build again once the files
-  // settle, and only then is their failure said.
+  // settle, and only then is their failure said; once in a row, so the build after says
+  // its failure, files moving or not.
   Build poll();
   // The views the last build failed on, by name; the others built.
   const std::vector<std::string> &failed() const;

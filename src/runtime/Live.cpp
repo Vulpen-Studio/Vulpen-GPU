@@ -372,6 +372,7 @@ struct Live::Scan {
   std::filesystem::file_time_type engine_said;     // the newest engine file's, once said
   std::filesystem::path engine_change;
   std::vector<std::string> failed; // the views the last build failed on
+  bool retried = false;            // the last build failed unsettled: this one may not
   std::vector<std::string> built;  // the views the last build was for
   std::chrono::steady_clock::time_point next_scan{};
 };
@@ -392,12 +393,15 @@ Live::Build Live::poll() {
     // from, as a line renames them, may have failed on a file gone mid-build, as the
     // build reads every view's folders, so it builds again once they settle, and its
     // failure is said once it fails on files that stayed. Files that came and went, the
-    // view as it began again, moved too.
-    const bool moved = listed(scan.read) != scan.read_from ||
-                       std::ranges::any_of(scan.views, [](const Scan::View &view) {
-                         return inputs(view.folder) != view.built_from ||
-                                folders_written(view.folder) != view.folders_from;
-                       });
+    // view as it began again, moved too. It builds again so once in a row: a build that
+    // fails again says its failure, as every edit typed saves its project's manifest, so
+    // a person editing all through a failing build would never see it.
+    const bool moved =
+        !scan.retried && (listed(scan.read) != scan.read_from ||
+                          std::ranges::any_of(scan.views, [](const Scan::View &view) {
+                            return inputs(view.folder) != view.built_from ||
+                                   folders_written(view.folder) != view.folders_from;
+                          }));
     scan.failed.clear();
     for (const std::string &target : scan.builder.failed()) {
       if (target == engine_target)
@@ -413,6 +417,7 @@ Live::Build Live::poll() {
     build = scan.failed.empty() ? Build::succeeded
             : moved             ? Build::unsettled
                                 : Build::failed;
+    scan.retried = build == Build::unsettled;
   }
   if (build == Build::none && now >= scan.next_scan && !scan.builder.busy()) {
     scan.next_scan = now + scan_interval;

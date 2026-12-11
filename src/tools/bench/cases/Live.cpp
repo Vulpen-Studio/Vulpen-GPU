@@ -289,6 +289,17 @@ void cases(Bench &bench) {
     written_now(tree.views / "w" / "m" / "b.comp");
     said("written again while it builds", polled(live, ended));
     said("once the files settle", polled(live, ended));
+    // Written while the build for files that moved builds too, as each edit a person
+    // types saves the manifest: that build's failure is said, as it retries once in a
+    // row.
+    written_now(tree.views / "w" / "m" / "b.comp");
+    said("a file of w written", polled(live, starts));
+    written_now(tree.views / "w" / "m" / "b.comp");
+    said("written again while it builds", polled(live, ended));
+    said("its next build", polled(live, starts));
+    written_now(tree.views / "w" / "m" / "b.comp");
+    said("written again while that builds", polled(live, ended));
+    said("what was written then", polled(live, ended));
     // A node made and removed again while the build waits for its lock, as a slow build
     // reads one: w is as the build began, but its failure waits for files that stayed.
     {
