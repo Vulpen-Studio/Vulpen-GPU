@@ -676,6 +676,27 @@ void cases(Bench &bench) {
   });
 
   // A view's holds, as view close refuses for them; [] is the start view.
+  // A project's command runs by a line addressing that project or a view inside it; a
+  // line addressing another view, as the start view, is refused naming the project's,
+  // not run there without a word.
+  bench.check("Commands.cpp/a project's command, from another view", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::string said = rows.quiet([&] {
+      std::string text;
+      for (const std::string_view line : {"verify x", ": verify x", "game: verify x"}) {
+        Port port;
+        port.port.add(
+            "verify <value>", "checks", port.of_game, Primitive::no, "game", true);
+        text += std::format(
+            "{} -> {}\n", line, port.run([&] { return port.port.run(line); }, folder));
+      }
+      return text;
+    });
+    for (const auto piece : std::views::split(said, '\n'))
+      if (const std::string_view line(piece.begin(), piece.end()); !line.empty())
+        rows.row(here(std::string(line), folder));
+  });
+
   bench.check("Commands.cpp/Commands::holding", [](Rows &rows) {
     const std::string said = rows.quiet([] {
       Port port;

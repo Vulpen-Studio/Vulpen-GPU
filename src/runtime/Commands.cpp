@@ -1055,10 +1055,12 @@ void Commands::quit(bool force) {
 
 // The longest name the line starts with, so a name may begin another (`view`,
 // `view save`).
-// The longest a line's words start with: of those, the one of the view the line
+// The longest a line's words start with: of those, the one of the project the line
 // addresses, else the only one, or the app's beside projects' of its name; several
 // projects' with none of them addressed are refused, naming the views, as a line runs
-// one view's.
+// one view's. A project's runs only by a line addressing that project or a view inside
+// it, so a line never runs in another project without a word, as one typed in a desk is
+// addressed to the desk's project.
 const Commands::Spec *Commands::match(std::span<const std::string_view> words,
                                       std::string_view address) const {
   std::vector<const Spec *> found;
@@ -1070,12 +1072,27 @@ const Commands::Spec *Commands::match(std::span<const std::string_view> words,
       if (found.empty() || spec.name.size() == found.front()->name.size())
         found.push_back(&spec);
     }
+  if (found.size() == 1 && found.front()->view && !reaches(address, *found.front()->view))
+    fail("{} has no {}; `{}: {}` runs {}'s",
+         address.empty() ? "the view vulpen started with" : address,
+         joined(found.front()->name, " "),
+         *found.front()->view,
+         found.front()->usage,
+         found.front()->view->empty() ? "the view vulpen started with"
+                                      : std::string_view(*found.front()->view));
   if (found.size() < 2)
     return found.empty() ? nullptr : found.front();
-  const auto own = std::ranges::find_if(
-      found, [&](const Spec *spec) { return spec->view && *spec->view == address; });
-  if (own != found.end())
-    return *own;
+  const Spec *own = nullptr;
+  std::optional<std::size_t> nearest;
+  for (const Spec *const spec : found)
+    if (const std::optional<std::size_t> up =
+            spec->view ? reaches(address, *spec->view) : std::nullopt;
+        up && (!nearest || *up < *nearest)) {
+      own = spec;
+      nearest = up;
+    }
+  if (own)
+    return own;
   // An app's node's, which a project's of its name leaves to the lines addressing no
   // project holding one.
   const auto shared =
@@ -1093,6 +1110,19 @@ const Commands::Spec *Commands::match(std::span<const std::string_view> words,
        joined(views),
        *found.front()->view,
        found.front()->usage);
+}
+
+// Whether a line addressed so reaches the project's commands: the project, or a view it
+// hosts, as far down as views host views; by how many hosts up, so the nearest project
+// a line reaches runs it, none for none.
+std::optional<std::size_t> Commands::reaches(std::string_view address,
+                                             std::string_view project) const {
+  std::size_t up = 0;
+  for (std::optional<std::string> view = std::string(address); view;
+       view = _views ? _views->host_of(*view) : std::nullopt, ++up)
+    if (*view == project)
+      return up;
+  return std::nullopt;
 }
 
 // A relative path names a file beside the one running (RP02), so a script and the files

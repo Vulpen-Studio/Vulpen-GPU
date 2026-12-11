@@ -325,6 +325,8 @@ private:
   const Spec *match(std::span<const std::string_view> words,
                     std::string_view address) const;
   std::string view_named(std::vector<std::string_view> &words) const;
+  std::optional<std::size_t> reaches(std::string_view address,
+                                     std::string_view project) const;
   std::vector<std::string> resolve(const Spec &spec,
                                    std::vector<std::string_view> &arguments,
                                    const std::filesystem::path &from) const;
