@@ -69,6 +69,9 @@ public:
   bool changed() const override {
     return false;
   }
+  std::string_view unsaved() const override {
+    return {};
+  }
   void show(FilePort &, std::string_view, File) override {}
   void write(Call &, bool) override {}
   void close(Call &, std::string_view, bool) override {}

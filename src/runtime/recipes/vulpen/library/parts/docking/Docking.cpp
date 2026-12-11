@@ -114,7 +114,7 @@ constexpr std::string_view deck_name = "output";
 constexpr std::string_view terminal_kind = "terminal";
 constexpr std::string_view own_tab_line = "type begin";
 // The params listing the kinds of panel a desk's lines can add, as tree, and those the
-// desk comes with at its next build.
+// desk holds, a kind whose panels all hid going from it at once, nodes and all.
 constexpr std::string_view kinds_param = "kinds";
 constexpr std::string_view panels_param = "panels";
 // An image file's param, the switch whose other half shows its preview, so a preview
@@ -618,15 +618,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "is held, as a project tab dragged off the menubar gives it its "
                          "desk: letting go moves the node where a drag drops a panel; "
                          "answers nothing, as a drag sends it");
-    _hide =
-        node.command("panel hide <node>",
-                     "gives a panel no room, its dock's ratio leaving its half none, "
-                     "or the dock's own when nothing beside it shows; a graph split "
-                     "off goes, with its terminal, and a terminal split off goes; "
-                     "given a node a panel holds, as a terminal's own tab names it, "
-                     "the panel holding it, but for a desk, which panel move moves "
-                     "and view switch shows; a desk comes without a kind whose panels "
-                     "all hid at its next build");
+    _hide = node.command("panel hide <node>",
+                         "gives a panel no room, its dock's ratio leaving its half none, "
+                         "or the dock's own when nothing beside it shows; a graph split "
+                         "off goes, with its terminal, and a terminal split off goes; "
+                         "given a node a panel holds, as a terminal's own tab names it, "
+                         "the panel holding it, but for a desk, which panel move moves "
+                         "and view switch shows; a kind whose panels all hid goes from "
+                         "its desk, nodes and all, but not while its editor holds "
+                         "changes");
     _show =
         node.command("panel show <node>",
                      "gives a panel hidden its room again, as its docks' ratios were "
@@ -1232,6 +1232,24 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       now.append(now.empty() ? "" : ",").append(kind);
     if (!listed.empty() && listed != now)
       send(call, std::format("param set {} {} {}", _name, panels_param, listed));
+  }
+
+  // Whether hiding the panel leaves a kind it seats with no other panel shown, so its
+  // desk lets that kind's nodes go (hold_shown); a panel not seated yet counts as one,
+  // so changes never go unasked.
+  bool leaves_a_kind(const VP::View &view, const std::string &panel) const {
+    if (_kinds.empty())
+      return false;
+    const auto own = std::ranges::find(_seated, panel, &Seated::panel);
+    if (own == _seated.end())
+      return true;
+    return std::ranges::any_of(_kinds, [&](const std::string &kind) {
+      return has_kind(own->kind, kind) &&
+             std::ranges::none_of(_seated, [&](const Seated &seated) {
+               return seated.panel != panel && has_kind(seated.kind, kind) &&
+                      shows_in(view, seated.panel);
+             });
+    });
   }
 
   // Whether a panel gets room in the view as the lines so far left it: each dock above
@@ -1931,6 +1949,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     if (const std::optional<Content> held = content_of(view, panel)) {
       VP_VIEW::Editor *const editor = editor_of(*held);
+      // A desk lets the nodes of a kind no panel shows go, so a hide leaving one so
+      // would lose the editor's changes (A02).
+      if (editor && !editor->unsaved().empty() && leaves_a_kind(view, panel))
+        throw std::runtime_error(
+            std::format("{} stays, as its editor would go with it, and {}",
+                        panel,
+                        editor->unsaved()));
       if (editor && editor != _editors->back() && editor->count() == 0) {
         remove_copy(call, editor->name(), editors_port);
         return;

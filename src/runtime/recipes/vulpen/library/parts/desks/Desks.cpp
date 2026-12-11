@@ -359,18 +359,28 @@ class Desks final : public VP::Operator {
       leave_out(frame, desk);
   }
 
-  // A desk a replay brought back leaves out each kind of panel its panels node no longer
-  // names, as a hide left it before the run ended: the nodes the kind's file adds go, and
-  // the parts of lines needing it wait for it, as the desk's file kept them, or as its
-  // files have them while those changed since.
+  // A desk a replay brought back holds the kinds of panel its panels node names, as a
+  // hide left it before the run ended, and lets the others go.
   void leave_out(VP::Cook &frame, Desk &desk) {
+    desk.held = held_now(*frame.view(_view), desk.name);
+    let_go(frame, desk);
+  }
+
+  // Each kind of panel the desk does not hold goes: the nodes the kind's file adds, and
+  // the parts of lines needing it wait for it, each once, as the desk's file kept them,
+  // or as its files have them while those changed since, so the kind comes back as a desk
+  // brings one (send_waiting). A hide lets go at once, as a replay of it does, so a run,
+  // its restart and its replay hold one graph (V08).
+  void let_go(VP::Cook &frame, Desk &desk) {
     const std::vector<std::string> kinds = kinds_of(frame, desk.view);
-    const VP::View &own = *frame.view(_view);
-    desk.held = held_now(own, desk.name);
     if (kinds.empty() || desk.held.empty() || holds_all(desk.held, kinds))
       return;
+    const VP::View &own = *frame.view(_view);
     const std::vector<Member> members = members_of(frame, desk.view, kinds);
-    wait(frame, desk, members, [](const Part &) { return true; });
+    wait(frame, desk, members, [&](const Part &part) {
+      return std::ranges::find(desk.waiting, part.line, &Part::line) ==
+             desk.waiting.end();
+    });
     const std::string_view mark = desk.view.empty() ? start_project : desk.view;
     std::vector<std::string> going;
     for (const Member &member : members)
@@ -426,30 +436,10 @@ class Desks final : public VP::Operator {
     return any;
   }
 
-  // A kind of panel the desk let go of whose nodes went too, as undo of the line that
-  // showed it took back what its parts sent: the parts needing it wait for it again, each
-  // once, so showing it again sends them as it did.
-  void wait_again(VP::Cook &frame, Desk &desk) const {
-    const std::vector<std::string> kinds = kinds_of(frame, desk.view);
-    const std::vector<Member> members = members_of(frame, desk.view, kinds);
-    const VP::View &own = *frame.view(_view);
-    std::vector<std::string> gone;
-    for (const std::string &kind : kinds)
-      if (std::ranges::find(desk.held, kind) == desk.held.end() &&
-          nodes_of(own, desk, members, kind, false))
-        gone.push_back(kind);
-    if (!gone.empty())
-      wait(frame, desk, members, [&](const Part &part) {
-        return std::ranges::find_first_of(part.needs, gone) != part.needs.end() &&
-               std::ranges::find(desk.waiting, part.line, &Part::line) ==
-                   desk.waiting.end();
-      });
-  }
-
   // The parts of lines waiting for a kind of panel each desk's panels node names again,
   // as a param set added it back, are sent (send_waiting); then its nodes and what draws
   // over them are listed as a desk comes, and each member of a chain coming joins it. A
-  // kind let go of waits again where its nodes went (wait_again).
+  // kind let go of goes, as a hide or undo of a show let it go (let_go).
   void gain(VP::Cook &frame) {
     for (std::size_t at = 0; at < _desks.size(); ++at) {
       Desk &desk = _desks[at];
@@ -458,7 +448,7 @@ class Desks final : public VP::Operator {
       const bool lost = !holds_all(held, desk.held);
       desk.held = std::move(held);
       if (lost)
-        wait_again(frame, desk);
+        let_go(frame, desk);
       if (!gained || !send_waiting(frame, desk))
         continue;
       // Before the desk after it, so the desks stay listed as they came, which a restart

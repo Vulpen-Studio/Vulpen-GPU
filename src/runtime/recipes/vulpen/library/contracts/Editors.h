@@ -35,6 +35,9 @@ public:
   virtual std::size_t count() const = 0;
   virtual std::string_view shown() const = 0;
   virtual bool changed() const = 0;
+  // The files it holds with changes, named with the lines that save or drop them, as
+  // quit hears them; empty for none.
+  virtual std::string_view unsaved() const = 0;
   // Shows the file, opening it first when it holds it not, with the file port's watch of
   // it, which the node whose param named it took as it bound.
   virtual void show(VP::FilePort &files, std::string_view path, VP::File watched) = 0;

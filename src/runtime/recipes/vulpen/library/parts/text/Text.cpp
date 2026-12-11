@@ -1183,6 +1183,10 @@ bool Text::changed() const {
   return !_documents.empty() && _documents[_shown].changed;
 }
 
+std::string_view Text::unsaved() const {
+  return _unsaved;
+}
+
 void Text::show(VP::FilePort &files, std::string_view path, VP::File watched) {
   open(files, path, watched);
 }
