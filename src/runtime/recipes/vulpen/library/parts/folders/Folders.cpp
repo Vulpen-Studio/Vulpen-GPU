@@ -8,12 +8,12 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "shared/Connections.h"
+#include "shared/HandOn.h"
 #include "shared/Ini.h"
 #include "shared/Kinds.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "shared/Scroll.h"
-#include "shared/Words.h"
 
 #include <glm/common.hpp>
 
@@ -458,9 +458,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     if (presses == 1)
       select(row);
     if (presses == 1 && row.folder)
-      type(frame, toggled(row));
+      hand_on(frame, toggled(row));
     else if (presses == 2 && !row.folder)
-      type(frame, opened(row));
+      hand_on(frame, opened(row));
   }
 
   // A right press on a row selects it, so the row the menu acts on stays lit, and opens
@@ -523,18 +523,18 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const bool open = is_open(row);
     const bool inside = at + 1 < _rows.size() && _rows[at + 1].depth > row.depth;
     if (key == "enter")
-      type(frame, row.folder ? toggled(row) : opened(row));
+      hand_on(frame, row.folder ? toggled(row) : opened(row));
     else if ((key == "right" && row.folder && !open) || (key == "left" && open))
-      type(frame, toggled(row));
+      hand_on(frame, toggled(row));
     else if (key == "right" && open && inside)
       go_to(at + 1);
     else if (key == "left" && row.depth > 0)
       go_to(holder_of(at));
     else if (key == "delete")
-      type(frame,
-           std::format("remove {}{}",
-                       row.folder ? "force " : "",
-                       whole_of(row).generic_string()));
+      hand_on(frame,
+              std::format("remove {}{}",
+                          row.folder ? "force " : "",
+                          whole_of(row).generic_string()));
   }
 
   // The row of the folder holding a row: the nearest above it a level up.
@@ -571,19 +571,6 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   void take_keys(VP::Cook &frame) const {
     if (_typed && _typed->focus != _name)
       frame.commands().send(std::format("{}: focus {}", _view, _name));
-  }
-
-  // A line run in the terminal, as typed, so it shows there with what it answers, and
-  // undo takes it back as one step, as hit runs a press's; with no terminal, the log
-  // shows its answer (RV10).
-  static void type(VP::Cook &frame, std::string_view line) {
-    VP::CommandPort &commands = frame.commands();
-    const bool terminal = registered(type_command, commands.usages());
-    const std::string sent = typed_line(line, terminal, commands);
-    if (terminal)
-      commands.send(sent);
-    else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())
-      frame.log(VP::Level::info, answer);
   }
 
   // The row tree show asked for, or a key selected, in view once the rows list it and a

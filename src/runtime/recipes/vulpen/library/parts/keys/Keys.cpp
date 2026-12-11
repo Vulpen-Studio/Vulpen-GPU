@@ -2,6 +2,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/HandOn.h"
 #include "shared/Ini.h"
 #include "shared/Words.h"
 
@@ -169,19 +170,6 @@ class Keys final : public VP::Operator {
         _typed->events.push_back({.kind = VP::Event::Kind::key,
                                   .down = true,
                                   .name = std::string(modifiers[bit])});
-  }
-
-  // A chord's line runs as typed, so the terminal shows it and what it answers, as a
-  // line a person typed there, and undo takes it back as one step (V06); with no
-  // terminal, the log shows its answer (RV10).
-  static void hand_on(VP::Cook &frame, std::string_view line) {
-    VP::CommandPort &commands = frame.commands();
-    const bool terminal = registered(type_command, commands.usages());
-    const std::string sent = typed_line(line, terminal, commands);
-    if (terminal)
-      commands.send(sent);
-    else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())
-      frame.log(VP::Level::info, answer);
   }
 
   // False for what waits for the next frame, with all that came after it, so each lands

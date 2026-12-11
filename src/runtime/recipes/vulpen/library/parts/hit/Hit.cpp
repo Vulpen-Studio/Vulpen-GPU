@@ -1,9 +1,8 @@
 #include "contracts/Item.h"
 #include "contracts/Rect.h"
 #include "runtime/Operator.h"
-#include "shared/Ini.h"
+#include "shared/HandOn.h"
 #include "shared/Params.h"
-#include "shared/Words.h"
 
 #include <glm/geometric.hpp>
 
@@ -129,19 +128,12 @@ class Hit final : public VP::Operator {
       send(frame, command);
   }
 
-  // A press runs its line as typed, as a key's chord and a menu's line do, so the
-  // terminal shows it and what it answers, and undo takes it back as one step; with no
-  // terminal, the log shows its answer (RV10). With typed=no, as it is.
+  // A press runs its line as typed, as a key's chord and a menu's line do (hand_on);
+  // with typed=no, as it is.
   void send(VP::Cook &frame, const std::string &line) const {
-    VP::CommandPort &commands = frame.commands();
     if (!_typed)
-      return static_cast<void>(commands.send(line));
-    const bool terminal = registered(type_command, commands.usages());
-    const std::string sent = typed_line(line, terminal, commands);
-    if (terminal)
-      commands.send(sent);
-    else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())
-      frame.log(VP::Level::info, answer);
+      return static_cast<void>(frame.commands().send(line));
+    hand_on(frame, line);
   }
 
   // Past a few pixels from the press and off every Item, once: what takes it then, as a
