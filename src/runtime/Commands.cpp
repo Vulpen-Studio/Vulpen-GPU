@@ -26,6 +26,33 @@ namespace {
 // to another, What manner of man is this! for he commandeth even the winds and water, and
 // they obey him." Luke 8:25
 
+// A view as a line names it, the view vulpen started with by its empty name.
+std::string named(std::string_view view) {
+  return view.empty() ? std::string("the view vulpen started with") : std::string(view);
+}
+
+// The projects whose files no view save kept, each with those files.
+using Unkept = std::vector<std::pair<std::string, std::vector<std::string>>>;
+
+// Each project's files put back as its last view save left them, and each file named at
+// warn, as a stop from outside ends a run so with nobody there to see it; a project
+// whose files cannot go back is named at error, and the rest go on.
+void put_back(ViewLookup &views, const Log &log, const Unkept &unkept) {
+  for (const auto &[view, files] : unkept)
+    try {
+      views.put_back(view);
+      for (const std::string &file : files)
+        log.write(
+            Level::warn,
+            Tag::run,
+            std::format("quit force put back {} in {} as its last view save left it",
+                        file,
+                        named(view)));
+    } catch (const std::runtime_error &failure) {
+      log.write(Level::error, Tag::run, failure.what());
+    }
+}
+
 // The frames after a person's line in which the parts' lines answer it: the panes part
 // answers at its next cook, the docking part at the one after.
 constexpr std::uint64_t answer_frames = 3;
@@ -446,7 +473,8 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
       _quit_force(add("quit force",
                       "ends the run before its next frame, even while a node holds work "
                       "the end would lose, each project's files put back as its last "
-                      "view save left them",
+                      "view save left them, each named in the log; a stop from outside, "
+                      "as Ctrl+C or a shutdown, ends the run so too",
                       *this)),
       _source(add("source <file>",
                   "runs a file's commands, one a line, and stops at the first that "
@@ -1022,13 +1050,12 @@ void Commands::quit(bool force) {
   const std::vector<std::string_view> held = holding();
   std::vector<std::string> lost(held.begin(), held.end());
   const bool played = _views && _views->played();
-  std::vector<std::string> unkept; // the projects whose files no view save kept
+  Unkept unkept; // the projects whose files no view save kept, each with those files
   for (const std::string &view : _views ? _views->names() : std::vector<std::string>())
-    if (const std::vector<std::string> files = _views->unkept(view); !files.empty()) {
-      const std::string named = view.empty() ? "the view vulpen started with" : view;
-      unkept.push_back(played ? named : view);
+    if (std::vector<std::string> files = _views->unkept(view); !files.empty()) {
       if (!played)
-        lost.push_back(std::format("{}: {}", named, joined(files)));
+        lost.push_back(std::format("{}: {}", named(view), joined(files)));
+      unkept.emplace_back(played ? named(view) : view, std::move(files));
     }
   if (!force && !lost.empty())
     fail("quit would lose what nodes hold, or what no view save kept, so the "
@@ -1037,19 +1064,15 @@ void Commands::quit(bool force) {
          "no undo brings back, as the run ends; the window's close button "
          "pressed again does that too:\n{}",
          joined(lost, "\n"));
-  for (const std::string &view : played ? std::vector<std::string>() : unkept)
-    try {
-      _views->put_back(view);
-    } catch (const std::runtime_error &failure) {
-      _log.write(Level::error, Tag::run, failure.what());
-    }
+  if (!played)
+    put_back(*_views, _log, unkept);
   _quitting = true;
   _log.write(Level::info,
              Tag::run,
              played && !unkept.empty()
                  ? std::format("quit: the run ends before its next frame; it plays "
                                "projects alone, so their files stay as they are: {}",
-                               joined(unkept))
+                               joined(std::views::keys(unkept)))
                  : "quit: the run ends before its next frame");
 }
 

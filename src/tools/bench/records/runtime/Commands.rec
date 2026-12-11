@@ -503,7 +503,7 @@ held a frame ago -> throws "quit would lose what nodes hold, or what no view sav
 held twice -> throws "quit would lose what nodes hold, or what no view save kept, so t...me:editor: a.txt" (312 characters, hash 37a709eed71a4eb0); handed nothing; asked nothing; log ""; quitting false
 held two frames ago -> answers ""; handed nothing; asked nothing; log ""; quitting true
 nothing held -> answers ""; handed nothing; asked nothing; log ""; quitting true
-quit force over them -> answers ""; handed nothing; asked put back the start view; put back game; log ""; quitting true
+quit force over them -> answers ""; handed nothing; asked put back the start view; put back game; logged "{ ! } quit force put back a.txt in the view vulpen started with as its last view save left it"; "{ ! } quit force put back a.txt in game as its last view save left it"; log ""; quitting true
 quit force over them, played alone -> answers ""; handed nothing; asked nothing; log ""; quitting true
 
 ## Commands.cpp/resolved_from
