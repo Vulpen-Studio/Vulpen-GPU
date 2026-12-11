@@ -2,6 +2,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Params.h"
 
 #include <algorithm>
@@ -68,13 +69,9 @@ class Switch final : public VP::Operator {
     // desk's lines give it, to show the first half of the one of a project's desk.
     node.sets("project");
     _name = node.name();
-    const bool typed = std::ranges::any_of(
-        node.view().connections, [&](const VP::Connection &connection) {
-          return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == typed_port;
-          });
-        });
-    _typed = typed ? &node.input<VP_VIEW::Typed>(typed_port) : nullptr;
+    _typed = connected(node.view(), _name, typed_port)
+                 ? &node.input<VP_VIEW::Typed>(typed_port)
+                 : nullptr;
     _followed.reset(); // a rebuild may have moved the node with the keys
     _area = &node.input<VP_VIEW::Rect>("area");
     _halves = {&node.output<VP_VIEW::Rect>(halves[0]),

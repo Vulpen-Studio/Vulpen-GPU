@@ -4,6 +4,7 @@
 #include "Graph.h"
 
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Presented.h"
 
 #include <glm/common.hpp>
@@ -108,22 +109,11 @@ constexpr std::string_view interact_param = "interact";
 // box draws it alone, as the stand-ins part does.
 constexpr std::string_view stand_ins_param = "stand_ins";
 
-// The node of a port named node.port.
-std::string_view node_of(std::string_view port) {
-  return port.substr(0, port.rfind('.'));
-}
-
 // The node a previews entry is of: an image's, before its port; a file's, by its folder.
 std::string entry_node(std::string_view entry) {
   return entry.find('/') == std::string_view::npos
-             ? std::string(node_of(entry))
+             ? std::string(VP::port_node(entry))
              : node_of_file(file_entry(entry).first);
-}
-
-// Whether a node is the one a box shows or inside it, as a node of nodes' box shows an
-// image a node inside it makes (5b).
-bool holds_node(std::string_view box, std::string_view node) {
-  return node.starts_with(box) && (node.size() == box.size() || node[box.size()] == '.');
 }
 
 // The files of a view that are their node's one draw stage, a .vert or a .frag alone, as
@@ -423,13 +413,8 @@ void Graph::bind(VP::Bind &node) {
     _laid = false; // a lone stage given no range draws alone, or shows its rows
   _stand_ins = std::move(stand_ins);
   _relations = &node.input<VP_VIEW::Relations>("relations");
-  const bool git =
-      std::ranges::any_of(node.view().connections, [&](const VP::Connection &connection) {
-        return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-          return to.node == _name && to.port == "git";
-        });
-      });
-  _git = git ? &node.input<VP_VIEW::GitStatus>("git") : nullptr;
+  _git = connected(node.view(), _name, "git") ? &node.input<VP_VIEW::GitStatus>("git")
+                                              : nullptr;
   _layers = node.sets("relations") ? layers_of(node.param<std::string>("relations"))
                                    : every_layer;
   _buttons = &node.output<VP_VIEW::Items>("layers");
@@ -463,11 +448,6 @@ void Graph::bind(VP::Bind &node) {
 // before takes, registers the graph's commands for them all.
 void Graph::chain(VP::Bind &node) {
   const std::span<const VP::Connection> connections = node.view().connections;
-  const bool brought = std::ranges::any_of(connections, [&](const VP::Connection &c) {
-    return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
-      return to.node == _name && to.port == before_port;
-    });
-  });
   _head = std::ranges::none_of(connections, [&](const VP::Connection &c) {
     return c.from.node == _name && c.from.port == graphs_port &&
            std::ranges::any_of(
@@ -482,7 +462,9 @@ void Graph::chain(VP::Bind &node) {
         if (const auto found = std::ranges::find(nodes, to.node, &VP::Node::name);
             found != nodes.end() && found->recipe == terminal_recipe)
           _prompts.push_back(to.node);
-  _before = brought ? &node.input<VP_VIEW::Graphs>(before_port) : nullptr;
+  _before = connected(node.view(), _name, before_port)
+                ? &node.input<VP_VIEW::Graphs>(before_port)
+                : nullptr;
   _graphs = &node.output<VP_VIEW::Graphs>(graphs_port);
   *_graphs = _before ? *_before : VP_VIEW::Graphs{};
   _graphs->push_back(this);
@@ -786,14 +768,14 @@ void Graph::preview(VP::Call &call) {
                     named));
   // One a box at a time: the box of the level shown holding the node, or the node's own,
   // as at another level.
-  const std::size_t at = box_holding(node_of(image));
+  const std::size_t at = box_holding(VP::port_node(image));
   const std::string_view box =
-      at == no_box ? node_of(image) : std::string_view(_boxes.boxes[at].name);
+      at == no_box ? VP::port_node(image) : std::string_view(_boxes.boxes[at].name);
   const std::vector<std::string> asked = previews_now(call);
   const bool hides = std::ranges::find(asked, image) != asked.end();
   std::vector<std::string> previewed;
   for (const std::string &each : asked)
-    if (!holds_node(box, entry_node(each)))
+    if (!VP::within(entry_node(each), box))
       previewed.push_back(each);
   if (!hides)
     previewed.push_back(image);
@@ -848,7 +830,7 @@ void Graph::preview_code(VP::Call &call) {
       });
   std::vector<std::string> previewed;
   for (const std::string &each : asked)
-    if (!holds_node(box, entry_node(each)))
+    if (!VP::within(entry_node(each), box))
       previewed.push_back(each);
   if (!hides)
     previewed.push_back(entry);
@@ -905,7 +887,7 @@ std::string_view Graph::showing(VP::Call &call) const {
 bool Graph::makes(VP::Call &call, std::string_view shown, std::string_view image) const {
   if (call.view(shown) != &call.view())
     return std::ranges::find(_made, image) != _made.end();
-  const std::string_view node = node_of(image);
+  const std::string_view node = VP::port_node(image);
   return node.size() < image.size() &&
          std::ranges::any_of(call.ports(), [&](const VP::NodePort &port) {
            return port.kind == "image" && port.writes && port.node == node &&
@@ -929,7 +911,7 @@ void Graph::send_previews(VP::CommandPort &commands,
   if (_interact.empty())
     return;
   const auto shown = std::ranges::find_if(previewed, [&](const std::string &entry) {
-    return holds_node(_interact, entry_node(entry));
+    return VP::within(entry_node(entry), _interact);
   });
   if (shown == previewed.end() ||
       (shown->find('/') != std::string::npos && !drawn_alone(*shown)))
@@ -2573,7 +2555,7 @@ void Graph::follow_previews(VP::Cook &frame) {
   for (const std::string &entry : _previewed) {
     std::string after;
     if (entry.find('/') == std::string::npos) {
-      const std::string_view node = node_of(entry);
+      const std::string_view node = VP::port_node(entry);
       if (const std::string moved = node_after(node); !moved.empty())
         after = std::format("{}{}", moved, std::string_view(entry).substr(node.size()));
     } else {
@@ -2715,7 +2697,7 @@ const std::string *Graph::entry_in(std::size_t at) const {
     return nullptr;
   for (std::size_t each = 0; each < _previewed.size(); ++each) {
     const std::string &entry = _previewed[each];
-    if (holds_node(box.name, _previewed_nodes[each]) &&
+    if (VP::within(_previewed_nodes[each], box.name) &&
         (entry.find('/') != std::string::npos ||
          std::ranges::find(_made, entry) != _made.end()))
       return &entry;
@@ -2854,7 +2836,7 @@ std::optional<std::uint32_t> Graph::alone_image(VP::Cook &frame,
 // folders' and files'.
 std::size_t Graph::box_holding(std::string_view node) const {
   for (std::size_t at = 0; _built_folder.empty() && at < _boxes.boxes.size(); ++at)
-    if (!_boxes.boxes[at].view && holds_node(_boxes.boxes[at].name, node))
+    if (!_boxes.boxes[at].view && VP::within(node, _boxes.boxes[at].name))
       return at;
   return no_box;
 }
@@ -3017,7 +2999,7 @@ std::optional<std::pair<std::size_t, bool>> Graph::marked(std::size_t at) const 
   // The row of a node inside the box holding a node.
   const auto inner = [&](std::string_view node) -> std::optional<std::size_t> {
     for (std::size_t row = 0; row < rows.size(); ++row)
-      if (!rows[row].node.empty() && holds_node(rows[row].node, node))
+      if (!rows[row].node.empty() && VP::within(node, rows[row].node))
         return row;
     return std::nullopt;
   };

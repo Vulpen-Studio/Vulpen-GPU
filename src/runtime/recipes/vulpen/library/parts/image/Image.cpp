@@ -3,6 +3,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/PanZoom.h"
 #include "shared/Params.h"
 
@@ -54,14 +55,8 @@ class Image final : public VP::Operator {
     // needs no connection for it.
     _holds = node.value<std::uint32_t>("holds");
     _loading = node.value<std::uint32_t>("loading");
-    const auto reaches = [&](const VP::Connection &connection) {
-      return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-        return to.node == _name && to.port == still;
-      });
-    };
-    _still = std::ranges::any_of(node.view().connections, reaches)
-                 ? &node.input<VP_VIEW::Still>(still)
-                 : nullptr;
+    _still = connected(node.view(), _name, still) ? &node.input<VP_VIEW::Still>(still)
+                                                  : nullptr;
   }
 
   // With no room it shows nothing, so it says it reads no picture, and a view whose
@@ -93,11 +88,8 @@ class Image final : public VP::Operator {
   // back from the same writer, as a pane's view shown again, stays where it was moved and
   // zoomed.
   void follow(const VP::View &view) {
-    const VP::Endpoint *from = nullptr;
-    for (const VP::Connection &connection : view.connections)
-      for (const VP::Endpoint &to : connection.to)
-        if (to.node == _name && to.port == picture)
-          from = &connection.from;
+    const VP::Connection *const reaching = connection_into(view, _name, picture);
+    const VP::Endpoint *const from = reaching ? &reaching->from : nullptr;
     _reached = from != nullptr;
     if (!from || (from->node == _from.node && from->port == _from.port))
       return;

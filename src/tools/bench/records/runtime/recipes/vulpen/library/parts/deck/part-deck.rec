@@ -1,7 +1,7 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/deck/Deck.cpp, a call each (src/tools/bench/bench.py).
 
 ## Deck.cpp/Deck::bind
-typed connected -> ["input area", "output tabs", "output p1", "output p2", "output p3", "input typed"]
+typed connected -> ["input area", "output tabs", "input typed", "output p1", "output p2", "output p3"]
 typed not -> ["input area", "output tabs", "output p1", "output p2", "output p3"]
 
 ## Deck.cpp/Deck::cook

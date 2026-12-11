@@ -7,6 +7,7 @@
 
 #include "contracts/Palette.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "shared/Words.h"
@@ -518,17 +519,14 @@ void Text::bind(VP::Bind &node) {
   // and it hands them on with itself; the last of the chain, whose editors no text node's
   // before takes, answers the editor's commands for them all.
   const std::span<const VP::Connection> connections = node.view().connections;
-  const bool brought = std::ranges::any_of(connections, [&](const VP::Connection &c) {
-    return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
-      return to.node == _name && to.port == before_port;
-    });
-  });
   _head = std::ranges::none_of(connections, [&](const VP::Connection &c) {
     return c.from.node == _name && c.from.port == editors_port &&
            std::ranges::any_of(
                c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
   });
-  _before = brought ? &node.input<VP_VIEW::Editors>(before_port) : nullptr;
+  _before = connected(node.view(), _name, before_port)
+                ? &node.input<VP_VIEW::Editors>(before_port)
+                : nullptr;
   _editors = &node.output<VP_VIEW::Editors>(editors_port);
   *_editors = _before ? *_before : VP_VIEW::Editors{};
   _editors->push_back(this);

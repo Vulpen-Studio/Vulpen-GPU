@@ -2,6 +2,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Params.h"
 #include "shared/Presented.h"
 
@@ -73,11 +74,7 @@ class Panes final : public VP::Operator {
     if (_pane.empty() || _rooms.empty() || _pictures.empty())
       throw std::runtime_error(std::format(
           "{} needs a pane, the rooms and the pictures of it, as image.area", _name));
-    if (std::ranges::any_of(node.view().connections, [&](const VP::Connection &c) {
-          return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == typed_port;
-          });
-        }))
+    if (connected(node.view(), _name, typed_port))
       node.input<VP_VIEW::Typed>(typed_port);
     const std::string interact =
         node.sets(interact_param) ? node.param<std::string>(interact_param) : "no";
@@ -282,15 +279,9 @@ class Panes final : public VP::Operator {
       if (node.recipe != _pane)
         continue;
       const std::string reached = std::format("{}.{}", node.name, room_node);
-      const auto room =
-          std::ranges::find_if(own.connections, [&](const VP::Connection &c) {
-            return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
-              return to.node == reached && to.port == room_port;
-            });
-          });
+      const VP::Connection *const room = connection_into(own, reached, room_port);
       const bool from_deck =
-          room != own.connections.end() &&
-          std::ranges::any_of(own.nodes, [&](const VP::Node &deck) {
+          room && std::ranges::any_of(own.nodes, [&](const VP::Node &deck) {
             return deck.recipe == deck_recipe && deck.name == room->from.node;
           });
       panes.push_back(from_deck ? Pane{node.name, room->from.port, room->from.node, *room}
@@ -401,13 +392,7 @@ class Panes final : public VP::Operator {
 
   // The connection that brings the keys part's typed to it, which each pane joins.
   const VP::Connection *keys_of(const VP::View &own) const {
-    const auto found =
-        std::ranges::find_if(own.connections, [&](const VP::Connection &c) {
-          return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == typed_port;
-          });
-        });
-    return found == own.connections.end() ? nullptr : &*found;
+    return connection_into(own, _name, typed_port);
   }
 
   void send_connect(VP::CommandPort &commands,

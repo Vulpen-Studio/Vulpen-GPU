@@ -2,6 +2,7 @@
 #include "contracts/Preview.h"
 #include "contracts/Rect.h"
 #include "runtime/Operator.h"
+#include "shared/Connections.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
@@ -51,13 +52,7 @@ class Pins final : public VP::Operator {
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>("area");
-    _file_tabs = std::ranges::any_of(
-                     node.view().connections,
-                     [&](const VP::Connection &c) {
-                       return std::ranges::any_of(c.to, [&](const VP::Endpoint &to) {
-                         return to.node == _name && to.port == "file-tabs";
-                       });
-                     })
+    _file_tabs = connected(node.view(), _name, "file-tabs")
                      ? &node.input<VP_VIEW::Items>("file-tabs")
                      : nullptr;
     _tabs = &node.output<VP_VIEW::Items>("tabs");

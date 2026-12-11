@@ -2,6 +2,7 @@
 #include "contracts/Rect.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 
 #include <algorithm>
 #include <array>
@@ -59,18 +60,15 @@ class SwitchTabs final : public VP::Operator {
 
   // As the switch's param says, the switch being the node its first comes from.
   std::size_t shown_half(const VP::View &view) {
-    for (const VP::Connection &connection : view.connections)
-      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == halves[0];
-          })) {
-        _switch = connection.from.node;
-        const auto node = std::ranges::find(view.nodes, _switch, &VP::Node::name);
-        if (node == view.nodes.end())
-          break;
-        const VP::Param *const shown = node->param("shown");
-        return shown && shown->value == halves[1] ? 1 : 0;
-      }
-    return 0;
+    const VP::Connection *const first = connection_into(view, _name, halves[0]);
+    if (!first)
+      return 0;
+    _switch = first->from.node;
+    const auto node = std::ranges::find(view.nodes, _switch, &VP::Node::name);
+    if (node == view.nodes.end())
+      return 0;
+    const VP::Param *const shown = node->param("shown");
+    return shown && shown->value == halves[1] ? 1 : 0;
   }
 
   // The tabs written, and which half showed then.

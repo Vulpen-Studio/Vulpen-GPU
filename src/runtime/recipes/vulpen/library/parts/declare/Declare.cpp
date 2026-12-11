@@ -563,10 +563,10 @@ class Declare final : public VP::Operator {
     for (const Code &code : written)
       save(call.files(), code);
     try {
-      std::string connected = call.commands().send(line);
-      while (connected.ends_with('\n'))
-        connected.pop_back();
-      call.reply(std::format("{}; {}", declared, connected));
+      std::string answer = call.commands().send(line);
+      while (answer.ends_with('\n'))
+        answer.pop_back();
+      call.reply(std::format("{}; {}", declared, answer));
     } catch (const std::runtime_error &) {
       for (const Code &code : written)
         put_back(call.files(), code);

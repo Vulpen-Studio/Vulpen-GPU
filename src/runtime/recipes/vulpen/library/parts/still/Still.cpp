@@ -3,6 +3,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 
 #include <cstdint>
 #include <format>
@@ -62,10 +63,9 @@ class Still final : public VP::Operator {
   std::string host_of(VP::Bind &node) const {
     if (node.sets("host"))
       return node.param<std::string>("host");
-    for (const VP::Connection &connection : node.view().connections)
-      if (connection.from.node == _name && connection.from.port == held_port &&
-          !connection.to.empty())
-        return connection.to.front().node;
+    if (const VP::Connection *const held = connection_from(node.view(), _name, held_port);
+        held && !held->to.empty())
+      return held->to.front().node;
     throw std::runtime_error(
         std::format("{} names no host param, nor does its held reach a node", _name));
   }
@@ -103,11 +103,8 @@ class Still final : public VP::Operator {
   // The writer of the connection that reaches its picture; copied only as it changes, so
   // a frame allocates nothing for it.
   void follow(const VP::View &view) {
-    const VP::Endpoint *from = nullptr;
-    for (const VP::Connection &connection : view.connections)
-      for (const VP::Endpoint &to : connection.to)
-        if (to.node == _name && to.port == picture)
-          from = &connection.from;
+    const VP::Connection *const reaching = connection_into(view, _name, picture);
+    const VP::Endpoint *const from = reaching ? &reaching->from : nullptr;
     if (from ? !same(*from, _from) : !_from.node.empty())
       _from = from ? *from : VP::Endpoint{};
   }

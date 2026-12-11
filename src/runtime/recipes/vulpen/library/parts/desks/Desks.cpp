@@ -9,6 +9,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Hash.h"
 #include "shared/Presented.h"
 #include "Kept.h"
@@ -49,28 +50,6 @@ constexpr std::string_view before_port = "before";
 // it comes with, as the docking part's are named.
 constexpr std::string_view kinds_key = "kinds";
 constexpr std::string_view panels_key = "panels";
-
-// The connection a node's port writes; none for none.
-const VP::Connection *
-written(const VP::View &view, std::string_view node, std::string_view port) {
-  const auto found =
-      std::ranges::find_if(view.connections, [&](const VP::Connection &connection) {
-        return connection.from.node == node && connection.from.port == port;
-      });
-  return found == view.connections.end() ? nullptr : &*found;
-}
-
-// The connection reaching a node's port; none for none.
-const VP::Connection *
-reaching(const VP::View &view, std::string_view node, std::string_view port) {
-  const auto found =
-      std::ranges::find_if(view.connections, [&](const VP::Connection &connection) {
-        return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-          return to.node == node && to.port == port;
-        });
-      });
-  return found == view.connections.end() ? nullptr : &*found;
-}
 
 // "And he will shew you a large upper room furnished and prepared: there make ready for
 // us." Mark 14:15
@@ -223,11 +202,9 @@ class Desks final : public VP::Operator {
     _tabs_named = false; // its tabs anew, for the buffer it has now
     _typed = nullptr;
     _desk_tabs.clear();
+    if (connected(node.view(), _name, typed_port))
+      _typed = &node.input<VP_VIEW::Typed>(typed_port);
     for (const VP::Connection &connection : node.view().connections) {
-      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == typed_port;
-          }))
-        _typed = &node.input<VP_VIEW::Typed>(typed_port);
       const std::string_view port = connection.from.port;
       if (connection.from.node == _name && port.ends_with(tabs_suffix))
         _desk_tabs.push_back(
@@ -1001,14 +978,14 @@ class Desks final : public VP::Operator {
       const VP::View &own = *frame.view(_view);
       const std::string member = std::format("{}.{}.{}", _name, desk.name, chain.member);
       if (!holds_member(own, member) || hands_on(own, member, chain.port) ||
-          reaching(own, member, before_port))
+          connection_into(own, member, before_port))
         continue;
       const std::vector<std::string> members = chain_of(own, chain, member);
       if (members.empty())
         continue;
       const std::string &from = desk.view.empty() ? members.back() : member;
       const std::string &to = desk.view.empty() ? member : members.front();
-      const VP::Connection *const out = written(own, from, chain.port);
+      const VP::Connection *const out = connection_from(own, from, chain.port);
       const std::string_view from_desk = std::string_view(from).substr(_name.size() + 1);
       send(frame,
            std::format("connect {} {}.{} {}.{}",
@@ -1028,7 +1005,7 @@ class Desks final : public VP::Operator {
   // still the last of theirs.
   bool
   hands_on(const VP::View &own, std::string_view member, std::string_view port) const {
-    const VP::Connection *const out = written(own, member, port);
+    const VP::Connection *const out = connection_from(own, member, port);
     return out && std::ranges::any_of(out->to, [&](const VP::Endpoint &to) {
              return to.port == before_port && VP::within(to.node, _name);
            });
@@ -1050,7 +1027,7 @@ class Desks final : public VP::Operator {
           continue;
         }
         if (kept && skipped) {
-          const VP::Connection *const out = written(own, *kept, chain.port);
+          const VP::Connection *const out = connection_from(own, *kept, chain.port);
           closing.push_back(
               std::format("connect {} {}.{} {}.{}",
                           out ? out->name : std::format("{}.{}", desk, chain.port),
@@ -1096,7 +1073,7 @@ class Desks final : public VP::Operator {
     if (members.empty())
       return members;
     while (members.size() <= own.connections.size()) {
-      const VP::Connection *const in = reaching(own, members.back(), before_port);
+      const VP::Connection *const in = connection_into(own, members.back(), before_port);
       if (!in || std::ranges::find(members, in->from.node) != members.end())
         break;
       members.push_back(in->from.node);
@@ -1177,13 +1154,10 @@ class Desks final : public VP::Operator {
   // empty for none.
   std::string reading_keys(const VP::View &own, const Desk &desk) const {
     const std::string node = std::format("{}.{}", _name, desk.name);
-    for (const VP::Connection &connection : own.connections)
-      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == typed_port;
-          }))
-        for (const VP::Endpoint &to : connection.to)
-          if (to.port == typed_port && to.node != node && VP::within(to.node, node))
-            return to.node;
+    if (const VP::Connection *const typed = connection_into(own, _name, typed_port))
+      for (const VP::Endpoint &to : typed->to)
+        if (to.port == typed_port && to.node != node && VP::within(to.node, node))
+          return to.node;
     return {};
   }
 

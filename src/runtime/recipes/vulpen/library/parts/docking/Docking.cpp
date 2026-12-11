@@ -14,6 +14,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Halves.h"
 #include "shared/Labels.h"
 #include "shared/Presented.h"
@@ -244,13 +245,9 @@ struct Content {
   VP::Endpoint tabs;
 };
 
-// The connection that hands a node's port its Rect; null for none.
+// The connection that hands a node's area its Rect; null for none.
 const VP::Connection *feeding(const VP::View &view, std::string_view node) {
-  for (const VP::Connection &connection : view.connections)
-    for (const VP::Endpoint &to : connection.to)
-      if (to.node == node && to.port == area_port)
-        return &connection;
-  return nullptr;
+  return connection_into(view, node, area_port);
 }
 
 const VP::Connection *named(const VP::View &view, std::string_view name) {
@@ -276,31 +273,12 @@ std::optional<Seating> seating_of(const VP::View &view, std::string_view seated)
   return seating;
 }
 
-// The connection from a port; null for none.
-const VP::Connection *
-from(const VP::View &view, std::string_view node, std::string_view port) {
-  const auto found = std::ranges::find_if(view.connections, [&](const VP::Connection &c) {
-    return c.from.node == node && c.from.port == port;
-  });
-  return found == view.connections.end() ? nullptr : &*found;
-}
-
-// The connection into a port; null for none.
-const VP::Connection *
-into(const VP::View &view, std::string_view node, std::string_view port) {
-  const auto found = std::ranges::find_if(view.connections, [&](const VP::Connection &c) {
-    return std::ranges::any_of(
-        c.to, [&](const VP::Endpoint &to) { return to.node == node && to.port == port; });
-  });
-  return found == view.connections.end() ? nullptr : &*found;
-}
-
 // What a panel holds: what its bar's rest feeds and what feeds its tabs.
 std::optional<Content> content_of(const VP::View &view, std::string_view panel) {
   const std::string bar = std::string(panel) + std::string(bar_node);
-  const VP::Connection *const room = from(view, bar, rest_port);
+  const VP::Connection *const room = connection_from(view, bar, rest_port);
   const VP::Connection *const tabs =
-      into(view, std::string(panel) + std::string(tabs_node), items_port);
+      connection_into(view, std::string(panel) + std::string(tabs_node), items_port);
   if (!room || !tabs)
     return std::nullopt;
   return Content{.area = room->to, .tabs = tabs->from};
@@ -311,10 +289,10 @@ std::optional<Content> content_of(const VP::View &view, std::string_view panel) 
 std::optional<Content>
 half_of(const VP::View &view, std::string_view stack, std::size_t half) {
   const std::string tabs_of = std::string(stack) + std::string(switch_tabs_node);
-  const VP::Connection *const room =
-      from(view, std::string(stack) + std::string(switch_node), half_ports[half]);
+  const VP::Connection *const room = connection_from(
+      view, std::string(stack) + std::string(switch_node), half_ports[half]);
   const VP::Connection *const tabs =
-      into(view, tabs_of, std::format("{}-{}", half_ports[half], tabs_port));
+      connection_into(view, tabs_of, std::format("{}-{}", half_ports[half], tabs_port));
   if (!room || !tabs)
     return std::nullopt;
   Content content{.area = room->to, .tabs = tabs->from};
@@ -557,37 +535,34 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void bind(VP::Bind &node) override {
     ++_binds;
     const std::string name = node.name();
-    const auto connected = [&](std::string_view port) {
-      return std::ranges::any_of(
-          node.view().connections, [&](const VP::Connection &connection) {
-            return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-              return to.node == name && to.port == port;
-            });
-          });
-    };
+    const VP::View &view = node.view();
     // The dockings before it come through its before, and it hands them on with itself;
     // the last, whose dockings no docking's before takes, registers the commands.
-    _head = std::ranges::none_of(node.view().connections, [&](const VP::Connection &c) {
+    _head = std::ranges::none_of(view.connections, [&](const VP::Connection &c) {
       return c.from.node == name && c.from.port == dockings_port &&
              std::ranges::any_of(
                  c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
     });
-    _before =
-        connected(before_port) ? &node.input<VP_VIEW::Dockings>(before_port) : nullptr;
+    _before = connected(view, name, before_port)
+                  ? &node.input<VP_VIEW::Dockings>(before_port)
+                  : nullptr;
     _dockings = &node.output<VP_VIEW::Dockings>(dockings_port);
     *_dockings = _before ? *_before : VP_VIEW::Dockings{};
     _dockings->push_back(this);
-    _editors =
-        connected(editors_port) ? &node.input<VP_VIEW::Editors>(editors_port) : nullptr;
-    _graphs =
-        connected(graphs_port) ? &node.input<VP_VIEW::Graphs>(graphs_port) : nullptr;
-    _terminals = connected(terminals_port)
+    _editors = connected(view, name, editors_port)
+                   ? &node.input<VP_VIEW::Editors>(editors_port)
+                   : nullptr;
+    _graphs = connected(view, name, graphs_port)
+                  ? &node.input<VP_VIEW::Graphs>(graphs_port)
+                  : nullptr;
+    _terminals = connected(view, name, terminals_port)
                      ? &node.input<VP_VIEW::Terminals>(terminals_port)
                      : nullptr;
-    _typed = connected(typed_port) ? &node.input<VP_VIEW::Typed>(typed_port) : nullptr;
+    _typed = connected(view, name, typed_port) ? &node.input<VP_VIEW::Typed>(typed_port)
+                                               : nullptr;
     if (_head)
       register_commands(node);
-    _manifest = node.view().file.string();
+    _manifest = view.file.string();
     _manifest_file = node.file(_manifest);
     _buttons = &node.output<VP_VIEW::Items>("buttons");
     _name = node.name();
@@ -597,12 +572,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // the lines adding them left them, which no manifest holds; the view as it runs is
     // in the form the file port hands a manifest in. A rebind later keeps them.
     if (nested() && !_written_read) {
-      _written = inside_of(node.view(), _parent);
+      _written = inside_of(view, _parent);
       _written_read = true;
     }
     _kinds = node.sets(kinds_param) ? split_names(node.param<std::string>(kinds_param))
                                     : std::vector<std::string>();
-    follow_panels(node.view(),
+    follow_panels(view,
                   node.sets(panels_param)
                       ? split_names(node.param<std::string>(panels_param))
                       : _kinds);
@@ -899,7 +874,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       const VP::Connection *const room =
           feeding(view, node.name + std::string(switch_node));
       const VP::Connection *const tabs =
-          from(view, node.name + std::string(switch_tabs_node), tabs_port);
+          connection_from(view, node.name + std::string(switch_tabs_node), tabs_port);
       if (held[0].has_value() == held[1].has_value() || !room || !tabs)
         continue;
       const Content &staying = held[0] ? *held[0] : *held[1];
@@ -2341,7 +2316,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string_view name = content_name(content);
     const std::string tabs = target + std::string(tabs_node);
     const std::string hit = target + std::string(hit_node);
-    if (const VP::Connection *const fed = into(*call.view(_view), tabs, items_port)) {
+    if (const VP::Connection *const fed =
+            connection_into(*call.view(_view), tabs, items_port)) {
       VP::Connection rest = *fed; // copied: each edit replaces the view
       std::erase_if(rest.to, [&](const VP::Endpoint &to) {
         return (to.node == tabs || to.node == hit) && to.port == items_port;
@@ -2448,7 +2424,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (end.node.ends_with(split_node)) {
       docks.push_back(end.node.substr(0, end.node.size() - split_node.size()));
       for (const std::string_view half : half_ports)
-        if (const VP::Connection *const seated = from(view, end.node, half))
+        if (const VP::Connection *const seated = connection_from(view, end.node, half))
           for (const VP::Endpoint &to : seated->to)
             nest(view, to, docks, first_panel);
     } else if (end.node.ends_with(bar_node)) {
@@ -2475,7 +2451,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string split = into->from.node;
     const std::string_view other =
         into->from.port == half_ports[0] ? half_ports[1] : half_ports[0];
-    const VP::Connection *const rest = from(view, split, other);
+    const VP::Connection *const rest = connection_from(view, split, other);
     const VP::Connection *const above = feeding(view, split);
     if (!rest || !above)
       throw std::runtime_error(
@@ -2524,8 +2500,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::View &view = *call.view(_view);
     const std::string split = feeding(view, panel + std::string(bar_node))->from.node;
     const std::string_view half = feeding(view, panel + std::string(bar_node))->from.port;
-    const VP::Connection *const rest =
-        from(view, split, half == half_ports[0] ? half_ports[1] : half_ports[0]);
+    const VP::Connection *const rest = connection_from(
+        view, split, half == half_ports[0] ? half_ports[1] : half_ports[0]);
     const VP::Connection *const above = feeding(view, split);
     if (!rest || !above)
       throw std::runtime_error(
@@ -2555,7 +2531,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::optional<Content> staying = half_of(view, stack, 1 - half);
     const VP::Connection *const room = feeding(view, stack + std::string(switch_node));
     const VP::Connection *const tabs =
-        from(view, stack + std::string(switch_tabs_node), tabs_port);
+        connection_from(view, stack + std::string(switch_tabs_node), tabs_port);
     if (!going || !staying || !room || !tabs)
       throw std::runtime_error(std::format("{} holds no content in a half", stack));
     const VP::Connection into_room = *room; // copied: each edit replaces the view
@@ -2574,9 +2550,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // the node with them, as the switch finds it; else the one its param names.
   std::size_t shown_of(const VP::View &view, const std::string &stack) const {
     const std::string switcher = stack + std::string(switch_node);
-    if (_typed && !_typed->focus.empty() && into(view, switcher, typed_port))
+    if (_typed && !_typed->focus.empty() && connected(view, switcher, typed_port))
       for (std::size_t half = 0; half < half_ports.size(); ++half)
-        if (const VP::Connection *const room = from(view, switcher, half_ports[half]))
+        if (const VP::Connection *const room =
+                connection_from(view, switcher, half_ports[half]))
           for (const VP::Endpoint &to : room->to)
             if (reaches(view, {to.node}, _typed->focus))
               return half;
@@ -2776,8 +2753,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void join(VP::Call &call, const Content &content, const std::string &target) {
     const VP::View &view = *call.view(_view);
     const Content held = *content_of(view, target);
-    const VP::Connection room = *from(view, target + std::string(bar_node), rest_port);
-    const VP::Connection tabs = *into(view, target + std::string(tabs_node), items_port);
+    const VP::Connection room =
+        *connection_from(view, target + std::string(bar_node), rest_port);
+    const VP::Connection tabs =
+        *connection_into(view, target + std::string(tabs_node), items_port);
     const std::string stack =
         free_node(view, std::format("{}.{}", parent_of(target), stack_recipe));
     const std::string switcher = stack + std::string(switch_node);
@@ -2795,7 +2774,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // With no strip to press a tab on, the keys say which half shows. Read anew: each
     // edit replaces the view.
     const VP::View &added = *call.view(_view);
-    if (const VP::Connection *const keys = into(added, _name, typed_port);
+    if (const VP::Connection *const keys = connection_into(added, _name, typed_port);
         keys && stripless(added, target))
       connect(call,
               {.name = keys->name,
@@ -2937,7 +2916,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       throw std::runtime_error(std::format("{} shows no view to move", deck));
     std::vector<std::string> left = split_names(param_value(node, holds_param));
     std::erase(left, moved);
-    const VP::Connection *const room = from(view, deck, moved);
+    const VP::Connection *const room = connection_from(view, deck, moved);
     const std::optional<VP::Connection> pane = room ? std::optional(*room) : std::nullopt;
     const std::string into =
         free_node(view, std::format("{}.{}", parent_of(target), deck_name));
@@ -3091,7 +3070,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // Pins a move added go, with the panel holding them and the previews drawing them.
   void remove_pins(VP::Call &call, const std::string pins) {
-    const VP::Connection *const drawing = from(*call.view(_view), pins, previews_port);
+    const VP::Connection *const drawing =
+        connection_from(*call.view(_view), pins, previews_port);
     const std::vector<VP::Endpoint> drawers =
         drawing ? drawing->to : std::vector<VP::Endpoint>();
     remove_seated(call, pins);
@@ -3180,7 +3160,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::vector<VP::Param> given =
         params ? node_in(view, content)->params : std::vector<VP::Param>();
     std::erase_if(given, [&](const VP::Param &param) { return param.key == without; });
-    const VP::Connection *const chain = into(view, last, before_port);
+    const VP::Connection *const chain = connection_into(view, last, before_port);
     const std::optional<VP::Connection> chained_in =
         chain ? std::optional(*chain) : std::nullopt;
     // The find bar first, as the manifest lists its own before what it finds in.
@@ -3323,8 +3303,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string content(parent_of(chained));
     // Copied first: each edit replaces the view these point into.
     const std::string finder = finder_of(view, chained);
-    const VP::Connection *const before = into(view, chained, before_port);
-    const VP::Connection *const after = from(view, chained, chain_port);
+    const VP::Connection *const before = connection_into(view, chained, before_port);
+    const VP::Connection *const after = connection_from(view, chained, chain_port);
     const std::optional<VP::Connection> closed =
         before && after
             ? std::optional(VP::Connection{
@@ -3400,7 +3380,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       most_terminals));
     // Copied first: each edit replaces the view these point into.
     const std::string name = terminal.name();
-    const VP::Connection *const place = into(*call.view(_view), name, place_port);
+    const VP::Connection *const place =
+        connection_into(*call.view(_view), name, place_port);
     std::optional<VP::Connection> placed = place ? std::optional(*place) : std::nullopt;
     const Copy copy = add_copy(
         call, name, terminals_port, _terminals->back()->name(), true, chats_of(name));

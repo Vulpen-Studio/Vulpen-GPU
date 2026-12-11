@@ -12,6 +12,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Fields.h"
 #include "shared/Words.h"
 
@@ -127,22 +128,15 @@ class Menus final : public VP::Operator {
     _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
     _file = node.file(menu_file);
     _typed = &node.input<VP_VIEW::Typed>("typed");
-    const std::string_view name = _name;
-    const auto connected = [&](std::string_view port) {
-      return std::ranges::any_of(
-          node.view().connections, [&](const VP::Connection &connection) {
-            return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-              return to.node == name && to.port == port;
-            });
-          });
-    };
-    _area = connected("area") ? &node.input<VP_VIEW::Rect>("area") : nullptr;
+    const VP::View &view = node.view();
+    _area = connected(view, _name, "area") ? &node.input<VP_VIEW::Rect>("area") : nullptr;
     _columns = {&node.output<VP_VIEW::Items>("first"),
                 &node.output<VP_VIEW::Items>("second"),
                 &node.output<VP_VIEW::Items>("third")};
     _at = &node.output<VP_VIEW::Rect>("at");
-    _place = connected("place") ? &node.input<VP_VIEW::Place>("place") : nullptr;
-    _terminals = connected(terminals_port)
+    _place =
+        connected(view, _name, "place") ? &node.input<VP_VIEW::Place>("place") : nullptr;
+    _terminals = connected(view, _name, terminals_port)
                      ? &node.input<VP_VIEW::Terminals>(terminals_port)
                      : nullptr;
     _written = false;

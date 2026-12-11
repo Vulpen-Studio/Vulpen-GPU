@@ -1,6 +1,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Ini.h"
 #include "shared/Words.h"
 
@@ -236,15 +237,15 @@ class Keys final : public VP::Operator {
     }
     const std::string_view node = call.arguments().front();
     std::string readers;
-    for (const VP::Connection &connection : call.view(_view)->connections)
-      if (connection.from.node == _name && connection.from.port == typed_port)
-        for (const VP::Endpoint &to : connection.to) {
-          if (to.node == node) {
-            _next.emplace(node);
-            return;
-          }
-          readers += std::format("{}{}", readers.empty() ? "" : ", ", to.node);
+    if (const VP::Connection *const out =
+            connection_from(*call.view(_view), _name, typed_port))
+      for (const VP::Endpoint &to : out->to) {
+        if (to.node == node) {
+          _next.emplace(node);
+          return;
         }
+        readers += std::format("{}{}", readers.empty() ? "" : ", ", to.node);
+      }
     throw std::runtime_error(
         std::format("{} reads no keys from {}; {}",
                     node,

@@ -1,6 +1,7 @@
 #include "contracts/Item.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 
 #include <algorithm>
 #include <optional>
@@ -20,16 +21,11 @@ namespace {
 class Join final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
-    const auto connected = [&](std::string_view port) {
-      return std::ranges::any_of(
-          node.view().connections, [&](const VP::Connection &connection) {
-            return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-              return to.node == name && to.port == port;
-            });
-          });
-    };
-    _first = connected("first") ? &node.input<VP_VIEW::Items>("first") : &_none;
-    _second = connected("second") ? &node.input<VP_VIEW::Items>("second") : &_none;
+    const VP::View &view = node.view();
+    _first =
+        connected(view, name, "first") ? &node.input<VP_VIEW::Items>("first") : &_none;
+    _second =
+        connected(view, name, "second") ? &node.input<VP_VIEW::Items>("second") : &_none;
     _items = &node.output<VP_VIEW::Items>("items");
     _joined.reset();
   }

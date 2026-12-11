@@ -3,6 +3,7 @@
 #include "baseclasses/Shader.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Ini.h"
 #include "shared/Words.h"
 
@@ -331,10 +332,9 @@ cpp_fields(VP::FilePort &files, const std::filesystem::path &cpp, const VP::View
       taken = std::format("param {} of {} sets it", field.name, *node);
     else if (named != code.end())
       taken = std::format("{} names it already", named->first);
-    for (const VP::Connection &connection : view.connections)
-      for (const VP::Endpoint &to : connection.to)
-        if (taken.empty() && to.node == *node && to.port == field.name)
-          taken = std::format("connection {} fills it", connection.name);
+    if (const VP::Connection *const filling = connection_into(view, *node, field.name);
+        filling && taken.empty())
+      taken = std::format("connection {} fills it", filling->name);
     found.push_back({std::move(field), std::move(taken)});
   }
   return found;

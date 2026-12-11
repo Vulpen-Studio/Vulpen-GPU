@@ -13,6 +13,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Caret.h"
+#include "shared/Connections.h"
 #include "shared/Fields.h"
 #include "shared/Labels.h"
 #include "shared/Params.h"
@@ -615,8 +616,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                       : std::vector<std::size_t>());
     _chats_sent.clear();
     // A graph's place, which the prompt shows, when a connection brings it.
-    _place =
-        reached(node, place_port) ? &node.input<VP_VIEW::Place>(place_port) : nullptr;
+    _place = connected(node.view(), _name, place_port)
+                 ? &node.input<VP_VIEW::Place>(place_port)
+                 : nullptr;
     _graph = graph_of(node);
     _followed = false;
     name_tab();
@@ -667,8 +669,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              std::ranges::any_of(
                  c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
     });
-    _before = reached(node, before_port) ? &node.input<VP_VIEW::Terminals>(before_port)
-                                         : nullptr;
+    _before = connected(node.view(), _name, before_port)
+                  ? &node.input<VP_VIEW::Terminals>(before_port)
+                  : nullptr;
     _terminals = &node.output<VP_VIEW::Terminals>(terminals_port);
     *_terminals = _before ? *_before : VP_VIEW::Terminals{};
     _terminals->push_back(this);
@@ -677,12 +680,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The node a connection to its place comes from; empty for none.
   std::string graph_of(VP::Bind &node) const {
-    for (const VP::Connection &connection : node.view().connections)
-      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == place_port;
-          }))
-        return connection.from.node;
-    return {};
+    const VP::Connection *const place = connection_into(node.view(), _name, place_port);
+    return place ? place->from.node : std::string();
   }
 
   const std::string &name() const override {
@@ -736,16 +735,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (shown(*terminal))
         return *terminal;
     return *this;
-  }
-
-  // Whether a connection reaches a port of its, as one it may go without.
-  bool reached(VP::Bind &node, std::string_view port) const {
-    return std::ranges::any_of(
-        node.view().connections, [&](const VP::Connection &connection) {
-          return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == port;
-          });
-        });
   }
 
   void cook(VP::Cook &frame) override {

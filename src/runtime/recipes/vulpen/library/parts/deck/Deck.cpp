@@ -4,6 +4,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Connections.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
@@ -52,13 +53,11 @@ class Deck final : public VP::Operator {
         node.sets(project_param) ? node.param<std::string>(project_param) : std::string();
     _area = &node.input<VP_VIEW::Rect>("area");
     _tabs = &node.output<VP_VIEW::Items>(tabs_port);
-    _typed = nullptr;
+    _typed = connected(node.view(), _name, typed_port)
+                 ? &node.input<VP_VIEW::Typed>(typed_port)
+                 : nullptr;
     _rooms.clear();
     for (const VP::Connection &connection : node.view().connections) {
-      if (std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-            return to.node == _name && to.port == typed_port;
-          }))
-        _typed = &node.input<VP_VIEW::Typed>(typed_port);
       if (connection.from.node != _name || connection.from.port == tabs_port)
         continue;
       Room room{.view = connection.from.port,

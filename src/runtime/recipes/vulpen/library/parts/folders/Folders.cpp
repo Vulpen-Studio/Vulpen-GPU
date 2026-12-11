@@ -7,6 +7,7 @@
 #include "contracts/Trees.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
+#include "shared/Connections.h"
 #include "shared/Ini.h"
 #include "shared/Kinds.h"
 #include "shared/Paths.h"
@@ -97,14 +98,7 @@ std::size_t cells_of(const Entry &row) {
 class Folders final : public VP::Operator, public VP_VIEW::Tree {
   void bind(VP::Bind &node) override {
     const std::string name = node.name();
-    const auto connected = [&](std::string_view port) {
-      return std::ranges::any_of(
-          node.view().connections, [&](const VP::Connection &connection) {
-            return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
-              return to.node == name && to.port == port;
-            });
-          });
-    };
+    const VP::View &view = node.view();
     _root = rooted(node);
     _open = node.sets(open_param) ? split_names(node.param<std::string>(open_param))
                                   : std::vector<std::string>();
@@ -116,9 +110,12 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
                    : std::nullopt;
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
-    _editors = connected("editors") ? &node.input<VP_VIEW::Editors>("editors") : nullptr;
-    _typed = connected("typed") ? &node.input<VP_VIEW::Typed>("typed") : nullptr;
-    _git = connected("git") ? &node.input<VP_VIEW::GitStatus>("git") : nullptr;
+    _editors = connected(view, name, "editors") ? &node.input<VP_VIEW::Editors>("editors")
+                                                : nullptr;
+    _typed =
+        connected(view, name, "typed") ? &node.input<VP_VIEW::Typed>("typed") : nullptr;
+    _git =
+        connected(view, name, "git") ? &node.input<VP_VIEW::GitStatus>("git") : nullptr;
     _git_seen.reset();
     _items = &node.output<VP_VIEW::Items>("rows");
     _place = &node.output<VP_VIEW::Rect>("place");
@@ -126,12 +123,14 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     // The trees before it come through a connection to its before, and it hands them on
     // with itself; the last of the chain, whose trees no tree node's before takes,
     // registers tree show for them all.
-    _head = std::ranges::none_of(node.view().connections, [&](const VP::Connection &c) {
+    _head = std::ranges::none_of(view.connections, [&](const VP::Connection &c) {
       return c.from.node == name && c.from.port == trees_port &&
              std::ranges::any_of(
                  c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
     });
-    _before = connected(before_port) ? &node.input<VP_VIEW::Trees>(before_port) : nullptr;
+    _before = connected(view, name, before_port)
+                  ? &node.input<VP_VIEW::Trees>(before_port)
+                  : nullptr;
     _trees = &node.output<VP_VIEW::Trees>(trees_port);
     *_trees = _before ? *_before : VP_VIEW::Trees{};
     _trees->push_back(this);
