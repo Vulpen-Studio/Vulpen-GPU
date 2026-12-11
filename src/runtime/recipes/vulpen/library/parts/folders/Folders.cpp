@@ -149,7 +149,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     _dirty = true;
     // A desk carried to a renamed view sets the project param anew, after the frame it
     // showed the view in: the view current then is asked about again.
-    _followed.clear();
+    _followed.reset();
   }
 
   // The keys before the rows scroll, so a row a key selects comes into view in the frame.
@@ -258,18 +258,18 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     _dirty = true;
   }
 
-  // A project's desk's tree shows each view the desk shows, the first time it does in
-  // the run, as its graph shows it: the view's folder open, selected and in view, as
-  // tree show does, but for the panel, which stays as the person left it. A view outside
-  // the root has nothing here to show; the start view's desk follows none, as the start
-  // view is where vulpen began.
+  // A desk's tree shows each view the desk shows, the first time it does in the run, as
+  // its graph shows it: the view's folder open, selected and in view, as tree show does,
+  // but for the panel, which stays as the person left it. The start view's desk does so
+  // too, from the first frame, so its tree opens at the start view's folder, as its
+  // graph shows that view. A view outside the root has nothing here to show.
   void follow(VP::Cook &frame) {
-    if (!_project || *_project == start_project)
+    if (!_project)
       return;
     const std::string_view current = frame.commands().current();
-    if (current == _followed)
+    if (_followed == current)
       return;
-    _followed = current;
+    _followed = std::string(current);
     const VP::View *const view = frame.view(current);
     if (!view || std::ranges::find(_followed_views, current) != _followed_views.end() ||
         !desk_holds(
@@ -710,8 +710,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   std::string _name;      // as a line names the node
   std::string _view;      // the one it runs in, where its lines go
   std::optional<std::string> _project; // the view its desk is for; none for none
-  // The view current as it followed it last, and each it showed in this run.
-  std::string _followed;
+  // The view current as it followed it last, none before its first frame, as the start
+  // view's name is empty; and each it showed in this run.
+  std::optional<std::string> _followed;
   std::vector<std::string> _followed_views;
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
