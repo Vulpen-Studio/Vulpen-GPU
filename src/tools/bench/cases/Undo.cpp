@@ -120,8 +120,9 @@ public:
   }
   Undo *undo = nullptr;
 
-  // set <node> <key>=<value>, add <node>, remove <node> and the nodes in it, move <node>
-  // <before>, as node move does, connect <name> <from> <to>, or disconnect <name>.
+  // set <node> <key>=<value>, add <node>, remove <node> and the nodes in it, as node
+  // remove does, move <node> <before>, as node move does, connect <name> <from> <to>,
+  // disconnect <name>, or host <view>, as view load does.
   void edit(std::string_view name, std::string_view line) {
     View view = _views.at(std::string(name));
     const std::vector<std::string_view> word = words(line);
@@ -134,8 +135,18 @@ public:
     } else if (word[0] == "add") {
       view.nodes.push_back({.name = std::string(word[1])});
     } else if (word[0] == "remove") {
+      const auto ends_here = [&](const Endpoint &end) {
+        return within(end.node, word[1]);
+      };
+      for (Connection &connection : view.connections)
+        std::erase_if(connection.to, ends_here);
+      std::erase_if(view.connections, [&](const Connection &connection) {
+        return ends_here(connection.from) || connection.to.empty();
+      });
       std::erase_if(view.nodes,
                     [&](const Node &node) { return within(node.name, word[1]); });
+    } else if (word[0] == "host") {
+      view.children.push_back({.name = std::string(word[1])});
     } else if (word[0] == "move") {
       const auto moving = std::ranges::stable_partition(
           view.nodes, [&](const Node &node) { return !within(node.name, word[1]); });
@@ -202,6 +213,21 @@ public:
     undo->note(name, name == "wave" || name == "tri", now);
     now = std::move(view);
   }
+  // As the manifest refuses them: a connection to no node, a node inside none.
+  void unfolds(const View &view) override {
+    for (const Connection &connection : view.connections)
+      for (const Endpoint &end : connection.to)
+        for (const Endpoint *const each : {&connection.from, &end})
+          if (!named(view.nodes, each->node))
+            throw std::runtime_error(std::format(
+                "connection {} joins {}, which is no node", connection.name, each->node));
+    for (const Node &node : view.nodes)
+      if (const std::size_t dot = node.name.rfind('.');
+          dot != std::string::npos && !named(view.nodes, node.name.substr(0, dot)))
+        throw std::runtime_error(std::format("node {} is inside {}, which is no node",
+                                             node.name,
+                                             node.name.substr(0, dot)));
+  }
   std::optional<std::string> host_of(std::string_view name) override {
     return name.empty() ? std::nullopt : std::optional<std::string>("");
   }
@@ -238,8 +264,9 @@ private:
 
 // Each line as `<current>> <line>`, run while lines go to the view current names: `look
 // <edit>`, a line to the ide that no step keeps, as one moving where a person looks;
-// `<view>: undo` or `<view>: redo`; or `<view>: <edit>`, a step (AppViews::edit). What
-// each answered and left, then how many steps each view can undo.
+// `<view>: undo` or `<view>: redo`; or `<view>: <edit>`, a step (AppViews::edit), with
+// ` and <view>: <edit>` for each other view the line changes, as a script it runs may.
+// What each answered and left, then how many steps each view can undo.
 std::string run_views(std::span<const std::string_view> lines) {
   Log log{Level::error, "bench"};
   SandboxFiles files;
@@ -266,7 +293,17 @@ std::string run_views(std::span<const std::string_view> lines) {
         undo.take_back(call, view, command == "redo");
       } else {
         undo.begin(rest, view);
-        views.edit(view, command);
+        std::string_view in = view;
+        std::string_view edits = command;
+        for (std::size_t also = 0; also != std::string_view::npos;) {
+          also = edits.find(" and ");
+          views.edit(in, edits.substr(0, also));
+          if (also != std::string_view::npos) {
+            const std::string_view next = edits.substr(also + 5);
+            in = next.substr(0, next.find(": "));
+            edits = next.substr(in.size() + 2);
+          }
+        }
         undo.end(std::nullopt);
       }
       if (!call.replies.empty())
@@ -619,8 +656,8 @@ void cases(Bench &bench) {
         {"a move, a remove and a connection, each back where it was",
          {"wave> ide: move d1.tabs d1.split",
           "tri> ide: add d2.extra",
-          "wave> ide: remove d1.tabs",
           "wave> ide: disconnect c1",
+          "wave> ide: remove d1.tabs",
           "wave> look add d2.looked",
           "wave> ide: undo",
           "wave> ide: undo",
@@ -639,6 +676,41 @@ void cases(Bench &bench) {
     for (const Case &each : cases)
       rows.row(std::format(
           "{} -> {}", each.said, rows.quiet([&] { return run_views(each.lines); })));
+  });
+
+  // A line to the ide that hosts a view in a project, as a script it runs may, is that
+  // project's step and keeps the ide whole, so steps of two projects bring the ide back
+  // item by item. Undo of the earlier waits on a later one that connected to a node it
+  // added or added a node inside it, as taking the node away would leave the ide unable
+  // to run, and redo of the later on the earlier. What no check foresees is refused as
+  // the view is built, before anything changes, and the step stays.
+  bench.check("Undo.cpp/an app's view two projects' steps changed", [](Rows &rows) {
+    const std::vector<std::pair<std::string_view, std::vector<std::string_view>>> cases{
+        {"a connection to a node the other added",
+         {"wave> ide: add extra and wave: host c1",
+          "tri> ide: connect c2 extra d2 and tri: host c2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo",
+          "tri> tri: redo",
+          "wave> wave: redo",
+          "tri> tri: redo"}},
+        {"a node inside a node the other added",
+         {"wave> ide: add extra and wave: host c1",
+          "tri> ide: add extra.inner and tri: host c2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo"}},
+        {"a connection brought back to a node the other took",
+         {"wave> ide: disconnect c1 and wave: host c1",
+          "tri> ide: remove d1.tabs and tri: host c2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo"}},
+    };
+    for (const auto &[said, lines] : cases)
+      rows.row(
+          std::format("{} -> {}", said, rows.quiet([&] { return run_views(lines); })));
   });
 
   for (const char *const id : {"Undo.cpp/a save",

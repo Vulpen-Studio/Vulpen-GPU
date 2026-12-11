@@ -967,6 +967,12 @@ void Views::replace(std::string_view name, View view) {
   note(_wiring.log, *found->edited, Level::info, notes);
 }
 
+void Views::unfolds(const View &view) {
+  View copy = view;
+  Manifest::refresh(copy);
+  flat_of(copy, _recipes);
+}
+
 std::optional<std::string> Views::host_of(std::string_view name) {
   const Hosted *const found = hosted(name);
   if (!found || found->name.empty())

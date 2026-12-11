@@ -724,6 +724,7 @@ public:
   }
   void put_back(std::string_view) override {}
   void replace(std::string_view, View) override {}
+  void unfolds(const View &) override {}
   std::optional<std::string> host_of(std::string_view) override {
     return std::nullopt;
   }

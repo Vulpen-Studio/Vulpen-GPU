@@ -147,6 +147,7 @@ private:
   std::vector<std::string> unkept(std::string_view name) override;
   void put_back(std::string_view name) override;
   void replace(std::string_view name, View view) override;
+  void unfolds(const View &view) override;
   std::optional<std::string> host_of(std::string_view name) override;
   void begin_step(std::string_view line, std::string_view view) override;
   void end_step(std::optional<Groups> groups) override;

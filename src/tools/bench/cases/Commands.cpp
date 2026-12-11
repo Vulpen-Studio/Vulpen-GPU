@@ -177,6 +177,9 @@ public:
   void replace(std::string_view name, View) override {
     asked.push_back(std::format("replace {}", shown(name)));
   }
+  void unfolds(const View &) override {
+    asked.emplace_back("unfolds");
+  }
   std::optional<std::string> host_of(std::string_view name) override {
     return name == "game" ? std::optional<std::string>("") : std::nullopt;
   }

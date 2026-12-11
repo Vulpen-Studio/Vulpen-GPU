@@ -54,6 +54,9 @@ public:
   // running schedule points into the old view until then, so a change never edits a view
   // in place.
   virtual void replace(std::string_view name, View view) = 0;
+  // Throws naming what keeps the view from running, as replace would refuse it, and
+  // takes nothing: undo builds each view it brings back before it changes one.
+  virtual void unfolds(const View &view) = 0;
   // The name of the view whose manifest names the hosted view, empty for the start view;
   // none when no view of that name is hosted.
   virtual std::optional<std::string> host_of(std::string_view name) = 0;

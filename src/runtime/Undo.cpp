@@ -530,6 +530,38 @@ bool there(const std::filesystem::path &path) {
 // How a refusal names the view whose name is empty.
 constexpr std::string_view start_view = "the view vulpen started with";
 
+// A view as a refusal names it.
+std::string view_named(std::string_view name) {
+  return name.empty() ? std::string(start_view) : std::format("the view {}", name);
+}
+
+// A node a change of a view added, from was to is, that a later change, from later_was
+// to later_is, named in a connection it made or as the node a node it added is inside,
+// as `extra.inner` is inside extra: undo of the earlier takes the node away, and the
+// view no longer unfolds. None for none.
+std::optional<std::string> added_named(const View &was,
+                                       const View &is,
+                                       const View &later_was,
+                                       const View &later_is) {
+  std::vector<std::string_view> naming;
+  for (const Connection &connection : later_is.connections)
+    if (std::ranges::find(later_was.connections, connection) ==
+        later_was.connections.end())
+      for (const Endpoint &end : connection.to)
+        for (const Endpoint *const each : {&connection.from, &end})
+          if (!each->view())
+            naming.push_back(each->node);
+  for (const Node &node : later_is.nodes)
+    if (!named(later_was.nodes, node.name))
+      naming.push_back(node.name);
+  for (const Node &node : is.nodes)
+    if (!named(was.nodes, node.name))
+      for (const std::string_view name : naming)
+        if (within(name, node.name))
+          return node.name;
+  return std::nullopt;
+}
+
 // A line as a refusal names it: one a hosted view was sent, as first: new x, by its words
 // and then the view, so its view's name never reads as the time it ran.
 std::string line_of(std::string_view line, const std::vector<std::string> &hosted) {
@@ -705,8 +737,7 @@ std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
 // changed, as layout steps in two desks change nodes of their own.
 std::optional<std::string>
 Undo::changed_both(const Step &one, const Step &other, const std::string &view) {
-  const std::string whole =
-      view.empty() ? std::string(start_view) : std::format("the view {}", view);
+  const std::string whole = view_named(view);
   const auto in_place = [&](const Step &step) -> const std::vector<std::string> * {
     const auto viewed = std::ranges::find(step.views, view, &Step::Viewed::name);
     return viewed != step.views.end() && !viewed->project && viewed->whole &&
@@ -729,7 +760,9 @@ Undo::changed_both(const Step &one, const Step &other, const std::string &view) 
 // earlier wrote in the folder of a view the later hosted or let go, or a folder holding
 // it, as undo of a copy deletes the files of a view loaded from it; or a view the earlier
 // hosted or let go whose window a connection the later made or took reads, as undo of
-// view load lets the connection go. None for nothing.
+// view load lets the connection go; or a node the earlier added to a view that a
+// connection or a node the later added there names (added_named), as steps of two views
+// change an app's view in place. None for nothing.
 std::optional<std::string> Undo::relies(const Step &later, const Step &earlier) {
   for (const std::string &name : differ(later.hosted, later.left)) {
     const auto home = later.homes.find(name);
@@ -749,6 +782,13 @@ std::optional<std::string> Undo::relies(const Step &later, const Step &earlier) 
       if (connection.from.view() &&
           std::ranges::find(hosting, connection.from.node) != hosting.end())
         return std::format("the view {}", connection.from.node);
+  for (const Step::Viewed &viewed : later.views)
+    if (const auto then =
+            std::ranges::find(earlier.views, viewed.name, &Step::Viewed::name);
+        viewed.after && then != earlier.views.end() && then->after)
+      if (const std::optional<std::string> node =
+              added_named(then->before, *then->after, viewed.before, *viewed.after))
+        return std::format("node {} of {}", *node, view_named(viewed.name));
   return std::nullopt;
 }
 
@@ -774,13 +814,10 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   check(*at, again);
   if (!again)
     check_made(*at);
+  files_first(*at, again);
   Step step = std::move(*at);
   from.erase(at);
-  if (again)
-    bring_files_again(step);
-  else
-    take_files_back(step);
-  restore_views(step, again);
+  restore_views(step, again, false);
   // Once the views are back, as a save point comes back to a project the step closed.
   if (again)
     std::ranges::for_each(step.joined, [](const auto &change) { change(true); });
@@ -802,6 +839,21 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
       _port.take_back(group, !again);
   call.reply(std::format("{} {}", again ? "redid" : "undid", step.line));
   (again ? _done : _undone).push_back(std::move(step));
+}
+
+// The views are built from the files, so the files go first, and the other way again
+// when a view would not unfold, which keeps the step.
+void Undo::files_first(Step &step, bool again) {
+  const auto files = [&](bool forth) {
+    forth ? bring_files_again(step) : take_files_back(step);
+  };
+  files(again);
+  try {
+    restore_views(step, again, true);
+  } catch (...) {
+    files(!again);
+    throw;
+  }
 }
 
 // Each path as the step left it, for undo, or found it, for redo, so neither writes over
@@ -1030,8 +1082,10 @@ void Undo::remove_tree(const std::filesystem::path &path) {
 // The apps first, as they host the projects, so a view the line closed is hosted again
 // before its own state comes back. A project comes back whole; an app's view the line
 // named only in what the step changed, as the ide holds every desk's layout, which lines
-// in other desks change too; another app's view only in what it hosts.
-void Undo::restore_views(const Step &step, bool again) {
+// in other desks change too; another app's view only in what it hosts. To check, each
+// is built and none taken, so one that would not unfold, as an app's view brought back
+// item by item never was, refuses before anything changes (A02).
+void Undo::restore_views(const Step &step, bool again, bool check) {
   for (const bool project : {false, true})
     for (const Step::Viewed &viewed : step.views) {
       const View *const found = _views.find(viewed.name);
@@ -1045,7 +1099,18 @@ void Undo::restore_views(const Step &step, bool again) {
         back = to;
       else
         bring_back(back, to, again ? viewed.before : *viewed.after);
-      _views.replace(viewed.name, std::move(back));
+      if (!check) {
+        _views.replace(viewed.name, std::move(back));
+        continue;
+      }
+      try {
+        _views.unfolds(back);
+      } catch (const std::exception &failure) {
+        fail("{} would leave {} unable to run: {}; nothing changed",
+             again ? "redo" : "undo",
+             view_named(viewed.name),
+             failure.what());
+      }
     }
 }
 
