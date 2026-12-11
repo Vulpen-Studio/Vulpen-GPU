@@ -186,23 +186,17 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     tree->show_path(call);
   }
 
-  // The tree tree show acts on, of the desk shown, the one for the current view, as a
-  // desk's panels never answer for another desk: the one in focus, or the one in focus
-  // last; else the desk's first, as a desk shows before any of its trees had the keys;
-  // none while the desk shown holds none, as it left its tree out.
+  // The tree tree show acts on, as chain_target picks it: the one in focus, or in focus
+  // last, of the desk shown, else that desk's first; none while that desk left its tree
+  // out.
   template <class Find>
   VP_VIEW::Tree *target(const Find &view_of, std::string_view current) {
-    const auto shown = [&](const VP_VIEW::Tree &tree) {
-      return desk_holds(view_of, tree.project(), current);
-    };
-    const std::string focus = _typed ? _typed->focus : std::string();
-    for (const std::string &wanted : {focus, _last_tree})
-      if (VP_VIEW::Tree *const tree = tree_named(wanted); tree && shown(*tree))
-        return tree;
-    for (VP_VIEW::Tree *const tree : *_trees)
-      if (shown(*tree))
-        return tree;
-    return nullptr;
+    return chain_target(
+        *_trees,
+        [&](std::string_view name) { return tree_named(name); },
+        {_typed ? std::string_view(_typed->focus) : std::string_view(), _last_tree},
+        view_of,
+        current);
   }
 
   const std::string &name() const override {

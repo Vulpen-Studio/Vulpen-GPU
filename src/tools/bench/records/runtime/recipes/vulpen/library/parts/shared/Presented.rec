@@ -10,6 +10,7 @@ game sends "ide: panel focus tree" -> ""
 game sends "room: verify" -> ""
 game sends "verify" -> ""
 game sends "wave: verify" -> "this terminal is game's, so `wave: verify` runs in wave's desk; `view switch wave` goes there"
+game sends "wave:\tverify" -> "this terminal is game's, so `wave:\tverify` runs in wave's desk; `view switch wave` goes there"
 room sends "level: verify" -> ""
 
 ## Presented.h/deck_shows

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "runtime/Text.h"
 #include "runtime/View.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <initializer_list>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -69,6 +71,30 @@ bool desk_holds(const Find &view_of,
   return top.empty() ? view.empty() : holds(view_of, top, view);
 }
 
+// The member of a chain its lines act on, of the desk shown, the one for the current
+// view, as a desk's panels never answer for another desk: the one named by what is
+// wanted, the focus and then the focus it had last, as named finds it; else the desk's
+// first, as a desk shows before any of its members had the keys, so a line sent as it
+// shows, as a script's in its first frame, acts where a person looks; null while the desk
+// shown holds none, as it left that panel out, which the commands needing one refuse.
+template <class Member, class Named, class Find>
+Member *chain_target(const std::vector<Member *> &chain,
+                     const Named &named,
+                     std::initializer_list<std::string_view> wanted,
+                     const Find &view_of,
+                     std::string_view current) {
+  const auto shown = [&](const Member &member) {
+    return desk_holds(view_of, member.project(), current);
+  };
+  for (const std::string_view each : wanted)
+    if (Member *const member = named(each); member && shown(*member))
+      return member;
+  for (Member *const member : chain)
+    if (shown(*member))
+      return member;
+  return nullptr;
+}
+
 // The project a line addressed to the view reaches: one the start view hosts and the
 // view is or is inside, but an app, as the ide is, whose manifest sits in the folder of
 // apps beside the start view's; empty for the start view, an app or a view none hosts.
@@ -95,12 +121,10 @@ std::string another_project(const Find &view_of,
                             std::string_view project,
                             std::string_view line,
                             std::string_view from) {
-  const std::size_t first = line.find_first_not_of(' ');
-  if (first == std::string_view::npos)
+  const std::vector<std::string_view> words = VP::words_in(line);
+  if (words.empty() || !words.front().ends_with(':'))
     return {};
-  const std::string_view word = line.substr(first, line.find(' ', first) - first);
-  if (!word.ends_with(':'))
-    return {};
+  const std::string_view word = words.front();
   const std::string_view other =
       project_reached(view_of, word.substr(0, word.size() - 1));
   if (other.empty() || other == project_reached(view_of, project))
@@ -108,7 +132,7 @@ std::string another_project(const Find &view_of,
   return std::format("{} is {}'s, so `{}` runs in {}'s desk; `view switch {}` goes there",
                      from,
                      project,
-                     line.substr(first),
+                     VP::trim(line),
                      other,
                      other);
 }

@@ -830,11 +830,8 @@ void cases(Bench &bench) {
               });
   bench.sweep("Commands.cpp/command_word", command_word, domain::Word{});
   bench.sweep("Commands.cpp/placeholder", placeholder, domain::Word{});
-  // words_of(const Node &) of View.h shares the name.
-  bench.sweep(
-      "Commands.cpp/words_of",
-      [](std::string_view line) { return words_of(line); },
-      domain::Line{});
+  // Text.h's, the words the commands read a line by, swept over the lines they read.
+  bench.sweep("Text.h/words_in", words_in, domain::Line{});
 
   for (const char *const id : {"Commands.cpp/Commands::source",
                                "Commands.cpp/log save",

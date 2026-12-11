@@ -156,17 +156,6 @@ constexpr std::int32_t grow_share = 3;
 constexpr std::int32_t rule_held = 2;
 constexpr std::uint32_t character_room = 65536;
 
-// A usage's words, split at its blanks as the command port splits a line.
-std::vector<std::string_view> words_of(std::string_view text) {
-  std::vector<std::string_view> words;
-  for (std::size_t at = text.find_first_not_of(' '); at != std::string_view::npos;) {
-    const std::size_t end = std::min(text.find(' ', at), text.size());
-    words.push_back(text.substr(at, end - at));
-    at = text.find_first_not_of(' ', end);
-  }
-  return words;
-}
-
 // A placeholder, or one in brackets, which a line may leave out.
 bool placeholder(std::string_view word) {
   return word.starts_with('<') || word.starts_with('[');
@@ -203,7 +192,7 @@ std::optional<Wanted> wanted(std::span<const VP::Usage> usages,
   std::vector<std::string_view> best;
   std::size_t named = 0; // its command words
   for (const VP::Usage &usage : usages) {
-    std::vector<std::string_view> its = words_of(usage.usage);
+    std::vector<std::string_view> its = VP::words_in(usage.usage);
     const auto count =
         static_cast<std::size_t>(std::ranges::find_if(its, placeholder) - its.begin());
     if (count <= named || count > words.size() ||
@@ -230,7 +219,7 @@ std::optional<Wanted> wanted(std::span<const VP::Usage> usages,
 bool selectable(std::span<const VP::Usage> usages,
                 std::span<const std::string_view> words) {
   return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
-    std::vector<std::string_view> its = words_of(usage.usage);
+    std::vector<std::string_view> its = VP::words_in(usage.usage);
     if (!its.empty() && kind_of(its.back()).more && its.size() <= words.size())
       its.resize(words.size() + 1, its.back());
     if (its.size() <= words.size() ||
@@ -558,7 +547,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (node.sets("sticky")) {
       std::string words = node.param<std::string>("sticky");
       std::ranges::replace(words, ',', ' ');
-      for (const std::string_view word : words_of(words))
+      for (const std::string_view word : VP::words_in(words))
         _sticky.emplace_back(word);
     }
     // Only the one on the terminal registers help, complete and clear, as a command has
@@ -600,7 +589,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (node.sets("ids")) {
       std::string files = node.param<std::string>("ids");
       std::ranges::replace(files, ',', ' ');
-      for (const std::string_view file : words_of(files))
+      for (const std::string_view file : VP::words_in(files))
         _id_files.push_back(
             (std::filesystem::path(node.folder()) / file).lexically_normal().string());
     }
@@ -717,24 +706,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return paired == _terminals->end() ? nullptr : *paired;
   }
 
-  // The terminal the chain's lines go to, of the desk shown, the one for the current
-  // view, as a desk's panels never answer for another desk: the one in focus, or whose
-  // graph is, or the one of those in focus last; else the desk's first, as a desk shows
-  // before any of its terminals had the keys, so a line sent as it shows goes where a
-  // person looks.
+  // The terminal the chain's lines go to, as chain_target picks it: the one in focus, or
+  // whose graph is, or the one of those in focus last, of the desk shown, else that
+  // desk's first, so a line sent as it shows goes where a person looks; the head while
+  // that desk left its terminal out, as a line runs all the same.
   template <class Find>
   VP_VIEW::Terminal &target(const Find &view_of, std::string_view current) {
-    const auto shown = [&](const VP_VIEW::Terminal &terminal) {
-      return desk_holds(view_of, terminal.project(), current);
-    };
-    for (const std::string &wanted : {_typed->focus, _last})
-      if (VP_VIEW::Terminal *const terminal = focused_by(wanted);
-          terminal && shown(*terminal))
-        return *terminal;
-    for (VP_VIEW::Terminal *const terminal : *_terminals)
-      if (shown(*terminal))
-        return *terminal;
-    return *this;
+    VP_VIEW::Terminal *const terminal = chain_target(
+        *_terminals,
+        [&](std::string_view focus) { return focused_by(focus); },
+        {_typed->focus, _last},
+        view_of,
+        current);
+    return terminal ? *terminal : *this;
   }
 
   void cook(VP::Cook &frame) override {
@@ -1016,7 +1000,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The conversation a begun line is of, by a sticky word's #tag, as ai #3; 0 for none.
   std::size_t chat_begun(std::string_view line) const {
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     if (words.size() < 2 || std::ranges::find(_sticky, words[0]) == _sticky.end() ||
         !words[1].starts_with(conversation_mark))
       return 0;
@@ -1306,7 +1290,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Whether a line names a view other than the one lines go to, whose selection the
   // graph does not show.
   bool elsewhere(std::string_view line) const {
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     return !words.empty() && words.front().ends_with(':') &&
            words.front().substr(0, words.front().size() - 1) != _view;
   }
@@ -1332,7 +1316,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // usage wants it, as the graph's delete sends a line each; so the lines shown and kept
   // name what they act on (V08).
   std::vector<std::string> filled(VP::Cook &frame, std::string_view line) const {
-    std::vector<std::string_view> words = words_of(line);
+    std::vector<std::string_view> words = VP::words_in(line);
     const VP::View *const view = frame.view(_view);
     if (elsewhere(line) || !view)
       return {std::string(line)};
@@ -1761,7 +1745,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show_at(0);
       return line;
     }
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     if (words.size() < 2 || std::ranges::find(_sticky, words[0]) == _sticky.end())
       return line;
     if (words[1].starts_with(conversation_mark)) {
@@ -1802,7 +1786,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (words[1].starts_with(command_mark))
       return false;
     return std::ranges::none_of(usages, [&](const VP::Usage &usage) {
-      const std::vector<std::string_view> its = words_of(usage.usage);
+      const std::vector<std::string_view> its = VP::words_in(usage.usage);
       return its.size() > 1 && its[0] == words[0] && its[1] == words[1];
     });
   }
@@ -1818,7 +1802,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Whether a line starts a conversation, as ai new, which holds nothing until asked in.
   bool starts_chat(std::string_view line) const {
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     return words.size() == 2 && words[1] == new_word &&
            std::ranges::find(_sticky, words[0]) != _sticky.end();
   }
@@ -1852,7 +1836,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // ai #3, the conversation the line goes on in, which the next line starts with again;
   // none for a line starting with no sticky word, or in a search.
   std::size_t sticky_head(std::string_view line) const {
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     if (_field.finding || _finder || words.empty() ||
         std::ranges::find(_sticky, words.front()) == _sticky.end())
       return 0;
@@ -1971,7 +1955,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                     _folder);
     std::vector<std::string_view> candidates = lines_of(answer);
     const std::vector<VP::Usage> usages = frame.commands().usages();
-    std::vector<std::string_view> given = words_of(before.substr(0, start));
+    std::vector<std::string_view> given = VP::words_in(before.substr(0, start));
     if (!given.empty() && given.front().ends_with(':'))
       given.erase(given.begin());
     if (word.empty() && !elsewhere(before) && selectable(usages, given)) {
@@ -2100,7 +2084,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Whether a line asks help, past a view it addresses.
   static bool asks_help(std::string_view line) {
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     const std::size_t first = !words.empty() && words.front().ends_with(':') ? 1 : 0;
     return words.size() > first && words[first] == help_word;
   }
@@ -2533,14 +2517,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Whether quoted words are a line to type: their first word, past a view they
   // address, starts a command.
   static bool names_command(VP::Cook &frame, std::string_view words) {
-    std::vector<std::string_view> each = words_of(words);
+    std::vector<std::string_view> each = VP::words_in(words);
     if (!each.empty() && each.front().ends_with(':'))
       each.erase(each.begin());
     if (each.empty())
       return false;
     const std::vector<VP::Usage> usages = frame.commands().usages();
     return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
-      return words_of(usage.usage).front() == each.front();
+      return VP::words_in(usage.usage).front() == each.front();
     });
   }
 
@@ -3341,7 +3325,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     std::vector<VP::Usage> usages = call.commands().usages();
     const std::span<const std::string_view> given = call.arguments();
     std::erase_if(usages, [&](const VP::Usage &usage) {
-      const std::vector<std::string_view> its = words_of(usage.usage);
+      const std::vector<std::string_view> its = VP::words_in(usage.usage);
       return its.size() < given.size() ||
              !std::ranges::equal(given, std::span(its).first(given.size()));
     });
@@ -3411,7 +3395,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // unless one is a placeholder.
   static std::vector<std::string_view> heads_of(std::string_view usage) {
     std::vector<std::string_view> heads;
-    for (const std::string_view word : words_of(usage)) {
+    for (const std::string_view word : VP::words_in(usage)) {
       if (heads.size() == help_depth || placeholder(word))
         break;
       heads.push_back(usage.substr(0, word.data() + word.size() - usage.data()));
@@ -3424,7 +3408,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string_view begun = typed.back() == no_word ? "" : typed.back();
     std::set<std::string> found; // sorted, and each once
     for (const VP::Usage &usage : call.commands().usages()) {
-      std::vector<std::string_view> words = words_of(usage.usage);
+      std::vector<std::string_view> words = VP::words_in(usage.usage);
       if (kind_of(words.back()).more && words.size() < typed.size())
         words.resize(typed.size(), words.back());
       if (words.size() < typed.size())

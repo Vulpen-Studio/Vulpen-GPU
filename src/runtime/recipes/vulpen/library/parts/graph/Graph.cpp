@@ -514,24 +514,17 @@ void Graph::chain(VP::Bind &node) {
                           "there; control with z in the graph takes it back");
 }
 
-// The graph the chain's lines act on, of the desk shown, the one for the current view, as
-// a desk's panels never answer for another desk: the one in focus, or whose terminal is,
-// or the one of those in focus last; else the desk's first, as a desk shows before any of
-// its graphs had the keys, so a line sent as it shows, as a script's in its first frame,
-// acts where a person looks; none while the desk shown holds none, as it left its graph
-// out, which the commands refuse.
+// The graph the chain's lines act on, as chain_target picks it: the one in focus, or
+// whose terminal is, or the one of those in focus last, of the desk shown, else that
+// desk's first; none while that desk left its graph out, which the commands refuse.
 template <class Find>
 VP_VIEW::Graph *Graph::target(const Find &view_of, std::string_view current) {
-  const auto shown = [&](const VP_VIEW::Graph &graph) {
-    return desk_holds(view_of, graph.project(), current);
-  };
-  for (const std::string &wanted : {_typed->focus, _last})
-    if (VP_VIEW::Graph *const graph = focused_graph(wanted); graph && shown(*graph))
-      return graph;
-  for (VP_VIEW::Graph *const graph : *_graphs)
-    if (shown(*graph))
-      return graph;
-  return nullptr;
+  return chain_target(
+      *_graphs,
+      [&](std::string_view focus) { return focused_graph(focus); },
+      {_typed->focus, _last},
+      view_of,
+      current);
 }
 
 // The current view, where the terminals' lines go, the start view too, or

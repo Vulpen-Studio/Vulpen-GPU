@@ -901,11 +901,8 @@ class Agent final : public VP::Operator {
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
       return "that turn was stopped";
     bool first = true;
-    for (std::size_t at = 0; at < line.size();) {
-      const std::size_t end = std::min(line.find_first_of(VP::blanks, at), line.size());
-      const std::string_view word = line.substr(at, end - at);
-      at = end + 1;
-      if (word.empty() || (first && (word.ends_with(':') || word == "type")))
+    for (const std::string_view word : VP::words_in(line)) {
+      if (first && (word.ends_with(':') || word == "type"))
         continue;
       if (word == _name ||
           (first && (word == "ai" || ((word == "quit" || word == "source") && !allowed))))

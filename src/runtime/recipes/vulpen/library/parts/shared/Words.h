@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/Text.h"
 #include "runtime/View.h"
 
 #include <algorithm>
@@ -164,9 +165,8 @@ inline std::vector<std::string> lacking(const std::vector<std::string> &files) {
 // or holds no word: a part that sends lines as typed, as the terminal and the agent do,
 // sends such a line as it is, and any other to the view lines go to (RV09).
 inline bool addressed(std::string_view line) {
-  const std::size_t first = line.find_first_not_of(' ');
-  return first == std::string_view::npos ||
-         line.substr(first, line.find(' ', first) - first).ends_with(':');
+  const std::vector<std::string_view> words = VP::words_in(line);
+  return words.empty() || words.front().ends_with(':');
 }
 
 // The command a terminal in a window runs a line by as typed, so the line shows there

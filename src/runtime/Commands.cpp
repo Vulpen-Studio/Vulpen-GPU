@@ -83,16 +83,6 @@ constexpr std::string_view one_or_more = "...";
 constexpr char optional_open = '[';
 constexpr char optional_close = ']';
 
-std::vector<std::string_view> words_of(std::string_view line) {
-  std::vector<std::string_view> words;
-  for (std::size_t at = line.find_first_not_of(blanks); at != std::string_view::npos;) {
-    const std::size_t end = std::min(line.find_first_of(blanks, at), line.size());
-    words.push_back(line.substr(at, end - at));
-    at = line.find_first_not_of(blanks, end);
-  }
-  return words;
-}
-
 // The name of the view a line's words name, as `<name>: …`; empty for none, as a line
 // naming none goes to the start view, and so does `: …`.
 std::string_view view_in(const std::vector<std::string_view> &words) {
@@ -109,7 +99,7 @@ std::string unknown(std::span<const std::string_view> words,
   std::vector<std::string_view> meant;
   const auto starting = [&](std::size_t given) {
     for (const Usage &usage : usages)
-      if (const std::vector<std::string_view> its = words_of(usage.usage);
+      if (const std::vector<std::string_view> its = words_in(usage.usage);
           its.size() > given &&
           std::ranges::equal(words.first(given), std::span(its).first(given)))
         meant.push_back(usage.usage);
@@ -505,7 +495,7 @@ Command Commands::add(std::string_view usage,
                       Primitive primitive,
                       std::optional<std::string_view> view,
                       bool by_node) {
-  std::vector<std::string_view> words = words_of(usage);
+  std::vector<std::string_view> words = words_in(usage);
   if (words.empty() || help.empty())
     fail("command `{}` needs a usage and a help to register (RV04)", usage);
   const bool optional = words.size() > 1 && words.back().front() == optional_open &&
@@ -567,7 +557,7 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
   // a command sends joins the group, and the view, of the line that runs the command.
   if (_depth == 0 && !std::exchange(_joining, false))
     _session.open();
-  std::vector<std::string_view> words = words_of(line);
+  std::vector<std::string_view> words = words_in(line);
   const std::string address = view_named(words);
   if (words.empty())
     return {};
@@ -788,7 +778,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   _stepless = false;
   if (steps) {
     first = _session.open();
-    _views->begin_step(line, view_in(words_of(line)));
+    _views->begin_step(line, view_in(words_in(line)));
   }
   // A part's line of the frame a person's line ran, or of the few after it, as a part
   // answers at its next cook and another answers that, is part of what that line did:
@@ -890,7 +880,7 @@ void Commands::source(const std::filesystem::path &file, bool past_refusals) {
     // The view the line names, as written, which a refusal may be that it is none; one
     // naming none goes where a line of the file moved lines to, as view new does, as the
     // same lines typed go, else to the view vulpen started with.
-    const std::vector<std::string_view> words = words_of(line);
+    const std::vector<std::string_view> words = words_in(line);
     const bool named = !words.empty() && words.front().ends_with(':');
     const std::string address =
         named ? std::string(words.front().substr(0, words.front().size() - 1))

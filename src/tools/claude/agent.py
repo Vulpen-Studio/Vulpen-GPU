@@ -779,12 +779,12 @@ def asks_first(line: str) -> bool:
     """A line that ends or restarts the run, closes a view, or goes past what a refusal
     keeps, as force does: each may lose what a node holds unsaved, as an editor's
     changes, or end what the person works in, so the person allows it first (A00). So
-    does a source, whose lines pass no ask of their own; type, which runs the rest of the
-    line as typed, is looked past, as the part looks past it."""
-    words = line.split()
-    if words[:1] and words[0].endswith(":"):
-        words = words[1:]
-    if words[:1] == ["type"]:
+    does a source, whose lines pass no ask of their own. Its words part where the engine
+    parts them (runtime/Text.h's words_in), and the views it names and type, which runs
+    the rest of the line as typed, are looked past before its command, as the part's
+    guard looks past them."""
+    words = [word for word in re.split(r"[ \t\r]+", line) if word]
+    while words and (words[0].endswith(":") or words[0] == "type"):
         words = words[1:]
     return (words[:1] in (["quit"], ["source"]) or words[:2] == ["view", "close"]
             or "force" in words)

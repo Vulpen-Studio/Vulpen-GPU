@@ -93,15 +93,6 @@ std::string marked(std::string_view line, std::string_view desk, std::string_vie
   }
 }
 
-// A line's words, as spaces part them.
-std::vector<std::string_view> words_in(std::string_view line) {
-  std::vector<std::string_view> words;
-  for (const auto word : std::views::split(line, ' '))
-    if (!std::ranges::empty(word))
-      words.emplace_back(word.begin(), word.end());
-  return words;
-}
-
 // A node the file of a kind of panel adds, as marked there: ide.desks.{desk}.tree of
 // tree.log, the file named for the kind.
 struct Member {
@@ -112,7 +103,7 @@ struct Member {
 // The nodes a file of a kind adds, as its node add lines name them.
 void add_members(std::vector<Member> &members, std::string_view kind, std::string_view text) {
   refused_at(text, [&](std::string_view line) {
-    const std::vector<std::string_view> words = words_in(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     if (words.size() >= 3 && words[0] == "node" && words[1] == "add")
       members.push_back({.kind = std::string(kind), .node = std::string(words[2])});
     return true;
@@ -141,7 +132,7 @@ struct Part {
 // same kinds in one part, as connect named again takes them beside the others; any other
 // line none.
 std::vector<Part> parts_of(std::string_view line, std::span<const Member> members) {
-  const std::vector<std::string_view> words = words_in(line);
+  const std::vector<std::string_view> words = VP::words_in(line);
   const auto need = [&](std::vector<std::string> needs, std::string_view name) {
     const std::string_view kind = kind_named(members, name);
     if (!kind.empty() && std::ranges::find(needs, kind) == needs.end())
@@ -187,7 +178,7 @@ std::optional<std::string_view>
 param_added(std::string_view text, std::string_view node, std::string_view key) {
   std::optional<std::string_view> found;
   refused_at(text, [&](std::string_view line) {
-    const std::vector<std::string_view> words = words_in(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     if (words.size() < 3 || words[0] != "node" || words[1] != "add" || words[2] != node)
       return true;
     for (std::string_view word : std::span(words).subspan(3))
@@ -211,7 +202,7 @@ struct Viewed {
 void add_viewed(std::vector<Viewed> &viewed, std::string_view text) {
   const std::string mark = std::format("={}", view_mark);
   refused_at(text, [&](std::string_view line) {
-    const std::vector<std::string_view> words = words_in(line);
+    const std::vector<std::string_view> words = VP::words_in(line);
     if (words.size() >= 3 && words[0] == "node" && words[1] == "add") {
       for (const std::string_view word : std::span(words).subspan(3))
         if (word.starts_with("param=") && word.ends_with(mark))
@@ -397,9 +388,7 @@ std::string read_kept(VP::Cook &frame, const std::filesystem::path &folder) {
 // Why a line of hosted.log is not for this run; empty for one that is: a view add of a
 // view not hosted yet whose manifest is there, or a view switch to a view hosted.
 std::string left_out(VP::Cook &frame, std::string_view line) {
-  std::vector<std::string_view> words;
-  for (const auto word : std::views::split(line, ' '))
-    words.emplace_back(word.begin(), word.end());
+  const std::vector<std::string_view> words = VP::words_in(line);
   if (words.size() == 4 && words[0] == "view" && words[1] == "add")
     return frame.view(words[2]) ? std::format("{} is hosted already", words[2])
            : !exists(frame.files(), std::string(words[3]))

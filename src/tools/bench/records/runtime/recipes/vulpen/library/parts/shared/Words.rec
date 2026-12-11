@@ -24,8 +24,8 @@
 ("\\") -> false
 ("\n") -> false
 ("\na") -> false
-("\r") -> false
-("\t") -> false
+("\r") -> true
+("\t") -> true
 ("\x00") -> false
 ("\xc3\xa9") -> false
 ("\xff") -> false

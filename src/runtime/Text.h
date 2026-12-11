@@ -31,6 +31,19 @@ inline std::string_view trim(std::string_view text) {
   return text.substr(first, text.find_last_not_of(blanks) - first + 1);
 }
 
+// A line's words, as the blanks part them; none for a blank line. The command port reads
+// a line and a usage by them, and the parts the lines they keep, guard and hand on, so a
+// tab parts words alike everywhere.
+inline std::vector<std::string_view> words_in(std::string_view line) {
+  std::vector<std::string_view> words;
+  for (std::size_t at = line.find_first_not_of(blanks); at != std::string_view::npos;) {
+    const std::size_t end = std::min(line.find_first_of(blanks, at), line.size());
+    words.push_back(line.substr(at, end - at));
+    at = line.find_first_not_of(blanks, end);
+  }
+  return words;
+}
+
 // The whole text as a number of the type; none where it holds anything more, a number
 // the type cannot hold, or nan or inf, which no two GPUs need clamp or compare alike
 // (GLSL02).

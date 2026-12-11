@@ -143,6 +143,7 @@ void cases(Bench &bench) {
              {"game", "room: verify"},
              {"game", "wave: verify"},
              {"game", "  wave:   verify"},
+             {"game", "wave:\tverify"},
              {"game", "ide: panel focus tree"},
              {"game", ": echo hi"},
              {"game", "gone: verify"},

@@ -1399,23 +1399,17 @@ void Text::show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &so
                          source.row + 1));
 }
 
-// The editor the chain's commands act on, of the desk shown, the one for the current
-// view, as a desk's panels never answer for another desk: the one in focus, or the one in
-// focus last; else the desk's first, as a desk shows before any of its editors had the
-// keys, so a file opened as it shows goes where a person looks; none while the desk
-// shown holds none, as it left its editor out, which the commands needing one refuse.
+// The editor the chain's commands act on, as chain_target picks it: the one in focus, or
+// in focus last, of the desk shown, else that desk's first, so a file opened as it shows
+// goes where a person looks; none while that desk left its editor out.
 template <class Find>
 VP_VIEW::Editor *Text::target(const Find &view_of, std::string_view current) {
-  const auto shown = [&](const VP_VIEW::Editor &editor) {
-    return desk_holds(view_of, editor.project(), current);
-  };
-  for (const std::string &wanted : {_typed->focus, _last})
-    if (VP_VIEW::Editor *const editor = holder_named(wanted); editor && shown(*editor))
-      return editor;
-  for (VP_VIEW::Editor *const editor : *_editors)
-    if (shown(*editor))
-      return editor;
-  return nullptr;
+  return chain_target(
+      *_editors,
+      [&](std::string_view name) { return holder_named(name); },
+      {_typed->focus, _last},
+      view_of,
+      current);
 }
 
 // The editor holding the file; none for none.
