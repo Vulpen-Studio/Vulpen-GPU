@@ -585,6 +585,9 @@ public:
     node_file(file);
     return file.index < versions.size() ? versions[file.index] : 0;
   }
+  std::string first_bytes(std::string_view file, std::size_t most) override {
+    return read(file).substr(0, most);
+  }
 
 private:
   const std::string &node_file(File file) const {

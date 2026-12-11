@@ -21,6 +21,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <system_error>
@@ -279,6 +280,10 @@ std::uint64_t Ports::version(File file) {
 }
 
 std::string Ports::read(std::string_view file) {
+  return first_bytes(file, std::numeric_limits<std::size_t>::max());
+}
+
+std::string Ports::first_bytes(std::string_view file, std::size_t most) {
   const std::filesystem::path path = readable(absolute(file));
   std::ifstream in(path, std::ios::binary);
   // Read in one go, not a character at a time, as a folder's reading reads megabytes; a
@@ -288,7 +293,7 @@ std::string Ports::read(std::string_view file) {
   const std::uintmax_t size = std::filesystem::file_size(path, gone);
   if (!in || gone)
     fail("{}: cannot be read", file);
-  std::string text(size, '\0');
+  std::string text(static_cast<std::size_t>(std::min<std::uintmax_t>(size, most)), '\0');
   in.read(text.data(), static_cast<std::streamsize>(text.size()));
   text.resize(static_cast<std::size_t>(in.gcount()));
   return text;

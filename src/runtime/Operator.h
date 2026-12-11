@@ -347,6 +347,9 @@ public:
   // a frame however large the file. A file touched on disk, its bytes the same, counts
   // too.
   virtual std::uint64_t version(File file) = 0;
+  // A file's first bytes, at most so many, as a look at whether a file is text takes
+  // them: a file of gigabytes costs no more than one of a page. Throws as read does.
+  virtual std::string first_bytes(std::string_view file, std::size_t most) = 0;
 
 protected:
   ~FilePort() = default;

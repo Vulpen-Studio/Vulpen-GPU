@@ -332,6 +332,9 @@ private:
   std::uint64_t version(File file) override {
     return _files.version(file);
   }
+  std::string first_bytes(std::string_view file, std::size_t most) override {
+    return _files.first_bytes(file, most);
+  }
 
   // The change, kept with the folders above its paths as they are now; null while no
   // step records, and for one of hidden files alone, as the parts keep in .vulpen/; a

@@ -69,6 +69,9 @@ public:
   std::uint64_t version(File file) override {
     return _files.version(file);
   }
+  std::string first_bytes(std::string_view file, std::size_t most) override {
+    return _files.first_bytes(file, most);
+  }
 
 private:
   SandboxFiles _files;
