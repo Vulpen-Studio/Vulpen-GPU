@@ -320,6 +320,7 @@ void Schedule::say_messages(const Schedule *replaced) const {
 // opened them again.
 Schedule::~Schedule() {
   for (Bound &bound : _bound) {
+    end_operator(bound);
     drop_commands(bound);
     close_files(bound);
   }

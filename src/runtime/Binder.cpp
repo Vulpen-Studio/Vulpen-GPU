@@ -734,6 +734,7 @@ void Schedule::drop_operators(const std::vector<std::string> &modules) {
   };
   for (Bound &bound : _bound)
     if (going(module_of(_view, *bound.node))) {
+      end_operator(bound);
       drop_commands(bound);
       bound.op.reset();
       bound.stand_ins.clear();
@@ -749,6 +750,20 @@ void Schedule::drop_operators(const std::vector<std::string> &modules) {
         std::format("{} swapped; connection {} starts empty", held.module, held.name));
     return true;
   });
+}
+
+// The operator lets go of what it holds outside the run before it goes (Operator::end);
+// one that fails is named, and goes anyway, as nothing can keep it. The rebuild that
+// keeps an operator moves it out of the schedule it replaces, so none ends twice.
+void Schedule::end_operator(Bound &bound) {
+  if (!bound.op)
+    return;
+  try {
+    const Log::Speaking speaking(_wiring.log, {_name, bound.node->name, bound.log});
+    bound.op->end(_wiring.ports);
+  } catch (const std::exception &failure) {
+    log(Level::error, Tag::nod, bound, std::format("as it ends: {}", failure.what()));
+  }
 }
 
 // Against the ports and params the bind found, so a line is refused as it runs. A node

@@ -267,6 +267,7 @@ private:
   void point_readers(const std::string &name, std::uint32_t slot);
   void drop_commands(Bound &bound);
   void close_files(Bound &bound);
+  void end_operator(Bound &bound);
   void log(Level level, Tag tag, const Bound &bound, std::string_view text) const;
   Bound *find(std::string_view node);
   const Held *held(std::string_view name) const;
