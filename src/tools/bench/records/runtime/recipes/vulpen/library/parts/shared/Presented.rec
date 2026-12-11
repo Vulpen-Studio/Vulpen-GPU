@@ -13,6 +13,17 @@ game sends "wave: verify" -> "this terminal is game's, so `wave: verify` runs in
 game sends "wave:\tverify" -> "this terminal is game's, so `wave:\tverify` runs in wave's desk; `view switch wave` goes there"
 room sends "level: verify" -> ""
 
+## Presented.h/chain_last
+every desk, from "ide.desks.cli.editor.text" -> "ide.desks.cli.editor.text"
+every desk, from "ide.desks.wave.editor.text" -> "ide.desks.cli.editor.text"
+every desk, from "ide.palette" -> "ide.palette"
+every desk, from "nowhere" -> "nowhere"
+looped, from "ide.desks.game.editor.text" -> "ide.desks.game.editor.text"
+start desk's editor left out, from "ide.desks.cli.editor.text" -> "ide.desks.cli.editor.text"
+start desk's editor left out, from "ide.desks.game.editor.text" -> "ide.desks.wave.editor.text"
+start desk's editor left out, from "ide.desks.wave.editor.text" -> "ide.desks.wave.editor.text"
+three editors, from "ide.desks.game.editor.text" -> "ide.desks.cli.editor.text"
+
 ## Presented.h/deck_shows
 holds "", shown "a", presented "a" -> ""
 holds "a,,b", shown "", presented "" -> "a"
@@ -36,6 +47,24 @@ project "game", view "wave" -> false
 project none, view "" -> true
 project none, view "room" -> true
 
+## Presented.h/desk_members
+every desk, "ide.desks.cli" -> []
+every desk, "ide.desks.cli.editor" -> []
+every desk, "ide.desks.cli.editor.text" -> ["ide.desks.cli.editor.text for :", "ide.desks.wave.editor.text for wave"]
+every desk, "ide.desks.cli.graph.graph" -> []
+every desk, "ide.desks.cli.output" -> ["ide.desks.cli.output for :", "ide.desks.wave.output for wave", "ide.desks.game.output for game"]
+every desk, "ide.desks.wave.editor.text" -> ["ide.desks.cli.editor.text for :", "ide.desks.wave.editor.text for wave"]
+every desk, "ide.palette" -> []
+every desk, "nowhere" -> []
+start desk's editor left out, "ide.desks.cli" -> []
+start desk's editor left out, "ide.desks.cli.editor" -> []
+start desk's editor left out, "ide.desks.cli.editor.text" -> ["ide.desks.wave.editor.text for wave", "ide.desks.game.editor.text for game"]
+start desk's editor left out, "ide.desks.cli.graph.graph" -> []
+start desk's editor left out, "ide.desks.cli.output" -> ["ide.desks.cli.output for :", "ide.desks.wave.output for wave", "ide.desks.game.output for game"]
+start desk's editor left out, "ide.desks.wave.editor.text" -> ["ide.desks.wave.editor.text for wave", "ide.desks.game.editor.text for game"]
+start desk's editor left out, "ide.palette" -> []
+start desk's editor left out, "nowhere" -> []
+
 ## Presented.h/desk_node
 "ide.desks.cli", desk for "wave" -> "ide.desks.cli"
 "ide.desks.cli.editor.text", desk for "" -> "ide.desks.cli.editor.text"
@@ -47,6 +76,11 @@ project none, view "room" -> true
 "ide.desks.cli.output", desk for "wave" -> "ide.desks.wave.output"
 "ide.palette", desk for "wave" -> "ide.palette"
 "nowhere", desk for "wave" -> "nowhere"
+start desk's editor left out, "ide.desks.cli.editor.text", desk for "" -> ""
+start desk's editor left out, "ide.desks.cli.editor.text", desk for "gone" -> ""
+start desk's editor left out, "ide.desks.cli.editor.text", desk for "room" -> "ide.desks.game.editor.text"
+start desk's editor left out, "ide.desks.cli.editor.text", desk for "wave" -> "ide.desks.wave.editor.text"
+start desk's editor left out, "ide.desks.cli.output", desk for "" -> "ide.desks.cli.output"
 
 ## Presented.h/desk_view
 project "", current "wave", shown "" -> ""
@@ -59,6 +93,17 @@ project "game", current "wave", shown "room" -> "room"
 project "game", current "wave", shown "wave" -> "game"
 project "gone", current "gone", shown "" -> "gone"
 project none, current "room", shown "wave" -> "room"
+
+## Presented.h/held_param
+"ide.desks.cli.editor" "find" -> "no"
+"ide.desks.cli.editor.text" "file" -> ""
+"ide.desks.cli.editor.text" "project" -> ":"
+"ide.desks.game.editor.text" "files" -> ""
+"ide.desks.wave.editor" "text.files" -> "/views/wave/Wave.comp,/views/wave/Wave.cpp"
+"ide.desks.wave.editor.text" "files" -> "/views/wave/Wave.comp,/views/wave/Wave.cpp"
+"ide.desks.wave.editors" "files" -> ""
+"nowhere" "files" -> ""
+wave's editor's text a node of its own, files -> "/views/wave/inner.md"
 
 ## Presented.h/holds
 "" holds "" -> true
@@ -117,6 +162,29 @@ holds: split, the names joined are the names, while none is empty or holds a com
 ~(["z /-\\/9", " \n\x00-\xc3", "\",\".\t\xffa._"]) -> "z /-\\/9, \n\x00-\xc3,\",\".\t\xffa._"
 ~(["z/A0", "_a"]) -> "z/A0,_a"
 ~(["z\\--", "\t\".9zA=\"", ",,,=", "/.\xa9\xa9A\n\"", "#/z"]) -> "z\\--,\t\".9zA=\",,,,=,/.\xa9\xa9A\n\",#/z"
+
+## Presented.h/listed_elsewhere
+a node of no desk -> none
+every desk, "file" lists "/views/notes.md", desk for "wave" -> none
+every desk, "files" lists "", desk for "wave" -> none
+every desk, "files" lists "/views/game/view.vlp", desk for "room" -> none
+every desk, "files" lists "/views/game/view.vlp", desk for "wave" -> none
+every desk, "files" lists "/views/notes.md", desk for "" -> none
+every desk, "files" lists "/views/notes.md", desk for "wave" -> ":"
+every desk, "files" lists "/views/wave/Wave", desk for "" -> none
+every desk, "files" lists "/views/wave/Wave.cpp", desk for "" -> "wave"
+every desk, "files" lists "/views/wave/Wave.cpp", desk for "room" -> "wave"
+every desk, "files" lists "/views/wave/Wave.cpp", desk for "wave" -> none
+start desk's editor left out, "file" lists "/views/notes.md", desk for "wave" -> none
+start desk's editor left out, "files" lists "", desk for "wave" -> none
+start desk's editor left out, "files" lists "/views/game/view.vlp", desk for "room" -> none
+start desk's editor left out, "files" lists "/views/game/view.vlp", desk for "wave" -> "game"
+start desk's editor left out, "files" lists "/views/notes.md", desk for "" -> none
+start desk's editor left out, "files" lists "/views/notes.md", desk for "wave" -> none
+start desk's editor left out, "files" lists "/views/wave/Wave", desk for "" -> none
+start desk's editor left out, "files" lists "/views/wave/Wave.cpp", desk for "" -> "wave"
+start desk's editor left out, "files" lists "/views/wave/Wave.cpp", desk for "room" -> "wave"
+start desk's editor left out, "files" lists "/views/wave/Wave.cpp", desk for "wave" -> none
 
 ## Presented.h/param_value
 "" -> ""

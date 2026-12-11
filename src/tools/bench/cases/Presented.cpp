@@ -59,6 +59,59 @@ Node deck(std::string holds, std::string shown) {
   return node("deck", std::move(params));
 }
 
+Node member(std::string name, std::string recipe, std::vector<Param> params) {
+  Node made = node(std::move(name), std::move(params));
+  made.recipe = std::move(recipe);
+  return made;
+}
+
+// The start view's desk and two projects' desks, game's with no editor, as the desks
+// part adds them, each node a line names from outside naming the view its desk is for,
+// each editor the files it holds. Wave's editor hands the chain of editors on to the
+// start desk's, which keeps the last and hands it on past the desks.
+View desks() {
+  return {
+      .name = "ide",
+      .nodes = {member("ide.desks", "desks", {}),
+                member("ide.desks.cli", "", {}),
+                member("ide.desks.cli.output", "switch", {{"project", ":"}}),
+                member("ide.desks.cli.editor",
+                       "text-area",
+                       {{"text.project", ":"},
+                        {"find", "no"},
+                        {"text.files", "/views/notes.md"}}),
+                member("ide.desks.wave.output", "switch", {{"project", "wave"}}),
+                member("ide.desks.wave.editor",
+                       "text-area",
+                       {{"text.project", "wave"},
+                        {"text.files", "/views/wave/Wave.comp,/views/wave/Wave.cpp"}}),
+                member("ide.desks.game.output", "switch", {{"project", "game"}}),
+                member("ide.palette", "palette", {})},
+      .connections = {connection("wave.editors",
+                                 "ide.desks.wave.editor.text.editors",
+                                 {"ide.desks.cli.editor.text.before"}),
+                      connection("editors",
+                                 "ide.desks.cli.editor.text.editors",
+                                 {"ide.docking.before"})}};
+}
+
+// As desks(), but the start view's desk left its editor out, as a hide took it, and
+// game's desk has one, which hands the chain on to wave's, the last, which hands it on
+// to none.
+View left_out() {
+  View made = desks();
+  std::erase_if(made.nodes,
+                [](const Node &each) { return each.name == "ide.desks.cli.editor"; });
+  made.nodes.push_back(
+      member("ide.desks.game.editor",
+             "text-area",
+             {{"text.project", "game"}, {"text.files", "/views/game/view.vlp"}}));
+  made.connections = {connection("game.editors",
+                                 "ide.desks.game.editor.text.editors",
+                                 {"ide.desks.wave.editor.text.before"})};
+  return made;
+}
+
 } // namespace
 
 void cases(Bench &bench) {
@@ -199,28 +252,7 @@ void cases(Bench &bench) {
 
   bench.check("Presented.h/desk_node", [](Rows &rows) {
     const Hosted hosted;
-    const auto member =
-        [](std::string name, std::string recipe, std::vector<Param> params) {
-          Node made = node(std::move(name), std::move(params));
-          made.recipe = std::move(recipe);
-          return made;
-        };
-    // The start view's desk and two projects' desks, game's with no editor, as the desks
-    // part adds them, each node a line names from outside naming the view its desk is
-    // for.
-    const View ide{
-        .name = "ide",
-        .nodes = {
-            member("ide.desks", "desks", {}),
-            member("ide.desks.cli", "", {}),
-            member("ide.desks.cli.output", "switch", {{"project", ":"}}),
-            member("ide.desks.cli.editor",
-                   "text-area",
-                   {{"text.project", ":"}, {"find", "no"}}),
-            member("ide.desks.wave.output", "switch", {{"project", "wave"}}),
-            member("ide.desks.wave.editor", "text-area", {{"text.project", "wave"}}),
-            member("ide.desks.game.output", "switch", {{"project", "game"}}),
-            member("ide.palette", "palette", {})}};
+    const View ide = desks();
     for (const auto &[named, view] : std::vector<std::pair<std::string, std::string>>{
              {"ide.desks.cli.output", ""},
              {"ide.desks.cli.output", "wave"},
@@ -236,6 +268,75 @@ void cases(Bench &bench) {
                            escaped(named),
                            escaped(view),
                            escaped(desk_node(hosted, ide, named, view))));
+    // The start desk left its editor out: each other desk's stands for the one a line
+    // names, and while the start desk shows, none does, never a hidden desk's.
+    const View without = left_out();
+    for (const auto &[named, view] : std::vector<std::pair<std::string, std::string>>{
+             {"ide.desks.cli.editor.text", "wave"},
+             {"ide.desks.cli.editor.text", "room"},
+             {"ide.desks.cli.editor.text", ""},
+             {"ide.desks.cli.editor.text", "gone"},
+             {"ide.desks.cli.output", ""}})
+      rows.row(std::format("start desk's editor left out, {}, desk for {} -> {}",
+                           escaped(named),
+                           escaped(view),
+                           escaped(desk_node(hosted, without, named, view))));
+  });
+
+  // What stands for a desk's node in each desk, as a line names the start desk's: each
+  // node of its recipe with its project param as far inside it, or, where the desk named
+  // left that kind of panel out, each other desk's node in that place.
+  bench.check("Presented.h/desk_members", [](Rows &rows) {
+    for (const auto &[what, ide] : std::vector<std::pair<std::string, View>>{
+             {"every desk", desks()}, {"start desk's editor left out", left_out()}})
+      for (const std::string_view named : {"ide.desks.cli.editor.text",
+                                           "ide.desks.cli.editor",
+                                           "ide.desks.cli.output",
+                                           "ide.desks.wave.editor.text",
+                                           "ide.desks.cli.graph.graph",
+                                           "ide.desks.cli",
+                                           "ide.palette",
+                                           "nowhere"}) {
+        std::vector<std::string> found;
+        desk_members(
+            ide,
+            named,
+            [&](const Node &each, std::string_view inside, const Param &project) {
+              found.push_back(
+                  std::format("{}{} for {}", each.name, inside, project.value));
+            });
+        rows.row(
+            std::format("{}, {} -> {}", what, escaped(named), show(found, rows.names())));
+      }
+  });
+
+  // The last of the chain a desk's node is a member of: its before connections followed
+  // across the desks, never past them, and no further than there are members, as
+  // connections that loop would go on.
+  bench.check("Presented.h/chain_last", [](Rows &rows) {
+    View three = desks();
+    three.nodes.push_back(
+        member("ide.desks.game.editor", "text-area", {{"text.project", "game"}}));
+    three.connections.push_back(connection("game.editors",
+                                           "ide.desks.game.editor.text.editors",
+                                           {"ide.desks.wave.editor.text.before"}));
+    View looped = left_out();
+    looped.connections.push_back(connection("wave.editors",
+                                            "ide.desks.wave.editor.text.editors",
+                                            {"ide.desks.game.editor.text.before"}));
+    for (const auto &[what, ide, from] :
+         std::vector<std::tuple<std::string, View, std::string>>{
+             {"every desk", desks(), "ide.desks.wave.editor.text"},
+             {"every desk", desks(), "ide.desks.cli.editor.text"},
+             {"every desk", desks(), "ide.palette"},
+             {"every desk", desks(), "nowhere"},
+             {"three editors", three, "ide.desks.game.editor.text"},
+             {"start desk's editor left out", left_out(), "ide.desks.game.editor.text"},
+             {"start desk's editor left out", left_out(), "ide.desks.wave.editor.text"},
+             {"start desk's editor left out", left_out(), "ide.desks.cli.editor.text"},
+             {"looped", looped, "ide.desks.game.editor.text"}})
+      rows.row(std::format(
+          "{}, from {} -> {}", what, escaped(from), escaped(chain_last(ide, from))));
   });
 
   bench.check("Presented.h/wanted", [](Rows &rows) {
@@ -263,6 +364,32 @@ void cases(Bench &bench) {
       rows.row(std::format("{} -> {}", escaped(key), escaped(param_value(held, key))));
   });
 
+  // A param as the lines so far left the view holding it: the node's own, or that of
+  // the node using the recipe it is inside, named from it, the closest holding it.
+  bench.check("Presented.h/held_param", [](Rows &rows) {
+    const View ide = desks();
+    for (const auto &[named, key] :
+         std::vector<std::pair<std::string_view, std::string_view>>{
+             {"ide.desks.wave.editor.text", "files"},
+             {"ide.desks.wave.editor", "text.files"},
+             {"ide.desks.cli.editor.text", "project"},
+             {"ide.desks.cli.editor", "find"},
+             {"ide.desks.cli.editor.text", "file"},
+             {"ide.desks.wave.editors", "files"},
+             {"ide.desks.game.editor.text", "files"},
+             {"nowhere", "files"}})
+      rows.row(std::format("{} {} -> {}",
+                           escaped(named),
+                           escaped(key),
+                           escaped(held_param(ide, named, key))));
+    View inner = desks();
+    inner.nodes.push_back(
+        node("ide.desks.wave.editor.text", {{"files", "/views/wave/inner.md"}}));
+    rows.row(
+        std::format("wave's editor's text a node of its own, files -> {}",
+                    escaped(held_param(inner, "ide.desks.wave.editor.text", "files"))));
+  });
+
   bench.sweep("Presented.h/split_names", split_names, domain::Word{});
   bench.check("Presented.h/split_names", [](Rows &rows) {
     for (const std::string_view joined : {"a,b", "a,,b", ",a,", "", ",", "a b,c", "a"})
@@ -281,6 +408,41 @@ void cases(Bench &bench) {
                                    }) ||
                split_names(joined_names(names)) == names;
       });
+
+  // The desk whose editor lists a file, as open names the start desk's editor, while
+  // that desk is not the one shown: the desk shown never counts, nor a name a listed
+  // one only begins with.
+  bench.check("Presented.h/listed_elsewhere", [](Rows &rows) {
+    const Hosted hosted;
+    for (const auto &[what, ide] : std::vector<std::pair<std::string, View>>{
+             {"every desk", desks()}, {"start desk's editor left out", left_out()}})
+      for (const auto &[key, file, view] :
+           std::vector<std::tuple<std::string, std::string, std::string>>{
+               {"files", "/views/wave/Wave.cpp", ""},
+               {"files", "/views/wave/Wave.cpp", "wave"},
+               {"files", "/views/wave/Wave.cpp", "room"},
+               {"files", "/views/notes.md", "wave"},
+               {"files", "/views/notes.md", ""},
+               {"files", "/views/game/view.vlp", "room"},
+               {"files", "/views/game/view.vlp", "wave"},
+               {"files", "/views/wave/Wave", ""},
+               {"files", "", "wave"},
+               {"file", "/views/notes.md", "wave"}})
+        rows.row(std::format(
+            "{}, {} lists {}, desk for {} -> {}",
+            what,
+            escaped(key),
+            escaped(file),
+            escaped(view),
+            show(listed_elsewhere(
+                     hosted, ide, "ide.desks.cli.editor.text", key, file, view),
+                 rows.names())));
+    rows.row(std::format(
+        "a node of no desk -> {}",
+        show(listed_elsewhere(
+                 hosted, desks(), "ide.palette", "files", "/views/notes.md", "wave"),
+             rows.names())));
+  });
 
   bench.check("Presented.h/deck_shows", [](Rows &rows) {
     const auto hosts = [](std::string_view name) { return name != "closed"; };
