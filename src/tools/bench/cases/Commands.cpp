@@ -192,6 +192,9 @@ public:
             ? std::format("end step, group {}", groups->last)
             : std::format("end step, groups {} to {}", groups->first, groups->last));
   }
+  void drop_step() override {
+    asked.emplace_back("drop step");
+  }
   FilePort &files() override {
     return _files;
   }

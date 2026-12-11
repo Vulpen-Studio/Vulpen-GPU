@@ -48,6 +48,8 @@ public:
   // (ViewLookup::begin_step).
   void begin(std::string_view line, std::string_view view);
   void end(std::optional<Groups> groups);
+  // The line keeps no step, as a switch or a focus.
+  void drop();
   // A view the line runs changes, as it was before its first change, and whether it is a
   // project, as a step keeps an app's view whole only when the line named it, and else
   // only what it hosts, while the line changed what is hosted.

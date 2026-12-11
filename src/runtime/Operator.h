@@ -769,6 +769,11 @@ public:
   // A name the line left out, as the command chose it, which the log keeps at that place
   // among its arguments, so a replay does what the line did (V08).
   virtual void keep_name(std::size_t at, std::string_view name) = 0;
+  // The line only moved where a person looks, as a switch of the view lines go to or a
+  // focus does: it is no undo step, whatever params it set, and the lines the parts send
+  // in answer join none, so undo never takes back what moving around left. Only the
+  // line a person ran counts, not one a line it runs sends.
+  virtual void no_step() = 0;
 
 protected:
   ~Call() = default;

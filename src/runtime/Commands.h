@@ -66,6 +66,8 @@ public:
   // after it, with the groups of the session log its primitives joined, none for none.
   virtual void begin_step(std::string_view line, std::string_view view) = 0;
   virtual void end_step(std::optional<Groups> groups) = 0;
+  // Ends the line's step keeping nothing, as a switch or a focus is no step.
+  virtual void drop_step() = 0;
   // The file port the lines reach files through, which keeps each change of a step.
   virtual FilePort &files() = 0;
   // How many steps undo can take back now in a view, by its name.
@@ -344,6 +346,7 @@ private:
   bool _joining = false;      // the line about to run joins _answered's group
   bool _discarding = false;   // the line running keeps nothing
   bool _replaying = false;    // what runs, the log kept already
+  bool _stepless = false;     // the person's line said it only moved where one looks
   const Command _quit;
   const Command _quit_force;
   const Command _source;

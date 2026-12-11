@@ -684,6 +684,9 @@ public:
   void keep_name(std::size_t at, std::string_view name) override {
     kept.push_back(std::format("{} at {}", name, at));
   }
+  void no_step() override {
+    kept.emplace_back("no step");
+  }
 
 private:
   mutable std::vector<std::string_view> _arguments; // what arguments handed out last
@@ -727,6 +730,7 @@ public:
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view, std::string_view) override {}
   void end_step(std::optional<Groups>) override {}
+  void drop_step() override {}
   FilePort &files() override {
     return _files;
   }
@@ -795,6 +799,7 @@ public:
     return {};
   }
   void keep_name(std::size_t, std::string_view) override {}
+  void no_step() override {}
 };
 
 // A part's operator as its node runs it: bound by the fake bind with the params given,

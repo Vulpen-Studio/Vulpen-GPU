@@ -1244,6 +1244,10 @@ void Views::end_step(std::optional<Groups> groups) {
   _steps->end(groups);
 }
 
+void Views::drop_step() {
+  _steps->drop();
+}
+
 FilePort &Views::files() {
   return _steps->files();
 }

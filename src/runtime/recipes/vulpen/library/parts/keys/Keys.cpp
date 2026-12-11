@@ -229,6 +229,7 @@ class Keys final : public VP::Operator {
   void command(VP::Call &call) override {
     if (!call.is(_focus))
       return;
+    call.no_step(); // where a person looks, as a switch
     if (call.arguments().empty()) {
       _next.emplace();
       return;

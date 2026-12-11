@@ -209,6 +209,10 @@ public:
   const std::optional<std::pair<std::size_t, std::string>> &left_out() const {
     return _left_out;
   }
+  // Whether the command said its line only moved where a person looks.
+  bool stepless() const {
+    return _no_step;
+  }
 
 private:
   bool is(Command command) const override {
@@ -253,6 +257,9 @@ private:
   void keep_name(std::size_t at, std::string_view name) override {
     _left_out.emplace(at, std::string(name));
   }
+  void no_step() override {
+    _no_step = true;
+  }
   static const View &found(const View *view) {
     if (!view)
       throw std::runtime_error("no view to read yet");
@@ -269,6 +276,7 @@ private:
   const std::filesystem::path _from;
   std::string _reply;
   std::optional<std::pair<std::size_t, std::string>> _left_out;
+  bool _no_step = false;
 };
 
 } // namespace
@@ -579,6 +587,8 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
            arguments,
            std::move(from));
   spec->handler->command(call);
+  if (call.stepless() && _depth == 1)
+    _stepless = true;
   if (const auto &left = call.left_out()) {
     const std::size_t at =
         kept.size() - (arguments.size() - (unnamed ? 1 : 0)) + left->first;
@@ -747,6 +757,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   // The group the line opens, which run opens again, as it does for each line: those of
   // a file source runs open theirs after it, and the step spans them all.
   std::size_t first = 0;
+  _stepless = false;
   if (steps) {
     first = _session.open();
     _views->begin_step(line, view_in(words_of(line)));
@@ -762,6 +773,12 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   const auto end_step = [&] {
     if (!steps)
       return;
+    // A switch or a focus is no step, and what the parts answer it joins none (Call).
+    if (std::exchange(_stepless, false)) {
+      _answered.reset();
+      _views->drop_step();
+      return;
+    }
     std::optional<Groups> spanned;
     if (_session.size() > from) {
       spanned = Groups{.first = first, .last = _session.group()};
@@ -967,6 +984,7 @@ void Commands::command(Call &call) {
   } else if (call.is(_source)) {
     source(call.arguments().front());
   } else if (call.is(_switch)) {
+    call.no_step();
     switch_to(call.arguments().empty() ? std::string_view() : call.arguments().front());
     call.reply(_current.empty()
                    ? std::string("lines go to the view vulpen started with now")

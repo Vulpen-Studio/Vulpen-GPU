@@ -1851,6 +1851,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } else if (call.is(_maximize)) {
       docking.maximize(call, panel);
     } else if (call.is(_focus)) {
+      call.no_step(); // where a person looks, as a switch
       docking.focus(call, panel);
     }
   }

@@ -408,6 +408,10 @@ void Undo::begin(std::string_view line, std::string_view view) {
   add_homes(_step->homes, _step->hosted, _views);
 }
 
+void Undo::drop() {
+  _step.reset();
+}
+
 void Undo::note(std::string_view name, bool project, const View &before) {
   if (_step && std::ranges::none_of(_step->views, [&](const Step::Viewed &viewed) {
         return viewed.name == name;
