@@ -8,6 +8,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // The library's shared/Words.h: how the editor and the terminal take a text's rows and
@@ -180,6 +181,26 @@ void cases(Bench &bench) {
   });
 
   bench.sweep("Words.h/wrap_end", wrap_end);
+  // A row cut where no blank is, its room ending inside a letter of two or three bytes
+  // after the row's first, which the sweep's texts never reach: the cut steps back to the
+  // letter's start, so no piece of a row starts inside a character. Only a letter wider
+  // than the whole room passes it.
+  bench.check("Words.h/wrap_end", [](Rows &rows) {
+    for (const auto &[text, from, room] :
+         std::vector<std::tuple<std::string_view, std::size_t, std::size_t>>{
+             {"a\xC3\xA9", 0, 2},
+             {"a\xE2\x82\xAC", 0, 2},
+             {"a\xE2\x82\xAC", 0, 3},
+             {"\xC3\xA9\xC3\xA9", 0, 3},
+             {"ab\xC3\xA9", 1, 2},
+             {"a\xC3\xA9", 0, 1},
+             {"\xE2\x82\xAC", 0, 1}})
+      rows.row(std::format("{} from {}, room {} -> {}",
+                           escaped(text),
+                           from,
+                           room,
+                           wrap_end(text, from, room)));
+  });
   bench.holds(
       "Words.h/wrap_end",
       "a row wrapped from a character on ends past it, within the text; cut where "
