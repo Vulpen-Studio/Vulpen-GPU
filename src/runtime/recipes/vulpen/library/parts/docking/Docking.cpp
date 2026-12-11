@@ -626,7 +626,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "the panel holding it, but for a desk, which panel move moves "
                          "and view switch shows; a kind whose panels all hid goes from "
                          "its desk, nodes and all, but not while its editor holds "
-                         "changes");
+                         "changes, and an editor holding no file stays, for open");
     _show =
         node.command("panel show <node>",
                      "gives a panel hidden its room again, as its docks' ratios were "
@@ -1209,7 +1209,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // Its panels param names the kinds whose panels show, as a hide or a show leaves them,
   // so the desk comes next with those and leaves out each kind whose panels all hid, and
   // still each kind no panel seated holds that it names, as one being added back; a panel
-  // a maximize hid counts as shown, as it hides the others only for a while.
+  // a maximize hid counts as shown, as it hides the others only for a while, and so does
+  // one whose editor holds no file (holds_kind).
   void hold_shown(VP::Call &call) {
     const VP::View &view = *call.view(_view);
     still_maximized(view);
@@ -1224,7 +1225,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (left_out(kind) ? std::ranges::find(named, kind) != named.end()
                          : std::ranges::any_of(_seated, [&](const Seated &seated) {
                              return has_kind(seated.kind, kind) &&
-                                    shows_in(view, seated.panel);
+                                    holds_kind(view, seated);
                            }))
         listed.append(listed.empty() ? "" : ",").append(kind);
     std::string now;
@@ -1247,9 +1248,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       return has_kind(own->kind, kind) &&
              std::ranges::none_of(_seated, [&](const Seated &seated) {
                return seated.panel != panel && has_kind(seated.kind, kind) &&
-                      shows_in(view, seated.panel);
+                      holds_kind(view, seated);
              });
     });
+  }
+
+  // Whether a seated panel keeps its kinds on its desk: while it shows, or while its
+  // editor holds no file, as closing the last one hid it, so open shows it again and a
+  // restart's desk holds it alike (V08), with nothing in it to keep.
+  bool holds_kind(const VP::View &view, const Seated &seated) const {
+    if (shows_in(view, seated.panel))
+      return true;
+    const std::optional<Content> held = content_of(view, seated.panel);
+    const VP_VIEW::Editor *const editor = held ? editor_of(*held) : nullptr;
+    return editor && editor->count() == 0;
   }
 
   // Whether a panel gets room in the view as the lines so far left it: each dock above
