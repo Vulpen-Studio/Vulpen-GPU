@@ -115,6 +115,46 @@ void cases(Bench &bench) {
           escaped(project_of(hosted, projects(hosted.views.at("top"), "ide"), current))));
   });
 
+  // The start view as the ide runs: the cli's, an app, hosting the ide, an app beside it,
+  // and the projects, so a line addressed to the ide or the start view reaches none.
+  const auto apps_beside = [] {
+    Hosted hosted;
+    hosted.views[""] = {.name = "cli",
+                        .file = "/apps/cli/view.vlp",
+                        .children = {{.name = "ide", .file = "/apps/ide/view.vlp"},
+                                     child("wave"),
+                                     child("game")}};
+    return hosted;
+  };
+
+  bench.check("Presented.h/project_reached", [&](Rows &rows) {
+    const Hosted hosted = apps_beside();
+    for (const std::string_view view : {"wave", "game", "room", "ide", "", "gone"})
+      rows.row(
+          std::format("{} -> {}", escaped(view), escaped(project_reached(hosted, view))));
+  });
+
+  bench.check("Presented.h/another_project", [&](Rows &rows) {
+    const Hosted hosted = apps_beside();
+    for (const auto &[project, line] :
+         std::vector<std::pair<std::string_view, std::string_view>>{
+             {"game", "verify"},
+             {"game", "game: verify"},
+             {"game", "room: verify"},
+             {"game", "wave: verify"},
+             {"game", "  wave:   verify"},
+             {"game", "ide: panel focus tree"},
+             {"game", ": echo hi"},
+             {"game", "gone: verify"},
+             {"room", "level: verify"},
+             {"game", ""}})
+      rows.row(
+          std::format("{} sends {} -> {}",
+                      project,
+                      escaped(line),
+                      escaped(another_project(hosted, project, line, "this terminal"))));
+  });
+
   bench.check("Presented.h/desk_holds", [](Rows &rows) {
     const Hosted hosted;
     for (const auto &[project, view] :

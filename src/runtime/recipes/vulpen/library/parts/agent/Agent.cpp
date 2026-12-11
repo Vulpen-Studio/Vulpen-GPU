@@ -11,6 +11,7 @@
 #include "Seen.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Presented.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -824,8 +825,9 @@ class Agent final : public VP::Operator {
 
   // As if typed where the person typed ai, shown apart by a blank line on either side,
   // what it answered under it. A line refused answers nothing and says why in the log,
-  // which a later frame reads. The first line names the turn that sent it, none from a
-  // person's own Claude Code.
+  // which a later frame reads, as one a project's conversation sends to another project,
+  // which runs in that project's desk (another_project). The first line names the turn
+  // that sent it, none from a person's own Claude Code.
   void run(VP::Cook &frame, const std::string &stem, std::string_view text) {
     const std::size_t named = std::min(text.find('\n'), text.size());
     const std::string_view after = text.substr(std::min(named + 1, text.size()));
@@ -836,10 +838,15 @@ class Agent final : public VP::Operator {
     Said &said = chat ? chat->said : _plain;
     said.print({});
     said.print(std::string(ran_mark).append(line));
-    if (const std::string refusal = chat && !chat->view.empty() && !frame.view(chat->view)
-                                        ? closed(*chat)
-                                        : refused(text.substr(0, named), line, allowed);
-        !refusal.empty()) {
+    std::string refusal = chat && !chat->view.empty() && !frame.view(chat->view)
+                              ? closed(*chat)
+                              : refused(text.substr(0, named), line, allowed);
+    if (refusal.empty() && chat && !chat->view.empty()) {
+      const auto view_of = [&](std::string_view name) { return frame.view(name); };
+      refusal =
+          another_project(view_of, chat->view, line, std::format("#{}", chat->number));
+    }
+    if (!refusal.empty()) {
       said.say(refusal, answer_indent);
       said.print({});
       frame.files().save(reply(stem, ".ran"), "refused: " + refusal);
@@ -865,23 +872,23 @@ class Agent final : public VP::Operator {
         chat.number);
   }
 
-  // As a terminal sends it: to the view the conversation's lines go to, its paths from
-  // the folder ai was typed in, as run refuses a conversation's line once that view
-  // closed; a person's own Claude Code's to the view lines go to now. A line that moved
-  // the view lines go to, as view load does, takes the conversation's on with it.
+  // As a terminal sends it: to the project the conversation began in, which a line
+  // moving the view lines go to, as view load does, leaves it in, its paths from the
+  // folder ai was typed in, as run refuses a conversation's line once that view closed;
+  // one begun in the start view's to the view lines go to now, as that view's terminal
+  // sends one, its paths from that view's folder; a person's own Claude Code's to the
+  // view lines go to now.
   std::string send(VP::Cook &frame, Chat *chat, const std::string &line) {
-    const std::string now(frame.commands().current());
-    const bool kept = chat && (chat->view.empty() || frame.view(chat->view));
-    const std::string view = kept ? chat->view : now;
-    const std::string answered = frame.commands().send_typed(
+    const bool own = chat && !chat->view.empty() && frame.view(chat->view);
+    const std::string view = own ? chat->view : std::string(frame.commands().current());
+    const VP::View *const now = frame.view(view);
+    const std::string folder = own                    ? chat->folder
+                               : !chat                ? std::string()
+                               : now && !view.empty() ? now->file.parent_path().string()
+                                                      : chat->folder;
+    return frame.commands().send_typed(
         view.empty() || addressed(line) ? line : std::format("{}: {}", view, line),
-        kept ? chat->folder : std::string());
-    if (const std::string after(frame.commands().current()); chat && after != now) {
-      const VP::View *const moved = frame.view(after);
-      chat->view = after;
-      chat->folder = moved && !after.empty() ? moved->file.parent_path().string() : "";
-    }
-    return answered;
+        folder);
   }
 
   // A stopped turn's lines never act. Claude changes no param of this node, as a mode

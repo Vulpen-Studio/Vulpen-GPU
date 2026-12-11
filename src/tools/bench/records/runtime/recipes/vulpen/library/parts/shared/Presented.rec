@@ -1,5 +1,17 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/shared/Presented.h, a call each (src/tools/bench/bench.py).
 
+## Presented.h/another_project
+game sends "  wave:   verify" -> "this terminal is game's, so `wave:   verify` runs in wave's desk; `view switch wave` goes there"
+game sends "" -> ""
+game sends ": echo hi" -> ""
+game sends "game: verify" -> ""
+game sends "gone: verify" -> ""
+game sends "ide: panel focus tree" -> ""
+game sends "room: verify" -> ""
+game sends "verify" -> ""
+game sends "wave: verify" -> "this terminal is game's, so `wave: verify` runs in wave's desk; `view switch wave` goes there"
+room sends "level: verify" -> ""
+
 ## Presented.h/deck_shows
 holds "", shown "a", presented "a" -> ""
 holds "a,,b", shown "", presented "" -> "a"
@@ -118,6 +130,14 @@ current "gone" -> ""
 current "ide" -> ""
 current "room" -> "game"
 current "wave" -> "wave"
+
+## Presented.h/project_reached
+"" -> ""
+"game" -> "game"
+"gone" -> ""
+"ide" -> ""
+"room" -> "game"
+"wave" -> "wave"
 
 ## Presented.h/projects
 beside "" -> ["ide", "wave", "game"]

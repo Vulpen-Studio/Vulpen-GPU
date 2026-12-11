@@ -32,9 +32,10 @@ struct Chat {
 
   std::size_t number = 0;
   std::string session; // once the bridge names it
-  // The view its lines go to, empty for the start view, and the folder they count their
-  // paths from: where the person typed ai, or the view's a line it ran moved to; and the
-  // view whose terminal shows its rows, where it was last gone to.
+  // The view its lines go to, the project it began in, empty for the start view, whose
+  // conversation's lines go to the view lines go to now, and the folder they count their
+  // paths from, where the person typed ai; and the view whose terminal shows its rows,
+  // where it was last gone to.
   std::string view;
   std::string folder;
   std::string shown_in;

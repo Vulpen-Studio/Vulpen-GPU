@@ -1287,7 +1287,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Sends a line to the view it names, else to the current one, and returns what its
   // command answers; the line may switch the current view, which the next line follows.
+  // A project's desk's terminal refuses a line naming another project, which runs in
+  // that project's desk (another_project); the start view's runs it anywhere.
   std::string run(VP::Cook &frame, std::string_view line) {
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
+    if (const std::string refusal =
+            _project && *_project != start_project
+                ? another_project(view_of, *_project, line, "this terminal")
+                : std::string();
+        !refusal.empty()) {
+      frame.log(VP::Level::error, refusal);
+      return {};
+    }
     std::string answer = frame.commands().send_typed(address(line), _folder);
     follow(frame);
     // As the port answers it, a line, with the line break a reply ends with.

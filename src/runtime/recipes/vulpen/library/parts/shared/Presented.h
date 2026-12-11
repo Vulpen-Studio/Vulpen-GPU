@@ -69,6 +69,50 @@ bool desk_holds(const Find &view_of,
   return top.empty() ? view.empty() : holds(view_of, top, view);
 }
 
+// The project a line addressed to the view reaches: one the start view hosts and the
+// view is or is inside, but an app, as the ide is, whose manifest sits in the folder of
+// apps beside the start view's; empty for the start view, an app or a view none hosts.
+template <class Find>
+std::string_view project_reached(const Find &view_of, std::string_view view) {
+  const VP::View *const top = view_of(std::string_view());
+  if (!top || view.empty())
+    return {};
+  const auto apps = [](const std::filesystem::path &file) {
+    return std::filesystem::absolute(file).lexically_normal().parent_path().parent_path();
+  };
+  for (const VP::Child &child : top->children)
+    if (apps(child.file) != apps(top->file) && holds(view_of, child.name, view))
+      return child.name;
+  return {};
+}
+
+// The refusal of a line a project's terminal or conversation, as from names it, sends to
+// another project: they run their project's lines and those of none, as the engine's,
+// an app's and the start view's, and another project's run in that project's own desk,
+// which a person has open for it. Empty for a line that may run.
+template <class Find>
+std::string another_project(const Find &view_of,
+                            std::string_view project,
+                            std::string_view line,
+                            std::string_view from) {
+  const std::size_t first = line.find_first_not_of(' ');
+  if (first == std::string_view::npos)
+    return {};
+  const std::string_view word = line.substr(first, line.find(' ', first) - first);
+  if (!word.ends_with(':'))
+    return {};
+  const std::string_view other =
+      project_reached(view_of, word.substr(0, word.size() - 1));
+  if (other.empty() || other == project_reached(view_of, project))
+    return {};
+  return std::format("{} is {}'s, so `{}` runs in {}'s desk; `view switch {}` goes there",
+                     from,
+                     project,
+                     line.substr(first),
+                     other,
+                     other);
+}
+
 // The refusal of a line for a part the desk shown holds none of, as a desk a replay
 // brought back leaves out the kind of panel a hide took before the run ended: a desk's
 // lines never act in another, hidden desk, and panel focus of the kind brings one back.
