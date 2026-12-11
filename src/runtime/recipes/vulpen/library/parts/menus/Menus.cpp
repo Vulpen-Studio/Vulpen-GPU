@@ -36,8 +36,6 @@ namespace {
 
 // How a path from the prompt's folder starts when it names a file there or the folder.
 constexpr std::string_view here = "./";
-// The terminal's command a pressed line goes through.
-constexpr std::string_view type_word = "type";
 // The port the terminals come to, by which a begun line's terminal is found.
 constexpr std::string_view terminals_port = "terminals";
 // The most words such a column lists; for more, it shows the placeholder, whose press
@@ -152,6 +150,8 @@ class Menus final : public VP::Operator {
 
   void cook(VP::Cook &frame) override {
     read(frame.files());
+    for (const std::string &answer : std::exchange(_unseen, {}))
+      frame.log(VP::Level::info, answer);
     // A line opening it for something came in before this frame's pointer reached this
     // node, as the graph's right press sends it, so it opens where the frame left the
     // pointer.
@@ -742,26 +742,24 @@ class Menus final : public VP::Operator {
 
   // Through the terminal's type, which shows a line and its answer as typed; with no
   // terminal, a whole line runs as one typed at the graph's folder in the current view,
-  // the log showing its answer, and a begun one is refused, as only a terminal finishes
-  // it.
-  void run(VP::CommandPort &commands, const Handing &handing) const {
-    const bool terminal = registered(type_word, commands.usages());
+  // its answer kept for the next cook to log, as a command cannot (RV10), and a begun one
+  // is refused, as only a terminal finishes it.
+  void run(VP::CommandPort &commands, const Handing &handing) {
+    const bool terminal = registered(type_command, commands.usages());
     if (!handing.begun.empty() && !terminal)
       throw std::runtime_error(
           std::format("{} is begun for a terminal to finish, and none registers {}",
                       handing.line,
-                      type_word));
-    if (!handing.begun.empty()) {
-      commands.send(std::format("{} {} {}", type_word, handing.begun, handing.line));
-    } else if (terminal) {
-      commands.send(std::format("{} {}", type_word, handing.line));
-    } else {
-      const std::string_view now = commands.current();
-      commands.send_typed(now.empty() || addressed(handing.line)
-                              ? handing.line
-                              : std::format("{}: {}", now, handing.line),
-                          _place ? _place->folder : std::string());
-    }
+                      type_command));
+    const std::string sent = typed_line(handing.line, terminal, commands.current());
+    if (!handing.begun.empty())
+      commands.send(std::format("{} {} {}", type_command, handing.begun, handing.line));
+    else if (terminal)
+      commands.send(sent);
+    else if (std::string answer =
+                 commands.send_typed(sent, _place ? _place->folder : std::string());
+             !answer.empty())
+      _unseen.push_back(std::move(answer));
   }
 
   // Run once for what was pressed, a line joining several, or once for each, or begun,
@@ -928,6 +926,7 @@ class Menus final : public VP::Operator {
   std::string _returning;         // the node in focus as the menus opened
   glm::vec2 _pointer{};           // as the events so far left it
   bool _written = false;          // the columns are as the above say
+  std::vector<std::string> _unseen; // answers no terminal showed, for the next cook
 };
 
 } // namespace

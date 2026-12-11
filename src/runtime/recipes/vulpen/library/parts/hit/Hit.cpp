@@ -3,6 +3,7 @@
 #include "runtime/Operator.h"
 #include "shared/Ini.h"
 #include "shared/Params.h"
+#include "shared/Words.h"
 
 #include <glm/geometric.hpp>
 
@@ -21,9 +22,6 @@ namespace {
 // about in the press, and said, Who touched my clothes?" Mark 5:30
 
 constexpr float drag_from = 8.0f; // pixels the pointer goes from a press before it drags
-// The command a terminal in a window runs a line with, as typed, as a key or a menu
-// runs one.
-constexpr std::string_view type_command = "type";
 
 // Finds the Rect under the pointer, and a press there sends the command of the Item
 // shown in it: rects[i] is where items[i] shows, as a list hands them on; a press on its
@@ -55,7 +53,7 @@ class Hit final : public VP::Operator {
   void cook(VP::Cook &frame) override {
     if (!_held.empty())
       for (const std::string &line : std::exchange(_held, {}))
-        send(frame.commands(), line);
+        send(frame, line);
     for (const VP::Event &event : frame.input().events()) {
       if (event.kind == VP::Event::Kind::pointer) {
         _pointer = event.at;
@@ -128,15 +126,22 @@ class Hit final : public VP::Operator {
     if (_typed)
       _held.push_back(std::move(command));
     else
-      send(frame.commands(), command);
+      send(frame, command);
   }
 
-  // A press runs its line in the terminal, as a key's chord and a menu's line do, so the
+  // A press runs its line as typed, as a key's chord and a menu's line do, so the
   // terminal shows it and what it answers, and undo takes it back as one step; with no
-  // terminal in a window to type it, or typed=no, as it is.
-  void send(VP::CommandPort &commands, const std::string &line) const {
-    const bool terminal = _typed && registered(type_command, commands.usages());
-    commands.send(terminal ? std::format("{} {}", type_command, line) : line);
+  // terminal, the log shows its answer (RV10). With typed=no, as it is.
+  void send(VP::Cook &frame, const std::string &line) const {
+    VP::CommandPort &commands = frame.commands();
+    if (!_typed)
+      return static_cast<void>(commands.send(line));
+    const bool terminal = registered(type_command, commands.usages());
+    const std::string sent = typed_line(line, terminal, commands.current());
+    if (terminal)
+      commands.send(sent);
+    else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())
+      frame.log(VP::Level::info, answer);
   }
 
   // Past a few pixels from the press and off every Item, once: what takes it then, as a

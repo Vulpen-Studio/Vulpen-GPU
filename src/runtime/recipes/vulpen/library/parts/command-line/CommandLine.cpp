@@ -1731,6 +1731,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show_typed(ran);
       const std::size_t brought = _brought.size();
       const std::string answer = run(frame, ran);
+      if (_unseen && !answer.empty())
+        frame.log(VP::Level::info, answer);
       if (asks_help(ran))
         show_help(answer);
       else
@@ -1898,11 +1900,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           complete_word(frame);
         continue;
       }
-      // The line being typed goes back to its tab, as the line run may show another.
+      // The line being typed goes back to its tab, as the line run may show another. A
+      // terminal no one sees, its panel hidden, which leaves it no room, or of a desk not
+      // shown, as the chain's last types a line where the desk shown left its terminal
+      // out, logs what it answers, as no row shows it (RV10).
       const std::size_t before = _shown_chat;
       const std::string typed = std::exchange(_field.line, std::move(brought.text));
       const std::size_t caret = _field.caret;
+      const auto view_of = [&](std::string_view name) { return frame.view(name); };
+      _unseen = _area->extent.x == 0 || _area->extent.y == 0 ||
+                !desk_holds(view_of, _project, frame.commands().current());
       submit(frame);
+      _unseen = false;
       in_tab(before, [&] {
         _field.line = typed;
         _field.caret = caret;
@@ -3467,6 +3476,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::vector<std::string> _kept;         // the views the log keeps to, as it was told
   bool _prompted = false;
   bool _window = false;
+  bool _unseen = false;                  // the line running is one no row shown shows
   VP::TerminalPort *_terminal = nullptr; // while a person's keys edit the line there
   // In a window: what it reads and writes, and the line being typed.
   const VP_VIEW::Rect *_area = nullptr;

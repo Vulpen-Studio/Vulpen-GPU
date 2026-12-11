@@ -2,6 +2,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Ini.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <array>
@@ -23,9 +24,6 @@ namespace {
 
 constexpr std::string_view keymap_file = "keymap.ini";
 constexpr std::string_view typed_port = "typed";
-// The terminal's command a chord's line runs through, where one registers it, so the
-// terminal shows it and what it answers, as a line a person typed there (V06).
-constexpr std::string_view type_command = "type";
 // The keys a chord holds while it presses its last, as the input port names them; a bit
 // each, in this order, in what a chord holds.
 constexpr std::array<std::string_view, 4> modifiers{"shift", "control", "alt", "super"};
@@ -172,6 +170,19 @@ class Keys final : public VP::Operator {
                                   .name = std::string(modifiers[bit])});
   }
 
+  // A chord's line runs as typed, so the terminal shows it and what it answers, as a
+  // line a person typed there, and undo takes it back as one step (V06); with no
+  // terminal, the log shows its answer (RV10).
+  static void hand_on(VP::Cook &frame, std::string_view line) {
+    VP::CommandPort &commands = frame.commands();
+    const bool terminal = registered(type_command, commands.usages());
+    const std::string sent = typed_line(line, terminal, commands.current());
+    if (terminal)
+      commands.send(sent);
+    else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())
+      frame.log(VP::Level::info, answer);
+  }
+
   // False for what waits for the next frame, with all that came after it, so each lands
   // in the order it came: a key after a press, which may give another node the focus, or
   // after a chord, whose line may move it, or escape, with which the node in focus may
@@ -191,9 +202,7 @@ class Keys final : public VP::Operator {
     if (chord && !_typed->events.empty())
       return false;
     if (chord)
-      frame.commands().send(registered(type_command, frame.commands().usages())
-                                ? std::format("{} {}", type_command, chord->command)
-                                : chord->command);
+      hand_on(frame, chord->command);
     else
       _typed->events.push_back(event);
     refocus = chord || (event.kind == VP::Event::Kind::key && event.down &&

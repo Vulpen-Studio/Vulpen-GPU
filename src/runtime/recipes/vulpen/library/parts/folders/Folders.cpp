@@ -12,6 +12,7 @@
 #include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "shared/Scroll.h"
+#include "shared/Words.h"
 
 #include <glm/common.hpp>
 
@@ -57,9 +58,6 @@ constexpr std::size_t row_room = 4096;
 constexpr std::int32_t edge_room = 4;
 constexpr std::string_view root_param = "root";
 constexpr std::string_view open_param = "open";
-// The command a terminal in a window runs a line with, as typed, as a key or a menu
-// runs one.
-constexpr std::string_view type_command = "type";
 
 // A row of the tree, a folder or a file: its path from the root, by /, a folder's with no
 // / at its end, and how far down the tree it is.
@@ -467,9 +465,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     if (presses == 1)
       select(row);
     if (presses == 1 && row.folder)
-      type(frame.commands(), toggled(row));
+      type(frame, toggled(row));
     else if (presses == 2 && !row.folder)
-      type(frame.commands(), opened(row));
+      type(frame, opened(row));
   }
 
   // A right press on a row selects it, so the row the menu acts on stays lit, and opens
@@ -532,15 +530,15 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const bool open = is_open(row);
     const bool inside = at + 1 < _rows.size() && _rows[at + 1].depth > row.depth;
     if (key == "enter")
-      type(frame.commands(), row.folder ? toggled(row) : opened(row));
+      type(frame, row.folder ? toggled(row) : opened(row));
     else if ((key == "right" && row.folder && !open) || (key == "left" && open))
-      type(frame.commands(), toggled(row));
+      type(frame, toggled(row));
     else if (key == "right" && open && inside)
       go_to(at + 1);
     else if (key == "left" && row.depth > 0)
       go_to(holder_of(at));
     else if (key == "delete")
-      type(frame.commands(),
+      type(frame,
            std::format("remove {}{}",
                        row.folder ? "force " : "",
                        whole_of(row).generic_string()));
@@ -583,11 +581,16 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   // A line run in the terminal, as typed, so it shows there with what it answers, and
-  // undo takes it back as one step, as hit runs a press's; with no terminal, as it is.
-  static void type(VP::CommandPort &commands, std::string_view line) {
-    commands.send(registered(type_command, commands.usages())
-                      ? std::format("{} {}", type_command, line)
-                      : std::string(line));
+  // undo takes it back as one step, as hit runs a press's; with no terminal, the log
+  // shows its answer (RV10).
+  static void type(VP::Cook &frame, std::string_view line) {
+    VP::CommandPort &commands = frame.commands();
+    const bool terminal = registered(type_command, commands.usages());
+    const std::string sent = typed_line(line, terminal, commands.current());
+    if (terminal)
+      commands.send(sent);
+    else if (const std::string answer = commands.send_typed(sent, {}); !answer.empty())
+      frame.log(VP::Level::info, answer);
   }
 
   // The row tree show asked for, or a key selected, in view once the rows list it and a
