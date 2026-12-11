@@ -148,6 +148,14 @@ public:
     _flying.push_back({std::move(turn), number});
   }
 
+  // The turns in flight, as a node that goes stops each.
+  std::vector<std::string> turns() const {
+    std::vector<std::string> turns;
+    for (const Flying &each : _flying)
+      turns.push_back(each.turn);
+    return turns;
+  }
+
   void ended(std::string_view turn) {
     std::erase_if(_flying, [&](const Flying &each) { return each.turn == turn; });
   }

@@ -96,8 +96,8 @@ std::string_view after_first(std::string_view text) {
 // answers a turn of its own, so two answer at once, and each view goes on in its own, as
 // a desk of the ide holds its project's chats. Each line the agent runs is a step undo
 // takes back, and the session log keeps its edits but never ai, so a replay rebuilds
-// what it did without asking again (V08). A swap of this part's module cuts the answers
-// that run, as its mailbox goes with the old members, and goes on in their
+// what it did without asking again (V08). A swap of this part's module stops the answers
+// that run, as the view's close and the run's end do, and goes on in their
 // conversations, as quit restart does.
 class Agent final : public VP::Operator {
   void bind(VP::Bind &node) override {
@@ -683,6 +683,23 @@ class Agent final : public VP::Operator {
     clear_silent(files, _mailbox, _since);
     _held.expire(files);
     return true;
+  }
+
+  // As the node goes, at a swap of its module, its view's close or the run's end, each
+  // turn in flight stops, as ai stop stops one, so no claude acts on where nobody reads
+  // it, nor beside the one its conversation goes on with in the next run; the logs are
+  // kept.
+  void end(VP::FilePort &files) override {
+    if (_mailbox.empty())
+      return;
+    stop_turns(files);
+    for (Chat *const chat : _chats.all())
+      keep_said(files, *chat);
+  }
+
+  void stop_turns(VP::FilePort &files) const {
+    for (const std::string &turn : _chats.turns())
+      files.save((_mailbox / to_agent / stop_name(turn)).string(), "");
   }
 
   // Where a terminal in a window takes type wait, dots run there where the next lines of
