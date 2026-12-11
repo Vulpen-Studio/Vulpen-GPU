@@ -152,6 +152,7 @@ private:
   void begin_step(std::string_view line, std::string_view view) override;
   void end_step(std::optional<Groups> groups) override;
   void drop_step() override;
+  void join_step(std::size_t group) override;
   FilePort &files() override;
   std::size_t done(std::string_view view) const override;
   bool played() override;

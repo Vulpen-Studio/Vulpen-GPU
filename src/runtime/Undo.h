@@ -50,6 +50,10 @@ public:
   void end(std::optional<Groups> groups);
   // The line keeps no step, as a switch or a focus.
   void drop();
+  // A part's line answering a person's, which joined its group of the session log: the
+  // step owning the group is open again until end, which keeps its place among the
+  // steps, so what the line changes comes and goes with the step.
+  void join(std::size_t group);
   // A view the line runs changes, as it was before its first change, and whether it is a
   // project, as a step keeps an app's view whole only when the line named it, and else
   // only what it hosts, while the line changed what is hosted.
@@ -102,6 +106,7 @@ private:
   Commands &_port;
   std::unique_ptr<Recorded> _recorded; // over the command port's files
   std::unique_ptr<Step> _step;         // the line a person runs now; null for none
+  std::optional<std::size_t> _joined;  // where in _done the step join opened stood
   std::vector<Step> _done;             // the steps undo takes back, the newest last
   std::vector<Step> _undone;           // those it took back, which redo runs again
   std::uint64_t _steps = 0;            // the steps done so far, which orders them

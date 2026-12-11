@@ -198,6 +198,9 @@ public:
   void drop_step() override {
     asked.emplace_back("drop step");
   }
+  void join_step(std::size_t group) override {
+    asked.push_back(std::format("join step {}", group));
+  }
   FilePort &files() override {
     return _files;
   }
@@ -526,12 +529,24 @@ void cases(Bench &bench) {
   });
 
   // A part's line joins the group of the line a person ran in the few frames before,
-  // and only such a line, one that changed something, starts that window: not a line
-  // typed that changed nothing, nor a part's line itself.
+  // and that line's step, opened again around it, and only such a line, one that
+  // changed something, starts that window: not a line typed that changed nothing, nor a
+  // part's line itself.
   bench.check("Commands.cpp/CommandLog, what a part's line joins", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::string said = rows.quiet([&] {
       std::string text;
+      {
+        Port port;
+        port.port.send_typed("node add a lamp", folder.string());
+        port.port.frame();
+        port.views.asked.clear();
+        port.port.send("node set a x=1");
+        text +=
+            std::format("a part's line the frame after: {}; asked {}\n",
+                        escaped((port.port.session().*reach(CommandLogText{}))(folder)),
+                        joined(port.views.asked));
+      }
       {
         Port port;
         port.port.send_typed("node add a lamp", folder.string());

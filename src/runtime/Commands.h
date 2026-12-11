@@ -71,6 +71,10 @@ public:
   virtual void end_step(std::optional<Groups> groups) = 0;
   // Ends the line's step keeping nothing, as a switch or a focus is no step.
   virtual void drop_step() = 0;
+  // Opens again the step a person's line left in the group of the session log, for a
+  // part's line answering it, which end_step closes: what that line changes is part of
+  // the step, as the log keeps the line in its group. None owning the group, nothing.
+  virtual void join_step(std::size_t group) = 0;
   // The file port the lines reach files through, which keeps each change of a step.
   virtual FilePort &files() = 0;
   // How many steps undo can take back now in a view, by its name.

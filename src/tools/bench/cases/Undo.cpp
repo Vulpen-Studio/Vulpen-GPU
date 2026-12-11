@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // runtime/Undo.cpp: a line's changes to files, taken back and run again (V08). Each row
@@ -235,6 +236,9 @@ public:
   void begin_step(std::string_view, std::string_view) override {}
   void end_step(std::optional<Groups>) override {}
   void drop_step() override {}
+  void join_step(std::size_t group) override {
+    undo->join(group);
+  }
   FilePort &files() override {
     return _files;
   }
@@ -676,6 +680,52 @@ void cases(Bench &bench) {
     for (const Case &each : cases)
       rows.row(std::format(
           "{} -> {}", each.said, rows.quiet([&] { return run_views(each.lines); })));
+  });
+
+  // A part's line answering a person's joins that line's step: undo takes back what both
+  // changed, as the log hides both, and redo brings both back. A group no step owns
+  // joins none, nor one a later step that changed a view follows, and what the line
+  // changed then stays.
+  bench.check("Undo.cpp/Undo::join", [](Rows &rows) {
+    for (const auto &[said, group, after] :
+         std::vector<std::tuple<std::string_view, std::size_t, bool>>{
+             {"the step's group", 0, false},
+             {"the step's group, a later step changing a view", 0, true},
+             {"a group no step owns", 1, false}}) {
+      rows.row(std::format("{} -> {}", said, rows.quiet([&] {
+        Log log{Level::error, "bench"};
+        SandboxFiles files;
+        NoProcesses processes;
+        AppViews views{files};
+        Commands port{log, files, processes};
+        Undo undo{files, views, port};
+        views.undo = &undo;
+        port.look_in(views);
+        port.send("view switch"); // which opens the session's group 0
+        const auto step = [&](std::string_view edit, std::optional<Groups> groups) {
+          undo.begin(std::format("ide: {}", edit), "ide");
+          views.edit("ide", edit);
+          undo.end(groups);
+        };
+        step("set d1.split ratio=0.3", Groups{.first = 0, .last = 0});
+        if (after)
+          step("set d2.split ratio=0.7", std::nullopt);
+        undo.join(group);
+        views.edit("ide", "add d1.answer");
+        undo.end(std::nullopt);
+        std::string shown = views.shown();
+        for (const bool again : {false, false, true, true}) {
+          ReplyCall call;
+          try {
+            undo.take_back(call, "ide", again);
+            shown += std::format(" / {} -> {}", call.replies.front(), views.shown());
+          } catch (const std::exception &failure) {
+            shown += std::format(" / refused: {}", escaped(failure.what()));
+          }
+        }
+        return shown;
+      })));
+    }
   });
 
   // A line to the ide that hosts a view in a project, as a script it runs may, is that

@@ -412,6 +412,23 @@ void Undo::drop() {
   _step.reset();
 }
 
+// A step done later that changed a view would have its change taken as the joined
+// one's: none can be, as a person's line that changes a view opens a group of its own,
+// which ends the window a part's line joins in, but none is taken apart if one were.
+void Undo::join(std::size_t group) {
+  const auto owner = std::ranges::find_if(_done, [&](const Step &step) {
+    return step.groups && step.groups->first <= group && group <= step.groups->last;
+  });
+  if (owner == _done.end() ||
+      std::any_of(std::next(owner), _done.end(), [](const Step &later) {
+        return !later.views.empty();
+      }))
+    return;
+  _joined = static_cast<std::size_t>(owner - _done.begin());
+  _step = std::make_unique<Step>(std::move(*owner));
+  _done.erase(owner);
+}
+
 void Undo::note(std::string_view name, bool project, const View &before) {
   if (_step && std::ranges::none_of(_step->views, [&](const Step::Viewed &viewed) {
         return viewed.name == name;
@@ -439,6 +456,7 @@ bool same_hosts(const View &one, const View &other) {
 // that changed nothing.
 void Undo::end(std::optional<Groups> groups) {
   std::unique_ptr<Step> step = std::move(_step);
+  const std::optional<std::size_t> joined = std::exchange(_joined, std::nullopt);
   if (!step)
     return;
   const bool hosting = _views.names() != step->hosted;
@@ -452,9 +470,15 @@ void Undo::end(std::optional<Groups> groups) {
       if (!viewed.project && viewed.whole)
         viewed.changed = changed_items(viewed.before, *viewed.after);
     }
-  step->groups = groups;
   step->left = _views.names();
   add_homes(step->homes, step->left, _views);
+  // A step a part's line joined keeps its groups, its view and its place.
+  if (joined) {
+    drop_undone(*step);
+    _done.insert(_done.begin() + static_cast<std::ptrdiff_t>(*joined), std::move(*step));
+    return;
+  }
+  step->groups = groups;
   step->goes = std::string(_port.current());
   if (step->views.empty() && step->changes.empty() && step->joined.empty())
     return;

@@ -391,18 +391,7 @@ class Desks final : public VP::Operator {
     if (kinds.empty() || desk.held.empty() || holds_all(desk.held, kinds))
       return;
     const std::vector<Member> members = members_of(frame, desk.view, kinds);
-    const auto wait = [&](std::string_view text) {
-      refused_at(text, [&](std::string_view line) {
-        for (Part &part : parts_of(line, members))
-          if (!holds_all(desk.held, part.needs))
-            desk.waiting.push_back(std::move(part));
-        return true;
-      });
-    };
-    if (!desk.saved.empty() && kept_for(desk.saved) == fingerprint_of(frame, desk.view))
-      wait(desk.saved);
-    else
-      each_file(desk.view, [&](const Lines &file) { wait(frame.files().text(file.file)); });
+    wait(frame, desk, members, [](const Part &) { return true; });
     const std::string_view mark = desk.view.empty() ? start_project : desk.view;
     std::vector<std::string> going;
     for (const Member &member : members)
@@ -414,39 +403,88 @@ class Desks final : public VP::Operator {
       send(frame, std::format("node remove keep {}", node));
   }
 
+  // The parts of the desk's lines needing a kind it does not hold wait for it, those keep
+  // picks, as the desk's file kept them, or as its files have them while those changed
+  // since.
+  template <class Keep>
+  void wait(VP::Cook &frame,
+            Desk &desk,
+            std::span<const Member> members,
+            const Keep &keep) const {
+    const auto lines = [&](std::string_view text) {
+      refused_at(text, [&](std::string_view line) {
+        for (Part &part : parts_of(line, members))
+          if (!holds_all(desk.held, part.needs) && keep(part))
+            desk.waiting.push_back(std::move(part));
+        return true;
+      });
+    };
+    if (!desk.saved.empty() && kept_for(desk.saved) == fingerprint_of(frame, desk.view))
+      lines(desk.saved);
+    else
+      each_file(desk.view,
+                [&](const Lines &file) { lines(frame.files().text(file.file)); });
+  }
+
+  // Whether the nodes the file of a kind adds, as marked for the desk, are all in the
+  // view, or, with there false, none of them, as undo takes back the lines a panel came
+  // back by and redo brings them back; false for a kind that adds none.
+  bool nodes_of(const VP::View &own,
+                const Desk &desk,
+                std::span<const Member> members,
+                std::string_view kind,
+                bool there) const {
+    const std::string_view mark = desk.view.empty() ? start_project : desk.view;
+    bool any = false;
+    for (const Member &member : members)
+      if (member.kind == kind) {
+        any = true;
+        if ((std::ranges::find(own.nodes,
+                               marked(member.node, desk.name, mark),
+                               &VP::Node::name) != own.nodes.end()) != there)
+          return false;
+      }
+    return any;
+  }
+
+  // A kind of panel the desk let go of whose nodes went too, as undo of the line that
+  // showed it took back what its parts sent: the parts needing it wait for it again, each
+  // once, so showing it again sends them as it did.
+  void wait_again(VP::Cook &frame, Desk &desk) const {
+    const std::vector<std::string> kinds = kinds_of(frame, desk.view);
+    const std::vector<Member> members = members_of(frame, desk.view, kinds);
+    const VP::View &own = *frame.view(_view);
+    std::vector<std::string> gone;
+    for (const std::string &kind : kinds)
+      if (std::ranges::find(desk.held, kind) == desk.held.end() &&
+          nodes_of(own, desk, members, kind, false))
+        gone.push_back(kind);
+    if (!gone.empty())
+      wait(frame, desk, members, [&](const Part &part) {
+        return std::ranges::find_first_of(part.needs, gone) != part.needs.end() &&
+               std::ranges::find(desk.waiting, part.line, &Part::line) ==
+                   desk.waiting.end();
+      });
+  }
+
   // The parts of lines waiting for a kind of panel each desk's panels node names again,
-  // as a param set added it back, are sent once every kind each needs is held, as marked
-  // for the desk; then its nodes and what draws over them are listed as a desk comes,
-  // and each member of a chain coming joins it. A part refused is named in the log.
+  // as a param set added it back, are sent (send_waiting); then its nodes and what draws
+  // over them are listed as a desk comes, and each member of a chain coming joins it. A
+  // kind let go of waits again where its nodes went (wait_again).
   void gain(VP::Cook &frame) {
     for (std::size_t at = 0; at < _desks.size(); ++at) {
       Desk &desk = _desks[at];
       std::vector<std::string> held = held_now(*frame.view(_view), desk.name);
       const bool gained = !holds_all(desk.held, held);
+      const bool lost = !holds_all(held, desk.held);
       desk.held = std::move(held);
-      if (!gained)
-        continue;
-      const std::string node = std::format("{}.{}", _name, desk.name);
-      const std::string_view mark = desk.view.empty() ? start_project : desk.view;
-      std::vector<Part> still;
-      bool sent = false;
-      for (Part &part : desk.waiting) {
-        if (!holds_all(desk.held, part.needs)) {
-          still.push_back(std::move(part));
-          continue;
-        }
-        sent = true;
-        if (send(frame, marked(part.line, desk.name, mark)).empty())
-          frame.log(VP::Level::warn,
-                    std::format("desk {}: {} was refused as its panel came back",
-                                desk.name,
-                                part.line));
-      }
-      desk.waiting = std::move(still);
-      if (!sent)
+      if (lost)
+        wait_again(frame, desk);
+      if (!gained || !send_waiting(frame, desk))
         continue;
       // Before the desk after it, so the desks stay listed as they came, which a restart
       // finds them by, and the tabs keep their order.
+      const std::string node = std::format("{}.{}", _name, desk.name);
       send(frame,
            std::format("node move {} {}",
                        node,
@@ -457,6 +495,36 @@ class Desks final : public VP::Operator {
         send(frame, std::format("node move {}.{} {}", node, last, _before));
       join(frame, desk);
     }
+  }
+
+  // Each part waiting whose kinds the desk holds now, as marked for it, but for those
+  // whose kinds came back with their nodes, as redo brings back what they sent; whether
+  // any was sent. A part refused is named in the log.
+  bool send_waiting(VP::Cook &frame, Desk &desk) {
+    const std::string_view mark = desk.view.empty() ? start_project : desk.view;
+    const std::vector<Member> members =
+        members_of(frame, desk.view, kinds_of(frame, desk.view));
+    const VP::View &own = *frame.view(_view);
+    std::vector<Part> still;
+    bool sent = false;
+    for (Part &part : desk.waiting) {
+      if (!holds_all(desk.held, part.needs)) {
+        still.push_back(std::move(part));
+        continue;
+      }
+      if (std::ranges::all_of(part.needs, [&](const std::string &kind) {
+            return nodes_of(own, desk, members, kind, true);
+          }))
+        continue;
+      sent = true;
+      if (send(frame, marked(part.line, desk.name, mark)).empty())
+        frame.log(VP::Level::warn,
+                  std::format("desk {}: {} was refused as its panel came back",
+                              desk.name,
+                              part.line));
+    }
+    desk.waiting = std::move(still);
+    return sent;
   }
 
   // The desks the views want come, and a project's whose project closed goes, its

@@ -763,14 +763,20 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
     _views->begin_step(line, view_in(words_of(line)));
   }
   // A part's line of the frame a person's line ran, or of the few after it, as a part
-  // answers at its next cook and another answers that, is part of what that line did.
+  // answers at its next cook and another answers that, is part of what that line did:
+  // in the log and in its step, so undo takes back what the log no longer replays (V08).
   const bool answers =
       !typed && _depth == 0 && _frames - _answered_frame <= answer_frames;
   _joining = answers && !_answers_undo && _answered;
+  const bool joins_step = _joining && _views;
   if (_joining)
     _session.join(*_answered);
+  if (joins_step)
+    _views->join_step(*_answered);
   const Restore discarding(_discarding, _discarding || (answers && _answers_undo));
   const auto end_step = [&] {
+    if (joins_step)
+      _views->end_step(std::nullopt);
     if (!steps)
       return;
     // A switch or a focus is no step, and what the parts answer it joins none (Call).

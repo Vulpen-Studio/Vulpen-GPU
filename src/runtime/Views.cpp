@@ -1254,6 +1254,10 @@ void Views::drop_step() {
   _steps->drop();
 }
 
+void Views::join_step(std::size_t group) {
+  _steps->join(group);
+}
+
 FilePort &Views::files() {
   return _steps->files();
 }
