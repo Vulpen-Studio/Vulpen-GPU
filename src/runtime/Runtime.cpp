@@ -914,6 +914,10 @@ void Runtime::watch() {
     case Live::Build::none:
       break;
   }
+  // A manifest written alone, by a person or another program, builds nothing, but its
+  // view must run as it says (V00), and a save would refuse to write over it.
+  if (const std::vector<std::string> views = _live->reread(); !views.empty())
+    _views->reload(views);
   if (const std::filesystem::path changed = _live->engine_changed(); !changed.empty())
     _log.write(
         Level::warn,

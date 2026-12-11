@@ -197,18 +197,22 @@ void cases(Bench &bench) {
                          escaped(first_errors("/r/a.cpp:1:1: error: x\n", {}))));
   });
 
-  // What the scan reads of a folder: a file written, made, moved or gone moves it, and a
-  // folder made; a hidden file never, nor a manifest written, nor a folder's own time; no
-  // folder reads as an empty one. Each row's change stays for the next.
-  bench.check("Live.cpp/inputs", [](Rows &rows) {
+  // What the scan reads of a folder: a file written, made, moved or gone moves its
+  // inputs, and a folder made; a hidden file never, nor a manifest written, nor a
+  // folder's own time. A manifest written or made moves its manifests, and nothing else
+  // does. No folder reads as an empty one. Each row's change stays for the next.
+  bench.check("Live.cpp/seen_in", [](Rows &rows) {
     const std::filesystem::path folder =
         planted(rows, {{"a", "1"}, {"b/c", "2"}, {"view.vlp", "x"}});
-    std::size_t seen = inputs(folder);
+    Seen seen = seen_in(folder);
     std::size_t step = 0;
     const auto row = [&](std::string_view what) {
-      const std::size_t before = std::exchange(seen, inputs(folder));
-      rows.row(
-          std::format("{}. {}: {}", ++step, what, seen == before ? "same" : "moved"));
+      const Seen before = std::exchange(seen, seen_in(folder));
+      rows.row(std::format("{:02}. {}: inputs {}, manifests {}",
+                           ++step,
+                           what,
+                           seen.inputs == before.inputs ? "same" : "moved",
+                           seen.manifests == before.manifests ? "same" : "moved"));
     };
     written_now(folder / "view.vlp");
     row("view.vlp written");
@@ -228,9 +232,14 @@ void cases(Bench &bench) {
     row("folder f made");
     Files::save(folder / "f" / "view.vlp", "y");
     row("f/view.vlp made");
-    rows.row(std::format("{}. no such folder, as an empty one: {}",
-                         ++step,
-                         inputs(folder / "none") == inputs(planted(rows, {}))));
+    written_now(folder / "f" / "view.vlp");
+    row("f/view.vlp written");
+    const Seen none = seen_in(folder / "none");
+    const Seen empty = seen_in(planted(rows, {}));
+    rows.row(
+        std::format("{:02}. no such folder, as an empty one: {}",
+                    ++step,
+                    none.inputs == empty.inputs && none.manifests == empty.manifests));
   });
 
   // When a view's folder, or a folder in it, was last written, the newest, as a failed
@@ -322,6 +331,39 @@ void cases(Bench &bench) {
     rows.row(std::format("{:02}. v and x no longer watched: targets [{}]",
                          ++step,
                          joined(live.targets(), ", ")));
+  });
+
+  // A manifest written alone builds nothing: its view is read again, once its writes
+  // settle, and said once. One written with a file the build reads goes along with that
+  // build, whose swap reads it.
+  bench.check("Live.cpp/Live::reread", [](Rows &rows) {
+    const Tree tree = tree_of(rows);
+    Files::save(tree.views / "v" / "view.vlp", "[manifest]\nversion = 1\n");
+    Files::save(tree.views / "w" / "view.vlp", "[manifest]\nversion = 1\n");
+    Files::save(tree.views / "v" / "n" / "view.vlp", "[manifest]\nversion = 1\n");
+    Live live({{"v", tree.views / "v"}, {"w", tree.views / "w"}}, tree.build);
+    std::size_t step = 0;
+    const auto said = [&](std::string_view what, const std::string &results) {
+      const std::vector<std::string> views = live.reread();
+      rows.row(std::format("{:02}. {} -> {}; read again [{}]",
+                           ++step,
+                           what,
+                           results,
+                           joined(views, ", ")));
+    };
+    said("nothing written", polled(live, ended, quiet));
+    written_now(tree.views / "v" / "view.vlp");
+    said("v's manifest written", polled(live, ended, quiet));
+    said("nothing more", polled(live, ended, quiet));
+    written_now(tree.views / "v" / "n" / "view.vlp");
+    said("the manifest in v's node folder written", polled(live, ended, quiet));
+    written_now(tree.views / "v" / "view.vlp");
+    written_now(tree.views / "w" / "view.vlp");
+    said("both manifests written", polled(live, ended, quiet));
+    written_now(tree.views / "w" / "view.vlp");
+    written_now(tree.views / "w" / "m" / "b.comp");
+    said("w's manifest and a file of w written", polled(live, ended));
+    said("after its build", polled(live, ended, quiet));
   });
 
   // An engine file written since vulpen was built is said once.

@@ -8,7 +8,7 @@ growing (A03): memory, GPU memory, threads, open files, and the modules it maps.
 window where a display exists, sampling both every 10 s; it writes what it saw to
 docs/statistics/soak.md (RD01). --swaps needs a live build: it saves a shader, a module
 and the manifest of the wave example in turn, without changing them, and samples after
-each swap. --windows needs one too, and a display: a copy of the triangle view loses its
+each swap, or after the manifest is read again, which builds nothing. --windows needs one too, and a display: a copy of the triangle view loses its
 draw and gets it back through its manifest, so the window closes and opens each time.
 --children hosts the wave example in the CLI and drops it again, through the terminal.
 
@@ -37,7 +37,10 @@ ALLOWED = {"memory KiB": 1024, "GPU MiB": 1, "threads": 0, "files": 0, "modules"
 SWAP_TIMEOUT = 300  # seconds for one build and swap
 WAVE = EXAMPLES / "wave"
 TRIANGLE = EXAMPLES / "triangles" / "triangle"
-SAVED = [WAVE / "wave" / "Wave.comp", WAVE / "wave" / "Wave.cpp", WAVE / "view.vlp"]
+# Each file saved, and what vulpen says once it took the save: a manifest builds nothing.
+SAVED = [(WAVE / "wave" / "Wave.comp", "and swapped"),
+         (WAVE / "wave" / "Wave.cpp", "and swapped"),
+         (WAVE / "view.vlp", "as it changed on disk")]
 STATISTICS = ROOT / "docs" / "statistics" / "soak.md"
 NOTHING = "[manifest]\nversion = 1\n"  # a view with no node, so no window
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
@@ -81,6 +84,9 @@ class Run:
                 break
             if text in line or "{!!!}" in line:
                 return line
+        # Ended first, so a test that fails here leaves no vulpen running on.
+        self.process.kill()
+        self.process.wait()
         sys.exit(f"no '{text}' within {timeout} s; vulpen said:\n" + "\n".join(self.problems))
 
     def sample(self) -> dict[str, int]:
@@ -152,8 +158,9 @@ def swaps(vulpen: str, count: int, races_only: bool) -> None:
     one.wait_for("live code:", SWAP_TIMEOUT)
     samples = [one.sample()]
     for index in range(count):
-        os.utime(SAVED[index % len(SAVED)])  # saved, unchanged
-        if "{!!!}" in one.wait_for("and swapped", SWAP_TIMEOUT):
+        saved, took = SAVED[index % len(SAVED)]
+        os.utime(saved)  # saved, unchanged
+        if "{!!!}" in one.wait_for(took, SWAP_TIMEOUT):
             break
         samples.append(one.sample())
     one.stop()

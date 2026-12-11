@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fail when a live build's failure goes unsaid while a file beside the view changes (A02).
+"""Fail when a live build's failure goes unsaid while a file beside the view changes (A02),
+or when a manifest written by hand never reaches the running view (V00).
 
 A view hosted from a folder outside projects/ makes the folder around it one the build
 reads views from. Other files there may change all the time, as a log beside a project
@@ -10,8 +11,9 @@ failure had met a file gone mid-build.
 The first run hosts a copy of the wave example, which needs no window, from a temporary
 folder. That puts the copy into the build's mounted views and the folder around it into
 those it reads views from. A vulpen reads those as it starts, so a second run hosts the
-copy again. Then a file beside the copy grows, and the copy's compute shader gains a line
-that is no GLSL.
+copy again. Its manifest is then written as a person's editor writes it, with a param
+changed, which no build reads, so the view must read it again on its own. Then a file
+beside the copy grows, and the copy's compute shader gains a line that is no GLSL.
 
 Usage: python3 src/tools/tests/live.py VULPEN
 """
@@ -29,6 +31,7 @@ CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
 SAID_TIMEOUT = 60  # seconds for the failed build to be named
 GROW_S = 0.02      # between two lines written into the file beside the copy
 FAILED = "live: the build of"
+READ_AGAIN = "as it changed on disk"
 
 
 def hosted(vulpen: str, view: Path) -> Run:
@@ -39,6 +42,19 @@ def hosted(vulpen: str, view: Path) -> Run:
     if "{!!!}" in (line := one.wait_for("and swapped", SWAP_TIMEOUT)):
         sys.exit(f"hosting the copy was refused: {line.strip()}")
     return one
+
+
+def edited_by_hand(one: Run, view: Path) -> None:
+    """The copy's manifest written outside vulpen, a param changed: the view reads it
+    again and runs with the new value."""
+    manifest = view / "view.vlp"
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(text.replace("amplitude=1.0", "amplitude=2.5"), encoding="utf-8")
+    if "{!!!}" in (line := one.wait_for(READ_AGAIN, SAID_TIMEOUT)):
+        sys.exit(f"the manifest written by hand was refused: {line.strip()}")
+    one.type(f"{view.name}: info wave")
+    if "{!!!}" in (line := one.wait_for("amplitude=2.5", SAID_TIMEOUT)):
+        sys.exit(f"the param written by hand is not the view's: {line.strip()}")
 
 
 def grow(beside: Path, done: threading.Event) -> None:
@@ -61,6 +77,7 @@ def main() -> None:
             beside.write_text("", encoding="utf-8")
             hosted(vulpen, view).stop()
             one = hosted(vulpen, view)
+            edited_by_hand(one, view)
             done = threading.Event()
             writer = threading.Thread(target=grow, args=(beside, done), daemon=True)
             writer.start()

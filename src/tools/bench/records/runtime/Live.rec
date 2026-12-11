@@ -33,6 +33,15 @@
 18. targets [vulpen_view_v, vulpen_view_w, vulpen_view_x]
 19. v and x no longer watched: targets [vulpen_view_w]
 
+## Live.cpp/Live::reread
+01. nothing written -> only none; read again []
+02. v's manifest written -> only none; read again [v]
+03. nothing more -> only none; read again []
+04. the manifest in v's node folder written -> only none; read again [v]
+05. both manifests written -> only none; read again [v, w]
+06. w's manifest and a file of w written -> started, failed; read again []
+07. after its build -> only none; read again []
+
 ## Live.cpp/Restart
 1. not asked: ready false, asked false
 2. a file of v written -> started, failed
@@ -72,13 +81,14 @@ no folders, one error -> "/r/a.cpp:1:1: error: x\n"
 4. .h 5 h on: 2 h on
 5. the view's folder 3 h on: 3 h on
 
-## Live.cpp/inputs
-1. view.vlp written: same
-2. b/.e made: same
-3. b's own time moved: same
-4. b/c written: moved
-5. a renamed d: moved
-6. d removed: moved
-7. folder f made: moved
-8. f/view.vlp made: moved
-9. no such folder, as an empty one: true
+## Live.cpp/seen_in
+01. view.vlp written: inputs same, manifests moved
+02. b/.e made: inputs same, manifests same
+03. b's own time moved: inputs same, manifests same
+04. b/c written: inputs moved, manifests same
+05. a renamed d: inputs moved, manifests same
+06. d removed: inputs moved, manifests same
+07. folder f made: inputs moved, manifests same
+08. f/view.vlp made: inputs moved, manifests moved
+09. f/view.vlp written: inputs same, manifests moved
+10. no such folder, as an empty one: true

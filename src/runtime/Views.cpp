@@ -730,6 +730,10 @@ void Views::reload(Hosted &hosted) {
     try {
       reread(hosted);
       hosted.read = time;
+      _wiring.log.write(Level::info,
+                        Tag::run,
+                        std::format("read {} again, as it changed on disk",
+                                    hosted.current().file.string()));
       return;
     } catch (const std::exception &failure) {
       _wiring.log.write(Level::error,

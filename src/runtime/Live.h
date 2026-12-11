@@ -61,6 +61,9 @@ public:
   // An engine file written since this vulpen was built and since the last call said one,
   // the newest; empty for none. Only a restart runs the engine anew.
   std::filesystem::path engine_changed();
+  // The views whose manifests alone changed since the last call, by name, as a person or
+  // another program writes one: no build reads a manifest, so the view reads it again.
+  std::vector<std::string> reread();
   bool building() const;
   // What the last build said, or why it could not run.
   std::string said() const;

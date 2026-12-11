@@ -261,19 +261,27 @@ private:
   std::jthread _thread;
 };
 
-// What a view's build reads of its folder, as one number that moves as it does: the path
-// of each file and folder in it, so one made, moved or gone moves it, and when each file
-// was last written. A name that starts with . is no node's and builds nothing, as the
-// loader and the build skip it, so what a part keeps there, as the graph its layout,
-// starts no build. Nor does a manifest's text, which the build only finds, never reads,
-// so an edit a line saves into it, as param set's, starts none. A folder's own time moves
-// with every file made in it, a save's temp too, so it counts for nothing. Summed, as a
-// folder lists its files in no order the system promises. Names are read as the system
-// holds them: on Windows, one the narrow encoding cannot hold would throw out of the scan
-// and end the run.
-std::size_t inputs(const std::filesystem::path &folder) {
+// A view's folder as a scan finds it, two numbers that move as it does: what its build
+// reads, and its manifests, which only the view reads.
+struct Seen {
+  std::size_t inputs = 0;
+  std::size_t manifests = 0;
+};
+
+// inputs: the path of each file and folder in it, so one made, moved or gone moves it,
+// and when each file was last written. A name that starts with . is no node's and builds
+// nothing, as the loader and the build skip it, so what a part keeps there, as the graph
+// its layout, starts no build. Nor does a manifest's text, which the build only finds,
+// never reads, so an edit a line saves into it, as param set's, starts none. manifests:
+// when each was last written, so one a person or another program writes is read again,
+// with no build (V00). A folder's own time moves with every file made in it, a save's
+// temp too, so it counts for nothing. Summed, as a folder lists its files in no order the
+// system promises. Names are read as the system holds them: on Windows, one the narrow
+// encoding cannot hold would throw out of the scan and end the run. One walk for both, as
+// a frame waits on it.
+Seen seen_in(const std::filesystem::path &folder) {
   const std::filesystem::path manifest(manifest_file);
-  std::size_t sum = 0;
+  Seen seen;
   std::error_code gone; // a file an editor is replacing may vanish mid-scan
   for (auto entry = std::filesystem::recursive_directory_iterator(folder, gone);
        entry != std::filesystem::recursive_directory_iterator();
@@ -283,13 +291,20 @@ std::size_t inputs(const std::filesystem::path &folder) {
       entry.disable_recursion_pending();
       continue;
     }
-    std::size_t seen = std::filesystem::hash_value(entry->path());
-    if (name != manifest && entry->is_regular_file(gone))
-      seen ^= std::hash<std::filesystem::file_time_type::rep>{}(
-          entry->last_write_time(gone).time_since_epoch().count());
-    sum += seen;
+    const std::size_t path = std::filesystem::hash_value(entry->path());
+    const std::size_t time =
+        entry->is_regular_file(gone)
+            ? std::hash<std::filesystem::file_time_type::rep>{}(
+                  entry->last_write_time(gone).time_since_epoch().count())
+            : 0;
+    if (name == manifest) {
+      seen.inputs += path;
+      seen.manifests += path ^ time;
+    } else {
+      seen.inputs += path ^ time;
+    }
   }
-  return sum;
+  return seen;
 }
 
 // When a view was last made, moved or gone in one of the folders, the newest: each
@@ -307,10 +322,10 @@ std::filesystem::file_time_type listed(std::span<const std::filesystem::path> fo
 
 // When a folder in a view's folder, or that folder, was last written, the newest: a file
 // or folder made, renamed or removed in one moves it. A node made and removed again while
-// a build ran leaves inputs() as it was, but not this, so a build that failed on it is
+// a build ran leaves seen_in() as it was, but not this, so a build that failed on it is
 // not taken for one that failed on files that stayed. A save's temp moves it too, so it
 // starts no build; it only tells whether files moved under one. Names that start with .
-// are passed by, as inputs() passes them.
+// are passed by, as seen_in() passes them.
 std::filesystem::file_time_type folders_written(const std::filesystem::path &folder) {
   auto newest = written(folder);
   std::error_code gone; // a folder removed mid-scan
@@ -331,13 +346,16 @@ std::filesystem::file_time_type folders_written(const std::filesystem::path &fol
 
 struct Live::Scan {
   // A view watched: built once what its build reads was seen alike twice, as built_from;
-  // none while no build made it. And folders_written() as the last build began.
+  // none while no build made it. And folders_written() as the last build began. Its
+  // manifests as the view last read them, read again once seen alike twice too.
   struct View {
     std::string name;
     std::filesystem::path folder;
     std::optional<std::size_t> built_from;
     std::size_t pending = 0;
     std::filesystem::file_time_type folders_from = std::filesystem::file_time_type::min();
+    std::size_t manifests_from = 0;
+    std::size_t manifests_pending = 0;
   };
 
   Scan(const std::vector<Root> &roots, const std::filesystem::path &build)
@@ -347,12 +365,42 @@ struct Live::Scan {
     // One the build made last from another folder of its name builds at once, as a view
     // hosted after the start does, so its nodes do not wait for their own code for good.
     for (const Root &root : roots) {
-      const std::size_t seen = inputs(root.second);
-      views.push_back({root.first,
-                       root.second,
-                       built_elsewhere(build, root) ? std::nullopt : std::optional(seen),
-                       seen});
+      const Seen seen = seen_in(root.second);
+      views.push_back({.name = root.first,
+                       .folder = root.second,
+                       .built_from = built_elsewhere(build, root)
+                                         ? std::nullopt
+                                         : std::optional(seen.inputs),
+                       .pending = seen.inputs,
+                       .manifests_from = seen.manifests,
+                       .manifests_pending = seen.manifests});
     }
+  }
+
+  // Each view whose build inputs were seen alike twice, not as it was built, goes into
+  // the build, its manifests with it, as the swap after it reads them; one whose
+  // manifests alone were is read again, with no build. Whether a view goes that no build
+  // made yet.
+  bool settle(std::vector<std::string> &going, std::vector<Root> &roots) {
+    bool unmade = false;
+    for (View &view : views) {
+      const Seen seen = seen_in(view.folder);
+      if (seen.inputs != view.built_from && seen.inputs == view.pending) {
+        unmade = unmade || !view.built_from;
+        view.built_from = seen.inputs;
+        view.manifests_from = seen.manifests;
+        going.push_back(view.name);
+        roots.emplace_back(view.name, view.folder);
+      } else if (seen.manifests != view.manifests_from &&
+                 seen.manifests == view.manifests_pending) {
+        view.manifests_from = seen.manifests;
+        if (std::ranges::find(reread, view.name) == reread.end())
+          reread.push_back(view.name);
+      }
+      view.pending = seen.inputs;
+      view.manifests_pending = seen.manifests;
+    }
+    return unmade;
   }
 
   // Once a scan, as a build reads none of them.
@@ -374,6 +422,8 @@ struct Live::Scan {
   std::vector<std::string> failed; // the views the last build failed on
   bool retried = false;            // the last build failed unsettled: this one may not
   std::vector<std::string> built;  // the views the last build was for
+  std::vector<std::string>
+      reread; // whose manifests alone moved, till reread() takes them
   std::chrono::steady_clock::time_point next_scan{};
 };
 
@@ -399,7 +449,7 @@ Live::Build Live::poll() {
     const bool moved =
         !scan.retried && (listed(scan.read) != scan.read_from ||
                           std::ranges::any_of(scan.views, [](const Scan::View &view) {
-                            return inputs(view.folder) != view.built_from ||
+                            return seen_in(view.folder).inputs != view.built_from ||
                                    folders_written(view.folder) != view.folders_from;
                           }));
     scan.failed.clear();
@@ -422,21 +472,12 @@ Live::Build Live::poll() {
   if (build == Build::none && now >= scan.next_scan && !scan.builder.busy()) {
     scan.next_scan = now + scan_interval;
     scan.notice_engine();
-    std::vector<std::string> targets;
     std::vector<std::string> built;
     std::vector<Root> roots;
-    bool unmade = false; // a view no build made yet
-    for (Scan::View &view : scan.views) {
-      const std::size_t seen = inputs(view.folder);
-      if (seen != view.built_from && seen == view.pending) {
-        unmade = unmade || !view.built_from;
-        view.built_from = seen;
-        targets.push_back(std::format("{}{}", view_target, view.name));
-        built.push_back(view.name);
-        roots.emplace_back(view.name, view.folder);
-      }
-      view.pending = seen;
-    }
+    const bool unmade = scan.settle(built, roots); // a view no build made yet
+    std::vector<std::string> targets;
+    for (const std::string &name : built)
+      targets.push_back(std::format("{}{}", view_target, name));
     // A view no build made yet has a target only once the build read the folders again,
     // which a build of a target it knows does first, as the library's.
     if (const std::string library = std::format("{}{}", view_target, library_view);
@@ -473,6 +514,10 @@ std::filesystem::path Live::engine_changed() {
   return std::exchange(_scan->engine_change, {});
 }
 
+std::vector<std::string> Live::reread() {
+  return std::exchange(_scan->reread, {});
+}
+
 bool Live::building() const {
   return _scan->builder.running();
 }
@@ -506,9 +551,16 @@ void Live::watch(const std::vector<Root> &roots) {
   std::vector<Scan::View> views;
   for (const auto &[name, folder] : roots) {
     const auto was = std::ranges::find(_scan->views, folder, &Scan::View::folder);
-    views.push_back(was != _scan->views.end()
-                        ? std::move(*was)
-                        : Scan::View{name, folder, std::nullopt, inputs(folder)});
+    if (was != _scan->views.end()) {
+      views.push_back(std::move(*was));
+      continue;
+    }
+    const Seen seen = seen_in(folder);
+    views.push_back({.name = name,
+                     .folder = folder,
+                     .pending = seen.inputs,
+                     .manifests_from = seen.manifests,
+                     .manifests_pending = seen.manifests});
   }
   _scan->views = std::move(views);
 }
