@@ -35,7 +35,9 @@
 # but the start view's, are kept so in hosted.log in the start view's .vulpen folder, as
 # view add and view switch lines, which the first frame of a run that hosts no project
 # and brings back no desk, as a replay of the log does, sends again: a project whose
-# manifest is gone is left out, and a line refused is named.
+# manifest is gone is left out, and a line refused is named. A run with no window open
+# at its first frame keeps neither file and reads neither, so it starts from its own
+# lines, and a tool's or a script's run leaves a person's session as it was.
 # Its safe param names params of a desk's nodes, each as the view param does, as
 # graph.graph.previews, joined by commas, that the desks a start brings back leave off
 # after a run that did not end by itself, a crash, a kill or a lost GPU (safe mode): the

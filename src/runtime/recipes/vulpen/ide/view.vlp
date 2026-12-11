@@ -119,7 +119,9 @@ recipe = menus
 # in desk.log in its view's .vulpen folder, and comes from that at the next start while
 # these files read as they did; a pane, which the panes part adds, it leaves to that part.
 # The projects open, and the desk shown, come back the same way, from hosted.log in the
-# start view's .vulpen folder, in a run that hosts none of its own. After a run that did
+# start view's .vulpen folder, in a run that hosts none of its own. A run with no window
+# open keeps neither file and reads neither, as a tool's or a script's run is not a
+# person's session: it starts from its own lines. After a run that did
 # not end by itself, a crash, a kill or a lost GPU, the desks the start brings back come
 # with no box previewing its image or taking the pointer, and no pin in the output panel,
 # so a preview that crashed the run cannot crash this one too.

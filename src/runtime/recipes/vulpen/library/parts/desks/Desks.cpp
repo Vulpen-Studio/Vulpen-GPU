@@ -239,6 +239,7 @@ class Desks final : public VP::Operator {
   void cook(VP::Cook &frame) override {
     if (!std::exchange(_started, true)) {
       _start = frame.view("")->file.parent_path().filename().string();
+      _session = frame.input().windowed();
       find(frame);
       // After a run that did not end by itself, the desks this start brings back leave
       // their safe params off: the start view's and those of the projects hosted so far,
@@ -311,14 +312,15 @@ class Desks final : public VP::Operator {
 
   // The projects the last run left hosted, from the start view's hosted.log, and the one
   // it showed: at the first frame, while the run hosts none and no desk came back from a
-  // replay, as quit restart's, so a run whose lines host projects starts as they say. A
+  // replay, as quit restart's, so a run whose lines host projects starts as they say;
+  // only in a run with a window open, as a tool's or a script's starts from its lines. A
   // project whose manifest went is left out, as view add would host an empty view there,
   // and one hosted already; a line refused is named, and the rest go on. The lines laying
   // the desks out beside each other wait until the desks sit in their panel, which the
   // same frame's come and go seats.
   void host(VP::Cook &frame) {
     const std::filesystem::path folder = folder_of(frame, "");
-    if (folder.empty() || !_desks.empty() ||
+    if (!_session || folder.empty() || !_desks.empty() ||
         !std::ranges::empty(projects(*frame.view(""), _view)))
       return;
     const std::string path = (folder / kept_folder / hosted_file).string();
@@ -681,15 +683,16 @@ class Desks final : public VP::Operator {
   // it, and the view gets none until a run starts anew. Then the desk is listed before
   // the node its before param names, and the nodes its last param names inside it after
   // its panels, so what draws over the panels, as the docking part's frames, stays over
-  // them. A desk its view's folder kept, in its desk.log, comes from that file instead
-  // while the files read as they did then; else from the files, the log saying why;
+  // them. A desk its view's folder kept, in its desk.log, comes from that file instead,
+  // in a run with a window open, while the files read as they did then; else from the
+  // files, the log saying why;
   // either way without the kinds of panel the file left out. Returns whether it came.
   bool add(VP::Cook &frame, const std::string &view) {
     const std::string desk = free_desk(*frame.view(_view), view.empty() ? _start : view);
     const std::string node = std::format("{}.{}", _name, desk);
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
     const std::filesystem::path folder = folder_of(frame, view);
-    std::string kept = read_kept(frame, folder);
+    std::string kept = _session ? read_kept(frame, folder) : std::string();
     const bool fresh = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
     if (!kept.empty() && !fresh)
       frame.log(VP::Level::info,
@@ -916,8 +919,11 @@ class Desks final : public VP::Operator {
   // a run started anew brings it back as it was left, the parts of lines waiting for a
   // kind of panel it left out after its own, and the projects' file, where they, the
   // desk shown or the desks beside each other changed, as the docking seating them
-  // answers panel lines; a file that cannot be written is named once.
+  // answers panel lines; a file that cannot be written is named once. A run with no
+  // window open keeps none, so a tool's or a script's leaves a person's as they were.
   void keep(VP::Cook &frame) {
+    if (!_session)
+      return;
     const VP::View &own = *frame.view(_view);
     if (const std::filesystem::path start = folder_of(frame, ""); !start.empty()) {
       const Desk *const shown = desk_named(_shown);
@@ -1338,6 +1344,9 @@ class Desks final : public VP::Operator {
   std::string _keys;                 // the node with the keys, as the frame before saw
   bool _tabs_named = false;
   bool _started = false; // whether its first frame looked for the desks
+  // A window was open at its first frame: it keeps the desks and the projects, and
+  // brings back those the last such run kept.
+  bool _session = false;
   // It bound, or the desk shown changed, since it last kept the desks and the projects.
   bool _changed = false;
   std::string _hosted;    // what the projects' file holds, as last written
