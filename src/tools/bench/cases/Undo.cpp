@@ -1,3 +1,5 @@
+// Longer than a file should be (CPP12): one engine file's cases, which one bench
+// builds, the views' sharing one fake of them and one driver of lines.
 #include "runtime/Undo.cpp"
 
 #include "tools/bench/Bench.h"
@@ -116,14 +118,16 @@ public:
                  {.name = "d2.split", .params = {{"ratio", "0.5"}}}};
     app.connections = {
         {.name = "c1", .from = {"d1.split", "out"}, .to = {{"d1.tabs", "in"}}}};
+    _made = app.connections;
     for (const char *const name : {"wave", "tri"})
       _views[name].nodes = {{.name = "a"}};
   }
   Undo *undo = nullptr;
 
-  // set <node> <key>=<value>, add <node>, remove <node> and the nodes in it, as node
-  // remove does, move <node> <before>, as node move does, connect <name> <from> <to>,
-  // disconnect <name>, or host <view>, as view load does.
+  // set <node> <key>=<value>, log <node> <level>, as node set log= does, add <node>,
+  // remove <node> and the nodes in it, as node remove does, move <node> <before>, as node
+  // move does, connect <name> <from> <to>, disconnect <name>, or host <view>, as view
+  // load does.
   void edit(std::string_view name, std::string_view line) {
     View view = _views.at(std::string(name));
     const std::vector<std::string_view> word = words(line);
@@ -133,6 +137,8 @@ public:
       const std::string key(word[2].substr(0, equals));
       std::erase_if(node.params, [&](const Param &param) { return param.key == key; });
       node.params.push_back({key, std::string(word[2].substr(equals + 1))});
+    } else if (word[0] == "log") {
+      std::ranges::find(view.nodes, word[1], &Node::name)->log = std::string(word[2]);
     } else if (word[0] == "add") {
       view.nodes.push_back({.name = std::string(word[1])});
     } else if (word[0] == "remove") {
@@ -167,7 +173,8 @@ public:
     }
     replace(name, std::move(view));
   }
-  // The ide's nodes with their params and its connections, then wave's nodes.
+  // The ide's nodes with their params and log, its connections, one a line remade with
+  // its ends, and the views it hosts, then wave's nodes.
   std::string shown() const {
     const auto nodes = [](const View &view) {
       std::vector<std::string> each;
@@ -175,16 +182,30 @@ public:
         std::string text = node.name;
         for (const Param &param : node.params)
           text += std::format(" {}={}", param.key, param.value);
+        if (!node.log.empty())
+          text += " log=" + node.log;
         each.push_back(std::move(text));
       }
       return joined(each);
     };
+    const View &ide = _views.at("ide");
     std::vector<std::string> connections;
-    for (const Connection &connection : _views.at("ide").connections)
-      connections.push_back(connection.name);
-    return std::format("ide [{}] [{}], wave [{}]",
-                       nodes(_views.at("ide")),
+    for (const Connection &connection : ide.connections) {
+      const Connection *const first = named(_made, connection.name);
+      connections.push_back(first && !(*first == connection)
+                                ? std::format("{} {}>{}",
+                                              connection.name,
+                                              connection.from.node,
+                                              connection.to.front().node)
+                                : connection.name);
+    }
+    std::vector<std::string> hosted;
+    for (const Child &child : ide.children)
+      hosted.push_back(child.name);
+    return std::format("ide [{}] [{}]{}, wave [{}]",
+                       nodes(ide),
                        joined(connections),
+                       hosted.empty() ? "" : std::format(" hosts [{}]", joined(hosted)),
                        nodes(_views.at("wave")));
   }
 
@@ -264,6 +285,7 @@ public:
 private:
   FilePort &_files;
   std::map<std::string, View, std::less<>> _views;
+  std::vector<Connection> _made; // the ide's as it starts
 };
 
 // Each line as `<current>> <line>`, run while lines go to the view current names: `look
@@ -627,7 +649,9 @@ void cases(Bench &bench) {
   // view comes back only in what its step changed: the params it set, the nodes it
   // added, removed or moved, back where they were, and its connections. So what lines
   // moved only where a person looks stays, as a part's lines between the steps do,
-  // unless the step changed that node too.
+  // unless the step changed that node too, and all of a node it changed more than the
+  // params of, as its log. A node goes back after the nearest one before it that is
+  // still there, and the views the ide hosts come back too.
   bench.check("Undo.cpp/an app's view, by what each step changed", [](Rows &rows) {
     struct Case {
       std::string_view said;
@@ -676,6 +700,26 @@ void cases(Bench &bench) {
           "wave> ide: undo"}},
         {"a line to the ide while it is current stays the ide's",
          {"ide> ide: set d1.split ratio=0.3", "wave> wave: undo", "ide> ide: undo"}},
+        {"a node whose log a step set comes back whole, the params since with it",
+         {"wave> ide: log d1.split debug",
+          "tri> look set d1.split ratio=0.9",
+          "wave> ide: undo",
+          "wave> ide: redo"}},
+        {"a connection a step remade comes back whole",
+         {"wave> ide: disconnect c1 and ide: connect c1 d2.split d1.tabs",
+          "tri> look set d2.split ratio=0.7",
+          "wave> ide: undo",
+          "wave> ide: redo"}},
+        {"a node back after the nearest before it that a later line left",
+         {"wave> ide: remove d2",
+          "tri> look remove d1.tabs.one",
+          "wave> ide: undo",
+          "wave> ide: redo"}},
+        {"a view a line to the ide hosted there",
+         {"wave> ide: host x",
+          "tri> look set d2.split ratio=0.7",
+          "wave> ide: undo",
+          "wave> ide: redo"}},
     };
     for (const Case &each : cases)
       rows.row(std::format(
@@ -732,8 +776,10 @@ void cases(Bench &bench) {
   // project's step and keeps the ide whole, so steps of two projects bring the ide back
   // item by item. Undo of the earlier waits on a later one that connected to a node it
   // added or added a node inside it, as taking the node away would leave the ide unable
-  // to run, and redo of the later on the earlier. What no check foresees is refused as
-  // the view is built, before anything changes, and the step stays.
+  // to run, and redo of the later on the earlier, as it does on one that changed the
+  // same node of the ide, or the same project, which the refusal names. What no check
+  // foresees is refused as the view is built, before anything changes, and the step
+  // stays.
   bench.check("Undo.cpp/an app's view two projects' steps changed", [](Rows &rows) {
     const std::vector<std::pair<std::string_view, std::vector<std::string_view>>> cases{
         {"a connection to a node the other added",
@@ -754,6 +800,18 @@ void cases(Bench &bench) {
         {"a connection brought back to a node the other took",
          {"wave> ide: disconnect c1 and wave: host c1",
           "tri> ide: remove d1.tabs and tri: host c2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo"}},
+        {"one node of the ide both changed, which the refusal names",
+         {"wave> ide: set menubar x=1 and wave: host c1",
+          "tri> ide: set menubar x=2 and tri: host c2",
+          "wave> wave: undo",
+          "tri> tri: undo",
+          "wave> wave: undo"}},
+        {"a project both changed, which the refusal names whole",
+         {"wave> ide: add extra and wave: host c1",
+          "tri> tri: add b and wave: add q",
           "wave> wave: undo",
           "tri> tri: undo",
           "wave> wave: undo"}},
