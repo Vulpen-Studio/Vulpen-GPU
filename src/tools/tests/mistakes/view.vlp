@@ -26,7 +26,7 @@ invocations = 64
 [node "draw"]
 vertex_count = 3
 
-# Registers the command wrong's Twin registers.
+# Registers the command wrong's Twin registers, and fails as it ends.
 [node "twin"]
 operator = Twin
 

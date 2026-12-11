@@ -1,3 +1,5 @@
+// Longer than a file should be (CPP12): the cases of one class's three files, which one
+// bench builds, and a split would be a bench of its own.
 #include "runtime/Schedule.cpp"
 
 #include "baseclasses/Passes.h"
@@ -28,6 +30,12 @@
 // refusals Checks words.
 
 namespace VP::bench {
+
+struct ScheduleBound {
+  using type = std::vector<Bound> Schedule::*;
+  friend constexpr type reach(ScheduleBound);
+};
+template struct Reach<ScheduleBound, &Schedule::_bound>;
 
 namespace {
 
@@ -527,6 +535,65 @@ void cases(Bench &bench) {
       });
     });
   });
+  // The fail-loud view's twin asks for its own file twice each frame it cooks, which
+  // gives one file, held once however many frames ask (Cook::file). Its end throws,
+  // which is named, and it goes anyway, its command with it, and the run goes on (A03).
+  // A row a step: what twin holds after three frames cooked, then a line's answer and
+  // what the log said of twin at warn or worse once the rebuild after it ran.
+  bench.check("Schedule.cpp/a cook's file and an end that throws", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    copy_built(rows.repo() / "src/tools/tests/mistakes", folder / "mistakes");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::info); });
+      const std::vector<std::string> said = rows.quiet([&] {
+        std::vector<std::string> lines;
+        Session session(*stage, debug_mirror(rows));
+        session.start(*stage, folder / "mistakes" / "view.vlp");
+        for (std::uint64_t frame = 0; frame < 3; ++frame) {
+          stage->engine.wait();
+          session.views->rebuild();
+          for (Schedule *const schedule : session.views->schedules()) {
+            schedule->cook(frame, static_cast<double>(frame) / 60, {64, 64});
+            schedule->take_clears();
+            schedule->take_copies();
+          }
+          session.commands.frame();
+        }
+        std::vector<std::string> held;
+        for (Schedule *const schedule : session.views->schedules())
+          for (const Bound &bound : schedule->*reach(ScheduleBound{}))
+            if (bound.node->name == "twin")
+              for (const File file : bound.files)
+                held.push_back(session.ports.opened_path(file).filename().string());
+        lines.push_back(
+            std::format("three frames cooked, twin holds [{}]", joined(held)));
+        for (const std::string_view line : {"node remove keep twin", "wrong twin"}) {
+          const std::string answer =
+              session.commands.send_typed(line, (folder / "mistakes").string());
+          stage->engine.wait();
+          session.views->rebuild();
+          session.commands.frame();
+          std::string twin;
+          for (const Logged &each : session.commands.log())
+            if (each.level <= Level::warn && each.text.find("twin") != std::string::npos)
+              twin.append(twin.empty() ? "" : "; ").append(each.text);
+          lines.push_back(std::format("{} -> {}; said of twin {}",
+                                      line,
+                                      escaped(answer),
+                                      twin.empty() ? "nothing" : twin));
+        }
+        stage->engine.wait();
+        return lines;
+      });
+      for (const std::string &each : said)
+        rows.row(here(each, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   // A node of another view drawn alone, as a box of a graph shows a lone .vert or .frag
   // (Cook::preview_alone), a frame at a time as Runtime::loop runs one: rebuild, pull,
   // the passes gathered as either changed, the asks as a node of the start view cooks,
@@ -753,6 +820,7 @@ void cases(Bench &bench) {
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
                                "Schedule.cpp/a mistake said once until the view changes",
+                               "Schedule.cpp/a cook's file and an end that throws",
                                "Schedule.cpp/the fail-loud view, more mistakes",
                                "Schedule.cpp/a draw counted on the GPU, its depth kept",
                                "Schedule.cpp/a lone stage drawn alone"}) {

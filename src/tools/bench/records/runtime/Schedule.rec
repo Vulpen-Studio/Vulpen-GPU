@@ -64,6 +64,12 @@ port engine2.generations: value read -
 the device goes -> done
 three frames -> done
 
+## Schedule.cpp/a cook's file and an end that throws
+node remove keep twin -> "removed node twin, keeping its folder\n"; said of twin {!!!} twin: as it ends: its end fails, as the fixture means it to
+the device goes -> done
+three frames cooked, twin holds [Twin.cpp]
+wrong twin -> ""; said of twin nothing
+
 ## Schedule.cpp/a draw counted on the GPU, its depth kept
 a schedule, ok true, 4 nodes
 after them, node count: cooks false, runs true
