@@ -2732,10 +2732,13 @@ const std::string *Graph::shown_in(std::size_t at) const {
              : nullptr;
 }
 
-// The rows of each file previews names, read once it is asked, as the editor colours
-// them, but a lone stage drawn alone; those it no longer names go, as does why one drawn
-// alone drew nothing. Read, its box is laid out anew for as many rows as it has. One that
-// cannot be read shows none, its cause logged once, not at each read again (RC04).
+// The rows of each file previews names, read once it is asked and again once it changed
+// on disk, as the editor colours them, but a lone stage drawn alone; those it no longer
+// names go, as does why one drawn alone drew nothing. Read, its box is laid out anew for
+// as many rows as it has. The file is opened as the graph cooks, as only then the view
+// it shows names its folder, so the file port watches it, and an edit that builds
+// nothing shows too. One that cannot be read shows none, its cause logged once, not at
+// each read again (RC04).
 void Graph::follow_code(VP::Cook &frame) {
   std::erase_if(_code, [&](const auto &kept) {
     return std::ranges::find(_previewed, kept.first) == _previewed.end();
@@ -2748,22 +2751,33 @@ void Graph::follow_code(VP::Cook &frame) {
            !drawn_alone(kept.first);
   });
   for (const std::string &entry : _previewed) {
-    if (entry.find('/') == std::string::npos || _code.contains(entry) ||
-        drawn_alone(entry))
+    if (entry.find('/') == std::string::npos || drawn_alone(entry))
       continue;
     const auto [file, rows] = file_entry(entry);
-    std::vector<CodeRow> &code = _code[entry];
-    _laid = false;
-    const VP::View *const view = frame.view(_shown);
     try {
+      const VP::View *const view = frame.view(_shown);
       if (!view)
         throw std::runtime_error(std::format("{}: no view shows to read it from", file));
-      code = code_rows(
-          frame.files().read((std::filesystem::absolute(view->file.parent_path()) / file)
-                                 .lexically_normal()
-                                 .string()),
-          file,
-          rows ? std::optional(range_of(*rows)) : std::nullopt);
+      const std::filesystem::path path =
+          (std::filesystem::absolute(view->file.parent_path()) / file).lexically_normal();
+      const VP::File opened = frame.file(path.string());
+      const std::uint64_t version = frame.files().version(opened);
+      if (const auto kept = _code.find(entry); kept != _code.end() &&
+                                               kept->second.file.index == opened.index &&
+                                               kept->second.version == version)
+        continue;
+      Previewed &code = _code[entry];
+      code = {.file = opened, .version = version};
+      _laid = false;
+      const std::string_view text = frame.files().text(opened);
+      const std::vector<std::string> names =
+          text.empty() ? frame.files().list(path.parent_path().string())
+                       : std::vector<std::string>{};
+      if (text.empty() &&
+          std::ranges::find(names, path.filename().string()) == names.end())
+        throw std::runtime_error(std::format("{}: cannot be read", path.string()));
+      code.rows =
+          code_rows(text, file, rows ? std::optional(range_of(*rows)) : std::nullopt);
       _unread.erase(entry);
     } catch (const std::runtime_error &failure) {
       if (_unread.insert(entry).second)
@@ -2784,7 +2798,7 @@ const std::vector<CodeRow> *Graph::code_in(std::size_t at) const {
     return refused == _alone_refused.end() ? nullptr : &refused->second.rows;
   }
   const auto code = _code.find(*entry);
-  return code == _code.end() ? nullptr : &code->second;
+  return code == _code.end() ? nullptr : &code->second.rows;
 }
 
 // Whether a previews entry is a lone .vert or .frag given no range, which its box draws
@@ -2984,7 +2998,7 @@ void Graph::lay_shows() {
         // a range set by hand the graph would have refused: from the file's first row
       }
     if (const auto code = _code.find(*entry); code != _code.end())
-      rows = std::min(rows, code->second.size());
+      rows = std::min(rows, code->second.rows.size());
     _shows[at].code = std::min(rows, code_most);
   }
 }

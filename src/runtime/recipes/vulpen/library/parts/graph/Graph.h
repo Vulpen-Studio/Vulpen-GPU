@@ -82,6 +82,14 @@ struct Grab {
   bool divider = false; // the divider over the box's preview, which a drag moves
 };
 
+// A file's rows a box shows under its own, and the file they were read from, opened as
+// the graph cooks, and its version then, so they are read again once it changed on disk.
+struct Previewed {
+  std::vector<CodeRow> rows;
+  VP::File file;
+  std::uint64_t version = 0;
+};
+
 // How near a box's image shows, and which part of it (5c): at zoom 1 all that fills the
 // box, nearer a part of that, from its top left, as fractions of it, so the same part
 // shows as the box changes size, and no edge of the image shows.
@@ -329,9 +337,9 @@ private:
   std::vector<std::string> _made;
   const VP::NodePort *_made_from = nullptr;
   // The rows of each file previews names, by its entry, read as it is asked, and anew
-  // only as the boxes are built anew; then each entry whose file could not be read, as
-  // that is said once.
-  std::map<std::string, std::vector<CodeRow>, std::less<>> _code;
+  // once its file changed on disk or the boxes are built anew; then each entry whose
+  // file could not be read, as that is said once.
+  std::map<std::string, Previewed, std::less<>> _code;
   std::set<std::string, std::less<>> _unread;
   std::vector<Shows> _shows; // by box, what each shows under its rows, as laid out
   // How each image a box showed looks, by node.port, as control with the wheel or a drag
