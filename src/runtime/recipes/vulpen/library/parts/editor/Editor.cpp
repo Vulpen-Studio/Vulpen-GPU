@@ -216,8 +216,12 @@ class Editor final : public VP::Operator {
       const std::string file = path.empty() ? call.view().file.string() : path;
       readable(call, file);
       refuse_elsewhere(call, *window, file);
-      handed(
-          call, of_desk_shown(call, *window, "editor", "editor"), *window, "file", file);
+      const auto editor = of_desk_shown(call, *window, "editor", "editor");
+      handed(call,
+             editor,
+             {editor.first, chain_last(*call.view(editor.first), editor.second)},
+             "file",
+             file);
       call.reply(std::format("opened {} in the editor", named));
     } else {
       in_program(call, path);
@@ -289,8 +293,8 @@ class Editor final : public VP::Operator {
 
   // A file or a folder handed to a node through its param, after the panel holding the
   // node shown shows, so a line the docking part refuses changes nothing: the same node,
-  // or, for the last of a chain of editors, which hands a file to the editor holding it,
-  // else to one of the desk shown, that desk's editor.
+  // or the last of the chain of editors, wherever it is, which hands a file to the editor
+  // holding it, else to the desk shown's.
   static void handed(VP::Call &call,
                      const std::pair<std::string, std::string> &shown,
                      const std::pair<std::string, std::string> &node,

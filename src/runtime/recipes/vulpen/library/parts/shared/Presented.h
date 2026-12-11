@@ -96,42 +96,9 @@ std::string_view desk_view(const Find &view_of,
   return *project == start_project ? std::string_view() : std::string_view(*project);
 }
 
-// The node of the desk for a view standing for the one named, a node of a desk as a line
-// names one, the start view's desk's: where the view holding them holds desks, each with
-// a node of the recipe of the closest node holding the one named, its project param, or
-// the param of that name of the node as far inside it as the one named is, as a desk's
-// lines give each, naming the view the desk is for, the one of the desk holding the view
-// given, as far inside it as the one named is; none while no desk holds it. With no
-// desks, as no such node has the param, the one named. So a line naming a desk's node
-// acts in the desk for a view, as the chains' last members hand theirs on. A desk's
-// node names the view it is for, : the start view, as view list names it, by this param.
+// A desk's node names the view its desk is for, : the start view, as view list names it,
+// by this param, as a desk's lines give each.
 constexpr std::string_view project_param = "project";
-template <class Find>
-std::string desk_node(const Find &view_of,
-                      const VP::View &view,
-                      std::string_view named,
-                      std::string_view desk_view) {
-  const VP::Node *holding = nullptr;
-  for (const VP::Node &node : view.nodes)
-    if (VP::within(named, node.name) &&
-        (!holding || node.name.size() > holding->name.size()))
-      holding = &node;
-  if (!holding)
-    return std::string(named);
-  const std::string_view inside = named.substr(holding->name.size());
-  const std::string key =
-      inside.empty() ? std::string(project_param)
-                     : std::string(inside.substr(1)) + "." + std::string(project_param);
-  bool desks = false;
-  for (const VP::Node &node : view.nodes) {
-    const VP::Param *const project =
-        node.recipe == holding->recipe ? node.param(key) : nullptr;
-    desks = desks || project;
-    if (project && desk_holds(view_of, std::optional(project->value), desk_view))
-      return node.name + std::string(inside);
-  }
-  return desks ? std::string() : std::string(named);
-}
 
 // The projects a GUI presents: the views the start view hosts, but the
 // GUI's own, so those beside it, or, run as that view, those it hosts.
@@ -205,6 +172,108 @@ held_param(const VP::View &view, std::string_view name, std::string_view key) {
                      std::format("{}.{}", name.substr(holding->name.size() + 1), key));
 }
 
+// The node standing for a desk's node in each desk, as a line names one, the start
+// desk's: each node using the recipe of the closest node holding the one named, which has
+// its project param as far inside it as the one named is; or, where the desk named left
+// that kind of panel out, so the closest node holding it is the desk's own, each node in
+// that place of another desk. Each comes with what of the name lies inside
+// it, as .text, and the param naming the view its desk is for. Nothing comes where no
+// desk holds one, as in a view with no desks.
+template <class Each>
+void desk_members(const VP::View &view, std::string_view named, const Each &each) {
+  const VP::Node *const holding = holding_node(view, named);
+  if (!holding)
+    return;
+  const auto key = [](std::string_view inside) {
+    return inside.empty() ? std::string(project_param)
+                          : std::format("{}.{}", inside.substr(1), project_param);
+  };
+  std::string_view inside = named.substr(holding->name.size());
+  bool found = false;
+  for (const VP::Node &node : view.nodes)
+    if (const VP::Param *const project =
+            node.recipe == holding->recipe ? node.param(key(inside)) : nullptr) {
+      found = true;
+      each(node, inside, *project);
+    }
+  // The desk's own node holds the one named, as ide.desks.cli holds .editor.text, its
+  // editor left out: each node of that name in another desk, as ide.desks.x.editor, with
+  // its .text.
+  const std::size_t desks_end = holding->name.rfind('.');
+  if (found || !holding->recipe.empty() || inside.empty() ||
+      desks_end == std::string::npos)
+    return;
+  const std::string_view desks = std::string_view(holding->name).substr(0, desks_end);
+  const std::size_t node_end = std::min(inside.find('.', 1), inside.size());
+  const std::string_view node_name = inside.substr(0, node_end);
+  inside = inside.substr(node_end);
+  for (const VP::Node &node : view.nodes) {
+    const std::string_view name = node.name;
+    if (name.size() > desks.size() + node_name.size() + 1 && name.starts_with(desks) &&
+        name[desks.size()] == '.' && name.ends_with(node_name) &&
+        name.find('.', desks.size() + 1) == name.size() - node_name.size())
+      if (const VP::Param *const project = node.param(key(inside)))
+        each(node, inside, *project);
+  }
+}
+
+// The node of the desk for a view standing for the one named, as desk_members finds them;
+// empty while no desk holds it, as the desk for the view left that kind of panel out.
+// With no desks, the one named. So a line naming a desk's node acts in the desk for a
+// view, as the chains' last members hand theirs on.
+template <class Find>
+std::string desk_node(const Find &view_of,
+                      const VP::View &view,
+                      std::string_view named,
+                      std::string_view desk_view) {
+  bool desks = false;
+  std::string found;
+  desk_members(
+      view,
+      named,
+      [&](const VP::Node &node, std::string_view inside, const VP::Param &project) {
+        desks = true;
+        if (found.empty() && desk_holds(view_of, std::optional(project.value), desk_view))
+          found = node.name + std::string(inside);
+      });
+  return desks ? found : std::string(named);
+}
+
+// The port a chain's member takes the members before it by, as the desks part chains a
+// desk's members, each handing the chain on to the next member's.
+constexpr std::string_view chain_before = "before";
+
+// The last of the chain a desk's node is a member of, which answers the chain's commands:
+// from the node, the member its connection to a before reaches, as far as one reaches, a
+// member being a node standing for it in a desk, as desk_members finds them. So a line
+// reaches the last wherever it is, as when the start desk, which keeps the last, left
+// its member out.
+inline std::string chain_last(const VP::View &view, std::string node) {
+  std::vector<std::string> members;
+  desk_members(view,
+               node,
+               [&](const VP::Node &member, std::string_view inside, const VP::Param &) {
+                 members.push_back(member.name + std::string(inside));
+               });
+  const auto next_of = [&](const VP::Connection &connection) {
+    return connection.from.node != node
+               ? connection.to.end()
+               : std::ranges::find_if(connection.to, [&](const VP::Endpoint &to) {
+                   return to.port == chain_before &&
+                          std::ranges::find(members, to.node) != members.end();
+                 });
+  };
+  for (std::size_t steps = 0; steps < members.size(); ++steps) {
+    const auto handed = std::ranges::find_if(view.connections, [&](const auto &each) {
+      return next_of(each) != each.to.end();
+    });
+    if (handed == view.connections.end())
+      break;
+    node = next_of(*handed)->node;
+  }
+  return node;
+}
+
 // The names a param joins by commas, in order, none empty.
 inline std::vector<std::string> split_names(std::string_view joined) {
   std::vector<std::string> names;
@@ -233,29 +302,22 @@ std::optional<std::string> listed_elsewhere(const Find &view_of,
                                             std::string_view key,
                                             std::string_view value,
                                             std::string_view desk_view) {
-  const VP::Node *holding = nullptr;
-  for (const VP::Node &node : view.nodes)
-    if (VP::within(named, node.name) &&
-        (!holding || node.name.size() > holding->name.size()))
-      holding = &node;
-  if (!holding)
-    return std::nullopt;
-  const std::string_view inside = named.substr(holding->name.size());
-  const std::string prefix =
-      inside.empty() ? std::string() : std::string(inside.substr(1)) + ".";
-  for (const VP::Node &node : view.nodes) {
-    const VP::Param *const project = node.recipe == holding->recipe
-                                         ? node.param(prefix + std::string(project_param))
-                                         : nullptr;
-    const VP::Param *const listed =
-        project ? node.param(prefix + std::string(key)) : nullptr;
-    if (!listed || desk_holds(view_of, std::optional(project->value), desk_view))
-      continue;
-    const std::vector<std::string> values = split_names(listed->value);
-    if (std::ranges::find(values, value) != values.end())
-      return project->value;
-  }
-  return std::nullopt;
+  std::optional<std::string> desk;
+  desk_members(
+      view,
+      named,
+      [&](const VP::Node &node, std::string_view inside, const VP::Param &project) {
+        const VP::Param *const listed =
+            node.param(inside.empty() ? std::string(key)
+                                      : std::format("{}.{}", inside.substr(1), key));
+        if (desk || !listed ||
+            desk_holds(view_of, std::optional(project.value), desk_view))
+          return;
+        const std::vector<std::string> values = split_names(listed->value);
+        if (std::ranges::find(values, value) != values.end())
+          desk = project.value;
+      });
+  return desk;
 }
 
 // Why a file another desk's editor holds is not opened here, naming that desk and the
