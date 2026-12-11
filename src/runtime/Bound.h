@@ -277,6 +277,9 @@ inline void smooth(float &smoothed, float &last, bool &known, float took) {
 struct Bound {
   const Node *node = nullptr;
   Level log = Level::warn;
+  // Its own log word, or the nearest group's, lets no warning through (V09), so its box
+  // shows none either; the process level alone hides none there.
+  bool quiet = false;
   std::vector<std::string> shaders_named;   // the node's shader files
   std::vector<std::filesystem::path> spirv; // by the node's shaders
   std::vector<std::filesystem::file_time_type> built;

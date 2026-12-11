@@ -637,8 +637,10 @@ Bound Schedule::bind(const Node &node,
   if (!node.log.empty() && !level_named(node.log))
     bound.errors.push_back(
         std::format("log = {} is not error, warn, info or debug", node.log));
-  if (const std::string_view word = log_word(_view, node.name); !word.empty())
+  if (const std::string_view word = log_word(_view, node.name); !word.empty()) {
     bound.log = *level_named(word);
+    bound.quiet = bound.log < Level::warn;
+  }
   Bound *const old = replaced ? replaced->find(node.name) : nullptr;
   // Its every error would be what the build has not made yet, and the view vulpen started
   // with fails loud on any, as ever, as does a view whose last build failed. A project's

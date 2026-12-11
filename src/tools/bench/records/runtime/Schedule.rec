@@ -89,6 +89,8 @@ the device goes -> done
 three frames -> done
 
 ## Schedule.cpp/a lone stage drawn alone
+01 box vulpen.library.parts.stand-ins.fragment: cooks false, runs false
+01 box vulpen.library.parts.stand-ins.vertex: cooks false, runs false
 01 started: no ask; passes []
 02 face and blend asked: face none yet; blend none yet; passes []
 03 asked again: face an image; blend an image; passes [draw of 3 vertices, 1 instances, into an image 64x64; draw of 3 vertices, 1 instances, into an image 64x64]

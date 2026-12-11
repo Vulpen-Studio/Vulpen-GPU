@@ -919,11 +919,13 @@ const Buffer &Schedule::indirect_for(const Bound &bound) {
 // A node keeps what it cost through a rebuild, as an edit changes nothing it does, so
 // its smoothed times go on from where they were; and says why it is left out, as its
 // errors are all made by now, and whether it only waits, as the log says them below, or
-// with none its first warning.
+// with none its first warning. Its own log level holds for its box as for the log (V09):
+// a node at log = error shows no warning, as a stage that draws nothing on purpose; an
+// error shows at every level.
 void Schedule::cost_from(const Schedule *replaced) {
   _costs.reserve(_bound.size());
   for (const Bound &bound : _bound) {
-    const bool warns = bound.errors.empty() && !bound.warnings.empty();
+    const bool warns = bound.errors.empty() && !bound.warnings.empty() && !bound.quiet;
     _costs.push_back({.node = bound.node->name,
                       .problem = !bound.errors.empty()
                                      ? std::string_view(bound.errors.front())

@@ -532,10 +532,11 @@ void cases(Bench &bench) {
   // the passes gathered as either changed, the asks as a node of the start view cooks,
   // and the GPU's run. The start view holds the stand-ins part's two stages where the
   // build's mirror has them, as the library's, under a node at log = error, so they say
-  // nothing of drawing nothing (V09); it hosts triangle-files as tf, whose face and blend
-  // it asks for. A row a frame: what each ask answered, the passes, an image's with its
-  // size, and each line the log said of drawing alone, or at warn or worse. The first ask
-  // answers none, and the image comes once the passes drew it (V10); a refusal names why
+  // nothing of drawing nothing (V09), in the log nor on their boxes, a row each after the
+  // first frame; it hosts triangle-files as tf, whose face and blend it asks for. A row
+  // a frame: what each ask answered, the passes, an image's with its size, and each line
+  // the log said of drawing alone, or at warn or worse. The first ask answers none, and
+  // the image comes once the passes drew it (V10); a refusal names why
   // (A02), a node of the view asking too, and a lender that holds no stage to lend; an
   // ask that stops is dropped; a rebuild and a new size, its width alone and then its
   // height, keep the box showing an image, at that size, as do the pulls a swap makes
@@ -647,6 +648,10 @@ void cases(Bench &bench) {
               lines.push_back(std::format("{:02} said {}", frame, each.text));
         };
         step("started", {}, {});
+        for (const Schedule *const schedule : session.views->schedules())
+          for (const Cost &cost : schedule->costs())
+            if (cost.node.starts_with("vulpen.library.parts.stand-ins."))
+              lines.push_back("01 box " + shown_cost(cost));
         step("face and blend asked", {}, {{"face"}, {"blend"}});
         step("asked again", {}, {{"face"}, {"blend"}});
         step("face at 96 by 64", {}, {{.node = "face", .size = {96, 64}}, {"blend"}});
