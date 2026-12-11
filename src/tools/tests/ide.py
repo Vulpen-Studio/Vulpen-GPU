@@ -164,11 +164,12 @@ REFUSED = "quit would lose what nodes hold"
 HELD = re.compile(r"ide\.desks\.cli\.editor\.text: \S+/note\.txt\* has changes")
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode
 # Typed a frame after the seam's drag, as standard input sources them then: the line
-# emptied of the node Tab left on it, then undo, which takes the drag back, and undo
-# again, which finds nothing more, as the drag was the one step.
+# emptied of the node Tab left on it, then ide: undo, which takes the drag back, as a
+# seam's drag is the ide's step, not a project's, and again, which finds nothing more,
+# as the drag was the one step.
 UNDO = [*["input key down backspace"] * 8,
-        *["input text undo", "input key down enter"] * 2]
-NOTHING = "nothing to undo in the view vulpen started with"
+        *["input text ide: undo", "input key down enter"] * 2]
+NOTHING = "nothing to undo in ide"
 # The dock's node as the cli's desk keeps it, with its seam's ratio.
 SEAM = re.compile(r"^node add ide\.desks\.\{desk\}\.dock .*\bsplit\.ratio=(\S+)", re.M)
 # Typed once the panels moved: the output panel into the graph's, of another kind, which
