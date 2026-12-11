@@ -204,6 +204,17 @@ put back, the folder the link leads to: [made=made outside, x=changed outside]
 06 view list -> ": <here>/wave/view.vlp, current\ntri <here>/triangle/view.vlp\n"; views start [wave probe]; tri [triangle] (ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (502 characters, hash f4ca7563331a8bea)
 the device goes -> done
 
+## Views.cpp/view list by host
+00 started: start [wave probe] (ok)
+01 view add a ../a/view.vlp -> "hosts view a, from <here>/a/view.vlp\n"; views start [wave probe]; a [] (ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (493 characters, hash 7e5927b8cff631df)
+02 view add b ../b/view.vlp -> "hosts view b, from <here>/b/view.vlp\n"; views start [wave probe]; a []; b [] (ok,ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (531 characters, hash e21270506c7b8020)
+03 a: view add c ../c/view.vlp -> "hosts view c, from <here>/c/view.vlp\n"; views start [wave probe]; a []; b []; c [] (ok,ok,ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (531 characters, hash e21270506c7b8020)
+04 c: view add d ../d/view.vlp -> "hosts view d, from <here>/d/view.vlp\n"; views start [wave probe]; a []; b []; c []; d [] (ok,ok,ok,ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (531 characters, hash e21270506c7b8020)
+05 view list -> ": <here>/wave/view.vlp, current\na <here>/a/view.vlp\nc <here>/c/view.vlp\nd <here>/d/view.vlp\nb <here>/b/view.vlp\n"; views start [wave probe]; a []; b []; c []; d [] (ok,ok,ok,ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (531 characters, hash e21270506c7b8020)
+06 a: view close c -> ""; logged "{!!!} view close c would lose what no view save kept: view.vlp; view save keeps it, view close force puts the files back as last saved, which undo takes back"; views start [wave probe]; a []; b []; c []; d [] (ok,ok,ok,ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (531 characters, hash e21270506c7b8020)
+07 view list -> ": <here>/wave/view.vlp, current\na <here>/a/view.vlp\nc <here>/c/view.vlp\nd <here>/d/view.vlp\nb <here>/b/view.vlp\n"; views start [wave probe]; a []; b []; c []; d [] (ok,ok,ok,ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (531 characters, hash e21270506c7b8020)
+the device goes -> done
+
 ## Views.cpp/view save
 00 started: start [wave probe] (ok)
 01 node add a -> "added node a\n"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)

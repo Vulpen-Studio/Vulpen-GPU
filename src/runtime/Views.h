@@ -198,6 +198,8 @@ private:
   draw_into(const Hosted *into, const Offscreen *image, std::vector<Pass> &passes) const;
   void host(const Child &child, const std::string &parent);
   void follow(const std::string &host, const View &view);
+  // Each view hosted, a host before the views it hosts, those as its manifest names them.
+  std::vector<const Hosted *> by_host() const;
   void unhost(Hosted &hosted);
   void save(Hosted &hosted);
   void write(Hosted &hosted);

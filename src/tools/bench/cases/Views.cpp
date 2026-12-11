@@ -399,6 +399,19 @@ void cases(Bench &bench) {
              "view save extra",
              "quit"});
   });
+  // view list answers each host before the views it hosts, those as its manifest names
+  // them, not as lines hosted them, so a restart, which hosts a view's children with it,
+  // lists them alike (C01).
+  bench.check("Views.cpp/view list by host", [](Rows &rows) {
+    session(rows,
+            {"view add a ../a/view.vlp",
+             "view add b ../b/view.vlp",
+             "a: view add c ../c/view.vlp",
+             "c: view add d ../d/view.vlp",
+             "view list",
+             "a: view close c",
+             "view list"});
+  });
   bench.check("Views.cpp/a view hosted beside", [](Rows &rows) {
     session(rows,
             {"view add tri ../triangle/view.vlp",
@@ -676,6 +689,7 @@ void cases(Bench &bench) {
                                "Views.cpp/a line that moved where lines go, undone",
                                "Views.cpp/undo of a line that moved no lines",
                                "Views.cpp/view save",
+                               "Views.cpp/view list by host",
                                "Views.cpp/a view hosted beside",
                                "Views.cpp/view show and image clear",
                                "Views.cpp/connect lines, a name left out",

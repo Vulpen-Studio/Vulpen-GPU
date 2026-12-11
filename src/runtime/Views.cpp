@@ -1006,15 +1006,14 @@ void Views::command(Call &call) {
   } else if (call.is(_show)) {
     show_image(call);
   } else if (call.is(_list)) {
-    for (const std::unique_ptr<Hosted> &hosted : _hosted)
-      if (!hosted->removed)
-        call.reply(
-            std::format("{} {}{}",
-                        hosted->name.empty() ? std::string(":") : hosted->name,
-                        hosted->current()
-                            .file.lexically_proximate(std::filesystem::current_path())
-                            .generic_string(),
-                        hosted->name == _port.current() ? ", current" : ""));
+    for (const Hosted *const hosted : by_host())
+      call.reply(
+          std::format("{} {}{}",
+                      hosted->name.empty() ? std::string(":") : hosted->name,
+                      hosted->current()
+                          .file.lexically_proximate(std::filesystem::current_path())
+                          .generic_string(),
+                      hosted->name == _port.current() ? ", current" : ""));
   } else if (call.is(_clear)) {
     Hosted *const found = hosted(_port.addressed());
     const std::string_view port = call.arguments().front();
@@ -1034,6 +1033,28 @@ Views::Hosted *Views::hosted(std::string_view name) const {
         return !hosted->removed && hosted->name == name;
       });
   return found == _hosted.end() ? nullptr : found->get();
+}
+
+// So the same views list alike however they came to be hosted (C01): a restart hosts a
+// view's children with it, where a line may have hosted one last. One no manifest names
+// any more comes last, as hosted, so none goes unlisted.
+std::vector<const Views::Hosted *> Views::by_host() const {
+  std::vector<const Hosted *> listed;
+  std::vector<const Hosted *> next{_hosted.front().get()}; // the next listed last
+  while (!next.empty()) {
+    const Hosted *const host = next.back();
+    next.pop_back();
+    listed.push_back(host);
+    for (const Child &child : host->current().children | std::views::reverse)
+      if (const Hosted *const found = hosted(child.name);
+          found && found->parent == host->name &&
+          std::ranges::find(listed, found) == listed.end())
+        next.push_back(found);
+  }
+  for (const std::unique_ptr<Hosted> &hosted : _hosted)
+    if (!hosted->removed && std::ranges::find(listed, hosted.get()) == listed.end())
+      listed.push_back(hosted.get());
+  return listed;
 }
 
 // A command addresses a hosted view by its name, so no two share one. The build tree
