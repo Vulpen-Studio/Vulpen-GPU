@@ -118,9 +118,11 @@ def main() -> None:
         script.write_text(EDITS + SAVE, encoding="utf-8")
         _, edited = record(options.vulpen, options.own_gpu, ["--source", script], copies[0])
         log = script.with_name("session.log")
-        if log.read_text(encoding="utf-8") != EDITS + "view save\n":
-            sys.exit(f"the log kept\n{log.read_text(encoding='utf-8')}but the edits were\n"
-                     f"{EDITS}view save")
+        # The edits, and last the view lines went to, the start view (V08).
+        kept = EDITS + "view save\nview switch\n"
+        if log.read_text(encoding="utf-8") != kept:
+            sys.exit(f"the log kept\n{log.read_text(encoding='utf-8')}but it should be\n"
+                     f"{kept}")
         _, replayed = record(options.vulpen, options.own_gpu, ["--source", log], copies[1])
         for copy in copies:
             if copy.read_bytes() != VIEW.read_bytes():

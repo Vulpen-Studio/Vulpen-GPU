@@ -468,10 +468,10 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
                   "those naming another, as `<view>: <command>`",
                   *this)),
       _log_save(add("log save <file>",
-                    "writes the session's edits to a file, which source replays; a log "
-                    "holds lines, not the files they made, so it replays where its "
-                    "projects' files are; refused over a file there whose name does not "
-                    "end in .log",
+                    "writes the session's edits to a file, which source replays, and "
+                    "last the view lines go to now; a log holds lines, not the files "
+                    "they made, so it replays where its projects' files are; refused "
+                    "over a file there whose name does not end in .log",
                     *this)),
       _log_save_force(add("log save force <file>",
                           "writes the session's edits to a file as log save does, over "
@@ -670,6 +670,11 @@ std::string_view Commands::current() {
       _holding.erase(_holding.begin());
   }
   return _current;
+}
+
+std::string Commands::switch_back() {
+  const std::string_view view = current();
+  return view.empty() ? "view switch\n" : std::format("view switch {}\n", view);
 }
 
 // It changes no view, so the log keeps none of it, and every line it keeps names its
@@ -1018,7 +1023,8 @@ void Commands::command(Call &call) {
       fail("{} is there and its name does not end in .log, so log save leaves "
            "it; log save force writes over it",
            file);
-    Files::save(file, _session.text(std::filesystem::path(file).parent_path()));
+    Files::save(file,
+                _session.text(std::filesystem::path(file).parent_path()) + switch_back());
     _log.write(Level::info, Tag::run, std::format("log save: {}", file));
   }
 }

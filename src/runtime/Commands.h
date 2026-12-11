@@ -220,6 +220,9 @@ public:
   std::span<const Logged> log() const override;
   void keep_log_to(std::span<const std::string> views) override;
   std::string_view current() override;
+  // The line back to the current view, which a log of the session ends with, as view
+  // switch is no edit it keeps, so its replay ends where the session did (V08).
+  std::string switch_back();
   // Before a frame cooks: what the log printed since the frame before is what nodes
   // read in this one, and the frame's holds start anew.
   void frame();

@@ -1054,9 +1054,7 @@ bool Runtime::ok() const {
 // they were.
 Runtime::Relaunch Runtime::restarted(std::uint64_t ran) {
   const std::filesystem::path replay = _executable.parent_path() / restart_file;
-  Files::save(replay,
-              _views->unsaved(replay.parent_path()) +
-                  std::format("view switch {}\n", _commands.current()));
+  Files::save(replay, _views->unsaved(replay.parent_path()) + _commands.switch_back());
   std::vector<std::string> arguments{
       _views->view().file.string(),
       "--restart",
