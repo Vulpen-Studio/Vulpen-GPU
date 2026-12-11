@@ -269,11 +269,13 @@ class Editor final : public VP::Operator {
   // The editor in the window opens text files, so a folder or a file it cannot read is
   // refused here, naming the program's way, before the editor's param names it; and so is
   // a file that is not text, as a picture, a font or a video, which it would show as
-  // noise, and a save could write back broken (A02).
+  // noise, and a save could write back broken (A02). Only the bytes sniffed are read,
+  // and those of a character the last of them starts, so a file of gigabytes costs a
+  // page.
   void readable(VP::Call &call, const std::string &file) const {
     std::string bytes;
     try {
-      bytes = call.files().read(file);
+      bytes = call.files().first_bytes(file, sniffed_bytes + longest_character);
     } catch (const std::runtime_error &failure) {
       throw std::runtime_error(
           std::format("{}; the editor in the window opens files, and `: param unset {} "
