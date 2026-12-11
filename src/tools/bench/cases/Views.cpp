@@ -203,9 +203,8 @@ std::string framed_views(Views &views) {
 // writes a file of the folder, as an editor does; "#reload view" is what a live build
 // reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
 // node of that view holds work, as an editor its unsaved file (Commands::hold), which
-// the next line sees, as a hold lasts the frame after the one it was made in; "#image
-// from view/image, ..." asks each image of another view for the view from, as a node of
-// it does (Cook::preview), answering the slot handed or none.
+// the next line sees, as a hold lasts the frame after the one it was made in; "#image"
+// and "#alone" ask another view for pictures, as each says where it is read.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
@@ -286,6 +285,8 @@ void framed(Rows &rows,
                            rest.substr(space + 1),
                            rest.substr(0, slash));
       } else if (line.starts_with("#image ")) {
+        // "#image from view/image, ...": each image of another view asked for the view
+        // from, as a node of it does (Cook::preview), answering the slot handed or none.
         std::string said;
         for (const auto piece :
              std::views::split(line.substr(7), std::string_view(", "))) {
@@ -298,6 +299,29 @@ void framed(Rows &rows,
                                     ask.substr(slash + 1));
           said.append(said.empty() ? " -> " : ", ")
               .append(slot ? std::format("slot {}", *slot) : "none");
+        }
+        return said;
+      } else if (line.starts_with("#alone ")) {
+        // "#alone from view/node, ...": each node of a view drawn alone asked for the
+        // view from, 64 pixels square, as a graph's box does (Cook::preview_alone),
+        // answering its refusal, an image or none yet.
+        std::string said;
+        for (const auto piece :
+             std::views::split(line.substr(7), std::string_view(", "))) {
+          const std::string_view ask(piece.begin(), piece.end());
+          const std::size_t space = ask.find(' ');
+          const std::size_t slash = ask.find('/', space);
+          const Alone alone =
+              run->commands.preview_alone(ask.substr(0, space),
+                                          "graph",
+                                          ask.substr(space + 1, slash - space - 1),
+                                          ask.substr(slash + 1),
+                                          {64, 64},
+                                          "");
+          said.append(said.empty() ? " -> " : ", ")
+              .append(!alone.refused.empty() ? std::format("refused: {}", alone.refused)
+                      : alone.image          ? std::string("an image")
+                                             : std::string("none yet"));
         }
         return said;
       } else
@@ -685,6 +709,20 @@ void cases(Bench &bench) {
             "#image rc tc/raster.canvas"},
            Level::warn);
   });
+  // The view a view hosts, inner, the fail-loud view hosted by rc, refused rc's tone
+  // drawn alone, as rc needs it first, and refused a node of its own view as for any
+  // view; rc's tone's image asked by inner twice in one frame, refused, said once, and
+  // twice again the frame after, said no more.
+  bench.check("Views.cpp/frames, a view refused twice and alone", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add rc ../ray-cubes/view.vlp",
+            "rc: view add inner ../mistakes/view.vlp",
+            "#alone inner rc/tone, inner inner/paint",
+            "#image inner rc/tone.picture, inner rc/tone.picture",
+            "#image inner rc/tone.picture, inner rc/tone.picture"},
+           Level::warn);
+  });
   for (const char *const id : {"Views.cpp/edits, undo and redo",
                                "Views.cpp/a line that moved where lines go, undone",
                                "Views.cpp/undo of a line that moved no lines",
@@ -701,7 +739,8 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, images shown and cleared",
                                "Views.cpp/frames, another view's image asked",
-                               "Views.cpp/frames, an image asked round a cycle"}) {
+                               "Views.cpp/frames, an image asked round a cycle",
+                               "Views.cpp/frames, a view refused twice and alone"}) {
     carries_layer(bench, id);
     takes_the_main_thread(bench, id);
     bench.leaves_out(id,
