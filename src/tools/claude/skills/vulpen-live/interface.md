@@ -2,7 +2,7 @@
 
 What each control of Vulpen's ide sends, so an ask to use it is one line. Every button sends the line its label names (V06), and a line typed at the cli's prompt reaches the ide by `ide:` before it. `help <word>` lists the rest of a group, as `help panel`.
 
-- Panels, the buttons along the top: `ide: panel show ide.desks.cli.graph-panel`, `ide: panel hide ide.desks.cli.graph-panel`, `ide: panel maximize ide.desks.cli.graph-panel`, `ide: panel restore`; the panels are `ide.desks.cli.tree-panel`, `ide.desks.cli.editor-panel`, `ide.desks.cli.graph-panel`, `ide.desks.cli.output-panel` and `ide.desks.cli.terminal-panel`.
+- Panels, the buttons along the top: `ide: panel show ide.desks.cli.graph-panel`, `ide: panel hide ide.desks.cli.graph-panel`, `ide: panel maximize ide.desks.cli.graph-panel`; the panels are `ide.desks.cli.tree-panel`, `ide.desks.cli.editor-panel`, `ide.desks.cli.graph-panel`, `ide.desks.cli.output-panel` and `ide.desks.cli.terminal-panel`.
 - Modes, edit and perform: `ide: mode edit`, `ide: mode perform`, `ide: mode toggle`. The gpu button: `ide: gpu toggle`, which the next launch takes.
 - Text size: `ide: zoom in`, `ide: zoom out`, `ide: zoom reset`.
 - The graph's layers, the buttons along its bottom (flow, structure, code, build, docs, engine): `ide: param set ide.desks.cli.graph.graph relations structure,code,build,docs,engine` shows those named, joined by commas; `ide: param unset ide.desks.cli.graph.graph relations` shows every layer again, and `relations none` none.

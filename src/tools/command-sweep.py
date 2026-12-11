@@ -765,7 +765,6 @@ VALID = {
                              "panel maximize {desk}.graph-panel",
     "panel move <node> <node> <value>":
         "panel move {desk}.output-panel {desk}.graph-panel bottom",
-    "panel restore": "panel restore",
     "panel show <node>": "panel show {desk}.editor-panel",
     "select [<node>...]": "select {leaf}",
     "select find <value>...": "select find {leaf}",

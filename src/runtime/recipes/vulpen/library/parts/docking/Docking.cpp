@@ -1,7 +1,7 @@
 // The docking part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
 // the panels' moves, hides, stacks, editors, marks and divider all read the docks it
-// seats; what needs none of its state lives in the header beside it, Kept.h.
+// seats.
 #include "contracts/Dockings.h"
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
@@ -17,7 +17,6 @@
 #include "shared/Halves.h"
 #include "shared/Labels.h"
 #include "shared/Presented.h"
-#include "Kept.h"
 
 #include <glm/geometric.hpp>
 
@@ -74,6 +73,8 @@ constexpr std::string_view shown_switch = "switch.shown";
 constexpr std::string_view stack_recipe = "stack";
 constexpr std::string_view panel_recipe = "panel";
 constexpr std::string_view dock_recipe = "dock";
+// An editor's param naming the file it shows.
+constexpr std::string_view file_param = "file";
 // The previews drawing pins a move added, in an output panel of their own, as a pin's
 // tab dragged out goes into, named for the output panel's kind; and the half of the
 // switch the desk's own pins stand in that shows the project.
@@ -228,6 +229,12 @@ template <class T> T number(std::string_view text) {
 std::string_view param_of(const VP::Node &node, std::string_view key) {
   const VP::Param *const param = node.param(key);
   return param ? std::string_view(param->value) : std::string_view();
+}
+
+// The node of that name in a view; null for none.
+const VP::Node *node_in(const VP::View &view, std::string_view name) {
+  const auto found = std::ranges::find(view.nodes, name, &VP::Node::name);
+  return found == view.nodes.end() ? nullptr : &*found;
 }
 
 // What a panel holds: the ports its room goes to, and the port its tabs come from, as a
@@ -536,11 +543,10 @@ float share_of(std::string_view word, std::string_view side) {
 // Moves, hides, shows and maximizes the panels of its own view, each as edits of the
 // docks that seat them in the view's manifest: one log group, which a save keeps and a
 // replay rebuilds (V08). It finds where each panel and its strip show, from its area,
-// which its host also hands the outermost dock. It keeps the panels as a person left
-// them in .vulpen/layout.log beside the manifest, so they last between runs, though not
-// their tabs. A docking inside a node inside the view's top node, as a desk's, which
-// lines add with its panels, seats the panels inside that node, which it names them
-// from, and keeps no file of them. Dockings chain as graphs do, one a desk: the last
+// which its host also hands the outermost dock. A docking inside a node inside the
+// view's top node, as a desk's, which lines add with its panels, seats the panels inside
+// that node, which it names them from; what adds that node brings them back, as a desk's
+// desk.log does. Dockings chain as graphs do, one a desk: the last
 // registers the panel commands and hands each line to the docking seating the panel it
 // names, or for a kind or none, to the one holding the keys, and its buttons are theirs.
 // What a person's press or drag changes, a panel moved, hidden or added and the divider
@@ -583,7 +589,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       register_commands(node);
     _manifest = node.view().file.string();
     _manifest_file = node.file(_manifest);
-    _kept = (node.view().file.parent_path() / kept_folder / kept_file).string();
     _buttons = &node.output<VP_VIEW::Items>("buttons");
     _name = node.name();
     _parent = parent_of(_name);
@@ -668,9 +673,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "ide.desks.cli.preview-file, the panel holding it now, its tab "
                      "in front, but for a desk, which view switch shows; a panel of a "
                      "kind its desk came without, back from the desk's lines");
-    _restore = node.command("panel restore",
-                            "arranges the panels as a person left them, as .vulpen/"
-                            "layout.log beside the view's manifest keeps them");
     _maximize = node.command("panel maximize <node>",
                              "gives a panel the docks' whole room, the others none, or, "
                              "given it already, the others the room they had");
@@ -728,13 +730,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   void cook(VP::Cook &frame) override {
     const glm::uvec2 cell = _font->font.cell;
-    if (!_started)
-      start(frame);
     if (const Laid laid{_area->offset, _area->extent, cell}; _laid_out != laid) {
       _laid_out = laid;
       seat_all(frame.view(), cell);
       find_divider(frame.view());
-      keep(frame);
+      read_manifest(frame);
       follow_shown(frame);
       give_empty_none(frame);
       show_gained(frame);
@@ -942,49 +942,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            });
   }
 
-  // At the first frame, on a view as its manifest has it, the panels as the file keeps
-  // them, through panel restore, so a line arranges them (V06); a view a replay of the
-  // log arranged already, as a restart's, is left as it is, and so is one whose file was
-  // kept for the manifest before it changed, which the next save keeps anew. With no
-  // file, nothing is saved until the panels change. A nested docking keeps no file.
-  void start(VP::Cook &frame) {
-    _started = true;
-    if (nested())
-      return;
-    VP::FilePort &files = frame.files();
-    const bool read = read_manifest(frame);
-    const std::filesystem::path kept(_kept);
-    const std::vector<std::string> names = files.list(kept.parent_path().string());
-    if (std::ranges::find(names, kept.filename().string()) == names.end()) {
-      _saved = kept_text(_written, *frame.view(_view));
-      return;
-    }
-    _saved = files.read(_kept);
-    if (!read || !as_written(frame.view(), _written))
-      return;
-    if (kept_for(_saved) == fingerprint_of(_written)) {
-      const std::string said =
-          frame.commands().send(std::format("{}: panel restore", _view));
-      if (!said.empty())
-        frame.log(VP::Level::info, said);
-    } else
-      frame.log(VP::Level::warn, stale());
-  }
-
-  // Why a file is not replayed: its lines name what the manifest's nodes and connections
-  // were, which have changed since, so they would join what the names now mean.
-  std::string stale() const {
-    return std::format(
-        "{} was kept for {} before its nodes or connections changed, so the "
-        "panels show as the manifest has them, and the next change keeps "
-        "them so",
-        _kept,
-        _manifest);
-  }
-
-  // The view as its manifest writes it, which the file keeps the panels against, read
-  // again once the manifest changed, as view save writes it. Whether it could be read; a
-  // manifest with a mistake is named, and the file kept as it is until it reads.
+  // The view as its manifest writes it, which tells the manifest's panels from those
+  // added since, read again once the manifest changed, as view save writes it, at the
+  // first frame and as the panels change. Whether it could be read; a manifest with a
+  // mistake is named.
   bool read_manifest(VP::Cook &frame) {
     if (const std::optional<std::string> mistake = read_written(frame.files()))
       frame.log(VP::Level::warn, *mistake);
@@ -992,7 +953,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The mistake that kept the manifest from reading; none once it read. A command reads
-  // it too, as a line before the first frame comes before start. A nested docking's own
+  // it too, as a line before the first frame comes before it. A nested docking's own
   // panels are read once, as it first binds.
   std::optional<std::string> read_written(VP::FilePort &files) {
     if (nested())
@@ -1011,138 +972,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
   }
 
-  // The panels as the view holds them now, saved once they changed: a panel moved, hidden
-  // or shown, a seam or the menubar's divider dragged, a stack's other half shown,
-  // written as the edits that make the manifest's panels these, so the file stays as
-  // short as the panels' changes, however many edits made them.
-  void keep(VP::Cook &frame) {
-    if (nested() || !read_manifest(frame))
-      return;
-    std::string text = kept_text(_written, *frame.view(_view));
-    if (text == _saved)
-      return;
-    frame.files().save(_kept, text);
-    _saved = std::move(text);
-  }
-
-  // Runs the kept file's lines on this view, as a script runs. The first line a change
-  // refuses stops it, the lines before it staying, as a file kept before the manifest
-  // changed may hold one; the next change saves the panels as they are then. No tab comes
-  // back, so a panel the docking part added goes, as a last tab closed takes it: an
-  // editor's at once, an output panel's once the sweep finds its deck holding none. A
-  // line naming an editor's file, which a file kept while tabs came back may hold, is
-  // left out. The docks go in the order they nest, since a file kept before moves ordered
-  // them may list them otherwise.
-  // The lines change the panels as the manifest has them, so panels moved otherwise are
-  // refused before a line changes them. The panels count as the manifest's when no edit
-  // makes them so, not when the views read the same: the view as edited holds, on the
-  // panel's own node, a param the manifest sets on a node inside the panel, so it never
-  // reads the same as the manifest's view, which the file port hands unfolded.
-  void restore(VP::Call &call) override {
-    if (nested())
-      throw std::runtime_error(std::format(
-          "{} sits inside {} and keeps no file: its panels come back as what adds that "
-          "node brings them, as a desk's from its .vulpen/desk.log at the next start and "
-          "the desks beside each other from hosted.log, not by panel restore",
-          _name,
-          _parent));
-    const std::filesystem::path kept(_kept);
-    const std::vector<std::string> names = call.files().list(kept.parent_path().string());
-    if (std::ranges::find(names, kept.filename().string()) == names.end())
-      throw std::runtime_error(
-          std::format("no panels are kept yet: {} keeps them once they change", _kept));
-    const std::string text = call.files().read(_kept);
-    if (!_written_read || kept_for(text) != fingerprint_of(_written))
-      throw std::runtime_error(stale());
-    const VP::View &now = *call.view(_view);
-    if (kept_text(_written, now) == text)
-      return call.reply(std::format("the panels are as {} keeps them already", _kept));
-    if (!edits_from(_written, now).empty())
-      throw std::runtime_error(std::format("{} changes the panels as {} has them, as a "
-                                           "run starts, and they moved since",
-                                           _kept,
-                                           _manifest));
-    std::optional<std::string> stopped;
-    for (const std::string &line : kept_lines(text)) {
-      if (shows_file(line))
-        continue;
-      try {
-        call.commands().send(std::format("{}: {}", _view, line));
-      } catch (const std::runtime_error &refused) {
-        stopped = std::format("{}: {}: {}; the panels stay as restored so far",
-                              _kept,
-                              line,
-                              refused.what());
-        break;
-      }
-    }
-    if (_editors && !_editors->empty()) {
-      const std::string &head = _editors->back()->name();
-      const std::string_view own = parent_of(head);
-      std::vector<std::string> added;
-      for (const VP::Node &node : call.view(_view)->nodes)
-        if (node.recipe == editor_recipe && !node_in(_written, node.name))
-          added.push_back(node.name + head.substr(own.size()));
-      for (const std::string &name : added)
-        remove_copy(call, name, editors_port);
-    }
-    const std::vector<std::string> parted = unmix(call);
-    order_docks(call);
-    const std::string apart =
-        parted.empty()
-            ? std::string()
-            : std::format("{} kept panels holding two kinds, which panel move no longer "
-                          "makes: {}, into a panel of its own at its right",
-                          _kept,
-                          joined(parted));
-    if (stopped)
-      throw std::runtime_error(apart.empty() ? *stopped : *stopped + "; " + apart);
-    if (!apart.empty())
-      call.reply(apart);
-  }
-
-  // A file kept before panel move kept kinds apart may have a panel hold two: what went
-  // into it last, its stack's second half, as join adds one, goes into a panel of its
-  // own at its right, as a move beside it puts one, until each panel holds one kind; each
-  // round takes a stack away, so they end. Returns what went, by kind, and from where.
-  std::vector<std::string> unmix(VP::Call &call) {
-    std::vector<std::string> parted;
-    for (;;) {
-      const VP::View &view = *call.view(_view);
-      const auto mixed = std::ranges::find_if(view.nodes, [&](const VP::Node &node) {
-        return node.recipe == panel_recipe &&
-               seating_of(view, node.name + std::string(bar_node)) &&
-               kinds_of(view, node.name).size() > 1;
-      });
-      if (mixed == view.nodes.end())
-        return parted;
-      // Copied first: each edit replaces the view these point into.
-      const std::string panel = mixed->name;
-      const std::string stack = stack_of(view, *content_of(view, panel));
-      if (param_of(*std::ranges::find(view.nodes, stack, &VP::Node::name),
-                   shown_switch) != half_ports[1])
-        send(call,
-             std::format(
-                 "param set {}{} {} {}", stack, switch_node, shown_param, half_ports[1]));
-      const Content going = unstack(call, panel);
-      std::vector<std::string> kind;
-      kinds_in(*call.view(_view), going, kind);
-      parted.push_back(std::format("{} left {}", joined(kind), panel));
-      seat_new(call, going, panel, panel, "right");
-    }
-  }
-
-  // Whether a kept line has an editor show a file, `param set <node> file <path>`.
-  static bool shows_file(std::string_view line) {
-    constexpr std::string_view set = "param set ";
-    if (!line.starts_with(set))
-      return false;
-    const std::size_t key = line.find(' ', set.size());
-    const std::string_view rest =
-        key == std::string_view::npos ? std::string_view() : line.substr(key + 1);
-    return rest.starts_with(file_param) &&
-           rest.substr(file_param.size()).starts_with(' ');
-  }
 
   // The bar its area is the rest of, when that bar parts its strip from the rest by a
   // seam: the seam, just above the area, its size, and the size it showed at last; from
@@ -1846,8 +1675,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } else if (call.is(_show)) {
       docking.show(call, panel);
       call.reply(std::format("showed {}", panel));
-    } else if (call.is(_restore)) {
-      docking.restore(call);
     } else if (call.is(_maximize)) {
       docking.maximize(call, panel);
     } else if (call.is(_focus)) {
@@ -3752,19 +3579,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP::Command _hide;
   VP::Command _show;
   VP::Command _focus;
-  VP::Command _restore;
   VP::Command _maximize;
   // Where the view's manifest is, watched, and the view it writes, as read last, and
-  // whether it read; the file keeping the panels beside it, as saved last, and whether
-  // the first frame read it.
+  // whether it read.
   std::string _manifest;
   VP::File _manifest_file;
   VP::View _written;
   std::string _written_text;
   bool _written_read = false;
-  std::string _kept;
-  std::string _saved;
-  bool _started = false;
   VP_VIEW::Items *_buttons = nullptr;
   VP_VIEW::Items _own_buttons; // a panel each it seats, as the last hands them on
   // The dockings before it, as its host connects them, and those it hands on; whether it

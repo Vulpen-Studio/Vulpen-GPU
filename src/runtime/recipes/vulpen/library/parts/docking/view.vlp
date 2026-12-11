@@ -16,8 +16,9 @@
 # that lay out what the panels beside a panel hold, as hosted.log keeps the desks. A panel whose content holds a deck splits as one holding
 # several, the view the deck shows going into a deck and a panel of its own, and goes once
 # a deck it added holds nothing. A docking inside a node inside its view's top node, as a
-# desk's in ide.desks.cli, seats that node's panels, which lines add with it, names what
-# it adds for that node, and keeps no file of them. Dockings chain as graphs do, a desk
+# desk's in ide.desks.cli, seats that node's panels, which lines add with it, and names
+# what it adds for that node; it keeps no file of them, as what adds the node brings them
+# back, as a desk's desk.log does. Dockings chain as graphs do, a desk
 # each, by its dockings into the next one's before: the last registers the panel commands,
 # hands each line to the docking whose node it names, the most specific, as a desk's
 # before one seating the desks, or for a kind or none to the most specific shown whose

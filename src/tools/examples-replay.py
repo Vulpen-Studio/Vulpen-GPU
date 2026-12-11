@@ -60,11 +60,9 @@ TAIL_LINES = 20        # of what vulpen said last, when it ends or hangs
 ERROR = "{!!!}"
 # A draw's five stages, by a letter each, in the order the draw runs them.
 STAGES = {"v": ".vert", "c": ".tesc", "e": ".tese", "g": ".geom", "f": ".frag"}
-# What the ide keeps of a person's session beside its manifest: its panels, which it
-# would arrange so again as the run starts; the file each desk keeps of itself beside
+# What the ide keeps of a person's session: the file each desk keeps of itself beside
 # its view's, which it would come by; and the projects it left hosted, which the start
 # view's keeps, and it would host again.
-SESSION = [ROOT / "src/runtime/recipes/vulpen/ide/.vulpen/layout.log"]
 SESSION_FILES = ("desk.log", "hosted.log")
 SETUP = f"""view add ide {ROOT}/src/runtime/recipes/vulpen/ide/view.vlp
 node add cli.snapshot recipe=snapshot
@@ -635,9 +633,6 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"ide: param set {desk}.stack.switch shown first"),
         ok(f"ide: panel move {desk}.editor-panel {desk}.editor-panel bottom"),
         ok(f"ide: panel hide {desk}.editor2-panel"),
-        # A desk's panels come back from its desk.log at the next start, so its docking
-        # restores none.
-        no("ide: panel restore", "keeps no file: its panels come back"),
         ok(f"close {at(e.copy, 'probe', 'Probe.comp')}",
            f"close {at(e.copy, 'wave', 'Wave.comp')}"),
         ok("zoom in", "zoom out", "zoom reset"),
@@ -1334,7 +1329,7 @@ def main() -> None:
         for name in [example.copy for example in chosen] + others:
             forget(binary, name)
         before = kept()
-        for path in [*SESSION, *(path for path in before if path.name in SESSION_FILES)]:
+        for path in (path for path in before if path.name in SESSION_FILES):
             path.unlink(missing_ok=True)
         try:
             run = Run(binary, said, Path(scratch))
