@@ -544,8 +544,9 @@ float share_of(std::string_view word, std::string_view side) {
 // registers the panel commands and hands each line to the docking seating the panel it
 // names, or for a kind or none, to the one holding the keys, and its buttons are theirs.
 // What a person's press or drag changes, a panel moved, hidden or added and the divider
-// let go, it sends as a person's line, so undo takes each back as one step; a maximize,
-// which hides the others only for a while, stays a plain line, as where a person looks.
+// let go, it sends as a person's line, so undo in its view, as `ide: undo` in the ide,
+// takes each back as one step; a maximize, which hides the others only for a while,
+// stays a plain line, as where a person looks.
 class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void bind(VP::Bind &node) override {
     ++_binds;

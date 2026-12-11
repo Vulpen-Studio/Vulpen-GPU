@@ -579,59 +579,59 @@ void cases(Bench &bench) {
     }
   });
 
-  // A line to an app's view, as a desk's layout line to the ide, is a step of the view
-  // lines went to as it ran, a project or the cli, so undo there takes back whichever
-  // came last, that view's own or this. An app's view comes back only in what its step
-  // changed: the params it set, the nodes it added, removed or moved, back where they
-  // were, and its connections. So two desks' steps go back in either order, and what
-  // lines moved only where a person looks stays, unless both changed one node.
+  // A line to an app's view is a step of that view, whichever view was current, as a
+  // desk's layout line is the ide's and a line to the start view, `: …`, the start
+  // view's, so undo in a project takes back only that project's own lines. An app's
+  // view comes back only in what its step changed: the params it set, the nodes it
+  // added, removed or moved, back where they were, and its connections. So what lines
+  // moved only where a person looks stays, as a part's lines between the steps do,
+  // unless the step changed that node too.
   bench.check("Undo.cpp/an app's view, by what each step changed", [](Rows &rows) {
     struct Case {
       std::string_view said;
       std::vector<std::string_view> lines;
     };
     const std::vector<Case> cases{
-        {"a desk's step and its project's",
+        {"a project's own step and the ide's, each in its own view",
          {"wave> wave: add c",
           "wave> ide: set d1.split ratio=0.3",
           "tri> ide: set d2.split ratio=0.7",
           "wave> look set d1.tabs shown=2",
           "wave> wave: undo",
           "wave> wave: undo",
-          "tri> tri: undo",
-          "wave> wave: redo",
+          "tri> ide: undo",
+          "tri> ide: undo",
+          "tri> ide: redo",
           "wave> wave: redo"}},
-        {"two desks and the cli's, taken back in any order",
+        {"the start view's line stays its own",
          {"wave> ide: set d1.split ratio=0.3",
-          "tri> ide: set d2.split ratio=0.7",
-          "> ide: set menubar x=1",
+          "wave> : set terminal rows=5",
           "wave> wave: undo",
-          "tri> tri: undo",
-          "tri> tri: redo",
-          "wave> wave: redo",
-          "> : undo"}},
-        {"one node changed in two desks",
+          "wave> : undo",
+          "wave> ide: undo",
+          "> : redo"}},
+        {"one node changed by two lines",
          {"wave> ide: set menubar x=1",
           "tri> ide: set menubar x=2",
-          "wave> wave: undo",
-          "tri> tri: undo",
-          "wave> wave: undo"}},
+          "wave> ide: undo",
+          "tri> ide: undo"}},
         {"a move, a remove and a connection, each back where it was",
          {"wave> ide: move d1.tabs d1.split",
           "tri> ide: add d2.extra",
           "wave> ide: remove d1.tabs",
           "wave> ide: disconnect c1",
-          "wave> wave: undo",
-          "wave> wave: undo",
-          "wave> wave: undo",
-          "tri> tri: undo",
-          "wave> wave: redo"}},
-        {"a connection made, then taken in another desk's step",
+          "wave> look add d2.looked",
+          "wave> ide: undo",
+          "wave> ide: undo",
+          "wave> ide: undo",
+          "tri> ide: undo",
+          "wave> ide: redo"}},
+        {"a connection made, then taken",
          {"wave> ide: connect c2 d1.split d1.tabs",
           "tri> ide: disconnect c2",
-          "wave> wave: undo",
-          "tri> tri: undo",
-          "wave> wave: undo"}},
+          "wave> ide: undo",
+          "tri> ide: undo",
+          "wave> ide: undo"}},
         {"a line to the ide while it is current stays the ide's",
          {"ide> ide: set d1.split ratio=0.3", "wave> wave: undo", "ide> ide: undo"}},
     };

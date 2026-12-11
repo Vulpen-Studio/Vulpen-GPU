@@ -21,9 +21,9 @@ constexpr std::uint32_t backing = 2; // the ground under both Rects, then the se
 // Divides the Rect its area gives in two along its axis, the first taking its ratio of
 // the room the seam between them leaves. A press on the seam grabs it, both Rects follow
 // the pointer, and letting go sends param set, so the log keeps one line a drag and a
-// replay puts the seam back (V08). It sends it as a person's line, so undo takes the
-// drag back as one step. A tree of splits, each dividing a Rect another gave, lays out a
-// dock.
+// replay puts the seam back (V08). It sends it as a person's line, so undo in its view,
+// as `ide: undo` in the ide, takes the drag back as one step. A tree of splits, each
+// dividing a Rect another gave, lays out a dock.
 class Split final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string axis = node.param<std::string>("axis");

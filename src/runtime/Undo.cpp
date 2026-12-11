@@ -457,15 +457,10 @@ void Undo::end(std::optional<Groups> groups) {
   const auto host = std::ranges::find_if(step->views, [](const Step::Viewed &viewed) {
     return viewed.after && !same_hosts(viewed.before, *viewed.after);
   });
+  // An app's step stays the app's, as a desk's layout line is the ide's and a line to the
+  // start view, as `: …`, the start view's, so undo in a project only ever takes back
+  // what changed that project.
   step->view = host != step->views.end() ? host->name : step->named;
-  // A step of an app's view the line named, as a desk's layout line in the ide, is the
-  // view's lines went to as it began, so undo there takes back whichever came last, its
-  // own step or this one; the engine knows no desk.
-  if (host == step->views.end() && step->went != step->view && _views.find(step->went) &&
-      std::ranges::any_of(step->views, [&](const Step::Viewed &viewed) {
-        return viewed.name == step->named && !viewed.project;
-      }))
-    step->view = step->went;
   step->order = ++_steps;
   drop_undone(*step);
   _done.push_back(std::move(*step));
@@ -614,8 +609,7 @@ void Undo::nothing(std::string_view view, bool again) const {
                           other)
             : std::format("nothing to undo in {}: undo takes back the last line typed to "
                           "it, picked from a menu or sent by the graph's keys, that "
-                          "changed a project, the app it named, an app while it was "
-                          "current, or files{}",
+                          "changed a project, the app it named, or files{}",
                           where,
                           other));
 }

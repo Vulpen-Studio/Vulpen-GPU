@@ -302,12 +302,13 @@ Views::Views(const Wiring &wiring, View view, Commands &commands, Recipes &recip
   _undo = commands.add(
       "undo",
       "takes back the last line a person ran to the view, typed, picked from a menu or "
-      "sent by the graph's keys, that changed a project, the app it named, or files: its "
-      "graph edits and the files it made, removed, moved, copied or wrote; each view "
-      "keeps its own lines, a line to an app, as a desk's layout line to the ide, is the "
-      "view's that was current as it ran, and a line that hosted a view or let one go, "
-      "as view load and view close, is its host's; refused while a later line of another "
-      "view that changed the same project, node of an app, or file is not taken back",
+      "sent by the graph's keys, that changed a project, the app it named, or files: "
+      "its graph edits and the files it made, removed, moved, copied or wrote; each "
+      "view keeps its own lines, a line to an app is the app's, as a desk's layout "
+      "line is the ide's, which `ide: undo` takes back, and a line that hosted a view or "
+      "let one go, as view load and view close, is its host's; refused while a later "
+      "line of another view that changed the same project, node of an app, or file is "
+      "not taken back",
       *this);
   _redo = commands.add("redo",
                        "runs again what undo took back last in the view; refused while "
