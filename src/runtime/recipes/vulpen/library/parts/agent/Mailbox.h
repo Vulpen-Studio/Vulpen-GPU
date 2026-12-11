@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <limits>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -58,18 +59,22 @@ std::string random_name() {
   return name;
 }
 
-// The beat an .about names; 0 for none, as a mailbox half made has.
-std::int64_t beat_of(std::string_view text) {
-  constexpr std::string_view beat = "beat ";
+// The seconds an .about names after the key, as its beat or since; 0 for none, as a
+// mailbox half made has.
+std::int64_t seconds_of(std::string_view text, std::string_view key) {
   std::int64_t seconds = 0;
   for (std::size_t at = 0; at < text.size();) {
     const std::size_t end = std::min(text.find('\n', at), text.size());
     const std::string_view line = text.substr(at, end - at);
-    if (line.starts_with(beat))
-      std::from_chars(line.data() + beat.size(), line.data() + line.size(), seconds);
+    if (line.starts_with(key))
+      std::from_chars(line.data() + key.size(), line.data() + line.size(), seconds);
     at = end + 1;
   }
   return seconds;
+}
+
+std::int64_t beat_of(std::string_view text) {
+  return seconds_of(text, "beat ");
 }
 
 // Through the port, which takes a folder along once its last file goes.
@@ -136,5 +141,66 @@ void clear_silent(VP::FilePort &files,
       remove_all(files, folder);
   }
 }
+
+// What a file holds; none where it is not, as a mailbox gone with its run.
+std::string read_or_none(VP::FilePort &files, const std::filesystem::path &file) {
+  try {
+    return files.read(file.string());
+  } catch (const std::runtime_error &) {
+    return {};
+  }
+}
+
+// The conversations beside the mailboxes are one run's at a time, as two runs writing
+// them would give one number to two and overwrite each other's logs (A01): the first
+// run's, named in a file beside them, until it ends, as it lets them go then, or its
+// beat stops. A beat counts as stopped once it has not moved for as long as a bridge
+// waits on one, by this run's own steady clock, as the bridge counts it, so a machine
+// waking from sleep takes them from no run that still beats.
+constexpr std::string_view holder_file = "holder";
+constexpr auto beat_alive = std::chrono::seconds(30);
+
+class Holder {
+public:
+  // When the run started that holds the conversations, where another run does; none
+  // where this run holds them, as it takes them where no run beating does. Now is the
+  // wall clock's, as a beat is, in seconds since the epoch.
+  std::optional<std::int64_t>
+  other(VP::FilePort &files, const std::filesystem::path &mailbox, std::int64_t now) {
+    const std::filesystem::path all = mailbox.parent_path();
+    const std::string mine = mailbox.filename().string();
+    const std::string holder = read_or_none(files, all / holder_file);
+    if (!holder.empty() && holder != mine) {
+      const std::string about_it = read_or_none(files, all / holder / about);
+      const std::int64_t beaten = beat_of(about_it);
+      const auto steady = std::chrono::steady_clock::now();
+      if (const bool first = holder != _watched; first || beaten != _beaten) {
+        // A beat seen first lives where the wall clock says it came lately.
+        const bool lately =
+            !first || now - beaten < std::chrono::seconds(beat_alive).count();
+        _watched = holder;
+        _beaten = beaten;
+        _moved = lately ? steady : steady - beat_alive;
+      }
+      if (!about_it.empty() && steady - _moved < beat_alive)
+        return seconds_of(about_it, "since ");
+    }
+    if (holder != mine)
+      files.save((all / holder_file).string(), mine);
+    return std::nullopt;
+  }
+
+  // As the run ends, the conversations go to the next run at once.
+  static void let_go(VP::FilePort &files, const std::filesystem::path &mailbox) {
+    const std::filesystem::path file = mailbox.parent_path() / holder_file;
+    if (read_or_none(files, file) == mailbox.filename().string())
+      files.remove(file.string());
+  }
+
+private:
+  std::string _watched; // the mailbox of the run that holds them, as last read
+  std::int64_t _beaten = 0;
+  std::chrono::steady_clock::time_point _moved; // when its beat last moved
+};
 
 } // namespace

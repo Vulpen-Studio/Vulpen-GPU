@@ -98,7 +98,7 @@ std::string_view after_first(std::string_view text) {
 // takes back, and the session log keeps its edits but never ai, so a replay rebuilds
 // what it did without asking again (V08). A swap of this part's module stops the answers
 // that run, as the view's close and the run's end do, and goes on in their
-// conversations, as quit restart does.
+// conversations, as quit restart does. One run in a folder holds its conversations.
 class Agent final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _program = node.param<std::string>("program");
@@ -138,6 +138,13 @@ class Agent final : public VP::Operator {
   void command(VP::Call &call) override {
     if (open(call.files()))
       waits(call.commands());
+    if (_other)
+      hold(call.files(), seconds_now());
+    if (_other)
+      throw std::runtime_error(
+          std::format("ai's conversations in this folder are another run's, started {}; "
+                      "ai works here once that run ends",
+                      clock_at(*_other)));
     std::vector<std::string_view> words;
     for (std::size_t at = 0; at < options.size(); ++at)
       if (call.is(_options[at]))
@@ -323,7 +330,7 @@ class Agent final : public VP::Operator {
   // run started anew starts with none, as it opens none of the files the last one had
   // open.
   void resume(VP::Cook &frame) {
-    if (std::exchange(_resumed, true) || frame.index() == 0 || !_chats.empty())
+    if (std::exchange(_resumed, true) || frame.index() == 0 || !_chats.empty() || _other)
       return;
     for (const auto &[view, number] : _held.currents(frame.files())) {
       const std::optional<Conversation> found = _held.find(frame.files(), number);
@@ -401,6 +408,14 @@ class Agent final : public VP::Operator {
     if (now - _beaten >= beat_every) {
       _beaten = now;
       beat(frame.files(), _mailbox, _since, seconds_now());
+      if (hold(frame.files(), seconds_now())) {
+        frame.log(VP::Level::warn,
+                  std::format("ai's conversations went to another run of this folder, "
+                              "started {}, as both took them at once; ai here refuses "
+                              "until that run ends",
+                              clock_at(*_other)));
+        waits(frame.commands());
+      }
       if (std::ranges::any_of(_chats.all(), &Chat::works))
         waits(frame.commands());
     }
@@ -681,20 +696,39 @@ class Agent final : public VP::Operator {
     _since = seconds_now();
     beat(files, _mailbox, _since, _since);
     clear_silent(files, _mailbox, _since);
-    _held.expire(files);
+    hold(files, _since);
+    return true;
+  }
+
+  // Whether another run holds the conversations, asked as the mailbox opens, as the run
+  // beats and as ai is refused; this run takes them where none beating does, and lets
+  // the 30 days of each pass as it takes them. Whether this run let them go now, as two
+  // runs started at once both took them: that run's from now, so this run's turns stop
+  // and its conversations go from it, held there.
+  bool hold(VP::FilePort &files, std::int64_t now) {
+    const bool had = _holds;
+    _other = _holder.other(files, _mailbox, now);
+    _holds = !_other;
+    if (_holds && !had)
+      _held.expire(files);
+    if (!had || _holds)
+      return false;
+    stop_turns(files);
+    _chats = Chats();
     return true;
   }
 
   // As the node goes, at a swap of its module, its view's close or the run's end, each
   // turn in flight stops, as ai stop stops one, so no claude acts on where nobody reads
   // it, nor beside the one its conversation goes on with in the next run; the logs are
-  // kept.
+  // kept, and the conversations go to the next run at once.
   void end(VP::FilePort &files) override {
-    if (_mailbox.empty())
+    if (!_holds)
       return;
     stop_turns(files);
     for (Chat *const chat : _chats.all())
       keep_said(files, *chat);
+    Holder::let_go(files, _mailbox);
   }
 
   void stop_turns(VP::FilePort &files) const {
@@ -977,6 +1011,9 @@ class Agent final : public VP::Operator {
   std::string _inbox;             // its folder of what the agent hands vulpen
   std::int64_t _since = 0;
   Conversations _held;   // the conversations held, beside the mailboxes
+  Holder _holder;        // which run of the folder holds them
+  bool _holds = false;   // this one
+  std::optional<std::int64_t> _other; // or another, started then
   Chats _chats;          // and those this run holds
   Said _plain;           // what prints in no conversation
   bool _resumed = false; // whether the first look went on in the conversations

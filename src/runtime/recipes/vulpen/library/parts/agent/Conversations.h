@@ -115,17 +115,21 @@ std::string text_of(std::span<const Conversation> held) {
   return text;
 }
 
-// The time of day now, as the person's own clock shows it, so the rows say when each
-// question was asked; in UTC, so named, where no time zone database is to be had.
-std::string clock_now() {
-  const auto now =
-      std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+// The time of day of a moment, in seconds since the epoch, as the person's own clock
+// shows it, so the rows say when each question was asked; in UTC, so named, where no
+// time zone database is to be had.
+std::string clock_at(std::int64_t moment) {
+  const std::chrono::sys_seconds at{std::chrono::seconds(moment)};
   try {
     return std::format("{:%H:%M:%S}",
-                       std::chrono::zoned_time(std::chrono::current_zone(), now));
+                       std::chrono::zoned_time(std::chrono::current_zone(), at));
   } catch (const std::runtime_error &) {
-    return std::format("{:%H:%M:%S} UTC", now);
+    return std::format("{:%H:%M:%S} UTC", at);
   }
+}
+
+std::string clock_now() {
+  return clock_at(seconds_now());
 }
 
 // How long ago a moment was, as a person says it.
