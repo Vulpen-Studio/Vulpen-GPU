@@ -42,6 +42,7 @@ Usage: python3 src/tools/command-sweep.py [--only PART,...] [--states NAME,...]
            [--jobs N]
 """
 import argparse
+import difflib
 import hashlib
 import os
 import random
@@ -90,6 +91,11 @@ SETTLE_S = 0.4         # between looks at whether the live build is idle
 SETTLE_ROUNDS = 150
 QUIT_S = 5
 TAIL_LINES = 12
+# Of a restart's or a replay's finding: the answers shown that differ, the lines of each
+# that differ, and the lines the report keeps of a finding.
+DIFFERING_ANSWERS = 6
+DIFFERING_LINES = 8
+REPORTED_LINES = 40
 # A frame's mark: help given a word no command starts with, which it refuses so.
 MARK = "help zz-"
 MARKED = "no command starts with zz-"
@@ -1378,14 +1384,24 @@ def signature(vulpen: Vulpen) -> dict[str, list[str]]:
     return found
 
 
+def differing(before: list[str], after: list[str]) -> list[str]:
+    """The lines of an answer that differ, each side marked, as the first lines of each
+    may well be alike and hide what moved."""
+    lines = [f"  {'before: ' if line[0] == '-' else 'after:  '}{line[1:]}"
+             for line in difflib.unified_diff(before, after, lineterm="", n=0)
+             if line[:1] in "-+" and not line.startswith(("---", "+++"))]
+    return lines[:DIFFERING_LINES] + (
+        [f"  and {len(lines) - DIFFERING_LINES} lines more"]
+        if len(lines) > DIFFERING_LINES else [])
+
+
 def compare(copy: Copy, state: str, what: str, before: dict, after: dict) -> None:
     differs = [key for key in sorted(before.keys() | after.keys())
                if before.get(key) != after.get(key)]
     if differs:
         said = []
-        for key in differs[:6]:
-            said += [f"{key}:", *(f"  before: {line}" for line in before.get(key, ["-"])[:6]),
-                     *(f"  after:  {line}" for line in after.get(key, ["-"])[:6])]
+        for key in differs[:DIFFERING_ANSWERS]:
+            said += [f"{key}:", *differing(before.get(key, ["-"]), after.get(key, ["-"]))]
         copy.find(state, f"after {what} the views are not as they were "
                   f"({len(differs)} answers differ)", what, said)
 
@@ -1715,7 +1731,7 @@ def write_report(findings: list[Finding], tried_all: list[Tried], report: Path,
         text += [f"### {what} ({len(found)})", ""]
         for finding in found:
             text.append(f"- {finding.part}, {finding.state}: `{finding.line[:160]}`")
-            text += [f"    - {line[:300]}" for line in finding.said[:8]]
+            text += [f"    - {line[:300]}" for line in finding.said[:REPORTED_LINES]]
         text.append("")
     if made:
         text += ["## Pieces", "", "| piece | copy | lines tried |", "|---|--:|--:|"]
