@@ -93,13 +93,6 @@ std::vector<std::string> words_of(std::string_view text) {
   return words;
 }
 
-std::string joined(std::span<const std::string> words) {
-  std::string text;
-  for (const std::string &word : words)
-    text.append(text.empty() ? "" : " ").append(word);
-  return text;
-}
-
 bool one_of(std::span<const std::string_view> kinds, std::string_view kind) {
   return std::ranges::find(kinds, kind) != kinds.end();
 }

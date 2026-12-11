@@ -31,6 +31,12 @@ inline std::string_view trim(std::string_view text) {
   return text.substr(first, text.find_last_not_of(blanks) - first + 1);
 }
 
+// A view as a message names it: by its name, the view vulpen started with by its empty
+// one, as a line addresses that view with : alone.
+inline std::string_view view_said(std::string_view view) {
+  return view.empty() ? std::string_view("the view vulpen started with") : view;
+}
+
 // A line's words, as the blanks part them; none for a blank line. The command port reads
 // a line and a usage by them, and the parts the lines they keep, guard and hand on, so a
 // tab parts words alike everywhere.

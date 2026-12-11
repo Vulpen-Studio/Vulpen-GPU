@@ -922,17 +922,14 @@ void Views::refusing(std::string_view from, std::string_view name) {
   if (std::ranges::any_of(_refusing, pair))
     return;
   _refusing.emplace_back(from, name);
-  const auto named = [](std::string_view view) {
-    return view.empty() ? std::string_view("the view vulpen started with") : view;
-  };
   if (std::ranges::none_of(_refused, pair))
     _wiring.log.write(Level::warn,
                       Tag::run,
                       std::format("{} shows no image of {}, which needs it first, as it "
                                   "hosts it, takes its window or previews it, or a view "
                                   "that does",
-                                  named(from),
-                                  named(name)));
+                                  view_said(from),
+                                  view_said(name)));
 }
 
 bool Views::previewed(std::string_view from, std::string_view name) const {

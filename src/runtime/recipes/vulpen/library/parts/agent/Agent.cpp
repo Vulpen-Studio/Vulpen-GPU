@@ -70,13 +70,6 @@ constexpr std::string_view aside_name = "aside-";
 // What the bridge writes after a line the person allowed, as a quit asks them first.
 constexpr std::string_view allowed_mark = "allowed";
 
-std::string joined(std::span<const std::string_view> words) {
-  std::string text;
-  for (const std::string_view word : words)
-    text.append(text.empty() ? "" : " ").append(word);
-  return text;
-}
-
 std::string first_line(std::string_view text) {
   return std::string(text.substr(0, text.find('\n')));
 }
@@ -189,10 +182,13 @@ class Agent final : public VP::Operator {
     if (rest.empty() && std::ranges::find(beside, word) != beside.end())
       return aside(call, std::format("{}{}", own_mark, word));
     if (std::ranges::find(passed, word) != passed.end())
-      return ask(
-          call,
-          std::format("{}{}{}{}", own_mark, word, rest.empty() ? "" : " ", joined(rest)));
-    ask(call, joined(words));
+      return ask(call,
+                 std::format("{}{}{}{}",
+                             own_mark,
+                             word,
+                             rest.empty() ? "" : " ",
+                             VP::joined(rest, " ")));
+    ask(call, VP::joined(words, " "));
   }
 
   // The view lines go to now, and the number of the conversation it goes on in; 0 for
@@ -673,7 +669,7 @@ class Agent final : public VP::Operator {
   // The words after no go to Claude, as what to do instead; Claude Code's yes takes none.
   void answer(VP::Call &call, Chat &chat, std::span<const std::string_view> words) {
     call.files().save((_mailbox / to_agent / (chat.question + ".answer")).string(),
-                      joined(words));
+                      VP::joined(words, " "));
     receipt(call,
             chat,
             std::format("{}{} claude to {} in #{}",

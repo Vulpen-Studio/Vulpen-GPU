@@ -327,7 +327,7 @@ class Menus final : public VP::Operator {
     const std::string answer = commands.send(
         std::format("{}complete {} {}",
                     current.empty() ? std::string() : std::string(current) + ": ",
-                    joined(line.columns()),
+                    VP::joined(line.columns(), " "),
                     no_word));
     std::vector<std::string> values;
     for (std::string &word : words_of(answer))
@@ -536,7 +536,7 @@ class Menus final : public VP::Operator {
   VP_VIEW::Item item(std::string_view group,
                      std::span<const std::string> before,
                      const Entry &entry) const {
-    std::string words = std::format("{} {}", group, joined(before));
+    std::string words = std::format("{} {}", group, VP::joined(before, " "));
     words.append(before.empty() ? "" : " ").append(entry.word);
     const bool on_path =
         _group == group && before.size() < _path.size() &&
@@ -714,7 +714,7 @@ class Menus final : public VP::Operator {
         unlisted = unlisted.value_or(
             std::format("{} is no word the menu lists after {}; it lists {}",
                         words.back(),
-                        joined(columns),
+                        VP::joined(columns, " "),
                         listed));
         continue;
       }

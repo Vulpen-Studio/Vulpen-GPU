@@ -1,5 +1,6 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Ini.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
@@ -88,13 +89,6 @@ bool folder(VP::FilePort &files, std::filesystem::path path) {
   if (path == path.parent_path())
     return !names.empty();
   return std::ranges::find(names, path.filename().string() + '/') != names.end();
-}
-
-// Whether a node registers the command of this usage, as open hands a folder to the graph
-// by cd only while one runs.
-bool registered(VP::Call &call, std::string_view usage) {
-  const std::vector<VP::Usage> usages = call.commands().usages();
-  return std::ranges::find(usages, usage, &VP::Usage::usage) != usages.end();
 }
 
 // A target of open's, <view>:<node>, while that view runs: the view and the node.
@@ -205,7 +199,7 @@ class Editor final : public VP::Operator {
     const std::string named =
         shown(path.empty() ? call.view().file : std::filesystem::path(path));
     if (!path.empty() && folder(call.files(), path) &&
-        registered(call, "cd [<folder>]")) {
+        registered("cd", call.commands().usages())) {
       call.commands().send(std::format("cd {}", path));
       call.reply(std::format("opened {} in the graph", named));
     } else if (images && !path.empty() && image(path)) {

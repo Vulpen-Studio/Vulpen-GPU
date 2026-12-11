@@ -266,9 +266,7 @@ bool same_place(const std::filesystem::path &one, const std::filesystem::path &o
 // folder, builds it anew.
 std::vector<std::string>
 strays_of(VP::FilePort &files, const VP::View &edited, std::string_view inside) {
-  std::string path(inside);
-  std::ranges::replace(path, '.', '/');
-  const std::filesystem::path folder = edited.file.parent_path() / path;
+  const std::filesystem::path folder = edited.file.parent_path() / VP::path_of(inside);
   std::vector<std::string> strays;
   if (!inside.empty() && VP::is_top(edited, inside))
     return strays;
@@ -694,10 +692,10 @@ void Graph::pin(VP::Call &call) {
     throw std::runtime_error("this graph keeps no pins: it is in no desk's panel");
   const std::string_view shown = showing(call);
   if (!makes(call, shown, image))
-    throw std::runtime_error(std::format(
-        "{} is no image a node of {} makes; info <node> lists a node's ports",
-        image,
-        shown.empty() ? std::string_view("the view vulpen started with") : shown));
+    throw std::runtime_error(
+        std::format("{} is no image a node of {} makes; info <node> lists a node's ports",
+                    image,
+                    VP::view_said(shown)));
   const VP::View *const own = call.view(_view);
   const std::string pins = own ? pins_for(*own, image) : _pins;
   const auto node = own ? std::ranges::find(own->nodes, pins, &VP::Node::name)
@@ -747,8 +745,7 @@ void Graph::preview(VP::Call &call) {
                                          "as graph preview tone/Tone.comp 3-8",
                                          image));
   const std::string_view shown = showing(call);
-  const std::string_view named =
-      shown.empty() ? std::string_view("the view vulpen started with") : shown;
+  const std::string_view named = VP::view_said(shown);
   if (shown == _view)
     throw std::runtime_error(std::format(
         "the graph runs in {}, whose images only its own connections take; a box shows "
@@ -953,10 +950,10 @@ void Graph::selected(VP::Call &call) {
 void Graph::answer_selection(VP::Call &call, bool choosing) {
   const std::string shown(call.commands().current());
   if (call.view(shown) != &call.view())
-    throw std::runtime_error(std::format(
-        "the graph shows {}, so its lines go there, as {}: select",
-        shown.empty() ? std::string_view("the view vulpen started with") : shown,
-        shown));
+    throw std::runtime_error(
+        std::format("the graph shows {}, so its lines go there, as {}: select",
+                    VP::view_said(shown),
+                    shown));
   if (_selected_in != shown) // a selection in a view hosted before
     _selection.clear();
   const VP::View &view = call.view();

@@ -741,7 +741,7 @@ void host_once(ViewLookup &views, Arguments arguments) {
     fail("{} is hosted already, as {}, and two views of one manifest would "
          "save over each other; {} goes to it",
          file.string(),
-         name.empty() ? "the view vulpen started with" : name,
+         view_said(name),
          name.empty() ? "view switch" : "view switch " + name);
   }
 }

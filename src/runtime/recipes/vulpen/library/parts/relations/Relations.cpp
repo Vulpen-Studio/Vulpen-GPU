@@ -981,7 +981,7 @@ void Relations::relate_wires() {
   // A port of the top node, as .color, is the manifest's folder's, a project's top.
   const auto folder_of = [](const Wired &wired, std::string_view end) {
     const std::filesystem::path top = wired.manifest.parent_path();
-    const std::string_view node = end.substr(0, end.rfind('.'));
+    const std::string_view node = VP::port_node(end);
     return node.empty() || node == VP::top_node ? top : top / VP::path_of(node);
   };
   const auto port_of = [](std::string_view end) {

@@ -460,7 +460,8 @@ void cases(Bench &bench) {
       try {
         std::vector<std::string> read;
         for (const ::Line &line : lines_of(text))
-          read.push_back(std::format("[{}] {}", line.section, ::joined(line.words)));
+          read.push_back(
+              std::format("[{}] {}", line.section, VP::joined(line.words, " ")));
         rows.row(std::format("{} -> {}", escaped(text), show(read, rows.names())));
       } catch (...) {
         rows.row(std::format("{} -> {}", escaped(text), thrown()));

@@ -8,6 +8,7 @@
 #include "contracts/Palette.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/Ini.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "shared/Words.h"
@@ -73,8 +74,8 @@ constexpr std::string_view unnamable = ", #";
 constexpr std::string_view unnamed_name = "untitled-";
 // A file with no name yet takes one in the terminal: write begun there, where a terminal
 // takes type begin, and the keys given to it, where the docking part seats one.
-constexpr std::string_view begin_usage = "type begin [<value>...]";
-constexpr std::string_view panel_focus_usage = "panel focus <value>";
+constexpr std::string_view begin_command = "type begin";
+constexpr std::string_view panel_focus_command = "panel focus";
 // How deep source follows the headers a file includes, how many files it reads at most,
 // and how large one, so a key press reads a bounded share of the tree.
 constexpr std::size_t include_depth = 3;
@@ -94,13 +95,6 @@ std::vector<std::string> lines_of(std::string_view text) {
       return lines;
     at = end + 1;
   }
-}
-
-std::string joined(const std::vector<std::string> &lines, bool crlf) {
-  std::string text = lines.front();
-  for (const std::string &line : std::span(lines).subspan(1))
-    text.append(crlf ? "\r\n" : "\n").append(line);
-  return text;
 }
 
 // Whether a file is in its folder, as the file port lists it.
@@ -1577,7 +1571,7 @@ void Text::write(VP::Call &call, bool force) {
                       "anew",
                       label_of(document)));
   }
-  std::string text = joined(document.lines, document.crlf);
+  std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
   files.save(document.path, text);
   document.disk = std::move(text);
   document.changed = false;
@@ -1610,7 +1604,7 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   const std::string was = document.unnamed
                               ? std::filesystem::path(document.path).filename().string()
                               : document.path;
-  std::string text = joined(document.lines, document.crlf);
+  std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
   files.save(path, text);
   if (document.path == _file) {
     _file = path;
@@ -1635,15 +1629,12 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
 // person to type the name after; else the line refuses, naming the line that saves it.
 void Text::begin_name(VP::Call &call, const Document &document) const {
   const std::vector<VP::Usage> usages = call.commands().usages();
-  const auto takes = [&](std::string_view usage) {
-    return std::ranges::find(usages, usage, &VP::Usage::usage) != usages.end();
-  };
   const std::string name = std::filesystem::path(document.path).filename().string();
-  if (!takes(begin_usage))
+  if (!registered(begin_command, usages))
     throw std::runtime_error(
         std::format("{} has no name yet: write <file> saves it under one", name));
   call.commands().send(std::format("{}: type begin write \"\"", _view));
-  if (takes(panel_focus_usage))
+  if (registered(panel_focus_command, usages))
     call.commands().send(std::format("{}: panel focus terminal", _view));
   call.reply(std::format("began write in the terminal, for the name of {}", name));
 }

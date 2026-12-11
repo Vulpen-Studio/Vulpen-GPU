@@ -1,6 +1,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Costs.h"
+#include "shared/Ini.h"
 
 #include <algorithm>
 #include <array>
@@ -159,13 +160,6 @@ std::string column(float milliseconds, float most, bool has, bool untimed) {
   return std::format("{:7.3f} {:<{}}", milliseconds, std::string(bars, '#'), bar_room);
 }
 
-// Whether a node registers the command of this usage, as a part asks another's only while
-// it runs: the graph's selected and cd.
-bool registered(VP::Call &call, std::string_view usage) {
-  const std::vector<VP::Usage> usages = call.commands().usages();
-  return std::ranges::find(usages, usage, &VP::Usage::usage) != usages.end();
-}
-
 // Reads the graph and answers ls and info, so a view can be read without a window and a
 // front end needs no mirror of the graph of its own. info with no node asks for the nodes
 // selected through selected, the command a part that selects registers, as the graph
@@ -211,7 +205,7 @@ class Inspect final : public VP::Operator {
   // the view hosts; and a file or a folder selected, which selected names by its path,
   // under one of its own.
   static void info_selected(VP::Call &call) {
-    if (!registered(call, "selected"))
+    if (!registered("selected", call.commands().usages()))
       throw std::runtime_error("nothing here selects nodes; info <node> shows one");
     const std::string selected = call.commands().send("selected");
     const VP::View &view = call.view();
@@ -254,7 +248,7 @@ class Inspect final : public VP::Operator {
   // a / after it. A desk shown with no graph, whose cd refuses as it left its graph
   // out, lists the view whole, never another desk's place.
   static void here(VP::Call &call) {
-    if (!registered(call, "cd [<folder>]"))
+    if (!registered("cd", call.commands().usages()))
       return ls(call, call.view());
     if (const VP::View *const shown = call.view(call.commands().current());
         !shown || shown->file != call.view().file)

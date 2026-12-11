@@ -227,11 +227,6 @@ template <class T> T number(std::string_view text) {
   return value;
 }
 
-std::string_view param_of(const VP::Node &node, std::string_view key) {
-  const VP::Param *const param = node.param(key);
-  return param ? std::string_view(param->value) : std::string_view();
-}
-
 // The node of that name in a view; null for none.
 const VP::Node *node_in(const VP::View &view, std::string_view name) {
   const auto found = std::ranges::find(view.nodes, name, &VP::Node::name);
@@ -268,7 +263,7 @@ std::optional<Seating> seating_of(const VP::View &view, std::string_view seated)
       std::string_view(seating.split).substr(0, seating.split.size() - split_node.size());
   const auto node = std::ranges::find(view.nodes, dock, &VP::Node::name);
   if (node != view.nodes.end())
-    if (const std::string_view ratio = param_of(*node, "split.ratio"); !ratio.empty())
+    if (const std::string_view ratio = param_value(*node, "split.ratio"); !ratio.empty())
       seating.ratio = number<float>(ratio);
   return seating;
 }
@@ -436,14 +431,6 @@ std::string_view kind_of(std::string_view panel) {
   while (!kind.empty() && kind.back() >= '0' && kind.back() <= '9')
     kind.remove_suffix(1);
   return kind;
-}
-
-// Names joined by commas, as a refusal lists them.
-std::string joined(std::span<const std::string> names) {
-  std::string text;
-  for (const std::string &name : names)
-    text.append(text.empty() ? "" : ", ").append(name);
-  return text;
 }
 
 // Whether kinds joined so, as a stack holding graph, terminal, name the one given.
@@ -912,8 +899,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   static bool previews(const VP::View &view, std::string_view content) {
     const VP::Connection *const room = feeding(view, content);
     return room && std::ranges::any_of(view.nodes, [&](const VP::Node &node) {
-             return param_of(node, switch_param) == room->from.node &&
-                    !param_of(node, file_param).empty();
+             return param_value(node, switch_param) == room->from.node &&
+                    !param_value(node, file_param).empty();
            });
   }
 
@@ -958,9 +945,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!root || root->from.port != rest_port || !root->from.node.ends_with(bar_node))
       return;
     const auto node = std::ranges::find(view.nodes, root->from.node, &VP::Node::name);
-    if (node == view.nodes.end() || param_of(*node, "seam") != "yes")
+    if (node == view.nodes.end() || param_value(*node, "seam") != "yes")
       return;
-    const std::string_view size = param_of(*node, "size");
+    const std::string_view size = param_value(*node, "size");
     _divider = Divider{.bar = root->from.node,
                        .seam = {.offset = _area->offset - glm::ivec2(0, seam_width),
                                 .extent = {_area->extent.x,
@@ -1229,9 +1216,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (_kinds.empty())
       return;
     const VP::Node *const own = node_in(view, _name);
-    const std::vector<std::string> named = own && own->param(panels_param)
-                                               ? split_names(param_of(*own, panels_param))
-                                               : _kinds;
+    const std::vector<std::string> named =
+        own && own->param(panels_param) ? split_names(param_value(*own, panels_param))
+                                        : _kinds;
     std::string listed;
     for (const std::string &kind : _kinds)
       if (left_out(kind) ? std::ranges::find(named, kind) != named.end()
@@ -1296,10 +1283,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (node == view.nodes.end() || end.port != area_port)
       return;
     if (end.node.ends_with(split_node)) {
-      const glm::length_t along = param_of(*node, "axis") == "y" ? 1 : 0;
+      const glm::length_t along = param_value(*node, "axis") == "y" ? 1 : 0;
       const float ratio = _slid && _slid->split == end.node
                               ? _slid->ratio
-                              : number<float>(param_of(*node, "ratio"));
+                              : number<float>(param_value(*node, "ratio"));
       _seams.push_back({.split = end.node, .area = area, .along = along, .ratio = ratio});
       const Halves split = halves(area, along, ratio);
       for (const VP::Connection &connection : view.connections)
@@ -1310,7 +1297,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                  connection.from.port == half_ports[0] ? split.first : split.second,
                  cell);
     } else if (end.node.ends_with(bar_node)) {
-      const auto rows = number<std::uint32_t>(param_of(*node, "size"));
+      const auto rows = number<std::uint32_t>(param_value(*node, "size"));
       VP_VIEW::Rect strip = area;
       strip.extent.y = bar_length(rows, cell.y, area.extent.y);
       const std::string_view panel =
@@ -1319,7 +1306,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          .area = area,
                          .strip = strip,
                          .listed = static_cast<std::size_t>(node - view.nodes.begin()),
-                         .kind = joined(kinds_of(view, panel)),
+                         .kind = VP::joined(kinds_of(view, panel)),
                          .adds = adds_tab(view, panel),
                          .bare = rows == 0});
     }
@@ -1700,8 +1687,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // Inside the node it sits in, nested; any node of its view, sitting at the view's top.
   bool owns(std::string_view node) const override {
-    return !nested() || (node.size() > _parent.size() && node.starts_with(_parent) &&
-                         node[_parent.size()] == '.');
+    return !nested() || (node != _parent && VP::within(node, _parent));
   }
 
   bool shown() const override {
@@ -1755,8 +1741,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       return;
     }
     if (kind.empty())
-      throw std::runtime_error(
-          std::format("no panel is a {}; the kinds seated are {}", word, joined(kinds)));
+      throw std::runtime_error(std::format(
+          "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
     const std::optional<std::size_t> now = focused(view);
     auto next = now ? std::ranges::find(kind, *now) : kind.end();
     next = next == kind.end() || ++next == kind.end() ? kind.begin() : next;
@@ -1817,8 +1803,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The half a stack shows, as its switch's shown param says.
   static std::size_t shown_in(const VP::View &view, std::string_view stack) {
     const auto node = std::ranges::find(view.nodes, stack, &VP::Node::name);
-    return node != view.nodes.end() && param_of(*node, shown_switch) == half_ports[1] ? 1
-                                                                                      : 0;
+    return node != view.nodes.end() && param_value(*node, shown_switch) == half_ports[1]
+               ? 1
+               : 0;
   }
 
   // A press on a panel's strip gives what it shows the keys first, as a press into it
@@ -1905,8 +1892,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   static std::vector<std::string> fronts(const VP::View &view, const Holder &holder) {
     std::vector<std::string> lines;
     for (const auto &[stack, half] : holder.halves)
-      if (param_of(*std::ranges::find(view.nodes, stack, &VP::Node::name),
-                   shown_switch) != half_ports[half])
+      if (param_value(*std::ranges::find(view.nodes, stack, &VP::Node::name),
+                      shown_switch) != half_ports[half])
         lines.push_back(std::format(
             "param set {}{} {} {}", stack, switch_node, shown_param, half_ports[half]));
     return lines;
@@ -2143,8 +2130,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                            panel));
     // A manifest that reads not leaves each panel its name's kind, as start names it.
     read_written(call.files());
-    const std::string kind = joined(kinds_of(view, panel));
-    const std::string into = joined(kinds_of(view, target));
+    const std::string kind = VP::joined(kinds_of(view, panel));
+    const std::string into = VP::joined(kinds_of(view, target));
     if (!kind.empty() && kind != into)
       throw std::runtime_error(std::format("{} holds {} and {} holds {}, and a panel "
                                            "holds one kind: it goes beside, left, "
@@ -2235,10 +2222,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                        std::string_view panel) const {
     std::optional<Content> content = content_of(view, panel);
     for (std::string stack; content && !(stack = stack_of(view, *content)).empty();)
-      content =
-          half_of(view,
-                  stack,
-                  param_of(*node_in(view, stack), shown_switch) == half_ports[1] ? 1 : 0);
+      content = half_of(
+          view,
+          stack,
+          param_value(*node_in(view, stack), shown_switch) == half_ports[1] ? 1 : 0);
     return content;
   }
 
@@ -2299,8 +2286,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   static bool stripless(const VP::View &view, std::string_view panel) {
     const VP::Node *const own = node_in(view, panel);
     const VP::Node *const bar = node_in(view, std::string(panel) + std::string(bar_node));
-    return (own && param_of(*own, "bar.size") == "0") ||
-           (bar && param_of(*bar, "size") == "0");
+    return (own && param_value(*own, "bar.size") == "0") ||
+           (bar && param_value(*bar, "size") == "0");
   }
 
   // Whether a node is a panel holding nothing, as the one a docking seats desks in
@@ -2672,8 +2659,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     const bool first = std::ranges::find(held[0], anchor) != held[0].end();
     const std::string &other = held[first ? 1 : 0].front();
-    const bool across = param_of(*dock, "split.axis") != "y";
-    const std::string_view written = param_of(*dock, "split.ratio");
+    const bool across = param_value(*dock, "split.axis") != "y";
+    const std::string_view written = param_value(*dock, "split.ratio");
     float ratio = written.empty() ? even : number<float>(written);
     // A half hidden or maximized gives a share of 0 or 1, which no move takes: the line
     // gives the share a show gives back.
@@ -3234,7 +3221,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The find bar finding in a node, whose host param names it; empty for none.
   static std::string finder_of(const VP::View &view, std::string_view host) {
     for (const VP::Node &node : view.nodes)
-      if (param_of(node, host_param) == host)
+      if (param_value(node, host_param) == host)
         return node.name;
     return {};
   }

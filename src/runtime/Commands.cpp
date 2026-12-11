@@ -26,11 +26,6 @@ namespace {
 // to another, What manner of man is this! for he commandeth even the winds and water, and
 // they obey him." Luke 8:25
 
-// A view as a line names it, the view vulpen started with by its empty name.
-std::string named(std::string_view view) {
-  return view.empty() ? std::string("the view vulpen started with") : std::string(view);
-}
-
 // The projects whose files no view save kept, each with those files.
 using Unkept = std::vector<std::pair<std::string, std::vector<std::string>>>;
 
@@ -47,7 +42,7 @@ void put_back(ViewLookup &views, const Log &log, const Unkept &unkept) {
             Tag::run,
             std::format("quit force put back {} in {} as its last view save left it",
                         file,
-                        named(view)));
+                        view_said(view)));
     } catch (const std::runtime_error &failure) {
       log.write(Level::error, Tag::run, failure.what());
     }
@@ -903,14 +898,13 @@ void Commands::source(const std::filesystem::path &file, bool past_refusals) {
         message.remove_prefix(here.size());
       if (past_refusals) {
         refused.push_back(address);
-        _log.write(
-            Level::error,
-            Tag::run,
-            std::format("{}:{}: {}; the lines after it of {} are passed over",
-                        path.string(),
-                        number,
-                        message,
-                        address.empty() ? "the view vulpen started with" : address));
+        _log.write(Level::error,
+                   Tag::run,
+                   std::format("{}:{}: {}; the lines after it of {} are passed over",
+                               path.string(),
+                               number,
+                               message,
+                               view_said(address)));
         continue;
       }
       _sourcing.pop_back();
@@ -1044,8 +1038,9 @@ void Commands::quit(bool force) {
   for (const std::string &view : _views ? _views->names() : std::vector<std::string>())
     if (std::vector<std::string> files = _views->unkept(view); !files.empty()) {
       if (!played)
-        lost.push_back(std::format("{}: {}", named(view), joined(files)));
-      unkept.emplace_back(played ? named(view) : view, std::move(files));
+        lost.push_back(std::format("{}: {}", view_said(view), joined(files)));
+      unkept.emplace_back(played ? view_said(view) : std::string_view(view),
+                          std::move(files));
     }
   if (!force && !lost.empty())
     fail("quit would lose what nodes hold, or what no view save kept, so the "
@@ -1087,12 +1082,11 @@ const Commands::Spec *Commands::match(std::span<const std::string_view> words,
     }
   if (found.size() == 1 && found.front()->view && !reaches(address, *found.front()->view))
     fail("{} has no {}; `{}: {}` runs {}'s",
-         address.empty() ? "the view vulpen started with" : address,
+         view_said(address),
          joined(found.front()->name, " "),
          *found.front()->view,
          found.front()->usage,
-         found.front()->view->empty() ? "the view vulpen started with"
-                                      : std::string_view(*found.front()->view));
+         view_said(*found.front()->view));
   if (found.size() < 2)
     return found.empty() ? nullptr : found.front();
   const Spec *own = nullptr;
