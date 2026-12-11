@@ -57,6 +57,9 @@ constexpr std::string_view type_usage = "type <value>...";
 // and to mark the tab of each conversation whose claude asks the person.
 constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view asks_usage = "type asks";
+// What a terminal takes to let go of a removed conversation's tab, wherever it shows, as
+// the part reaches no terminal and a tab goes only by its terminal's own line (A01).
+constexpr std::string_view end_usage = "type end";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
 // What names a turn, as the bridge names it back with each file of the turn, by its
@@ -227,17 +230,16 @@ class Agent final : public VP::Operator {
   // the conversation's number, so the person sees where their next words go, and a desk
   // shows that conversation's chat.
   void begin(VP::CommandPort &commands, std::size_t number) const {
-    if (number > 0 && begins(commands))
+    if (number > 0 && takes(commands, begin_usage))
       commands.send(
           std::format("{} {} {}{} \"\"", begin_usage, ai_word, number_mark, number));
   }
 
-  // Whether a terminal in a window takes type begin.
-  static bool begins(VP::CommandPort &commands) {
+  // Whether a terminal in a window takes the usage, as type begin.
+  static bool takes(VP::CommandPort &commands, std::string_view usage) {
     const std::vector<VP::Usage> usages = commands.usages();
-    return std::ranges::any_of(usages, [](const VP::Usage &usage) {
-      return usage.usage.starts_with(begin_usage);
-    });
+    return std::ranges::any_of(
+        usages, [&](const VP::Usage &each) { return each.usage.starts_with(usage); });
   }
 
   // The conversation as it is asked in or answered, a turn more once an answer ended.
@@ -308,7 +310,7 @@ class Agent final : public VP::Operator {
     if (!view)
       return *chat;
     chat->shown_in = *view;
-    if (!_chats.showed(begins(commands) ? *view : std::string(), number))
+    if (!_chats.showed(takes(commands, begin_usage) ? *view : std::string(), number))
       chat->replay = chat->said.rows().size();
     _chats.go_on(*view, number);
     _held.keep_currents(files, _chats.currents());
@@ -354,6 +356,10 @@ class Agent final : public VP::Operator {
       _chats.drop(number);
     _held.drop(call.files(), numbers);
     _held.keep_currents(call.files(), _chats.currents());
+    if (takes(call.commands(), end_usage))
+      for (const std::size_t number : numbers)
+        call.commands().send(
+            std::format("{} {} {}{}", end_usage, ai_word, number_mark, number));
     call.reply(std::format("removed {} with {}",
                            named(numbers),
                            numbers.size() == 1 ? "its log" : "their logs"));

@@ -36,8 +36,8 @@ constexpr std::array<Form, 2> forms{
 constexpr std::array<Form, 10> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
      {"ai remove <value>...",
-      "removes conversations by their numbers, as #3, with their logs; each goes by "
-      "itself 30 days after it was last asked in"},
+      "removes conversations by their numbers, as #3, with their logs and their tabs; "
+      "each goes by itself 30 days after it was last asked in"},
      {"ai stop", "ends claude's answer; the conversation keeps what it said"},
      {"ai yes [<value>...]",
       "lets claude do what it asks to; with nothing asked, says yes and the words to it"},

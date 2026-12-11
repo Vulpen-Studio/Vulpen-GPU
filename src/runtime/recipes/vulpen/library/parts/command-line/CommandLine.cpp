@@ -650,6 +650,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          "person, as the agent part sends while claude waits for ai yes "
                          "or no: the node, then each conversation asking, as #3, whose "
                          "tab reads (asks); alone, takes the marks away");
+    _end = node.command("type end <value>...",
+                        "takes the tab of the conversation the line names, as ai #3, "
+                        "with its rows and its line, from the terminal holding it, as "
+                        "the agent part sends once ai remove removed it, and as the "
+                        "tab's close does");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -3143,6 +3148,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       for (VP_VIEW::Terminal *const terminal : *_terminals)
         terminal->asks_for(call.arguments());
       call.reply(asks_answer(call.arguments()));
+    } else if (call.is(_end)) {
+      end_chat(call);
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       VP_VIEW::Terminal &here = target(view_of, call.commands().current());
@@ -3162,20 +3169,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   template <class Find>
   VP_VIEW::Terminal &
   chat_target(VP::Call &call, const Find &view_of, VP_VIEW::Terminal &here) {
-    std::string text;
-    for (const std::string_view word : call.arguments())
-      text.append(text.empty() ? "" : " ").append(word);
-    const std::size_t chat = chat_begun(text);
+    const std::size_t chat = chat_begun(line_of(call.arguments()));
     if (chat == 0)
       return here;
-    // As this sent each one's since the last bind, so a second begun in a frame finds the
-    // first: a param set reaches a terminal only at the next rebuild.
-    const auto held_by = [&](const VP_VIEW::Terminal &each) {
-      const auto sent = _chats_sent.find(each.name());
-      return sent != _chats_sent.end()
-                 ? sent->second
-                 : std::vector<std::size_t>(each.chats().begin(), each.chats().end());
-    };
     const std::string_view current = call.commands().current();
     for (VP_VIEW::Terminal *const each : *_terminals)
       if (const std::vector<std::size_t> held = held_by(*each);
@@ -3195,6 +3191,46 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _chats_sent[each->name()] = std::move(held);
     }
     return here;
+  }
+
+  // type end: each terminal holding the conversation's tab names the rest in its chats
+  // param, as the tab's close sends, so a restart brings none back either.
+  void end_chat(VP::Call &call) {
+    const std::string line = line_of(call.arguments());
+    const std::size_t chat = chat_begun(line);
+    if (chat == 0)
+      throw std::runtime_error(
+          std::format("{} names no conversation; type end takes one's line, as {}",
+                      line,
+                      chat_line(1)));
+    std::string from;
+    for (VP_VIEW::Terminal *const each : *_terminals) {
+      std::vector<std::size_t> held = held_by(*each);
+      if (std::erase(held, chat) == 0)
+        continue;
+      call.commands().send(chats_line(each->name(), held));
+      _chats_sent[each->name()] = std::move(held);
+      from.append(from.empty() ? "" : ", ").append(each->name());
+    }
+    call.reply(from.empty() ? std::format("no terminal holds a tab of #{}", chat)
+                            : std::format("took the tab of #{} from {}", chat, from));
+  }
+
+  // The conversations a terminal holds a tab of: as this sent its chats param since the
+  // last bind, so a second line in a frame finds the first's, as a param set reaches a
+  // terminal only at the next rebuild; else as it holds them.
+  std::vector<std::size_t> held_by(const VP_VIEW::Terminal &each) const {
+    const auto sent = _chats_sent.find(each.name());
+    return sent != _chats_sent.end()
+               ? sent->second
+               : std::vector<std::size_t>(each.chats().begin(), each.chats().end());
+  }
+
+  static std::string line_of(std::span<const std::string_view> words) {
+    std::string text;
+    for (const std::string_view word : words)
+      text.append(text.empty() ? "" : " ").append(word);
+    return text;
   }
 
   std::span<const std::size_t> chats() const override {
@@ -3416,6 +3452,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _list;
   VP::Command _wait;
   VP::Command _asks;
+  VP::Command _end;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
   bool _head = false;            // it answers the terminal's commands for all of them
