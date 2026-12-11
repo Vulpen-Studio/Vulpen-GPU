@@ -572,6 +572,16 @@ private:
     return _schedule._wiring.commands.preview_alone(
         _schedule._name, _bound.node->name, view, node, size, lender);
   }
+  // Among the node's files, as bind's are, so the schedule closes it with them.
+  File file(std::string_view path) override {
+    const std::filesystem::path named(path);
+    const std::filesystem::path whole =
+        named.is_relative() ? _bound.node->folder / named : named;
+    for (const File each : _bound.files)
+      if (_schedule._wiring.ports.opened_path(each) == whole)
+        return each;
+    return _bound.files.emplace_back(_schedule._wiring.ports.open(whole));
+  }
   std::span<std::byte> block() override {
     return _bound.block->bytes();
   }

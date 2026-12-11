@@ -724,6 +724,12 @@ public:
                               std::string_view node,
                               glm::uvec2 size,
                               std::string_view lender) = 0;
+  // A file the node reads as it cooks, where its path is known only then, as a graph's
+  // previews name files from the folder of the view it shows: the file port watches it
+  // as one bind's file() opened, and a relative path names one in the node's folder. The
+  // same path gives the same file, which lasts while the node runs. Throws naming a file
+  // that is there but cannot be read.
+  virtual File file(std::string_view path) = 0;
 };
 
 // One run of a command the node registered: its arguments, the text it answers, and the

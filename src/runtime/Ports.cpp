@@ -236,6 +236,10 @@ void Ports::close(File file) {
     _open.erase(found);
 }
 
+const std::filesystem::path &Ports::opened_path(File file) {
+  return opened(file).path;
+}
+
 Ports::Open &Ports::opened(File file) {
   const auto found = _open.find(file.index);
   if (found == _open.end())

@@ -513,6 +513,9 @@ private:
     const auto found = drawn_alone.find(std::format("{}:{}", view, node));
     return found == drawn_alone.end() ? Alone{} : found->second;
   }
+  File file(std::string_view path) override {
+    throw std::logic_error(std::format("the bench's cook opens no file, as {}", path));
+  }
 };
 
 // The file port over the files themselves, by absolute path, as Ports gives a line them:

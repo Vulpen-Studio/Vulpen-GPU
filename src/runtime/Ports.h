@@ -111,6 +111,8 @@ public:
   File open(const std::filesystem::path &file);
   // Once a node that opened it is gone.
   void close(File file);
+  // The path a file was opened by.
+  const std::filesystem::path &opened_path(File file);
 
 private:
   // A file the nodes opened, shared by every node that did.
