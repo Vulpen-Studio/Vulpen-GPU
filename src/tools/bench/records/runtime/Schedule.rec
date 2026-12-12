@@ -94,6 +94,35 @@ port seen.depth: image read Texture, joined
 the device goes -> done
 three frames -> done
 
+## Schedule.cpp/a log level from the group down
+node set quiet log= -> set node quiet: log cleared\n
+node set quiet log=: plain at info
+node set quiet log=: quiet at info
+node set quiet log=: quiet.loud at warn
+node set quiet log=: quiet.still at info
+node set quiet log=: ui at info
+node set quiet log=: ui.deep at debug
+node set quiet log=: ui.deep.inner at debug
+node set quiet log=: ui.panel at debug
+node set ui.panel log=debug -> set node ui.panel: log = debug\n
+node set ui.panel log=debug: plain at info
+node set ui.panel log=debug: quiet at error, quiet
+node set ui.panel log=debug: quiet.loud at warn
+node set ui.panel log=debug: quiet.still at error, quiet
+node set ui.panel log=debug: ui at info
+node set ui.panel log=debug: ui.deep at debug
+node set ui.panel log=debug: ui.deep.inner at debug
+node set ui.panel log=debug: ui.panel at debug
+started: plain at info
+started: quiet at error, quiet
+started: quiet.loud at warn
+started: quiet.still at error, quiet
+started: ui at info
+started: ui.deep at debug
+started: ui.deep.inner at debug
+started: ui.panel at info, warns log = error counts for nothing inside ui at log = info: a node inside another only raises its level
+the device goes -> done
+
 ## Schedule.cpp/a lone stage drawn alone
 01 box vulpen.library.parts.stand-ins.fragment: cooks false, runs false
 01 box vulpen.library.parts.stand-ins.vertex: cooks false, runs false

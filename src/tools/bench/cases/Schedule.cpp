@@ -814,6 +814,64 @@ void cases(Bench &bench) {
       });
     });
   });
+  // The level each node logs at, from the group down (V09): a group's word holds for all
+  // it holds, a node inside only raises it, and a quieter word of its own says it counts
+  // for nothing; with no word the process level holds, info here, which hides no warning
+  // on a box. Then the quieter word set louder, so it counts, and a group's word cleared,
+  // so its nodes' own words hold, as a line rebinds every node of the view.
+  bench.check("Schedule.cpp/a log level from the group down", [](Rows &rows) {
+    const std::filesystem::path folder =
+        planted(rows,
+                {"start/view.vlp=[manifest]\nversion = 1\n"
+                 "[node \"ui\"]\nlog = info\n[node \"ui.panel\"]\nlog = error\n"
+                 "[node \"ui.deep\"]\nlog = debug\n[node \"ui.deep.inner\"]\n"
+                 "[node \"quiet\"]\nlog = error\n[node \"quiet.loud\"]\nlog = warn\n"
+                 "[node \"quiet.still\"]\n[node \"plain\"]\n"});
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::info); });
+      const std::vector<std::string> said = rows.quiet([&] {
+        std::vector<std::string> lines;
+        Session session(*stage, debug_mirror(rows));
+        const auto levels = [&](std::string_view after) {
+          for (const Schedule *const schedule : session.views->schedules())
+            for (const Bound &bound : schedule->*reach(ScheduleBound{}))
+              lines.push_back(std::format(
+                  "{}: {} at {}{}{}",
+                  after,
+                  bound.node->name,
+                  level_names[static_cast<std::size_t>(bound.log)],
+                  bound.quiet ? ", quiet" : "",
+                  bound.warnings.empty() ? std::string()
+                                         : ", warns " + joined(bound.warnings, "; ")));
+        };
+        try {
+          session.start(*stage, folder / "start" / "view.vlp");
+          levels("started");
+          for (const std::string_view line :
+               {"node set ui.panel log=debug", "node set quiet log="}) {
+            const std::string answer =
+                session.commands.send_typed(line, (folder / "start").string());
+            session.views->rebuild();
+            lines.push_back(std::format("{} -> {}", line, answer));
+            levels(line);
+          }
+        } catch (...) {
+          lines.push_back("not built: " + thrown());
+        }
+        return lines;
+      });
+      for (const std::string &line : said)
+        rows.row(line);
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  // Its view holds no node's module, so the odd build runs it too.
+  carries_layer(bench, "Schedule.cpp/a log level from the group down");
+  takes_the_main_thread(bench, "Schedule.cpp/a log level from the group down");
   for (const char *const id : {"Schedule.cpp/every project",
                                "Schedule.cpp/Schedule::time",
                                "Schedule.cpp/a node whose module a build holds",

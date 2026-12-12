@@ -30,24 +30,46 @@ std::string module_of(const View &view, const Node &node) {
   return std::format("{}/{}", view.name, node.module.generic_string());
 }
 
-// Whether a view's nodes wait for a live build that has not made their code yet: a view
-// this one hosts, in a run with one. The start view fails loud as ever. One
-// branch each, so a build with no live build has no code it never reaches.
-// The log word of the node, or else of the nearest node it is inside that has one (V09),
-// as ui sets it for ui.panel; empty for none, the process level then holding. A word that
-// names no level counts as none here, and its own node names it.
-std::string_view log_word(const View &view, std::string_view name) {
+// The node whose log word holds for a node (V09): the loudest of its own and those of the
+// nodes it is inside, so a group sets the level of all it holds, and a node inside only
+// raises it, as ui at info holds ui.panel at info or louder; none for no word, the
+// process level then holding. A word that names no level counts as none here, and its
+// own node names it.
+const Node *loudest_log(const View &view, std::string_view name) {
+  const Node *loudest = nullptr;
   for (;;) {
     const auto node = std::ranges::find(view.nodes, name, &Node::name);
-    if (node != view.nodes.end() && level_named(node->log))
-      return node->log;
+    if (node != view.nodes.end() && level_named(node->log) &&
+        (!loudest || *level_named(node->log) > *level_named(loudest->log)))
+      loudest = &*node;
     const std::size_t dot = name.rfind('.');
     if (dot == std::string_view::npos)
-      return {};
+      return loudest;
     name = name.substr(0, dot);
   }
 }
 
+// The level a node logs at, and whether its box shows its warnings, which only a word
+// keeps off it: the process level alone hides none there. A quieter word of its own
+// would count for nothing unsaid (A02).
+void take_log(Bound &bound, const View &view, const Node &node) {
+  const Node *const loudest = loudest_log(view, node.name);
+  if (!loudest)
+    return;
+  bound.log = *level_named(loudest->log);
+  bound.quiet = bound.log < Level::warn;
+  if (loudest->name != node.name && level_named(node.log))
+    bound.warnings.push_back(std::format("log = {} counts for nothing inside {} at "
+                                         "log = {}: a node inside another only raises "
+                                         "its level",
+                                         node.log,
+                                         loudest->name,
+                                         loudest->log));
+}
+
+// Whether a view's nodes wait for a live build that has not made their code yet: a view
+// this one hosts, in a run with one. The start view fails loud as ever. One
+// branch each, so a build with no live build has no code it never reaches.
 bool waits_for_build([[maybe_unused]] std::string_view view) {
   if constexpr (VP_LIVE) {
     return !view.empty();
@@ -637,10 +659,7 @@ Bound Schedule::bind(const Node &node,
   if (!node.log.empty() && !level_named(node.log))
     bound.errors.push_back(
         std::format("log = {} is not error, warn, info or debug", node.log));
-  if (const std::string_view word = log_word(_view, node.name); !word.empty()) {
-    bound.log = *level_named(word);
-    bound.quiet = bound.log < Level::warn;
-  }
+  take_log(bound, _view, node);
   Bound *const old = replaced ? replaced->find(node.name) : nullptr;
   // Its every error would be what the build has not made yet, and the view vulpen started
   // with fails loud on any, as ever, as does a view whose last build failed. A project's
