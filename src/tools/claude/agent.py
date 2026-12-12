@@ -74,6 +74,11 @@ INHERITED = ("CLAUDE_EFFORT",)
 # level it goes too, or ai effort would set what nothing reads (A02); left to Claude
 # Code, it stays, as the person's own choice.
 EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
+# Once a turn ended, the plan's use as claude -p /usage prints it, which reads it from the
+# account and asks no model: the five-hour session's and the week's of all models.
+USAGE_SECONDS = 30
+USE_SESSION = re.compile(r"^Current session: (\d+)% used", re.M)
+USE_WEEK = re.compile(r"^Current week \(all models\): (\d+)% used", re.M)
 SERVER = "vulpen"
 TOOL_PREFIX = f"mcp__{SERVER}__"
 PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
@@ -486,6 +491,27 @@ def ask(box: Path, turn: str) -> None:
         post(box, "say", f"{turn}\n{said}")
     finally:
         post(box, "end", turn)
+    status(box, turn)
+
+
+def status(box: Path, turn: str) -> None:
+    """The plan's use once a turn ended, for the part to show at the right of each
+    terminal's field, so the person sees it as they type: the five-hour session's and the
+    week's, each a meter. After the end, so no answer waits for it; nothing where claude
+    prints no such rows, as an API key's use has none, or fails."""
+    try:
+        printed = subprocess.run(
+            [claude_program(), "-p", "--no-session-persistence", "/usage"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=USAGE_SECONDS, stdin=subprocess.DEVNULL,
+            env={key: value for key, value in os.environ.items()
+                 if key not in API_KEYS + INHERITED}).stdout
+    except (LookupError, OSError, subprocess.SubprocessError):
+        return
+    session, week = USE_SESSION.search(printed), USE_WEEK.search(printed)
+    if session and week:
+        post(box, "status", f"{turn}\n5h {meter(int(session[1]) / 100)}, "
+                            f"week {meter(int(week[1]) / 100)}")
 
 
 def answer(box: Path, turn: str) -> str:

@@ -27,7 +27,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai remove <n>...` | removes conversations and their logs, as `ai remove #3 5` |
 | `ai stop` | ends the answer that runs, as `ai #<n> stop` ends n's; the conversation keeps what it said so far |
 | `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above, as `ai #<n> yes` answers n; the words after `no` tell it what to do instead |
-| `ai usage` | the plan's use: the five-hour session's and the week's |
+| `ai usage` | the plan's use: the five-hour session's and the week's; after each answer, a terminal in a window also shows both at the right of its line, as `5h [===-------] 28%, week [======----] 61%` |
 | `ai context` | how full the conversation's context is, and with what |
 | `ai compact [<words>]` | compacts the conversation into a summary; the words say what to keep |
 | `ai model <name>`, `ai effort <level>` | runs the `param set` line that keeps it for every turn, as a turn of Claude Code forgets either as it ends |

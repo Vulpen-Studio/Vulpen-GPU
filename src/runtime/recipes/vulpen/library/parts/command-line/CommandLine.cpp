@@ -150,8 +150,8 @@ constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
 constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
 // A row's runs of color, a Label each, a step's cut mark, the prompt's and each field
-// row's two, a problem's fix label, and the time beside the dots.
-constexpr std::uint32_t label_room = 6 * rows_most + 10;
+// row's two, a problem's fix label, the time beside the dots, and the status.
+constexpr std::uint32_t label_room = 6 * rows_most + 11;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
 // selection and its step's dot, and a field row's selection.
@@ -649,6 +649,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          "person, as the agent part sends while claude waits for ai yes "
                          "or no: the node, then each conversation asking, as #3, whose "
                          "tab reads (asks); alone, takes the marks away");
+    _status =
+        node.command("type status [<value>...]",
+                     "shows the words at the right of each terminal's line, muted, "
+                     "where the line leaves room, as the agent part sends the plan's "
+                     "use once claude answered; alone, takes them away");
     _end = node.command("type end <value>...",
                         "takes the tab of the conversation the line names, as ai #3, "
                         "with its rows and its line, from the terminal holding it, as "
@@ -3047,6 +3052,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (const auto thumb = _field.scroll.thumb(_field.scroll.track(field_area(grid))))
       rects[count++] = *thumb;
+    lay_out_status(text, start.size(), grid, cell);
     if (row < first || row >= first + shown)
       return std::nullopt;
     return VP_VIEW::Rect{
@@ -3054,6 +3060,28 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                    grid.line + static_cast<std::int32_t>(row - first) * cell.y},
         .extent = {Caret::width, static_cast<std::uint32_t>(cell.y)},
         .role = VP_VIEW::role("accent")};
+  }
+
+  // The status, as type status sent it, at the right of the field's first row shown,
+  // muted, where the prompt and that row's words leave it room and a gap; else none, so
+  // it never covers what is typed.
+  void
+  lay_out_status(Labels &text, std::size_t prompt, const Grid &grid, glm::ivec2 cell) {
+    const std::size_t first = _field.scroll.first();
+    const std::size_t typed = first < _field.wrapped.size()
+                                  ? _field.wrapped[first].to - _field.wrapped[first].from
+                                  : 0;
+    const auto columns = static_cast<std::size_t>(std::max(grid.columns, 0));
+    if (_status_words.empty() ||
+        prompt + typed + column_gap.size() + _status_words.size() > columns)
+      return;
+    add_words(
+        text,
+        _status_words,
+        {grid.left + static_cast<std::int32_t>(columns - _status_words.size()) * cell.x,
+         grid.line},
+        cell,
+        VP_VIEW::role("muted"));
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.
@@ -3305,6 +3333,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       for (VP_VIEW::Terminal *const terminal : *_terminals)
         terminal->asks_for(call.arguments());
       call.reply(asks_answer(call.arguments()));
+    } else if (call.is(_status)) {
+      const std::string words = line_of(call.arguments());
+      for (VP_VIEW::Terminal *const terminal : *_terminals)
+        if (auto *const each = dynamic_cast<CommandLine *>(terminal))
+          each->_status_words = words;
+      call.reply(words.empty() ? "took the status away" : "showed the status " + words);
     } else if (call.is(_end)) {
       end_chat(call);
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
@@ -3617,6 +3651,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _list;
   VP::Command _wait;
   VP::Command _asks;
+  VP::Command _status;
   VP::Command _end;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
@@ -3674,6 +3709,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::vector<std::string> _id_files;
   bool _ids_read = true;
   bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
+  std::string _status_words; // at the right of its line, as type status sent it
   std::optional<Pointed> _hovered;
   std::optional<Pointed> _pressed_on;
   // The least rows a drag of the rule above the field left it, and whether the rule is

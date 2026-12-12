@@ -61,6 +61,9 @@ constexpr std::string_view asks_usage = "type asks";
 // What a terminal takes to let go of a removed conversation's tab, wherever it shows, as
 // the part reaches no terminal and a tab goes only by its terminal's own line (A01).
 constexpr std::string_view end_usage = "type end";
+// What shows the plan's use at the right of a terminal's field, as the bridge reads it
+// once a turn ended.
+constexpr std::string_view status_usage = "type status";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
 // What the person points at, each turn handed it as these lines answer it on the view
@@ -827,6 +830,9 @@ class Agent final : public VP::Operator {
     } else if (kind == ".end") {
       drop_stop(frame.files(), first_line(text));
       ended(frame, first_line(text));
+    } else if (kind == ".status") {
+      if (takes(frame.commands(), status_usage))
+        frame.commands().send(std::format("{} {}", status_usage, after_first(text)));
     } else if (kind != ".session" && kind != ".beat")
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
