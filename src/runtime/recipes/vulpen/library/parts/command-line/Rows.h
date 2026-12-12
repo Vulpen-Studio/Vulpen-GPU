@@ -94,7 +94,7 @@ struct Shown {
 };
 
 // A run of a row's color: the byte of its text it starts at, and its role; no_role draws
-// nothing, as the * a step's dot is drawn over.
+// nothing, as the * a step's dot is drawn over, or the ticks around a line to type.
 struct Tint {
   std::size_t from = 0;
   std::uint32_t role = 0;
@@ -206,8 +206,9 @@ std::size_t references_of(std::string_view text, const Ids &ids, References &fou
 // its head as a line to type and the rest in its role, and a line a node ran alike from
 // its >; a step leaves its * to the dot drawn over it, and a row of help shows its
 // command as text; then, in any row but those first two, a span between backticks shows
-// as a line to type, its ticks muted, while room is left for the whole span, so its
-// color never runs on past it.
+// as a line to type, its ticks not drawn, as its color marks it, while room is left for
+// the whole span, so its color never runs on past it. The ticks stay in the text, so a
+// selection copies them, and a press tells the span apart by them.
 std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   std::size_t count = 0;
   const auto add = [&](std::size_t from, std::uint32_t role) {
@@ -239,9 +240,9 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   for (std::size_t at = 0; at < made && count + 4 <= runs.size(); ++at) {
     const auto [from, to, kind] = found[at];
     const bool quoted = kind == Points::quoted;
-    add(row.lead + from, quoted ? muted : command);
+    add(row.lead + from, quoted ? no_role : command);
     add(row.lead + from + (quoted ? 1 : 0), command);
-    add(row.lead + to - (quoted ? 1 : 0), quoted ? muted : row.role);
+    add(row.lead + to - (quoted ? 1 : 0), quoted ? no_role : row.role);
     add(row.lead + to, row.role);
   }
   return count;
