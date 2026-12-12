@@ -263,7 +263,9 @@ class Agent final : public VP::Operator {
   // the words after the number are asked in; its log shows again under the answer, as
   // the next look prints it, where none of it showed since it came to this view. One
   // another view goes on in stays there while that view is hosted, as a file another
-  // desk holds does: its turns run their lines in the view its words are about.
+  // desk holds does: its turns run their lines in the view its words are about. Once
+  // claude named its session, a row gives the line that goes on in it in a shell, so the
+  // person can take it up in claude code's own terminal.
   void
   go_to(VP::Call &call, std::size_t number, std::span<const std::string_view> words) {
     if (number == 0)
@@ -296,6 +298,9 @@ class Agent final : public VP::Operator {
                                     chat.said.rows().empty() ? ", which kept no log"
                                     : chat.replay > 0        ? "; its log follows"
                                                              : ""));
+    if (!chat.session.empty())
+      call.reply(
+          std::format("claude --resume {} goes on in it in a shell", chat.session));
   }
 
   // The conversation the view goes on in from now, held in this run with its log read,
