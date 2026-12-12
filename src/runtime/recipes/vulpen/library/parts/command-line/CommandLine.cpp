@@ -797,9 +797,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     name_tab();
   }
 
-  // The CLI: each line typed or piped in runs, and what it answers prints. The end of the
-  // input ends the run while no window is open, so a run a launcher gives no input still
-  // shows its window.
+  // The CLI: each line typed or piped in runs, and what it answers prints. A piped line
+  // refused ends the run with 1. The end of piped input ends a run no window or --frames
+  // holds, which the run decides, as it decides each way a run ends.
   void on_terminal(VP::Cook &frame) {
     VP::TerminalPort &terminal = frame.terminal();
     if (terminal.typed())
@@ -807,15 +807,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::span<const std::string> lines = terminal.lines();
     for (const std::string &line : lines)
       for (const std::string &each : filled(frame, line))
-        if (const std::string answer = run(frame, each); !answer.empty())
+        if (const std::string answer = run(frame, each, true); !answer.empty())
           terminal.print(answer);
-    // No input is left to answer a refusal, so a project's files go back as its last
-    // view save left them, as a script that kept nothing leaves them.
-    if (terminal.ended() && !frame.input().windowed()) {
-      terminal.prompt(
-          "\n"); // ends the prompt's line, as a shell does at the end of input
-      frame.commands().send("quit force");
-    } else if (!lines.empty() || !_prompted) {
+    if (!lines.empty() || !_prompted) {
       terminal.prompt(prompt());
       _prompted = true;
     }
@@ -1293,8 +1287,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Sends a line to the view it names, else to the current one, and returns what its
   // command answers; the line may switch the current view, which the next line follows.
   // A project's desk's terminal refuses a line naming another project, which runs in
-  // that project's desk (another_project); the start view's runs it anywhere.
-  std::string run(VP::Cook &frame, std::string_view line) {
+  // that project's desk (another_project); the start view's runs it anywhere. piped: a
+  // script's line, whose refusal ends the run with 1.
+  std::string run(VP::Cook &frame, std::string_view line, bool piped = false) {
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     if (const std::string refusal =
             _project && *_project != start_project
@@ -1304,7 +1299,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       frame.log(VP::Level::error, refusal);
       return {};
     }
-    std::string answer = frame.commands().send_typed(address(line), _folder);
+    std::string answer = piped ? frame.commands().send_piped(address(line), _folder)
+                               : frame.commands().send_typed(address(line), _folder);
     follow(frame);
     // As the port answers it, a line, with the line break a reply ends with.
     if (_window && answer.starts_with(clear_screen)) {

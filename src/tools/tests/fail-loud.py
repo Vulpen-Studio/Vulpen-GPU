@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail when a broken view runs on, or stops without naming its cause (A02).
 
-Every broken view ends the run with exit 1 and an error that names its cause (A02,
-RV03), before anything wrong reaches the GPU: a manifest that says a thing twice, SPIR-V
+Every broken view ends the run with an error that names its cause (A02, RV03), and exit
+2 as it never started, or 1 as a script's line was refused or it broke as it ran, before
+anything wrong reaches the GPU: a manifest that says a thing twice, SPIR-V
 cut short, C++ and a shader that disagree on a name or a type, a node whose C++
 registers several operators and which names none, a connection whose ends disagree, a
 dispatch that leaves a workgroup part full or counts no invocations, a draw that writes,
@@ -267,6 +268,10 @@ CASES = {
 }
 # Draws into the window, which a run with no display refuses before what they check.
 WINDOWED = {"draw-writes", "draw-counts", "depth-window"}
+# Break as they run, their C++ as it cooks, so they end with 1, as a script refused does;
+# every other case ends with 2, as its view never started.
+RAN = {"overflow", "pixels"}
+NEVER_STARTED = 2
 
 # Recipes of manifests only, for the recipe cases: each runs as the view at its path from
 # the recipes' folder, a part in vulpen's library, an app beside it, or a recipe of
@@ -337,14 +342,16 @@ def check(vulpen: str, folder: Path, name: str, text: str, cause: str | tuple[st
         (view.parent / f"{name}.txt").write_text(script, encoding="utf-8")
         arguments += ["--source", view.parent / f"{name}.txt"]
     code, output = run(vulpen, arguments, headless=name not in WINDOWED)
-    return judge(name, code, output, cause)
+    return judge(name, code, output, cause, 1 if script or name in RAN else NEVER_STARTED)
 
 
-def judge(name: str, code: int, output: str, cause: str | tuple[str, ...]) -> str | None:
+def judge(name: str, code: int, output: str, cause: str | tuple[str, ...],
+          expected: int = NEVER_STARTED) -> str | None:
     said = output.replace(os.sep, "/")  # a cause names a path by /, as Windows does by \
-    if code != 1 or any(part not in said for part in
-                        ((cause,) if isinstance(cause, str) else cause)) or problems(output):
-        return f"{name}: expected exit 1 and '{cause}', got exit {code}:\n{output}"
+    if code != expected or any(part not in said for part in
+                               ((cause,) if isinstance(cause, str) else cause)) or \
+            problems(output):
+        return f"{name}: expected exit {expected} and '{cause}', got exit {code}:\n{output}"
     return None
 
 
@@ -772,8 +779,10 @@ def files(vulpen: str, folder: Path) -> str | None:
                        f"new {project / 'made' / 'b.txt'}", "new typed.txt",
                        f"rename {loose / 'inner' / 'a.txt'} {loose / 'new' / 'a.txt'}",
                        f"rename {project / 'keep'} {project / 'held'}", "view save"])
-    _, output = run(vulpen, [recipes / "vulpen" / "cli" / "view.vlp"], typed=typed + "\n")
-    if (problems(output) or output.count("{!!!}") != len(refused)
+    code, output = run(vulpen, [recipes / "vulpen" / "cli" / "view.vlp"], typed=typed + "\n")
+    # The refused lines were piped, so the run ends with 1, its last line naming the first.
+    if (problems(output) or code != 1 or output.count("{!!!}") != len(refused) + 1
+            or f"a piped line was refused: project: {refused[0]}" not in output
             or not (project / "held" / "kept.txt").is_file()
             or not (project / "held" / "c.txt").is_file() or (loose / "moved").exists()
             or '[node "held"]' not in (project / "view.vlp").read_text(encoding="utf-8")

@@ -240,6 +240,9 @@ struct Views::Hosted {
   // Its files as at its hosting or last save, which a forced close or quit puts back;
   // none for an app or a library view.
   Kept kept;
+  // How many primitives the log kept then: a project's edits since are what an ending
+  // nobody answered sets aside, which replay once its files are put back.
+  std::size_t saved = 0;
   // It has taken the window of a view beside it, so it keeps the window until it closes.
   bool presented = false;
   bool resting = false; // nothing showed it the frame before (pull)
@@ -709,7 +712,7 @@ std::string_view Views::nowhere(const Hosted &hosted) const {
 // were hosted; then the edits of the views an app hosts, which its lines host again. One
 // no lines make comes back as its manifest holds it, with the views it hosts, which the
 // log says (C09).
-std::string Views::unsaved(const std::filesystem::path &folder) {
+std::string Views::unsaved(const std::filesystem::path &folder, bool since_saved) {
   std::vector<CommandLog::Mark> first;
   std::vector<CommandLog::Mark> inside;
   std::string made;
@@ -728,8 +731,9 @@ std::string Views::unsaved(const std::filesystem::path &folder) {
     if (within(*hosted, back)) {
       _wiring.log.write(Level::warn,
                         Tag::run,
-                        std::format("quit restart: {} is not hosted again, as the app's "
-                                    "view hosting it comes back as its manifest holds it",
+                        std::format("{}: {} is not hosted again, as the app's view "
+                                    "hosting it comes back as its manifest holds it",
+                                    since_saved ? "the lines set aside" : "quit restart",
                                     hosted->name));
       continue;
     }
@@ -740,7 +744,8 @@ std::string Views::unsaved(const std::filesystem::path &folder) {
         made += std::format("{}: {}\n", hosted->name, line);
       continue;
     }
-    (within(*hosted, carried) ? inside : first).push_back({hosted->name, hosted->marked});
+    (within(*hosted, carried) ? inside : first)
+        .push_back({hosted->name, since_saved ? hosted->saved : hosted->marked});
   }
   return _port.session().after(first, folder) + made +
          _port.session().after(inside, folder);
@@ -1210,7 +1215,8 @@ void Views::host(const Child &child, const std::string &parent) {
                                       .read = stamp(child.file),
                                       .as_read = std::move(as_read),
                                       .marked = _port.session().size(),
-                                      .kept = std::move(kept)}));
+                                      .kept = std::move(kept),
+                                      .saved = _port.session().size()}));
   follow(hosted.name, hosted.current());
 }
 
@@ -1299,10 +1305,14 @@ void Views::save(Hosted &hosted) {
   write(hosted);
   Kept now = kept_of(_port.files(), hosted.current());
   moves_with_step(hosted.name,
-                  [by = save_point_move(hosted.kept, now)](Hosted &held, bool again) {
+                  [by = save_point_move(hosted.kept, now),
+                   marks = std::array{hosted.saved, _port.session().size()}](Hosted &held,
+                                                                             bool again) {
                     move_save_point(held.kept, by, again);
+                    held.saved = marks[again ? 1 : 0];
                   });
   hosted.kept = std::move(now);
+  hosted.saved = _port.session().size();
   _wiring.log.write(Level::info,
                     Tag::run,
                     std::format("view save: {}", hosted.current().file.string()));

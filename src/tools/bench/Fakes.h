@@ -243,6 +243,9 @@ public:
   std::size_t done() const override {
     unanswered("commands", "done");
   }
+  std::string send_piped(std::string_view line, std::string_view folder) override {
+    return send(std::format("{} (piped at {})", line, folder.empty() ? "." : folder));
+  }
 };
 
 // The input port, as a case sets it: the frame's events; nothing else is answered.

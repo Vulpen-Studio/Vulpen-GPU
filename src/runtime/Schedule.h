@@ -104,6 +104,9 @@ public:
   Schedule &operator=(const Schedule &) = delete;
 
   bool ok() const;
+  // What the run's end says of it, a line each: its nodes in error, and those running
+  // code older than their files, as a build that failed leaves them; none for neither.
+  std::vector<std::string> failings() const;
   // Before a module swap: the operators' code is about to go, so they go first, with
   // their commands and the C++ objects their modules made. modules: as "view/folder".
   void drop_operators(const std::vector<std::string> &modules);

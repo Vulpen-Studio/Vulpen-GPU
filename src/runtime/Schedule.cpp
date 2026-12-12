@@ -957,6 +957,25 @@ bool Schedule::ok() const {
                              [](const Bound &bound) { return bound.errors.empty(); });
 }
 
+std::vector<std::string> Schedule::failings() const {
+  std::vector<std::string> said;
+  const std::string view = _name.empty() ? std::string() : std::format("{}: ", _name);
+  for (const Bound &bound : _bound)
+    if (!bound.errors.empty() && bound.only_waits())
+      said.push_back(std::format("{}node {} never ran, as the build it waits for had not "
+                                 "ended",
+                                 view,
+                                 bound.node->name));
+    else if (!bound.errors.empty())
+      said.push_back(std::format("{}node {} is in error", view, bound.node->name));
+    else if (const std::string *saved = saved_after_build(bound))
+      said.push_back(std::format("{}node {} ran the code built before {} was saved",
+                                 view,
+                                 bound.node->name,
+                                 *saved));
+  return said;
+}
+
 std::vector<VkBuffer> Schedule::take_clears() {
   std::vector<VkBuffer> clears;
   for (const Buffer *const buffer : _fresh)

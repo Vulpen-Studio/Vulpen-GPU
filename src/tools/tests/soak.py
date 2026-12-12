@@ -35,6 +35,7 @@ WARM_UP = 0.2  # of the samples, left out while caches and pools fill
 # Growth past this between the first and the last third of the samples counts as a leak.
 ALLOWED = {"memory KiB": 1024, "GPU MiB": 1, "threads": 0, "files": 0, "modules": 0}
 SWAP_TIMEOUT = 300  # seconds for one build and swap
+QUIT_S = 10  # seconds for quit force to end a run, before a stop from outside does
 WAVE = EXAMPLES / "wave"
 TRIANGLE = EXAMPLES / "triangles" / "triangle"
 # Each file saved, and what vulpen says once it took the save: a manifest builds nothing.
@@ -102,10 +103,19 @@ class Run:
         return values
 
     def stop(self) -> None:
+        """Ends the run, dropping what no view save kept: by quit force where it takes
+        lines, as a stop from outside would set that work aside, and else by one."""
         if self.process.poll() is not None:
             sys.exit(f"vulpen ended early, with exit {self.process.returncode}:\n"
                      + "\n".join(self.problems))
-        self.process.terminate()
+        try:
+            if self.process.stdin:
+                self.type("quit force")
+                self.process.wait(QUIT_S)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if self.process.poll() is None:
+            self.process.terminate()
         self.process.wait()
 
 

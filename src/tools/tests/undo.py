@@ -67,6 +67,7 @@ copy {seed} seed.txt
 copy {project} {copy}
 : view load {copy}
 {name}: undo
+quit force
 """
 # The speeds the sourced file's lines set, each its own group of the session log. The
 # file's lines name the project, as a file's lines naming none go to the start view.
@@ -115,7 +116,9 @@ def main() -> None:
                                copy=folder / "copied", name="shared")
         code, said = run(vulpen, [CLI, "--fps", "0"], typed=script, timeout=120)
         copied = folder / "copied" / "seed.txt"
-        if said.count("{!!!}") != 1 or "`: undo` takes it back first" not in said:
+        # The refused undo was piped, so the run ends with 1, its last line naming it.
+        if code != 1 or said.count("{!!!}") != 2 or "`: undo` takes it back first" not in \
+                said or "a piped line was refused: shared: undo" not in said:
             failures.append("undo of a copy another view loaded was not refused naming "
                             "the load")
         if not copied.is_file() or copied.read_text(encoding="utf-8") != SEED:

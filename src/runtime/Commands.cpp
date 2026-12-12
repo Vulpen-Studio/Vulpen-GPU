@@ -193,6 +193,10 @@ private:
   std::size_t done() const override {
     return _port.done();
   }
+  // A refusal fails the command running it, which says it.
+  std::string send_piped(std::string_view line, std::string_view folder) override {
+    return _port.run(line, folder);
+  }
 
   Commands &_port;
 };
@@ -455,12 +459,14 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
                 "would lose, as a file's changes, or a project's files differ from its "
                 "last view save",
                 *this)),
-      _quit_force(add("quit force",
-                      "ends the run before its next frame, even while a node holds work "
-                      "the end would lose, each project's files put back as its last "
-                      "view save left them, each named in the log; a stop from outside, "
-                      "as Ctrl+C or a shutdown, ends the run so too",
-                      *this)),
+      _quit_force(
+          add("quit force",
+              "ends the run before its next frame, even while a node holds work "
+              "the end would lose, each project's files put back as its last "
+              "view save left them, each named in the log; an ending nobody "
+              "answers, as Ctrl+C or the end of piped input, ends the run so too, "
+              "once it set that work aside in .vulpen/, which source replays",
+              *this)),
       _source(add("source <file>",
                   "runs a file's commands, one a line, and stops at the first that "
                   "fails; its lines go to the view vulpen started with until one of "
@@ -759,6 +765,17 @@ std::string Commands::send_typed(std::string_view line, std::string_view folder)
   return answer(line, folder, true);
 }
 
+std::string Commands::send_piped(std::string_view line, std::string_view folder) {
+  std::string answered = answer(line, folder, true);
+  if (_refused && !_refused_piped)
+    _refused_piped = std::string(line);
+  return answered;
+}
+
+const std::optional<std::string> &Commands::refused_piped() const {
+  return _refused_piped;
+}
+
 // A line a person typed, at a terminal or through a menu, writes each project it changed
 // at once, refused or not, as a refused line may have run edits before the one refused,
 // and so do the lines of a script it sources; a line a node sends writes none, as it may
@@ -812,6 +829,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
     }
     _views->end_step(spanned);
   };
+  _refused = false;
   try {
     std::string answered = run(line, folder);
     if (typed)
@@ -823,6 +841,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
       write_since(from);
     end_step();
     _log.write(Level::error, Tag::run, failure.what());
+    _refused = true;
     return {};
   }
 }

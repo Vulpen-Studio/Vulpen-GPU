@@ -240,6 +240,10 @@ public:
   // back changes of its own, as the graph does its boxes' places, compares it to take
   // back whichever came last.
   virtual std::size_t done() const = 0;
+  // As send_typed, for a line a script piped to the terminal: its refusal ends the run
+  // with 1 too, as a script's mistake must not end as success, and the run's last line
+  // names the first (A02). A person's own refusals end the run with nothing.
+  virtual std::string send_piped(std::string_view line, std::string_view folder) = 0;
 
 protected:
   ~CommandPort() = default;

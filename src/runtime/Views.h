@@ -110,8 +110,10 @@ public:
   // as the log names it; but each app's view as the lines from its manifest to it make
   // it, or none, which then comes back as its manifest holds it, as the log says.
   // Replayed on the same manifests, they rebuild the views as they are (V08), as a
-  // restart does.
-  std::string unsaved(const std::filesystem::path &folder);
+  // restart does. since_saved: each project's edits since its hosting or last view save
+  // instead, which replay on its files put back, as an ending nobody answered sets them
+  // aside.
+  std::string unsaved(const std::filesystem::path &folder, bool since_saved = false);
   // A restart's, once a line of an app's view was refused: the view as its manifest
   // holds it, whole rather than replayed in part, as the log says; any other view keeps
   // the lines that ran before it, as its edits ran.

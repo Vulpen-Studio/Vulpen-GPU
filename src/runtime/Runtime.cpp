@@ -84,6 +84,9 @@ constexpr VkExtent2D window_size{.width = 1280, .height = 720};
 constexpr const char *restart_file = "restart.log";
 // In .vulpen/ beside the start view's manifest while a run runs (Running).
 constexpr std::string_view running_file = "running.ini";
+// The code of a run that never started, as its flags, its view or a node in it is wrong:
+// apart from 1, a run that failed as it ran, so a script tells the two apart.
+constexpr int never_started = 2;
 // How soon and how near a press must follow the one before, of the same button, to count
 // one more in a row, as a double click's second does: one place for every part (C02).
 constexpr auto press_interval = std::chrono::milliseconds(500);
@@ -496,6 +499,10 @@ private:
   void loop();
   void watch();
   void ended_build();
+  void unanswered(std::string_view why);
+  void lost(std::string_view why);
+  std::optional<std::string> set_aside();
+  int ended();
   void swap(std::span<const std::string> failed);
   void open_window(const std::string &title);
   Relaunch restarted(std::uint64_t ran);
@@ -504,8 +511,9 @@ private:
   void prepare(bool framed = false);
   void gather();
   bool ok() const;
-  // The run ends failing: the log keeps what led there (RC09). Returns the run's code.
-  int failed() const;
+  // The run ends failing with code, its last line saying why, and the log keeps what led
+  // there (RC09). Returns the code.
+  int failed(int code, std::string_view why) const;
 
   const Options _options;
   const Stop &_stop; // a stop asked from outside, which ends the run at its next frame
@@ -540,6 +548,10 @@ private:
   std::optional<Presenting> _presenting; // and this before the engine it changes
   std::optional<Running> _running;       // this run's mark, while it runs
   std::optional<Relaunch> _relaunch;
+  std::filesystem::path _kept; // the start view's folder, whose .vulpen keeps the session
+  // Why the run ends with 1, said as it ends: work an ending nobody answered set aside,
+  // or lost.
+  std::vector<std::string> _failing;
   // Every view's, in the order a frame runs them; the passes are gathered only when a
   // schedule changed, so a frame allocates nothing for them (CPP10).
   std::vector<Pass> _passes;
@@ -639,15 +651,20 @@ int Runtime::run() {
   // A failure that ends the run is a log line like any other error (RC04). One before the
   // frames, as a line of --source refused, ends the run by itself too, so its mark goes;
   // one out of them, as a lost GPU, leaves the mark for the next start, as a crash does.
+  // One before the views run, as a view that does not load, ends it with 2, as it never
+  // started; a line of --source refused, a script's mistake, and one out of the frames
+  // with 1, as every way a run fails.
+  bool started = false;
   bool framing = false;
   try {
     if (!start()) {
       if (_running)
         _running->end(_log);
-      return failed();
+      return failed(never_started, "the run never started, as a node is in error");
     }
     _log.pin();
     host();
+    started = true;
     if (!_options.source.empty())
       _commands.source(_options.source);
     // A line that no longer runs, as one an engine change refuses, leaves the views as
@@ -678,15 +695,37 @@ int Runtime::run() {
     _log.write(Level::error, Tag::run, failure.what());
     if (_running && !framing)
       _running->end(_log);
-    return failed();
+    return !started ? failed(never_started, "the run never started, as said above")
+           : framing
+               ? failed(1, "the run failed as it ran, as said above")
+               : failed(1, std::format("{} refused a line", _options.source.string()));
   }
-  return ok() ? 0 : failed();
+  return ended();
 }
 
-// Its lines named from the file's folder, where source resolves them (V08).
-int Runtime::failed() const {
+// Its lines named from the file's folder, where source resolves them (V08). A stop from
+// outside ends the process as its signal would (Stop::pass_on), so the shell sees that
+// in place of code.
+int Runtime::failed(int code, std::string_view why) const {
+  const std::string_view asked = _stop.asked();
+  _log.write(Level::error,
+             Tag::run,
+             asked.empty() ? std::format("the run ends with {}: {}", code, why)
+                           : std::format("the run ends as {} asked: {}", asked, why));
   _log.failed(_commands.session_lines(_options.log_file.parent_path()));
-  return 1;
+  return code;
+}
+
+// The run's code by how it ended: 0 as all went well, and 1 for each way it did not,
+// which its last line names: work an ending nobody answered set aside or lost, a piped
+// line refused, a node in error, or one that ran code older than its files.
+int Runtime::ended() {
+  std::vector<std::string> why = std::move(_failing);
+  if (const std::optional<std::string> &line = _commands.refused_piped())
+    why.push_back(std::format("a piped line was refused: {}", *line));
+  for (const Schedule *const schedule : _views->schedules())
+    std::ranges::move(schedule->failings(), std::back_inserter(why));
+  return why.empty() ? 0 : failed(1, joined(why, "; "));
 }
 
 // Each named for its folder, as view load names a project, by a line the log keeps (V08).
@@ -715,6 +754,7 @@ bool Runtime::start() {
       exported.empty() ? view.file.parent_path() : Files::user_folder(exported);
   if (!exported.empty())
     _ports.keep_apart(view.file.parent_path(), kept);
+  _kept = kept;
   // Only a view that draws into the window opens one; every other view runs headless
   // (V07), its draws into images at --size.
   const bool shows = draws_into_window(Manifest::flatten(view, _recipes));
@@ -794,28 +834,38 @@ void Runtime::loop() {
   std::uint64_t frames = 0;
   for (; !_commands.quitting() && (_options.frames == 0 || frames < _options.frames);
        ++frames) {
-    // A stop from outside, as Ctrl+C or a shutdown asks one, ends the run as quit force
-    // does, each project's files put back as its last view save left them; ended by
-    // itself, the run leaves no mark of a crash.
+    // A stop from outside, as Ctrl+C or a shutdown asks one, ends the run as nobody
+    // answered it (unanswered); ended by itself, the run leaves no mark of a crash.
     if (const std::string_view asked = _stop.asked(); !asked.empty()) {
       _log.write(
           Level::info,
           Tag::run,
           std::format("stop asked by {}: the run ends as quit force ends it", asked));
-      _commands.send("quit force");
+      unanswered(std::format("the stop {} asked", asked));
       break;
     }
     // The close button asks as quit does, so a node holding work keeps the run (V06);
     // pressed again once quit refused, with nothing saved, closed or changed since, it
-    // ends the run anyway, as quit force does, so a window never stays open for good. A
+    // ends the run anyway, as nobody answered, so a window never stays open for good. A
     // press after more work asks again: the session's count of what it kept only grows,
     // as undo leaves it, so the work done since shows however long the history is.
     if (_window && !_window->poll(_feed)) {
       const std::size_t kept = _commands.session().size();
-      _commands.send(_close_refused_at == kept ? "quit force" : "quit");
+      if (_close_refused_at == kept) {
+        unanswered("the close button pressed again");
+        break;
+      }
+      _commands.send("quit");
       if (_commands.quitting())
         break;
       _close_refused_at = kept;
+    }
+    // The end of piped input ends a run no window or --frames holds, as no line is left
+    // to come, the lines it brought run; a person at the terminal ends one by quit.
+    if (const TerminalPort &terminal = _ports;
+        !_window && _options.frames == 0 && terminal.ended() && !terminal.typed()) {
+      unanswered("the end of input");
+      break;
     }
     if (!_window && _desktop)
       _desktop->poll();
@@ -870,6 +920,10 @@ void Runtime::loop() {
   _log.write(Level::info,
              Tag::run,
              std::format("ran {} frames in {:.2f} s", frames, ran.count()));
+  // The run lasts the frames --frames asked, as asked: each project's files stay as the
+  // session left them, but what a node held is lost, which the run names.
+  if (_options.frames != 0 && frames == _options.frames && !_commands.quitting())
+    lost("the last of --frames");
   if (_live && _live->building() && !_window)
     ended_build();
   // A run that ended with its terminal still held is never silent.
@@ -896,6 +950,78 @@ void Runtime::ended_build() {
                            "code\n{}",
                            joined(_live->failed()),
                            _live->errors()));
+}
+
+// An ending nobody answered, as the end of piped input, a stop from outside or the close
+// button pressed again: what no view save kept is set aside first, so the run loses none
+// of it, and then put back by quit force, as its last view save left each project. It
+// ends with 1, naming where the work went, and so does work a node held, which nothing
+// sets aside. Work that cannot be set aside is not put back either: its files stay as the
+// session left them. With nothing to put back, the run just ends.
+void Runtime::unanswered(std::string_view why) {
+  lost(why);
+  std::optional<std::string> aside;
+  try {
+    aside = set_aside();
+  } catch (const std::exception &failure) {
+    _log.write(Level::error, Tag::run, failure.what());
+    _failing.push_back(
+        std::format("{} could not set aside what no view save kept, so the "
+                    "projects' files stay as the session left them",
+                    why));
+    return;
+  }
+  if (!aside)
+    return;
+  _failing.push_back(std::format("{} set aside what no view save kept: {}", why, *aside));
+  _commands.send("quit force");
+}
+
+// Work a node held as the run ends, which no file keeps, so the run ends with 1 naming
+// it.
+void Runtime::lost(std::string_view why) {
+  for (const std::string_view held : _commands.holding())
+    _failing.push_back(std::format("{} lost what a node held, {}", why, held));
+}
+
+// What no view save kept, as it is: the lines that make each project so from its last
+// save, which source replays on it (V08), beside a copy of each file that differs, as
+// an editor's writes are no lines. What it said where it went; none while every project
+// is kept, or the run plays projects alone, as their files stay as they are (RA04).
+std::optional<std::string> Runtime::set_aside() {
+  ViewLookup &views = *_views;
+  if (views.played())
+    return std::nullopt;
+  std::vector<std::pair<const View *, std::vector<std::string>>> unkept;
+  for (const std::string &name : views.names())
+    if (std::vector<std::string> files = views.unkept(name); !files.empty())
+      unkept.emplace_back(views.find(name), std::move(files));
+  if (unkept.empty())
+    return std::nullopt;
+  const auto now =
+      std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  const std::filesystem::path lines =
+      _kept / session_folder / std::format("unsaved-{:%Y%m%dT%H%M%S}Z.log", now);
+  Files::save(lines, _views->unsaved(lines.parent_path(), true));
+  const std::filesystem::path copies = std::filesystem::path(lines).replace_extension();
+  std::size_t copied = 0;
+  for (const auto &[view, files] : unkept)
+    for (const std::string &file : files) {
+      const std::filesystem::path from = view->file.parent_path() / file;
+      std::error_code gone;
+      if (file.ends_with('/') || !std::filesystem::is_regular_file(from, gone))
+        continue;
+      Files::copy(from, copies / view->file.parent_path().filename() / file);
+      ++copied;
+    }
+  return std::format(
+      "--source {} replays it on the projects as saved{}",
+      lines.string(),
+      copied == 0   ? std::string()
+      : copied == 1 ? std::format(", and {} holds the file as it was", copies.string())
+                    : std::format(", and {} holds the {} files as they were",
+                                  copies.string(),
+                                  copied));
 }
 
 void Runtime::watch() {

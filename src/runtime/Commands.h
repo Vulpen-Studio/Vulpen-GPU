@@ -296,6 +296,9 @@ public:
   // The name of the view the running command addresses; empty for the start view.
   std::string_view addressed() const;
   std::size_t done() const override;
+  std::string send_piped(std::string_view line, std::string_view folder) override;
+  // The first piped line refused, which ends the run with 1; none while none was.
+  const std::optional<std::string> &refused_piped() const;
   // A group undo took back, or redo brought back (CommandLog::take_back).
   void take_back(std::size_t group, bool taken);
   // Lines go to the view, as view switch moves them, and undo puts them back.
@@ -361,6 +364,8 @@ private:
   bool _discarding = false;   // the line running keeps nothing
   bool _replaying = false;    // what runs, the log kept already
   bool _stepless = false;     // the person's line said it only moved where one looks
+  bool _refused = false;      // the last line answer ran was refused
+  std::optional<std::string> _refused_piped;
   const Command _quit;
   const Command _quit_force;
   const Command _source;

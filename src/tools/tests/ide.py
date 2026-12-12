@@ -15,7 +15,8 @@ deleting it whole, and saves it with the keymap's chord, so the file must hold j
 edits; then the keymap's chords zoom in and out, so the font bakes its atlas larger and
 back, and the zoom it keeps must be back where it started; then it types once more and
 escapes until modes sends quit, which the editor's hold must refuse, naming the file, so
-the run runs all its frames and the file keeps only what was written. Two more runs host
+the run runs all its frames and the file keeps only what was written, and the run ends
+with 1, naming the changes its last frame lost. Two more runs host
 the triangle example, presented as it comes: one in edit mode, its window in the output
 panel, where the cli takes ls on standard input, the terminal vulpen was started from, and
 prints what it answers for the triangle, the view both terminals follow, and completes a
@@ -162,6 +163,8 @@ EDITED = "first line!\nScond \n  x line\nthird\n"
 # What quit answers while the editor holds the note, named by its folder and name.
 REFUSED = "quit would lose what nodes hold"
 HELD = re.compile(r"ide\.desks\.cli\.editor\.text: \S+/note\.txt\* has changes")
+# Why a run ends with 1 whose last frame lost the changes a node held.
+LOST = "the last of --frames lost what a node held"
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode
 # Typed a frame after the seam's drag, as standard input sources them then: the line
 # emptied of the node Tab left on it, then ide: undo, which takes the drag back, as a
@@ -493,16 +496,21 @@ def desk(view: str = "") -> list[str]:
 
 
 def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
-          typed: str = "", whole: bool = True) -> str:
+          typed: str = "", whole: bool = True, ends: str = "") -> str:
+    """The run's output; ends, when given, is why the run must end with 1, its last line
+    naming it."""
     script = folder / f"{name}.txt"
     script.write_text("\n".join([IGNORED, *desk(), *lines]) + "\n", encoding="utf-8")
     for path in (*DESKS, *folder.glob("copy/*/.vulpen/desk.log")):
         path.unlink(missing_ok=True)
     code, output = run(sys.argv[1], [CLI, IDE, "--frames", frames, "--fps", 0, "--log",
                                      "info", "--source", script], headless=False, typed=typed)
-    if code != 0 or problems(output) or STOPPED.search(output):
-        sys.exit(f"ide: expected the {name} to take every key, every node running, got "
-                 f"exit {code}:\n{output}")
+    ending = f"{{!!!}} the run ends with 1: {ends}"
+    if code != (1 if ends else 0) or (ends and ending not in output) or problems(output) \
+            or STOPPED.search(output):
+        ending = f", and to end with 1: {ends}" if ends else ""
+        sys.exit(f"ide: expected the {name} to take every key, every node running{ending}, "
+                 f"got exit {code}:\n{output}")
     if whole and RAN.findall(output) != [str(frames)]:
         sys.exit(f"ide: expected the {name} to run {frames} frames, got:\n{output}")
     return output
@@ -559,7 +567,7 @@ def test() -> None:
         later = folder / "edits.txt"
         later.write_text("\n".join(edits(width)) + "\n", encoding="utf-8")
         edited = drive(folder, "editor", [f"ide: param set {DESK}.editor.text file {note}"],
-                       typed=f"source {later}\n")
+                       typed=f"source {later}\n", ends=LOST)
         if REFUSED not in edited or not HELD.search(edited):
             sys.exit(f"ide: expected quit to be refused while the note has changes, "
                      f"naming it, got:\n{edited}")
@@ -583,8 +591,10 @@ def test() -> None:
         # them, in the first frame, the one refused last.
         panels = folder / "panels.txt"
         panels.write_text("\n".join(docked(width, height)) + "\n", encoding="utf-8")
-        moved = drive(folder, "docked", [], typed=f"source {panels}\n{INTO}\n")
-        refused = [line for line in moved.splitlines() if "{!!!}" in line]
+        moved = drive(folder, "docked", [], typed=f"source {panels}\n{INTO}\n",
+                      ends=f"a piped line was refused: {INTO}")
+        refused = [line for line in moved.splitlines()
+                   if "{!!!}" in line and "{!!!} the run ends with" not in line]
         if len(refused) != 1 or KINDS not in refused[0]:
             sys.exit(f"ide: expected the panels to move with no line refused but {INTO}, "
                      f"naming {KINDS!r}, got:\n{moved}")

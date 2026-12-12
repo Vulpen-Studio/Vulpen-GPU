@@ -2,9 +2,10 @@
 """Fail when a mutated manifest or command script crashes, hangs or leaks (A03).
 
 Run the wave example's manifest, mutated, many times over; meant for a sanitizer
-build. Each run either works, or ends with exit 1 and an error that names its cause
-(A02). A crash, a hang, a sanitizer report or a validation message fails the test, and so
-does a refusal that only repeats what the standard library threw (A03).
+build. Each run either works, or ends with an error that names its cause (A02): exit 2
+for a manifest that never starts, 1 for a script line refused. A crash, a hang, a
+sanitizer report or a validation message fails the test, and so does a refusal that only
+repeats what the standard library threw (A03).
 
 With --commands, the manifest stays whole and a script of commands is mutated instead,
 which a copy of the wave view runs through the command port before its first frame
@@ -129,9 +130,9 @@ def main() -> None:
                                    timeout=TIMEOUT, env=env)
             except subprocess.TimeoutExpired:
                 code, output = None, f"no end after {TIMEOUT} s"
-            refused += code == 1
-            if code not in (0, 1) or problems(output) or BARE.search(output) or (
-                    code == 1 and "{!!!}" not in output):
+            refused += code in (1, 2)
+            if code not in (0, 1, 2) or problems(output) or BARE.search(output) or (
+                    code in (1, 2) and "{!!!}" not in output):
                 sys.exit(f"run {index} of seed {options.seed} failed with exit {code}.\n"
                          f"The {'script' if options.commands else 'manifest'}:\n{text}\n"
                          f"The output:\n{output}")
