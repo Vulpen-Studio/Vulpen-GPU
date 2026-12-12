@@ -66,6 +66,10 @@ API_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 # shell hands every program it starts, so a turn takes the part's effort param, or the
 # person's own setting.
 INHERITED = ("CLAUDE_EFFORT",)
+# Claude Code takes this before its --effort, so while the part's effort param names a
+# level it goes too, or ai effort would set what nothing reads (A02); left to Claude
+# Code, it stays, as the person's own choice.
+EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
 SERVER = "vulpen"
 TOOL_PREFIX = f"mcp__{SERVER}__"
 PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
@@ -465,6 +469,8 @@ def answer(box: Path, turn: str) -> str:
         return str(missing)
     environment = {key: value for key, value in os.environ.items()
                    if key not in API_KEYS + INHERITED}
+    if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
+        environment.pop(EFFORT_FIRST, None)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     began = time.monotonic()
     told_file = told(box, blocks["help"], turn)
