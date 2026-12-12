@@ -853,7 +853,16 @@ def held(result: dict | None, seen: dict) -> str:
     window, count = usage.get("contextWindow"), seen.get("held")
     if not window or not count:
         return ""
-    return f", context {tokens(count)} / {tokens(window)} ({round(100 * count / window)}%)"
+    return f", context {meter(count / window)} {tokens(count)} of {tokens(window)}"
+
+
+def meter(share: float, cells: int = 10) -> str:
+    """A share as a bar of ASCII, which the terminal's font draws, then as a percentage:
+    [==--------] 18%. Any share above none fills a cell, so a bar never reads empty."""
+    share = min(max(share, 0.0), 1.0)
+    filled = min(cells, max(round(share * cells), 1 if share > 0 else 0))
+    percent = max(round(100 * share), 1 if share > 0 else 0)
+    return f"[{'=' * filled}{'-' * (cells - filled)}] {percent}%"
 
 
 def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
@@ -864,7 +873,7 @@ def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
     if stopped:
         return f"\n· stopped at {ended}{context}"
     if result and not result.get("is_error"):
-        return f"\n· done at {ended}, in {round(seconds)} s{context}"
+        return f"\n· done at {ended} in {round(seconds)} s{context}"
     said = (result or {}).get("errors") or [(result or {}).get("result") or ""]
     said = [line for line in said if line] or [line.strip() for line in errors[-3:]]
     return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")
