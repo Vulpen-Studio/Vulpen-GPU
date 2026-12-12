@@ -34,7 +34,7 @@ constexpr std::array<Form, 2> forms{
       "asks in conversation n; alone, goes back to it and shows its log and the "
       "claude --resume line that goes on in it in a shell; a number none holds starts "
       "one"}}};
-constexpr std::array<Form, 12> options{
+constexpr std::array<Form, 13> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
      {"ai remove <value>...",
       "removes conversations by their numbers, as #3, with their logs and their tabs; "
@@ -46,6 +46,9 @@ constexpr std::array<Form, 12> options{
      {"ai revert",
       "takes back the changes of the conversation's newest turn not taken back yet, "
       "unless a file changed since"},
+     {"ai jobs [<value>...]",
+      "lists the jobs claude started, which run apart from its turns: ai jobs <n> "
+      "opens a job's log, ai jobs stop <n> stops it"},
      {"ai yes [<value>...]",
       "lets claude do what it asks to; with nothing asked, says yes and the words to it"},
      {"ai no [<value>...]", "does not let claude, and tells it what to do instead"},

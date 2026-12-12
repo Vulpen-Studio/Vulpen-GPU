@@ -2,10 +2,11 @@
 // through are one part's job, each conversation's turn answering beside the others', and
 // a part's class stays in one file's unnamed namespace; what holds apart is in the part's
 // headers: the conversations going on, the log as seen, the ways to use ai, the mailbox's
-// files and what was said.
+// files, the jobs and what was said.
 #include "Chats.h"
 #include "Conversations.h"
 #include "Forms.h"
+#include "Jobs.h"
 #include "Mailbox.h"
 #include "Said.h"
 #include "Seen.h"
@@ -164,7 +165,8 @@ class Agent final : public VP::Operator {
   // name one: none the card; an option, alike after a / as Claude Code spells its own,
   // remove only before numbers, so ai remove and words asks claude; a conversation by its
   // number, and what the words after it ask there, a yes, a no or a stop in it alone;
-  // any other of Claude Code's commands after a /; else claude, the words.
+  // jobs alone, before a number or before stop and a number; any other of Claude Code's
+  // commands after a /; else claude, the words.
   void
   act(VP::Call &call, std::span<const std::string_view> words, std::size_t only = 0) {
     if (words.empty())
@@ -187,6 +189,10 @@ class Agent final : public VP::Operator {
         std::ranges::all_of(
             rest, [](std::string_view each) { return number_named(each).has_value(); }))
       return remove(call, rest);
+    if (word == "jobs" &&
+        (rest.empty() || (rest.size() == 1 && number_named(rest[0]).has_value()) ||
+         (rest.size() == 2 && rest[0] == "stop" && number_named(rest[1]).has_value())))
+      return jobs(call, rest);
     if (const auto number = head.starts_with(number_mark)
                                 ? number_of<std::size_t>(head.substr(1))
                                 : std::nullopt)
@@ -693,6 +699,39 @@ class Agent final : public VP::Operator {
         "{}asked to take back #{}'s newest turn that changed files", step_mark, number));
   }
 
+  // ai jobs: the jobs claude started, a row each; with a number, the job's log in the
+  // editor; after stop, its runner asked to stop it, which says so in its conversation
+  // once it did.
+  void jobs(VP::Call &call, std::span<const std::string_view> words) {
+    const std::filesystem::path folder = _mailbox.parent_path() / jobs_folder;
+    const std::vector<Job> all = jobs_in(call.files(), folder);
+    if (words.empty()) {
+      for (const Job &job : all)
+        call.reply(job_row(job, seconds_now()));
+      call.reply(all.empty() ? "no jobs: claude starts one for a command longer than a "
+                               "turn should wait, as check.py full"
+                             : "`ai jobs <n>` opens a job's log, `ai jobs stop <n>` "
+                               "stops one that runs");
+      return;
+    }
+    const std::size_t number = number_named(words.back()).value_or(0);
+    const auto job = std::ranges::find(all, number, &Job::number);
+    if (job == all.end())
+      throw std::runtime_error(std::format("no job {}; `ai jobs` lists them", number));
+    if (words.size() == 1) {
+      call.commands().send(
+          std::format("open {}", (folder / std::format("{}.log", number)).string()));
+      call.reply(std::format("opened job {}'s log", number));
+      return;
+    }
+    if (!job->how.empty())
+      throw std::runtime_error(std::format("job {} {} already", number, job->how));
+    call.files().save((folder / std::format("{}.stop", number)).string(), "");
+    call.reply(std::format("{}asked job {} to stop; its conversation says so once it did",
+                           step_mark,
+                           number));
+  }
+
   // The bridge ends Claude's run when it reads the stop; what it said by then still
   // prints, and the conversation keeps the answer cut short. One named, as ai #3 stop
   // names it, alone, as its tab's menu sends it.
@@ -859,6 +898,8 @@ class Agent final : public VP::Operator {
       return;
     const std::string text = frame.files().read(file.string());
     frame.files().remove(file.string());
+    if (kind == ".job")
+      return job_ended(frame, text);
     const std::string stem = file.stem().string();
     Chat *const chat = _chats.of_turn(first_line(text));
     if (kind != ".run")
@@ -1067,8 +1108,11 @@ class Agent final : public VP::Operator {
       words.append(words.empty() ? "" : "\n").append(frame.files().read(file.string()));
       frame.files().remove(file.string());
     }
-    if (words.empty())
-      return;
+    if (!words.empty())
+      ask_as_typed(frame, chat, words);
+  }
+
+  void ask_as_typed(VP::Cook &frame, Chat &chat, const std::string &words) {
     _retyped = chat.number;
     const std::string line =
         std::format("{} {}{} {}", ai_word, number_mark, chat.number, words);
@@ -1076,6 +1120,25 @@ class Agent final : public VP::Operator {
     chat.said.echo(frame.commands().send_typed(
         hosted ? std::format("{}: {}", chat.view, line) : line, chat.folder));
     _retyped = 0;
+  }
+
+  // A job's end, as its runner tells it: the line in the conversation that started it,
+  // and what the job was to ask then, asked there as what was typed meanwhile is: taken
+  // in at the next step of a turn that answers, else asked as the conversation's next
+  // turn. Where this run holds no such conversation, the line prints in none.
+  void job_ended(VP::Cook &frame, std::string_view text) {
+    const std::string_view rest = after_first(text);
+    const std::string line(first_line(rest));
+    const std::string words(after_first(rest));
+    Chat *const chat = _chats.find(number_of<std::size_t>(first_line(text)).value_or(0));
+    (chat ? chat->said : _plain).say(line);
+    if (!chat || words.empty())
+      return;
+    if (!chat->answering)
+      return ask_as_typed(frame, *chat, words);
+    frame.files().save((_mailbox / to_agent / typed_name(chat->turn, ++_typed)).string(),
+                       words);
+    record_asked(*chat, words);
   }
 
   // A line the agent ran that answered nothing, and how many log lines were kept then.

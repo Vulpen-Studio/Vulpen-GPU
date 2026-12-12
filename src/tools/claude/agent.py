@@ -14,6 +14,10 @@
       Takes back the changes of conversation NUMBER's newest turn not yet taken back,
       as the snapshots ask took around it hold them, unless a file changed since; says
       how it went in that conversation, as TURN, and ends it.
+  agent.py job FILE
+      Runs the job FILE names, apart from any turn, as the tool job starts it: its
+      output into its log; once it ends, tells the conversation that started it, and
+      asks there what the job was to ask then.
   agent.py guard MAILBOX TURN CHAT START
       What Claude Code runs before each edit of ask's turn, as a hook: lets it go on to
       ask the person where no other conversation edits now, else waits for that one.
@@ -28,15 +32,19 @@ The part and this file talk through files in a mailbox, one per Vulpen run, in
 .vulpen/agent/ beside the part's manifest. Each side writes a file whole under another name, then
 renames it, so the other never reads half of one; the reader removes what it read.
   .about       where the run started, since when, and its beat, every two seconds
-  .vulpen/S.K  what Vulpen reads, each but log naming its turn first, as turns of
+  .vulpen/S.K  what Vulpen reads, each but log and job naming its turn first, as turns of
                several conversations answer at once: say (lines to print), session (the
                conversation's id), end (a turn ended), run (a line to run as typed, and
                allowed after it once the person allowed it), log (asks for the log), ask
                (a question for the person), beat (the turn's bridge lives), status (the
-               plan's use, once a turn ended)
+               plan's use, once a turn ended), job (a job ended: its conversation, the
+               line saying so, and what to ask there)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
 files in a git repository: the working tree before and after it as git trees, and the
-repository's top; N.diff holds the newest such turn's changes, for ai diff.
+repository's top; N.diff holds the newest such turn's changes, for ai diff. In jobs/
+beside them, each job N has N.job (its conversation, since when, its folder, what it asks
+then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
+while ai jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), answer (yes or no, and why)
 """
@@ -48,6 +56,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -107,6 +116,15 @@ EDITED = ".edited"  # touched as a turn that edited ends
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
 EDIT_LEFT_SECONDS = 3 * BEAT_SECONDS
 EDIT_WAIT_SECONDS = 300
+# Jobs: commands longer than a turn should wait, as check.py full's 17 minutes, which run
+# apart and ask their conversation again once they end. Bounded (A03): so many at once,
+# each stopped past its hours or its log's size, and gone a month after it ended.
+JOBS = "jobs"
+JOBS_MOST = 4
+JOB_HOURS = 4  # check.py nightly takes an hour and a half
+JOB_LOG_MOST = 64 * 1024 * 1024
+JOB_KEPT_DAYS = 30
+JOB_LEFT_SECONDS = 3 * BEAT_SECONDS  # a runner that beat no longer ended without its end
 SERVER = "vulpen"
 TOOL_PREFIX = f"mcp__{SERVER}__"
 PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
@@ -156,7 +174,9 @@ at most the example the map names. Give a GLSL or C++ snippet the person can pas
 Before changing code, read AGENTS.md, and the principles and requirements, files named \
 below, which decide every design, the lower ID winning a conflict; the include map, a \
 file too, shows the engine's files. Ask before adding a module, an include edge or an \
-engine command (A00)."""
+engine command (A00).
+
+A command that runs longer than a few minutes, as python3 src/tools/check.py full, or one that should go on once you answered, runs as a job: the vulpen tool job runs it apart from this turn, and once it ends, this conversation is asked what you gave it to ask, so end your turn rather than wait for it. Use it rather than a Bash command in the background, which nobody sees once your turn ends."""
 # What each control of the ide sends, and how a person makes things with nodes, which
 # the skill keeps for any Claude Code session and every ai turn hands Claude with the
 # rest of what it is told.
@@ -229,6 +249,7 @@ USES = {
     "Task": ("start a helper to", "description"),
     "Agent": ("start a helper to", "description"),
     f"{TOOL_PREFIX}run": ("run in vulpen", "line"),
+    f"{TOOL_PREFIX}job": ("start a job that runs", "command"),
 }
 # Claude's own bookkeeping, no act on the tree; and the plan's hand-over, which the
 # question that follows shows whole.
@@ -398,7 +419,8 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     server = {"mcpServers": {SERVER: {
         "command": sys.executable,
         "args": [str(Path(__file__).resolve()), "serve"],
-        "env": {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", "")}}}}
+        "env": {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", ""),
+                "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_START": fields.get("start", "")}}}}
     guard = [sys.executable, str(Path(__file__).resolve()), "guard", str(box.resolve()),
              fields.get("turn", ""), fields.get("chat", "0"), fields.get("start") or "."]
     hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
@@ -1087,6 +1109,8 @@ def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
     lines = rows if rows is not None else str(text).splitlines()
     if len(lines) > most:
         lines = lines[:most] + [f"... {len(lines) - most} lines more"]
+    if given.get("then"):  # a job's, which its end asks as if the person typed it
+        lines.append(f"and once it ends, asks: {given['then']}")
     return [f"    {line}" for line in lines]
 
 
@@ -1188,6 +1212,163 @@ def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
     return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")
 
 
+# Jobs.
+
+
+def lasted(seconds: float) -> str:
+    """As the terminal's dots say how long they waited: 14 s, 2 min 5 s, 1 h 3 min."""
+    seconds = round(seconds)
+    if seconds < 60:
+        return f"{seconds} s"
+    if seconds < 3600:
+        return f"{seconds // 60} min {seconds % 60} s"
+    return f"{seconds // 3600} h {seconds % 3600 // 60} min"
+
+
+def job_numbers(folder: Path) -> list[int]:
+    return sorted(int(path.stem) for path in folder.glob("*.job") if path.stem.isdigit())
+
+
+def job_runs(folder: Path, number: int) -> bool:
+    try:
+        beat = int((folder / f"{number}.beat").read_text(encoding="utf-8") or "0")
+    except (OSError, ValueError):
+        return False
+    return (not (folder / f"{number}.end").exists()
+            and time.time() - beat < JOB_LEFT_SECONDS)
+
+
+def pruned(folder: Path) -> None:
+    """Each job's files a month after its last beat, which its end is near."""
+    oldest = time.time() - JOB_KEPT_DAYS * 24 * 60 * 60
+    for number in job_numbers(folder):
+        try:
+            if (folder / f"{number}.beat").stat().st_mtime < oldest:
+                for path in folder.glob(f"{number}.*"):
+                    path.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
+def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
+    """The job tool: the job's file, under the next number no job holds, as two calls at
+    once take two, and its runner, apart from this process and its turn, so the job goes
+    on after both end, as after Vulpen does."""
+    command = str(arguments.get("command", "")).strip()
+    if not command:
+        return "no command given", True
+    folder = box.parent / JOBS
+    folder.mkdir(parents=True, exist_ok=True)
+    pruned(folder)
+    running = [number for number in job_numbers(folder) if job_runs(folder, number)]
+    if len(running) >= JOBS_MOST:
+        return (f"jobs {', '.join(map(str, running))} run, and at most {JOBS_MOST} run at "
+                "once: wait for one to end, or ask the person to stop one with "
+                "`ai jobs stop <n>`"), True
+    start = os.environ.get("VULPEN_START") or os.getcwd()
+    then = " ".join(str(arguments.get("then", "")).split())
+    number = max(job_numbers(folder), default=0)
+    while True:
+        number += 1
+        try:
+            with open(folder / f"{number}.job", "x", encoding="utf-8") as job:
+                job.write(f"chat {os.environ.get('VULPEN_CHAT', '0')}\n"
+                          f"since {int(time.time())}\nstart {start}\nthen {then}\n"
+                          f"command\n{command}\n")
+            break
+        except FileExistsError:
+            continue
+    written(folder / f"{number}.beat", str(int(time.time())))
+    apart = ({"creationflags": subprocess.DETACHED_PROCESS
+                               | subprocess.CREATE_NEW_PROCESS_GROUP}
+             if os.name == "nt" else {"start_new_session": True})
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "job",
+                      str(folder / f"{number}.job")], cwd=start, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
+    post(box, "say", f"{os.environ.get('VULPEN_TURN', '')}\n· started job {number}, "
+                     f"{clipped(command)}: `ai jobs {number}` opens its log")
+    return (f"Started job {number}; its output goes to {folder / f'{number}.log'}. "
+            + ("Once it ends, this conversation is asked what then says. "
+               if then else "Once it ends, the person is told. ")
+            + "End your turn now rather than wait for it."), False
+
+
+def run_job(file: Path) -> None:
+    """The job's command in its folder, in a process group of its own, so a stop ends
+    what it started too; its runner beating meanwhile, so ai jobs tells a job that runs
+    from one whose runner ended without its end. Stopped where ai jobs stop asks, or past
+    its hours or its log's size; its end written whatever happened, then told."""
+    head, _, command = file.read_text(encoding="utf-8").partition("\ncommand\n")
+    fields = fields_of(head.splitlines())
+    folder, number = file.parent, file.stem
+    log_path, stop = folder / f"{number}.log", folder / f"{number}.stop"
+    began, beaten, how, code = time.monotonic(), 0.0, "", -1
+    try:
+        with open(log_path, "wb") as log:
+            process = subprocess.Popen(
+                command, shell=True, cwd=fields.get("start") or None,
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+                   if os.name == "nt" else {"start_new_session": True}))
+            while process.poll() is None:
+                if time.monotonic() - beaten >= BEAT_SECONDS:
+                    beaten = time.monotonic()
+                    written(folder / f"{number}.beat", str(int(time.time())))
+                if taken(stop) is not None:
+                    how = "was stopped by ai jobs stop"
+                elif time.monotonic() - began > JOB_HOURS * 60 * 60:
+                    how = f"was stopped past {JOB_HOURS} h"
+                elif log_path.stat().st_size > JOB_LOG_MOST:
+                    how = f"was stopped as its log passed {JOB_LOG_MOST >> 20} MiB"
+                if how:
+                    end_group(process)
+                    break
+                time.sleep(POLL_SECONDS * 10)
+            code = process.wait()
+    finally:
+        how = how or f"ended with exit {code}"
+        written(folder / f"{number}.end", f"code {code}\nended {int(time.time())}\n"
+                                          f"ran {round(time.monotonic() - began)}\nhow {how}\n")
+        stop.unlink(missing_ok=True)
+        told_end(folder, fields, number, how, time.monotonic() - began)
+
+
+def end_group(process: subprocess.Popen) -> None:
+    """The job and all it started: asked to end, then made to."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                       capture_output=True)
+        return
+    for sent in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, sent)
+            process.wait(timeout=KILL_SECONDS)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+        except ProcessLookupError:
+            return
+
+
+def told_end(folder: Path, fields: dict[str, str], number: str, how: str,
+             seconds: float) -> None:
+    """The job's end, to the run that holds the conversations now, as Vulpen may have
+    restarted while it ran: the line saying so, and, unless the person stopped it, what
+    it was to ask then. Nothing where no run beats; ai jobs shows it then."""
+    try:
+        box = folder.parent / (folder.parent / "holder").read_text(encoding="utf-8").strip()
+    except OSError:
+        return
+    if not alive(box):
+        return
+    then = fields.get("then", "")
+    ran = f"job {number} ran {lasted(seconds)} and {how}"
+    words = (f"{ran}; its log is {folder / f'{number}.log'}. {then}"
+             if then and "ai jobs stop" not in how else "")
+    post(box, "job", f"{fields.get('chat', '0')}\n· {ran}: `ai jobs {number}` opens its "
+                     f"log\n{words}")
+
+
 # The MCP server.
 
 TOOLS = [
@@ -1207,6 +1388,22 @@ TOOLS = [
                     "them: refusals, a node's build errors, warnings, nodes' output.",
      "inputSchema": {"type": "object", "properties": {}}},
 ]
+JOB = {"name": "job",
+       "description": "Runs a shell command apart from this turn, in the folder the "
+                      "person's prompt shows, its output into a log: for a command "
+                      "longer than a turn should wait, as python3 src/tools/check.py "
+                      "full, or one that should go on once you answered. The person "
+                      "lists jobs with `ai jobs` and stops one with `ai jobs stop <n>`. "
+                      "Once it ends, the person is told, and this conversation is asked "
+                      "what then says, as if they typed it, so end your turn rather "
+                      "than wait for it.",
+       "inputSchema": {"type": "object", "properties": {
+           "command": {"type": "string", "description": "As Bash would run it"},
+           "then": {"type": "string",
+                    "description": "What to ask here once it ends, as the person would "
+                                   "type it: read its log, say whether the checks "
+                                   "passed, and fix what failed"}},
+           "required": ["command"]}}
 ASK = {"name": "ask",
        "description": "Asks the person in Vulpen's terminal whether a tool may run "
                       "(Claude Code's permission prompt tool).",
@@ -1305,7 +1502,8 @@ def asked(box: Path, arguments: dict) -> tuple[str, bool]:
 def called(name: str, arguments: dict) -> dict:
     tools = {"run": lambda box: run_lines(box, str(arguments.get("line", ""))),
              "log": read_log,
-             "ask": lambda box: asked(box, arguments)}
+             "ask": lambda box: asked(box, arguments),
+             "job": lambda box: started_job(box, arguments)}
     try:
         text, failed = tools[name](mailbox()) if name in tools else (f"no tool {name}", True)
     except LookupError as missing:
@@ -1321,7 +1519,7 @@ def answered(message: dict, asks: bool) -> dict | None:
                            "capabilities": {"tools": {}},
                            "serverInfo": {"name": SERVER, "version": "0.1.0"}}}
     if method == "tools/list":
-        return {"result": {"tools": TOOLS + ([ASK] if asks else [])}}
+        return {"result": {"tools": TOOLS + ([ASK, JOB] if asks else [])}}
     if method == "tools/call":
         return {"result": called(params.get("name", ""), params.get("arguments") or {})}
     if method == "ping":
@@ -1378,6 +1576,8 @@ def main() -> None:
         ask(Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 5 and sys.argv[1] == "revert":
         revert(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+    elif len(sys.argv) == 3 and sys.argv[1] == "job":
+        run_job(Path(sys.argv[2]))
     elif len(sys.argv) == 6 and sys.argv[1] == "guard":
         guard(Path(sys.argv[2]), *sys.argv[3:])
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
