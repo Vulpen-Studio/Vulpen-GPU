@@ -63,6 +63,10 @@ constexpr std::string_view asks_usage = "type asks";
 constexpr std::string_view end_usage = "type end";
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
+// What the person points at, each turn handed it as these lines answer it on the view
+// shown, where a part answers them: the graph's selection, and the caret and selection
+// of the editor in focus, so claude knows what this means in a question.
+constexpr std::array<std::string_view, 2> pointed_at{"selected", "caret"};
 // What names a turn, as the bridge names it back with each file of the turn, by its
 // number; and a run of Claude Code beside the answer, as ai usage starts.
 constexpr std::string_view turn_name = "turn-";
@@ -590,8 +594,9 @@ class Agent final : public VP::Operator {
   }
 
   // What the bridge reads: a field a line; the log's newest lines, as the terminal showed
-  // them, after a line counting them, as a log line may hold breaks; then the words to
-  // the end, as a line typed in the field may hold breaks too.
+  // them, after a line counting them, as a log line may hold breaks; the commands, and
+  // what the person points at, alike; then the words to the end, as a line typed in the
+  // field may hold breaks too.
   std::string
   turn_text(VP::Call &call, const Chat &chat, const std::string &words) const {
     const std::string log = _seen.newest(log_given);
@@ -601,8 +606,23 @@ class Agent final : public VP::Operator {
     const std::vector<VP::Usage> usages = call.commands().usages();
     if (std::ranges::find(usages, help_usage, &VP::Usage::usage) != usages.end())
       help = call.commands().send(help_word);
+    // A refusal, as of a view the graph does not show, is handed over in place of the
+    // answer, so the question still goes and claude reads why.
+    std::string selected;
+    for (const std::string_view word : pointed_at)
+      if (std::ranges::find(usages, word, &VP::Usage::usage) != usages.end()) {
+        try {
+          selected.append(call.commands().send(
+              std::format("{}: {}", call.commands().current(), word)));
+        } catch (const std::runtime_error &refused) {
+          selected.append(std::format("{}: {}", word, refused.what()));
+        }
+        if (!selected.ends_with('\n'))
+          selected.append("\n");
+      }
     return std::format("session {}\nmode {}\neffort {}\nmodel {}\ntools {}\nstart "
-                       "{}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}words\n{}",
+                       "{}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}selected "
+                       "{}\n{}words\n{}",
                        chat.session,
                        _mode,
                        _effort,
@@ -615,6 +635,8 @@ class Agent final : public VP::Operator {
                        log,
                        std::ranges::count(help, '\n'),
                        help,
+                       std::ranges::count(selected, '\n'),
+                       selected,
                        words);
   }
 

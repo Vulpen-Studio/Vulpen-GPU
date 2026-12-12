@@ -165,6 +165,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
               std::size_t column,
               std::size_t length) override;
   void jump(VP::Call &call, VP_VIEW::Editor &editor);
+  void tell_caret(VP::Call &call) const;
   std::vector<Source> sources(VP::FilePort &files,
                               Listed &listed,
                               const std::string &file,
@@ -230,6 +231,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP::Command _new_tab;
   VP::Command _show_tab;
   VP::Command _jump;
+  VP::Command _caret;
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset
   std::optional<std::string> _project; // the view its desk is for; none for none

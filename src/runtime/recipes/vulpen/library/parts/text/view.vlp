@@ -5,7 +5,7 @@
 # until one is named. Its files param, which it sets itself as they change, names the
 # files it holds, in their tabs' order, so a replay of the log, as quit restart's, or a
 # desk's file opens every one again. jump, as F12 sends it, shows where the name at the
-# caret comes from.
+# caret comes from, and caret answers where the caret is and what is selected there.
 # Its project param, as the graph's, names the view a desk is for, : the start view alone:
 # the last of a chain of them acts on an editor of the desk shown, the one whose view is
 # current or holds it, and opens a file there that no editor holds; one an editor of

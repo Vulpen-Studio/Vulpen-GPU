@@ -33,7 +33,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai model <name>`, `ai effort <level>` | runs the `param set` line that keeps it for every turn, as a turn of Claude Code forgets either as it ends |
 | `ai /<command>` | any other of Claude Code's own commands, as typed; `ai /usage` and the rest work too |
 
-Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them. In a window, an error or a warning in the terminal shows `ai fix` at its right while the pointer is over it: a press begins `ai fix: <the problem>` in the field, which asks once you send it, as it is or with words added.
+Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them. Each question takes along what you point at: the nodes the graph has selected, as `selected` answers, and the file, caret and selected rows of the editor in focus, as `caret` answers, so "this" in a question means what you selected. In a window, an error or a warning in the terminal shows `ai fix` at its right while the pointer is over it: a press begins `ai fix: <the problem>` in the field, which asks once you send it, as it is or with words added.
 
 Conversations answer at once, a turn each: `ai #2 <words>` asks in #2 while #1 still answers, and each asks its own questions. A bare `ai stop`, `ai yes` or `ai no` acts in the conversation the view goes on in, or in the only one that answers or asks; where several do, it is refused, naming them. Each view goes on in a conversation of its own: `ai <words>` typed in a project goes on in that project's, and the lines of a turn run in the view it was asked in, though another shows meanwhile.
 

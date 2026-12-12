@@ -80,6 +80,9 @@ constexpr std::string_view panel_focus_command = "panel focus";
 // and how large one, so a key press reads a bounded share of the tree.
 constexpr std::size_t include_depth = 3;
 constexpr std::size_t source_room = 128;
+// Of a selection, the rows caret answers, as ai hands them to claude; past them, a row
+// counts the rest.
+constexpr std::size_t caret_rows_most = 40;
 constexpr std::size_t source_largest = 1 << 19;
 // Each line without its break, \n or Windows' \r\n, so joined with the file's breaks they
 // give back the text, a last break included: a file changes only where it was edited.
@@ -572,6 +575,10 @@ void Text::bind(VP::Bind &node) {
         "name given: the file a path there names, else the next place the file, those it "
         "includes or those beside it declare or define the name, as F12 does; or a "
         "place given as path:row, the file there, the caret at the row's start");
+    _caret = node.command("caret",
+                          "answers where the caret of the editor in focus is, as "
+                          "path:row and its column, and what a selection there holds, "
+                          "its rows whole, as ai hands claude what the person points at");
   }
   _area = &node.input<VP_VIEW::Rect>("area");
   _font = &node.input<VP_VIEW::Metrics>("font");
@@ -1045,6 +1052,39 @@ void Text::write_lines(VP::Cook &frame,
   frame.write(_characters, written.character_count); // the used length glyphs draws
 }
 
+// caret: the file it shows, from where vulpen started, at the caret's row counted from
+// one, as path:row, so a press on it in a terminal goes there, and the caret's column;
+// with a selection, its first and last place and its rows whole, up to the most. One
+// showing no file answers so, as the graph's selected answers nothing is selected.
+void Text::tell_caret(VP::Call &call) const {
+  if (_documents.empty())
+    return call.reply(std::format("{} shows no file", _name));
+  const Document &document = _documents[_shown];
+  call.reply(std::format("{}:{}, column {}{}{}",
+                         std::filesystem::path(document.path)
+                             .lexically_proximate(std::filesystem::current_path())
+                             .generic_string(),
+                         document.caret.row + 1,
+                         document.caret.column + 1,
+                         document.unnamed ? ", with no name yet" : "",
+                         document.changed ? ", with changes not written" : ""));
+  if (document.anchor == document.caret)
+    return;
+  const Spot first = std::min(document.anchor, document.caret);
+  const Spot last = std::max(document.anchor, document.caret);
+  call.reply(std::format("selects {}:{} to {}:{}",
+                         first.row + 1,
+                         first.column + 1,
+                         last.row + 1,
+                         last.column + 1));
+  const std::size_t end =
+      std::min({last.row + 1, first.row + caret_rows_most, document.lines.size()});
+  for (std::size_t row = first.row; row < end; ++row)
+    call.reply(std::format("{:>6}  {}", row + 1, document.lines[row]));
+  if (last.row + 1 > end)
+    call.reply(std::format("and {} rows more", last.row + 1 - end));
+}
+
 // The editor as the text part it is, as every editor of a chain is one, for what the
 // editors' contract leaves out.
 Text &text_of(VP_VIEW::Editor &editor) {
@@ -1125,6 +1165,11 @@ void Text::command(VP::Call &call) {
     acted_on().find(call);
   } else if (call.is(_jump)) {
     jump(call, acted_on());
+  } else if (call.is(_caret)) {
+    if (!shown)
+      call.reply("no editor of the desk shown shows a file");
+    else
+      text_of(*shown).tell_caret(call);
   } else if (call.is(_move)) {
     const std::span<const std::string_view> files = call.arguments();
     VP_VIEW::Editor *const editor = holder(files[0]);
