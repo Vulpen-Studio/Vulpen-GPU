@@ -57,6 +57,9 @@ BEAT_SECONDS = 10
 KILL_SECONDS = 5  # Claude Code asked to end is made to after these
 RUN_WAIT_SECONDS = 30  # a line answers within a frame or two
 STEP_MOST = 80  # a step's characters shown, so a long command stays one row
+# Reads one after another show as one step, told once this long passed with no other, so
+# a person still sees them come while Claude thinks after them.
+READS_WAIT = 1.0
 # How long Claude Code lets a tool run, in milliseconds: a question waits on the person.
 QUESTION_WAIT_MS = 24 * 60 * 60 * 1000
 # Left out of Claude Code's environment, as it takes either before the person's login:
@@ -507,17 +510,20 @@ def answer(box: Path, turn: str) -> str:
         result = None
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
                 "aside": turn.startswith(ASIDE), "turn": turn}
+        telling = Telling(box, turn, fields.get("start", ""))
+        threading.Thread(target=telling.keep_up, args=(process,), daemon=True).start()
         for line in process.stdout:
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
                 continue
             if took(event, typed):
-                post(box, "say", f"{turn}\n· takes in what you typed")
-            result = shown(event, box, fields.get("start", ""), seen) or result
+                telling.say(["· takes in what you typed"])
+            result = shown(event, telling, seen) or result
             if event.get("type") == "result":
                 close(process, typed)
         process.wait()
+        telling.flush()
     finally:
         if process.poll() is None:
             stop_claude(process)  # a failure here must not leave Claude acting alone
@@ -619,23 +625,66 @@ def stop_claude(process: subprocess.Popen) -> None:
         process.kill()
 
 
-def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:
-    """Hands on what the person reads of an event, its turn named first: a helper's own
-    steps stay inside it. Keeps in seen the model and what the context held last. Returns
-    the result, which ends the run."""
+class Telling:
+    """What the person reads of a turn, in the order it came, its turn named first: reads
+    one after another fold into one step, told before anything after them, or once
+    READS_WAIT passed with nothing after them."""
+
+    def __init__(self, box: Path, turn: str, start: str):
+        self.box, self.turn, self.start = box, turn, start
+        self.lock = threading.Lock()
+        self.reads: list[str] = []
+        self.read_at = 0.0
+
+    def say(self, lines: list[str]) -> None:
+        with self.lock:
+            self.tell_reads()
+            if lines:
+                post(self.box, "say", "\n".join([self.turn, *lines]))
+
+    def read(self, path: str) -> None:
+        with self.lock:
+            self.reads.append(path)
+            self.read_at = time.monotonic()
+
+    def flush(self) -> None:
+        self.say([])
+
+    def keep_up(self, process: subprocess.Popen) -> None:
+        """Tells reads nothing followed, while Claude Code runs."""
+        while process.poll() is None:
+            with self.lock:
+                if self.reads and time.monotonic() - self.read_at >= READS_WAIT:
+                    self.tell_reads()
+            time.sleep(POLL_SECONDS * 4)
+
+    def tell_reads(self) -> None:
+        """Under the lock: one read as itself, several as how many and which."""
+        if not self.reads:
+            return
+        files = (self.reads[0] if len(self.reads) == 1
+                 else f"{len(self.reads)} files: {', '.join(self.reads)}")
+        self.reads = []
+        post(self.box, "say", f"{self.turn}\n· reads {files}")
+
+
+def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
+    """Hands on what the person reads of an event: a helper's own steps stay inside it.
+    Keeps in seen the model and what the context held last. Returns the result, which ends
+    the run."""
     kind, subtype = event.get("type"), event.get("subtype")
     if event.get("parent_tool_use_id"):
         return None
     if kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
         if not seen.get("aside"):
-            post(box, "session", f"{seen['turn']}\n{event.get('session_id', '')}")
+            post(telling.box, "session", f"{seen['turn']}\n{event.get('session_id', '')}")
     elif kind == "system" and subtype == "compact_boundary":
         counts = event.get("compact_metadata") or {}
         seen["held"] = counts.get("post_tokens") or 0
-        post(box, "say", f"{seen['turn']}\n· compacted the conversation from "
-                         f"{tokens(counts.get('pre_tokens') or 0)} tokens to "
-                         f"{tokens(seen['held'])}")
+        telling.say([f"· compacted the conversation from "
+                     f"{tokens(counts.get('pre_tokens') or 0)} tokens to "
+                     f"{tokens(seen['held'])}"])
     elif kind == "assistant":
         usage = event.get("message", {}).get("usage") or {}
         seen["held"] = sum(usage.get(key) or 0 for key in HELD) or seen.get("held", 0)
@@ -646,11 +695,18 @@ def shown(event: dict, box: Path, start: str, seen: dict) -> dict | None:
                 # as that changes, where a break made here would stay.
                 text = block.get("text", "").translate(ASCII)
                 lines += plain(text) if seen.get("own") else text.splitlines()
+            elif block.get("type") == "tool_use" and block.get("name") == "Read":
+                if lines:
+                    telling.say(lines)
+                    lines = []
+                given = block.get("input") or {}
+                telling.read(shortened(str(given.get("file_path", "")), telling.start))
             elif block.get("type") == "tool_use":
-                use = described(block.get("name", ""), block.get("input") or {}, start)
+                use = described(block.get("name", ""), block.get("input") or {},
+                                telling.start)
                 lines += [f"· {third_person(use)}"] if use else []
         if lines:
-            post(box, "say", "\n".join([seen["turn"], *lines]))
+            telling.say(lines)
     elif kind == "result":
         return event
     return None
@@ -664,6 +720,8 @@ def described(name: str, given: dict, start: str, whole: bool = False) -> str:
     value = str(given.get(key, "")) if key else ""
     if key.endswith("_path") and value:
         value = shortened(value, start)
+    elif name == "Bash":
+        value = from_start(value, start)
     return f"{verb} {value.splitlines()[0] if whole and value else clipped(value)}".rstrip()
 
 
@@ -675,6 +733,19 @@ def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
     if len(lines) > most:
         lines = lines[:most] + [f"... {len(lines) - most} lines more"]
     return [f"    {line}" for line in lines]
+
+
+def from_start(command: str, start: str) -> str:
+    """A command as the person would type it where Vulpen started: a cd there first left
+    out, and paths below it counted from it, as the vulpen lines name files, unless it
+    goes somewhere else first."""
+    if not start:
+        return command
+    root = str(Path(start).resolve())
+    entered = re.match(rf"cd +(['\"]?){re.escape(root)}/?\1 *(&&|;) *", command)
+    if entered:
+        command = command[entered.end():]
+    return command if command.startswith("cd ") else command.replace(f"{root}/", "")
 
 
 def third_person(use: str) -> str:
