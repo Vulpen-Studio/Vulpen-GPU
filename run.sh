@@ -165,8 +165,11 @@ built() {
 # A vulpen that cannot build or ends by a fault leaves no vulpen to ask ai from, so at a
 # terminal, with Claude Code installed, the person is offered Claude Code there, told what
 # failed and where the run's log is, and once it ends the build and the run start again.
-# Any other caller, as a script or a test, gets vulpen in this shell's place, as before. A
-# quit ends with 0, an interrupt or a kill with 128 and its signal, which a person sent.
+# Any other caller, as a script or a test, gets vulpen in this shell's place, as before.
+# vulpen's own codes say how the run ended, its last line why, and need no mending: 0 as
+# all went well, 1 as it failed, as a line refused or a node in error, and 2 as it never
+# started. So do a hang-up, an interrupt or a kill, 128 and its signal, which a person or
+# the system sent; any other signal is a fault.
 aboard=false
 [[ -t 0 && -t 2 ]] && python3 "$root/src/tools/claude/agent.py" where >/dev/null 2>&1 && aboard=true
 lifeboat() {
@@ -177,6 +180,8 @@ lifeboat() {
   read -r reply && [[ $reply == [yY]* ]] || return 1
   python3 "$root/src/tools/claude/agent.py" lifeboat "$1 The run's log is $log." || true
 }
+signalled=128
+hung_up=129
 interrupted=130
 killed=143
 while :; do
@@ -184,6 +189,7 @@ while :; do
   $aboard || exec "$root/out/build/$preset/vulpen" "${arguments[@]}"
   status=0
   "$root/out/build/$preset/vulpen" "${arguments[@]}" || status=$?
-  ((status == 0 || status == interrupted || status == killed)) && exit "$status"
-  lifeboat "Vulpen ended with exit code $status." || exit "$status"
+  ((status < signalled || status == hung_up || status == interrupted || status == killed)) &&
+    exit "$status"
+  lifeboat "Vulpen ended by signal $((status - signalled)) (exit code $status)." || exit "$status"
 done
