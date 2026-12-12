@@ -2,6 +2,8 @@
 
 #include "runtime/Operator.h"
 
+#include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -39,6 +41,18 @@ public:
   // both are hosted, as a GUI presents a project; a manifest names none of them (V03).
   static void
   connect(View &view, Connection connection, std::span<const std::string> beside = {});
+  // The edits, a line each, that make the view from into to, as a restart carries an
+  // app's view: as it is, not as the edits that made it ran, which may name a view a
+  // save since rewrote its host without (V08). Each line is checked by running it on a
+  // copy of from, and by views, when given, as the command port's replace checks a line.
+  // Throws naming what keeps lines from making it exactly: a value no line carries,
+  // which only a manifest gives, or an order the moves do not reach, as some where a
+  // node goes before one it is inside with others between, naming the first way they
+  // leave it unlike to. beside: as connect takes it.
+  static std::vector<std::string> lines(const View &from,
+                                        const View &to,
+                                        std::span<const std::string> beside,
+                                        ViewLookup *views);
 
 private:
   void command(Call &call) override;

@@ -235,8 +235,10 @@ public:
   // line naming no view goes to the start view until a line of the file moves where
   // lines go, then where typed lines go, as the same lines typed would. Throws naming
   // the file and line of the first that fails, and runs none after it, so a script never
-  // goes on from a state it did not expect.
-  void source(const std::filesystem::path &file, bool past_refusals = false);
+  // goes on from a state it did not expect; past_refusals goes on past a line refused
+  // with the lines of other views, and returns the views it passed over.
+  std::vector<std::string> source(const std::filesystem::path &file,
+                                  bool past_refusals = false);
   // Lines the log kept already, run again, as the edits a manifest read again does not
   // hold are replayed over it: the log keeps none of them twice, so a replay of the log
   // runs each once (V08). A line that fails is passed over; returns each, with why.
