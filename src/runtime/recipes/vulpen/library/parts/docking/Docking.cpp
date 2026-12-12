@@ -1148,7 +1148,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       buttons.push_back(
           {.label = std::string(label),
            .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
-           .current = shows});
+           .current = shows,
+           .menu = closes(seated) ? std::format("menu panel for {}", seated.panel)
+                                  : std::string()});
     }
     // After them a button each kind its desk left out, which adds it back.
     for (const std::string &kind : _kinds)
@@ -1158,6 +1160,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _own_buttons = std::move(buttons);
     if (!_head && _own_buttons != *_buttons)
       *_buttons = _own_buttons;
+  }
+
+  // Whether panel close takes a panel, as its desk's lines add its kind, or a copy of
+  // it; a right press on its button opens the menu of menu.ini's [panel] for it.
+  bool closes(const Seated &seated) const {
+    return nested() && std::ranges::any_of(_kinds, [&](const std::string &kind) {
+             return has_kind(seated.kind, kind);
+           });
   }
 
   // Whether its kinds param lists a kind no panel seated holds, as its desk left it out.
