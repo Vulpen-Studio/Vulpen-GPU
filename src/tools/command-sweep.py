@@ -100,6 +100,10 @@ REPORTED_LINES = 40
 MARK = "help zz-"
 MARKED = "no command starts with zz-"
 QUIET = (MARK, MARKED, "{mem}", "{nod}", "{gpu}", "{dbg}")
+ENDS = "{!!!} the run ends "  # a run's last line, which says how it ended
+# How a run that took the marks ends, as each is a line refused on purpose: with 1, its
+# last line naming the first.
+MARKS_REFUSED = re.compile(r"the run ends with 1: a piped line was refused: help zz-\d+$")
 ERROR = "{!!!}"
 WARNING = "{ ! }"
 # A line of the log, by its tag, after the time or the blanks in its place; anything else
@@ -443,6 +447,13 @@ class Vulpen:
             pass
         self.out.close()
         return self.process.returncode
+
+    def ending(self) -> str:
+        """The run's last line, which says how it ended, marks and all; empty for none."""
+        with self.said.open(errors="replace") as said:
+            said.seek(self.start)
+            return next((line.strip() for line in reversed(said.read().splitlines())
+                         if ENDS in line), "")
 
     def tail(self) -> list[str]:
         """What it said last, but the marks and what nodes and the GPU say as they start,
@@ -1180,11 +1191,13 @@ def quit_line(copy: Copy, state: State, line: str) -> None:
         except subprocess.TimeoutExpired:
             said = vulpen.frames(FRAMES_A_LINE)
         judge(copy, state.name, usage, "valid", line, said, vulpen)
-        held_work = bool(refusals(said))
+        # The run's last line, saying how it ended, refuses nothing.
+        held_work = any(ENDS not in refused for refused in refusals(said))
         if vulpen.alive() == (line == "quit force" or not held_work):
             copy.find(state.name, f"{line} {'did not end' if vulpen.alive() else 'ended'}"
                       f" the run", line, answers(said))
-        elif not vulpen.alive() and vulpen.process.returncode != 0:
+        elif not vulpen.alive() and vulpen.process.returncode != 0 and not (
+                vulpen.process.returncode == 1 and MARKS_REFUSED.search(vulpen.ending())):
             copy.find(state.name, f"{line} ended with exit {vulpen.process.returncode}",
                       line, vulpen.tail())
     except Ended as why:
