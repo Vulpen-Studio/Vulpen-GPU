@@ -1531,6 +1531,15 @@ SEEN = [
          ["view rename bf-renamed", "@restart"], ("ide", "bf-renamed")),
     Seen("view save as, then quit restart", PROJECT,
          ["view save as bf-saved", "@restart"], ("ide", "bf-saved")),
+    # The ide's edits name the project it presented, which the start view's file no
+    # longer hosts once saved: walk 1 of the nightly at 1e6d276f.
+    Seen("view save as, the start view saved, then quit restart", PROJECT,
+         ["view save as bf-saved", "view switch", "view save force", "@restart"],
+         ("ide", "bf-saved")),
+    Seen("view close, the start view saved, then quit restart",
+         State("two", loads=("bf-one", "bf-two"), current="bf-one"),
+         ["view close force bf-one", "view switch", "view save force", "@restart"],
+         ("ide", "bf-two")),
     Seen("quit restart inside a node", State("inside", loads=("bf-one",),
                                              current="bf-one", then=("cd corners",)),
          ["@restart"], ("ide", "bf-one")),
@@ -1564,9 +1573,14 @@ def seen(copy: Copy) -> None:
         said = []
         try:
             for line in sequence.lines:
-                said += (vulpen.restart() if line == "@restart" else
-                         vulpen.send(*(part.strip().replace("{tree}", str(copy.tree))
-                                       for part in line.split(";;"))))
+                if line == "@restart":
+                    # A restart brings back the views as they were, as a walk's must.
+                    before = signature(vulpen)
+                    said += vulpen.restart()
+                    compare(copy, sequence.what, "quit restart", before, signature(vulpen))
+                else:
+                    said += vulpen.send(*(part.strip().replace("{tree}", str(copy.tree))
+                                          for part in line.split(";;")))
                 usage = usage_of("quit restart" if line == "@restart" else line)
                 copy.tried.append(Tried("seen", sequence.what, usage.text, "seen", line,
                                         "refused" if refusals(said) else "ran",
