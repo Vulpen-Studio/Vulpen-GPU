@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -325,10 +326,12 @@ struct Rows {
   std::string speaker;
   bool printing = false;
   bool helping = false; // the newest rows it printed answer a line of help it ran
-  // Who the dots wait for, a node or a node's conversation, none for none, and the frame
-  // one last printed, or the wait began, from which they count; and the row the dots
+  // Who the dots wait for, a node or a node's conversation, none for none, and when each
+  // began to be waited for, from which the time beside the dots counts; the frame one
+  // last printed, or the wait began, from which the dots count; and the row the dots
   // brought first, with who spoke last before them and whether it printed the newest row.
   std::vector<std::string> waited;
+  std::vector<std::chrono::steady_clock::time_point> waited_from;
   std::uint64_t waited_since = 0;
   Dots dots;
   // The line typed or run last whose answer is not known yet, by its row counted from

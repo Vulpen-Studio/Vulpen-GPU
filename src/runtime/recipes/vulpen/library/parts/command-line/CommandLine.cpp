@@ -28,6 +28,7 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -148,9 +149,9 @@ constexpr std::string_view redo_line = "redo";
 constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
 constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
-// A row's runs of color, a Label each, the prompt's and each field row's two, and a
-// problem's fix label.
-constexpr std::uint32_t label_room = 6 * rows_most + 9;
+// A row's runs of color, a Label each, the prompt's and each field row's two, a
+// problem's fix label, and the time beside the dots.
+constexpr std::uint32_t label_room = 6 * rows_most + 10;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
 // selection and its step's dot, and a field row's selection.
@@ -2698,6 +2699,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          : std::string_view::npos);
       if (const auto dot = dot_of(kept, piece, at, cell))
         rects[count++] = *dot;
+      if (kept.look == Look::wait)
+        lay_out_waited(text, at, cell);
       if (_hovered && _hovered->row == piece.row)
         if (const auto under = underline(piece, _hovered->reference, at, cell))
           rects[count++] = *under;
@@ -2728,6 +2731,49 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             glm::ivec2(0, cell.y - static_cast<std::int32_t>(rule_width)),
                         .extent = {label.extent.x, rule_width},
                         .role = VP_VIEW::role("accent")};
+  }
+
+  // Beside the dots, how long who they wait for has been waited for, as 14 s, 2 min 5 s
+  // or 1 h 3 min, from its first second, so a long turn shows it still goes on: the
+  // speaker over the dots, else the first waited for. Written into a buffer of its own,
+  // so a frame allocates nothing for it (CPP10).
+  void lay_out_waited(Labels &text, glm::ivec2 at, glm::ivec2 cell) const {
+    if (_rows.waited.empty() || _rows.waited_from.size() != _rows.waited.size())
+      return;
+    const auto held = std::ranges::find(_rows.waited, _rows.speaker);
+    const auto from =
+        _rows.waited_from[held == _rows.waited.end() ? 0 : held - _rows.waited.begin()];
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
+                             std::chrono::steady_clock::now() - from)
+                             .count();
+    if (seconds < 1)
+      return;
+    std::array<char, 32> written{};
+    const auto end =
+        seconds < 60
+            ? std::format_to_n(written.data(), written.size(), "{} s", seconds).out
+        : seconds < 3600 ? std::format_to_n(written.data(),
+                                            written.size(),
+                                            "{} min {} s",
+                                            seconds / 60,
+                                            seconds % 60)
+                               .out
+                         : std::format_to_n(written.data(),
+                                            written.size(),
+                                            "{} h {} min",
+                                            seconds / 3600,
+                                            seconds / 60 % 60)
+                               .out;
+    const std::string_view shown(written.data(),
+                                 static_cast<std::size_t>(end - written.data()));
+    text.add({.offset = at + glm::ivec2(static_cast<std::int32_t>(waiting_dots.size() +
+                                                                  column_gap.size()) *
+                                            cell.x,
+                                        0),
+              .extent = glm::uvec2(static_cast<std::uint32_t>(shown.size() * cell.x),
+                                   static_cast<std::uint32_t>(cell.y)),
+              .role = VP_VIEW::role("muted")},
+             shown);
   }
 
   // A row's runs of color, each as much of it as a piece shows, up to the most cells
@@ -3374,7 +3420,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         waited.emplace_back(words.front());
       if (waited != _rows.waited)
         _rows.waited_since = _frame;
+      std::vector<std::chrono::steady_clock::time_point> from;
+      for (const std::string &each : waited) {
+        const auto held = std::ranges::find(_rows.waited, each);
+        from.push_back(held == _rows.waited.end()
+                           ? std::chrono::steady_clock::now()
+                           : _rows.waited_from[held - _rows.waited.begin()]);
+      }
       _rows.waited = std::move(waited);
+      _rows.waited_from = std::move(from);
       if (_rows.waited.empty())
         drop_dots(true);
     });
