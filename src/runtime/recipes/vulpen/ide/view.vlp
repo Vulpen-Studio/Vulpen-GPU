@@ -108,23 +108,23 @@ recipe = menus
 # is over the panels, and a tip and the menus over all of it; the project param of the
 # first of its panels a desk holds says which view it is for. Each member of a chain a
 # desk holds joins the chain at its front, so the start view's desk keeps the last of
-# each. A panel hidden as the desk was kept it leaves out as the desk comes next, as the
-# docking's panels param, which a hide and a show set, names the kinds of panel the desk
-# comes with: a param set of panels naming it again, as its button along the menubar
-# sends, adds it back. The desk shown follows the current view; its terminal has the keys
-# as it comes, at first too, also after a restart brought the desks back, so a line can be
-# typed before anything is pressed, unless a line gave them to a node first, as the keys
-# show it, and as it comes again, the node of it that had them last. A desk keeps itself
-# as a person leaves it, its panels, the files its editors hold and where its graphs are,
-# in desk.log in its view's .vulpen folder, and comes from that at the next start while
-# these files read as they did; a pane, which the panes part adds, it leaves to that part.
-# The projects open, and the desk shown, come back the same way, from hosted.log in the
-# start view's .vulpen folder, in a run that hosts none of its own. A run with no window
-# open keeps neither file and reads neither, as a tool's or a script's run is not a
-# person's session: it starts from its own lines. After a run that did
-# not end by itself, a crash, a kill or a lost GPU, the desks the start brings back come
-# with no box previewing its image or taking the pointer, and no pin in the output panel,
-# so a preview that crashed the run cannot crash this one too.
+# each. A kind of panel closed as the desk was kept it leaves out as the desk comes next,
+# as the docking's panels param, which panel close and show set, names the kinds of panel
+# the desk comes with: a param set of panels naming it again, as its button along the
+# menubar sends, adds it back. The desk shown follows the current view; its terminal has
+# the keys as it comes, at first too, also after a restart brought the desks back, so a
+# line can be typed before anything is pressed, unless a line gave them to a node first,
+# as the keys show it, and as it comes again, the node of it that had them last. A desk
+# keeps itself as a person leaves it, its panels, the files its editors hold and where
+# its graphs are, in desk.log in its view's .vulpen folder, and comes from that at the
+# next start while these files read as they did; a pane, which the panes part adds, it
+# leaves to that part. The projects open, and the desk shown, come back the same way,
+# from hosted.log in the start view's .vulpen folder, in a run that hosts none of its
+# own. A run with no window open keeps neither file and reads neither, as a tool's or a
+# script's run is not a person's session: it starts from its own lines. After a run that
+# did not end by itself, a crash, a kill or a lost GPU, the desks the start brings back
+# come with no box previewing its image or taking the pointer, and no pin in the output
+# panel, so a preview that crashed the run cannot crash this one too.
 [node "ide.desks"]
 recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log

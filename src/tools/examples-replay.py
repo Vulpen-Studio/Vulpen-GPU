@@ -621,13 +621,15 @@ def examples(scratch: Path) -> list[Example]:
            "holds one kind"),
         ok(f"ide: panel move {desk}.editor2-panel {desk}.editor-panel middle"),
         # A panel moved into itself adds a tab of its kind, as its + does: a graph's copy,
-        # whose tab's x hides it again.
+        # whose tab's x takes it away again.
         ok(f"ide: panel move {desk}.graph-panel {desk}.graph-panel middle"),
         ok(f"ide: panel hide {desk}.graph2.graph"),
         # A graph splits off a copy beside itself, with a terminal of its own, which
-        # panel hide takes away again.
+        # panel hide hides and keeps, and panel close takes away again.
         ok(f"ide: panel move {desk}.graph-panel {desk}.graph-panel bottom"),
         ok(f"ide: panel hide {desk}.graph2-panel"),
+        ok(f"ide: panel show {desk}.graph2-panel"),
+        ok(f"ide: panel close {desk}.graph2-panel"),
         # The manifest's own editor torn out of the stack goes into a panel named for its
         # kind, editor2, not for its find bar, editor-find.
         ok(f"ide: param set {desk}.stack.switch shown first"),

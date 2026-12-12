@@ -765,6 +765,8 @@ VALID = {
     "mode edit": "mode edit",
     "mode perform": "mode perform ;; mode edit",
     "mode toggle": "mode toggle ;; mode toggle",
+    "panel close <node>": "panel close {desk}.tree-panel",
+    "panel close force <node>": "panel close force {desk}.tree-panel",
     "panel focus <value>": "panel focus graph",
     "panel hide <node>": "panel hide {desk}.editor-panel ;; panel show {desk}.editor-panel",
     "panel maximize <node>": "panel maximize {desk}.graph-panel ;; "
@@ -944,6 +946,9 @@ LOOKS = ("help", "ls", "info", "complete", "view list", "recipe list", "selected
          "gpu", "clear", "menu", "find", "jump", "focus", "zoom", "mode", "select", "cd",
          "panel", "input", "image clear", "tab move", "tab new", "tab show", "arrange",
          "graph show", "tree show")
+# Of those, the ones that change what a restart reads: panel close lets a kind go from
+# its desk's panels param, so the state goes back after it.
+NOT_LOOKS = ("panel close",)
 
 
 def names_nothing(error: str, word: str) -> bool:
@@ -954,7 +959,10 @@ def names_nothing(error: str, word: str) -> bool:
 
 
 def looks(usage: Usage) -> bool:
-    return any(usage.text == word or usage.text.startswith(word + " ") for word in LOOKS)
+    def starts(word: str) -> bool:
+        return usage.text == word or usage.text.startswith(word + " ")
+
+    return any(map(starts, LOOKS)) and not any(map(starts, NOT_LOOKS))
 
 
 def usages(vulpen: Vulpen) -> list[Usage]:
