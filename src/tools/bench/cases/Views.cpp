@@ -204,13 +204,19 @@ std::string framed_views(Views &views) {
 // reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
 // node of that view holds work, as an editor its unsaved file (Commands::hold), which
 // the next line sees, as a hold lasts the frame after the one it was made in; "#image"
-// and "#alone" ask another view for pictures, as each says where it is read.
+// and "#alone" ask another view for pictures, as each says where it is read;
+// "#connections view" answers a hosted view's connections, in its order.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
-            Level level = Level::error) {
+            Level level = Level::error,
+            const std::vector<std::string_view> &parts = {}) {
   on_window(rows, [&](Gpu &, const Window &window) {
     const std::filesystem::path folder = planted(rows, tree);
+    // The library's parts named, as built, for an app's nodes of those recipes to bind.
+    for (const std::string_view part : parts)
+      copy_built(rows.repo() / "src/runtime/recipes/vulpen/library/parts" / part,
+                 folder / "recipes/vulpen/library/parts" / part);
     for (const char *const project : {"projects/wave",
                                       "projects/triangles/triangle",
                                       "projects/triangles/triangle-compute",
@@ -261,6 +267,22 @@ void framed(Rows &rows,
         unread.erase(std::string(line.substr(6)));
       else if (line.starts_with("#reload "))
         run->views->reload(std::vector<std::string>{std::string(line.substr(8))});
+      else if (line.starts_with("#connections ")) {
+        ViewLookup &lookup = *run->views;
+        const View *const view = lookup.find(line.substr(13));
+        if (!view)
+          return " -> no view";
+        std::string said;
+        for (const Connection &connection : view->connections) {
+          said.append(said.empty() ? " -> " : "; ")
+              .append(connection.name)
+              .append(" ")
+              .append(connection.from.text());
+          for (const Endpoint &end : connection.to)
+            said.append(" ").append(end.text());
+        }
+        return said.empty() ? " -> none" : said;
+      }
       else if (line.starts_with("#wake ")) {
         unread.erase(std::string(line.substr(6)));
         Views &views = *run->views;
@@ -646,6 +668,27 @@ void cases(Bench &bench) {
             "#write triangle/view.vlp [node",
             "#reload triangle",
             "#reload wave"});
+  });
+  // An app's manifest read again: the view as it ran from the file read before, as
+  // lines over the file as it is now, reloaded by the name the apps build by. A node gone
+  // took a reader of ab in its place, and the file changed cd beside it, as by hand: cd
+  // stays as the file holds it, and ab, as the view changed it, runs after it.
+  bench.check("Views.cpp/frames, an app's manifest read again", [](Rows &rows) {
+    std::string nodes = "[manifest]\nversion = 1\n";
+    for (const char *const node : {"a", "b", "c", "d"})
+      nodes += std::format("\n[node \"{}\"]\nrecipe = join\n", node);
+    nodes += "\n[connection \"ab\"]\nfrom = a.items\nto   = b.first\nto   = c.first\n\n"
+             "[connection \"cd\"]\nfrom = c.items\n";
+    framed(rows,
+           {"recipes/custom/app/view.vlp=" + nodes + "to   = d.first\n"},
+           {"view add app ../recipes/custom/app/view.vlp",
+            "app: node remove keep b",
+            "#connections app",
+            "#write recipes/custom/app/view.vlp " + nodes + "to   = d.second\n",
+            "#reload library",
+            "#connections app"},
+           Level::warn,
+           {"join"});
   });
   // An image shown in a view's window's place runs only the nodes it needs, back along
   // the connections: ray-cubes' tone, which the rays' dispatches before it feed; the

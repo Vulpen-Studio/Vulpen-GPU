@@ -213,6 +213,18 @@ void note(const Log &log,
     log.write(level, Tag::run, std::format("{}: {}", file, text));
 }
 
+// The view, but the connections its file held alike first, in the file's order, then
+// those it changed or made, in its own. Their order means nothing to a run, as each
+// port joins one connection, found by that port or by its name; so the lines from the
+// file to it touch only the connections the view changed, and one changed in the file
+// beside them, as by hand, stays as the file holds it.
+View alike_first(const View &read, View view) {
+  std::ranges::stable_sort(view.connections, {}, [&](const Connection &connection) {
+    return std::ranges::find(read.connections, connection) - read.connections.begin();
+  });
+  return view;
+}
+
 } // namespace
 
 // One view and its schedule. Edits and save work on the view as its manifest says, and
@@ -866,8 +878,9 @@ void Views::relist() {
 // lost: a project's edits since, replayed as a restart replays them (V08), their mark
 // staying, as the file holds them no more than before; an app's as the lines from the
 // view its file held to the view as it runs, as a restart carries it, since its edits
-// may name a view no longer hosted. One no lines make runs as the file holds it, as the
-// log says (C09).
+// may name a view no longer hosted. Those lines change only what the view changed, so
+// what the file changed beside it stays; the connections the view changed run after the
+// rest then. One no lines make runs as the file holds it, as the log says (C09).
 void Views::reread(Hosted &hosted) {
   if (!app(hosted)) {
     const CommandLog::Mark mark{hosted.name, hosted.marked};
@@ -876,7 +889,10 @@ void Views::reread(Hosted &hosted) {
   std::string carried;
   try {
     for (const std::string &line :
-         _lines(*hosted.as_read, hosted.current(), beside(hosted), this))
+         _lines(*hosted.as_read,
+                alike_first(*hosted.as_read, hosted.current()),
+                beside(hosted),
+                this))
       carried += std::format("{}: {}\n", hosted.name, line);
   } catch (const std::runtime_error &failure) {
     _wiring.log.write(Level::warn,
