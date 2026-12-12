@@ -48,7 +48,6 @@ constexpr auto heard_within = std::chrono::seconds(60);
 // A look counts at most this much toward a turn's quiet, so a sleep of the machine or a
 // frame that took long, while the bridge's beats wait to be read, ends no turn.
 constexpr auto look_counts_most = std::chrono::seconds(1);
-constexpr std::string_view left_to_claude = "default";
 // The command the part owns, before the number of the conversation the next line goes
 // on in, as ai #3, which a terminal in a window shows begun.
 constexpr std::string_view ai_word = "ai";

@@ -25,7 +25,11 @@
 # panel. A row the log reported as a problem, an error or a warning, shows the first
 # sticky word and fix at its right while the pointer is over it, as ai fix, where that
 # word is a command: a press begins that line in the field with the problem's rows after
-# it, for the person to send or add to.
+# it, for the person to send or add to. Each row of the log shows in one tab: what
+# answers a line shows where the line was typed, and a problem the own tab takes while
+# another shows marks it. As a panel a conversation's tab was dragged into, on=chats, it
+# holds its conversations' tabs alone, with no own tab, and shows no row but theirs and
+# what answers its lines.
 [manifest]
 version = 1
 

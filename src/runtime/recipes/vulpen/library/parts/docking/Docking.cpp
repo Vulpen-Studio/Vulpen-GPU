@@ -101,6 +101,10 @@ constexpr std::size_t most_graphs = 10;
 // conversations a terminal holds a tab of.
 constexpr std::size_t most_terminals = 10;
 constexpr std::string_view chats_param = "chats";
+// The command-line's param saying where it is, and its word for a terminal a dragged
+// tab went into, which holds conversations' tabs alone, so a tab is never in two places.
+constexpr std::string_view on_param = "on";
+constexpr std::string_view chats_alone = "chats";
 // A find bar's param naming the node it finds in, as the find-bar component's
 // command-line takes it, by which a copy takes a find bar of its own.
 constexpr std::string_view host_param = "command-line.host";
@@ -113,8 +117,12 @@ constexpr std::string_view deck_name = "output";
 // a terminal given the keys this way shows, as its own tab's press sends panel focus.
 constexpr std::string_view terminal_kind = "terminal";
 constexpr std::string_view own_tab_line = "type begin";
+// The kinds whose copies a split or a plus adds to a chain, which panel close of the
+// kind takes away with it.
+constexpr std::string_view editor_kind = "editor";
+constexpr std::string_view graph_kind = "graph";
 // The params listing the kinds of panel a desk's lines can add, as tree, and those the
-// desk holds, a kind whose panels all hid going from it at once, nodes and all.
+// desk holds: panel close leaves a kind out, nodes and all, and a hide never does.
 constexpr std::string_view kinds_param = "kinds";
 constexpr std::string_view panels_param = "panels";
 // An image file's param, the switch whose other half shows its preview, so a preview
@@ -591,16 +599,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "other joins it in a stack; at an edge, of a panel holding "
                          "several, the one it shows, beside itself too, which splits it "
                          "in two; beside itself, a graph's panel splits off a copy of "
-                         "the graph, with a terminal of its own, and a terminal's a copy "
-                         "of the terminal; of a terminal showing a conversation's tab, "
-                         "as ai #3, that tab, into a copy beside; of an output panel "
-                         "showing a pin, that pin, into one of its own beside; of a "
-                         "deck, the view it shows, which keeps its pane; beside itself, "
-                         "an output panel showing its project alone, or its one pin, "
-                         "gets an empty one beside it, which graph pin fills; into its "
-                         "own middle, as its plus, a panel gets a new tab: a graph's a "
-                         "copy, with a terminal of its own, a terminal's a copy holding "
-                         "no conversation, an editor's a file with no name yet, an "
+                         "the graph; of a terminal showing a conversation's tab, as ai "
+                         "#3, that tab alone, into a panel "
+                         "beside that holds conversations' tabs alone and closes once "
+                         "it holds none, a terminal's own tab being its one; of an "
+                         "output panel showing a pin, that pin, into one of its own "
+                         "beside; of a deck, the view it shows, which keeps its pane; "
+                         "beside itself, an output panel showing its project alone, or "
+                         "its one pin, gets an empty one beside it, which graph pin "
+                         "fills; into its own middle, as its plus, a panel gets a new "
+                         "tab: a graph's a copy, a terminal's a new conversation's, as "
+                         "ai new starts one, an "
+                         "editor's a file with no name yet, an "
                          "output panel empty pins; given a node a panel holds, as a "
                          "desk, moves that node, out of its stack too, shown or not, "
                          "and as the target, means that panel; a last word more than 0 "
@@ -620,13 +630,25 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "answers nothing, as a drag sends it");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock's ratio leaving its half none, "
-                         "or the dock's own when nothing beside it shows; a graph split "
-                         "off goes, with its terminal, and a terminal split off goes; "
-                         "given a node a panel holds, as a terminal's own tab names it, "
-                         "the panel holding it, but for a desk, which panel move moves "
-                         "and view switch shows; a kind whose panels all hid goes from "
-                         "its desk, nodes and all, but not while its editor holds "
-                         "changes, and an editor holding no file stays, for open");
+                         "or the dock's own when nothing beside it shows; given a node a "
+                         "panel holds, as a terminal's own tab names it, the panel "
+                         "holding it, but for a desk, which panel move moves and view "
+                         "switch shows, and for a tab a plus added beside others, which "
+                         "goes, as its x takes it; what a panel holds lives on hidden, "
+                         "changes and all, a copy a split added too, so panel show "
+                         "brings it back as it was");
+    _close = node.command("panel close <node>",
+                          "lets a copy a split or a plus added go, alone, an editor's "
+                          "handing its files on, changes and all; given a panel its "
+                          "desk's "
+                          "lines add, lets the kind of panel it is go from its desk, "
+                          "every panel of the kind with its nodes and copies, so they "
+                          "cost nothing, as a desk come without it, panel show of it, "
+                          "or its button, bringing the kind back from the desk's lines; "
+                          "not while an editor of the kind holds changes");
+    _close_force = node.command("panel close force <node>",
+                                "lets a kind go as panel close does, dropping the "
+                                "changes its editors hold");
     _show =
         node.command("panel show <node>",
                      "gives a panel hidden its room again, as its docks' ratios were "
@@ -715,7 +737,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       frame.commands().send(std::exchange(_showing, std::nullopt)->line);
     if (_fronting && _typed && _typed->focus != _fronting->from) {
       if (_typed->focus == _fronting->reader)
-        frame.commands().send(std::string(own_tab_line));
+        frame.commands().send(_fronting->line);
       _fronting.reset();
     }
     sweep(frame);
@@ -789,11 +811,27 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                             count >= had->second.count;
         if (!seen || had->second.count != count || had->second.shown != shown)
           _editors_seen[editor->name()] = {count, std::string(shown)};
-        if (emptied &&
+        // A copy panel close took hands its files on as it goes, emptied with no panel
+        // left to hide. Read again: a hide before it here edited the view, replacing
+        // the one now points into.
+        const VP::View *const current = frame.view(_view);
+        if (emptied && current && node_in(*current, parent_of(editor->name())) &&
             (editor != _editors->back() || alone(frame.view(), editor->name())))
           hide_holding(frame, editor->name());
         else if (opened)
           frame.commands().send(std::format("{}: panel show {}", _view, editor->name()));
+      }
+    // A terminal holding conversations' tabs alone closes as its last tab goes, closed,
+    // moved back or gone on in another desk: nothing of it is left to show.
+    if (_terminals)
+      for (const VP_VIEW::Terminal *terminal : *_terminals) {
+        if (!owns(terminal->name()) || !added(terminal->name()))
+          continue;
+        const bool holding = !terminal->chats().empty();
+        if (std::exchange(_terminals_seen[terminal->name()], holding) && !holding &&
+            holds_chats_alone(*now, *terminal))
+          frame.commands().send(
+              std::format("{}: panel close {}", _view, terminal->name()));
       }
     if (!std::exchange(_swept, true)) {
       forget_gone(frame.view());
@@ -843,6 +881,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const auto gone = [&](const auto &seen) { return !node_in(view, seen.first); };
     std::erase_if(_pins_seen, gone);
     std::erase_if(_decks_seen, gone);
+    std::erase_if(_terminals_seen, gone);
   }
 
   // A stack one of whose halves holds nothing any more, as a desk's nodes went with its
@@ -1109,14 +1148,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           seat(view, to, *_area, cell);
         }
     std::ranges::stable_sort(_seated, {}, &Seated::listed);
-    write_buttons();
+    write_buttons(view);
   }
 
   // A button a panel, lit while it shows, only as they change, so a frame allocates
   // nothing for them (CPP10). The last of the dockings hands on those of the one whose
   // panels show, which its cook finds. A panel with no strip has none: it is what it
-  // holds, which shows and hides by its own, as the desks by their tabs.
-  void write_buttons() {
+  // holds, which shows and hides by its own, as the desks by their tabs. A terminal
+  // holding conversations' tabs alone is named for them, as ai #3, not as a terminal.
+  void write_buttons(const VP::View &view) {
     VP_VIEW::Items buttons;
     for (const Seated &seated : _seated) {
       if (seated.bare)
@@ -1124,11 +1164,23 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       std::string_view label = short_name(seated.panel);
       if (label.ends_with(panel_suffix))
         label.remove_suffix(panel_suffix.size());
+      const std::optional<Content> held = content_of(view, seated.panel);
+      const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
+      const bool chats =
+          terminal && holds_chats_alone(view, *terminal) && !terminal->chats().empty();
       const bool shows = seated.area.extent.x != 0 && seated.area.extent.y != 0;
       buttons.push_back(
-          {.label = std::string(label),
+          {.label =
+               chats ? std::format("{}{}",
+                                   terminal->chat_line(terminal->chats().front()),
+                                   terminal->chats().size() > 1
+                                       ? std::format(" +{}", terminal->chats().size() - 1)
+                                       : std::string())
+                     : std::string(label),
            .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
-           .current = shows});
+           .current = shows,
+           .menu = closes(seated) ? std::format("menu panel for {}", seated.panel)
+                                  : std::string()});
     }
     // After them a button each kind its desk left out, which adds it back.
     for (const std::string &kind : _kinds)
@@ -1138,6 +1190,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _own_buttons = std::move(buttons);
     if (!_head && _own_buttons != *_buttons)
       *_buttons = _own_buttons;
+  }
+
+  // Whether panel close takes a panel, as its desk's lines add its kind, or a copy of
+  // it; a right press on its button opens the menu of menu.ini's [panel] for it.
+  bool closes(const Seated &seated) const {
+    return nested() && std::ranges::any_of(_kinds, [&](const std::string &kind) {
+             return has_kind(seated.kind, kind);
+           });
   }
 
   // Whether its kinds param lists a kind no panel seated holds, as its desk left it out.
@@ -1206,64 +1266,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         }
       kind = seated ? _gained.erase(kind) : std::next(kind);
     }
-  }
-
-  // Its panels param names the kinds whose panels show, as a hide or a show leaves them,
-  // so the desk comes next with those and leaves out each kind whose panels all hid, and
-  // still each kind no panel seated holds that it names, as one being added back; a panel
-  // a maximize hid counts as shown, as it hides the others only for a while, and so does
-  // one whose editor holds no file (holds_kind).
-  void hold_shown(VP::Call &call) {
-    const VP::View &view = *call.view(_view);
-    still_maximized(view);
-    if (_kinds.empty())
-      return;
-    const VP::Node *const own = node_in(view, _name);
-    const std::vector<std::string> named =
-        own && own->param(panels_param) ? split_names(param_value(*own, panels_param))
-                                        : _kinds;
-    std::string listed;
-    for (const std::string &kind : _kinds)
-      if (left_out(kind) ? std::ranges::find(named, kind) != named.end()
-                         : std::ranges::any_of(_seated, [&](const Seated &seated) {
-                             return has_kind(seated.kind, kind) &&
-                                    holds_kind(view, seated);
-                           }))
-        listed.append(listed.empty() ? "" : ",").append(kind);
-    std::string now;
-    for (const std::string &kind : named)
-      now.append(now.empty() ? "" : ",").append(kind);
-    if (!listed.empty() && listed != now)
-      send(call, std::format("param set {} {} {}", _name, panels_param, listed));
-  }
-
-  // Whether hiding the panel leaves a kind it seats with no other panel shown, so its
-  // desk lets that kind's nodes go (hold_shown); a panel not seated yet counts as one,
-  // so changes never go unasked.
-  bool leaves_a_kind(const VP::View &view, const std::string &panel) const {
-    if (_kinds.empty())
-      return false;
-    const auto own = std::ranges::find(_seated, panel, &Seated::panel);
-    if (own == _seated.end())
-      return true;
-    return std::ranges::any_of(_kinds, [&](const std::string &kind) {
-      return has_kind(own->kind, kind) &&
-             std::ranges::none_of(_seated, [&](const Seated &seated) {
-               return seated.panel != panel && has_kind(seated.kind, kind) &&
-                      holds_kind(view, seated);
-             });
-    });
-  }
-
-  // Whether a seated panel keeps its kinds on its desk: while it shows, or while its
-  // editor holds no file, as closing the last one hid it, so open shows it again and a
-  // restart's desk holds it alike (V08), with nothing in it to keep.
-  bool holds_kind(const VP::View &view, const Seated &seated) const {
-    if (shows_in(view, seated.panel))
-      return true;
-    const std::optional<Content> held = content_of(view, seated.panel);
-    const VP_VIEW::Editor *const editor = held ? editor_of(*held) : nullptr;
-    return editor && editor->count() == 0;
   }
 
   // Whether a panel gets room in the view as the lines so far left it: each dock above
@@ -1671,6 +1673,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       call.reply(std::format("showed {}", panel));
     } else if (call.is(_maximize)) {
       docking.maximize(call, panel);
+    } else if (call.is(_close) || call.is(_close_force)) {
+      docking.close(call, panel, call.is(_close_force));
     } else if (call.is(_focus)) {
       call.no_step(); // where a person looks, as a switch
       docking.focus(call, panel);
@@ -1791,7 +1795,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (!_typed || _typed->focus == reader)
         send(call, own_tab_line);
       else
-        _fronting = Fronting{.reader = reader, .from = _typed->focus};
+        _fronting = Fronting{
+            .reader = reader, .from = _typed->focus, .line = std::string(own_tab_line)};
     }
     call.reply(std::format("focused {}, in {}", reader, panel.panel));
   }
@@ -1868,8 +1873,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // keeps it, so panel show of another gives its room back; a panel given all of it
   // already gets back the ratios its maximize changed, or after a restart, which forgets
   // them, every dock above it its ratio from before it hid a half, or halved. A panel of
-  // a kind its desk let go, as a hide lets it go, comes back as show brings it, and a
-  // maximize once it shows gives it the room, as focus does the keys.
+  // a kind its desk let go, as panel close lets it go, comes back as show brings it, and
+  // a maximize once it shows gives it the room, as focus does the keys.
   void maximize(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     still_maximized(view);
@@ -1946,14 +1951,177 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The dock seating the panel gives its half no room, or, when its other half shows
   // nothing either, the dock's own dock gives the dock none, and so up, so nothing
   // hidden keeps a seam. A panel holding an editor the docking part added, which holds
-  // no file, or a graph it added, goes with it instead, and so does its button. A node a
-  // panel holds, as a terminal's own tab names its own, hides that panel; one the
+  // no file, goes with it instead, and so does its button, as nothing in it is kept. A
+  // node a panel holds, as a terminal's own tab names its own, hides that panel; one the
   // docking part added, which a stack holds beside another tab, as a plus adds it, goes
-  // alone, the stack leaving its panel the content beside it. Its panels param then names
-  // the kinds that still show.
+  // alone, as its x takes it, the stack leaving its panel the content beside it. Its
+  // desk keeps the kind, so what the panel holds lives on hidden, changes and all, a
+  // copy a split added too, whose button shows it again, as in a restart or a replay of
+  // it (V08); panel close lets a copy go.
   void hide(VP::Call &call, const std::string &panel) override {
     hide_panel(call, panel);
-    hold_shown(call);
+    still_maximized(*call.view(_view));
+  }
+
+  void close(VP::Call &call, const std::string &panel, bool force) override {
+    close_panel(call, panel, force);
+    still_maximized(*call.view(_view));
+  }
+
+  // A copy the docking part added goes alone. Else its desk lets the kinds a panel is
+  // go, every panel of them with its nodes, so they cost nothing, as a desk comes
+  // without a kind its panels param leaves out: the copies the docking part added go
+  // first, as the desk takes only the nodes its files add (Desks' let_go), and show of
+  // the panel adds the kinds back. An editor's changes would go unasked, so they refuse
+  // it, but forced (A02).
+  void close_panel(VP::Call &call, const std::string &panel, bool force) {
+    if (close_copy(call, panel))
+      return call.reply(std::format("closed {}, a copy alone: its kind stays", panel));
+    const std::vector<std::string> going = kinds_closing(*call.view(_view), panel);
+    std::string listed;
+    for (const std::string &kind : _kinds)
+      if (std::ranges::find(going, kind) == going.end() &&
+          std::ranges::find(_panels, kind) != _panels.end())
+        listed.append(listed.empty() ? "" : ",").append(kind);
+    if (listed.empty())
+      throw std::runtime_error(
+          std::format("{} is the last kind of panel its desk holds", VP::joined(going)));
+    if (!force && _editors && std::ranges::find(going, editor_kind) != going.end())
+      for (const VP_VIEW::Editor *const editor : *_editors)
+        if (owns(editor->name()) && !editor->unsaved().empty())
+          throw std::runtime_error(std::format(
+              "{} stays, as its editor would go with it, and {}; panel close force "
+              "drops them",
+              panel,
+              editor->unsaved()));
+    remove_copies(call, going);
+    remove_rooms(call, going);
+    send(call, std::format("param set {} {} {}", _name, panels_param, listed));
+    call.reply(std::format("closed the {} panel, nodes and all: panel show {} brings it "
+                           "back",
+                           VP::joined(going),
+                           panel));
+  }
+
+  // The kinds of its desk a panel is, or the panel holding a node is, which panel close
+  // lets go; none for a panel no desk's lines add, as a desk's own docking seats.
+  std::vector<std::string> kinds_closing(const VP::View &view,
+                                         const std::string &panel) const {
+    std::string seated = panel;
+    if (std::ranges::find(_seated, panel, &Seated::panel) == _seated.end())
+      if (const std::optional<Holder> holder = holder_of(view, panel))
+        seated = holder->panel;
+    const auto found = std::ranges::find(_seated, seated, &Seated::panel);
+    if (found == _seated.end())
+      throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
+    std::vector<std::string> going;
+    for (const std::string &kind : _kinds)
+      if (nested() && has_kind(found->kind, kind))
+        going.push_back(kind);
+    if (going.empty())
+      throw std::runtime_error(std::format(
+          "{} is no kind its desk's lines add, so it stays: panel hide hides it", panel));
+    return going;
+  }
+
+  // A copy a split or a plus added, named by the panel holding it or, in a stack, by its
+  // tab, goes alone. Whether one went; not for a panel holding none, as one its desk's
+  // lines add.
+  bool close_copy(VP::Call &call, const std::string &panel) {
+    const VP::View &view = *call.view(_view);
+    std::string seated = panel;
+    if (!seating_of(view, panel + std::string(bar_node))) {
+      std::optional<Holder> holder = holder_of(view, panel);
+      if (!holder && &call.view() == &view)
+        holder = holder_unfolded(call.unfolded(), panel);
+      if (holder && !holder->halves.empty() && remove_added(call, view, panel))
+        return true;
+      if (holder)
+        seated = holder->panel;
+    }
+    const std::optional<Content> held = content_of(view, seated);
+    return held && remove_held(call, *held);
+  }
+
+  // The copy a panel's content is goes: a graph with the terminal it came with, a
+  // terminal, pins, or an editor, which hands its files on as it goes, changes and all,
+  // so nothing is lost. Whether it was one.
+  bool remove_held(VP::Call &call, const Content &held) {
+    const VP::View &view = *call.view(_view);
+    if (const VP_VIEW::Editor *const editor = editor_of(held);
+        editor && added(editor->name())) {
+      remove_copy(call, editor->name(), editors_port);
+      return true;
+    }
+    if (const VP_VIEW::Graph *const graph = graph_of(held);
+        graph && added(graph->name())) {
+      remove_graph(call, graph->name());
+      return true;
+    }
+    if (const VP_VIEW::Terminal *const terminal = terminal_in(held);
+        terminal && added(terminal->name())) {
+      remove_copy(call, terminal->name(), terminals_port);
+      return true;
+    }
+    if (const VP::Node *const pins = node_in(view, held.tabs.node);
+        pins && pins->recipe == pins_recipe && owns(pins->name) && _written_read &&
+        !node_in(_written, pins->name)) {
+      remove_pins(call, pins->name);
+      return true;
+    }
+    return false;
+  }
+
+  // The panels the docking part added that seat only kinds a close lets go, as one an
+  // editor torn out of a stack went into, go, as the desk lets go only the nodes its
+  // files add (Desks' let_go), so none stays behind holding nothing: with the dock
+  // seating it, where the docking part added that too; else that dock's half stays
+  // empty, where the desk's lines seat the kind as it comes back.
+  void remove_rooms(VP::Call &call, std::span<const std::string> going) {
+    const auto closing = [&](std::string_view kinds) {
+      bool any = false;
+      while (!kinds.empty()) {
+        const std::size_t comma = std::min(kinds.find(", "), kinds.size());
+        if (std::ranges::find(going, kinds.substr(0, comma)) == going.end())
+          return false;
+        any = true;
+        kinds.remove_prefix(std::min(comma + 2, kinds.size()));
+      }
+      return any;
+    };
+    std::vector<std::string> rooms;
+    for (const Seated &seated : _seated)
+      if (_written_read && !node_in(_written, seated.panel) && closing(seated.kind))
+        rooms.push_back(seated.panel);
+    for (const std::string &room : rooms) {
+      const VP::Connection *const seat =
+          feeding(*call.view(_view), room + std::string(bar_node));
+      if (!seat)
+        continue;
+      if (!node_in(_written, parent_of(seat->from.node)))
+        leave(call, room);
+      send(call, std::format("node remove keep {}", room));
+    }
+  }
+
+  // The copies a split or a plus added of the kinds a close lets go, each with what it
+  // came with, as a graph's terminal.
+  void remove_copies(VP::Call &call, std::span<const std::string> going) {
+    const auto copies = [&](const auto *chain, std::string_view kind) {
+      std::vector<std::string> names;
+      if (chain && std::ranges::find(going, kind) != going.end())
+        for (const auto *const each : *chain)
+          if (owns(each->name()) && added(each->name()))
+            names.push_back(each->name());
+      return names;
+    };
+    for (const std::string &editor : copies(_editors, editor_kind))
+      remove_copy(call, editor, editors_port);
+    for (const std::string &graph : copies(_graphs, graph_kind))
+      remove_graph(call, graph);
+    for (const std::string &terminal : copies(_terminals, terminal_kind))
+      if (node_in(*call.view(_view), terminal))
+        remove_copy(call, terminal, terminals_port);
   }
 
   void hide_panel(VP::Call &call, const std::string &panel) {
@@ -1973,33 +2141,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       remove_deck(call, deck);
       return;
     }
+    // An editor's copy holding no file goes, as it holds nothing to keep.
     if (const std::optional<Content> held = content_of(view, panel)) {
       VP_VIEW::Editor *const editor = editor_of(*held);
-      // A desk lets the nodes of a kind no panel shows go, so a hide leaving one so
-      // would lose the editor's changes (A02).
-      if (editor && !editor->unsaved().empty() && leaves_a_kind(view, panel))
-        throw std::runtime_error(
-            std::format("{} stays, as its editor would go with it, and {}",
-                        panel,
-                        editor->unsaved()));
       if (editor && editor != _editors->back() && editor->count() == 0) {
         remove_copy(call, editor->name(), editors_port);
-        return;
-      }
-      if (const VP_VIEW::Graph *const graph = graph_of(*held);
-          graph && added(graph->name())) {
-        remove_graph(call, graph->name());
-        return;
-      }
-      if (const VP_VIEW::Terminal *const terminal = terminal_in(*held);
-          terminal && added(terminal->name())) {
-        remove_copy(call, terminal->name(), terminals_port);
-        return;
-      }
-      if (const VP::Node *const pins = node_in(view, held->tabs.node);
-          pins && pins->recipe == pins_recipe && owns(pins->name) &&
-          !node_in(_written, pins->name)) {
-        remove_pins(call, pins->name);
         return;
       }
     }
@@ -2024,13 +2170,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // panel, each stack it is in showing the half holding it, so a part naming what it
   // shows in finds it after a move took it into another panel. A line to this view, as
   // open's naming where a file goes, finds it in the view as it runs too: a node inside
-  // a component, or one handing a port to a node a panel holds. A panel of a kind its desk
-  // left out, inside its node, comes back from the desk's lines, as its panels param
-  // naming the kind again adds it back, and shows. Its panels param then names the kinds
-  // that show.
+  // a component, or one handing a port to a node a panel holds. A panel of a kind its
+  // desk left out, inside its node, comes back from the desk's lines, as its panels param
+  // naming the kind again adds it back, and shows.
   void show(VP::Call &call, const std::string &panel) override {
     show_panel(call, panel);
-    hold_shown(call);
+    still_maximized(*call.view(_view));
   }
 
   void show_panel(VP::Call &call, const std::string &panel) {
@@ -2132,11 +2277,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP_VIEW::Graph *const graph = held ? graph_of(*held) : nullptr;
     const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
     const bool alone = !several(view, top, panel);
-    if (panel == target && !graph && !terminal && alone)
+    // A conversation's tab shown goes alone; but a terminal holding one alone, which it
+    // would leave empty, moves whole.
+    const bool chat_shown =
+        terminal && terminal->shown() > 0 &&
+        !(holds_chats_alone(view, *terminal) && terminal->chats().size() == 1);
+    if (panel == target && !graph && !chat_shown && alone)
       throw std::runtime_error(std::format(
-          "{} splits beside itself only holding several, the one it shows leaving it, or "
-          "holding a graph or a terminal, a copy of it coming beside it, or as an output "
-          "panel",
+          "{} splits beside itself only holding several, the one it shows leaving it, "
+          "holding a graph, a copy of it coming beside it, or showing a conversation's "
+          "tab, as ai #3, which goes beside it, or as an output panel; a terminal's own "
+          "tab is its one",
           panel));
     if (!into || !into->from.node.ends_with(split_node) || !held)
       throw std::runtime_error(
@@ -2145,7 +2296,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       move_file(call, *editor, panel, target, side);
     } else if (graph && panel == target) {
       split(call, graph->name(), panel, side);
-    } else if (terminal && (terminal->shown() > 0 || (panel == target && alone))) {
+    } else if (chat_shown) {
       move_chat(call, *terminal, panel, target, side);
     } else if (!stack_of(view, *held).empty()) {
       seat_new(call, unstack(call, panel), panel, target, side);
@@ -2230,9 +2381,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A tab of the panel's kind, as its plus adds one, showing, stacked with what it holds:
-  // a copy of the graph it shows, with a terminal of its own, or of the terminal, holding
-  // no conversation, which takes the keys; in an editor a file with no name yet, which
-  // takes them too; in an output panel empty pins, which graph pin fills.
+  // a copy of the graph it shows; in a terminal a new
+  // conversation's, as its line starting one, ai new, makes, never a second terminal, so
+  // a tab is in one place; in an editor a file with no name yet; each taking the keys;
+  // in an output panel empty pins, which graph pin fills.
   void add_tab(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     const std::optional<Content> shown = shown_content(view, panel);
@@ -2243,9 +2395,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string kept = pins.empty() ? deck_in(view, panel) : pins;
     if (graph) {
       split(call, graph->name(), panel, middle);
-    } else if (terminal) {
-      send(call,
-           std::format("focus {}", add_terminal(call, *terminal, panel, panel, middle)));
+    } else if (terminal && !terminal->new_chat_line().empty()) {
+      // To the view current, as a line typed there goes, whose conversation it starts,
+      // once the keys reach the terminal, which its tab comes to: a focus line moves them
+      // the frame after.
+      if (!_typed || _typed->focus == terminal->name()) {
+        call.commands().send(terminal->new_chat_line());
+      } else {
+        _fronting = Fronting{.reader = terminal->name(),
+                             .from = _typed->focus,
+                             .line = terminal->new_chat_line()};
+        send(call, std::format("focus {}", terminal->name()));
+      }
     } else if (editor) {
       send(call, std::format("tab new {}", editor->name()));
       send(call, std::format("focus {}", editor->name()));
@@ -2265,7 +2426,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!pins_of(view, panel).empty() || !deck_in(view, panel).empty())
       return true;
     const std::optional<Content> shown = shown_content(view, panel);
-    return shown && (graph_of(*shown) || terminal_in(*shown) || editor_of(*shown));
+    const VP_VIEW::Terminal *const terminal = shown ? terminal_in(*shown) : nullptr;
+    return shown && (graph_of(*shown) || editor_of(*shown) ||
+                     (terminal && !terminal->new_chat_line().empty()));
   }
 
   // The content a panel shows, through each stack the half it shows; none for none.
@@ -3278,10 +3441,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A graph splits beside itself into a copy showing what it shows from where it is, in
-  // a panel of its own at the side given, or in the middle as a tab of its own panel, and
-  // its terminal, the one its place reaches, into a copy as a tab of that terminal's
-  // panel, so each graph has a terminal of its own, which a press into the graph brings
-  // to the front.
+  // a panel of its own at the side given, or in the middle as a tab of its own panel. It
+  // brings no terminal, so the desk keeps one terminal tab.
   void split(VP::Call &call,
              const std::string graph, // copied: an edit may rebind the node naming it
              const std::string &panel,
@@ -3290,35 +3451,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           return owns(seated->name());
         }) >= static_cast<std::ptrdiff_t>(most_graphs))
       throw std::runtime_error(
-          std::format("{} seats {} graphs at most; panel hide takes an added one away, "
-                      "with its terminal",
+          std::format("{} seats {} graphs at most; panel close takes an added one away",
                       nested() ? "a desk" : "a view",
                       most_graphs));
-    // Copied first: each edit replaces the view these point into.
-    const std::string terminal = terminal_of(graph);
-    const std::optional<Holder> holder =
-        terminal.empty() ? std::nullopt : holder_of(*call.view(_view), terminal);
     const Copy copy = add_copy(call, graph, graphs_port, _graphs->back()->name(), true);
     seat_or_join(call, copy.content, panel, panel, side);
-    if (!holder)
-      return;
-    const Copy typing = add_copy(call,
-                                 terminal,
-                                 terminals_port,
-                                 _terminals->back()->name(),
-                                 true,
-                                 chats_of(terminal));
-    connect(
-        call,
-        {.name = free_name(
-             call, std::format("{}-{}", short_name(parent_of(typing.node)), place_port)),
-         .from = {copy.node, std::string(place_port)},
-         .to = {{typing.node, std::string(place_port)}}});
-    join(call, typing.content, holder->panel);
-    // The keys go with the terminal tab shown, as a tab shown takes them, so typing
-    // never goes to the one the copy's now hides.
-    if (_typed && _typed->focus == terminal)
-      send(call, std::format("focus {}", typing.node));
   }
 
   // The node inside a content its room goes to, as a graph-editor's bar; none for none.
@@ -3370,12 +3507,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     remove_copy(call, graph, graphs_port);
   }
 
-  // The tab a terminal shows goes: a conversation's to a copy of the terminal in a panel
-  // of its own beside the target, which shows it, as a press on its tab there would; its
-  // own, beside itself, makes a copy holding none. The terminal it left lets the tab go,
-  // so a conversation has one tab, and the keys go with it where it had them. Each
-  // terminal is named in its chats param by a line, as the terminals move a tab when a
-  // conversation goes on in another desk.
+  // The conversation's tab a terminal shows goes to a panel of its own beside the target,
+  // a terminal holding conversations' tabs alone, which shows it, as a press on its tab
+  // there would. The terminal it left lets the tab go, so a conversation has one tab,
+  // and the keys go with it where it had them. Each terminal is named in its chats param
+  // by a line, as the terminals move a tab when a conversation goes on in another desk.
   void move_chat(VP::Call &call,
                  const VP_VIEW::Terminal &terminal,
                  const std::string &panel,
@@ -3384,26 +3520,31 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // Copied first: each edit replaces the view, and binds the terminals anew.
     const std::size_t chat = terminal.shown();
     const std::string leaving = terminal.name();
-    const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
+    const std::string showing = terminal.chat_line(chat);
     std::vector<std::size_t> rest(terminal.chats().begin(), terminal.chats().end());
     std::erase(rest, chat);
     const bool typed_here = _typed && _typed->focus == leaving;
     const std::string took = add_terminal(call, terminal, panel, target, side);
-    if (chat > 0) {
-      send(call, chats_line(leaving, rest));
-      send(call, chats_line(took, std::array{chat}));
-      // As a press on the tab sends it, to the view current, whose conversation it is,
-      // once the terminals bound anew hold their tabs as these lines left them: sent now,
-      // it would reach the one the tab left, which still held it.
-      _showing = {.line = showing, .binds = _binds};
-    }
+    send(call, std::format("param set {} {} {}", took, on_param, chats_alone));
+    send(call, chats_line(leaving, rest));
+    send(call, chats_line(took, std::array{chat}));
+    // As a press on the tab sends it, to the view current, whose conversation it is, once
+    // the terminals bound anew hold their tabs as these lines left them: sent now, it
+    // would reach the one the tab left, which still held it.
+    _showing = {.line = showing, .binds = _binds};
     if (typed_here)
       send(call, std::format("focus {}", took));
   }
 
+  // Whether a terminal holds conversations' tabs alone, as one a dragged tab went into,
+  // as the lines so far left its param, whichever node holds it.
+  static bool holds_chats_alone(const VP::View &view, const VP_VIEW::Terminal &terminal) {
+    return held_param(view, terminal.name(), on_param) == chats_alone;
+  }
+
   // A copy of the terminal, holding no conversation's tab, in a panel of its own beside
-  // the target, or in its middle as a tab, its prompt showing where the graph the
-  // terminal's shows is. Returns its node in the chain.
+  // the target, its prompt showing where the graph the terminal's shows is. Returns its
+  // node in the chain.
   std::string add_terminal(VP::Call &call,
                            const VP_VIEW::Terminal &terminal,
                            const std::string &panel,
@@ -3412,10 +3553,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (std::ranges::count_if(*_terminals, [&](const VP_VIEW::Terminal *seated) {
           return owns(seated->name());
         }) >= static_cast<std::ptrdiff_t>(most_terminals))
-      throw std::runtime_error(
-          std::format("{} seats {} terminals at most; panel hide takes an added one away",
-                      nested() ? "a desk" : "a view",
-                      most_terminals));
+      throw std::runtime_error(std::format(
+          "{} seats {} terminals at most; panel close takes an added one away",
+          nested() ? "a desk" : "a view",
+          most_terminals));
     // Copied first: each edit replaces the view these point into.
     const std::string name = terminal.name();
     const VP::Connection *const place =
@@ -3423,7 +3564,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::optional<VP::Connection> placed = place ? std::optional(*place) : std::nullopt;
     const Copy copy = add_copy(
         call, name, terminals_port, _terminals->back()->name(), true, chats_of(name));
-    seat_or_join(call, copy.content, panel, target, side);
+    seat_new(call, copy.content, panel, target, side);
     if (placed) {
       send(call, std::format("disconnect {}", placed->name));
       placed->to.push_back({copy.node, std::string(place_port)});
@@ -3599,6 +3740,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP::Command _show;
   VP::Command _focus;
   VP::Command _maximize;
+  VP::Command _close;
+  VP::Command _close_force;
   // Where the view's manifest is, watched, and the view it writes, as read last, and
   // whether it read.
   std::string _manifest;
@@ -3627,11 +3770,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::uint64_t binds = 0;
   };
   std::optional<Showing> _showing;
-  // The terminal panel focus gave the keys, whose own tab shows once they reach it, and
-  // the node in focus then; none for none.
+  // The terminal panel focus or a plus gave the keys, the node in focus then, and the
+  // line that goes to it once they reach it, as one showing its own tab or starting a
+  // conversation in it, which goes to the terminal in focus; none for none.
   struct Fronting {
     std::string reader;
     std::string from;
+    std::string line;
   };
   std::optional<Fronting> _fronting;
   // The panel framed, as the focus it was found for and the panels as seated then; none
@@ -3653,6 +3798,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::map<std::string, EditorSeen, std::less<>> _editors_seen;
   std::map<std::string, DeckSeen, std::less<>> _decks_seen;
   std::map<std::string, bool, std::less<>> _pins_seen;
+  std::map<std::string, bool, std::less<>> _terminals_seen; // whether it held a chat
   bool _swept = false; // the decks, since the last rebuild
   // A dock's ratio before it hid a half, by its split, so showing it gives it back; and
   // the panel maximized last, with the splits its maximize gave the panel's half all of.

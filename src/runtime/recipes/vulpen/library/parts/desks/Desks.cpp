@@ -63,8 +63,9 @@ constexpr std::string_view panels_key = "panels";
 // a replay of the log added already, as a restart's, is left as it is: which view it is
 // for, the param its view param names says, as its graph's project param, which its
 // lines give {view}. A kind of panel its
-// panels node no longer names, as a hide leaves it, it leaves out as it comes next, with
-// the lines needing it, which wait until a param set names the kind again.
+// panels node no longer names, as panel close leaves it, it leaves out at once and as it
+// comes next, with the lines needing it, which wait until a param set names the kind
+// again; a hide leaves the kind, so what it holds lives on hidden.
 class Desks final : public VP::Operator {
   // A file of lines: as its param names it, and the file the node reads.
   struct Lines {
@@ -329,7 +330,7 @@ class Desks final : public VP::Operator {
 
   // The desks a replay of the log added, as a restart's, each for the view the first
   // param its view param names that the desk holds says, : for the start view; each
-  // leaves out the kinds of panel it hid before the run ended.
+  // leaves out the kinds of panel it closed before the run ended.
   void find(VP::Cook &frame) {
     const VP::View &own = *frame.view(_view);
     const std::size_t known = _desks.size();
@@ -359,8 +360,8 @@ class Desks final : public VP::Operator {
       leave_out(frame, desk);
   }
 
-  // A desk a replay brought back holds the kinds of panel its panels node names, as a
-  // hide left it before the run ended, and lets the others go.
+  // A desk a replay brought back holds the kinds of panel its panels node names, as
+  // panel close left it before the run ended, and lets the others go.
   void leave_out(VP::Cook &frame, Desk &desk) {
     desk.held = held_now(*frame.view(_view), desk.name);
     let_go(frame, desk);
@@ -369,8 +370,8 @@ class Desks final : public VP::Operator {
   // Each kind of panel the desk does not hold goes: the nodes the kind's file adds, and
   // the parts of lines needing it wait for it, each once, as the desk's file kept them,
   // or as its files have them while those changed since, so the kind comes back as a desk
-  // brings one (send_waiting). A hide lets go at once, as a replay of it does, so a run,
-  // its restart and its replay hold one graph (V08).
+  // brings one (send_waiting). A close lets go at once, as a replay of it does, so a
+  // run, its restart and its replay hold one graph (V08).
   void let_go(VP::Cook &frame, Desk &desk) {
     const std::vector<std::string> kinds = kinds_of(frame, desk.view);
     if (kinds.empty() || desk.held.empty() || holds_all(desk.held, kinds))
@@ -439,7 +440,7 @@ class Desks final : public VP::Operator {
   // The parts of lines waiting for a kind of panel each desk's panels node names again,
   // as a param set added it back, are sent (send_waiting); then its nodes and what draws
   // over them are listed as a desk comes, and each member of a chain coming joins it. A
-  // kind let go of goes, as a hide or undo of a show let it go (let_go).
+  // kind let go of goes, as panel close or undo of an add let it go (let_go).
   void gain(VP::Cook &frame) {
     for (std::size_t at = 0; at < _desks.size(); ++at) {
       Desk &desk = _desks[at];
