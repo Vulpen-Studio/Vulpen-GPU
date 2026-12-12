@@ -254,12 +254,14 @@ TILES = {
 # Ray-cubes is held from the perform picture on, as the hold's lines show in the manifest
 # the editor holds. The manifest's graph and the ide's are too wide for their areas, so
 # home fits each, and the ide's picture has the text three steps smaller, for its bars.
+# A hide lets the terminal's nodes go, so the command line's picture shows it again first.
 DETAILS = {
     "manifest": [*CLEAR, "view load ray-cubes", "open",
                  *panels("hide", "output", "terminal", "tree", desk=RAYS), *zoom(5),
                  "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
-    "cli": ["ide: mode edit", *panels("maximize", "terminal", desk=RAYS),
+    "cli": ["ide: mode edit", *panels("show", "terminal", desk=RAYS),
+            *panels("maximize", "terminal", desk=RAYS),
             f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("help"),
             *typed("ls"), *typed("info rays"), "ide: focus"],
     "graph-repository": [*panels("maximize", "terminal", "graph", desk=RAYS), *zoom_out(7),

@@ -637,7 +637,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "kind its desk came without, back from the desk's lines");
     _maximize = node.command("panel maximize <node>",
                              "gives a panel the docks' whole room, the others none, or, "
-                             "given it already, the others the room they had");
+                             "given it already, the others the room they had; a "
+                             "panel of a kind its desk let go, back from the desk's "
+                             "lines, which a second maximize gives the room");
     _focus =
         node.command("panel focus <value>",
                      "gives the keys to a panel of a kind, as its button names it "
@@ -1865,7 +1867,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // Every dock above the panel gives its half all of its room, each ratio kept as hide
   // keeps it, so panel show of another gives its room back; a panel given all of it
   // already gets back the ratios its maximize changed, or after a restart, which forgets
-  // them, every dock above it its ratio from before it hid a half, or halved.
+  // them, every dock above it its ratio from before it hid a half, or halved. A panel of
+  // a kind its desk let go, as a hide lets it go, comes back as show brings it, and a
+  // maximize once it shows gives it the room, as focus does the keys.
   void maximize(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     still_maximized(view);
@@ -1874,6 +1878,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          seating;
          seating = seating_of(view, seating->split))
       way.push_back(*seating);
+    if (const std::string_view kind = kind_of(top_of(_parent, panel));
+        way.empty() && nested() && owns(panel) && left_out(kind)) {
+      const std::string line = adding(kind);
+      send(call, line);
+      return call.reply(std::format("added the {} panel back, as {} does: panel maximize "
+                                    "{} gives it the room once it shows",
+                                    kind,
+                                    line,
+                                    panel));
+    }
     if (way.empty())
       throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
     const auto all = [](const Seating &seating) {
