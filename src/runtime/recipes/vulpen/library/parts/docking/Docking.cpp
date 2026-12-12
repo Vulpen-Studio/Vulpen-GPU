@@ -599,8 +599,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "other joins it in a stack; at an edge, of a panel holding "
                          "several, the one it shows, beside itself too, which splits it "
                          "in two; beside itself, a graph's panel splits off a copy of "
-                         "the graph, with a terminal of its own; of a terminal showing a "
-                         "conversation's tab, as ai #3, that tab alone, into a panel "
+                         "the graph; of a terminal showing a conversation's tab, as ai "
+                         "#3, that tab alone, into a panel "
                          "beside that holds conversations' tabs alone and closes once "
                          "it holds none, a terminal's own tab being its one; of an "
                          "output panel showing a pin, that pin, into one of its own "
@@ -608,8 +608,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "beside itself, an output panel showing its project alone, or "
                          "its one pin, gets an empty one beside it, which graph pin "
                          "fills; into its own middle, as its plus, a panel gets a new "
-                         "tab: a graph's a copy, with a terminal of its own, a "
-                         "terminal's a new conversation's, as ai new starts one, an "
+                         "tab: a graph's a copy, a terminal's a new conversation's, as "
+                         "ai new starts one, an "
                          "editor's a file with no name yet, an "
                          "output panel empty pins; given a node a panel holds, as a "
                          "desk, moves that node, out of its stack too, shown or not, "
@@ -638,9 +638,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "changes and all, a copy a split added too, so panel show "
                          "brings it back as it was");
     _close = node.command("panel close <node>",
-                          "lets a copy a split or a plus added go, alone, with what it "
-                          "came with, as a graph's terminal, an editor's handing its "
-                          "files on, changes and all; given a panel its desk's "
+                          "lets a copy a split or a plus added go, alone, an editor's "
+                          "handing its files on, changes and all; given a panel its "
+                          "desk's "
                           "lines add, lets the kind of panel it is go from its desk, "
                           "every panel of the kind with its nodes and copies, so they "
                           "cost nothing, as a desk come without it, panel show of it, "
@@ -2381,7 +2381,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A tab of the panel's kind, as its plus adds one, showing, stacked with what it holds:
-  // a copy of the graph it shows, with a terminal of its own; in a terminal a new
+  // a copy of the graph it shows; in a terminal a new
   // conversation's, as its line starting one, ai new, makes, never a second terminal, so
   // a tab is in one place; in an editor a file with no name yet; each taking the keys;
   // in an output panel empty pins, which graph pin fills.
@@ -3441,10 +3441,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A graph splits beside itself into a copy showing what it shows from where it is, in
-  // a panel of its own at the side given, or in the middle as a tab of its own panel, and
-  // its terminal, the one its place reaches, into a copy as a tab of that terminal's
-  // panel, so each graph has a terminal of its own, which a press into the graph brings
-  // to the front.
+  // a panel of its own at the side given, or in the middle as a tab of its own panel. It
+  // brings no terminal, so the desk keeps one terminal tab.
   void split(VP::Call &call,
              const std::string graph, // copied: an edit may rebind the node naming it
              const std::string &panel,
@@ -3453,35 +3451,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           return owns(seated->name());
         }) >= static_cast<std::ptrdiff_t>(most_graphs))
       throw std::runtime_error(
-          std::format("{} seats {} graphs at most; panel close takes an added one away, "
-                      "with its terminal",
+          std::format("{} seats {} graphs at most; panel close takes an added one away",
                       nested() ? "a desk" : "a view",
                       most_graphs));
-    // Copied first: each edit replaces the view these point into.
-    const std::string terminal = terminal_of(graph);
-    const std::optional<Holder> holder =
-        terminal.empty() ? std::nullopt : holder_of(*call.view(_view), terminal);
     const Copy copy = add_copy(call, graph, graphs_port, _graphs->back()->name(), true);
     seat_or_join(call, copy.content, panel, panel, side);
-    if (!holder)
-      return;
-    const Copy typing = add_copy(call,
-                                 terminal,
-                                 terminals_port,
-                                 _terminals->back()->name(),
-                                 true,
-                                 chats_of(terminal));
-    connect(
-        call,
-        {.name = free_name(
-             call, std::format("{}-{}", short_name(parent_of(typing.node)), place_port)),
-         .from = {copy.node, std::string(place_port)},
-         .to = {{typing.node, std::string(place_port)}}});
-    join(call, typing.content, holder->panel);
-    // The keys go with the terminal tab shown, as a tab shown takes them, so typing
-    // never goes to the one the copy's now hides.
-    if (_typed && _typed->focus == terminal)
-      send(call, std::format("focus {}", typing.node));
   }
 
   // The node inside a content its room goes to, as a graph-editor's bar; none for none.
