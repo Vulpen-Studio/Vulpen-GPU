@@ -373,6 +373,8 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
             command.append(f"--{option}={fields[option]}")
     if fields.get("session"):
         command.append(f"--resume={fields['session']}")
+    if not OWN_COMMAND.match(fields.get("words", "")):
+        command.append("--include-partial-messages")  # Claude's text as it writes it
     if fields.get("turn", "").startswith(ASIDE):
         command.append("--no-session-persistence")
         if fields.get("session"):
@@ -628,13 +630,48 @@ def stop_claude(process: subprocess.Popen) -> None:
 class Telling:
     """What the person reads of a turn, in the order it came, its turn named first: reads
     one after another fold into one step, told before anything after them, or once
-    READS_WAIT passed with nothing after them."""
+    READS_WAIT passed with nothing after them; Claude's text a line at a time as it
+    writes it, each told once its line ends, the rest once its message comes whole."""
 
     def __init__(self, box: Path, turn: str, start: str):
         self.box, self.turn, self.start = box, turn, start
         self.lock = threading.Lock()
         self.reads: list[str] = []
         self.read_at = 0.0
+        self.message = ""  # the message Claude writes now
+        self.streams: dict[tuple[str, int], dict] = {}  # its text blocks so far, and told
+
+    def begin(self, message: str) -> None:
+        self.message = message
+
+    def stream(self, index: int, piece: str) -> None:
+        """A piece of a text block: the lines it ends, told."""
+        with self.lock:
+            block = self.streams.setdefault((self.message, index),
+                                            {"text": "", "told": 0, "whole": False})
+            block["text"] += piece
+            ended = block["text"].split("\n")[:-1]
+            if len(ended) > block["told"]:
+                self.tell_reads()
+                post(self.box, "say", "\n".join(
+                    [self.turn, *(line.translate(ASCII) for line in ended[block["told"]:])]))
+                block["told"] = len(ended)
+
+    def whole(self, message: str, text: str) -> list[str]:
+        """A text block come whole: the lines of it not told yet, the first of this
+        message's blocks not yet whole taken as it, as Claude Code sends a message's
+        blocks in their order."""
+        lines = text.translate(ASCII).split("\n")
+        if lines and not lines[-1]:
+            lines.pop()
+        with self.lock:
+            streamed = sorted((index, block) for (each, index), block in self.streams.items()
+                              if each == message and not block["whole"])
+            if not streamed:
+                return lines
+            block = streamed[0][1]
+            block["whole"] = True
+            return lines[block["told"]:]
 
     def say(self, lines: list[str]) -> None:
         with self.lock:
@@ -675,7 +712,14 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
     kind, subtype = event.get("type"), event.get("subtype")
     if event.get("parent_tool_use_id"):
         return None
-    if kind == "system" and subtype == "init":
+    if kind == "stream_event":
+        streamed = event.get("event") or {}
+        delta = streamed.get("delta") or {}
+        if streamed.get("type") == "message_start":
+            telling.begin((streamed.get("message") or {}).get("id", ""))
+        elif streamed.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
+            telling.stream(streamed.get("index", 0), delta.get("text", ""))
+    elif kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
         if not seen.get("aside"):
             post(telling.box, "session", f"{seen['turn']}\n{event.get('session_id', '')}")
@@ -690,11 +734,13 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
         seen["held"] = sum(usage.get(key) or 0 for key in HELD) or seen.get("held", 0)
         lines = []
         for block in event.get("message", {}).get("content", []):
-            if block.get("type") == "text":
+            if block.get("type") == "text" and seen.get("own"):
+                lines += plain(block.get("text", "").translate(ASCII))
+            elif block.get("type") == "text":
                 # Each line whole: the terminal wraps it to its panel's width, and anew
                 # as that changes, where a break made here would stay.
-                text = block.get("text", "").translate(ASCII)
-                lines += plain(text) if seen.get("own") else text.splitlines()
+                lines += telling.whole(event.get("message", {}).get("id", ""),
+                                       block.get("text", ""))
             elif block.get("type") == "tool_use" and block.get("name") == "Read":
                 if lines:
                     telling.say(lines)
