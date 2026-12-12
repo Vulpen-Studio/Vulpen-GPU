@@ -51,3 +51,8 @@ recipe = agent
 # to, and opens the whole diff in the editor, so a person reads a change before it lands.
 [node "cli.changes"]
 recipe = changes
+
+# search finds where words stand in the code, each place a reference a press jumps to,
+# and opens the whole list in the editor when the terminal shows only its first.
+[node "cli.search"]
+recipe = search

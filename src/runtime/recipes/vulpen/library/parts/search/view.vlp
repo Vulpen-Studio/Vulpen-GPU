@@ -1,0 +1,15 @@
+# The search part: one node whose operator is Search, which owns search, so a person
+# finds where words stand in the code without leaving vulpen. search lists each place in
+# the terminal as path:row and its row, a reference a press jumps to, and opens the whole
+# list in the editor when it holds more than the terminal lists. Its program param names
+# what runs its script; its script param the script, from this folder, which runs git
+# grep and writes what it found beside this manifest.
+[manifest]
+version = 1
+
+# "But God hath revealed them unto us by his Spirit: for the Spirit searcheth all things,
+# yea, the deep things of God." 1 Corinthians 2:10
+
+[node "search"]
+param = program=python3
+param = script=../../../../../../tools/search.py
