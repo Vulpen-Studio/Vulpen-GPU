@@ -152,8 +152,9 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 constexpr std::uint32_t label_room = 6 * rows_most + 11;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
-// selection and its step's dot or item's bullet, and a field row's selection.
-constexpr std::uint32_t rect_room = 9 + 4 * rows_most;
+// selection, its step's dot or item's bullet and the rule above a sticky line, and a
+// field row's selection.
+constexpr std::uint32_t rect_room = 9 + 5 * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -2673,7 +2674,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The pieces shown, from the scroll's first, the newest at the bottom: each behind what
   // of it is selected, its runs, and a step's dot; each at its indent, so a place in it
   // lies its bytes from the piece's first along. A problem's fix label shows over the
-  // end of the piece it is beside, which leaves it room and a blank.
+  // end of the piece it is beside, which leaves it room and a blank. A rule of a pixel
+  // runs above each line of a sticky word, as an ai question, so turns read apart.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
@@ -2691,6 +2693,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                           .extent = {region.extent.x, static_cast<std::uint32_t>(cell.y)},
                           .role = spoken_role,
                           .clear = spoken_clear};
+      if (kept.look == Look::typed && kept.head > 0 && piece.bytes.from == 0 && row > 0 &&
+          parts_turns(_rows.pieces[_rows.scroll.first() + row - 1]))
+        rects[count++] = {.offset = {region.offset.x, at.y},
+                          .extent = {region.extent.x, rule_width},
+                          .role = VP_VIEW::role("border")};
       if (const auto selection = select(piece, kept, at, cell))
         rects[count++] = *selection;
       const bool beside = fix && fix->second.offset.y == at.y;
@@ -2779,6 +2786,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                    static_cast<std::uint32_t>(cell.y)),
               .role = VP_VIEW::role("muted")},
              shown);
+  }
+
+  // Whether a rule parts a line of a sticky word, as an ai question, from the row above
+  // it: a blank row, so the rule crosses no words, and each turn of a conversation
+  // starts under a line of its own.
+  bool parts_turns(const Piece &above) const {
+    return _rows.scrollback[above.row - _rows.dropped].text.empty();
   }
 
   // A row's runs of color, each as much of it as a piece shows, up to the most cells
