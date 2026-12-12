@@ -650,7 +650,9 @@ int Runtime::run() {
     // replayed so far, rather than ending the run the session goes on in.
     if (!_options.restart.empty())
       try {
-        _commands.source(_options.restart, true);
+        // An app's view whose carried line was refused comes back whole, as its file.
+        for (const std::string &view : _commands.source(_options.restart, true))
+          _views->as_file(view);
         _log.write(Level::info,
                    Tag::run,
                    std::format("restarted: replayed {}", _options.restart.string()));

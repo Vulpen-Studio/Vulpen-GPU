@@ -698,51 +698,73 @@ std::string_view Views::nowhere(const Hosted &hosted) const {
 // An app's view goes as it is, not as its edits ran: no save of its own marks where its
 // file holds it, so its edits since it was hosted may name a view that a host's save
 // since rewrote its file without, as the ide presenting a project closed before the
-// start view was saved, which a replay refuses. Its lines go last, as hosting them needs
-// the views it takes windows from hosted. One its lines cannot make goes as its edits
-// ran, as before.
-std::string Views::unsaved(const std::filesystem::path &folder, Lines lines) const {
-  std::vector<CommandLog::Mark> marks;
+// start view was saved, which a replay refuses. The edits of the other views go first,
+// as an app's lines may take the window of a view they host beside it; then the apps'
+// lines, each after the lines of the app hosting it, as the views go in the order they
+// were hosted; then the edits of the views an app hosts, which its lines host again. One
+// no lines make comes back as its manifest holds it, with the views it hosts, which the
+// log says (C09).
+std::string Views::unsaved(const std::filesystem::path &folder, Lines lines) {
+  std::vector<CommandLog::Mark> first;
+  std::vector<CommandLog::Mark> inside;
   std::string made;
+  std::vector<std::string> carried;
+  std::vector<std::string> back;
+  const auto within = [&](const Hosted &hosted, const std::vector<std::string> &apps) {
+    for (const Hosted *host = this->hosted(hosted.parent); host && !host->name.empty();
+         host = this->hosted(host->parent))
+      if (std::ranges::find(apps, host->name) != apps.end())
+        return true;
+    return false;
+  };
   for (const std::unique_ptr<Hosted> &hosted : _hosted) {
     if (hosted->removed)
       continue;
-    if (const std::optional<std::vector<std::string>> carried =
-            as_it_is(*hosted, lines)) {
-      for (const std::string &line : *carried)
+    if (within(*hosted, back)) {
+      _wiring.log.write(Level::warn,
+                        Tag::run,
+                        std::format("quit restart: {} is not hosted again, as the app's "
+                                    "view hosting it comes back as its manifest holds it",
+                                    hosted->name));
+      continue;
+    }
+    if (!hosted->name.empty() && !project(hosted->current())) {
+      const std::optional<std::vector<std::string>> lines_of = as_it_is(*hosted, lines);
+      (lines_of ? carried : back).push_back(hosted->name);
+      for (const std::string &line : lines_of.value_or(std::vector<std::string>()))
         made += std::format("{}: {}\n", hosted->name, line);
       continue;
     }
-    marks.push_back({hosted->name, hosted->marked});
+    (within(*hosted, carried) ? inside : first).push_back({hosted->name, hosted->marked});
   }
-  return _port.session().after(marks, folder) + made;
+  return _port.session().after(first, folder) + made +
+         _port.session().after(inside, folder);
 }
 
-// The lines from its manifest to the view, for a view hosted that is no project; none
-// for the others, and for one its manifest does not load or no lines make.
+// The lines from its manifest to the view, each refused as a replay would refuse it, as
+// for one that leaves the view unable to unfold; none for one its manifest does not load
+// or no lines make, which then comes back as its manifest holds it, the log saying why.
 std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
-                                                        Lines lines) const {
-  if (hosted.name.empty() || project(hosted.current()))
-    return std::nullopt;
+                                                        Lines lines) {
   std::vector<std::string> beside;
   if (const Hosted *const host = this->hosted(hosted.parent))
     for (const Child &child : host->current().children)
       if (child.name != hosted.name)
         beside.push_back(child.name);
-  std::string why = "no lines from its manifest make it as it is";
+  std::string why;
   try {
     View file = Manifest::load(hosted.current().file);
     Manifest::refresh(file);
-    if (std::optional<std::vector<std::string>> made =
-            lines(file, hosted.current(), beside))
-      return made;
+    return lines(file, hosted.current(), beside, this);
   } catch (const std::runtime_error &failure) {
     why = failure.what();
   }
-  _wiring.log.write(
-      Level::info,
-      Tag::run,
-      std::format("a restart replays {}'s edits as they ran: {}", hosted.name, why));
+  _wiring.log.write(Level::warn,
+                    Tag::run,
+                    std::format("quit restart: {} comes back as {} holds it: {}",
+                                hosted.name,
+                                hosted.current().file.string(),
+                                why));
   return std::nullopt;
 }
 
@@ -828,14 +850,32 @@ void Views::relist() {
 }
 
 // The manifest as it is now, and over it the edits since its file last held the view, as
-// a restart replays them (V08), so a view a command hosted, as the ide the arguments
-// name, runs on, and no edit is lost; their mark stays, as the file holds them no more
-// than before. Hosting follows once they all ran, so no view goes and comes back anew
-// between two of them. Throws, the view left as it runs, for a manifest that does not
-// load, or that names a view which cannot be hosted.
+// a restart replays a project's (V08), so a view a command hosted, as the ide the
+// arguments name, runs on, and no edit is lost; their mark stays, as the file holds them
+// no more than before.
 void Views::reread(Hosted &hosted) {
   const CommandLog::Mark mark{hosted.name, hosted.marked};
-  const std::string unsaved = _port.session().after(std::span(&mark, 1), {});
+  read_again(hosted, _port.session().after(std::span(&mark, 1), {}));
+}
+
+void Views::as_file(std::string_view name) {
+  Hosted *const found = hosted(name);
+  if (!found || found->name.empty() || project(found->current()))
+    return;
+  read_again(*found, {});
+  _wiring.log.write(Level::warn,
+                    Tag::run,
+                    std::format("restart: {} comes back as {} holds it, as a line of it "
+                                "was refused",
+                                found->name,
+                                found->current().file.string()));
+}
+
+// The manifest as it is now, and over it the lines given. Hosting follows once they all
+// ran, so no view goes and comes back anew between two of them. Throws, the view left as
+// it runs, for a manifest that does not load, or that names a view which cannot be
+// hosted.
+void Views::read_again(Hosted &hosted, std::string_view unsaved) {
   auto view = std::make_unique<View>(read(_wiring.log, hosted.current().file));
   auto flat = flat_of(*view, _recipes);
   std::unique_ptr<View> was = std::exchange(hosted.edited, std::move(view));

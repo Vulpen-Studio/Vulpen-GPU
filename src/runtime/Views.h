@@ -99,15 +99,21 @@ public:
   std::vector<std::pair<std::string, std::filesystem::path>> roots() const;
   // The lines that make one view into another, Edits::lines, which Runtime hands on, as
   // the views follow the edits and include none of them.
-  using Lines = std::optional<std::vector<std::string>> (*)(const View &from,
-                                                            const View &to,
-                                                            std::span<const std::string>);
+  using Lines = std::vector<std::string> (*)(const View &from,
+                                             const View &to,
+                                             std::span<const std::string>,
+                                             ViewLookup *views);
   // What the views' manifests do not hold yet: each hosted view's edits since it was
-  // hosted or saved, in the order they ran, a line each, a file named from
-  // the folder, as the log names it; then each app's view hosted as the lines from its
-  // manifest to it make it. Replayed on the same manifests, they rebuild the views as
-  // they are (V08), as a restart does.
-  std::string unsaved(const std::filesystem::path &folder, Lines lines) const;
+  // hosted or saved, in the order they ran, a line each, a file named from the folder,
+  // as the log names it; but each app's view as the lines from its manifest to it make
+  // it, or none, which then comes back as its manifest holds it, as the log says.
+  // Replayed on the same manifests, they rebuild the views as they are (V08), as a
+  // restart does.
+  std::string unsaved(const std::filesystem::path &folder, Lines lines);
+  // A restart's, once a line of an app's view was refused: the view as its manifest
+  // holds it, whole rather than replayed in part, as the log says; any other view keeps
+  // the lines that ran before it, as its edits ran.
+  void as_file(std::string_view name);
   // After a live build: the next frame's schedules of the views of those names, as the
   // build tree mirrors them, take what it rebuilt, and each node the files its folder
   // holds; the others stay as they run, as a rebuild of the ide costs a frame. A manifest
@@ -164,8 +170,7 @@ private:
   bool played() override;
   void command(Call &call) override;
   Hosted *hosted(std::string_view name) const;
-  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted,
-                                                   Lines lines) const;
+  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted, Lines lines);
   // A change of a project's save point that undo takes back with the line running.
   void moves_with_step(const std::string &name,
                        std::function<void(Hosted &, bool)> change);
@@ -213,6 +218,7 @@ private:
   void write(Hosted &hosted);
   void reload(Hosted &hosted);
   void reread(Hosted &hosted);
+  void read_again(Hosted &hosted, std::string_view unsaved);
 
   const Wiring &_wiring;
   Commands &_port; // which says the view a command addresses, and the current view

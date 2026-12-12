@@ -853,7 +853,8 @@ void Commands::write_since(std::size_t from) {
       _views->write(view);
 }
 
-void Commands::source(const std::filesystem::path &file, bool past_refusals) {
+std::vector<std::string> Commands::source(const std::filesystem::path &file,
+                                          bool past_refusals) {
   // A name the system cannot even look up, as one too long for it, is unreadable too.
   std::error_code unread;
   const std::filesystem::path path =
@@ -917,6 +918,7 @@ void Commands::source(const std::filesystem::path &file, bool past_refusals) {
     }
   }
   _sourcing.pop_back();
+  return refused;
 }
 
 std::vector<std::string> Commands::replay(std::string_view lines) {
