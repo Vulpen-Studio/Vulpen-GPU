@@ -77,8 +77,9 @@ enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
 // before its words ends, or for a row of help where what the command does starts, for an
 // answer in columns where its last starts, which the pieces it wraps to hang under, how
 // many bytes of its words a sticky word takes, the role of its > once its answer is
-// known, the accent's until then, and whether a node printed it, which shows it on a
-// band.
+// known, the accent's until then, whether a node printed it, which shows it on a band,
+// and whether the log reported it as a problem, an error or a warning, whose fix a press
+// asks for.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -89,6 +90,7 @@ struct Shown {
   Look look = Look::plain;
   std::uint32_t mark = VP_VIEW::role("accent");
   bool spoken = false;
+  bool problem = false;
 };
 
 // A run of a row's color: the byte of its text it starts at, and its role; no_role draws
@@ -102,8 +104,9 @@ using Tints = std::array<Tint, runs_most>;
 
 // What a reference in a row is, which a press on it opens: a path, as src/x.cpp:12, an ID
 // the ids param's files define, as V07, or a span between backticks, which a press tells
-// apart as it opens it: a line to type, a path or a name.
-enum class Points : std::uint8_t { path, id, quoted };
+// apart as it opens it: a line to type, a path or a name; or the label a problem's row
+// shows at its right, as ai fix, which begins a line asking for its fix.
+enum class Points : std::uint8_t { path, id, quoted, fix };
 
 // A reference's bytes in its row, and what it is.
 struct Reference {

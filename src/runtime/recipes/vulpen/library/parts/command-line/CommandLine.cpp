@@ -97,6 +97,12 @@ constexpr std::string_view asks_mark = " (asks)";
 // The word after a sticky word that starts a conversation, as ai new: words typed in the
 // own tab start one so, unless a tab it started so here holds nothing yet.
 constexpr std::string_view new_word = "new";
+// The word after the first sticky word that a problem's row offers at its right while
+// the pointer is over it, as ai fix: a press begins that line with the problem's rows
+// after it, for the person to send as it is or add to first, so claude is asked only
+// once they send it (A00); past the most bytes the line takes, the rows are cut.
+constexpr std::string_view fix_word = "fix";
+constexpr std::size_t fix_most = 1000;
 // What a right press on a tab opens, as menu.ini names its sections: a conversation's
 // lines, its #tag pressed, and the terminal's own, its node pressed.
 constexpr std::string_view chat_menu = "chat";
@@ -142,8 +148,9 @@ constexpr std::string_view redo_line = "redo";
 constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
 constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
-// A row's runs of color, a Label each, and the prompt's and each field row's two.
-constexpr std::uint32_t label_room = 6 * rows_most + 8;
+// A row's runs of color, a Label each, the prompt's and each field row's two, and a
+// problem's fix label.
+constexpr std::uint32_t label_room = 6 * rows_most + 9;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
 // selection and its step's dot, and a field row's selection.
@@ -1049,6 +1056,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // shift held.
   void point(VP::Cook &frame) {
     const Grid grid = this->grid();
+    _fixes =
+        !_sticky.empty() && problem_at(grid) && names_command(frame, _sticky.front());
     for (const VP::Event &event : frame.input().events()) {
       const bool inside = VP_VIEW::contains(*_area, _pointer);
       if (event.kind == VP::Event::Kind::pointer) {
@@ -2036,9 +2045,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Each line of the text a row, in from the lines typed, as what a line answers, a row
-  // in columns wrapping under its last. A step answered, as ai's receipt, stands apart
-  // from the line it answers by a blank row, as the rows it brings come under it.
-  void show(std::string_view text, std::uint32_t role) {
+  // in columns wrapping under its last, each a problem's where the log reported the text
+  // as one. A step answered, as ai's receipt, stands apart from the line it answers by a
+  // blank row, as the rows it brings come under it.
+  void show(std::string_view text, std::uint32_t role, bool problem = false) {
     if (_terminal) { // printed in place of the line typed, which is drawn again after
       if (!text.empty())
         _terminal->print(text);
@@ -2047,6 +2057,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     end_band();
     for (const std::string_view line : lines_of(text)) {
       Shown row = step_or(line, role);
+      row.problem = problem;
       if (row.look == Look::step && !_rows.scrollback.empty() &&
           _rows.scrollback.back().look != Look::step)
         keep({});
@@ -2140,7 +2151,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t node = output_mark.size() + 1;
     if (line.level <= VP::Level::warn || !text.starts_with(output_mark) ||
         named == std::string_view::npos || named <= node)
-      return show(text, role_of(line));
+      return show(text, role_of(line), line.level <= VP::Level::warn);
     std::string_view printed = text.substr(named + node_end.size());
     std::string speaker(text.substr(node, named - node));
     if (const std::size_t mark = mark_of(printed); mark > 0) {
@@ -2431,6 +2442,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         _pointer.y >= static_cast<float>(grid.bottom) ||
         _pointer.x < static_cast<float>(grid.left))
       return std::nullopt;
+    if (const auto fix = fix_at(grid); fix && VP_VIEW::contains(fix->second, _pointer))
+      return Pointed{fix->first, {0, 0, Points::fix}};
     const Mark at = mark_at(grid, true);
     const Shown &row = _rows.scrollback[at.row - _rows.dropped];
     if (row.look == Look::typed || row.look == Look::ran || row.look == Look::speaker)
@@ -2445,6 +2458,70 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             at.row,
             {row.lead + found[each].from, row.lead + found[each].to, found[each].kind}};
     return std::nullopt;
+  }
+
+  // The row the pointer is over among the rows shown, by its row counted from the first
+  // ever kept, where the log reported it as a problem; none over any other, or over the
+  // room above the first row.
+  std::optional<std::size_t> problem_at(const Grid &grid) const {
+    const std::size_t shown = rows_from_first(grid);
+    if (!grid.room || shown == 0 || !VP_VIEW::contains(rows_area(grid), _pointer) ||
+        _pointer.y >= static_cast<float>(grid.bottom) ||
+        _pointer.y < static_cast<float>(grid.bottom - static_cast<std::int32_t>(shown) *
+                                                          _font->font.cell.y))
+      return std::nullopt;
+    const std::size_t row = mark_at(grid, true).row;
+    return _rows.scrollback[row - _rows.dropped].problem ? std::optional(row)
+                                                         : std::nullopt;
+  }
+
+  // The fix label of the problem's row the pointer is over, as ai fix, at the right of
+  // the piece of it the pointer is over, so it shows where the person looks, a row
+  // wrapped over more than the area shows too: the row, and where the label shows; none
+  // while the first sticky word is no command, or the columns leave no room for it
+  // beside the row's words.
+  std::optional<std::pair<std::size_t, VP_VIEW::Rect>> fix_at(const Grid &grid) const {
+    const std::optional<std::size_t> row = _fixes ? problem_at(grid) : std::nullopt;
+    const auto cells =
+        static_cast<std::int32_t>(_sticky.empty() ? 0 : _sticky.front().size() + 1) +
+        static_cast<std::int32_t>(fix_word.size());
+    if (!row || grid.columns < 2 * cells)
+      return std::nullopt;
+    const glm::ivec2 cell(_font->font.cell);
+    const auto shown = static_cast<std::int32_t>(rows_from_first(grid));
+    const std::int32_t top = grid.bottom - shown * cell.y;
+    const std::int32_t at =
+        std::clamp(static_cast<std::int32_t>(_pointer.y) - top, 0, shown * cell.y - 1) /
+        cell.y;
+    return std::pair(
+        *row,
+        VP_VIEW::Rect{
+            .offset = {grid.left + (grid.columns - cells) * cell.x, top + at * cell.y},
+            .extent = glm::uvec2(static_cast<std::uint32_t>(cells * cell.x),
+                                 static_cast<std::uint32_t>(cell.y))});
+  }
+
+  // The line a press on a problem's fix label begins: the first sticky word, fix: and
+  // the problem's rows, with those around it the log reported as problems, as a build's
+  // error and the compiler's rows under it, each trimmed, cut at a blank past the most
+  // it takes.
+  std::string fix_line(std::size_t row) const {
+    std::size_t first = row - _rows.dropped;
+    std::size_t last = first;
+    while (first > 0 && _rows.scrollback[first - 1].problem)
+      --first;
+    while (last + 1 < _rows.scrollback.size() && _rows.scrollback[last + 1].problem)
+      ++last;
+    std::string line = std::format("{} {}:", _sticky.front(), fix_word);
+    for (std::size_t at = first; at <= last && line.size() < fix_most; ++at)
+      if (const std::string_view text = VP::trim(_rows.scrollback[at].text);
+          !text.empty())
+        line.append(" ").append(text);
+    if (line.size() > fix_most) {
+      line.resize(line.rfind(' ', fix_most - one_or_more.size()));
+      line.append(one_or_more);
+    }
+    return line;
   }
 
   // A line under the reference pointed at, as much of it as a piece shows.
@@ -2474,6 +2551,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (pointed.row < _rows.dropped ||
         pointed.row - _rows.dropped >= _rows.scrollback.size())
       return;
+    if (pointed.reference.kind == Points::fix)
+      return bring_line(fix_line(pointed.row), Way::begin);
     const Reference &reference = pointed.reference;
     std::string_view word =
         std::string_view(_rows.scrollback[pointed.row - _rows.dropped].text)
@@ -2587,12 +2666,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The pieces shown, from the scroll's first, the newest at the bottom: each behind what
   // of it is selected, its runs, and a step's dot; each at its indent, so a place in it
-  // lies its bytes from the piece's first along.
+  // lies its bytes from the piece's first along. A problem's fix label shows over the
+  // end of the piece it is beside, which leaves it room and a blank.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
     const VP_VIEW::Rect region = rows_area(grid);
     const std::size_t shown = rows_from_first(grid);
+    const auto fix = fix_at(grid);
     for (std::size_t row = 0; row < shown; ++row) {
       const Piece &piece = _rows.pieces[_rows.scroll.first() + row];
       const Shown &kept = _rows.scrollback[piece.row - _rows.dropped];
@@ -2606,7 +2687,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                           .clear = spoken_clear};
       if (const auto selection = select(piece, kept, at, cell))
         rects[count++] = *selection;
-      lay_out_row(text, kept, piece, at, cell);
+      const bool beside = fix && fix->second.offset.y == at.y;
+      const auto room = (fix ? fix->second.offset.x - at.x : 0) / cell.x - 1;
+      lay_out_row(text,
+                  kept,
+                  piece,
+                  at,
+                  cell,
+                  beside ? static_cast<std::size_t>(std::max(room, 0))
+                         : std::string_view::npos);
       if (const auto dot = dot_of(kept, piece, at, cell))
         rects[count++] = *dot;
       if (_hovered && _hovered->row == piece.row)
@@ -2624,20 +2713,38 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             .extent = {Caret::width, static_cast<std::uint32_t>(cell.y)},
             .role = VP_VIEW::role("muted")};
     }
+    if (!fix)
+      return;
+    const VP_VIEW::Rect &label = fix->second;
+    text.add({.offset = label.offset,
+              .extent = label.extent,
+              .role = VP_VIEW::role("highlight")},
+             _sticky.front());
+    text.append(" ");
+    text.append(fix_word);
+    if (_hovered && _hovered->reference.kind == Points::fix)
+      rects[count++] = {.offset =
+                            label.offset +
+                            glm::ivec2(0, cell.y - static_cast<std::int32_t>(rule_width)),
+                        .extent = {label.extent.x, rule_width},
+                        .role = VP_VIEW::role("accent")};
   }
 
-  // A row's runs of color, each as much of it as a piece shows.
+  // A row's runs of color, each as much of it as a piece shows, up to the most cells
+  // given it.
   void lay_out_row(Labels &text,
                    const Shown &row,
                    const Piece &piece,
                    glm::ivec2 at,
-                   glm::ivec2 cell) const {
+                   glm::ivec2 cell,
+                   std::size_t most = std::string_view::npos) const {
     Tints runs;
     const std::size_t made = runs_of(row, _ids, runs);
     const std::size_t first = piece.bytes.from;
-    const std::size_t past = row.look == Look::wait
-                                 ? std::min(shown_end(piece), first + dots_shown())
-                                 : shown_end(piece);
+    const std::size_t past =
+        std::min(row.look == Look::wait ? std::min(shown_end(piece), first + dots_shown())
+                                        : shown_end(piece),
+                 most == std::string_view::npos ? std::string_view::npos : first + most);
     for (std::size_t at_run = 0; at_run < made; ++at_run) {
       const std::size_t end = at_run + 1 < made ? runs[at_run + 1].from : row.text.size();
       const std::size_t from = std::max(runs[at_run].from, first);
@@ -3505,6 +3612,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   Ids _ids;
   std::vector<std::string> _id_files;
   bool _ids_read = true;
+  bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
   std::optional<Pointed> _hovered;
   std::optional<Pointed> _pressed_on;
   // The least rows a drag of the rule above the field left it, and whether the rule is

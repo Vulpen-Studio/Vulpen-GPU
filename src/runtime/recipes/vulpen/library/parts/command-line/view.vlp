@@ -22,7 +22,10 @@
 # ai new starts one, unless a tab it started so still holds nothing. type asks marks the
 # tab of each conversation that asks the person, and type begin alone shows the own tab
 # again, as the own tab's press does by panel focus terminal; its close mark hides its
-# panel.
+# panel. A row the log reported as a problem, an error or a warning, shows the first
+# sticky word and fix at its right while the pointer is over it, as ai fix, where that
+# word is a command: a press begins that line in the field with the problem's rows after
+# it, for the person to send or add to.
 [manifest]
 version = 1
 
