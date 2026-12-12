@@ -31,6 +31,7 @@ renames it, so the other never reads half of one; the reader removes what it rea
 """
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -765,17 +766,74 @@ def described(name: str, given: dict, start: str, whole: bool = False) -> str:
     verb, key = USES.get(name, (f"use {name}", ""))
     value = str(given.get(key, "")) if key else ""
     if key.endswith("_path") and value:
-        value = shortened(value, start)
+        row = row_of(value, given)
+        value = shortened(value, start) + (f":{row}" if row else "")
     elif name == "Bash":
         value = from_start(value, start)
     return f"{verb} {value.splitlines()[0] if whole and value else clipped(value)}".rstrip()
 
 
+def row_of(path: str, given: dict) -> int | None:
+    """The row of the file an edit starts at, or a read from, so the step and the question
+    name it as a reference a press jumps to: where the old text is, or the new where the
+    edit ran already; a write's and a whole read's, none."""
+    if given.get("offset"):
+        return int(given["offset"]) if str(given["offset"]).isdigit() else None
+    edits = given.get("edits") or [given]
+    old, new = str(edits[0].get("old_string", "")), str(edits[0].get("new_string", ""))
+    if not old and not new:
+        return None
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    at = text.find(old) if old else -1
+    at = at if at >= 0 else (text.find(new) if new else -1)
+    return text.count("\n", 0, at) + 1 if at >= 0 else None
+
+
+def changed(old: str, new: str) -> list[str]:
+    """What an edit changes, as diff rows: - for a line it takes out, + for one it puts
+    in, blanks before one it keeps; a run of kept lines longer than three shows its first
+    and last, with ... between."""
+    before, after = old.splitlines(), new.splitlines()
+    rows = []
+    for tag, b1, b2, a1, a2 in difflib.SequenceMatcher(None, before, after,
+                                                        autojunk=False).get_opcodes():
+        if tag == "equal":
+            kept = before[b1:b2]
+            rows += [f"  {line}" for line in (kept if len(kept) <= 3
+                                              else [kept[0], "...", kept[-1]])]
+            continue
+        rows += [f"- {line}" for line in before[b1:b2]]
+        rows += [f"+ {line}" for line in after[a1:a2]]
+    return rows
+
+
+def edit_rows(given: dict) -> list[str] | None:
+    """An edit's or a write's diff rows, or None for another tool: a write of a file that
+    is there shows against it; a new one, as all put in."""
+    if "old_string" in given or "edits" in given:
+        rows = []
+        for edit in given.get("edits") or [given]:
+            rows += (["  ..."] if rows else []) + changed(str(edit.get("old_string", "")),
+                                                          str(edit.get("new_string", "")))
+        return rows
+    if "content" in given and "file_path" in given:
+        try:
+            was = Path(given["file_path"]).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            was = ""
+        return changed(was, str(given["content"]))
+    return None
+
+
 def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
-    """All a question asks to do, as the person reads it before ai yes: a command's or a
-    plan's lines whole, else the tool's input."""
+    """All a question asks to do, as the person reads it before ai yes: an edit's change as
+    diff rows; a command's or a plan's lines whole; else the tool's input."""
+    rows = edit_rows(given)
     text = given.get("command") or given.get("plan") or json.dumps(given, indent=1)
-    lines = str(text).splitlines()
+    lines = rows if rows is not None else str(text).splitlines()
     if len(lines) > most:
         lines = lines[:most] + [f"... {len(lines) - most} lines more"]
     return [f"    {line}" for line in lines]

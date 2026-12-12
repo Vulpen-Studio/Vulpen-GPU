@@ -48,6 +48,11 @@ constexpr std::uint32_t sticky_role = VP_VIEW::role("number");
 constexpr std::uint32_t speaker_role = VP_VIEW::role("number");
 constexpr std::uint32_t worked_role = VP_VIEW::role("string");
 constexpr std::uint32_t refused_role = VP_VIEW::role("error");
+// A row a node prints as a change's diff, four blanks in as the details of a question
+// are: a line put in shows in the green of a line that worked, one taken out in the red
+// of one refused, so a person reads an edit before allowing it (A00).
+constexpr std::string_view added_mark = "    + ";
+constexpr std::string_view removed_mark = "    - ";
 constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
 
 // A log line's color: problems in their own, so they stand out as on the console; what

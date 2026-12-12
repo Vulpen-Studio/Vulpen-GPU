@@ -2182,6 +2182,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (row.look == Look::plain)
         row.hang =
             blanks + (text.substr(blanks).starts_with(item_mark) ? item_mark.size() : 0);
+      if (row.look == Look::plain && text.starts_with(added_mark))
+        row.role = worked_role;
+      if (row.look == Look::plain && text.starts_with(removed_mark))
+        row.role = refused_role;
       return keep(std::move(row));
     }
     _rows.helping = asks_help(text.substr(blanks + ran_mark.size()));
