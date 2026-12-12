@@ -401,7 +401,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const std::size_t across = cell.x == 0 ? 0 : _place->extent.x / cell.x;
     _scroll.fit(_rows.size(), fit, _rows.size() - std::min(_rows.size(), fit));
     _columns.fit(_widest, across, _widest - std::min(_widest, across));
-    reveal(fit);
+    reveal(fit, across);
     pointed(frame, area);
     thumbs(frame, area);
     if (_scroll.first() == _first && fit == _fit && _columns.first() == _left)
@@ -574,18 +574,21 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   // The row tree show asked for, or a key selected, in view once the rows list it and a
-  // row fits, as its panel shown again gives the area room: down, and across as far as
-  // its name shows, from its start where it fits no more, which a deep row in a narrow
-  // tree needs.
-  void reveal(std::size_t fit) {
+  // row fits, as its panel shown again gives the area room: down, and across only where
+  // its name starts out of view, as a deep row in a narrow tree does, then as far as its
+  // name shows, from its start where it fits no more. A row whose name starts in view
+  // leaves the columns be, so the top's names keep their first letters.
+  void reveal(std::size_t fit, std::size_t across) {
     if (_revealing.empty() || fit == 0)
       return;
     const auto row = std::ranges::find(_rows, _revealing, &Entry::path);
     if (row == _rows.end())
       return;
     _scroll.show(static_cast<std::size_t>(row - _rows.begin()));
-    _columns.show(cells_of(*row) - 1);
-    _columns.show(margin_cells + row->depth * level_cells + shut_mark.size());
+    const std::size_t start = margin_cells + row->depth * level_cells + shut_mark.size();
+    if (start < _columns.first() || start >= _columns.first() + across)
+      _columns.show(cells_of(*row) - 1);
+    _columns.show(start);
     _revealing.clear();
   }
 
