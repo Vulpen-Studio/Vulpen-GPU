@@ -10,6 +10,10 @@
       under ask, ask, which asks the person in Vulpen's terminal before Claude acts. The
       plugin's .mcp.json starts it in a person's own Claude Code, which then drives the
       Vulpen that runs from its folder.
+  agent.py revert MAILBOX TURN NUMBER
+      Takes back the changes of conversation NUMBER's newest turn not yet taken back,
+      as the snapshots ask took around it hold them, unless a file changed since; says
+      how it went in that conversation, as TURN, and ends it.
   agent.py where
       Names the Claude Code ask runs, or exits naming why there is none.
   agent.py lifeboat WORDS
@@ -25,7 +29,11 @@ renames it, so the other never reads half of one; the reader removes what it rea
                several conversations answer at once: say (lines to print), session (the
                conversation's id), end (a turn ended), run (a line to run as typed, and
                allowed after it once the person allowed it), log (asks for the log), ask
-               (a question for the person), beat (the turn's bridge lives)
+               (a question for the person), beat (the turn's bridge lives), status (the
+               plan's use, once a turn ended)
+Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
+files in a git repository: the working tree before and after it as git trees, and the
+repository's top; N.diff holds the newest such turn's changes, for ai diff.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), answer (yes or no, and why)
 """
@@ -38,6 +46,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -79,6 +88,12 @@ EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
 USAGE_SECONDS = 30
 USE_SESSION = re.compile(r"^Current session: (\d+)% used", re.M)
 USE_WEEK = re.compile(r"^Current week \(all models\): (\d+)% used", re.M)
+# A turn's snapshots: the working tree as a git tree before and after it, written through
+# an index of their own, so the person's stage stays as it is. Vulpen's own state beside
+# each manifest stays out, as its files change while a turn runs.
+SNAPSHOT_SECONDS = 60
+SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
+TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
 SERVER = "vulpen"
 TOOL_PREFIX = f"mcp__{SERVER}__"
 PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
@@ -494,6 +509,100 @@ def ask(box: Path, turn: str) -> None:
     status(box, turn)
 
 
+def git(top: str, *arguments: str, given: str | None = None,
+        environment: dict | None = None) -> str:
+    """What git answers in the folder; raises where it fails."""
+    return subprocess.run(["git", "-C", top, *arguments], input=given, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", check=True,
+                          timeout=SNAPSHOT_SECONDS, env=environment).stdout
+
+
+def snapshot(start: str) -> tuple[str, str] | None:
+    """The working tree as a git tree, files git ignores left out, through a copy of the
+    index, so the person's stage stays as it is: the repository's top, and the tree. None
+    outside a repository, or where git fails or takes too long (A03)."""
+    if not start:
+        return None
+    try:
+        top = git(start, "rev-parse", "--show-toplevel").strip()
+        index = Path(start, git(start, "rev-parse", "--git-path", "index").strip())
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "index"
+            if index.is_file():
+                shutil.copyfile(index, copy)
+            environment = {**os.environ, "GIT_INDEX_FILE": str(copy)}
+            git(top, "add", "-A", "--", ".", SNAPSHOT_LEFT_OUT, environment=environment)
+            return top, git(top, "write-tree", environment=environment).strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
+                 after: tuple[str, str] | None) -> str:
+    """Where the turn changed files, a row for it in the conversation's N.turns and its
+    changes in N.diff, and a step naming the files, the lines that show and take them
+    back; nothing where it changed none, or no snapshot was taken."""
+    if not before or not after or before[0] != after[0] or before[1] == after[1]:
+        return ""
+    top = before[0]
+    try:
+        files = git(top, "diff", "--name-only", before[1], after[1]).split()
+        (box.parent / f"{chat}.diff").write_text(
+            git(top, "diff", before[1], after[1]), encoding="utf-8")
+        with open(box.parent / f"{chat}.turns", "a", encoding="utf-8") as turns:
+            turns.write(f"{before[1]}\t{after[1]}\t{top}\n")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return (f"· changed {clipped(', '.join(files))}: `ai #{chat} diff` shows how, "
+            f"`ai #{chat} revert` takes it back\n")
+
+
+def revert(box: Path, turn: str, number: str) -> None:
+    """Says how taking back went in the conversation, then ends, whatever failed."""
+    try:
+        try:
+            said = taken_back(box.parent, number)
+        except Exception as failure:  # noqa: BLE001: whatever it was, the terminal names it
+            said = f"· did not take back #{number}'s turn: {failure}"
+        post(box, "say", f"{turn}\n{said}")
+    finally:
+        post(box, "end", turn)
+
+
+def taken_back(folder: Path, number: str) -> str:
+    """The newest turn of the conversation not yet taken back that changed files: its
+    changes reversed onto the working tree, its row marked taken, and N.diff the turn's
+    before it that still stands, or none. Refused, naming the files, where one changed
+    since, as the reversed changes would not apply."""
+    held = folder / f"{number}.turns"
+    rows = held.read_text(encoding="utf-8").splitlines() if held.is_file() else []
+    standing = [at for at, row in enumerate(rows) if not row.startswith(TAKEN)]
+    if not standing:
+        return f"· #{number} has no turn that changed files left to take back"
+    at = standing[-1]
+    before, after, top = rows[at].split("\t", 2)
+    files = git(top, "diff", "--name-only", before, after).split()
+    reverse = git(top, "diff", "--binary", after, before)
+    try:
+        git(top, "apply", "--check", "-", given=reverse)
+    except subprocess.CalledProcessError:
+        now = snapshot(top)
+        since = set(git(top, "diff", "--name-only", after, now[1]).split()) if now else set()
+        named = [file for file in files if file in since] or files
+        return (f"· did not take back #{number}'s turn: {', '.join(named)} changed since; "
+                f"take those back by hand, or ask claude")
+    git(top, "apply", "-", given=reverse)
+    rows[at] = f"{TAKEN}\t{rows[at]}"
+    held.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
+    diff = folder / f"{number}.diff"
+    if len(standing) > 1:
+        earlier, later, where = rows[standing[-2]].split("\t", 2)
+        diff.write_text(git(where, "diff", earlier, later), encoding="utf-8")
+    else:
+        diff.unlink(missing_ok=True)
+    return f"· took back #{number}'s turn: {', '.join(files)}"
+
+
 def status(box: Path, turn: str) -> None:
     """The plan's use once a turn ended, for the part to show at the right of each
     terminal's field, so the person sees it as they type: the five-hour session's and the
@@ -526,6 +635,7 @@ def answer(box: Path, turn: str) -> str:
     if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
         environment.pop(EFFORT_FIRST, None)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
+    before = snapshot(fields.get("start", "")) if fields.get("chat", "0") != "0" else None
     began = time.monotonic()
     told_file = told(box, blocks["help"], turn)
     process = subprocess.Popen(claude_command(program, fields, box, blocks["help"], told_file),
@@ -566,8 +676,10 @@ def answer(box: Path, turn: str) -> str:
     reader.join(timeout=1)
     if relaying.is_alive():  # words it could not hand are back before the end goes
         relaying.join(timeout=1)
-    return closing(result, stopped.is_set(), errors, process.returncode,
-                   time.monotonic() - began, held(result, seen))
+    changed = kept_changes(box, fields.get("chat", ""), before,
+                           snapshot(fields.get("start", "")) if before else None)
+    return changed + closing(result, stopped.is_set(), errors, process.returncode,
+                             time.monotonic() - began, held(result, seen))
 
 
 def hand(process: subprocess.Popen, typed: dict, words: str) -> bool:
@@ -1158,6 +1270,8 @@ def lifeboat(words: str) -> None:
 def main() -> None:
     if len(sys.argv) == 4 and sys.argv[1] == "ask":
         ask(Path(sys.argv[2]), sys.argv[3])
+    elif len(sys.argv) == 5 and sys.argv[1] == "revert":
+        revert(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
         serve()
     elif len(sys.argv) == 2 and sys.argv[1] == "where":

@@ -34,12 +34,18 @@ constexpr std::array<Form, 2> forms{
       "asks in conversation n; alone, goes back to it and shows its log and the "
       "claude --resume line that goes on in it in a shell; a number none holds starts "
       "one"}}};
-constexpr std::array<Form, 10> options{
+constexpr std::array<Form, 12> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
      {"ai remove <value>...",
       "removes conversations by their numbers, as #3, with their logs and their tabs; "
       "each goes by itself 30 days after it was last asked in"},
      {"ai stop", "ends claude's answer; the conversation keeps what it said"},
+     {"ai diff",
+      "opens what the conversation's newest turn that changed files changed, as a "
+      "diff"},
+     {"ai revert",
+      "takes back the changes of the conversation's newest turn not taken back yet, "
+      "unless a file changed since"},
      {"ai yes [<value>...]",
       "lets claude do what it asks to; with nothing asked, says yes and the words to it"},
      {"ai no [<value>...]", "does not let claude, and tells it what to do instead"},

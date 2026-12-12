@@ -177,6 +177,10 @@ class Agent final : public VP::Operator {
         return answer(call, *asking, words);
     if (rest.empty() && word == "stop")
       return stop(call, only);
+    if (rest.empty() && word == "diff")
+      return show_changes(call, only);
+    if (rest.empty() && word == "revert")
+      return take_back(call, only);
     if (rest.empty() && (word == "new" || head == "/clear"))
       return forget(call);
     if (word == "remove" && !rest.empty() &&
@@ -623,10 +627,11 @@ class Agent final : public VP::Operator {
         if (!selected.ends_with('\n'))
           selected.append("\n");
       }
-    return std::format("session {}\nmode {}\neffort {}\nmodel {}\ntools {}\nstart "
-                       "{}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}selected "
+    return std::format("session {}\nchat {}\nmode {}\neffort {}\nmodel {}\ntools "
+                       "{}\nstart {}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}selected "
                        "{}\n{}words\n{}",
                        chat.session,
+                       chat.number,
                        _mode,
                        _effort,
                        _model,
@@ -641,6 +646,51 @@ class Agent final : public VP::Operator {
                        std::ranges::count(selected, '\n'),
                        selected,
                        words);
+  }
+
+  // ai diff: what the newest turn of the conversation, the one named or the one the view
+  // goes on in, changed of the files, as the bridge kept it once that turn ended, opened
+  // as a file, as the changes part opens the working tree's diff.
+  void show_changes(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    if (number == 0)
+      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+    const std::optional<std::string> file =
+        _held.file_of(call.files(), number, diff_extension);
+    if (!file)
+      throw std::runtime_error(
+          std::format("#{} holds no changes to show: none of its turns changed files "
+                      "in a git repository, or each was taken back",
+                      number));
+    call.commands().send(std::format("open {}", *file));
+    call.reply(
+        std::format("opened what #{}'s newest turn that changed files changed", number));
+  }
+
+  // ai revert: the bridge takes back the changes of the conversation's newest turn not
+  // taken back yet, unless a file changed since, and says how it went in the
+  // conversation, as an aside does; not while it answers, as that turn may change more.
+  void take_back(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    if (number == 0)
+      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+    if (const Chat *const chat = _chats.find(number); chat && chat->answering)
+      throw std::runtime_error(std::format(
+          "claude answers in #{}; `ai #{} stop` ends it first", number, number));
+    refuse_missing_bridge();
+    const std::string turn = std::format("{}{}", aside_name, ++_asides);
+    try {
+      call.processes().start(
+          _program,
+          std::vector<std::string>{
+              _bridge, "revert", _mailbox.string(), turn, std::to_string(number)});
+    } catch (const std::runtime_error &failure) {
+      throw std::runtime_error(
+          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+    }
+    _chats.started(turn, number);
+    call.reply(std::format(
+        "{}asked to take back #{}'s newest turn that changed files", step_mark, number));
   }
 
   // The bridge ends Claude's run when it reads the stop; what it said by then still

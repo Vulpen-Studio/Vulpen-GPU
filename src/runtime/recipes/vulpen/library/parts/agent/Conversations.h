@@ -33,10 +33,15 @@ namespace {
 // transcripts by default (A03).
 constexpr auto held_for = std::chrono::days(30);
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
-// each view goes on in, and each one's log, as <number>.log.
+// each view goes on in, and each one's log, as <number>.log; and where the bridge keeps
+// a conversation's turns that changed files, as <number>.turns, with the newest one's
+// changes, as <number>.diff, which go with it.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
+constexpr std::string_view diff_extension = ".diff";
+constexpr std::array<std::string_view, 3> held_extensions{
+    log_extension, diff_extension, ".turns"};
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
@@ -256,7 +261,8 @@ public:
   }
 
   // The rows given, but those last asked in 30 days ago; a log goes with its row, as ai
-  // remove takes one away or as it ages, and a log of none, as a hand removed its row.
+  // remove takes one away or as it ages, and a log of none, as a hand removed its row;
+  // its turns and their changes with it.
   void keep(VP::FilePort &files, std::vector<Conversation> held) const {
     const std::int64_t oldest =
         seconds_now() -
@@ -265,7 +271,7 @@ public:
                   [oldest](const Conversation &each) { return each.used < oldest; });
     files.save(path(conversations_file), text_of(held));
     for (const std::string &name : files.list(_folder.string()))
-      if (const auto number = log_number(name);
+      if (const auto number = held_number(name);
           number && std::ranges::find(held, *number, &Conversation::number) == held.end())
         files.remove(path(name));
   }
@@ -315,6 +321,14 @@ public:
     return currents;
   }
 
+  // A conversation's file of the kind, as 3.diff, where the bridge wrote one; none
+  // where it wrote none.
+  std::optional<std::string>
+  file_of(VP::FilePort &files, std::size_t number, std::string_view kind) const {
+    const std::string name = std::format("{}{}", number, kind);
+    return there(files, name) ? std::optional(path(name)) : std::nullopt;
+  }
+
   void
   keep_currents(VP::FilePort &files,
                 std::span<const std::pair<std::string, std::size_t>> currents) const {
@@ -335,11 +349,13 @@ private:
     return (_folder / name).string();
   }
 
-  // The number a log's file name holds; none for any other file.
-  static std::optional<std::size_t> log_number(std::string_view name) {
-    return name.ends_with(log_extension) ? number_of<std::size_t>(name.substr(
-                                               0, name.size() - log_extension.size()))
-                                         : std::nullopt;
+  // The number a conversation's file's name holds, a log's or its turns'; none for any
+  // other file.
+  static std::optional<std::size_t> held_number(std::string_view name) {
+    for (const std::string_view extension : held_extensions)
+      if (name.ends_with(extension))
+        return number_of<std::size_t>(name.substr(0, name.size() - extension.size()));
+    return std::nullopt;
   }
 
   std::filesystem::path _folder;
