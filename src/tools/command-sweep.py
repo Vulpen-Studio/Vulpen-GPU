@@ -1540,6 +1540,10 @@ SEEN = [
          State("two", loads=("bf-one", "bf-two"), current="bf-one"),
          ["view close force bf-one", "view switch", "view save force", "@restart"],
          ("ide", "bf-two")),
+    # The ide hosting a project: the ide's lines host it again, then its own edits run.
+    Seen("a project the ide hosts, edited, then quit restart", State("ide"),
+         ["ide: view add kid {tree}/projects/bf-three/view.vlp",
+          "kid: param set wave amplitude 2", "@restart"], ("ide", "kid")),
     Seen("quit restart inside a node", State("inside", loads=("bf-one",),
                                              current="bf-one", then=("cd corners",)),
          ["@restart"], ("ide", "bf-one")),
