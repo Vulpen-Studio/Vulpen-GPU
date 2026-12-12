@@ -97,11 +97,17 @@ public:
   // The folders the live scan watches, each view's, by the name the build tree mirrors
   // the view by, which names its target.
   std::vector<std::pair<std::string, std::filesystem::path>> roots() const;
+  // The lines that make one view into another, Edits::lines, which Runtime hands on, as
+  // the views follow the edits and include none of them.
+  using Lines = std::optional<std::vector<std::string>> (*)(const View &from,
+                                                            const View &to,
+                                                            std::span<const std::string>);
   // What the views' manifests do not hold yet: each hosted view's edits since it was
   // hosted or saved, in the order they ran, a line each, a file named from
-  // the folder, as the log names it. Replayed on the same manifests, they rebuild the
-  // views as they are (V08), as a restart does.
-  std::string unsaved(const std::filesystem::path &folder) const;
+  // the folder, as the log names it; then each app's view hosted as the lines from its
+  // manifest to it make it. Replayed on the same manifests, they rebuild the views as
+  // they are (V08), as a restart does.
+  std::string unsaved(const std::filesystem::path &folder, Lines lines) const;
   // After a live build: the next frame's schedules of the views of those names, as the
   // build tree mirrors them, take what it rebuilt, and each node the files its folder
   // holds; the others stay as they run, as a rebuild of the ide costs a frame. A manifest
@@ -158,6 +164,8 @@ private:
   bool played() override;
   void command(Call &call) override;
   Hosted *hosted(std::string_view name) const;
+  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted,
+                                                   Lines lines) const;
   // A change of a project's save point that undo takes back with the line running.
   void moves_with_step(const std::string &name,
                        std::function<void(Hosted &, bool)> change);

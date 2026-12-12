@@ -2,6 +2,9 @@
 
 #include "runtime/Operator.h"
 
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -39,6 +42,13 @@ public:
   // both are hosted, as a GUI presents a project; a manifest names none of them (V03).
   static void
   connect(View &view, Connection connection, std::span<const std::string> beside = {});
+  // The edits, a line each, that make the view from into to, as a restart carries an
+  // app's view: as it is, not as the edits that made it ran, which may name a view a
+  // save since rewrote its host without (V08). Each line is checked by running it on a
+  // copy of from; none where they cannot make it exactly, as for a value holding a blank
+  // or other views hosted. beside: as connect takes it.
+  static std::optional<std::vector<std::string>>
+  lines(const View &from, const View &to, std::span<const std::string> beside);
 
 private:
   void command(Call &call) override;

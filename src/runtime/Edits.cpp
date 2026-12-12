@@ -976,6 +976,140 @@ void Edits::connect(View &view,
   view.connections.push_back(std::move(connection));
 }
 
+namespace {
+
+// A word a line carries as it is: the command port splits a line at its blanks, and a
+// file of lines at its ends, so a word holding either, or none, would arrive otherwise.
+bool carried(std::string_view word) {
+  return !word.empty() && word.find_first_of(blanks) == std::string_view::npos &&
+         word.find('\n') == std::string_view::npos;
+}
+
+// What a node gives one of its words, in its words' order: a param or an image a value
+// each.
+std::vector<std::string> values_of(const Node &node, std::string_view key) {
+  std::vector<std::string> values;
+  for (Word &word : words_of(node))
+    if (word.key == key)
+      values.push_back(std::move(word.value));
+  return values;
+}
+
+// Alike as far as lines make a view: the nodes by name and words, in order, the
+// connections and the views hosted. Where an edit came from, and what a node's folder
+// holds, no line gives.
+bool alike(const View &one, const View &other) {
+  const auto words = [](const Node &node) {
+    std::vector<std::pair<std::string_view, std::string>> pairs;
+    for (Word &word : words_of(node))
+      pairs.emplace_back(word.key, std::move(word.value));
+    return pairs;
+  };
+  return std::ranges::equal(one.nodes,
+                            other.nodes,
+                            [&](const Node &node, const Node &again) {
+                              return node.name == again.name &&
+                                     words(node) == words(again);
+                            }) &&
+         one.connections == other.connections &&
+         std::ranges::equal(
+             one.children, other.children, [](const Child &child, const Child &again) {
+               return child.name == again.name && child.file == again.file;
+             });
+}
+
+} // namespace
+
+// Nodes gone first, with the nodes inside them, then the words of the nodes kept, the
+// nodes new, which node add lists last, and each node moved to its place in turn: as
+// lines make a node only after the node it is inside, moving one before the node in its
+// place never moves one placed already. Then the connections: those of to from its first
+// on that the copy holds alike and in order stay, and the rest are made again in to's
+// order, as connect lists one last. Hosting is the host's (V03), so views hosted
+// otherwise take none.
+std::optional<std::vector<std::string>>
+Edits::lines(const View &from, const View &to, std::span<const std::string> beside) {
+  if (!std::ranges::equal(from.children, to.children, [](const Child &a, const Child &b) {
+        return a.name == b.name && a.file == b.file;
+      }))
+    return std::nullopt;
+  View made = from;
+  std::vector<std::string> lines;
+  const auto run = [&](Change change,
+                       std::string_view usage,
+                       const std::vector<std::string> &arguments) {
+    if (!std::ranges::all_of(arguments, carried))
+      fail("{} {}: a word no line carries", usage, arguments.front());
+    const std::vector<std::string_view> words(arguments.begin(), arguments.end());
+    change(made, words, {.where = {}, .beside = beside});
+    std::string line(usage);
+    for (const std::string &argument : arguments)
+      line.append(" ").append(argument);
+    lines.push_back(std::move(line));
+  };
+  const auto named = [](const View &view, std::string_view name) {
+    return std::ranges::find(view.nodes, name, &Node::name) != view.nodes.end();
+  };
+  try {
+    for (const Node &node : from.nodes)
+      if (!named(to, node.name) && named(made, node.name))
+        run(node_remove, "node remove keep", {node.name});
+    for (const Node &node : to.nodes) {
+      const auto had = std::ranges::find(made.nodes, node.name, &Node::name);
+      if (had == made.nodes.end())
+        continue;
+      std::vector<std::string> arguments{node.name};
+      for (const std::string_view key : node_words)
+        if (const std::vector<std::string> is = values_of(node, key);
+            is != values_of(*had, key)) {
+          if (is.empty())
+            arguments.push_back(std::format("{}=", key));
+          for (const std::string &value : is)
+            arguments.push_back(std::format("{}={}", key, value));
+        }
+      if (arguments.size() > 1)
+        run(node_set, "node set", arguments);
+    }
+    for (const Node &node : to.nodes)
+      if (!named(made, node.name)) {
+        std::vector<std::string> arguments{node.name};
+        for (const Word &word : words_of(node))
+          arguments.push_back(std::format("{}={}", word.key, word.value));
+        run(node_add, "node add", arguments);
+      }
+    if (made.nodes.size() != to.nodes.size())
+      return std::nullopt;
+    for (std::size_t at = 0; at < to.nodes.size(); ++at)
+      if (made.nodes[at].name != to.nodes[at].name)
+        run(node_move, "node move", {to.nodes[at].name, made.nodes[at].name});
+    std::size_t kept = 0;
+    for (auto held = made.connections.begin(); kept < to.connections.size(); ++kept) {
+      held = std::ranges::find(held, made.connections.end(), to.connections[kept]);
+      if (held == made.connections.end())
+        break;
+      ++held;
+    }
+    const std::span<const Connection> keeping = std::span(to.connections).first(kept);
+    std::vector<std::string> going;
+    for (const Connection &connection : made.connections)
+      if (std::ranges::find(keeping, connection) == keeping.end())
+        going.push_back(connection.name);
+    for (const std::string &name : going)
+      run(disconnect, "disconnect", {name});
+    for (const Connection &connection : std::span(to.connections).subspan(kept)) {
+      std::vector<std::string> arguments{connection.name, connection.from.text()};
+      for (const Endpoint &end : connection.to)
+        arguments.push_back(end.text());
+      run(connect_ports, "connect", arguments);
+    }
+  } catch (const std::runtime_error &) {
+    return std::nullopt;
+  }
+  if (!alike(made, to))
+    return std::nullopt;
+  return lines;
+}
+
 // The schedule takes the edited view before the next frame, once for all the edits
 // since the last, so it sees only where they end: a node removed and added again in
 // between keeps its operator and buffers, as it does across a re-read of the manifest.

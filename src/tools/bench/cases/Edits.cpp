@@ -245,6 +245,48 @@ bool whole_or_none(Edit edit,
 
 constexpr std::string_view as_it_was = "refused, it leaves the view as it was";
 
+// The lines Edits::lines gives, joined, or none.
+std::string lines_shown(const View &from, const View &to) {
+  const std::vector<std::string> others = beside();
+  const std::optional<std::vector<std::string>> made = Edits::lines(from, to, others);
+  return made ? std::format("[{}]", joined(*made, "; ")) : std::string("none");
+}
+
+// A line as the command port runs it: the edit whose usage begins with its first words,
+// given the words after them.
+void replay(View &view, std::string_view line, const std::vector<std::string> &others) {
+  const std::vector<std::string_view> words = words_in(line);
+  for (const auto &edit : edits) {
+    std::vector<std::string_view> fixed;
+    for (const std::string_view word : words_in(edit.usage))
+      if (word.starts_with('<') || word.starts_with('['))
+        break;
+      else
+        fixed.push_back(word);
+    if (words.size() >= fixed.size() &&
+        std::ranges::equal(fixed, std::span(words).first(fixed.size()))) {
+      edit.change(view,
+                  std::span(words).subspan(fixed.size()),
+                  {.where = "case:1", .beside = others});
+      return;
+    }
+  }
+  throw std::runtime_error(std::format("no edit runs {}", line));
+}
+
+// The view as lines make it: its own name, where each edit came from, and what a folder
+// holds, apart.
+View bare(View view) {
+  view.name.clear();
+  for (Node &node : view.nodes) {
+    node.where.clear();
+    node.files.clear();
+  }
+  for (Child &child : view.children)
+    child.where.clear();
+  return view;
+}
+
 } // namespace
 
 void cases(Bench &bench) {
@@ -584,6 +626,70 @@ void cases(Bench &bench) {
       }
       rows.row(std::format("[{}] -> {}", joined(line, " "), said));
     }
+  });
+
+  // The lines a restart carries an app's view by, from its manifest to it as it is: from
+  // each world to each, and replayed a line at a time as the command port splits them,
+  // they make the second, unless the two host other views, which no line of theirs
+  // hosts (V03, V08).
+  bench.sweep("Edits.cpp/Edits::lines", lines_shown, domain::Type{}, domain::Type{});
+  bench.holds(
+      "Edits.cpp/Edits::lines",
+      "replayed on the first, they make the second; none only where the two host other "
+      "views",
+      [](const View &from, const View &to) {
+        const std::vector<std::string> others = beside();
+        const std::optional<std::vector<std::string>> made =
+            Edits::lines(from, to, others);
+        if (!made)
+          return worlds::whole(bare({.children = from.children})) !=
+                 worlds::whole(bare({.children = to.children}));
+        View replayed = from;
+        for (const std::string &line : *made)
+          replay(replayed, line, others);
+        return worlds::whole(bare(replayed)) == worlds::whole(bare(to));
+      },
+      domain::Type{},
+      domain::Type{});
+
+  // By hand: the ide's case, its file presenting nothing and the run presenting a view
+  // beside it; a node moved before the one in its place, with the node inside it; one
+  // inside moved before its own; a value a line cannot carry; the order of connections a
+  // line keeps and one it makes again; and the case where moving a node to its place
+  // would take one placed already with it.
+  bench.check("Edits.cpp/Edits::lines by hand", [](Rows &rows) {
+    using worlds::connection;
+    using worlds::node;
+    const View shows{.name = "ide", .nodes = {node("screen"), node("pane")}};
+    View presenting = shows;
+    presenting.connections = {
+        connection("present", "beside:", {"screen.picture", "pane.picture"})};
+    const View nested = worlds::first_hour()[3];
+    View moved = nested;
+    std::rotate(moved.nodes.begin(), moved.nodes.end() - 1, moved.nodes.end());
+    View inside{.name = "inside", .nodes = {node("a"), node("a.b"), node("a.c")}};
+    View swapped = inside;
+    std::swap(swapped.nodes[1], swapped.nodes[2]);
+    View blank = shows;
+    blank.nodes[0].params = {{"title", "a b"}};
+    const View chain = worlds::first_hour()[2];
+    View again = chain;
+    std::swap(again.connections[0], again.connections[1]);
+    again.connections[1].to.push_back({"a", "in"});
+    const View four{.name = "four",
+                    .nodes = {node("x"), node("y"), node("a"), node("a.b")}};
+    const View before{.name = "four",
+                      .nodes = {node("a.b"), node("y"), node("a"), node("x")}};
+    for (const auto &[what, from, to] :
+         std::vector<std::tuple<std::string_view, View, View>>{
+             {"presenting beside", shows, presenting},
+             {"presenting no more", presenting, shows},
+             {"b moved before ui", nested, moved},
+             {"a.c moved before a.b", inside, swapped},
+             {"a value with a blank", shows, blank},
+             {"ab after bc, a reader more", chain, again},
+             {"a.b before its own a, y between", four, before}})
+      rows.row(std::format("{} -> {}", what, lines_shown(from, to)));
   });
 }
 

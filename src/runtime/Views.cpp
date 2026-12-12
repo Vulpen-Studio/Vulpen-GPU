@@ -695,15 +695,58 @@ std::string_view Views::nowhere(const Hosted &hosted) const {
   return nowhere(host);
 }
 
-// Each once, as the apps share the recipes' folder.
-std::string Views::unsaved(const std::filesystem::path &folder) const {
+// An app's view goes as it is, not as its edits ran: no save of its own marks where its
+// file holds it, so its edits since it was hosted may name a view that a host's save
+// since rewrote its file without, as the ide presenting a project closed before the
+// start view was saved, which a replay refuses. Its lines go last, as hosting them needs
+// the views it takes windows from hosted. One its lines cannot make goes as its edits
+// ran, as before.
+std::string Views::unsaved(const std::filesystem::path &folder, Lines lines) const {
   std::vector<CommandLog::Mark> marks;
-  for (const std::unique_ptr<Hosted> &hosted : _hosted)
-    if (!hosted->removed)
-      marks.push_back({hosted->name, hosted->marked});
-  return _port.session().after(marks, folder);
+  std::string made;
+  for (const std::unique_ptr<Hosted> &hosted : _hosted) {
+    if (hosted->removed)
+      continue;
+    if (const std::optional<std::vector<std::string>> carried =
+            as_it_is(*hosted, lines)) {
+      for (const std::string &line : *carried)
+        made += std::format("{}: {}\n", hosted->name, line);
+      continue;
+    }
+    marks.push_back({hosted->name, hosted->marked});
+  }
+  return _port.session().after(marks, folder) + made;
 }
 
+// The lines from its manifest to the view, for a view hosted that is no project; none
+// for the others, and for one its manifest does not load or no lines make.
+std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
+                                                        Lines lines) const {
+  if (hosted.name.empty() || project(hosted.current()))
+    return std::nullopt;
+  std::vector<std::string> beside;
+  if (const Hosted *const host = this->hosted(hosted.parent))
+    for (const Child &child : host->current().children)
+      if (child.name != hosted.name)
+        beside.push_back(child.name);
+  std::string why = "no lines from its manifest make it as it is";
+  try {
+    View file = Manifest::load(hosted.current().file);
+    Manifest::refresh(file);
+    if (std::optional<std::vector<std::string>> made =
+            lines(file, hosted.current(), beside))
+      return made;
+  } catch (const std::runtime_error &failure) {
+    why = failure.what();
+  }
+  _wiring.log.write(
+      Level::info,
+      Tag::run,
+      std::format("a restart replays {}'s edits as they ran: {}", hosted.name, why));
+  return std::nullopt;
+}
+
+// Each once, as the apps share the recipes' folder.
 std::vector<std::pair<std::string, std::filesystem::path>> Views::roots() const {
   std::vector<std::pair<std::string, std::filesystem::path>> roots;
   for (const std::unique_ptr<Hosted> &hosted : _hosted)
