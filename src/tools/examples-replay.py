@@ -16,8 +16,9 @@ live build compiles each node as it comes, as in a person's run; the lines go to
 terminal on standard input, or are typed into the ide's terminal as keys. Each line is
 expected to run, or to be refused naming why. A finding is a line that does otherwise, a
 problem that stays once a copy is built, a warning, a live build that fails on files
-still there, a validation message or a sanitizer report (RVK00, A03), or vulpen ending or
-hanging. The copies go before the run and, without --keep, after it; what the run
+still there, a validation message or a sanitizer report (RVK00, A03), vulpen ending or
+hanging, or its exit at the end other than 0, or 1 for a line sent to be refused. The
+copies go before the run and, without --keep, after it; what the run
 rewrites in .vulpen/ folders as panels move and the graph zooms is put back, and the
 panels and projects a person's ide kept, which the run starts without, as the manifests
 have them, come back after it too. What vulpen
@@ -1285,6 +1286,22 @@ def gathered(example: str, run: Run, findings: list[Finding]) -> None:
     run.problems.clear()
 
 
+def unmeant(code: int | None, said: Path, sent: list[Step]) -> str | None:
+    """Why the run ended otherwise than the lines sent meant, or None: it ends with 0, or
+    with 1 for a line a step sent to be refused, a script's mistake, which the run's last
+    line names, the first piped line refused, as the view it was sent to fills it in."""
+    if code in (None, 0):
+        return None
+    ends = "{!!!} the run ends "
+    why = next((ends.removeprefix("{!!!} ") + line.split(ends, 1)[1].strip() for line in
+                reversed(said.read_text(errors="replace").splitlines()) if ends in line), "")
+    refused = why.removeprefix("the run ends with 1: a piped line was refused: ")
+    meant = [line for step in sent if step.refused and not step.ide for line in step.lines]
+    if code == 1 and refused != why and any(refused.endswith(line) for line in meant):
+        return None
+    return f"vulpen said {why!r}" if why else f"vulpen ended with exit {code}, unsaid"
+
+
 def last_said(said: Path) -> list[str]:
     """What vulpen said last, but the frames' barriers and the memory it made, as a run
     that ends or hangs says why there."""
@@ -1353,6 +1370,9 @@ def main() -> None:
                     run.send(gone(example.copy))
             gathered(at, run, findings)
             code = run.end()
+            if why := unmeant(code, said, [step for example in chosen
+                                           for step in example.steps]):
+                findings.append(Finding(at, why, last_said(said)))
         except Ended as ended:
             findings.append(Finding(at, str(ended), last_said(said)))
         finally:
@@ -1364,7 +1384,7 @@ def main() -> None:
             print(f"    {line}")
     if findings:
         print(f"\nwhat vulpen said is in {said}")
-    sys.exit(1 if findings or code != 0 else 0)
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":
