@@ -170,7 +170,7 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 
 ## The ide
 
-`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel that a drag of its tab moves. Click a file in the tree, or double-click one in the graph, to open it, and change it while the project runs.
+`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel that a drag of its tab moves. Double-click a file in the tree or in the graph to open it, and change it while the project runs.
 
 <details>
 <summary><b>Perform mode, the graph of a whole repository, and the ide inside its own graph</b></summary>
@@ -188,7 +188,7 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 
 ## The cli
 
-`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph.
+`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. With no window, `--size 1280x720` gives a run the frame size that a picture of it needs, as the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves one.
 
 ![The terminal: help, then ls and info on a project](docs/images/cli.png)
 
