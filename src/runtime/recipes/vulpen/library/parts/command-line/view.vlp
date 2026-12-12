@@ -5,7 +5,8 @@
 # find bar, on=find, its host param names the node whose control+f opens it, and its finds
 # param, which it may go without, the command its words go to, find unless set. Its
 # sticky param, which it may go without, names words a line may start with that stay
-# typed for the next line, as sticky=ai. In a window, the field it is typed in takes
+# typed for the next line, as sticky=ai; a command of the word typed over them, as
+# ai #1, runs as typed. In a window, the field it is typed in takes
 # several lines, shift+enter a break, and its rows param, one unless set, is the least
 # rows the field keeps, as a drag of the rule above it sets it. Its project param, as the
 # graph's, names the view a desk is for, : the start view alone: the last of a chain of

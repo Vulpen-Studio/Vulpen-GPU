@@ -1723,7 +1723,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // typed one by one.
   void submit(VP::Cook &frame) {
     ++_sent;
-    const std::string line = std::exchange(_field.line, {});
+    const std::string line = typed_over(frame, std::exchange(_field.line, {}));
     _field.caret = 0;
     _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
     if (line.find_first_not_of(" \n") == std::string::npos)
@@ -1766,6 +1766,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _field.line = ran.substr(0, head) + ' ';
       _field.caret = _field.line.size();
     }
+  }
+
+  // A line whose kept sticky head, as ai #2, a person typed a command of the sticky word
+  // over, as ai #1, ai new or ai alone: the command as typed, since sent behind the head
+  // it would be words asked in a new conversation, at a cost. Words to someone that
+  // start with the word stay as typed, where the head says.
+  std::string typed_over(VP::Cook &frame, std::string line) const {
+    const std::size_t head = sticky_head(line);
+    const std::size_t from = head == 0 ? head : line.find_first_not_of(' ', head);
+    if (head == 0 || from == std::string::npos)
+      return line;
+    const std::vector<std::string_view> words =
+        VP::words_in(std::string_view(line).substr(from));
+    if (std::ranges::find(_sticky, words.front()) == _sticky.end() ||
+        (words.size() > 1 && !words[1].starts_with(conversation_mark) &&
+         asks_words(frame.commands().usages(), words)))
+      return line;
+    return line.substr(from);
   }
 
   // The line a line typed runs, in the tab it runs in, shown from now: a line of a
