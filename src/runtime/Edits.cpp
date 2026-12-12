@@ -1082,20 +1082,16 @@ std::vector<std::string> Edits::lines(const View &from,
   const auto named = [](const View &view, std::string_view name) {
     return std::ranges::find(view.nodes, name, &Node::name) != view.nodes.end();
   };
-  // A node kept: the words that differ in one node set, but its params a key each where
-  // one of them holds a value no line carries, so one its manifest gave it stays as it
-  // is.
+  // A node kept: the words that differ in one node set, but its params a key each, so a
+  // param the manifest gave it stays as it is, as one with a value no line carries, and
+  // over a manifest read again, one written there by hand beside those the view changed;
+  // all of them in one node set where the keys alone leave them in another order.
   const auto set = [&](const Node &node, const Node &had) {
     const std::vector<Param> was = had.params;
     std::vector<std::string> arguments{node.name};
-    bool apart = false;
     for (const std::string_view key : node_words)
       if (const std::vector<std::string> is = values_of(node, key);
-          is != values_of(had, key)) {
-        if (key == "param" && !std::ranges::all_of(is, carried)) {
-          apart = true;
-          continue;
-        }
+          key != "param" && is != values_of(had, key)) {
         if (is.empty())
           arguments.push_back(std::format("{}=", key));
         for (const std::string &value : is)
@@ -1103,8 +1099,6 @@ std::vector<std::string> Edits::lines(const View &from,
       }
     if (arguments.size() > 1)
       run(node_set, "node set", arguments);
-    if (!apart)
-      return;
     for (const Param &param : was)
       if (std::ranges::find(node.params, param.key, &Param::key) == node.params.end())
         run(param_unset, "param unset", {node.name, param.key});
@@ -1112,6 +1106,14 @@ std::vector<std::string> Edits::lines(const View &from,
       if (const auto at = std::ranges::find(was, param.key, &Param::key);
           at == was.end() || at->value != param.value)
         run(param_set, "param set", {node.name, param.key, param.value});
+    const std::vector<std::string> is = values_of(node, "param");
+    if (values_of(*std::ranges::find(made.nodes, node.name, &Node::name), "param") == is ||
+        !std::ranges::all_of(is, carried))
+      return;
+    std::vector<std::string> all{node.name};
+    for (const std::string &value : is)
+      all.push_back(std::format("param={}", value));
+    run(node_set, "node set", all);
   };
   const auto hosts = [](const View &view, const Child &child) {
     return std::ranges::any_of(view.children, [&](const Child &each) {

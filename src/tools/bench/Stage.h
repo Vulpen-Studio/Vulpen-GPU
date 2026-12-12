@@ -53,7 +53,7 @@ struct Session {
   // edits Runtime registers beside it; throws as reading or building it does.
   void start(Stage &stage, const std::filesystem::path &manifest) {
     View view = Views::read(stage.log, manifest);
-    views.emplace(wiring, std::move(view), commands, stage.recipes);
+    views.emplace(wiring, std::move(view), commands, stage.recipes, &Edits::lines);
     commands.look_in(*views);
     edits.emplace(commands, *views);
   }

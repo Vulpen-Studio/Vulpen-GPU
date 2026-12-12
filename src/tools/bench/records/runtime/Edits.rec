@@ -23,7 +23,7 @@
 (view "chain" #756c4f17, view "empty" #983bd7a3) -> "[disconnect ab; disconnect bc; node remove keep a; node remove keep b; node remove keep c]"
 (view "chain" #756c4f17, view "hosting" #bb4b71a1) -> "[view add game game/view.vlp; disconnect ab; disconnect bc; node...e: show.picture]" (169 characters, hash 6e9c3127a9028a1e)
 (view "chain" #756c4f17, view "nested" #45098330) -> "[disconnect ab; disconnect bc; node remove keep a; node remove k...l.rects b.rects]" (193 characters, hash 016bf3fa9a3bbb99)
-(view "chain" #756c4f17, view "one" #ea05330d) -> "[disconnect ab; disconnect bc; node remove keep b; node remove keep c; node set a param=x=1]"
+(view "chain" #756c4f17, view "one" #ea05330d) -> "[disconnect ab; disconnect bc; node remove keep b; node remove keep c; param set a x 1]"
 (view "chain" #756c4f17, view "uses" #3db38939) -> "[disconnect ab; disconnect bc; node remove keep a; node remove keep b; node remove keep c; node add probe; node add tool recipe=lamp param=light.tint=1,1,1]"
 (view "empty" #983bd7a3, view "chain" #756c4f17) -> "[node add a; node add b; node add c; connect ab a.out b.in; connect bc b.out c.in]"
 (view "empty" #983bd7a3, view "empty" #983bd7a3) -> "[]"
@@ -43,7 +43,7 @@
 (view "nested" #45098330, view "nested" #45098330) -> "[]"
 (view "nested" #45098330, view "one" #ea05330d) -> "[disconnect rects; node remove keep ui; node remove keep b; node add a param=x=1]"
 (view "nested" #45098330, view "uses" #3db38939) -> "[disconnect rects; node remove keep ui; node remove keep b; node add probe; node add tool recipe=lamp param=light.tint=1,1,1]"
-(view "one" #ea05330d, view "chain" #756c4f17) -> "[node set a param=; node add b; node add c; connect ab a.out b.in; connect bc b.out c.in]"
+(view "one" #ea05330d, view "chain" #756c4f17) -> "[param unset a x; node add b; node add c; connect ab a.out b.in; connect bc b.out c.in]"
 (view "one" #ea05330d, view "empty" #983bd7a3) -> "[node remove keep a]"
 (view "one" #ea05330d, view "hosting" #bb4b71a1) -> "[view add game game/view.vlp; node remove keep a; node add show; connect window game: show.picture]"
 (view "one" #ea05330d, view "nested" #45098330) -> "[node remove keep a; node add ui; node add ui.panel param=rows=4; node add ui.panel.text; node add b; connect rects ui.panel.rects b.rects]"
@@ -112,6 +112,8 @@ b gone, a reads into c -> [disconnect ab; disconnect bc; node remove keep b; con
 b moved before ui -> [node move b ui]
 presenting beside -> [connect present beside: screen.picture pane.picture]
 presenting no more -> [disconnect present]
+y before x -> [node set screen param=y=2 param=x=1]
+y set again, x as it was -> [param set screen y 3]
 
 ## Edits.cpp/Edits::word
 ("", "") -> throws runtime_error: " has no value"

@@ -733,7 +733,8 @@ void cases(Bench &bench) {
   // makes again; a node gone, the connections first; a view hosted and its window
   // taken; a connection named as its port, which a restart connects by its name; and a
   // node inside another placed before it, with one between, which moving the other to
-  // its place takes along.
+  // its place takes along; params a key each, and as one node set where the keys alone
+  // leave them in another order.
   bench.check("Edits.cpp/Edits::lines by hand", [](Rows &rows) {
     using worlds::connection;
     using worlds::node;
@@ -767,6 +768,12 @@ void cases(Bench &bench) {
     kid.connections = {connection("seen", "kid:", {"screen.picture"})};
     View port = shows;
     port.connections = {connection("screen.out", "screen.out", {"pane.in"})};
+    View keyed = shows;
+    keyed.nodes[0].params = {{"x", "1"}, {"y", "2"}};
+    View rekeyed = keyed;
+    rekeyed.nodes[0].params[1].value = "3";
+    View reordered = keyed;
+    std::swap(reordered.nodes[0].params[0], reordered.nodes[0].params[1]);
     for (const auto &[what, from, to] :
          std::vector<std::tuple<std::string_view, View, View>>{
              {"presenting beside", shows, presenting},
@@ -779,7 +786,9 @@ void cases(Bench &bench) {
              {"b gone, a reads into c", chain, skipped},
              {"a view hosted, its window taken", shows, kid},
              {"a connection named as its port", shows, port},
-             {"a.b before its own a, y between", four, before}})
+             {"a.b before its own a, y between", four, before},
+             {"y set again, x as it was", keyed, rekeyed},
+             {"y before x", keyed, reordered}})
       rows.row(std::format("{} -> {}", what, lines_shown(from, to)));
   });
 }
