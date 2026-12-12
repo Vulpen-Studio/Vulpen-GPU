@@ -14,6 +14,9 @@
       Takes back the changes of conversation NUMBER's newest turn not yet taken back,
       as the snapshots ask took around it hold them, unless a file changed since; says
       how it went in that conversation, as TURN, and ends it.
+  agent.py guard MAILBOX TURN CHAT START
+      What Claude Code runs before each edit of ask's turn, as a hook: lets it go on to
+      ask the person where no other conversation edits now, else waits for that one.
   agent.py where
       Names the Claude Code ask runs, or exits naming why there is none.
   agent.py lifeboat WORDS
@@ -43,6 +46,7 @@ import difflib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -94,6 +98,15 @@ USE_WEEK = re.compile(r"^Current week \(all models\): (\d+)% used", re.M)
 SNAPSHOT_SECONDS = 60
 SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
 TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
+# One conversation edits at a time, so two never write over each other's lines, and each
+# turn's snapshots hold its own changes alone: the first turn to edit holds the mailbox's
+# .edits until it ends, its bridge touching it each beat; one not touched three beats is
+# left by a bridge that ended without its end. Another turn's edit waits a while for it.
+EDIT_LOCK = ".edits"
+EDITED = ".edited"  # touched as a turn that edited ends
+EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
+EDIT_LEFT_SECONDS = 3 * BEAT_SECONDS
+EDIT_WAIT_SECONDS = 300
 SERVER = "vulpen"
 TOOL_PREFIX = f"mcp__{SERVER}__"
 PROTOCOL = "2025-06-18"  # the MCP revision answered when the client names none
@@ -386,12 +399,18 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
         "command": sys.executable,
         "args": [str(Path(__file__).resolve()), "serve"],
         "env": {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", "")}}}}
+    guard = [sys.executable, str(Path(__file__).resolve()), "guard", str(box.resolve()),
+             fields.get("turn", ""), fields.get("chat", "0"), fields.get("start") or "."]
+    hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
+        "type": "command", "timeout": EDIT_WAIT_SECONDS + 60,
+        "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]}}
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
                f"--permission-mode={fields.get('mode') or 'manual'}",
                f"--plugin-dir={PLUGIN}", *tools_of(fields), "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
                f"--permission-prompt-tool={TOOL_PREFIX}ask",
                f"--allowedTools={allowed(fields.get('mode', ''))}",
+               f"--settings={json.dumps(hooks)}",
                f"--append-system-prompt-file={told_file}"]
     for option in ("effort", "model"):
         if fields.get(option, LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
@@ -603,6 +622,87 @@ def taken_back(folder: Path, number: str) -> str:
     return f"· took back #{number}'s turn: {', '.join(files)}"
 
 
+def holder(box: Path, left_too: bool = False) -> tuple[str, str] | None:
+    """The turn that holds the edits and its conversation, both empty while it takes
+    them; None where none does, or one left them, unless left_too."""
+    lock = box / EDIT_LOCK
+    try:
+        left = time.time() - lock.stat().st_mtime > EDIT_LEFT_SECONDS
+        turn, _, chat = lock.read_text(encoding="utf-8").partition("\t")
+    except OSError:
+        return None
+    return None if left and not left_too else (turn, chat)
+
+
+def guard(box: Path, turn: str, chat: str, start: str) -> None:
+    """Before an edit of the turn, as Claude Code's PreToolUse hook. Says nothing, so the
+    edit goes on to ask the person as any does, where the turn holds the edits, or takes
+    them where none does, with a snapshot of the working tree, as the turn's changes count
+    from there where another turn edited while it ran. Else waits for the turn that holds
+    them, saying so in the terminal once, and after EDIT_WAIT_SECONDS refuses the edit,
+    telling Claude why. Ends once the turn did, as after ai stop, when its bridge removed
+    the file of what Claude is told."""
+    sys.stdin.read()  # the edit itself, which the answer does not need
+    lock, running = box / EDIT_LOCK, box / f"{turn}.told"
+    end, told = time.monotonic() + EDIT_WAIT_SECONDS, False
+    while True:
+        try:
+            with open(lock, "x", encoding="utf-8") as taking:
+                taking.write(f"{turn}\t{chat}")
+        except FileExistsError:
+            held = holder(box)
+            if held is None:  # left by a bridge that ended, or freed just now
+                lock.unlink(missing_ok=True)
+                continue
+            if held[0] == turn:
+                return
+            name = f"#{held[1]}" if held[1] not in ("", "0") else "another turn"
+            if not told and held[0]:
+                post(box, "say", f"{turn}\n· waits for {name} to finish its edits")
+                told = True
+            if not running.exists():
+                return
+            if time.monotonic() > end:
+                print(json.dumps({"hookSpecificOutput": {
+                    "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                    "permissionDecisionReason": (
+                        f"{name} of this Vulpen still edits files after "
+                        f"{EDIT_WAIT_SECONDS // 60} min, and one conversation edits at a "
+                        "time: tell the person, who can stop it, and leave this edit")}}))
+                return
+            time.sleep(POLL_SECONDS * 10)
+        else:
+            if before := snapshot(start):
+                written(box / f"{turn}.before", "\t".join(before))
+            return
+
+
+def others_edited(box: Path, turn: str, since: float) -> bool:
+    """Whether another turn edited while this one ran: one that ended since, or one that
+    holds the edits now, even one its bridge left."""
+    try:
+        ended = (box / EDITED).stat().st_mtime > since
+    except OSError:
+        ended = False
+    held = holder(box, left_too=True)
+    return ended or (held is not None and held[0] != turn)
+
+
+def released(box: Path, turn: str) -> tuple[str, str] | None:
+    """Frees the edits where the turn holds them, marking that a turn edited; the
+    snapshot it took as it began to edit, or None where it never did."""
+    if (holder(box, left_too=True) or ("",))[0] == turn:
+        (box / EDITED).touch()
+        (box / EDIT_LOCK).unlink(missing_ok=True)
+    first = box / f"{turn}.before"
+    try:
+        top, _, tree = first.read_text(encoding="utf-8").partition("\t")
+        first.unlink()
+    except OSError:
+        return None
+    return (top, tree) if tree else None
+
+
 def status(box: Path, turn: str) -> None:
     """The plan's use once a turn ended, for the part to show at the right of each
     terminal's field, so the person sees it as they type: the five-hour session's and the
@@ -636,7 +736,7 @@ def answer(box: Path, turn: str) -> str:
         environment.pop(EFFORT_FIRST, None)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     before = snapshot(fields.get("start", "")) if fields.get("chat", "0") != "0" else None
-    began = time.monotonic()
+    began, since = time.monotonic(), time.time()
     told_file = told(box, blocks["help"], turn)
     process = subprocess.Popen(claude_command(program, fields, box, blocks["help"], told_file),
                                cwd=fields.get("start") or None, env=environment,
@@ -676,6 +776,10 @@ def answer(box: Path, turn: str) -> str:
     reader.join(timeout=1)
     if relaying.is_alive():  # words it could not hand are back before the end goes
         relaying.join(timeout=1)
+    others = others_edited(box, turn, since)
+    first_edit = released(box, turn)
+    if before and others:  # its changes count from its first edit, as another's came before
+        before = first_edit
     changed = kept_changes(box, fields.get("chat", ""), before,
                            snapshot(fields.get("start", "")) if before else None)
     return changed + closing(result, stopped.is_set(), errors, process.returncode,
@@ -754,6 +858,8 @@ def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Ev
             beaten = time.monotonic()
             try:
                 post(box, "beat", turn)
+                if (holder(box) or ("",))[0] == turn:
+                    os.utime(box / EDIT_LOCK)
             except OSError:
                 pass  # the next beat tries again
         if taken(stop) is not None or not beating():
@@ -1272,6 +1378,8 @@ def main() -> None:
         ask(Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 5 and sys.argv[1] == "revert":
         revert(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+    elif len(sys.argv) == 6 and sys.argv[1] == "guard":
+        guard(Path(sys.argv[2]), *sys.argv[3:])
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
         serve()
     elif len(sys.argv) == 2 and sys.argv[1] == "where":
