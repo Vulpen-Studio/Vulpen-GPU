@@ -35,7 +35,23 @@ constexpr std::uint32_t op_type_array = 28;
 constexpr std::uint32_t op_type_runtime_array = 29;
 constexpr std::uint32_t op_type_struct = 30;
 constexpr std::uint32_t op_type_pointer = 32;
+constexpr std::uint32_t op_function_parameter = 55;
 constexpr std::uint32_t op_variable = 59;
+constexpr std::uint32_t op_load = 61;
+constexpr std::uint32_t op_store = 62;
+constexpr std::uint32_t op_copy_memory = 63;
+constexpr std::uint32_t op_access_chain = 65;
+constexpr std::uint32_t op_in_bounds_access_chain = 66;
+constexpr std::uint32_t op_ptr_access_chain = 67;
+constexpr std::uint32_t op_in_bounds_ptr_access_chain = 70;
+constexpr std::uint32_t op_copy_object = 83;
+constexpr std::uint32_t op_atomic_store = 228;
+// The atomics that write, each with its pointer third: exchange to xor in one run.
+constexpr std::uint32_t op_atomic_exchange = 229;
+constexpr std::uint32_t op_atomic_xor = 242;
+constexpr std::uint32_t op_atomic_f_min = 5614;
+constexpr std::uint32_t op_atomic_f_max = 5615;
+constexpr std::uint32_t op_atomic_f_add = 6035;
 constexpr std::uint32_t op_decorate = 71;
 constexpr std::uint32_t op_member_decorate = 72;
 constexpr std::uint32_t mode_local_size = 17;
@@ -81,6 +97,12 @@ struct Module {
   // Pointer type, variable.
   std::vector<std::pair<std::uint32_t, std::uint32_t>> outputs, inputs;
   std::array<std::uint32_t, 3> workgroup_size{};
+  // The type of each pointer a load or a parameter makes, and the block of the buffer
+  // each pointer into a read-only one reaches; the blocks a store or an atomic writes
+  // through one. glslang lets a shader write a buffer_reference it declares readonly,
+  // while the engine places the barriers from that declaration (V10).
+  std::unordered_map<std::uint32_t, std::uint32_t> pointer_types, read_only;
+  std::vector<std::uint32_t> written_read_only;
 
   // An index past what SPIR-V allows comes only from a damaged file, which would ask for
   // gigabytes, or past index + 1 wrapping to 0, write beyond the list.
@@ -148,8 +170,58 @@ void decorate_member(Module &module, std::span<const std::uint32_t> operands) {
   }
 }
 
+// The block of the read-only buffer a pointer reaches into; 0 for any other pointer.
+std::uint32_t read_only_block(const Module &module, std::uint32_t pointer) {
+  if (const auto into = module.read_only.find(pointer); into != module.read_only.end())
+    return into->second;
+  const auto type = module.pointer_types.find(pointer);
+  if (type == module.pointer_types.end())
+    return 0;
+  const auto pointed = module.types.find(type->second);
+  if (pointed == module.types.end() || pointed->second.at(0) != spirv::op_type_pointer ||
+      pointed->second.at(1) != spirv::storage_physical_storage_buffer)
+    return 0;
+  const std::uint32_t block = pointed->second.at(2);
+  const auto members = module.members.find(block);
+  return members != module.members.end() && !members->second.empty() &&
+                 members->second.front().non_writable
+             ? block
+             : 0;
+}
+
+// A store, an atomic or a copy writing through a pointer into a read-only buffer.
+void writes(Module &module, std::uint32_t pointer) {
+  if (const std::uint32_t block = read_only_block(module, pointer); block != 0)
+    module.written_read_only.push_back(block);
+}
+
 void read(Module &module, std::uint32_t opcode, std::span<const std::uint32_t> operands) {
+  if (opcode >= spirv::op_atomic_exchange && opcode <= spirv::op_atomic_xor)
+    return writes(module, at(operands, 2));
   switch (opcode) {
+    case spirv::op_load:
+    case spirv::op_function_parameter:
+      module.pointer_types[at(operands, 1)] = at(operands, 0);
+      break;
+    case spirv::op_access_chain:
+    case spirv::op_in_bounds_access_chain:
+    case spirv::op_ptr_access_chain:
+    case spirv::op_in_bounds_ptr_access_chain:
+    case spirv::op_copy_object:
+      if (const std::uint32_t block = read_only_block(module, at(operands, 2));
+          block != 0)
+        module.read_only[at(operands, 1)] = block;
+      break;
+    case spirv::op_store:
+    case spirv::op_copy_memory:
+    case spirv::op_atomic_store:
+      writes(module, at(operands, 0));
+      break;
+    case spirv::op_atomic_f_min:
+    case spirv::op_atomic_f_max:
+    case spirv::op_atomic_f_add:
+      writes(module, at(operands, 2));
+      break;
     case spirv::op_name: {
       const std::uint32_t id = at(operands, 0);
       module.names[id] = literal(operands.subspan(1));
@@ -421,6 +493,14 @@ Shader::Shader(const std::filesystem::path &spirv) : _words(read_words(spirv)) {
     std::tie(_fields, _block_size) = pass_block(module);
     std::tie(_frame, _frame_size) = frame_block(module);
   });
+  // Named by its source, as Sum.comp, which is what the person wrote it in.
+  if (!module.written_read_only.empty()) {
+    const auto name = module.names.find(module.written_read_only.front());
+    fail("{} writes a {}, a buffer VP_READS declares read only, so no barrier guards the "
+         "write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES",
+         spirv.stem().string(),
+         name == module.names.end() ? std::string("buffer") : name->second);
+  }
 }
 
 std::span<const std::uint32_t> Shader::words() const {

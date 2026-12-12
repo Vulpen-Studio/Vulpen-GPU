@@ -6,28 +6,26 @@ RV03), before anything wrong reaches the GPU: a manifest that says a thing twice
 cut short, C++ and a shader that disagree on a name or a type, a node whose C++
 registers several operators and which names none, a connection whose ends disagree, a
 dispatch that leaves a workgroup part full or counts no invocations, a draw that writes,
-a node inside no node, a file named by a command or a manifest, a node's command without
-its help, registered twice or failing when it runs, a view that uses a library recipe
-as it is, a library recipe that uses one the library lacks, uses itself, or names a
-node the one it uses lacks, a C++ output of a type no other node can name, a C++ input
-of another type than its writer's, a C++ struct whose members sit elsewhere than the
-shader's, C++ writing more elements than its buffer holds, an image C++ fills that
-nothing samples, C++ uploading other than an image's count of pixels, C++ pixels other
-than the image's format takes, a format there is not, image clear of a port that fills
-no image, a key there is not, a count of samples the GPU draws no window with, a buffer
-C++ fills for another node's shader whose members sit elsewhere, given no room, or that
-nothing reads, a draw's image taken to no Texture,
-or given a format there is not, a draw that stores into an image, an image a dispatch
+a shader writing a buffer it declares read only, a node inside no node, a file named by
+a command or a manifest, a node's command without its help, registered twice or failing
+when it runs, a view that uses a library recipe as it is, a library recipe that uses one
+the library lacks, uses itself, or names a node the one it uses lacks, a C++ output of a
+type no other node can name, a C++ input of another type than its writer's, a C++ struct
+whose members sit elsewhere than the shader's, C++ writing more elements than its buffer
+holds, an image C++ fills that nothing samples, C++ uploading other than an image's
+count of pixels, C++ pixels other than the image's format takes, a format there is not,
+image clear of a port that fills no image, a key there is not, a count of samples the
+GPU draws no window with, a buffer C++ fills for another node's shader whose members sit
+elsewhere, given no room, or that nothing reads, a draw's image taken to no Texture, or
+given a format there is not, a draw that stores into an image, an image a dispatch
 stores into given another format than images[] declares, a draw's image given a size
 that is no width and height, or a size while it draws into the window, a size that is no
-width and
-height, or taken to no Texture, a draw's depth taken on from the window it draws into, a
-dispatch that declares a depth, a DrawCount C++ writes, a draw whose .frag reads what
-its .vert writes nothing to, a draw split over two nodes whose
-varyings meet at other locations or types or leave an input unreached, or whose
-fragment node declares a pass block, and a
-view's window taken from a view the view does not host, taken to a view, or taken to no
-Texture.
+width and height, or taken to no Texture, a draw's depth taken on from the window it
+draws into, a dispatch that declares a depth, a DrawCount C++ writes, a draw whose .frag
+reads what its .vert writes nothing to, a draw split over two nodes whose varyings meet
+at other locations or types or leave an input unreached, or whose fragment node declares
+a pass block, and a view's window taken from a view the view does not host, taken to a
+view, or taken to no Texture.
 
 A view with more pass blocks than one pool holds is no mistake: it runs, and so does an
 edit on it. Nor is a command line on the terminal: what it reads runs, a refusal names
@@ -82,6 +80,7 @@ FILL = '[node "fill"]\ninvocations = 64\nparam = amount=1\n'
 WRONG = FILL.replace('"fill"', '"wrong"')
 PAIRS = '[node "pairs"]\ninvocations = 64\n'
 SUM = '[node "sum"]\ninvocations = 64\n'
+SCRIBBLE = '[node "scribble"]\ninvocations = 64\n'
 DRAW = '[node "draw"]\nvertex_count = 3\n'
 GIVE = '[node "give"]\noperator = Give\n'
 TAKE = '[node "take"]\noperator = Take\n'
@@ -169,6 +168,8 @@ CASES = {
     "dispatch-counts": (HEAD + FILL.replace("invocations", "vertex_count"),
                         "it runs a .comp, so it counts its invocations"),
     "draw-writes": (HEAD + DRAW, "a draw's shaders only read buffers"),
+    "writes-read-only": (HEAD + SCRIBBLE,
+                         "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read"),
     "draw-counts": (HEAD + DRAW.replace("vertex_count", "invocations"),
                     "it draws, so it counts its vertex_count"),
     "inside-nothing": (HEAD + FILL + '[node "fill.inner.deeper"]\n',

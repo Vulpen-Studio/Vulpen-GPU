@@ -23,6 +23,10 @@ invocations = 64
 [node "sum"]
 invocations = 64
 
+# Writes a buffer it declares it reads, as VP_READS, which the loader must refuse.
+[node "scribble"]
+invocations = 64
+
 [node "draw"]
 vertex_count = 3
 

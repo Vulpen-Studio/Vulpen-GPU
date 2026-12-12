@@ -54,6 +54,7 @@ views/mistakes/pairs/Pairs comp -> made
 views/mistakes/picture/Picture comp -> made
 views/mistakes/rub/Rub draw -> made; printed "VUID-RuntimeSpirv-OpEntryPoint-08743(ERROR / SPEC): msgNum: -198...15, name: NULL\n" (1039 characters, hash de5841df06f0b435)
 views/mistakes/scene/Scene draw -> made
+views/mistakes/scribble/Scribble comp -> throws runtime_error: "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 views/mistakes/seen/Seen comp -> made
 views/mistakes/shape/Shape comp -> made
 views/mistakes/smear/Smear draw -> made; printed "VUID-RuntimeSpirv-NonWritable-06340(ERROR / SPEC): msgNum: 26994...15, name: NULL\n" (716 characters, hash d446c6aebd1bfc28)

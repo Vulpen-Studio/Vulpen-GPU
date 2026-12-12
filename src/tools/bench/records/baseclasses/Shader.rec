@@ -33,6 +33,7 @@ views/mistakes/rub/Rub.frag.spv -> fields [] block 0 frame [] frame_size 0 workg
 views/mistakes/rub/Rub.vert.spv -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [vec2 uv at 0] inputs []
 views/mistakes/scene/Scene.frag.spv -> fields [] block 0 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [0, 0, 0] outputs [vec4 color at 0] inputs []
 views/mistakes/scene/Scene.vert.spv -> fields [] block 0 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [0, 0, 0] outputs [] inputs []
+views/mistakes/scribble/Scribble.comp.spv -> throws "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 views/mistakes/seen/Seen.comp.spv -> fields [Texture depth at 0] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [64, 1, 1] outputs [] inputs []
 views/mistakes/shape/Shape.comp.spv -> fields [Shape shapes at 0 stride 16 read members [vec2 at at 0, float size at 8, uint sides at 12], float sums at 8 stride 4 write] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [4, 1, 1] outputs [] inputs []
 views/mistakes/smear/Smear.frag.spv -> fields [Image canvas at 0] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [0, 0, 0] outputs [vec4 color at 0] inputs []

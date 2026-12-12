@@ -153,10 +153,10 @@ the device goes -> done
 the device goes -> done
 
 ## Schedule.cpp/a mistake said once until the view changes
-1 started: says 19, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
+1 started: says 20, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
 2 loaded again as it was, as a build swaps in: says 0
 3 its draws made again, as for new window samples: says 0
-4 node set paint log=warn: says 12, first {!!!} mistakes/view.vlp:15 node wrong: the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin WrongName WrongType, so its node names the one it runs, as operator = <name>; VP_OPERATOR(<class>) registers one
+4 node set paint log=warn: says 13, first {!!!} mistakes/view.vlp:15 node wrong: the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin WrongName WrongType, so its node names the one it runs, as operator = <name>; VP_OPERATOR(<class>) registers one
 5 loaded again as it was, once more: says 0
 the device goes -> done
 
@@ -728,7 +728,7 @@ projects/wave/view.vlp: three frames -> done
 the device goes -> done
 
 ## Schedule.cpp/the fail-loud view
-src/tools/tests/mistakes/view.vlp: a schedule, ok false, 25 nodes
+src/tools/tests/mistakes/view.vlp: a schedule, ok false, 26 nodes
 src/tools/tests/mistakes/view.vlp: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
 src/tools/tests/mistakes/view.vlp: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
@@ -745,6 +745,7 @@ src/tools/tests/mistakes/view.vlp: after them, node picture: cooks true, runs tr
 src/tools/tests/mistakes/view.vlp: after them, node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
 src/tools/tests/mistakes/view.vlp: after them, node scene: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: after them, node scratch: cooks true, runs false
+src/tools/tests/mistakes/view.vlp: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 src/tools/tests/mistakes/view.vlp: after them, node shape: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
 src/tools/tests/mistakes/view.vlp: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
@@ -771,6 +772,7 @@ src/tools/tests/mistakes/view.vlp: node picture: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
 src/tools/tests/mistakes/view.vlp: node scene: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node scratch: cooks false, runs false
+src/tools/tests/mistakes/view.vlp: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 src/tools/tests/mistakes/view.vlp: node shape: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
 src/tools/tests/mistakes/view.vlp: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
@@ -828,7 +830,7 @@ src/tools/tests/mistakes/view.vlp: three frames -> done
 the device goes -> done
 
 ## Schedule.cpp/the fail-loud view, more mistakes
-mistakes+: a schedule, ok false, 25 nodes
+mistakes+: a schedule, ok false, 26 nodes
 mistakes+: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
 mistakes+: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
@@ -845,6 +847,7 @@ mistakes+: after them, node picture: left out, "picture is filled both by the op
 mistakes+: after them, node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
 mistakes+: after them, node scene: cooks false, runs true
 mistakes+: after them, node scratch: cooks true, runs false
+mistakes+: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes+: after them, node shape: cooks true, runs true
 mistakes+: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
 mistakes+: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
@@ -870,6 +873,7 @@ mistakes+: node picture: left out, "picture is filled both by the operator and t
 mistakes+: node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
 mistakes+: node scene: cooks false, runs true
 mistakes+: node scratch: cooks false, runs false
+mistakes+: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes+: node shape: cooks false, runs true
 mistakes+: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
 mistakes+: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"

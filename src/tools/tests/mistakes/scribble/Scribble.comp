@@ -1,0 +1,12 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(set = 1, binding = 0) uniform Pass {
+  FloatsIn values;
+} pass;
+
+// Writes the buffer it declares it only reads, which glslang lets a buffer_reference do.
+void main() {
+  pass.values.at[gl_GlobalInvocationID.x] = 0.0;
+}
