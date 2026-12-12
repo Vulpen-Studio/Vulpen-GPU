@@ -39,6 +39,9 @@ constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log 
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
+// What starts an item of a list a node prints, whose further rows hang under its words,
+// a bullet drawn over its -.
+constexpr std::string_view item_mark = "- ";
 // After a step's row cut at the area's edge: a step stays one row, however long the
 // command it ran, so the steps read as a list, and a selection still copies it whole.
 constexpr std::string_view step_cut = "...";
@@ -82,8 +85,8 @@ enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
 // answer in columns where its last starts, which the pieces it wraps to hang under, how
 // many bytes of its words a sticky word takes, the role of its > once its answer is
 // known, the accent's until then, whether a node printed it, which shows it on a band,
-// and whether the log reported it as a problem, an error or a warning, whose fix a press
-// asks for.
+// whether the log reported it as a problem, an error or a warning, whose fix a press
+// asks for, and whether it starts an item of a list a node printed.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -95,6 +98,7 @@ struct Shown {
   std::uint32_t mark = VP_VIEW::role("accent");
   bool spoken = false;
   bool problem = false;
+  bool item = false;
 };
 
 // A run of a row's color: the byte of its text it starts at, and its role; no_role draws
@@ -208,7 +212,8 @@ std::size_t references_of(std::string_view text, const Ids &ids, References &fou
 
 // A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
 // its head as a line to type and the rest in its role, and a line a node ran alike from
-// its >; a step leaves its * to the dot drawn over it, and a row of help shows its
+// its >; a step leaves its * to the dot drawn over it, an item its - to the bullet, and
+// a row of help shows its
 // command as text; then, in any row but those first two, a span between backticks shows
 // as a line to type, its ticks not drawn, as its color marks it, while room is left for
 // the whole span, so its color never runs on past it. The ticks stay in the text, so a
@@ -236,6 +241,10 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   if (row.look == Look::help)
     add(0, VP_VIEW::role("text"));
   add(row.lead, row.role);
+  if (row.item && row.hang >= row.lead + item_mark.size()) {
+    add(row.hang - item_mark.size(), no_role);
+    add(row.hang - item_mark.size() + 1, row.role);
+  }
   if (row.look == Look::speaker)
     return count;
   References found;

@@ -66,10 +66,8 @@ constexpr std::string_view node_end = ": ";       // after the node a log line n
 // How far in from a line typed the rows after it sit, so each line typed starts a block
 // the rows it brought hang under.
 constexpr std::uint32_t answer_indent = 2;
-// What starts an item of a list a node prints, whose further rows hang under its words;
-// and a short row a node prints that ends in a colon heads those under it, as claude
-// heads them, in a hue of its own.
-constexpr std::string_view item_mark = "- ";
+// A short row a node prints that ends in a colon heads those under it, as claude heads
+// them, in a hue of its own.
 constexpr std::size_t heading_most = 48;
 constexpr std::uint32_t heading_role = VP_VIEW::role("type");
 // While a node works on what it prints next, as the agent part while claude thinks, dots
@@ -154,7 +152,7 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 constexpr std::uint32_t label_room = 6 * rows_most + 11;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
-// selection and its step's dot, and a field row's selection.
+// selection and its step's dot or item's bullet, and a field row's selection.
 constexpr std::uint32_t rect_room = 9 + 4 * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
@@ -2196,6 +2194,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (!text.substr(blanks).starts_with(ran_mark)) {
       Shown row =
           spoken(step_or(text, heading(text) ? heading_role : VP_VIEW::role("text")));
+      row.item = row.look == Look::plain && text.substr(blanks).starts_with(item_mark) &&
+                 !text.starts_with(removed_mark);
       if (row.look == Look::plain)
         row.hang =
             blanks + (text.substr(blanks).starts_with(item_mark) ? item_mark.size() : 0);
@@ -2817,13 +2817,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           step_cut);
   }
 
-  // A step's dot, a square in the middle of the cell its * keeps, in the piece showing
-  // it.
+  // A step's dot, a square in the middle of the cell its * keeps, in the accent, or an
+  // item's bullet over its -, in the row's role, in the piece showing it.
   static std::optional<VP_VIEW::Rect>
   dot_of(const Shown &row, const Piece &piece, glm::ivec2 at, glm::ivec2 cell) {
-    if (row.look != Look::step)
+    if (row.look != Look::step && !row.item)
       return std::nullopt;
-    const std::size_t byte = row.lead - step_kept.size();
+    const std::size_t byte =
+        row.item ? row.hang - item_mark.size() : row.lead - step_kept.size();
     if (byte < piece.bytes.from || byte >= piece.bytes.to)
       return std::nullopt;
     const std::int32_t side = std::max(dot_least, cell.x / dot_share);
@@ -2833,7 +2834,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                 (cell.x - side) / 2,
                             (cell.y - side) / 2),
         .extent = glm::uvec2(static_cast<std::uint32_t>(side)),
-        .role = VP_VIEW::role("accent")};
+        .role = row.item ? row.role : VP_VIEW::role("accent")};
   }
 
   // The end of the bytes a piece shows: the blank a wrap ends it with past the area's
