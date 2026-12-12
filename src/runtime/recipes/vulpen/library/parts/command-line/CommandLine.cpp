@@ -149,8 +149,8 @@ constexpr std::string_view redo_line = "redo";
 constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
 constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
-// A row's runs of color, a Label each, the prompt's and each field row's two, a
-// problem's fix label, and the time beside the dots.
+// A row's runs of color, a Label each, a step's cut mark, the prompt's and each field
+// row's two, a problem's fix label, and the time beside the dots.
 constexpr std::uint32_t label_room = 6 * rows_most + 10;
 // The ground, the rule above the field, the caret, the three bars' thumbs, the place
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
@@ -2803,6 +2803,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
            .role = runs[at_run].role},
           std::string_view(row.text).substr(from, to - from));
     }
+    if (piece.cut && past == piece.bytes.to)
+      text.add(
+          {.offset = at + glm::ivec2(static_cast<std::int32_t>(past - first) * cell.x, 0),
+           .extent =
+               glm::uvec2(static_cast<std::uint32_t>(step_cut.size()) * cell.x, cell.y),
+           .role = VP_VIEW::role("muted")},
+          step_cut);
   }
 
   // A step's dot, a square in the middle of the cell its * keeps, in the piece showing

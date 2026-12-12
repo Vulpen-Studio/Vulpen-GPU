@@ -39,6 +39,9 @@ constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log 
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
+// After a step's row cut at the area's edge: a step stays one row, however long the
+// command it ran, so the steps read as a list, and a selection still copies it whole.
+constexpr std::string_view step_cut = "...";
 // A span of a row between two of these shows as a line to type, as answers quote them.
 constexpr char quote_mark = '`';
 // Beside the blues of lines to type, two of the graph's layer colors: the build's orange
@@ -268,12 +271,13 @@ struct Wrapped {
 };
 
 // A row of the scrollback as the area shows it, which wraps it to fit: the row, counted
-// from the first ever kept, the bytes of it this piece shows, and how many columns in
-// from the rows' left they start.
+// from the first ever kept, the bytes of it this piece shows, how many columns in from
+// the rows' left they start, and whether the row is cut after them, as a step's is.
 struct Piece {
   std::size_t row = 0;
   Wrapped bytes;
   std::size_t indent = 0;
+  bool cut = false;
 };
 
 // The dots' first row, and who spoke last before them and whether it printed the newest
@@ -287,12 +291,16 @@ struct Dots {
 // A row as pieces as wide as the columns, the newest last, its words kept whole. The
 // pieces after its first hang under its words, past a line's prompt or a step's dot, or
 // under an answer's last column, while that leaves them half the columns, so a wrapped
-// line still reads as one, and columns as columns.
+// line still reads as one, and columns as columns. A step wider than the columns is cut
+// to one piece, its end left to the cut mark.
 void wrap_row(const Shown &row,
               std::size_t kept,
               std::size_t columns,
               std::deque<Piece> &pieces) {
   const std::string_view text = row.text;
+  if (const std::size_t room = columns > row.indent ? columns - row.indent : 1;
+      row.look == Look::step && text.size() > room && room > row.lead + step_cut.size())
+    return pieces.push_back({kept, {0, room - step_cut.size(), true}, row.indent, true});
   const std::size_t words = row.indent + std::max(row.lead, row.hang);
   const std::size_t hang = words < columns / 2 ? words : row.indent;
   for (std::size_t from = 0, indent = row.indent;; indent = hang) {

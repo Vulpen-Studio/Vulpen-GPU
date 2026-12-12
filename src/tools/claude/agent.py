@@ -57,7 +57,7 @@ POLL_SECONDS = 0.05
 BEAT_SECONDS = 10
 KILL_SECONDS = 5  # Claude Code asked to end is made to after these
 RUN_WAIT_SECONDS = 30  # a line answers within a frame or two
-STEP_MOST = 80  # a step's characters shown, so a long command stays one row
+STEP_MOST = 300  # a step's characters sent; a terminal cuts its row at the area's edge
 # Reads one after another show as one step, told once this long passed with no other, so
 # a person still sees them come while Claude thinks after them.
 READS_WAIT = 1.0
