@@ -227,9 +227,12 @@ struct Views::Hosted {
   std::unique_ptr<View> edited;
   std::unique_ptr<View> edited_flat;
   std::filesystem::file_time_type read; // the manifest's, when last read or saved
+  // The view as its manifest held it then: an app's edits since are the lines from it to
+  // the view as it runs, which a read again carries over the file.
+  std::unique_ptr<View> as_read;
   // How many primitives the log kept when the manifest last held all of the view: as it
-  // was hosted or saved. Its edits since then are what a restart replays, and a read
-  // again.
+  // was hosted or saved. A project's edits since then are what a restart replays, and a
+  // read again.
   std::size_t marked = 0;
   std::unique_ptr<Schedule> schedule; // null until the frame after it was hosted
   // Where its schedule's draws into its window go.
@@ -257,11 +260,13 @@ struct Views::Hosted {
 
 // The start view is built before any command registers, so no command
 // is left to a handler whose constructor threw.
-Views::Views(const Wiring &wiring, View view, Commands &commands, Recipes &recipes)
-    : _wiring(wiring), _port(commands), _recipes(recipes), _hosted([&] {
+Views::Views(
+    const Wiring &wiring, View view, Commands &commands, Recipes &recipes, Lines lines)
+    : _wiring(wiring), _port(commands), _recipes(recipes), _lines(lines), _hosted([&] {
         std::vector<std::unique_ptr<Hosted>> hosted;
         Hosted &host = *hosted.emplace_back(std::make_unique<Hosted>());
         host.read = stamp(view.file);
+        host.as_read = std::make_unique<View>(view);
         host.kept = kept_of(commands.files(), view);
         host.view = std::make_unique<View>(std::move(view));
         host.flat = flat_of(*host.view, recipes);
@@ -704,7 +709,7 @@ std::string_view Views::nowhere(const Hosted &hosted) const {
 // were hosted; then the edits of the views an app hosts, which its lines host again. One
 // no lines make comes back as its manifest holds it, with the views it hosts, which the
 // log says (C09).
-std::string Views::unsaved(const std::filesystem::path &folder, Lines lines) {
+std::string Views::unsaved(const std::filesystem::path &folder) {
   std::vector<CommandLog::Mark> first;
   std::vector<CommandLog::Mark> inside;
   std::string made;
@@ -728,8 +733,8 @@ std::string Views::unsaved(const std::filesystem::path &folder, Lines lines) {
                                     hosted->name));
       continue;
     }
-    if (!hosted->name.empty() && !project(hosted->current())) {
-      const std::optional<std::vector<std::string>> lines_of = as_it_is(*hosted, lines);
+    if (app(*hosted)) {
+      const std::optional<std::vector<std::string>> lines_of = as_it_is(*hosted);
       (lines_of ? carried : back).push_back(hosted->name);
       for (const std::string &line : lines_of.value_or(std::vector<std::string>()))
         made += std::format("{}: {}\n", hosted->name, line);
@@ -744,18 +749,12 @@ std::string Views::unsaved(const std::filesystem::path &folder, Lines lines) {
 // The lines from its manifest to the view, each refused as a replay would refuse it, as
 // for one that leaves the view unable to unfold; none for one its manifest does not load
 // or no lines make, which then comes back as its manifest holds it, the log saying why.
-std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
-                                                        Lines lines) {
-  std::vector<std::string> beside;
-  if (const Hosted *const host = this->hosted(hosted.parent))
-    for (const Child &child : host->current().children)
-      if (child.name != hosted.name)
-        beside.push_back(child.name);
+std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted) {
   std::string why;
   try {
     View file = Manifest::load(hosted.current().file);
     Manifest::refresh(file);
-    return lines(file, hosted.current(), beside, this);
+    return _lines(file, hosted.current(), beside(hosted), this);
   } catch (const std::runtime_error &failure) {
     why = failure.what();
   }
@@ -766,6 +765,19 @@ std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
                                 hosted.current().file.string(),
                                 why));
   return std::nullopt;
+}
+
+bool Views::app(const Hosted &hosted) {
+  return !hosted.name.empty() && !project(hosted.current());
+}
+
+std::vector<std::string> Views::beside(const Hosted &hosted) const {
+  std::vector<std::string> names;
+  if (const Hosted *const host = this->hosted(hosted.parent))
+    for (const Child &child : host->current().children)
+      if (child.name != hosted.name)
+        names.push_back(child.name);
+  return names;
 }
 
 // Each once, as the apps share the recipes' folder.
@@ -849,18 +861,36 @@ void Views::relist() {
   }
 }
 
-// The manifest as it is now, and over it the edits since its file last held the view, as
-// a restart replays a project's (V08), so a view a command hosted, as the ide the
-// arguments name, runs on, and no edit is lost; their mark stays, as the file holds them
-// no more than before.
+// The manifest as it is now, and over it what the view gained since its file last held
+// it, so a view a command hosted, as the ide the arguments name, runs on, and no edit is
+// lost: a project's edits since, replayed as a restart replays them (V08), their mark
+// staying, as the file holds them no more than before; an app's as the lines from the
+// view its file held to the view as it runs, as a restart carries it, since its edits
+// may name a view no longer hosted. One no lines make runs as the file holds it, as the
+// log says (C09).
 void Views::reread(Hosted &hosted) {
-  const CommandLog::Mark mark{hosted.name, hosted.marked};
-  read_again(hosted, _port.session().after(std::span(&mark, 1), {}));
+  if (!app(hosted)) {
+    const CommandLog::Mark mark{hosted.name, hosted.marked};
+    return read_again(hosted, _port.session().after(std::span(&mark, 1), {}));
+  }
+  std::string carried;
+  try {
+    for (const std::string &line :
+         _lines(*hosted.as_read, hosted.current(), beside(hosted), this))
+      carried += std::format("{}: {}\n", hosted.name, line);
+  } catch (const std::runtime_error &failure) {
+    _wiring.log.write(Level::warn,
+                      Tag::mod,
+                      std::format("{} read again: {}, so the view runs as it holds it",
+                                  hosted.current().file.string(),
+                                  failure.what()));
+  }
+  read_again(hosted, carried);
 }
 
 void Views::as_file(std::string_view name) {
   Hosted *const found = hosted(name);
-  if (!found || found->name.empty() || project(found->current()))
+  if (!found || !app(*found))
     return;
   read_again(*found, {});
   _wiring.log.write(Level::warn,
@@ -878,6 +908,7 @@ void Views::as_file(std::string_view name) {
 void Views::read_again(Hosted &hosted, std::string_view unsaved) {
   auto view = std::make_unique<View>(read(_wiring.log, hosted.current().file));
   auto flat = flat_of(*view, _recipes);
+  auto as_read = std::make_unique<View>(*view);
   std::unique_ptr<View> was = std::exchange(hosted.edited, std::move(view));
   std::unique_ptr<View> was_flat = std::exchange(hosted.edited_flat, std::move(flat));
   try {
@@ -893,6 +924,7 @@ void Views::read_again(Hosted &hosted, std::string_view unsaved) {
     hosted.edited_flat = std::move(was_flat);
     throw;
   }
+  hosted.as_read = std::move(as_read);
 }
 
 const View *Views::find(std::string_view name) {
@@ -1169,12 +1201,14 @@ void Views::host(const Child &child, const std::string &parent) {
             child.name,
             child.file.string()));
   Kept kept = kept_of(_port.files(), *view);
+  auto as_read = std::make_unique<View>(*view);
   Hosted &hosted = *_hosted.emplace_back(
       std::make_unique<Hosted>(Hosted{.name = child.name,
                                       .parent = parent,
                                       .edited = std::move(view),
                                       .edited_flat = std::move(flat),
                                       .read = stamp(child.file),
+                                      .as_read = std::move(as_read),
                                       .marked = _port.session().size(),
                                       .kept = std::move(kept)}));
   follow(hosted.name, hosted.current());
@@ -1287,6 +1321,7 @@ void Views::write(Hosted &hosted) {
   // Through the port, so the step of the line writing it keeps what it held (undo).
   _port.files().save(view, view.file.string());
   hosted.read = stamp(view.file);
+  hosted.as_read = std::make_unique<View>(view);
   hosted.marked = _port.session().size();
 }
 

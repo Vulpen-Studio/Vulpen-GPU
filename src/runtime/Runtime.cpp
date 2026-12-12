@@ -760,7 +760,7 @@ bool Runtime::start() {
                          .commands = _commands,
                          .ports = _ports,
                          .crashed_before = crashed});
-  _views.emplace(*_wiring, std::move(view), _commands, _recipes);
+  _views.emplace(*_wiring, std::move(view), _commands, _recipes, &Edits::lines);
   _commands.look_in(*_views);
   _edits.emplace(_commands, *_views);
   if (!ok())
@@ -1080,9 +1080,7 @@ bool Runtime::ok() const {
 // they were.
 Runtime::Relaunch Runtime::restarted(std::uint64_t ran) {
   const std::filesystem::path replay = _executable.parent_path() / restart_file;
-  Files::save(replay,
-              _views->unsaved(replay.parent_path(), &Edits::lines) +
-                  _commands.switch_back());
+  Files::save(replay, _views->unsaved(replay.parent_path()) + _commands.switch_back());
   std::vector<std::string> arguments{
       _views->view().file.string(),
       "--restart",

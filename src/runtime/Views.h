@@ -32,10 +32,18 @@ struct Wiring;
 // its edits and its manifest; a command reaches a hosted view by its name.
 class Views final : public ViewLookup, public CommandHandler {
 public:
+  // The lines that make one view into another, Edits::lines.
+  using Lines = std::vector<std::string> (*)(const View &from,
+                                             const View &to,
+                                             std::span<const std::string>,
+                                             ViewLookup *views);
   // Builds the schedule of the start view, hosts the views it names, and
   // registers view save, view list and image clear. recipes: what each view's recipes
-  // unfold from, borrowed (A01).
-  Views(const Wiring &wiring, View view, Commands &commands, Recipes &recipes);
+  // unfold from, borrowed (A01). lines: by which an app's view goes as it is, as a
+  // restart carries it or its manifest is read again, which Runtime hands on, as the
+  // views follow the edits and include none of them.
+  Views(
+      const Wiring &wiring, View view, Commands &commands, Recipes &recipes, Lines lines);
   ~Views();
   Views(const Views &) = delete;
   Views &operator=(const Views &) = delete;
@@ -97,19 +105,13 @@ public:
   // The folders the live scan watches, each view's, by the name the build tree mirrors
   // the view by, which names its target.
   std::vector<std::pair<std::string, std::filesystem::path>> roots() const;
-  // The lines that make one view into another, Edits::lines, which Runtime hands on, as
-  // the views follow the edits and include none of them.
-  using Lines = std::vector<std::string> (*)(const View &from,
-                                             const View &to,
-                                             std::span<const std::string>,
-                                             ViewLookup *views);
   // What the views' manifests do not hold yet: each hosted view's edits since it was
   // hosted or saved, in the order they ran, a line each, a file named from the folder,
   // as the log names it; but each app's view as the lines from its manifest to it make
   // it, or none, which then comes back as its manifest holds it, as the log says.
   // Replayed on the same manifests, they rebuild the views as they are (V08), as a
   // restart does.
-  std::string unsaved(const std::filesystem::path &folder, Lines lines);
+  std::string unsaved(const std::filesystem::path &folder);
   // A restart's, once a line of an app's view was refused: the view as its manifest
   // holds it, whole rather than replayed in part, as the log says; any other view keeps
   // the lines that ran before it, as its edits ran.
@@ -117,9 +119,10 @@ public:
   // After a live build: the next frame's schedules of the views of those names, as the
   // build tree mirrors them, take what it rebuilt, and each node the files its folder
   // holds; the others stay as they run, as a rebuild of the ide costs a frame. A manifest
-  // is read again only when it changed since it was read, and the edits since its file
-  // last held the view are replayed over it, so they stay; a running graph stays when its
-  // manifest does not load.
+  // is read again only when it changed since it was read, and what the view gained since
+  // goes over it, so it stays: a project's edits since its file last held it, replayed,
+  // and an app's as the lines from the view its file held to it as it runs; a running
+  // graph stays when its manifest does not load.
   void reload(std::span<const std::string> views);
   // After a line made, removed or moved files: each node lists the files its folder holds
   // now, and a view whose lists changed rebuilds at the next frame, so what the graph,
@@ -170,7 +173,12 @@ private:
   bool played() override;
   void command(Call &call) override;
   Hosted *hosted(std::string_view name) const;
-  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted, Lines lines);
+  // An app's view: hosted, but no project, so no save of its own marks where its file
+  // holds it.
+  static bool app(const Hosted &hosted);
+  // The views hosted beside it, whose windows its connections may take (V03).
+  std::vector<std::string> beside(const Hosted &hosted) const;
+  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted);
   // A change of a project's save point that undo takes back with the line running.
   void moves_with_step(const std::string &name,
                        std::function<void(Hosted &, bool)> change);
@@ -223,6 +231,7 @@ private:
   const Wiring &_wiring;
   Commands &_port; // which says the view a command addresses, and the current view
   Recipes &_recipes;
+  Lines _lines;
   std::vector<std::unique_ptr<Hosted>> _hosted; // the host first
   std::vector<Schedule *> _schedules;           // by _hosted, once built
   // The views whose images a view's nodes sample (Cook::preview), as pairs of the view

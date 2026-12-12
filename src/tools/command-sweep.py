@@ -115,6 +115,7 @@ VANISHED = re.compile(r"No such file|unable to open input file|No rule to make t
 # the state's, which the views' comparison judges, not a line refused.
 BOUND = re.compile(r"(?:\S+:\d+ )?node \S+: ")
 RESTARTED = re.compile(r"restarted: replayed|restart: .*the views go on as replayed")
+READ_AGAIN = re.compile(r"read .* again, as it changed on disk")
 # What std::exception::what() says for the standard library's own throws, as fuzz.py
 # reads them: a message naming no file, node or key.
 BARE = re.compile(r"\{!!!\} (?:map::at|unordered_map::at|vector::|basic_string|array::at"
@@ -405,6 +406,20 @@ class Vulpen:
         while not any(RESTARTED.search(line) or ERROR in line for line in said):
             if time.monotonic() > deadline:
                 raise Ended(f"no new vulpen after {self.last!r}")
+            time.sleep(0.05)
+            said += self.frames(1)
+        return said + self.frames(3)
+
+    def written_by_hand(self, manifest: Path) -> list[str]:
+        """A comment written at the end of a manifest, as a person's editor writes it,
+        until the view reads it again."""
+        with manifest.open("a") as file:
+            file.write("# written by hand\n")
+        said = []
+        deadline = time.monotonic() + TIMEOUT_S
+        while not any(READ_AGAIN.search(line) for line in said):
+            if time.monotonic() > deadline:
+                raise Ended(f"{manifest} was never read again after {self.last!r}")
             time.sleep(0.05)
             said += self.frames(1)
         return said + self.frames(3)
@@ -1512,7 +1527,8 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
 @dataclass
 class Seen:
     """A sequence a person ran, in a state, and the views it should leave hosted, with
-    the current one; a line @restart is quit restart, carried through."""
+    the current one; a line @restart is quit restart, carried through, and @hand a
+    comment written into the ide's manifest, which it reads again."""
     what: str
     state: State
     lines: list[str]
@@ -1541,6 +1557,11 @@ SEEN = [
          ["view close force bf-one", "view switch", "view save force", "@restart"],
          ("ide", "bf-two")),
     # The ide hosting a project: the ide's lines host it again, then its own edits run.
+    # The ide read again carries what it holds, not its edits, which name the project
+    # it presented, closed since.
+    Seen("a project closed, then the ide's manifest written by hand",
+         State("two", loads=("bf-one", "bf-two"), current="bf-one"),
+         ["view close force bf-one", "@hand"], ("ide", "bf-two")),
     Seen("a project the ide hosts, edited, then quit restart", State("ide"),
          ["ide: view add kid {tree}/projects/bf-three/view.vlp",
           "kid: param set wave amplitude 2", "@restart"], ("ide", "kid")),
@@ -1582,10 +1603,17 @@ def seen(copy: Copy) -> None:
                     before = signature(vulpen)
                     said += vulpen.restart()
                     compare(copy, sequence.what, "quit restart", before, signature(vulpen))
+                elif line == "@hand":
+                    # A comment changes no view, so the views read again are as they were.
+                    before = signature(vulpen)
+                    said += vulpen.written_by_hand(copy.tree / IDE)
+                    compare(copy, sequence.what, "the ide's manifest written by hand",
+                            before, signature(vulpen))
                 else:
                     said += vulpen.send(*(part.strip().replace("{tree}", str(copy.tree))
                                           for part in line.split(";;")))
-                usage = usage_of("quit restart" if line == "@restart" else line)
+                usage = usage_of({"@restart": "quit restart",
+                                  "@hand": "written by hand"}.get(line, line))
                 copy.tried.append(Tried("seen", sequence.what, usage.text, "seen", line,
                                         "refused" if refusals(said) else "ran",
                                         [short(text, copy.tree) for text in answers(said)]))
