@@ -102,8 +102,9 @@ MARKED = "no command starts with zz-"
 QUIET = (MARK, MARKED, "{mem}", "{nod}", "{gpu}", "{dbg}")
 ENDS = "{!!!} the run ends "  # a run's last line, which says how it ended
 # How a run that took the marks ends, as each is a line refused on purpose: with 1, its
-# last line naming the first.
-MARKS_REFUSED = re.compile(r"the run ends with 1: a piped line was refused: help zz-\d+$")
+# last line naming the first, as the view it went to fills it in.
+MARKS_REFUSED = re.compile(r"the run ends with 1: a piped line was refused: (?:\S+: )?"
+                           r"help zz-\d+$")
 ERROR = "{!!!}"
 WARNING = "{ ! }"
 # A line of the log, by its tag, after the time or the blanks in its place; anything else
