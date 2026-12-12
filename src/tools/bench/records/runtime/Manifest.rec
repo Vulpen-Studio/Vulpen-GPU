@@ -26,7 +26,7 @@ projects/triangles/triangle-twin/view.vlp: 1 nodes, 0 connections, words #65cffc
 projects/triangles/triangle-wire/view.vlp: 2 nodes, 1 connections, words #2d91024880b73f73; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
 projects/wave/view.vlp: 2 nodes, 1 connections, words #9f7751dcb66012ca; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/cli/view.vlp: 11 nodes, 0 connections, words #81dfc98ae16cf780; kept [agent changes command-line declare editor files inspect library projects], read from 19 files; 0 folders no node's
+src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #756c808ae0ba8975; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
 src/runtime/recipes/vulpen/ide/view.vlp: 49 nodes, 55 connections, words #fb637f16fb798bb5; kept [bar desks docking font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 68 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/dock/view.vlp: 3 nodes, 1 connections, words #c10d0caa2b137dff; kept [rects split], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/file-tree/view.vlp: 6 nodes, 6 connections, words #96b074ab966d941b; kept [folders glyphs list rects], read from 8 files; 0 folders no node's
@@ -39,7 +39,7 @@ src/runtime/recipes/vulpen/library/components/still-image/view.vlp: 3 nodes, 2 c
 src/runtime/recipes/vulpen/library/components/terminal/view.vlp: 4 nodes, 3 connections, words #ecbc6bf17538c34b; kept [command-line glyphs rects], read from 6 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/text-area/view.vlp: 4 nodes, 3 connections, words #b0d7820e70f0da55; kept [glyphs rects text], read from 6 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/tooltip/view.vlp: 4 nodes, 3 connections, words #47896231796b9bcc; kept [glyphs list rects], read from 6 files; 0 folders no node's
-src/runtime/recipes/vulpen/library/parts/agent/view.vlp: 1 nodes, 0 connections, words #d6b5474ff8458b77; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/parts/agent/view.vlp: 1 nodes, 0 connections, words #909a76d7d09f14de; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/bar/view.vlp: 1 nodes, 0 connections, words #3cfe175cf25696a9; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/camera/view.vlp: 1 nodes, 0 connections, words #6bc3aee59180fecc; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/changes/view.vlp: 1 nodes, 0 connections, words #d0bee0032dce3981; kept [], read from 0 files; 0 folders no node's
@@ -76,6 +76,7 @@ src/runtime/recipes/vulpen/library/parts/previews/view.vlp: 1 nodes, 0 connectio
 src/runtime/recipes/vulpen/library/parts/projects/view.vlp: 1 nodes, 0 connections, words #d26636cc412f3ecd; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/rects/view.vlp: 1 nodes, 0 connections, words #562815e4a945d179; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/relations/view.vlp: 1 nodes, 0 connections, words #aadd4f1d943e8449; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/parts/search/view.vlp: 1 nodes, 0 connections, words #a184df0431dc0bc1; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/snapshot/view.vlp: 1 nodes, 0 connections, words #a871d71aa07666d3; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/sound-file/view.vlp: 1 nodes, 0 connections, words #524c354f0942b316; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/sound-record/view.vlp: 1 nodes, 0 connections, words #6882f234b3bfb55c; kept [], read from 0 files; 0 folders no node's
