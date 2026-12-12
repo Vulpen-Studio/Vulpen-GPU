@@ -626,12 +626,21 @@ std::string param_was_unset(const View &, const View &, Arguments arguments) {
   return std::format("unset {}'s {}", arguments[0], arguments[1]);
 }
 
+// The file by its path from where vulpen runs, or whole from outside it. One that is not
+// there yet starts an empty view, which a misspelt path would start too, so it says so.
 std::string view_added(const View &, const View &, Arguments arguments) {
-  return std::format("hosts view {}, from {}",
-                     arguments[0],
-                     std::filesystem::path(arguments[1])
-                         .lexically_proximate(std::filesystem::current_path())
-                         .generic_string());
+  const std::filesystem::path file(arguments[1]);
+  const std::filesystem::path near =
+      file.lexically_proximate(std::filesystem::current_path());
+  const std::string shown =
+      (near.empty() || *near.begin() == ".." ? file : near).generic_string();
+  std::error_code unread;
+  if (!std::filesystem::exists(file, unread))
+    return std::format(
+        "hosts view {}, new and empty: nothing is at {} yet, which view save writes",
+        arguments[0],
+        shown);
+  return std::format("hosts view {}, from {}", arguments[0], shown);
 }
 
 std::string view_closed(const View &, const View &, Arguments arguments) {
