@@ -51,6 +51,13 @@ public:
   // for none: the words after type asks, a node and each of its conversations asking,
   // as #3.
   virtual void asks_for(std::span<const std::string_view> words) = 0;
+  // The line that starts a conversation here, as ai new, which a panel's plus sends, so a
+  // terminal gains a tab rather than a copy of itself; empty where none starts, as with
+  // no sticky word.
+  virtual std::string new_chat_line() const = 0;
+  // Whether a line typed in it waits for its answer in a frame's log, the frame after the
+  // line's: what that log says then shows in it alone, not in another's own tab too.
+  virtual bool answers(std::uint64_t frame) const = 0;
 
 protected:
   ~Terminal() = default;

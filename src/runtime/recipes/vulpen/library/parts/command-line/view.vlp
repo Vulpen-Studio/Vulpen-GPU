@@ -22,7 +22,10 @@
 # ai new starts one, unless a tab it started so still holds nothing. type asks marks the
 # tab of each conversation that asks the person, and type begin alone shows the own tab
 # again, as the own tab's press does by panel focus terminal; its close mark hides its
-# panel.
+# panel. Each row of the log shows in one tab: what answers a line shows where the line
+# was typed, and a problem the own tab takes while another shows marks it. As a panel a
+# conversation's tab was dragged into, on=chats, it holds its conversations' tabs alone,
+# with no own tab, and shows no row but theirs and what answers its lines.
 [manifest]
 version = 1
 
