@@ -741,6 +741,15 @@ Bound Schedule::bind(const Node &node,
   if (bound.op)
     bound.module_built = _wiring.modules.built_at(module);
   bound.rebuilding = waits_for_build(_name) && saved_since_built(bound);
+  // At its first bind, as vulpen starts or hosts its view, a file saved after the build
+  // it runs means that build failed or has not run since, which only the build's own
+  // lines before the run said: it runs the old code, as a failed live build leaves it,
+  // and says so (A02).
+  if (const std::string *saved = replaced ? nullptr : saved_after_build(bound))
+    bound.warnings.push_back(
+        std::format("runs the code built before {} was saved: its build failed, or has "
+                    "not run since",
+                    *saved));
   if (bound.op) {
     Binder binder(*this, bound, replaced);
     try {

@@ -87,6 +87,9 @@ constexpr std::string_view running_file = "running.ini";
 // How soon and how near a press must follow the one before, of the same button, to count
 // one more in a row, as a double click's second does: one place for every part (C02).
 constexpr auto press_interval = std::chrono::milliseconds(500);
+// How often the run's end looks whether the live build it waits for ended, which takes
+// seconds: often enough that the wait adds nothing a person notices.
+constexpr auto build_poll = std::chrono::milliseconds(50);
 constexpr float press_reach = 6.0f; // pixels, either way
 
 // Width x height, as 1280x720; a refusal names the whole of it.
@@ -492,6 +495,7 @@ private:
   void host();
   void loop();
   void watch();
+  void ended_build();
   void swap(std::span<const std::string> failed);
   void open_window(const std::string &title);
   Relaunch restarted(std::uint64_t ran);
@@ -866,12 +870,32 @@ void Runtime::loop() {
   _log.write(Level::info,
              Tag::run,
              std::format("ran {} frames in {:.2f} s", frames, ran.count()));
+  if (_live && _live->building() && !_window)
+    ended_build();
   // A run that ended with its terminal still held is never silent.
   if ((_live && _live->building()) || _restart->building())
     _log.write(Level::warn,
                Tag::mod,
                "a build runs: the window and the GPU go now, and vulpen ends once the "
                "build does");
+}
+
+// With no window, the live build the run ended in is waited for here, so a short run, as
+// a script's, says why the code it ran was old, as a long one says it live; a window
+// goes at once instead, as it would hang. A failure while files moved, as the first
+// build of a view run.sh failed on, ran the old code all the same.
+void Runtime::ended_build() {
+  _log.write(Level::warn, Tag::mod, "a build runs: vulpen ends once it does");
+  while (_live->building())
+    std::this_thread::sleep_for(build_poll);
+  const Live::Build build = _live->poll();
+  if (build == Live::Build::failed || build == Live::Build::unsettled)
+    _log.write(Level::error,
+               Tag::mod,
+               std::format("live: the build of {} failed, so the run ended on its old "
+                           "code\n{}",
+                           joined(_live->failed()),
+                           _live->errors()));
 }
 
 void Runtime::watch() {

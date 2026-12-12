@@ -410,9 +410,10 @@ struct Bound {
 // till then its ports and params are the old ones. Not a header alone: one no .cpp
 // includes is in no module, so no build would end the wait, and its node would say its
 // errors quietly for good.
-inline bool saved_since_built(const Bound &bound) {
+// The first such file, by its name; null for none.
+inline const std::string *saved_after_build(const Bound &bound) {
   if constexpr (!VP_LIVE)
-    return false;
+    return nullptr;
   const auto saved_after = [&](const std::string &file,
                                std::filesystem::file_time_type built) {
     std::error_code unread;
@@ -422,11 +423,17 @@ inline bool saved_since_built(const Bound &bound) {
   };
   for (std::size_t at = 0; at < bound.built.size(); ++at)
     if (saved_after(bound.shaders_named[at], bound.built[at]))
-      return true;
-  return bound.module_built &&
-         std::ranges::any_of(bound.node->files, [&](const std::string &file) {
-           return file.ends_with(".cpp") && saved_after(file, *bound.module_built);
-         });
+      return &bound.shaders_named[at];
+  if (!bound.module_built)
+    return nullptr;
+  const auto cpp = std::ranges::find_if(bound.node->files, [&](const std::string &file) {
+    return file.ends_with(".cpp") && saved_after(file, *bound.module_built);
+  });
+  return cpp == bound.node->files.end() ? nullptr : &*cpp;
+}
+
+inline bool saved_since_built(const Bound &bound) {
+  return saved_after_build(bound) != nullptr;
 }
 
 // The object a connection between C++ nodes carries (native C++). Its writer's module
