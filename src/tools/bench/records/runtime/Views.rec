@@ -103,6 +103,16 @@ the device goes -> done
 13 #wake tc/screen/picture -> woke none; rebuilt false, pulled true; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; inner [corners corners.top corners.right corners.left face | top corners.top.corner>face.top | right corners.right.corner>face.right | left corners.left.corner>face.left] runs 5 of 5; tc [raster screen | show raster:>screen.picture] runs 2 of 2; passes dispatch 1 r0 w1, dispatch 1 r0 w1, dispatch 1 r0 w1, draw 3 r1 w0 into image 1, dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
 the device goes -> done
 
+## Views.cpp/frames, an app's manifest read again
+00 started; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+01 view add app ../recipes/custom/app/view.vlp -> "hosts view app, from <here>/recipes/custom/app/view.vlp\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; app [a b c d | ab a.items>b.first,c.first | cd c.items>d.first] runs 4 of 4; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+02 app: node remove keep b -> "removed node b, keeping its folder\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; app [a c d | ab a.items>c.first | cd c.items>d.first] runs 3 of 3; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+03 #connections app -> ab a.items c.first; cd c.items d.first; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; app [a c d | ab a.items>c.first | cd c.items>d.first] runs 3 of 3; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+04 #write recipes/custom/app/view.vlp "[manifest]\nversion = 1\n\n[node \"a\"]\nrecipe = join\n\n[node ...o   = d.second\n" (276 characters, hash f2e401bcdac28887); rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; app [a c d | ab a.items>c.first | cd c.items>d.first] runs 3 of 3; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+05 #reload library; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; app [a c d | cd c.items>d.second | ab a.items>c.first] runs 3 of 3; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+06 #connections app -> cd c.items d.second; ab a.items c.first; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; app [a c d | cd c.items>d.second | ab a.items>c.first] runs 3 of 3; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+the device goes -> done
+
 ## Views.cpp/frames, an image asked round a cycle
 00 started; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; passes dispatch 16 r1 w1, dispatch 1 r1 w1
 01 view add raster ../triangle/view.vlp -> "hosts view raster, from <here>/triangle/view.vlp\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; passes dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
