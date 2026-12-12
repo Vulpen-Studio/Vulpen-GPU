@@ -190,6 +190,8 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 
 `./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. With no window, `--size 1280x720` gives a run the frame size that a picture of it needs, as the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves one.
 
+Piped lines end the run when their input ends, unless `--frames` gives the run its length, after which the files stay as the session left them. An ending nobody answers (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it. vulpen exits with 0 when all went well, 1 when the run failed (a piped or `--source` line refused, a node in error or on old code, work set aside or lost), and 2 when it never started; its last line says why.
+
 ![The terminal: help, then ls and info on a project](docs/images/cli.png)
 
 ## Claude in the terminal

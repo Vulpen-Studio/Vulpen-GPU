@@ -19,7 +19,7 @@ What a coding agent needs in this repository on top of what people read. The [RE
 
 Every action is a command (V06), and every command answers (RV10).
 
-- `./run.sh --cli` runs the command line with no window. Write lines to its input. Each line prints its answer, and a refused line names its cause and the usage it missed. `help` lists the commands. The run ends when its input ends, so keep the input open while a line still needs frames.
+- `./run.sh --cli` runs the command line with no window. Write lines to its input. Each line prints its answer, and a refused line names its cause and the usage it missed. `help` lists the commands. The run ends when its input ends, unless `--frames` gives its length, so keep the input open while a line still needs frames. Work no `view save` kept is then set aside in `.vulpen/` and the run exits 1, so end a script with `view save` or `quit force`. The exit code says how the run ended (0 well, 1 failed, 2 never started), and its last line says why.
 - Flags: `--source <file>` runs a file of lines first, `--frames <n>` ends the run after n frames, `--size <w>x<h>` gives a run without a window its frame size, and `--log info` makes the run say more.
 - `log save <file>` writes the session as lines. `--source <file>` replays them to the same graph (V08), so a bug report can carry one.
 - To get numbers, run `./run.sh --wave --log info`: it fills a buffer on the GPU, and its `probe` node prints it. `probe stats` prints what each node costs per frame on the CPU and the GPU.
