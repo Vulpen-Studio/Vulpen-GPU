@@ -139,10 +139,15 @@ ARCHITECTURE = [
     ("the principles, which decide every design", "principles.md"),
     ("the requirements", "requirements.md"),
     ("the include map: the engine's files and which includes which", "include-map.md")]
-# The tools of Claude Code's own a turn has: what reading and changing files takes. The
-# others, as web search, helpers and notebooks, cost every request their descriptions,
-# some 14k tokens (measured 12-04).
+# The tools of Claude Code's own a turn has under the part's tools param: lean, what
+# reading and changing files takes, as the others, as web search, helpers and notebooks,
+# cost every request their descriptions, some 14k tokens (measured 12-04); full, Claude
+# Code's own set, which passes no --tools. Under plan, lean takes the tool that hands the
+# plan over too, as without it a plan comes as prose no one can start on.
 CLAUDE_TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
+LEAN, FULL = "lean", "full"
+PLAN_TOOL = "ExitPlanMode"
+PLAN_LINES = 80  # of a plan, as the person reads it whole before ai yes
 # Of what each recipe's manifest says of it first, this many characters, cut at a
 # sentence: enough to pick one; its view.vlp holds the rest.
 RECIPE_SAID = 420
@@ -184,7 +189,9 @@ USES = {
     "Agent": ("start a helper to", "description"),
     f"{TOOL_PREFIX}run": ("run in vulpen", "line"),
 }
-UNSHOWN = {"TodoWrite", "ToolSearch"}  # Claude's own bookkeeping, no act on the tree
+# Claude's own bookkeeping, no act on the tree; and the plan's hand-over, which the
+# question that follows shows whole.
+UNSHOWN = {"TodoWrite", "ToolSearch", PLAN_TOOL}
 # What the terminal's font, printable ASCII, shows in place of what Claude may still
 # write; any other character it draws as nothing.
 ASCII = str.maketrans({
@@ -354,8 +361,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
                f"--permission-mode={fields.get('mode') or 'manual'}",
-               f"--plugin-dir={PLUGIN}", f"--tools={CLAUDE_TOOLS}",
-               "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
+               f"--plugin-dir={PLUGIN}", *tools_of(fields), "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
                f"--permission-prompt-tool={TOOL_PREFIX}ask",
                f"--allowedTools={allowed(fields.get('mode', ''))}",
                f"--append-system-prompt-file={told_file}"]
@@ -369,6 +375,15 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
         if fields.get("session"):
             command.append("--fork-session")
     return command
+
+
+def tools_of(fields: dict[str, str]) -> list[str]:
+    """The --tools a turn takes, none under full: lean's, and under plan the tool that
+    hands the plan over."""
+    if fields.get("tools") == FULL:
+        return []
+    lean = CLAUDE_TOOLS + (f",{PLAN_TOOL}" if fields.get("mode") == "plan" else "")
+    return [f"--tools={lean}"]
 
 
 def library() -> str:
@@ -652,13 +667,13 @@ def described(name: str, given: dict, start: str, whole: bool = False) -> str:
     return f"{verb} {value.splitlines()[0] if whole and value else clipped(value)}".rstrip()
 
 
-def details(given: dict) -> list[str]:
+def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
     """All a question asks to do, as the person reads it before ai yes: a command's or a
     plan's lines whole, else the tool's input."""
     text = given.get("command") or given.get("plan") or json.dumps(given, indent=1)
     lines = str(text).splitlines()
-    if len(lines) > QUESTION_LINES:
-        lines = lines[:QUESTION_LINES] + [f"... {len(lines) - QUESTION_LINES} lines more"]
+    if len(lines) > most:
+        lines = lines[:most] + [f"... {len(lines) - most} lines more"]
     return [f"    {line}" for line in lines]
 
 
@@ -842,8 +857,11 @@ def asked(box: Path, arguments: dict) -> tuple[str, bool]:
     """Claude Code's permission prompt: a decision as JSON, in the result's text."""
     given = arguments.get("input") or {}
     tool = str(arguments.get("tool_name", ""))
-    use = described(tool, given, about(box).get("folder", ""), whole=True)
-    yes, why = answer_of(box, use or f"use {tool}", details(given))
+    if tool == PLAN_TOOL:
+        yes, why = answer_of(box, "start on this plan", details(given, PLAN_LINES))
+    else:
+        use = described(tool, given, about(box).get("folder", ""), whole=True)
+        yes, why = answer_of(box, use or f"use {tool}", details(given))
     if yes:
         return json.dumps({"behavior": "allow", "updatedInput": given}), False
     return json.dumps({"behavior": "deny", "message": why}), False

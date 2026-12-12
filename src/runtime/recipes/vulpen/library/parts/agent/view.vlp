@@ -4,7 +4,10 @@
 # permission mode Claude Code works in, whose questions come here, for ai yes or ai no;
 # its effort and model params how hard Claude thinks and which model answers: default,
 # which leaves either to Claude Code and to what the person set there, a model's own
-# effort being medium, as xhigh and max spend a person's usage limits fastest.
+# effort being medium, as xhigh and max spend a person's usage limits fastest; its tools
+# param which of Claude Code's own tools a turn has: lean, those that read and change
+# files, whose descriptions cost each request least, or full, Claude Code's own set, as
+# its helpers, task list and web search.
 [manifest]
 version = 1
 
@@ -17,3 +20,4 @@ param = bridge=../../../../../../tools/claude/agent.py
 param = mode=auto
 param = effort=default
 param = model=default
+param = tools=lean

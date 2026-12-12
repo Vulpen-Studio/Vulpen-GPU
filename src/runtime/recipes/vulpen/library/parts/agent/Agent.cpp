@@ -108,6 +108,9 @@ class Agent final : public VP::Operator {
     if (const std::string refusal = effort_refused(_effort); !refusal.empty())
       throw std::runtime_error(refusal);
     _model = node.param<std::string>("model");
+    _tools = node.param<std::string>("tools");
+    if (std::ranges::find(tool_sets, _tools) == tool_sets.end())
+      throw std::runtime_error(std::format("tools {} is neither lean nor full", _tools));
     _home = node.folder();
     _held = Conversations(std::filesystem::path(_home) / mailboxes);
     _name = node.name();
@@ -223,6 +226,8 @@ class Agent final : public VP::Operator {
     call.reply(std::format(
         "effort  {:<9}`ai effort low` answers sooner, high thinks longer.", _effort));
     call.reply(std::format("model   {:<9}`ai model sonnet` picks the model.", _model));
+    call.reply(std::format(
+        "tools   {:<9}`{} tools full` gives claude code's whole set.", _tools, _set));
     const std::vector<std::string> rows = rows_of(_held.held(call.files()), number);
     if (!rows.empty())
       call.reply("");
@@ -591,12 +596,13 @@ class Agent final : public VP::Operator {
     const std::vector<VP::Usage> usages = call.commands().usages();
     if (std::ranges::find(usages, help_usage, &VP::Usage::usage) != usages.end())
       help = call.commands().send(help_word);
-    return std::format("session {}\nmode {}\neffort {}\nmodel {}\nstart {}\nfolder "
-                       "{}\nview {}\nlog {}\n{}help {}\n{}words\n{}",
+    return std::format("session {}\nmode {}\neffort {}\nmodel {}\ntools {}\nstart "
+                       "{}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}words\n{}",
                        chat.session,
                        _mode,
                        _effort,
                        _model,
+                       _tools,
                        std::filesystem::current_path().string(),
                        chat.folder,
                        call.view().file.string(),
@@ -1000,6 +1006,7 @@ class Agent final : public VP::Operator {
   std::string _mode;
   std::string _effort;
   std::string _model;
+  std::string _tools;
   std::string _name;
   std::string _set; // the line setting a param of this node, from any view
   std::string _own; // how the log marks this node's lines

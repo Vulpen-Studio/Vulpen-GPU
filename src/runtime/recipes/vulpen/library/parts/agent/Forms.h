@@ -81,6 +81,10 @@ constexpr std::array<std::string_view, 6> modes{
 constexpr std::array<std::string_view, 6> efforts{
     "default", "low", "medium", "high", "xhigh", "max"};
 
+// Which of Claude Code's own tools a turn has, as the bridge passes them: those that read
+// and change files, or Claude Code's own set.
+constexpr std::array<std::string_view, 2> tool_sets{"lean", "full"};
+
 // Why an effort is refused, empty for one of the efforts: ai effort refuses what bind
 // would refuse, as the param it sets leaves the node out of the view at the next bind,
 // and every answer running with it.
