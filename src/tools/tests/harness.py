@@ -32,8 +32,10 @@ def environment(headless: bool = True) -> dict[str, str]:
     """A headless run takes the driver the build chose for tests (lavapipe), when it
     found one; a window takes the machine's own GPU, and so does every run when
     VULPEN_OWN_GPU is set, even one whose caller named a driver, as a nightly that keeps
-    the rest on lavapipe does: the preset that sets it is there to test the GPU."""
+    the rest on lavapipe does: the preset that sets it is there to test the GPU. No run
+    asks the person's Claude Code, as one in a window fetches the plan's use."""
     env = dict(os.environ)
+    env["VULPEN_CLAUDE"] = ""  # no run asks the person's Claude Code, as agent.py reads
     driver = env.get("VULPEN_TEST_DRIVER")
     if env.get("VULPEN_OWN_GPU"):
         for named in ("VK_DRIVER_FILES", "VK_ICD_FILENAMES"):

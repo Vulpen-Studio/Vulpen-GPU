@@ -657,7 +657,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         node.command("type status [<value>...]",
                      "shows the words at the right of each terminal's line, muted, "
                      "where the line leaves room, as the agent part sends the plan's "
-                     "use once claude answered; alone, takes them away");
+                     "use from its start on; alone, takes them away");
     _end = node.command("type end <value>...",
                         "takes the tab of the conversation the line names, as ai #3, "
                         "with its rows and its line, from the terminal holding it, as "

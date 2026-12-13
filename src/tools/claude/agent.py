@@ -21,6 +21,9 @@
   agent.py guard MAILBOX TURN CHAT START
       What Claude Code runs before each edit of ask's turn, as a hook: lets it go on to
       ask the person where no other conversation edits now, else waits for that one.
+  agent.py usage MAILBOX
+      The plan's use alone, as a turn's end fetches it, which the part asks for as it
+      starts and every few minutes, so the terminals show it before any turn ends.
   agent.py where
       Names the Claude Code ask runs, or exits naming why there is none.
   agent.py lifeboat WORDS
@@ -37,8 +40,9 @@ renames it, so the other never reads half of one; the reader removes what it rea
                conversation's id), end (a turn ended), run (a line to run as typed, and
                allowed after it once the person allowed it), log (asks for the log), ask
                (a question for the person), beat (the turn's bridge lives), status (the
-               plan's use, once a turn ended), job (a job ended: its conversation, the
-               line saying so, and what to ask there)
+               plan's use, once a turn ended or usage fetched it, its turn then empty),
+               job (a job ended: its conversation, the line saying so, and what to ask
+               there)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
 files in a git repository: the working tree before and after it as git trees, and the
 repository's top; N.diff holds the newest such turn's changes, for ai diff. In jobs/
@@ -96,6 +100,9 @@ INHERITED = ("CLAUDE_EFFORT",)
 # level it goes too, or ai effort would set what nothing reads (A02); left to Claude
 # Code, it stays, as the person's own choice.
 EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
+# Claude Code's program when set, before any found; set empty, none, as the tests set it,
+# so no run of theirs, as one in a window fetching the plan's use, asks the person's login.
+PROGRAM_SET = "VULPEN_CLAUDE"
 # Once a turn ended, the plan's use as claude -p /usage prints it, which reads it from the
 # account and asks no model: the five-hour session's and the week's of all models.
 USAGE_SECONDS = 30
@@ -370,6 +377,10 @@ def wait_for(path: Path, box: Path, seconds: float | None) -> str | None:
 def claude_program() -> str:
     """The person's Claude Code: on the PATH, where its installer puts it, or the newest
     the VS Code extension brings. Each reads the same login, in ~/.claude."""
+    if (named := os.environ.get(PROGRAM_SET)) is not None:
+        if named:
+            return named
+        raise LookupError(f"claude: {PROGRAM_SET} is set empty, so `ai` asks nothing")
     name = "claude.exe" if os.name == "nt" else "claude"
     if found := shutil.which("claude"):
         return found
@@ -1580,6 +1591,8 @@ def main() -> None:
         run_job(Path(sys.argv[2]))
     elif len(sys.argv) == 6 and sys.argv[1] == "guard":
         guard(Path(sys.argv[2]), *sys.argv[3:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "usage":
+        status(Path(sys.argv[2]), "")
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
         serve()
     elif len(sys.argv) == 2 and sys.argv[1] == "where":

@@ -48,6 +48,10 @@ constexpr auto heard_within = std::chrono::seconds(60);
 // A look counts at most this much toward a turn's quiet, so a sleep of the machine or a
 // frame that took long, while the bridge's beats wait to be read, ends no turn.
 constexpr auto look_counts_most = std::chrono::seconds(1);
+// The plan's use is fetched as the first beat comes and again this often, as claude used
+// elsewhere moves it too; each beat hands the terminals the last, so one made anew, as by
+// a restart or a desk coming, shows it at once.
+constexpr auto usage_every = std::chrono::minutes(5);
 // The command the part owns, before the number of the conversation the next line goes
 // on in, as ai #3, which a terminal in a window shows begun.
 constexpr std::string_view ai_word = "ai";
@@ -64,6 +68,7 @@ constexpr std::string_view end_usage = "type end";
 // What shows the plan's use at the right of a terminal's field, as the bridge reads it
 // once a turn ended.
 constexpr std::string_view status_usage = "type status";
+constexpr std::string_view status_word = "status"; // ai status, which fetches it
 // What a conversation with no log yet shows as a terminal in a window first shows it, its
 // number after the first row's ai, so an empty tab says what it is for; the log keeps
 // none of it, as it is no turn's.
@@ -188,6 +193,8 @@ class Agent final : public VP::Operator {
       return show_changes(call, only);
     if (rest.empty() && word == "revert")
       return take_back(call, only);
+    if (rest.empty() && word == status_word)
+      return fetch_usage(call);
     if (rest.empty() && (word == "new" || head == "/clear"))
       return forget(call);
     if (word == "remove" && !rest.empty() &&
@@ -455,6 +462,13 @@ class Agent final : public VP::Operator {
       }
       if (std::ranges::any_of(_chats.all(), &Chat::works))
         waits(frame.commands());
+      if (!_other && (!_usage_asked || now - *_usage_asked >= usage_every) &&
+          takes(frame.commands(), status_usage) && has_bridge()) {
+        _usage_asked = now;
+        frame.commands().send(std::format("{} {}", ai_word, status_word));
+      }
+      if (!_status.empty() && takes(frame.commands(), status_usage))
+        frame.commands().send(std::format("{} {}", status_usage, _status));
     }
     finish(frame.files());
     for (const std::string &name : frame.files().list(_inbox))
@@ -593,11 +607,38 @@ class Agent final : public VP::Operator {
     call.reply(text);
   }
 
+  // ai status: the plan's use, fetched apart as a turn's end fetches it, for the right
+  // of each terminal's line, as the part sends it at the first beat and every few minutes
+  // after, so the terminals show it before any turn ends; only where a terminal in a
+  // window shows it, so a script's or a test's run starts no claude.
+  void fetch_usage(VP::Call &call) {
+    _usage_asked = std::chrono::steady_clock::now();
+    if (!takes(call.commands(), status_usage)) {
+      call.reply("no terminal in a window shows the plan's use; `ai usage` prints it");
+      return;
+    }
+    refuse_missing_bridge();
+    try {
+      call.processes().start(
+          _program, std::vector<std::string>{_bridge, "usage", _mailbox.string()});
+    } catch (const std::runtime_error &failure) {
+      throw std::runtime_error(
+          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+    }
+    call.reply("asked claude code for the plan's use, which shows at the right of each "
+               "terminal's line");
+  }
+
+  bool has_bridge() const {
+    std::error_code none;
+    return std::filesystem::is_regular_file(_bridge, none);
+  }
+
   // The bridge's own errors go nowhere a person reads, so a path to nothing is refused
   // here, naming it, rather than leaving the answer waiting (A02). Not at load, so a copy
   // of the cli without the plugin still runs.
   void refuse_missing_bridge() const {
-    if (std::error_code none; !std::filesystem::is_regular_file(_bridge, none))
+    if (!has_bridge())
       throw std::runtime_error(std::format(
           "bridge {} names no file; `{} bridge <path>` names one", _bridge, _set));
   }
@@ -935,8 +976,9 @@ class Agent final : public VP::Operator {
       drop_stop(frame.files(), first_line(text));
       ended(frame, first_line(text));
     } else if (kind == ".status") {
+      _status = after_first(text);
       if (takes(frame.commands(), status_usage))
-        frame.commands().send(std::format("{} {}", status_usage, after_first(text)));
+        frame.commands().send(std::format("{} {}", status_usage, _status));
     } else if (kind != ".session" && kind != ".beat")
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
@@ -1191,6 +1233,10 @@ class Agent final : public VP::Operator {
   std::vector<Waiting> _waiting;
   std::chrono::steady_clock::time_point _looked;
   std::chrono::steady_clock::time_point _beaten;
+  // When the plan's use was last asked for, none before the first beat; and the last the
+  // bridge sent, as the terminals show it.
+  std::optional<std::chrono::steady_clock::time_point> _usage_asked;
+  std::string _status;
 };
 
 } // namespace
