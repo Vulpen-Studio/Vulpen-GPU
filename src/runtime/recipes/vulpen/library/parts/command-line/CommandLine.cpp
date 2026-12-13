@@ -115,6 +115,8 @@ constexpr std::int32_t dot_share = 3;
 constexpr std::int32_t dot_least = 2;
 constexpr std::string_view find_prompt =
     "find: "; // the line a search's words are typed on
+// The prompt the field shows takes at most a half of its columns.
+constexpr std::int32_t prompt_share = 2;
 // The command a find bar sends its words to, unless its finds param names another.
 constexpr std::string_view find_command = "find";
 // Between a node's word and its value, as node add and node set take it, and the word
@@ -1383,6 +1385,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return _field.finding ? std::string(find_prompt) : _folder + std::string(prompt_end);
   }
 
+  // The prompt as the field shows it: past the most a share of the columns leaves, only
+  // its folder's end, after a cut mark, or its > alone, so a narrow terminal, as a split,
+  // keeps room to type in.
+  std::string shown_prompt() const {
+    const std::string whole = prompt();
+    const auto most =
+        static_cast<std::size_t>(std::max(grid_columns() / prompt_share, 0));
+    if (_field.finding || whole.size() <= most)
+      return whole;
+    const std::size_t marks = step_cut.size() + prompt_end.size();
+    if (most <= marks)
+      return std::string(prompt_end);
+    return std::format("{}{}{}",
+                       step_cut,
+                       std::string_view(_folder).substr(_folder.size() - (most - marks)),
+                       prompt_end);
+  }
+
   // As the area, the font and the prompt are now, the text clear of the scroll bar, and
   // of a strip as wide as a bar at its left, so it sits as far in from either side.
   Grid grid() const {
@@ -1395,9 +1415,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     grid.rule = grid.line - margin;
     grid.bottom = grid.rule - margin;
     grid.above = grid.bottom - _area->offset.y - margin;
-    grid.room =
-        grid.columns > static_cast<std::int32_t>(_folder.size() + prompt_end.size()) &&
-        grid.above >= cell.y;
+    grid.room = grid.columns > static_cast<std::int32_t>(prompt_end.size()) &&
+                grid.above >= cell.y;
     return grid;
   }
 
@@ -2980,7 +2999,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The line typed as the field wraps it now, past the prompt.
   void rewrap() {
     const std::int32_t columns =
-        grid_columns() - static_cast<std::int32_t>(prompt().size());
+        grid_columns() - static_cast<std::int32_t>(shown_prompt().size());
     wrap(_field.line, static_cast<std::size_t>(std::max(columns, 1)), _field.wrapped);
   }
 
@@ -3084,7 +3103,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                              std::uint32_t &count,
                                              const Grid &grid) {
     const glm::ivec2 cell(_font->font.cell);
-    const std::string start = prompt();
+    const std::string start = shown_prompt();
     _line_left = grid.left + static_cast<std::int32_t>(start.size()) * cell.x;
     lay_out_prompt(text, start, {grid.left, grid.line}, cell);
     const auto shown = static_cast<std::size_t>(field_rows());
