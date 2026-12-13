@@ -88,6 +88,9 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // that tab, its line as left, so the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
 constexpr std::string_view own_line = "panel focus";
+// What ends the number of an item of a numbered list typed in a conversation's tab, as
+// 1., which a line break after it numbers on.
+constexpr std::string_view number_end = ".";
 // What gives a hidden panel its room again, where a docking seats it.
 constexpr std::string_view panel_show = "panel show";
 // After a conversation's tab while rows came to it behind another, as ai #3*, as an
@@ -1586,8 +1589,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     else if (_control && key == "l")
       show(run(frame, "clear"), VP_VIEW::role("text"));
     else if (key == "enter" && _shift && _window && !_finder && !_field.finding)
-      _field.line.insert(
-          _field.caret++, 1, '\n'); // a line break, so the field takes several lines
+      break_line();
     else if (key == "enter")
       submit(frame);
     else if (key == "backspace" && _field.caret > 0) {
@@ -1856,6 +1858,37 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void show_at(std::size_t chat) {
     show_tab(chat);
     _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
+  }
+
+  // A line break, so the field takes several lines. In a conversation's tab, after a row
+  // that is an item of a list, as 1. or -, the next row begins the next item, as far in,
+  // numbered on, so a list to claude is typed as one is written.
+  void break_line() {
+    const std::string_view line = _field.line;
+    const std::size_t caret = _field.caret;
+    const std::size_t newline =
+        caret == 0 ? std::string_view::npos : line.rfind('\n', caret - 1);
+    // A first row starts past the sticky word and its #tag, as ai #3.
+    const std::size_t start =
+        newline == std::string_view::npos
+            ? std::min(line.find_first_not_of(' ', sticky_head(line)), caret)
+            : newline + 1;
+    const std::size_t text = std::min(line.find_first_not_of(' ', start), caret);
+    const std::string_view row = line.substr(text, caret - text);
+    const std::size_t numbered = std::min(row.find_first_not_of(digits), row.size());
+    const std::string_view after = row.substr(numbered); // a number's end, as 1. or 1.5
+    std::string next;
+    if (row.starts_with(item_mark))
+      next = item_mark;
+    else if (numbered > 0 && after.starts_with(number_end) &&
+             (after.size() == number_end.size() || after[number_end.size()] == ' '))
+      next = std::format("{}{} ", number_in(row.substr(0, numbered)) + 1, number_end);
+    const std::string broken =
+        _shown_chat == 0 || next.empty()
+            ? std::string(1, '\n')
+            : std::format("\n{}{}", std::string(text - start, ' '), next);
+    _field.line.insert(caret, broken);
+    _field.caret += broken.size();
   }
 
   // Whether a line's words after its sticky word are words to someone, as ai and a
