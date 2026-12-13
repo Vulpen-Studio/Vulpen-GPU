@@ -93,6 +93,12 @@ READS_WAIT = 1.0
 # shows none, but its error.
 RESULT_ROWS = 4
 RESULT_MARK = "\u2502 "
+STEP_MARK = "\u00b7 "  # before a step's row, as the part marks it
+# The whole of what a step printed past those rows goes to a numbered file here, from
+# where Vulpen started, its step's row at its top, and the row counting the rest names
+# it, so a press there opens it (V06); only the newest few stay (A03).
+PRINTED = Path(".vulpen/printed")
+PRINTED_KEPT = 8
 QUIET = {"Edit", "MultiEdit", "Write", "NotebookEdit"}
 # Taken out of what a step printed: a terminal's colors, and the tags around an error.
 ESCAPES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|</?tool_use_error>")
@@ -975,9 +981,11 @@ class Telling:
             self.tell(lines)
 
     def tell(self, lines: list[str]) -> None:
-        """Under the lock: rows that are no step's output."""
+        """Under the lock: rows that are no step's output, each ended by a line break,
+        as the part reads a last one as the end of the row before it: so a blank line
+        Claude ends a piece with, as the one before a heading, still parts the rows."""
         if lines:
-            post(self.box, "say", "\n".join([self.turn, *lines]))
+            post(self.box, "say", "".join(f"{line}\n" for line in [self.turn, *lines]))
             self.between = bool(self.uses and self.uses[0]["told"])
 
     def use(self, use: str, step: str, quiet: bool) -> None:
@@ -992,7 +1000,8 @@ class Telling:
         with self.lock:
             for each in self.uses:
                 if each["id"] == use:
-                    each["rows"] = [] if each["quiet"] and not failed else printed(content)
+                    each["rows"] = ([] if each["quiet"] and not failed
+                                    else printed(content, each["step"], self.start))
             self.tell_uses()
 
     def tell_uses(self) -> None:
@@ -1220,10 +1229,11 @@ def clipped(text: str, most: int = STEP_MOST) -> str:
     return line if len(line) <= most else line[:most - 3] + "..."
 
 
-def printed(content) -> list[str]:
+def printed(content, step: str = "", start: str = "") -> list[str]:
     """The first RESULT_ROWS rows of what a step printed, as Claude Code hands it on: as
     text, or blocks of it; blank rows left out, a terminal's colors and tabs taken out,
-    each row as long as a step's; none printed said so."""
+    each row as long as a step's; none printed said so. Past them, the rest counted, and
+    the file kept holding it all named."""
     text = content if isinstance(content, str) else "\n".join(
         block.get("text", "") for block in content or []
         if isinstance(block, dict) and block.get("type") == "text")
@@ -1233,8 +1243,37 @@ def printed(content) -> list[str]:
     if not rows:
         return ["no output"]
     if len(rows) > RESULT_ROWS + 1:
-        return rows[:RESULT_ROWS] + [f"... {len(rows) - RESULT_ROWS} more lines"]
+        kept = kept_whole(text, step, start)
+        return rows[:RESULT_ROWS] + [f"... {len(rows) - RESULT_ROWS} more lines"
+                                     + (f" in {kept}" if kept else "")]
     return rows
+
+
+def kept_whole(text: str, step: str, start: str) -> str:
+    """What a step printed, whole, under its step's row, in the next numbered file of
+    PRINTED, by its path from where Vulpen started; the oldest past PRINTED_KEPT go. Each
+    file is new, made only if none of its name is there, as two conversations may keep
+    one at once; none where it cannot be written."""
+    folder = Path(start or ".") / PRINTED
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        numbers = [int(each.stem) for each in folder.glob("*.txt") if each.stem.isdigit()]
+        number = max(numbers, default=0) + 1
+        while True:
+            try:
+                with open(folder / f"{number}.txt", "x", encoding="utf-8",
+                          newline="\n") as kept:
+                    kept.write(f"{step.removeprefix(STEP_MARK)}\n\n"
+                               f"{ESCAPES.sub('', text).translate(ASCII).rstrip()}\n")
+                break
+            except FileExistsError:
+                number += 1
+        for each in numbers:
+            if each <= number - PRINTED_KEPT:
+                (folder / f"{each}.txt").unlink(missing_ok=True)
+    except OSError:
+        return ""
+    return (PRINTED / f"{number}.txt").as_posix()
 
 
 def plain(text: str) -> list[str]:
