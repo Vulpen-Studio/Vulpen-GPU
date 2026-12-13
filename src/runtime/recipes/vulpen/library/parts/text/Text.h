@@ -251,6 +251,9 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   // held not as it bound, to open as the last of its chain cooks.
   std::vector<std::string> _files_named;
   std::vector<Reopening> _reopening;
+  // The files closed since it last named its files, which a bind before then, as unname's
+  // brings, leaves closed, though the param still names them.
+  std::vector<std::string> _dropped;
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Typed *_typed = nullptr;

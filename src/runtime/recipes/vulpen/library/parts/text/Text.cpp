@@ -502,7 +502,7 @@ void Text::bind(VP::Bind &node) {
   if (node.sets(files_param))
     for (const std::string &name : split_names(node.param<std::string>(files_param))) {
       std::string path = (std::filesystem::path(node.folder()) / name).string();
-      if (!holds(path))
+      if (!holds(path) && std::ranges::find(_dropped, path) == _dropped.end())
         _reopening.push_back({.path = path, .watched = node.file(path)});
       _files_named.push_back(std::move(path));
     }
@@ -1745,6 +1745,7 @@ void Text::close(VP::Call &call, std::string_view path, bool force) {
 
 // The file at a place among the tabs goes, and the param naming it with it.
 void Text::drop(VP::CommandPort &commands, std::size_t at) {
+  _dropped.push_back(_documents[at].path);
   if (_documents[at].path == _file)
     unname(commands);
   take_out(at);
@@ -1839,9 +1840,11 @@ void Text::name_files(VP::Cook &frame) {
   };
   auto paths =
       _documents | std::views::filter(nameable) | std::views::transform(&Document::path);
-  if (!_reopening.empty() || std::ranges::equal(paths, _files_named) ||
-      !holding_node(*frame.view(_view), _name))
+  if (!_reopening.empty())
     return;
+  if (std::ranges::equal(paths, _files_named) || !holding_node(*frame.view(_view), _name))
+    return _dropped.clear();
+  _dropped.clear();
   _files_named.clear();
   for (const std::string &path : paths)
     _files_named.push_back(path);
@@ -1922,6 +1925,7 @@ void Text::close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside b
       continue;
     }
     ++closed;
+    _dropped.push_back(document.path);
     if (document.path == _file)
       unname(call.commands());
   }
