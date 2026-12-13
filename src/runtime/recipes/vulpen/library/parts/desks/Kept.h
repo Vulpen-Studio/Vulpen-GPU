@@ -294,8 +294,10 @@ std::string hosted_text(Projects &&projects, std::string_view shown) {
 // them; then each connection from it, with its ends in it or outside the desks, and each
 // from outside the desks, with its ends in it, the desk's names marked. A chain the desks
 // part joins, and a node another part adds in it, as the panes part a pane, by a recipe
-// leave names, are left to them, and so are the ports placed names, as "node.port", which
-// take the desk's room from where the desks sit: the desk's place is the layout's.
+// leave names, are left to them, and so is the connection reaching a port placed names,
+// as "node.port", which takes the desk's room from where the desks sit, with every end it
+// has, as a stack of the desks it may come from is one a later start has not made: the
+// desk's place is the layout's.
 std::string kept_text(const VP::View &own,
                       const Marks &marks,
                       std::span<const std::string> leave,
@@ -312,8 +314,12 @@ std::string kept_text(const VP::View &own,
                left, [&](std::string_view gone) { return VP::within(name, gone); });
   };
   const auto here = [&](const VP::Endpoint &end) {
-    return !end.view() && kept(end.node) &&
-           std::ranges::find(placed, end.text()) == placed.end();
+    return !end.view() && kept(end.node);
+  };
+  const auto places = [&](const VP::Connection &connection) {
+    return std::ranges::any_of(connection.to, [&](const VP::Endpoint &to) {
+      return !to.view() && std::ranges::find(placed, to.text()) != placed.end();
+    });
   };
   const auto in_desks = [&](const VP::Endpoint &end) {
     return !end.view() && end.node.size() > marks.desks.size() &&
@@ -341,7 +347,7 @@ std::string kept_text(const VP::View &own,
   }
   for (const VP::Connection &connection : own.connections) {
     const bool from_here = here(connection.from);
-    if (!from_here && in_desks(connection.from))
+    if ((!from_here && in_desks(connection.from)) || places(connection))
       continue;
     std::string ends;
     for (const VP::Endpoint &to : connection.to)
