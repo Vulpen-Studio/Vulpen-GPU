@@ -469,32 +469,29 @@ class Desks final : public VP::Operator {
 
   // Each part waiting whose kinds the desk holds now, as marked for it, but for those
   // whose kinds came back with their nodes, as redo brings back what they sent; whether
-  // any was sent. A part refused is named in the log.
+  // any was sent. A part refused is named in the log. Which go is read off the view
+  // before the first is sent, as each line sent replaces it (Cook::view), as let_go does.
   bool send_waiting(VP::Cook &frame, Desk &desk) {
     const std::string_view mark = desk.view.empty() ? start_project : desk.view;
     const std::vector<Member> members =
         members_of(frame, desk.view, kinds_of(frame, desk.view));
     const VP::View &own = *frame.view(_view);
     std::vector<Part> still;
-    bool sent = false;
-    for (Part &part : desk.waiting) {
-      if (!holds_all(desk.held, part.needs)) {
+    std::vector<std::string> going;
+    for (Part &part : desk.waiting)
+      if (!holds_all(desk.held, part.needs))
         still.push_back(std::move(part));
-        continue;
-      }
-      if (std::ranges::all_of(part.needs, [&](const std::string &kind) {
-            return nodes_of(own, desk, members, kind, true);
-          }))
-        continue;
-      sent = true;
-      if (send(frame, marked(part.line, desk.name, mark)).empty())
-        frame.log(VP::Level::warn,
-                  std::format("desk {}: {} was refused as its panel came back",
-                              desk.name,
-                              part.line));
-    }
+      else if (!std::ranges::all_of(part.needs, [&](const std::string &kind) {
+                 return nodes_of(own, desk, members, kind, true);
+               }))
+        going.push_back(std::move(part.line));
     desk.waiting = std::move(still);
-    return sent;
+    for (const std::string &line : going)
+      if (send(frame, marked(line, desk.name, mark)).empty())
+        frame.log(VP::Level::warn,
+                  std::format(
+                      "desk {}: {} was refused as its panel came back", desk.name, line));
+    return !going.empty();
   }
 
   // The desks the views want come, and a project's whose project closed goes, its
