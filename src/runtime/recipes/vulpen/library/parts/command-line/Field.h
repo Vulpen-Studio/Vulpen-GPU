@@ -51,6 +51,15 @@ std::size_t last_place(const Wrapped &row) {
   return row.ends || row.to == row.from ? row.to : row.to - 1;
 }
 
+// The row of the line typed around a place: from the line break before it to the one
+// after it, however the field wraps it, as a paragraph in a .md file runs on until a
+// line break ends it. A place on a line break is at the end of the row before it.
+std::pair<std::size_t, std::size_t> row_around(std::string_view text, std::size_t at) {
+  const std::size_t before = at == 0 ? std::string_view::npos : text.rfind('\n', at - 1);
+  return {before == std::string_view::npos ? 0 : before + 1,
+          std::min(text.find('\n', at), text.size())};
+}
+
 // What each tab of a terminal keeps of the line typed in it: the line and its caret, as
 // it wraps in the field, its edits, and its search.
 struct Field {

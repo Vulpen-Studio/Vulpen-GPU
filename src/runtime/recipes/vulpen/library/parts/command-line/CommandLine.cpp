@@ -1640,11 +1640,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return std::nullopt;
     if (_control)
       return key == "home" ? 0 : _field.line.size();
-    const std::size_t before =
-        _field.caret == 0 ? std::string::npos : _field.line.rfind('\n', _field.caret - 1);
-    return key == "home"
-               ? (before == std::string::npos ? 0 : before + 1)
-               : std::min(_field.line.find('\n', _field.caret), _field.line.size());
+    const auto [from, to] = row_around(_field.line, _field.caret);
+    return key == "home" ? from : to;
   }
 
   // A key that moves the caret, with shift held, selects from where the caret was, or
@@ -3064,8 +3061,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A press on the line typed puts the caret where it was, and a drag from there selects
-  // in the line; the second press in a row selects the word pressed, and any more the
-  // line.
+  // in the line; the second press in a row selects the word pressed, and any more its
+  // row, so one row of a line of several is taken alone.
   void press_line(std::uint32_t presses) {
     const std::size_t at = place_at();
     // With shift held, from the caret, or from where the selection started.
@@ -3077,8 +3074,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (presses < 2)
       return;
     _line_pressed.reset();
-    const auto [from, to] = presses == 2 ? word_at(_field.line, at)
-                                         : std::pair{std::size_t{0}, _field.line.size()};
+    const auto [from, to] =
+        presses == 2 ? word_at(_field.line, at) : row_around(_field.line, at);
     if (from != to)
       _field.from = from;
     _field.caret = to;
