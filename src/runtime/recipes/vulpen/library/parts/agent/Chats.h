@@ -47,6 +47,7 @@ struct Chat {
   std::string asking;   // and what it asks to do
   std::vector<std::string> details; // and all it would do, as the question showed it
   std::size_t replay = 0;           // its rows the next look shows again
+  bool welcome = false;             // whether the next look shows what it is for
 
   bool works() const {
     return answering && question.empty();
@@ -252,7 +253,7 @@ public:
   // a throw inside erase_if would leave one moved from, empty, for the next look to read.
   template <class Keep> void let_go(Keep keep) {
     const auto going = [&](const auto &chat) {
-      return !chat->answering && chat->replay == 0 &&
+      return !chat->answering && chat->replay == 0 && !chat->welcome &&
              std::ranges::find(_current, chat->number, &Current::second) ==
                  _current.end() &&
              std::ranges::find(_flying, chat->number, &Flying::number) == _flying.end();

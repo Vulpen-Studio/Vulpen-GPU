@@ -64,6 +64,12 @@ constexpr std::string_view end_usage = "type end";
 // What shows the plan's use at the right of a terminal's field, as the bridge reads it
 // once a turn ended.
 constexpr std::string_view status_usage = "type status";
+// What a conversation with no log yet shows as a terminal in a window first shows it, its
+// number after the first row's ai, so an empty tab says what it is for; the log keeps
+// none of it, as it is no turn's.
+constexpr std::array<std::string_view, 2> welcome{
+    "A conversation with Claude Code, on your own login: type what to ask after ai #{}.",
+    "It answers here, and may run lines here; `ai` alone says every way to use it."};
 constexpr std::string_view help_word = "help";
 constexpr std::string_view help_usage = "help [<value>...]";
 // What the person points at, each turn handed it as these lines answer it on the view
@@ -340,8 +346,11 @@ class Agent final : public VP::Operator {
     if (!view)
       return *chat;
     chat->shown_in = *view;
-    if (!_chats.showed(takes(commands, begin_usage) ? *view : std::string(), number))
+    const bool window = takes(commands, begin_usage);
+    if (!_chats.showed(window ? *view : std::string(), number)) {
       chat->replay = chat->said.rows().size();
+      chat->welcome = window && chat->said.rows().empty();
+    }
     _chats.go_on(*view, number);
     _held.keep_currents(files, _chats.currents());
     return *chat;
@@ -427,6 +436,11 @@ class Agent final : public VP::Operator {
           std::min(std::exchange(chat->replay, 0), chat->said.rows().size());
       for (std::size_t at = 0; at < replay; ++at)
         chat->said.show(chat->said.rows()[at]);
+      if (std::exchange(chat->welcome, false)) {
+        chat->said.show(std::vformat(welcome[0], std::make_format_args(chat->number)));
+        for (const std::string_view row : std::span(welcome).subspan(1))
+          chat->said.show(row);
+      }
     }
     if (now - _beaten >= beat_every) {
       _beaten = now;

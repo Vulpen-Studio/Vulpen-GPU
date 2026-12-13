@@ -1425,9 +1425,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // host, as a shell's title names the folder it is in: terminals stacked under one strip
   // read apart, as each types into its graph. Then a tab for each conversation it holds.
   // The own tab's close mark hides its panel, as the panel's does, or takes a terminal
-  // a split added away; a conversation's closes its tab, the conversation kept. A right
-  // press on either opens its lines. Holding its conversations' tabs alone, it has none
-  // of its own.
+  // a split added away; a conversation's closes its tab, the conversation kept, and is
+  // lit in the orange its line shows in, as ai #3, so it reads apart from the terminal's.
+  // A right press on either opens its lines. Holding its conversations' tabs alone, it
+  // has none of its own.
   void name_tab() {
     if (!_window)
       return;
@@ -1460,7 +1461,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
            .command = chat_line(chat),
            .current = _shown_chat == chat,
            .close = chats_line(_name, rest),
-           .menu = std::format("menu {} for {}{}", chat_menu, conversation_mark, chat)});
+           .menu = std::format("menu {} for {}{}", chat_menu, conversation_mark, chat),
+           .role = sticky_role});
     }
   }
 
