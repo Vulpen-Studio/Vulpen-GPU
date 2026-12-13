@@ -88,6 +88,8 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // that tab, its line as left, so the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
 constexpr std::string_view own_line = "panel focus";
+// What gives a hidden panel its room again, where a docking seats it.
+constexpr std::string_view panel_show = "panel show";
 // After a conversation's tab while rows came to it behind another, as ai #3*, as an
 // editor's tab marks a file changed since saved; it goes once the tab shows. And after
 // one whose claude asks the person, as type asks names it, while it asks.
@@ -856,9 +858,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         std::ranges::any_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
           return each != this && each->answers(_frame);
         });
-    for (const VP::Logged &line : frame.commands().log())
+    for (const VP::Logged &line : frame.commands().log()) {
       if (ours(view_of, line))
         route(line, answered, elsewhere);
+      _refused = _refused ||
+                 (_pressed && *_pressed + 1 == _frame && line.level == VP::Level::error);
+    }
+    if (_pressed && *_pressed != _frame)
+      _pressed.reset();
+    unseen_refusal(frame);
     // No refusal in the log of the frame after it: the line worked.
     each_tab([&](std::size_t) {
       if (_rows.pending && _rows.pending_frame != _frame)
@@ -1960,20 +1968,50 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       // The line being typed goes back to its tab, as the line run may show another. A
       // terminal no one sees, its panel hidden, which leaves it no room, or of a desk not
       // shown, as the chain's last types a line where the desk shown left its terminal
-      // out, logs what it answers, as no row shows it (RV10).
+      // out, logs what it answers, as no row shows it (RV10). A line of the terminal's
+      // own, as a press on the tree sends, runs in its own tab while a conversation's
+      // shows, so what it answers, a refusal too, never lands among the conversation's
+      // rows; that tab comes to the front only once the line was refused.
       const std::size_t before = _shown_chat;
-      const std::string typed = std::exchange(_field.line, std::move(brought.text));
-      const std::size_t caret = _field.caret;
+      const bool own = before != 0 && sticky_head(brought.text) == 0 &&
+                       brought.text != own_tab_line() && tab_of(0);
       const auto view_of = [&](std::string_view name) { return frame.view(name); };
-      _unseen = _area->extent.x == 0 || _area->extent.y == 0 ||
-                !desk_holds(view_of, _project, frame.commands().current());
-      submit(frame);
-      _unseen = false;
-      in_tab(before, [&] {
-        _field.line = typed;
-        _field.caret = caret;
+      const bool shown = desk_holds(view_of, _project, frame.commands().current());
+      in_tab(own ? 0 : before, [&] {
+        const std::string typed = std::exchange(_field.line, std::move(brought.text));
+        const std::size_t caret = _field.caret;
+        _unseen = _area->extent.x == 0 || _area->extent.y == 0 || !shown;
+        submit(frame);
+        _unseen = false;
+        const auto restore = [&] {
+          _field.line = typed;
+          _field.caret = caret;
+        };
+        if (own) // its state in the members still, the tab shown kept behind
+          restore();
+        else
+          in_tab(before, restore);
       });
+      if (shown)
+        _pressed = _frame;
     }
+  }
+
+  // A line a press brought, refused in the log of the frame after it ran: its own tab
+  // shows, where the refusal is, and the panel holding it, where it hid, as panel show
+  // gives it its room again, so a press that did nothing says why where the person
+  // looks, a conversation's tab showing none of it.
+  void unseen_refusal(VP::Cook &frame) {
+    if (!std::exchange(_refused, false))
+      return;
+    if (!_chats_alone)
+      show_at(0);
+    const std::vector<VP::Usage> usages = frame.commands().usages();
+    if ((_area->extent.x == 0 || _area->extent.y == 0) &&
+        std::ranges::any_of(usages, [](const VP::Usage &usage) {
+          return usage.usage.starts_with(panel_show);
+        }))
+      frame.commands().send(std::format("{}: {} {}", _own_view, panel_show, _name));
   }
 
   // Whether another terminal of the desk shown holds a conversation's tab.
@@ -3788,6 +3826,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   Rows _rows;
   Field _field;
   std::uint64_t _frame = 0;
+  // The frame a press brought a line it ran in, while its desk shows, until the frame
+  // after it read the log; and whether that log refused it.
+  std::optional<std::uint64_t> _pressed;
+  bool _refused = false;
   bool _control = false; // held, so c copies the selection and v pastes
   // Shift held, as the window says whatever part has the focus: the wheel scrolls across,
   // and a press stretches a selection.
