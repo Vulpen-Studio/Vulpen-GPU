@@ -87,6 +87,15 @@ STEP_MOST = 300  # a step's characters sent; a terminal cuts its row at the area
 # Reads one after another show as one step, told once this long passed with no other, so
 # a person still sees them come while Claude thinks after them.
 READS_WAIT = 1.0
+# What a step printed shows under it, its first rows, the rest counted, so a person
+# follows what each command did; each row after this mark, which a terminal draws as a
+# bar down from the step's dot. A step whose output only says it worked, as an edit's,
+# shows none, but its error.
+RESULT_ROWS = 4
+RESULT_MARK = "\u2502 "
+QUIET = {"Edit", "MultiEdit", "Write", "NotebookEdit"}
+# Taken out of what a step printed: a terminal's colors, and the tags around an error.
+ESCAPES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|</?tool_use_error>")
 # How long Claude Code lets a tool run, in milliseconds: a question waits on the person.
 QUESTION_WAIT_MS = 24 * 60 * 60 * 1000
 # Left out of Claude Code's environment, as it takes either before the person's login:
@@ -915,8 +924,9 @@ def stop_claude(process: subprocess.Popen) -> None:
 class Telling:
     """What the person reads of a turn, in the order it came, its turn named first: reads
     one after another fold into one step, told before anything after them, or once
-    READS_WAIT passed with nothing after them; Claude's text a line at a time as it
-    writes it, each told once its line ends, the rest once its message comes whole."""
+    READS_WAIT passed with nothing after them and no step waits for what it printed;
+    Claude's text a line at a time as it writes it, each told once its line ends, the
+    rest once its message comes whole; each other step with what it printed under it."""
 
     def __init__(self, box: Path, turn: str, start: str):
         self.box, self.turn, self.start = box, turn, start
@@ -925,6 +935,8 @@ class Telling:
         self.read_at = 0.0
         self.message = ""  # the message Claude writes now
         self.streams: dict[tuple[str, int], dict] = {}  # its text blocks so far, and told
+        self.uses: list[dict] = []  # steps not yet told whole with what they printed
+        self.between = False  # whether a row came after the first of them was told
 
     def begin(self, message: str) -> None:
         self.message = message
@@ -938,8 +950,7 @@ class Telling:
             ended = block["text"].split("\n")[:-1]
             if len(ended) > block["told"]:
                 self.tell_reads()
-                post(self.box, "say", "\n".join(
-                    [self.turn, *(line.translate(ASCII) for line in ended[block["told"]:])]))
+                self.tell([line.translate(ASCII) for line in ended[block["told"]:]])
                 block["told"] = len(ended)
 
     def whole(self, message: str, text: str) -> list[str]:
@@ -961,8 +972,44 @@ class Telling:
     def say(self, lines: list[str]) -> None:
         with self.lock:
             self.tell_reads()
-            if lines:
-                post(self.box, "say", "\n".join([self.turn, *lines]))
+            self.tell(lines)
+
+    def tell(self, lines: list[str]) -> None:
+        """Under the lock: rows that are no step's output."""
+        if lines:
+            post(self.box, "say", "\n".join([self.turn, *lines]))
+            self.between = bool(self.uses and self.uses[0]["told"])
+
+    def use(self, use: str, step: str, quiet: bool) -> None:
+        """A step whose output comes later, by the id of its use."""
+        with self.lock:
+            self.tell_reads()
+            self.uses.append({"id": use, "step": step, "quiet": quiet, "told": False,
+                              "rows": None})
+            self.tell_uses()
+
+    def result(self, use: str, content, failed: bool) -> None:
+        with self.lock:
+            for each in self.uses:
+                if each["id"] == use:
+                    each["rows"] = [] if each["quiet"] and not failed else printed(content)
+            self.tell_uses()
+
+    def tell_uses(self) -> None:
+        """Under the lock: each step once the one before it printed, so what each printed
+        shows under it, though Claude runs several at once; told again over what it
+        printed where another row came between."""
+        while self.uses:
+            use, rows = self.uses[0], []
+            if not use["told"] or (self.between and use["rows"]):
+                rows.append(use["step"])
+                use["told"], self.between = True, False
+            rows += [RESULT_MARK + row for row in use["rows"] or []]
+            if rows:
+                post(self.box, "say", "\n".join([self.turn, *rows]))
+            if use["rows"] is None:
+                return
+            self.uses.pop(0)
 
     def read(self, path: str) -> None:
         with self.lock:
@@ -970,13 +1017,20 @@ class Telling:
             self.read_at = time.monotonic()
 
     def flush(self) -> None:
+        """At the turn's end: steps whose output never came, as a stopped turn's, told
+        as they are."""
+        with self.lock:
+            for use in self.uses:
+                use["rows"] = use["rows"] or []
+            self.tell_uses()
         self.say([])
 
     def keep_up(self, process: subprocess.Popen) -> None:
         """Tells reads nothing followed, while Claude Code runs."""
         while process.poll() is None:
             with self.lock:
-                if self.reads and time.monotonic() - self.read_at >= READS_WAIT:
+                if self.reads and not self.uses and \
+                        time.monotonic() - self.read_at >= READS_WAIT:
                     self.tell_reads()
             time.sleep(POLL_SECONDS * 4)
 
@@ -987,7 +1041,7 @@ class Telling:
         files = (self.reads[0] if len(self.reads) == 1
                  else f"{len(self.reads)} files: {', '.join(self.reads)}")
         self.reads = []
-        post(self.box, "say", f"{self.turn}\n· reads {files}")
+        self.tell([f"· reads {files}"])
 
 
 def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
@@ -1035,9 +1089,18 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
             elif block.get("type") == "tool_use":
                 use = described(block.get("name", ""), block.get("input") or {},
                                 telling.start)
-                lines += [f"· {third_person(use)}"] if use else []
+                if use:
+                    telling.say(lines)
+                    lines = []
+                    telling.use(block.get("id", ""), f"· {third_person(use)}",
+                                block.get("name", "") in QUIET)
         if lines:
             telling.say(lines)
+    elif kind == "user" and isinstance(event.get("message", {}).get("content"), list):
+        for block in event["message"]["content"]:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                telling.result(block.get("tool_use_id", ""), block.get("content"),
+                               bool(block.get("is_error")))
     elif kind == "result":
         return event
     return None
@@ -1155,6 +1218,23 @@ def shortened(path: str, start: str) -> str:
 def clipped(text: str, most: int = STEP_MOST) -> str:
     line = text.strip().splitlines()[0].translate(ASCII) if text.strip() else ""
     return line if len(line) <= most else line[:most - 3] + "..."
+
+
+def printed(content) -> list[str]:
+    """The first RESULT_ROWS rows of what a step printed, as Claude Code hands it on: as
+    text, or blocks of it; blank rows left out, a terminal's colors and tabs taken out,
+    each row as long as a step's; none printed said so."""
+    text = content if isinstance(content, str) else "\n".join(
+        block.get("text", "") for block in content or []
+        if isinstance(block, dict) and block.get("type") == "text")
+    rows = [ESCAPES.sub("", line).expandtabs(2).rstrip().translate(ASCII)[:STEP_MOST]
+            for line in text.splitlines()]
+    rows = [row for row in rows if row.strip()]
+    if not rows:
+        return ["no output"]
+    if len(rows) > RESULT_ROWS + 1:
+        return rows[:RESULT_ROWS] + [f"... {len(rows) - RESULT_ROWS} more lines"]
+    return rows
 
 
 def plain(text: str) -> list[str]:

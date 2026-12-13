@@ -23,6 +23,9 @@ namespace {
 // of a list Claude writes.
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view item_mark = "- ";
+// What starts each row of what a step printed, as the bridge shows its first under it,
+// which a terminal draws as a bar down from the step's dot.
+constexpr std::string_view result_mark = "\xe2\x94\x82 ";
 // What a line the agent runs shows before it, as the terminal shows a line a node ran,
 // and before each line it answered, so the answer hangs under the line.
 constexpr std::string_view ran_mark = "> ";
@@ -42,9 +45,10 @@ public:
       : _mark(number == 0 ? std::string() : std::format("#{}", number)) {}
 
   // A line to the log and the conversation's log; a blank one first where claude's words
-  // turn to its steps or back, and between the items of a list, so each reads apart.
+  // turn to its steps, with what they printed, or back, and between the items of a list,
+  // so each reads apart.
   void print(std::string_view line) {
-    const bool step = line.starts_with(step_mark);
+    const bool step = line.starts_with(step_mark) || line.starts_with(result_mark);
     const bool item = line.starts_with(item_mark);
     if (!line.empty() && !_blank && (step != _stepped || (item && _itemed)))
       print({});

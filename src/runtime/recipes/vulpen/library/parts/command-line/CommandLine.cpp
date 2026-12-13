@@ -115,9 +115,11 @@ constexpr std::string_view own_menu = "terminal";
 constexpr char command_mark = '/';
 // What starts a conversation's mark, as #3, at the head of what a node prints.
 constexpr char conversation_mark = '#';
-// A step's dot: a third of a cell wide, and never less than two pixels, so it shows.
+// A step's dot: a third of a cell wide, and never less than two pixels, so it shows; the
+// bar down from it, beside what the step printed, half as wide, and a pixel at least.
 constexpr std::int32_t dot_share = 3;
 constexpr std::int32_t dot_least = 2;
+constexpr std::int32_t bar_share = 2;
 constexpr std::string_view find_prompt =
     "find: "; // the line a search's words are typed on
 // The prompt the field shows takes at most a half of its columns.
@@ -2194,7 +2196,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       Shown row = step_or(line, role);
       row.problem = problem;
       if (row.look == Look::step && !_rows.scrollback.empty() &&
-          _rows.scrollback.back().look != Look::step)
+          _rows.scrollback.back().look != Look::step &&
+          _rows.scrollback.back().look != Look::result)
         keep({});
       if (row.look == Look::plain)
         row.hang = last_column(line);
@@ -2236,10 +2239,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A row as a step when it starts as one past its blanks, muted, its dot's two bytes
-  // kept as the * the dot is drawn over; any other in the role given.
+  // kept as the * the dot is drawn over; as a row of what a step printed so too, its
+  // bar's three bytes kept as the | the bar is drawn over; any other in the role given.
   static Shown step_or(std::string_view text, std::uint32_t role) {
     const std::size_t blanks = std::min(text.find_first_not_of(' '), text.size());
     const std::string_view words = text.substr(blanks);
+    if (words.starts_with(result_mark))
+      return {.text = std::string(blanks, ' ')
+                          .append(result_kept)
+                          .append(words.substr(result_mark.size())),
+              .role = VP_VIEW::role("muted"),
+              .indent = answer_indent,
+              .lead = blanks + result_kept.size(),
+              .look = Look::result};
     if (!words.starts_with(step_mark))
       return {.text = std::string(text), .role = role, .indent = answer_indent};
     return {.text = std::string(blanks, ' ')
@@ -2963,16 +2975,30 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A step's dot, a square in the middle of the cell its * keeps, in the accent, or an
-  // item's bullet over its -, in the row's role, in the piece showing it.
+  // item's bullet over its -, in the row's role, in the piece showing it; a row of what a
+  // step printed, a bar down the middle of the cell its | keeps, as tall as the cell, so
+  // the bars of its rows join under the step's dot, in the accent too.
   static std::optional<VP_VIEW::Rect>
   dot_of(const Shown &row, const Piece &piece, glm::ivec2 at, glm::ivec2 cell) {
-    if (row.look != Look::step && !row.item)
+    if (row.look != Look::step && row.look != Look::result && !row.item)
       return std::nullopt;
-    const std::size_t byte =
-        row.item ? row.hang - item_mark.size() : row.lead - step_kept.size();
+    const std::size_t byte = row.item                   ? row.hang - item_mark.size()
+                             : row.look == Look::result ? row.lead - result_kept.size()
+                                                        : row.lead - step_kept.size();
     if (byte < piece.bytes.from || byte >= piece.bytes.to)
       return std::nullopt;
     const std::int32_t side = std::max(dot_least, cell.x / dot_share);
+    if (row.look == Look::result) {
+      const std::int32_t width = std::max(1, side / bar_share);
+      return VP_VIEW::Rect{
+          .offset = at + glm::ivec2(static_cast<std::int32_t>(byte - piece.bytes.from) *
+                                            cell.x +
+                                        (cell.x - width) / 2,
+                                    0),
+          .extent = glm::uvec2(static_cast<std::uint32_t>(width),
+                               static_cast<std::uint32_t>(cell.y)),
+          .role = VP_VIEW::role("accent")};
+    }
     return VP_VIEW::Rect{
         .offset =
             at + glm::ivec2(static_cast<std::int32_t>(byte - piece.bytes.from) * cell.x +

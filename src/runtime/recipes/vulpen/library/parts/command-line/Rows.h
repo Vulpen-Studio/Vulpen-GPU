@@ -39,11 +39,17 @@ constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log 
 constexpr std::string_view ran_mark = "> ";
 constexpr std::string_view step_mark = "\xc2\xb7 ";
 constexpr std::string_view step_kept = "* ";
+// What starts each row of what a step printed, as the agent part shows its first under
+// the step: a bar the font has no glyph for, so the row keeps | in its place, under which
+// a bar is drawn down from the step's dot, so a command and what it printed read as one.
+constexpr std::string_view result_mark = "\xe2\x94\x82 ";
+constexpr std::string_view result_kept = "| ";
 // What starts an item of a list a node prints, whose further rows hang under its words,
 // a bullet drawn over its -.
 constexpr std::string_view item_mark = "- ";
 // After a step's row cut at the area's edge: a step stays one row, however long the
-// command it ran, so the steps read as a list, and a selection still copies it whole.
+// command it ran, so the steps read as a list, and a selection still copies it whole; so
+// does each row it printed.
 constexpr std::string_view step_cut = "...";
 // A span of a row between two of these shows as a line to type, as answers quote them.
 constexpr char quote_mark = '`';
@@ -75,9 +81,9 @@ std::uint32_t role_of(const VP::Logged &line) {
 }
 
 // What a row of the scrollback is, which its colors follow: a line typed, a node's name
-// over what it printed, a line a node ran, a step it took, a row of help, the dots that
-// wait for a node's next row, or any other.
-enum class Look : std::uint8_t { plain, typed, speaker, ran, step, help, wait };
+// over what it printed, a line a node ran, a step it took, a row of what that printed, a
+// row of help, the dots that wait for a node's next row, or any other.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help, wait };
 
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
@@ -238,6 +244,8 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   }
   if (row.look == Look::step)
     add(row.lead - step_kept.size(), no_role);
+  if (row.look == Look::result)
+    add(row.lead - result_kept.size(), no_role);
   if (row.look == Look::help)
     add(0, VP_VIEW::role("text"));
   add(row.lead, row.role);
@@ -301,14 +309,15 @@ struct Dots {
 // pieces after its first hang under its words, past a line's prompt or a step's dot, or
 // under an answer's last column, while that leaves them half the columns, so a wrapped
 // line still reads as one, and columns as columns. A step wider than the columns is cut
-// to one piece, its end left to the cut mark.
+// to one piece, its end left to the cut mark, and so is a row of what it printed.
 void wrap_row(const Shown &row,
               std::size_t kept,
               std::size_t columns,
               std::deque<Piece> &pieces) {
   const std::string_view text = row.text;
   if (const std::size_t room = columns > row.indent ? columns - row.indent : 1;
-      row.look == Look::step && text.size() > room && room > row.lead + step_cut.size())
+      (row.look == Look::step || row.look == Look::result) && text.size() > room &&
+      room > row.lead + step_cut.size())
     return pieces.push_back({kept, {0, room - step_cut.size(), true}, row.indent, true});
   const std::size_t words = row.indent + std::max(row.lead, row.hang);
   const std::size_t hang = words < columns / 2 ? words : row.indent;
