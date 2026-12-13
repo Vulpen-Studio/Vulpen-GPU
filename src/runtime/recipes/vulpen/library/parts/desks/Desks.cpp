@@ -38,8 +38,10 @@ constexpr std::string_view tabs_port = "tabs";
 // view's box.
 constexpr std::uint32_t shown_role = VP_VIEW::role("string");
 constexpr std::uint32_t hosted_role = VP_VIEW::role("view");
-// What a tab of the start view's desk sends, and the GUI's own's with its view after it.
+// What a tab of the start view's desk sends, and the GUI's own's with its view after it,
+// whose label its view's name and this after it are.
 constexpr std::string_view switch_line = "view switch";
+constexpr std::string_view own_label = " app";
 // The port handing a desk's tab, named for the desk, which the panel it sits in takes,
 // as a panel takes its content's tabs.
 constexpr std::string_view tabs_suffix = "-tabs";
@@ -1236,12 +1238,14 @@ class Desks final : public VP::Operator {
 
   // A tab each desk, at the end of the strip that shows them, so they stay in view:
   // filled green while its desk shows, its label blue while another does, as one of them
-  // is on. First the start view's, named for its folder, and the GUI's own once it came,
-  // each switched to by view switch, so the desk a person started in never hides behind
-  // the projects; neither closes, as the window is theirs. Then a project's each, whose
-  // press switches to its view by view tab, which gives its desk the keys at once; its
-  // close mark closes the project, as the desk is the project's, and a drag of it out of
-  // the strip moves the desk, which it grabs.
+  // is on. First the start view's, named for the GUI whose window shows it, as ide, as it
+  // is the desk a person works in, not the start view's own name, as cli; then the GUI's
+  // own once it came, as ide app, so the two read apart. Each is switched to by view
+  // switch, so the desk a person started in never hides behind the projects, and neither
+  // closes, as the window is theirs. Then a project's each, whose press switches to its
+  // view by view tab, which gives its desk the keys at once; its close mark closes the
+  // project, as the desk is the project's, and a drag of it out of the strip moves the
+  // desk, which it grabs.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
@@ -1256,14 +1260,15 @@ class Desks final : public VP::Operator {
     _tabs->clear();
     for (const Desk &desk : _desks)
       if (!project(desk))
-        _tabs->push_back({.label = desk.view.empty() ? _start : desk.view,
-                          .command = desk.view.empty()
-                                         ? std::string(switch_line)
-                                         : std::format("{} {}", switch_line, desk.view),
-                          .current = desk.name == _shown,
-                          .toggles = true,
-                          .role = desk.name == _shown ? shown_role : hosted_role,
-                          .end = true});
+        _tabs->push_back(
+            {.label =
+                 desk.view.empty() ? _view : std::format("{}{}", desk.view, own_label),
+             .command = desk.view.empty() ? std::string(switch_line)
+                                          : std::format("{} {}", switch_line, desk.view),
+             .current = desk.name == _shown,
+             .toggles = true,
+             .role = desk.name == _shown ? shown_role : hosted_role,
+             .end = true});
     std::size_t number = 0;
     for (const Desk &desk : _desks)
       if (project(desk))
