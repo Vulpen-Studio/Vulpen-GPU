@@ -1,5 +1,6 @@
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Cell.glsl"
+#include "shared/Cube.glsl"
 
 layout(local_size_x = 64) in;
 
@@ -9,7 +10,7 @@ layout(local_size_x = 64) in;
 VP_BUFFER(CellsKept, Cell);
 
 layout(set = 1, binding = 0) uniform Pass {
-  ivec2 grid_xy;    // a param: the cells of a row, and the rows
+  uint face_side;   // a param: the cells along a side of each of the cube's six faces
   uint generation;  // set by Engine.cpp: the generations written so far, the seed's too
   uint stepping;    // set by Engine.cpp: 1 on a frame that steps the cells a generation
   uint seeding;     // set by Engine.cpp: 1 on a frame that starts them from the seed
@@ -25,27 +26,27 @@ CellsKept cell_in = pass.generation % 2u == 0u ? pass.cell_a : pass.cell_b;
 CellsKept cell_out = pass.generation % 2u == 0u ? pass.cell_b : pass.cell_a;
 
 uint global_id_x = gl_GlobalInvocationID.x;
-uint grid_width = uint(max(pass.grid_xy.x, 1));
-uint grid_height = uint(max(pass.grid_xy.y, 1));
-uint total_cells = grid_width * grid_height;
+uint face_side = max(pass.face_side, 1u);
+uint face_cells = face_side * face_side;
+uint total_cells = uint(cube_faces) * face_cells;
 bool invocation_in_bounds = global_id_x < total_cells;
 uint index = invocation_in_bounds ? global_id_x : 0u;
 
 const vec4 white = vec4(1.0, 1.0, 1.0, 1.0);
 const vec4 grey = vec4(0.5, 0.5, 0.5, 1.0);
 
-// A cell's side in clip space, so the grid's longer side spans -1 to 1.
-float size_alive = 2.0 / float(max(grid_width, grid_height));
+// A cell's side, of a face that spans -1 to 1.
+float size_alive = 2.0 / float(face_side);
 const float size_dead = 0.0;
 
-// Where a cell's square is, from its index: its top left, the grid's middle in the middle
-// of clip space.
-vec2 grid_base_position(uint cell_index) {
-  vec2 cell_xy = vec2(cell_index % grid_width, cell_index / grid_width);
-  return (cell_xy - 0.5 * vec2(grid_width, grid_height)) * size_alive;
+// Where a cell's square is, from its index: its top left on its face, and the face.
+vec3 face_position(uint cell_index) {
+  uint on_face = cell_index % face_cells;
+  vec2 cell_xy = vec2(on_face % face_side, on_face / face_side);
+  return vec3(cell_xy * size_alive - 1.0, float(cell_index / face_cells));
 }
 
-vec4 in_pos = vec4(grid_base_position(index), 0.0, 0.0);
+vec4 in_pos = vec4(face_position(index), 0.0);
 vec4 in_pos_on = vec4(in_pos.xyz, size_alive);
 vec4 in_pos_off = vec4(in_pos.xyz, size_dead);
 vec4 in_color = cell_in.at[index].color;
@@ -53,17 +54,6 @@ ivec4 in_states = cell_in.at[index].states;
 
 ivec4 set_state(int _alive) {
   return ivec4(_alive, 0, 0, 0);
-}
-
-int get_neighbour_index(ivec2 offset) {
-  ivec2 index_pos = ivec2(index % grid_width, index / grid_width);
-  ivec2 neighbour_pos = index_pos + offset;
-  if (neighbour_pos.x < 0 || neighbour_pos.y < 0 || neighbour_pos.x >= int(grid_width) ||
-      neighbour_pos.y >= int(grid_height)) {
-    return -1;
-  }
-  int neighbour_index = neighbour_pos.y * int(grid_width) + neighbour_pos.x;
-  return neighbour_index;
 }
 
 bool neighbour_alive(int index) {
@@ -88,7 +78,7 @@ int cycle_neighbours() {
                                                               ivec2(1, 1));
   for (int i = 0; i < num_offsets; i++) {
     ivec2 coord_offset = direct_neighbour_offsets[i];
-    int neighbour_index = get_neighbour_index(coord_offset);
+    int neighbour_index = cube_neighbour(index, coord_offset, face_side);
     if (neighbour_index < 0) {
       continue;
     }
@@ -117,7 +107,7 @@ void simulate(out Cell cell) {
                           : Cell(in_pos_off, in_color, set_state(dead));
 }
 
-// The cells start from seed-cells' cells, each at its place on the grid.
+// The cells start from seed-cells' cells, each at its place on the cube.
 void sow(out Cell cell) {
   Cell seeded = pass.seeded.at[index];
   bool seeded_alive = seeded.states.x == alive;

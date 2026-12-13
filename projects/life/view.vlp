@@ -1,8 +1,10 @@
-# Conway's Game of Life, as Generations runs its cells without their goods, terrain and
-# time: alive or dead only. seed-cells sows the cells, the engine steps them a generation
-# every few frames, keeping them in two buffers it takes turns writing, as Generations
-# swaps its two, and cells draws the ones alive. Run ./run.sh --life; engine seed starts
-# them again, from what seed-cells sows now.
+# Conway's Game of Life on a sphere, as Generations runs its cells without their goods,
+# terrain and time: alive or dead only. seed-cells sows the cells, the engine steps them a
+# generation every few frames, keeping them in two buffers it takes turns writing, as
+# Generations swaps its two, and cells draws the ones alive round a sphere, as the camera
+# sees it: the six faces of a cube, blown up round it, so every cell keeps about the same
+# size and shape. Run ./run.sh --life, and drag in perform mode to turn the sphere;
+# engine seed starts the cells again, from what seed-cells sows now.
 
 [manifest]
 version = 1
@@ -10,22 +12,42 @@ version = 1
 # A cell an invocation: of each hundred, about alive_percent start alive; another seed
 # sows other cells. Its operator sows them once, as it binds, not every frame.
 [node "seed-cells"]
-invocations = 65536
+invocations = 98304
 param       = alive_percent=30
 param       = seed=1
 
-# grid_xy, the cells of a row and the rows, holds the invocations, 256 * 256 = 65536. The
-# operator steps the cells a generation every frames_per_generation frames, and 0 holds
-# them still; generations, when set, holds them after so many.
+# face_side, the cells along a side of each of the cube's six faces, holds the
+# invocations, 6 * 128 * 128 = 98304; a cell at a face's edge has its neighbours on the
+# next face, and one at a cube's corner, where three faces meet, has seven. The operator
+# steps the cells a generation every frames_per_generation frames, and 0 holds them
+# still; generations, when set, holds them after so many.
 [node "engine"]
-invocations = 65536
-param       = grid_xy=256,256
+invocations = 98304
+param       = face_side=128
 param       = frames_per_generation=3
 
-# A square a cell alive, six vertices each, as many instances as the engine writes cells.
+# A square a cell alive, six vertices each, bent onto the sphere, as many instances as
+# the engine writes cells; those on the far side draw nothing.
 [node "cells"]
 vertex_count   = 6
 instance_count = cells
+
+# The camera, the library's part dropped in, its eye 3 from the middle of a sphere of
+# radius 1: a left drag turns the sphere, the wheel brings it nearer, a double click
+# brings it home.
+[node "camera"]
+recipe = camera@0d78a31a
+param  = target=0,0,0
+param  = eye=0,0,-3
+param  = up=0,-1,0
+param  = lens=2
+param  = turn=ball
+param  = frames_per_turn=0
+param  = near=0.01
+param  = far=1000
+param  = double_click=home
+param  = glide_speed=0
+param  = ground_margin=0.5
 
 [connection "seeded"]
 from = seed-cells.seeded
@@ -34,3 +56,7 @@ to   = engine.seeded
 [connection "cells"]
 from = engine.cells
 to   = cells.cells
+
+[connection "camera"]
+from = camera.camera
+to   = cells.camera
