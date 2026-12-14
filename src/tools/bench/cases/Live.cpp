@@ -189,6 +189,19 @@ void cases(Bench &bench) {
         "/r/projects/wave/a/A.cpp:1:1: error: cannot open /r/projects/wave/inner/x.h\n"
         "/r/projects/wave/b/B.cpp:2:2: error: cannot open /r/projects/wave/inner/x.h\n",
         "/r/projects/lake/l/L.cpp:1:1: error: in /r/projects/wave/w/W.h\n",
+        // The rows of source gcc quotes under a first error stay, the most kept; those
+        // under an error that follows from it go with it, and gcc's quotes read plain.
+        "/r/projects/wave/w/W.cpp:3:5: error: \xe2\x80\x98x\xe2\x80\x99 undeclared\n"
+        "    3 |     x(1);\n"
+        "      |     ^\n"
+        "      |     y\n"
+        "      |     z\n"
+        "/r/projects/wave/w/W.cpp:4:5: error: two\n"
+        "    4 |     x(2);\n",
+        // A row of source without an error kept above it stays out.
+        "    3 |     x(1);\n"
+        "/r/projects/wave/w/W.cpp:1:1: error: after\n"
+        "      ^ none\n",
     };
     for (const std::string &text : said)
       rows.row(

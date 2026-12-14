@@ -2686,8 +2686,33 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           text.substr(advice + advice_mark.size(), end - advice - advice_mark.size()),
           VP_VIEW::role("accent"));
     if (end < text.size())
-      for (const std::string_view each : lines_of(text.substr(end + 1)))
-        row({}, each, role_of(line));
+      for (const std::string_view each : lines_of(text.substr(end + 1))) {
+        const std::size_t code = code_at(each);
+        if (code == 0) {
+          row({}, each, role_of(line));
+          continue;
+        }
+        keep({.text = std::string(each),
+              .role = role_of(line),
+              .indent = answer_indent,
+              .lead = code,
+              .hang = code,
+              .look = Look::source,
+              .mark = quoted_role(each, code, role_of(line)),
+              .problem = true});
+      }
+  }
+
+  // The role of a row of source a build's error quotes: its row's code in the text's,
+  // the caret under the column in the problem's own, and a fix-it in the green of a line
+  // that worked, as what to put there.
+  static std::uint32_t
+  quoted_role(std::string_view text, std::size_t code, std::uint32_t problem) {
+    if (text.substr(0, code).find_first_of(digits) != std::string_view::npos)
+      return VP_VIEW::role("text");
+    return text.find_first_not_of(caret_bytes, code) == std::string_view::npos
+               ? problem
+               : worked_role;
   }
 
   // Where a problem's advice starts: its first ; outside a line to type; none for none.

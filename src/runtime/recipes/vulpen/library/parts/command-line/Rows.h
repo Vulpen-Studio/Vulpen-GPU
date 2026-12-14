@@ -83,8 +83,22 @@ std::uint32_t role_of(const VP::Logged &line) {
 
 // What a row of the scrollback is, which its colors follow: a line typed, a node's name
 // over what it printed, a line a node ran, a step it took, a row of what that printed, a
-// row of help, or any other.
-enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help };
+// row of help, a row of source a build's error quotes, or any other.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help, source };
+
+// Where the code starts in a row of source a compiler quotes under an error, as gcc and
+// clang set it, past a gutter of its row's number, none for the caret's, or + for a
+// fix-it, and a bar after a blank; 0 for any other row. Live.cpp keeps such rows by the
+// same shape.
+constexpr std::string_view gutter_bytes = " 0123456789+";
+constexpr std::string_view caret_bytes = " ^~";
+std::size_t code_at(std::string_view text) {
+  const std::size_t bar = text.find_first_not_of(gutter_bytes);
+  return bar != std::string_view::npos && bar > 0 && text[bar] == '|' &&
+                 text[bar - 1] == ' '
+             ? bar + 1
+             : 0;
+}
 
 // The kind of block a row is in, which its owner's frame and its own faint fill show: the
 // person's ai question, and their lines with what those answer; a node's words, the steps
@@ -304,6 +318,13 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
     if (row.head > 0)
       add(row.lead, sticky_role);
     add(row.lead + row.head, row.role);
+    return count;
+  }
+  // A row of source an error quotes: its gutter muted, as a margin, its code in its mark,
+  // as its role is the problem's, which its ground shows.
+  if (row.look == Look::source) {
+    add(0, muted);
+    add(row.lead, row.mark);
     return count;
   }
   if (row.look == Look::step)

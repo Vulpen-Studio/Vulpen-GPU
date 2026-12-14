@@ -7,6 +7,7 @@
 #include "runtime/View.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <format>
 #include <functional>
@@ -66,6 +67,23 @@ bool built_elsewhere(const std::filesystem::path &build, const Live::Root &view)
 // glslang's mark before each error, and what it puts where an error names no token.
 constexpr std::string_view glslang_error = "ERROR: ";
 constexpr std::string_view no_token = "'' : ";
+// The quotes gcc puts around a name where the locale allows, which the terminal's font
+// has no glyph for, and what they read as there.
+constexpr std::array<std::string_view, 2> curly_quotes{"\xe2\x80\x98", "\xe2\x80\x99"};
+constexpr std::string_view plain_quote = "'";
+// The rows of source a compiler quotes under an error that read with it: the row, the
+// caret under its column, and a fix-it.
+constexpr std::size_t quoted_rows_most = 3;
+constexpr std::string_view gutter_bytes = " 0123456789+";
+
+// Whether a line is a row of source a compiler quotes under an error, as gcc and clang
+// set it: in a gutter its row's number, none for the caret's, or + for a fix-it, and a
+// bar after a blank.
+bool quoted_row(std::string_view line) {
+  const std::size_t bar = line.find_first_not_of(gutter_bytes);
+  return bar != std::string_view::npos && bar > 0 && line[bar] == '|' &&
+         line[bar - 1] == ' ';
+}
 
 // The folder a line names its file in: the first a line names, as an error's words may
 // name another file after it, and of those named there the deepest, as a view may host
@@ -85,15 +103,22 @@ std::size_t folder_in(std::string_view line,
 }
 
 // What a failed build said, as a person reads it: each file's first error, its file named
-// from its view's folder, as the line before names the view. make's lines, and the
-// errors that follow from a file's first, tell a person nothing more, so they show only
-// at
-// --log debug (C09). All of it when no line is an error in a view's file, as when the
-// build could not start.
+// from its view's folder, as the line before names the view, its quotes plain, and under
+// it the rows of source its compiler quotes, so the row it is on reads without opening
+// the file. make's lines, and the errors that follow from a file's first, tell a person
+// nothing more, so they show only at --log debug (C09). All of it when no line is an
+// error in a view's file, as when the build could not start.
 std::string first_errors(std::string_view said, const std::vector<std::string> &folders) {
   std::vector<std::string> files;
   std::string errors;
+  std::size_t quoting = 0; // rows of source still kept under the error kept last
   for (std::string_view line : lines_in(said)) {
+    if (quoting > 0 && quoted_row(line)) {
+      --quoting;
+      errors.append("\n").append(line);
+      continue;
+    }
+    quoting = 0;
     if (line.starts_with(glslang_error))
       line.remove_prefix(glslang_error.size());
     else if (line.find("error") == std::string_view::npos)
@@ -110,7 +135,12 @@ std::string first_errors(std::string_view said, const std::vector<std::string> &
     std::string text = std::string(line.substr(0, at)).append(named);
     if (const std::size_t token = text.find(no_token); token != std::string::npos)
       text.erase(token, text.find_first_not_of(' ', token + no_token.size()) - token);
+    for (const std::string_view quote : curly_quotes)
+      for (std::size_t mark = text.find(quote); mark != std::string::npos;
+           mark = text.find(quote, mark))
+        text.replace(mark, quote.size(), plain_quote);
     errors.append(errors.empty() ? "" : "\n").append(text);
+    quoting = quoted_rows_most;
   }
   if (!errors.empty())
     return errors;
