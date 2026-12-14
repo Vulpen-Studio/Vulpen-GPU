@@ -140,15 +140,16 @@ inline std::vector<std::string> chain_splicing(const VP::View &view,
 // The lines by which a chain, its members given first to last, closes over those within
 // the nodes going, sent once they went: the member before each run of them hands on to
 // what the run's last handed on to that stays, by its port's connection, named again, as
-// the nodes going may have taken it along. One within the node given, as the desk the
-// run is in, takes all of that, as a copy staying takes on its desk's own readers from
-// the desk's last; another takes only the next one's before, as a desk never hands on
-// to another desk's own readers.
-inline std::vector<std::string> chain_closing(const VP::View &view,
-                                              std::span<const std::string> members,
-                                              std::string_view port,
-                                              std::span<const std::string> going,
-                                              std::string_view desk) {
+// the nodes going may have taken it along. One in the run's desk, as beside says of it,
+// takes all of that, as a copy staying takes on its desk's own readers from the desk's
+// last; another takes only the next one's before, as a desk never hands on to another
+// desk's own readers.
+template <class Beside>
+std::vector<std::string> chain_closing(const VP::View &view,
+                                       std::span<const std::string> members,
+                                       std::string_view port,
+                                       std::span<const std::string> going,
+                                       const Beside &beside) {
   const auto gone = [&](std::string_view node) {
     return std::ranges::any_of(going, [&](const std::string &each) {
       return !each.empty() && VP::within(node, each);
@@ -167,7 +168,7 @@ inline std::vector<std::string> chain_closing(const VP::View &view,
     std::string readers;
     for (const VP::Endpoint &to :
          out ? std::span(out->to) : std::span<const VP::Endpoint>())
-      if (!gone(to.node) && (to.port == before_port || VP::within(kept, desk)))
+      if (!gone(to.node) && (to.port == before_port || beside(kept)))
         readers.append(1, ' ').append(to.text());
     if (handing && !readers.empty())
       lines.push_back(

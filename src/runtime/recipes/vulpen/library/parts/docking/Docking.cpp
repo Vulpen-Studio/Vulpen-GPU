@@ -14,6 +14,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/Halves.h"
 #include "shared/Labels.h"
@@ -88,9 +89,8 @@ constexpr std::string_view file_param = "file";
 constexpr std::string_view previews_recipe = "previews";
 constexpr std::string_view previews_port = "previews";
 constexpr std::string_view project_half = "first";
-// The ports an editor's text nodes chain by, the editors before one and those it hands
-// on, as the text part names them.
-constexpr std::string_view before_port = "before";
+// The port an editor's text nodes chain by, the editors they hand on, as the text part
+// names it; the one taking the editors before is Chains.h's.
 constexpr std::string_view editors_port = "editors";
 // So too a graph's and a terminal's, and the port a graph hands where it is to the
 // terminal whose prompt shows it, which pairs them.
@@ -559,11 +559,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::View &view = node.view();
     // The dockings before it come through its before, and it hands them on with itself;
     // the last, whose dockings no docking's before takes, registers the commands.
-    _head = std::ranges::none_of(view.connections, [&](const VP::Connection &c) {
-      return c.from.node == name && c.from.port == dockings_port &&
-             std::ranges::any_of(
-                 c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
-    });
+    _head = chain_next(view, name, dockings_port).empty();
     _before = connected(view, name, before_port)
                   ? &node.input<VP_VIEW::Dockings>(before_port)
                   : nullptr;
@@ -3623,8 +3619,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // the chain, with its find bar, whose host is then the copy: each takes what the one
   // copied takes but its room, its place in the chain and a graph's place, and, given
   // params, the copied one's params but the one named without, as a graph's where it is,
-  // and not a terminal's conversations. The copy goes in the chain
-  // just before the last, which answers the kind's commands, so that one stays. Returns
+  // and not a terminal's conversations. The copy goes in the chain just before the
+  // last, which answers the kind's commands, so that one stays (Chains.h). Returns
   // its node in the chain, as ide.graph2.graph for ide.graph.graph, and what a panel
   // holds of it: the room of its find bar, else its own, and its tabs.
   Copy add_copy(VP::Call &call,
@@ -3652,9 +3648,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::vector<VP::Param> given =
         params ? node_in(view, content)->params : std::vector<VP::Param>();
     std::erase_if(given, [&](const VP::Param &param) { return param.key == without; });
-    const VP::Connection *const chain = connection_into(view, last, before_port);
-    const std::optional<VP::Connection> chained_in =
-        chain ? std::optional(*chain) : std::nullopt;
     // The find bar first, as the manifest lists its own before what it finds in.
     if (!finder.empty())
       add_like(call, finder, finder_fresh, finding);
@@ -3672,17 +3665,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                .to = copy.content.area});
       copy.content.area = {{found, std::string(area_port)}};
     }
-    if (chained_in) {
-      send(call, std::format("disconnect {}", chained_in->name));
-      connect(call,
-              {.name = free_name(call, std::format("{}-before", short_name(fresh))),
-               .from = chained_in->from,
-               .to = {{node, std::string(before_port)}}});
-    }
-    connect(call,
-            {.name = free_name(call, std::format("{}-{}", short_name(fresh), chain_port)),
-             .from = {node, std::string(chain_port)},
-             .to = {{last, std::string(before_port)}}});
+    for (const std::string &line : chain_splicing(
+             *call.view(_view),
+             node,
+             chain_port,
+             last,
+             free_name(call, std::format("{}-{}", short_name(fresh), chain_port))))
+      send(call, line);
     return copy;
   }
 
@@ -3762,32 +3751,27 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // A copy the docking part added goes, by its node in the chain: the panel holding it
   // alone goes too, the dock seating that panel giving its other half its place, or from
   // a stack the stack goes, leaving its panel the content beside it; and the chain closes
-  // over it, the ones before it reaching the one after.
+  // over it, the one before it handing on what it handed on, all of it while that one is
+  // its own, only the next one's before while it is another desk's (Chains.h).
   void
   remove_copy(VP::Call &call, std::string_view chained, std::string_view chain_port) {
     const VP::View &view = *call.view(_view);
     const std::string content(parent_of(chained));
     // Copied first: each edit replaces the view these point into.
     const std::string finder = finder_of(view, chained);
-    const VP::Connection *const before = connection_into(view, chained, before_port);
-    const VP::Connection *const after = connection_from(view, chained, chain_port);
-    const std::optional<VP::Connection> closed =
-        before && after
-            ? std::optional(VP::Connection{
-                  .name = std::format(
-                      "{}-{}", short_name(parent_of(before->from.node)), chain_port),
-                  .from = before->from,
-                  .to = after->to})
-            : std::nullopt;
+    const std::array<std::string, 2> going{content, finder};
+    const std::vector<std::string> closing =
+        chain_closing(view,
+                      chain_to(view, chain_head(view, std::string(chained), chain_port)),
+                      chain_port,
+                      going,
+                      [&](std::string_view member) { return owns(member); });
     remove_seated(call, room_in(view, finder.empty() ? content : finder));
     if (!finder.empty())
       send(call, std::format("node remove keep {}", finder));
     send(call, std::format("node remove keep {}", content));
-    if (closed)
-      connect(call,
-              {.name = free_name(call, closed->name),
-               .from = closed->from,
-               .to = closed->to});
+    for (const std::string &line : closing)
+      send(call, line);
   }
 
   // A graph goes, and a graph of its desk that stays hands on what it handed on but its

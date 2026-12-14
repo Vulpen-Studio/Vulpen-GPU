@@ -298,6 +298,7 @@ void cases(Bench &bench) {
 
   // A desk goes, a kind of one goes, a copy goes, and a desk's last goes while its copy
   // stays, which takes on the desk's own readers; at the chain's end, nothing hands on.
+  // A member is beside the run while it is within the desk the row names.
   bench.check("Chains.h/chain_closing", [](Rows &rows) {
     for (const auto &[what, going, desk] :
          std::vector<std::tuple<std::string, std::vector<std::string>, std::string>>{
@@ -313,7 +314,10 @@ void cases(Bench &bench) {
       View view = desks();
       const std::vector<std::string> members =
           chain_to(view, chain_head(view, "ide.desks.wave.graph.graph", graphs));
-      std::vector<std::string> lines = chain_closing(view, members, graphs, going, desk);
+      std::vector<std::string> lines =
+          chain_closing(view, members, graphs, going, [&](std::string_view member) {
+            return within(member, desk);
+          });
       for (const std::string &node : going)
         if (!node.empty())
           lines.insert(lines.begin(), std::format("node remove keep {}", node));

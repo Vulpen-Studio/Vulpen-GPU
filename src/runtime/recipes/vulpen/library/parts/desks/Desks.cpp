@@ -1133,13 +1133,12 @@ class Desks final : public VP::Operator {
   std::vector<std::string> closing_chains(const VP::View &own,
                                           std::span<const std::string> going,
                                           std::string_view desk) const {
+    const std::string node = std::format("{}.{}", _name, desk);
+    const auto beside = [&](std::string_view member) { return VP::within(member, node); };
     std::vector<std::string> closing;
     for (const Chain &chain : _chains)
-      for (std::string &line : chain_closing(own,
-                                             chain_of(own, chain),
-                                             chain.port,
-                                             going,
-                                             std::format("{}.{}", _name, desk)))
+      for (std::string &line :
+           chain_closing(own, chain_of(own, chain), chain.port, going, beside))
         closing.push_back(std::move(line));
     return closing;
   }
