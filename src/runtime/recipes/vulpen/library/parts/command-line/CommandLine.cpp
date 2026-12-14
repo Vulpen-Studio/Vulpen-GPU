@@ -2559,7 +2559,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t node = output_mark.size() + 1;
     if (line.level <= VP::Level::warn || !text.starts_with(output_mark) ||
         named == std::string_view::npos || named <= node) {
-      _rows.block = Block::logged;
+      // What a line typed answers, as its Tab list or a refusal, stays in its block; the
+      // log's own lines take their block of their own.
+      if (_rows.block != Block::asked && _rows.block != Block::typed)
+        _rows.block = Block::logged;
       return show(text, role_of(line), line.level <= VP::Level::warn);
     }
     std::string_view printed = text.substr(named + node_end.size());
