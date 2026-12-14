@@ -30,7 +30,8 @@
 # answers a line shows where the line was typed, and a problem the own tab takes while
 # another shows marks it. As a panel a conversation's tab was dragged into, on=chats, it
 # holds its conversations' tabs alone, with no own tab, and shows no row but theirs and
-# what answers its lines.
+# what answers its lines; a line handed on to it, as a menu's or a key's, of no
+# conversation, brings its own tab back beside them, in front, setting on=window.
 [manifest]
 version = 1
 

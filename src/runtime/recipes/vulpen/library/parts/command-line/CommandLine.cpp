@@ -127,6 +127,10 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 constexpr std::string_view chats_param = "chats";
 // The param naming the one of them its own tab talks in, as ai typed there began it.
 constexpr std::string_view own_param = "own";
+// The param saying where it shows, and the value showing its own tab beside the
+// conversations' it holds, as a line handed on to it brings that tab back.
+constexpr std::string_view on_param = "on";
+constexpr std::string_view on_window = "window";
 constexpr std::string_view own_line = "panel focus";
 // What ends the number of an item of a numbered list typed in a conversation's tab, as
 // 1., which a line break after it numbers on.
@@ -608,8 +612,8 @@ void add_words(Labels &text,
 // views the log keeps to.
 class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void bind(VP::Bind &node) override {
-    const std::string on = node.param<std::string>("on");
-    check_word("on", on, {"terminal", "window", "find", "chats"});
+    const std::string on = node.param<std::string>(on_param);
+    check_word(on_param, on, {"terminal", on_window, "find", "chats"});
     _window = on != "terminal";
     _finder = on == "find";
     _chats_alone = on == "chats";
@@ -700,7 +704,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "last word \"\" ends it with a blank, as before a word not "
                      "begun; a line of a conversation, as ai #3, in that "
                      "conversation's tab; alone, shows the terminal's own tab and its "
-                     "line as left");
+                     "line as left, unless it holds conversations' tabs alone");
     _list = node.command("type list <value>...",
                          "types a line here as type begin does, and lists the words that "
                          "may come next, as Tab lists them");
@@ -1728,12 +1732,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // holding them alone, which closes as the own tab does; it is lit in the orange its
   // line shows in, as ai #3, so it reads apart from the terminal's. A right press on
   // either opens its lines. Holding its conversations' tabs alone, it has none of its
-  // own, unless it holds none, so no panel shows without a tab.
+  // own, unless it holds none, so no panel shows without a tab, or shows it, as a line
+  // handed on there brings it back.
   void name_tab() {
     if (!_window)
       return;
     _tabs->clear();
-    if (!_chats_alone || _kept_tabs.size() == 1)
+    if (!_chats_alone || _kept_tabs.size() == 1 || _shown->own)
       _tabs->push_back(own_item());
     for (const Tab &tab : std::views::drop(_kept_tabs, 1)) {
       std::vector<std::size_t> rest = chats_held();
@@ -2351,62 +2356,85 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void take(VP::Cook &frame) {
     if (_brought.empty())
       return;
-    for (Brought &brought : std::exchange(_brought, {})) {
-      if (brought.way == Way::begin && brought.text.empty()) {
-        if (!_chats_alone)
-          show_tab(own_tab());
-        continue;
-      }
-      if (brought.way != Way::run) {
-        const std::size_t chat = chat_begun(brought.text);
-        if (chat > 0 && !tab_of(chat)) {
-          // Another terminal of the desk shown holds it now, as one a tab moved to
-          // since the line came here: there alone, so a conversation has one tab.
-          if (held_beside(frame, chat))
-            continue;
-          hold_chat(frame, chat);
-        }
-        if (Tab *const tab = chat > 0 ? tab_of(chat) : &own_tab())
-          show_tab(*tab);
-        // A search ends, as escape ends it, its words kept for the next and the line
-        // typed back, so the line begun takes the line typed's place, not the words'.
-        if (std::exchange(_field.finding, false))
-          _field.words = std::exchange(_field.line, std::exchange(_field.set_aside, {}));
-        if (begin_line(untagged(std::move(brought.text), chat)) &&
-            brought.way == Way::list)
-          complete_word(frame);
-        continue;
-      }
-      // The line being typed goes back to its tab, as the line run may show another. A
-      // terminal no one sees, its panel hidden, which leaves it no room, or of a desk not
-      // shown, as the chain's last types a line where the desk shown left its terminal
-      // out, logs what it answers, as no row shows it (RV10). A line of the terminal's
-      // own, as a press on the tree sends, runs in its own tab while a conversation's
-      // shows, so what it answers, a refusal too, never lands among the conversation's
-      // rows; that tab comes to the front only once the line was refused.
-      Tab &before = *_shown;
-      const bool own =
-          !before.own && sticky_head(brought.text) == 0 && brought.text != own_tab_line();
-      const auto view_of = [&](std::string_view name) { return frame.view(name); };
-      const bool shown = desk_holds(view_of, _project, frame.commands().current());
-      in_tab(own ? own_tab() : before, [&] {
-        const std::string typed = std::exchange(_field.line, std::move(brought.text));
-        const std::size_t caret = _field.caret;
-        _unseen = _area->extent.x == 0 || _area->extent.y == 0 || !shown;
-        submit(frame);
-        _unseen = false;
-        const auto restore = [&] {
-          _field.line = typed;
-          _field.caret = caret;
-        };
-        if (own) // its state in the members still, the tab shown kept behind
-          restore();
-        else
-          in_tab(before, restore);
-      });
-      if (shown)
-        _pressed = _frame;
+    for (Brought &brought : std::exchange(_brought, {}))
+      if (brought.way == Way::run)
+        run_brought(frame, std::move(brought.text));
+      else
+        begin_brought(frame, std::move(brought.text), brought.way);
+  }
+
+  // A line begun, in the tab of the conversation it names, else in the own tab, which,
+  // while it holds conversations' tabs alone, comes back beside them, as for a line run;
+  // alone, it shows the own tab, but holding conversations' tabs alone, which it shows.
+  void begin_brought(VP::Cook &frame, std::string text, Way way) {
+    if (way == Way::begin && text.empty()) {
+      if (!_chats_alone)
+        show_tab(own_tab());
+      return;
     }
+    const std::size_t chat = chat_begun(text);
+    if (chat > 0 && !tab_of(chat)) {
+      // Another terminal of the desk shown holds it now, as one a tab moved to since the
+      // line came here: there alone, so a conversation has one tab.
+      if (held_beside(frame, chat))
+        return;
+      hold_chat(frame, chat);
+    }
+    if (Tab *const tab = chat > 0 ? tab_of(chat) : &own_tab())
+      show_tab(*tab);
+    if (chat == 0 && _chats_alone)
+      own_tab_back(frame);
+    // A search ends, as escape ends it, its words kept for the next and the line typed
+    // back, so the line begun takes the line typed's place, not the words'.
+    if (std::exchange(_field.finding, false))
+      _field.words = std::exchange(_field.line, std::exchange(_field.set_aside, {}));
+    if (begin_line(untagged(std::move(text), chat)) && way == Way::list)
+      complete_word(frame);
+  }
+
+  // A line run. The line being typed goes back to its tab, as the line run may show
+  // another. A terminal no one sees, its panel hidden, which leaves it no room, or of a
+  // desk not shown, as the chain's last types a line where the desk shown left its
+  // terminal out, logs what it answers, as no row shows it (RV10). A line of the
+  // terminal's own, as a press on the tree sends, runs in its own tab while a
+  // conversation's shows, so what it answers, a refusal too, never lands among the
+  // conversation's rows; that tab comes to the front only once the line was refused. But
+  // holding conversations' tabs alone, its own tab comes back beside them, in front, so
+  // what the line answers shows where it ran (RV10).
+  void run_brought(VP::Cook &frame, std::string text) {
+    const bool own = !_shown->own && sticky_head(text) == 0 && text != own_tab_line();
+    const bool back = own && _chats_alone;
+    if (back)
+      show_at(own_tab());
+    Tab &before = *_shown;
+    const bool apart = own && !back;
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
+    const bool shown = desk_holds(view_of, _project, frame.commands().current());
+    in_tab(apart ? own_tab() : before, [&] {
+      const std::string typed = std::exchange(_field.line, std::move(text));
+      const std::size_t caret = _field.caret;
+      _unseen = _area->extent.x == 0 || _area->extent.y == 0 || !shown;
+      submit(frame);
+      _unseen = false;
+      const auto restore = [&] {
+        _field.line = typed;
+        _field.caret = caret;
+      };
+      if (apart) // its state in the members still, the tab shown kept behind
+        restore();
+      else
+        in_tab(before, restore);
+    });
+    if (back) // after the line, so undo takes both back as one step
+      own_tab_back(frame);
+    if (shown)
+      _pressed = _frame;
+  }
+
+  // Its own tab beside the conversations' it held alone, from now: its on param says
+  // window, as the person's would, so a restart and a replay show it too (V08).
+  void own_tab_back(VP::Cook &frame) {
+    frame.commands().send(param_line(_name, on_param, on_window));
   }
 
   // A line begun in the line typed's place, the caret at its end; whether it was. A line
