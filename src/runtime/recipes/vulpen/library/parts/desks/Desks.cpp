@@ -9,6 +9,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/Hash.h"
 #include "shared/Presented.h"
@@ -47,8 +48,6 @@ constexpr std::string_view tabs_suffix = "-tabs";
 // What ends a panel's name, after its kind, as the docking part reads it, and a number
 // for a second of the kind before it, as desks2-panel.
 constexpr std::string_view panel_suffix = "-panel";
-// The port a member of a chain takes the members before it by.
-constexpr std::string_view before_port = "before";
 // The params of the node of a desk listing the kinds of panel its files add, and those
 // it comes with, as the docking part's are named.
 constexpr std::string_view kinds_key = "kinds";
@@ -1048,25 +1047,21 @@ class Desks final : public VP::Operator {
       const VP::View &own = *frame.view(_view);
       const std::string member = member_of(own, desk.name, chain);
       if (!holds_member(own, member) || hands_on(own, member, chain.port) ||
-          connection_into(own, member, before_port))
+          !chain_previous(own, member).empty())
         continue;
-      const std::vector<std::string> members = chain_of(own, chain, member);
+      const std::vector<std::string> members = chain_of(own, chain, desk.name);
       if (members.empty())
         continue;
       const std::string &from = desk.view.empty() ? members.back() : member;
-      const std::string &to = desk.view.empty() ? member : members.front();
-      const VP::Connection *const out = connection_from(own, from, chain.port);
       const std::string_view from_desk = std::string_view(from).substr(_name.size() + 1);
       send(frame,
-           std::format("connect {} {}.{} {}.{}",
-                       out ? out->name
-                           : std::format("{}.{}",
-                                         from_desk.substr(0, from_desk.find('.')),
-                                         chain.port),
-                       from,
-                       chain.port,
-                       to,
-                       before_port));
+           chain_joining(own,
+                         from,
+                         chain.port,
+                         desk.view.empty() ? member : members.front(),
+                         std::format("{}.{}",
+                                     from_desk.substr(0, from_desk.find('.')),
+                                     chain.port)));
     }
   }
 
@@ -1075,10 +1070,8 @@ class Desks final : public VP::Operator {
   // still the last of theirs.
   bool
   hands_on(const VP::View &own, std::string_view member, std::string_view port) const {
-    const VP::Connection *const out = connection_from(own, member, port);
-    return out && std::ranges::any_of(out->to, [&](const VP::Endpoint &to) {
-             return to.port == before_port && VP::within(to.node, _name);
-           });
+    const std::string next = chain_next(own, member, port);
+    return !next.empty() && VP::within(next, _name);
   }
 
   // A desk whose project closed goes, with all it holds. A desk beside goes back among
@@ -1135,67 +1128,41 @@ class Desks final : public VP::Operator {
   }
 
   // The lines by which each chain closes over the members within the nodes going, a
-  // desk's or a kind's, the member before them handing the chain on to the one after.
+  // desk's or a kind's, the member before them handing the chain on to the one after
+  // (Chains.h).
   std::vector<std::string> closing_chains(const VP::View &own,
                                           std::span<const std::string> going,
                                           std::string_view desk) const {
     std::vector<std::string> closing;
-    for (const Chain &chain : _chains) {
-      const std::vector<std::string> members = chain_of(own, chain);
-      const std::string *kept = nullptr;
-      bool skipped = false;
-      for (const std::string &member : members) {
-        if (std::ranges::any_of(going, [&](const std::string &node) {
-              return VP::within(member, node);
-            })) {
-          skipped = true;
-          continue;
-        }
-        if (kept && skipped) {
-          const VP::Connection *const out = connection_from(own, *kept, chain.port);
-          closing.push_back(
-              std::format("connect {} {}.{} {}.{}",
-                          out ? out->name : std::format("{}.{}", desk, chain.port),
-                          *kept,
-                          chain.port,
-                          member,
-                          before_port));
-        }
-        kept = &member;
-        skipped = false;
-      }
-    }
+    for (const Chain &chain : _chains)
+      for (std::string &line : chain_closing(own,
+                                             chain_of(own, chain),
+                                             chain.port,
+                                             going,
+                                             std::format("{}.{}", _name, desk)))
+        closing.push_back(std::move(line));
     return closing;
   }
 
   // The members of a chain, the first first: the last, the start view's desk's, else, as
   // that desk left its kind of panel out, one handing the chain on to none, and the ones
   // before it, each the one its before reaches from; none while no desk holds one. The
-  // member joining, if given, is none of them.
+  // members of the desk joining, if given, are none of them.
   std::vector<std::string> chain_of(const VP::View &own,
                                     const Chain &chain,
                                     std::string_view joining = {}) const {
-    std::vector<std::string> members;
+    std::string last;
     for (const Desk &desk : _desks) {
       std::string member = member_of(own, desk.name, chain);
-      if (member == joining || !holds_member(own, member) ||
+      if (desk.name == joining || !holds_member(own, member) ||
           hands_on(own, member, chain.port))
         continue;
-      if (members.empty() || desk.view.empty())
-        members.assign(1, std::move(member));
+      if (last.empty() || desk.view.empty())
+        last = std::move(member);
       if (desk.view.empty())
         break;
     }
-    if (members.empty())
-      return members;
-    while (members.size() <= own.connections.size()) {
-      const VP::Connection *const in = connection_into(own, members.back(), before_port);
-      if (!in || std::ranges::find(members, in->from.node) != members.end())
-        break;
-      members.push_back(in->from.node);
-    }
-    std::ranges::reverse(members);
-    return members;
+    return last.empty() ? std::vector<std::string>() : chain_to(own, std::move(last));
   }
 
   // A desk's member of a chain, its last: the one its lines name, else, as that one went
