@@ -86,25 +86,26 @@ constexpr char used_mark = '=';
 constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
 // Who a block's rows are, a border of blanks in a shade of their color, as the graph's
-// layer buttons show theirs: the person's in the blue of lines to type, a node's in the
-// orange of who speaks, as claude's, the log's muted. Inside it, words in a fainter wash
-// of that color, and what is technical, the lines typed with what they answered, the
-// steps a node took and the lines it ran, and the log's, on the dark of the ground, so it
-// reads as a terminal's; a turn's state in the border's shade, by Block.
-enum class Owner : std::uint8_t { none, person, node, log };
+// layer buttons show theirs: the person's ai questions in the docs' green, a node's rows
+// in the orange of who speaks, as claude's, and vulpen's, the lines typed to it with what
+// they answered and the log's, in the blue of lines to type. Inside it, words in a
+// fainter wash of that color, and what is technical, the lines typed with what they
+// answered, the steps a node took and the lines it ran, and the log's, on the dark of the
+// ground, so it reads as a terminal's; a turn's state in the border's shade, by Block.
+enum class Owner : std::uint8_t { none, person, node, vulpen };
 constexpr std::array<Owner, 9> owners{Owner::none,
                                       Owner::none,
                                       Owner::person,
-                                      Owner::person,
+                                      Owner::vulpen,
                                       Owner::node,
                                       Owner::node,
                                       Owner::node,
-                                      Owner::log,
+                                      Owner::vulpen,
                                       Owner::node};
-constexpr std::uint32_t person_role = VP_VIEW::role("accent");
+constexpr std::uint32_t person_role = VP_VIEW::role("string");
 constexpr std::uint32_t ground_role = VP_VIEW::role("background");
 constexpr std::array<std::uint32_t, 4> owner_roles{
-    0, person_role, speaker_role, VP_VIEW::role("muted")};
+    0, person_role, speaker_role, VP_VIEW::role("accent")};
 constexpr std::array<std::uint32_t, 9> block_roles{0,
                                                    0,
                                                    person_role,
@@ -2738,6 +2739,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     if (row.block == Block::none) {
       row.block = block_of(row);
+      if (row.text.empty() && row.block != Block::gap && parted_already(row.block))
+        return;
       if (row.block != Block::gap)
         part_and_pad(row.block);
     }
@@ -2792,6 +2795,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       else
         keep_blank(kind);
     }
+  }
+
+  // Whether a blank row of a kind would stand where something parts the rows already: as
+  // the first of a block, under its border, under a node's name, or under a turn's state.
+  bool parted_already(Block kind) const {
+    auto at = _rows.scrollback.rbegin();
+    while (at != _rows.scrollback.rend() && at->block == Block::gap)
+      ++at;
+    return at != _rows.scrollback.rend() &&
+           (owners[static_cast<std::size_t>(at->block)] !=
+                owners[static_cast<std::size_t>(kind)] ||
+            at->look == Look::speaker || at->block == Block::state);
   }
 
   static bool technical(Block kind) {
@@ -3419,9 +3434,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             head.problem ? head.role
             : state      ? edged
                          : block_roles[static_cast<std::size_t>(head.block)];
-        const std::int32_t side = state ? edge : 0;
-        bar({left + edge - side, y_of(from)},
-            {right - left - 2 * (edge - side), y_of(to) - y_of(from)},
+        bar({left + edge, y_of(from)},
+            {right - left - 2 * edge, y_of(to) - y_of(from)},
             role,
             state                 ? edge_clear
             : role == ground_role ? 0.0f
