@@ -1606,16 +1606,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // host, as a shell's title names the folder it is in: terminals stacked under one strip
   // read apart, as each types into its graph; while it talks in a conversation, as ai
   // typed there began it, that conversation's line, as ai #3. Then a tab for each other
-  // conversation it holds. The own tab's close mark hides its panel, as the panel's does, or takes a terminal
-  // a split added away; a conversation's closes its tab, the conversation kept, and is
-  // lit in the orange its line shows in, as ai #3, so it reads apart from the terminal's.
-  // A right press on either opens its lines. Holding its conversations' tabs alone, it
-  // has none of its own.
+  // conversation it holds. The own tab's close mark hides its panel, as the panel's does,
+  // or takes a terminal a split added away; a conversation's closes its tab, the
+  // conversation kept, and is lit in the orange its line shows in, as ai #3, so it reads
+  // apart from the terminal's. A right press on either opens its lines. Holding its
+  // conversations' tabs alone, it has none of its own, unless it holds none, so no panel
+  // shows without a tab.
   void name_tab() {
     if (!_window)
       return;
     _tabs->clear();
-    if (!_chats_alone) {
+    if (!_chats_alone || _chats.empty()) {
       const std::string_view folder = std::string_view(_folder).substr(
           0, _folder.ends_with('/') ? _folder.size() - 1 : _folder.size());
       const std::string_view where =

@@ -52,6 +52,7 @@ constexpr std::string_view before_port = "before";
 // it comes with, as the docking part's are named.
 constexpr std::string_view kinds_key = "kinds";
 constexpr std::string_view panels_key = "panels";
+constexpr std::string_view copies_key = "copies";
 
 // "And he will shew you a large upper room furnished and prepared: there make ready for
 // us." Mark 14:15
@@ -670,11 +671,14 @@ class Desks final : public VP::Operator {
     const std::vector<std::string> kinds = kinds_of(frame, view);
     Laying laying{.members = members_of(frame, view, kinds), .held = held_of(kinds, kept)};
     const bool safe = std::erase(_safe_views, view) > 0;
-    if (!(fresh && lay_kept(frame, node, desk, mark, kept, folder, laying, safe))) {
+    const bool from_kept =
+        fresh && lay_kept(frame, node, desk, mark, kept, folder, laying, safe);
+    if (!from_kept) {
       laying.waiting.clear();
       if (!lay_files(frame, node, desk, mark, view, laying))
         return false;
-    }
+    } else
+      name_copies(frame, node, desk, mark, view);
     if (!kinds.empty() && held_now(*frame.view(_view), desk) != laying.held)
       send(frame,
            std::format("param set {}.{} {} {}",
@@ -816,6 +820,37 @@ class Desks final : public VP::Operator {
                           desk));
     sent(std::format("node remove keep {}", node));
     return false;
+  }
+
+  // The nodes of a desk its kept file added and none of its files add, as the copies a
+  // split added and the docks seating them, named in the copies param of the node its
+  // panels param names, the docking part, which takes them as copies again, as it did
+  // before the run ended, so their x closes them rather than hiding them.
+  void name_copies(VP::Cook &frame,
+                   const std::string &node,
+                   std::string_view desk,
+                   std::string_view mark,
+                   std::string_view view) const {
+    if (_panels.empty())
+      return;
+    std::vector<Member> own;
+    each_file(view, [&](const Lines &file) {
+      add_members(own, file.name, frame.files().text(file.file));
+    });
+    const std::string inside = node + ".";
+    std::string copies;
+    for (const VP::Node &each : frame.view(_view)->nodes) {
+      const std::string_view name =
+          std::string_view(each.name).substr(std::min(inside.size(), each.name.size()));
+      if (each.name.starts_with(inside) && name.find('.') == std::string_view::npos &&
+          std::ranges::none_of(own, [&](const Member &member) {
+            return marked(member.node, desk, mark) == each.name;
+          }))
+        copies.append(copies.empty() ? "" : ",").append(name);
+    }
+    if (!copies.empty())
+      send(frame,
+           std::format("param set {}.{} {} {}", node, _panels, copies_key, copies));
   }
 
   // A line of a desk's file without the params the safe param names, each a word of the

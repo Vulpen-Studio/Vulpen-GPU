@@ -131,6 +131,9 @@ constexpr std::string_view graph_kind = "graph";
 // desk holds: panel close leaves a kind out, nodes and all, and a hide never does.
 constexpr std::string_view kinds_param = "kinds";
 constexpr std::string_view panels_param = "panels";
+// The copies it added that its desk kept, as a run started anew brings them back with
+// its own, named inside its node and joined by commas (Desks' name_copies).
+constexpr std::string_view copies_param = "copies";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -580,6 +583,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _written = inside_of(view, _parent);
       _written_read = true;
     }
+    if (nested() && node.sets(copies_param))
+      for (const std::string &copy : split_names(node.param<std::string>(copies_param))) {
+        const std::string named = std::format("{}.{}", _parent, copy);
+        std::erase_if(_written.nodes,
+                      [&](const VP::Node &held) { return VP::within(held.name, named); });
+      }
     _kinds = node.sets(kinds_param) ? split_names(node.param<std::string>(kinds_param))
                                     : std::vector<std::string>();
     follow_panels(view,
@@ -2064,12 +2073,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // nothing either, the dock's own dock gives the dock none, and so up, so nothing
   // hidden keeps a seam. A panel holding an editor the docking part added, which holds
   // no file, goes with it instead, and so does its button, as nothing in it is kept. A
-  // node a panel holds, as a terminal's own tab names its own, hides that panel; one the
-  // docking part added, which a stack holds beside another tab, as a plus adds it, goes
-  // alone, as its x takes it, the stack leaving its panel the content beside it. Its
-  // desk keeps the kind, so what the panel holds lives on hidden, changes and all, a
-  // copy a split added too, whose button shows it again, as in a restart or a replay of
-  // it (V08); panel close lets a copy go.
+  // node a panel holds, as a terminal's own tab names its own, hides that panel, but a
+  // copy the docking part added goes, as its x takes it: alone where a stack holds it
+  // beside another tab, as a plus adds it, the stack leaving its panel the content
+  // beside it. Its desk keeps the kind, so what the panel holds lives on hidden, changes
+  // and all, a copy a split added too while its panel is hidden by name, whose button
+  // shows it again, as in a restart or a replay of it (V08); panel close lets a copy go.
   void hide(VP::Call &call, const std::string &panel) override {
     hide_panel(call, panel);
     still_maximized(*call.view(_view));
@@ -2244,6 +2253,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         holder = holder_unfolded(call.unfolded(), panel);
       if (holder && !holder->halves.empty() && remove_added(call, view, panel))
         return;
+      // A copy's x, which names the copy and not its panel, takes it away, so copies do
+      // not pile up hidden; the panel's button, naming the panel, hides it still.
+      if (holder)
+        if (const std::optional<Content> held = content_of(view, holder->panel);
+            held && remove_held(call, *held))
+          return call.reply(
+              std::format("closed {}, a copy: its x takes it away", holder->panel));
       if (holder)
         return hide_panel(call, holder->panel);
     }
