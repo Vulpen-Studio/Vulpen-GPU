@@ -3281,14 +3281,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // of it is selected, its runs, and a step's dot; each at its indent, so a place in it
   // lies its bytes from the piece's first along. A problem's fix label shows over the
   // end of the piece it is beside, which leaves it room and a blank. A rule of a pixel
-  // runs above each line of a sticky word, as an ai question, so turns read apart.
+  // runs above each line of a sticky word, as an ai question, so turns read apart. The
+  // head of the block the top row is in pins over that row, while it is out of sight.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
     const std::size_t shown = rows_from_first(grid);
     const auto fix = fix_at(grid);
     lay_out_blocks(rects, count, grid, shown);
-    for (std::size_t row = 0; row < shown; ++row) {
+    const std::optional<std::size_t> pinned =
+        shown > 1 ? pinned_piece() : std::optional<std::size_t>();
+    for (std::size_t row = pinned ? 1 : 0; row < shown; ++row) {
       const Piece &piece = _rows.pieces[_rows.scroll.first() + row];
       const Shown &kept = _rows.scrollback[piece.row - _rows.dropped];
       const auto from_bottom = static_cast<std::int32_t>(shown - row) * cell.y;
@@ -3324,6 +3327,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             .extent = {Caret::width, static_cast<std::uint32_t>(cell.y)},
             .role = VP_VIEW::role("muted")};
     }
+    if (pinned)
+      lay_out_pinned(text, rects, count, grid, *pinned, shown);
     if (!fix)
       return;
     const VP_VIEW::Rect &label = fix->second;
@@ -3339,6 +3344,54 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             glm::ivec2(0, cell.y - static_cast<std::int32_t>(rule_width)),
                         .extent = {label.extent.x, rule_width},
                         .role = VP_VIEW::role("accent")};
+  }
+
+  // The piece heading the block the top row shown is in, the line typed whose answer
+  // fills the rows or the node's name over what it printed, while it scrolled out above,
+  // so a long answer still says what it answers, as Warp pins a block's command; none
+  // while it shows, or where the top row starts a block, past a blank row parting them.
+  std::optional<std::size_t> pinned_piece() const {
+    const std::size_t first = _rows.scroll.first();
+    if (first >= _rows.pieces.size())
+      return std::nullopt;
+    for (std::size_t row = _rows.pieces[first].row - _rows.dropped + 1; row-- > 0;) {
+      const Shown &each = _rows.scrollback[row];
+      if (each.block == Block::gap)
+        return std::nullopt;
+      if ((each.look == Look::typed && each.lead > 0) || each.look == Look::speaker) {
+        const std::size_t piece = piece_of({row + _rows.dropped, 0});
+        return piece < first ? std::optional(piece) : std::nullopt;
+      }
+    }
+    return std::nullopt;
+  }
+
+  // The pinned piece over the top row, on the ground, a rule of a pixel under it, clear
+  // of its block's rail.
+  void lay_out_pinned(Labels &text,
+                      std::span<VP_VIEW::Rect> rects,
+                      std::uint32_t &count,
+                      const Grid &grid,
+                      std::size_t pinned,
+                      std::size_t shown) const {
+    const glm::ivec2 cell(_font->font.cell);
+    const Piece &piece = _rows.pieces[pinned];
+    const std::int32_t top = grid.bottom - static_cast<std::int32_t>(shown) * cell.y;
+    const std::int32_t left = grid.left - pad_cells * cell.x;
+    const auto width =
+        static_cast<std::uint32_t>((grid.columns + 2 * pad_cells) * cell.x);
+    rects[count++] = {.offset = {left, top},
+                      .extent = {width, static_cast<std::uint32_t>(cell.y)},
+                      .role = VP_VIEW::role("background")};
+    rects[count++] = {
+        .offset = {left, top + cell.y - static_cast<std::int32_t>(rule_width)},
+        .extent = {width, rule_width},
+        .role = VP_VIEW::role("border")};
+    lay_out_row(text,
+                _rows.scrollback[piece.row - _rows.dropped],
+                piece,
+                {grid.left + static_cast<std::int32_t>(piece.indent) * cell.x, top},
+                cell);
   }
 
   // Behind the folder on the row above the line typed, which holds nothing typed, as the
