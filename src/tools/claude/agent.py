@@ -45,7 +45,8 @@ renames it, so the other never reads half of one; the reader removes what it rea
                (a question for the person), beat (the turn's bridge lives), status (the
                plan's use, once a turn ended or usage fetched it, its turn then empty),
                job (a job ended: its conversation, the line saying so, and what to ask
-               there)
+               there), model (the model default takes, as Claude Code names it as it
+               starts, its claude- left off)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
 files in a git repository: the working tree before and after it as git trees, the after
 holding only the files the turn's own tools wrote, and the repository's top; N.diff holds
@@ -876,20 +877,39 @@ def status(box: Path, turn: str) -> None:
     """The plan's use once a turn ended, for the part to show at the right of each
     terminal's field, so the person sees it as they type: the five-hour session's and the
     week's, each a meter. After the end, so no answer waits for it; nothing where claude
-    prints no such rows, as an API key's use has none, or fails."""
+    prints no such rows, as an API key's use has none, or fails. And the model default
+    takes, which Claude Code names as it starts, though /usage asks no model, so default
+    shows what it is before any turn."""
     try:
-        printed = subprocess.run(
-            [claude_program(), "-p", "--no-session-persistence", "/usage"],
+        lines = subprocess.run(
+            [claude_program(), "-p", "--no-session-persistence",
+             "--output-format=stream-json", "--verbose", "/usage"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=USAGE_SECONDS, stdin=subprocess.DEVNULL,
             env={key: value for key, value in os.environ.items()
-                 if key not in API_KEYS + INHERITED}).stdout
+                 if key not in API_KEYS + INHERITED}).stdout.splitlines()
     except (LookupError, OSError, subprocess.SubprocessError):
         return
+    printed = ""
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            default_is(box, turn, event.get("model") or "")
+        elif event.get("type") == "result":
+            printed = event.get("result") or ""
     session, week = USE_SESSION.search(printed), USE_WEEK.search(printed)
     if session and week:
         post(box, "status", f"{turn}\n5h {meter(int(session[1]) / 100)}, "
                             f"week {meter(int(week[1]) / 100)}")
+
+
+def default_is(box: Path, turn: str, model: str) -> None:
+    """Tells the part the model default takes, as Claude Code named it."""
+    if model:
+        post(box, "model", f"{turn}\n{model.removeprefix('claude-')}")
 
 
 def answer(box: Path, turn: str) -> str:
@@ -924,7 +944,8 @@ def answer(box: Path, turn: str) -> str:
         relaying.start()
         result = None
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
-                "aside": turn.startswith(ASIDE), "turn": turn}
+                "aside": turn.startswith(ASIDE), "turn": turn,
+                "default": fields.get("model", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE}
         telling = Telling(box, turn, fields.get("start", ""))
         threading.Thread(target=telling.keep_up, args=(process,), daemon=True).start()
         for line in process.stdout:
@@ -1200,6 +1221,8 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
             post(telling.box, "used", f"{telling.turn}\n{tokens(seen['wrote'])}")
     elif kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
+        if seen.get("default"):
+            default_is(telling.box, seen["turn"], seen["model"])
         if not seen.get("aside"):
             post(telling.box, "session", f"{seen['turn']}\n{event.get('session_id', '')}")
     elif kind == "system" and subtype == "compact_boundary":

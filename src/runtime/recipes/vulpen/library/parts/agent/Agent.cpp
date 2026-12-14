@@ -264,9 +264,9 @@ class Agent final : public VP::Operator {
                            "high thinks longer.",
                            effort,
                            whose));
-    call.reply(std::format("model   {:<9}`ai model sonnet` sets {}; `{} model opus` "
+    call.reply(std::format("model   {:<8} `ai model sonnet` sets {}; `{} model opus` "
                            "a new one's.",
-                           model,
+                           shown_model(model),
                            whose,
                            _set));
     call.reply(std::format(
@@ -895,8 +895,20 @@ class Agent final : public VP::Operator {
     if (!takes(commands, status_usage))
       return;
     const auto [model, effort] = settings(files, number);
-    commands.send(std::format(
-        "{} {}{} model {} effort {}", status_usage, number_mark, number, model, effort));
+    commands.send(std::format("{} {}{} model {} effort {}",
+                              status_usage,
+                              number_mark,
+                              number,
+                              shown_model(model),
+                              effort));
+  }
+
+  // A model as a person reads it: default names the model Claude Code takes for it, as
+  // it named it as it last started, so which model answers is never unclear.
+  std::string shown_model(std::string_view model) const {
+    return model == left_default && !_resolved.empty()
+               ? std::format("{}={}", model, _resolved)
+               : std::string(model);
   }
 
   // A new conversation takes the next number now, so the line begun shows it, in a tab
@@ -1055,6 +1067,12 @@ class Agent final : public VP::Operator {
     } else if (kind == ".used" && chat) {
       chat->used = first_line(after_first(text));
       waits(frame.commands());
+    } else if (kind == ".model") {
+      if (std::string model = first_line(after_first(text)); model != _resolved) {
+        _resolved = std::move(model);
+        for (const Chat *const each : _chats.all())
+          show_settings(frame.files(), frame.commands(), each->number);
+      }
     } else if (kind != ".session" && kind != ".beat" && kind != ".used")
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
@@ -1283,6 +1301,7 @@ class Agent final : public VP::Operator {
   std::string _mode;
   std::string _effort;
   std::string _model;
+  std::string _resolved; // the model default takes, as Claude Code last named it
   std::string _tools;
   std::string _name;
   std::string _set; // the line setting a param of this node, from any view

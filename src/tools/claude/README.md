@@ -33,7 +33,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai usage` | the plan's use: the five-hour session's and the week's; after each answer, a terminal in a window also shows both at the right of its line, as `5h [===-------] 28%, week [======----] 61%` |
 | `ai context` | how full the conversation's context is, and with what |
 | `ai compact [<words>]` | compacts the conversation into a summary; the words say what to keep |
-| `ai model <name>`, `ai effort <level>` | runs the `param set` line that keeps it for every turn, as a turn of Claude Code forgets either as it ends |
+| `ai model <name>`, `ai effort <level>` | keeps it as the conversation's own for every turn after, as a turn of Claude Code forgets either as it ends; `default` gives it the agent node's param again. A model left to Claude Code reads `default=<model>`, the model it takes now, in `ai`'s answer and in the tab |
 | `ai /<command>` | any other of Claude Code's own commands, as typed; `ai /usage` and the rest work too |
 
 Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them. Each question takes along what you point at: the nodes the graph has selected, as `selected` answers, and the file, caret and selected rows of the editor in focus, as `caret` answers, so "this" in a question means what you selected. In a window, an error or a warning in the terminal shows `ai fix` at its right while the pointer is over it: a press begins `ai fix: <the problem>` in the field, which asks once you send it, as it is or with words added.
