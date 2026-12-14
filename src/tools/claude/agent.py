@@ -28,8 +28,9 @@
       what the file holds as the after the turn's lines count to.
   agent.py bash MAILBOX TURN START before|after
       What Claude Code runs before and after each Bash line of a conversation's turn, as
-      hooks: notes the files the line changed as the turn's own, with their lines, and
-      puts back the lines of another running turn it changed.
+      hooks: refuses a line naming what the conversation runs through; notes the files
+      the line changed as the turn's own, with their lines, and puts back the lines of
+      another running turn it changed.
   agent.py usage MAILBOX
       The plan's use alone, as a turn's end fetches it, which the part asks for as it
       starts and every few minutes, so the terminals show it before any turn ends.
@@ -167,6 +168,15 @@ SUBJECT_MOST = 72  # of a turn's commit's first line, as git log --oneline shows
 # touched three beats was left by a bridge that ended without its end.
 OWNS = ".owns"
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
+# What the conversation runs through, which its own turns may read but never change: the
+# parts whose swap cuts it, the agent part's ending the answer, the command-line part's
+# clearing the terminal, the text part's dropping an editor's unsaved changes; and each
+# .vulpen/ folder under where Vulpen started, the run's own state, as a desk's desk.log.
+# Claude Code refuses edits of them by deny rules, and the Bash hook a line naming them,
+# as no rule reads a shell line's paths; its words part where a shell's do.
+FENCED_PARTS = ("agent", "command-line", "text")
+FENCED_NAMES = re.compile(r"(?:^|[\s'\"=:;&|(<>/\\])(\.vulpen|parts[/\\](?:"
+                          + "|".join(FENCED_PARTS) + r"))(?=[/\\\s'\";&|)<>]|$)")
 EDIT_LEFT_SECONDS = 3 * BEAT_SECONDS
 EDIT_WAIT_SECONDS = 300
 # Jobs: commands longer than a turn should wait, as check.py full's 17 minutes, which run
@@ -202,9 +212,12 @@ inside their own run and wants the changes here, in the Vulpen they run; never q
 Notes that say to work in a worktree of your own are for sessions working beside the \
 person. A swap drops what the swapped part's nodes held: the agent part's ends this \
 answer, the command-line part's clears the terminal, the text part's drops an editor's \
-unsaved changes, as view close with view load does a whole view's. So leave such a \
-change for the person to bring in once they saved, and say so. A line that ends the run, \
-closes a view or forces past a refusal asks the person first, for ai yes or ai no.
+unsaved changes, as view close with view load does a whole view's. So an edit of those \
+three parts is refused, as is one of a .vulpen/ folder, which holds the running Vulpen's \
+own state, and a Bash line naming either: read them with Read and Grep, and leave such a \
+change for the person to bring in once they saved, saying what to change. A line that \
+ends the run, closes a view or forces past a refusal asks the person first, for ai yes \
+or ai no.
 
 Each question starts with a <vulpen> block: the view the person works in, the folder their \
 prompt shows, from which a line's relative paths count, what they point at (the nodes the \
@@ -482,7 +495,8 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
              fields.get("turn", ""), fields.get("chat", "0"), fields.get("start") or "."]
     hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
         "type": "command", "timeout": EDIT_WAIT_SECONDS + 60,
-        "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]}}
+        "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]},
+        "permissions": {"deny": fence(fields.get("start", ""))}}
     if tracks(fields):
         for event, when in (("PreToolUse", "before"), ("PostToolUse", "after")):
             watch = [sys.executable, str(Path(__file__).resolve()), "bash", str(box.resolve()),
@@ -515,6 +529,29 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
         if fields.get("session"):
             command.append("--fork-session")
     return command
+
+
+def fence(start: str) -> list[str]:
+    """The deny rules that keep a turn's edit tools off what the conversation runs
+    through: each .vulpen/ folder under where Vulpen started, and the fenced parts."""
+    roots = [f"{anchored(Path(start))}/**/.vulpen/**"] if start else []
+    return [f"Edit({root})" for root in roots + [f"{anchored(LIBRARY / 'parts' / part)}/**"
+                                                 for part in FENCED_PARTS]]
+
+
+def anchored(path: Path) -> str:
+    """A path as a permission rule names it from the root: //home/x, or //c/Users/x for
+    C:\\Users\\x, as Claude Code matches Windows paths in POSIX form."""
+    posix = path.resolve().as_posix()
+    if re.match(r"[A-Za-z]:/", posix):
+        posix = f"/{posix[0].lower()}{posix[2:]}"
+    return f"/{posix}"
+
+
+def fenced(command: str) -> str | None:
+    """The fenced path a shell line names, as .vulpen or parts/agent; None for none."""
+    found = FENCED_NAMES.search(command)
+    return found[1] if found else None
 
 
 def tools_of(fields: dict[str, str]) -> list[str]:
@@ -747,11 +784,25 @@ def put_back(top: str, path: str, old: bytes | None, new: bytes | None,
 
 
 def bash_watch(box: Path, turn: str, start: str, when: str) -> None:
-    """Around a Bash line of the turn, as Claude Code's hooks: the snapshot before it,
-    and after it the files it changed, noted as the turn's own, with their lines, the
-    lines of another running turn it changed put back. Says nothing before it, so the
-    line goes on as it would; after it, tells Claude what was put back."""
-    sys.stdin.read()  # the line itself, which the snapshots do not need
+    """Around a Bash line of the turn, as Claude Code's hooks: before it, refuses it
+    where it names what the conversation runs through, else takes the snapshot before
+    it, saying nothing, so the line goes on as it would; after it, notes the files it
+    changed as the turn's own, with their lines, puts back the lines of another running
+    turn it changed, and tells Claude what was put back."""
+    try:
+        command = str((json.loads(sys.stdin.read()).get("tool_input") or {}).get("command"))
+    except (ValueError, AttributeError):
+        command = ""
+    if when == "before" and (name := fenced(command)):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": (
+                f"This line names {name}, which the conversation you answer in runs "
+                "through: a .vulpen/ folder holds the running Vulpen's own state, and a "
+                "change to the agent, command-line or text part swaps it live and cuts "
+                "this conversation. Read and Grep read them; leave changes there to the "
+                "person, and say what to change.")}}))
+        return
     now = snapshot(start)
     said = changed_since(box, turn, now, when == "after")
     if when == "before" and now:
@@ -2101,7 +2152,8 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
     post(box, "say", f"{os.environ.get('VULPEN_TURN', '')}\n· started job {number}, "
                      f"{clipped(command)}: `ai jobs {number}` opens its log")
-    return (f"Started job {number}; its output goes to {folder / f'{number}.log'}. "
+    return (f"Started job {number}; its output goes to {folder / f'{number}.log'}, "
+            "which Read reads: a shell line naming .vulpen is refused. "
             + ("Once it ends, this conversation is asked what then says. "
                if then else "Once it ends, the person is told. ")
             + "End your turn now rather than wait for it."), False
@@ -2177,7 +2229,7 @@ def told_end(folder: Path, fields: dict[str, str], number: str, how: str,
         return
     then = fields.get("then", "")
     ran = f"job {number} ran {lasted(seconds)} and {how}"
-    words = (f"{ran}; its log is {folder / f'{number}.log'}. {then}"
+    words = (f"{ran}; its log is {folder / f'{number}.log'}, which Read reads. {then}"
              if then and "ai jobs stop" not in how else "")
     post(box, "job", f"{fields.get('chat', '0')}\n· {ran}: `ai jobs {number}` opens its "
                      f"log\n{words}")

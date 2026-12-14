@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when two conversations' turns in one tree write over each other's lines, when
-ai revert loses what changed beside a turn's lines, or when a conversation's history
-holds another's (A00, A01, A02).
+ai revert loses what changed beside a turn's lines, when a conversation's history holds
+another's, or when a turn may change what its conversation runs through (A00, A01, A02).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
@@ -383,7 +383,32 @@ def revert_held_by_running(scratch: Scratch) -> None:
     expect("a.txt", scratch.read("a.txt"), a_txt({9: "#2 9"}))
 
 
-CASES = [different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
+def fence_refuses(scratch: Scratch) -> None:
+    """A turn's edit tools are denied the .vulpen/ folders and the parts the conversation
+    runs through, and its Bash hook refuses a line naming one, before any snapshot."""
+    settings = next(json.loads(word.removeprefix("--settings=")) for word in
+                    agent.claude_command("claude", {"start": str(scratch.top), "turn": "t",
+                                                    "chat": "1"}, scratch.box, [], Path("x"))
+                    if word.startswith("--settings="))
+    parts = agent.LIBRARY.resolve() / "parts"
+    expect("the deny rules", settings["permissions"]["deny"], [
+        f"Edit(/{scratch.top.resolve().as_posix()}/**/.vulpen/**)",
+        *(f"Edit(/{(parts / part).as_posix()}/**)" for part in ("agent", "command-line", "text"))])
+    for line, name in (("sed -i 's/a/b/' cli/.vulpen/desk.log", ".vulpen"),
+                       ("cat > src/runtime/recipes/vulpen/library/parts/agent/x.h", "parts/agent"),
+                       ('git apply "parts/command-line/fix.patch"', "parts/command-line"),
+                       ("grep -rn send parts/text/", "parts/text"),
+                       ("ls parts/text-editor .vulpenx", None), ("git status", None)):
+        expect(f"the fence of {line}", agent.fenced(line), name)
+    turn = Turn(scratch, "1")
+    refused = turn.hook(agent.bash_watch, {"tool_input": {
+        "command": "sed -i 's/a/b/' cli/.vulpen/desk.log"}}, str(scratch.top), "before")
+    expect("the refusal", json.loads(refused)["hookSpecificOutput"]["permissionDecision"],
+           "deny")
+    expect("no snapshot", (scratch.box / f"{turn.name}{agent.BASH_BEFORE}").exists(), False)
+
+
+CASES = [fence_refuses, different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned]

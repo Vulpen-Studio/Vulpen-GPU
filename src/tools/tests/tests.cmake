@@ -108,7 +108,8 @@ endif()
 
 # Two conversations' turns in one tree keep each other's lines, ai revert takes back a
 # turn's lines and keeps what changed beside them, and each conversation's history holds
-# its own turns: the bridge's functions on scratch git repositories, with no Claude.
+# its own turns, and no turn may change what its conversation runs through: the bridge's
+# functions on scratch git repositories, with no Claude.
 vulpen_test(agent-turns ${python} ${tests}/agent-turns.py)
 
 add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp)
