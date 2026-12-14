@@ -1,5 +1,6 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Chains.h"
 #include "shared/Ini.h"
 #include "shared/Presented.h"
 
@@ -21,6 +22,11 @@ namespace {
 // "I know thy works: behold, I have set before thee an open door, and no man can shut it:
 // for thou hast a little strength, and hast kept my word, and hast not denied my name."
 // Revelation 3:8
+
+// The port by which each text node hands the chain of editors on to the next one's
+// before, as the desks part chains a desk's editors: open hands a file to the chain's
+// head, which answers the chain's commands, wherever it is.
+constexpr std::string_view editors_port = "editors";
 
 // The endings of the image files open hands to the node its images param names, as
 // stb_image reads them there, in lower case, as an ending of any case is.
@@ -213,7 +219,8 @@ class Editor final : public VP::Operator {
       const auto editor = of_desk_shown(call, *window, "editor", "editor");
       handed(call,
              editor,
-             {editor.first, chain_last(*call.view(editor.first), editor.second)},
+             {editor.first,
+              chain_head(*call.view(editor.first), editor.second, editors_port)},
              "file",
              file);
       call.reply(std::format("opened {} in the editor", named));

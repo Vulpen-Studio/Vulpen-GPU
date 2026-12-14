@@ -13,17 +13,6 @@ game sends "wave: verify" -> "this terminal is game's, so `wave: verify` runs in
 game sends "wave:\tverify" -> "this terminal is game's, so `wave:\tverify` runs in wave's desk; `view switch wave` goes there"
 room sends "level: verify" -> ""
 
-## Presented.h/chain_last
-every desk, from "ide.desks.cli.editor.text" -> "ide.desks.cli.editor.text"
-every desk, from "ide.desks.wave.editor.text" -> "ide.desks.cli.editor.text"
-every desk, from "ide.palette" -> "ide.palette"
-every desk, from "nowhere" -> "nowhere"
-looped, from "ide.desks.game.editor.text" -> "ide.desks.game.editor.text"
-start desk's editor left out, from "ide.desks.cli.editor.text" -> "ide.desks.cli.editor.text"
-start desk's editor left out, from "ide.desks.game.editor.text" -> "ide.desks.wave.editor.text"
-start desk's editor left out, from "ide.desks.wave.editor.text" -> "ide.desks.wave.editor.text"
-three editors, from "ide.desks.game.editor.text" -> "ide.desks.cli.editor.text"
-
 ## Presented.h/deck_shows
 holds "", shown "a", presented "a" -> ""
 holds "a,,b", shown "", presented "" -> "a"

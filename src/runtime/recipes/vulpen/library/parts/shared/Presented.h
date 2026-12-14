@@ -307,41 +307,6 @@ std::string desk_node(const Find &view_of,
   return desks ? found : std::string(named);
 }
 
-// The port a chain's member takes the members before it by, as the desks part chains a
-// desk's members, each handing the chain on to the next member's.
-constexpr std::string_view chain_before = "before";
-
-// The last of the chain a desk's node is a member of, which answers the chain's commands:
-// from the node, the member its connection to a before reaches, as far as one reaches, a
-// member being a node standing for it in a desk, as desk_members finds them. So a line
-// reaches the last wherever it is, as when the start desk, which keeps the last, left
-// its member out.
-inline std::string chain_last(const VP::View &view, std::string node) {
-  std::vector<std::string> members;
-  desk_members(view,
-               node,
-               [&](const VP::Node &member, std::string_view inside, const VP::Param &) {
-                 members.push_back(member.name + std::string(inside));
-               });
-  const auto next_of = [&](const VP::Connection &connection) {
-    return connection.from.node != node
-               ? connection.to.end()
-               : std::ranges::find_if(connection.to, [&](const VP::Endpoint &to) {
-                   return to.port == chain_before &&
-                          std::ranges::find(members, to.node) != members.end();
-                 });
-  };
-  for (std::size_t steps = 0; steps < members.size(); ++steps) {
-    const auto handed = std::ranges::find_if(view.connections, [&](const auto &each) {
-      return next_of(each) != each.to.end();
-    });
-    if (handed == view.connections.end())
-      break;
-    node = next_of(*handed)->node;
-  }
-  return node;
-}
-
 // The names a param joins by commas, in order, none empty.
 inline std::vector<std::string> split_names(std::string_view joined) {
   std::vector<std::string> names;

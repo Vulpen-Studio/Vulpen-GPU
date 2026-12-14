@@ -310,35 +310,6 @@ void cases(Bench &bench) {
       }
   });
 
-  // The last of the chain a desk's node is a member of: its before connections followed
-  // across the desks, never past them, and no further than there are members, as
-  // connections that loop would go on.
-  bench.check("Presented.h/chain_last", [](Rows &rows) {
-    View three = desks();
-    three.nodes.push_back(
-        member("ide.desks.game.editor", "text-area", {{"text.project", "game"}}));
-    three.connections.push_back(connection("game.editors",
-                                           "ide.desks.game.editor.text.editors",
-                                           {"ide.desks.wave.editor.text.before"}));
-    View looped = left_out();
-    looped.connections.push_back(connection("wave.editors",
-                                            "ide.desks.wave.editor.text.editors",
-                                            {"ide.desks.game.editor.text.before"}));
-    for (const auto &[what, ide, from] :
-         std::vector<std::tuple<std::string, View, std::string>>{
-             {"every desk", desks(), "ide.desks.wave.editor.text"},
-             {"every desk", desks(), "ide.desks.cli.editor.text"},
-             {"every desk", desks(), "ide.palette"},
-             {"every desk", desks(), "nowhere"},
-             {"three editors", three, "ide.desks.game.editor.text"},
-             {"start desk's editor left out", left_out(), "ide.desks.game.editor.text"},
-             {"start desk's editor left out", left_out(), "ide.desks.wave.editor.text"},
-             {"start desk's editor left out", left_out(), "ide.desks.cli.editor.text"},
-             {"looped", looped, "ide.desks.game.editor.text"}})
-      rows.row(std::format(
-          "{}, from {} -> {}", what, escaped(from), escaped(chain_last(ide, from))));
-  });
-
   bench.check("Presented.h/wanted", [](Rows &rows) {
     const Hosted hosted;
     for (const auto &[current, presented] :
