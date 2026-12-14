@@ -237,14 +237,36 @@ std::size_t references_of(std::string_view text, const Ids &ids, References &fou
   return count;
 }
 
+// A row of help's usage as runs, up to where what it does starts: its words to type as a
+// line to type, its placeholders in the files' grey, as what the person fills in, and
+// the brackets and ... a placeholder is left out or repeated by muted, so what to type
+// reads first, as a man page sets it; a group's head, with nothing past it, as text.
+template <class Add> void usage_runs(const Shown &row, const Add &add) {
+  if (row.lead >= row.text.size())
+    return add(0, VP_VIEW::role("text"));
+  std::uint32_t last = no_role;
+  bool inside = false;
+  for (std::size_t at = 0; at < row.lead; ++at) {
+    const char letter = row.text[at];
+    inside = inside || letter == '<';
+    const std::uint32_t role = letter == '[' || letter == ']' || letter == '.'
+                                   ? VP_VIEW::role("muted")
+                               : inside ? VP_VIEW::role("file")
+                                        : VP_VIEW::role("highlight");
+    inside = inside && letter != '>';
+    if (role != last)
+      add(at, last = role);
+  }
+}
+
 // A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
 // its head as a line to type and the rest in its role, or its head first where it hangs
 // before the >, as ai > words, and a line a node ran alike from its >; a step leaves
 // its * to the dot drawn over it, an item its - to the bullet, and a row of help shows
-// its command as text; then, in any row but those first two, a span between backticks
-// shows as a line to type, its ticks not drawn, as its color marks it, while room is left
-// for the whole span, so its color never runs on past it. The ticks stay in the text, so
-// a selection copies them, and a press tells the span apart by them.
+// its usage as usage_runs sets it; then, in any row but those first two, a span between
+// backticks shows as a line to type, its ticks not drawn, as its color marks it, while
+// room is left for the whole span, so its color never runs on past it. The ticks stay in
+// the text, so a selection copies them, and a press tells the span apart by them.
 std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   std::size_t count = 0;
   const auto add = [&](std::size_t from, std::uint32_t role) {
@@ -274,7 +296,7 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   if (row.look == Look::result)
     add(row.lead - result_kept.size(), no_role);
   if (row.look == Look::help)
-    add(0, VP_VIEW::role("text"));
+    usage_runs(row, add);
   // A problem's label in its mark's color, its words in the text's, which its ground
   // already marks as a problem.
   if (row.problem)

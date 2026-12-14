@@ -55,9 +55,9 @@ namespace {
 constexpr std::string_view clear_screen = "\x1b[2J\x1b[H"; // ANSI: erase it, then home
 constexpr std::size_t help_depth = 2; // words a group's head holds at most: input key
 constexpr std::string_view help_word = "help";
-// What help says each command does, in the accent's blue apart from the commands' own
-// words, so the column of commands reads at a glance.
-constexpr std::uint32_t does_role = VP_VIEW::role("accent");
+// What help says each command does, as text, as a man page reads, while the commands'
+// own words show as lines to type (runs_of), so the column of commands reads at a glance.
+constexpr std::uint32_t does_role = VP_VIEW::role("text");
 // What complete reads as a word not begun, since a line's words cannot be empty.
 constexpr std::string_view no_word = "\"\"";
 // After a usage's last placeholder: it takes one argument or more.
@@ -3311,6 +3311,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          : std::string_view::npos);
       if (const auto dot = dot_of(kept, piece, at, cell))
         rects[count++] = *dot;
+      if (const auto rule = head_rule(kept, piece, at, cell, grid))
+        rects[count++] = *rule;
       if (_hovered && _hovered->row == piece.row)
         if (const auto under = underline(piece, _hovered->reference, at, cell))
           rects[count++] = *under;
@@ -3558,6 +3560,27 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             (cell.y - side) / 2),
         .extent = glm::uvec2(static_cast<std::uint32_t>(side)),
         .role = row.item ? row.role : VP_VIEW::role("accent")};
+  }
+
+  // A rule after the head of a group of help, as -- param ---- heads a section, from a
+  // blank past its words to the rows' right, through the middle of its row, so the groups
+  // read apart.
+  static std::optional<VP_VIEW::Rect> head_rule(const Shown &row,
+                                                const Piece &piece,
+                                                glm::ivec2 at,
+                                                glm::ivec2 cell,
+                                                const Grid &grid) {
+    if (row.look != Look::help || row.text.empty() || row.lead < row.text.size() ||
+        piece.bytes.from > 0)
+      return std::nullopt;
+    const std::int32_t from =
+        at.x + static_cast<std::int32_t>(row.text.size() + 1) * cell.x;
+    const std::int32_t to = grid.left + grid.columns * cell.x;
+    if (from >= to)
+      return std::nullopt;
+    return VP_VIEW::Rect{.offset = {from, at.y + cell.y / 2},
+                         .extent = {static_cast<std::uint32_t>(to - from), rule_width},
+                         .role = VP_VIEW::role("muted")};
   }
 
   // The end of the bytes a piece shows: the blank a wrap ends it with past the area's
