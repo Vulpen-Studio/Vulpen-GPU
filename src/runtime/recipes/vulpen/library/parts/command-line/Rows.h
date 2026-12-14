@@ -355,9 +355,11 @@ struct Rows {
   // Who the dots wait for, a node or a node's conversation, none for none, and when each
   // began to be waited for, from which the time beside the dots counts; the frame one
   // last printed, or the wait began, from which the dots count; and the row the dots
-  // brought first, with who spoke last before them and whether it printed the newest row.
+  // brought first, with who spoke last before them and whether it printed the newest row;
+  // and what each wrote so far, as its node counts it, as 2.1k, empty where unknown.
   std::vector<std::string> waited;
   std::vector<std::chrono::steady_clock::time_point> waited_from;
+  std::vector<std::string> waited_used;
   std::uint64_t waited_since = 0;
   Dots dots;
   // The line typed or run last whose answer is not known yet, by its row counted from

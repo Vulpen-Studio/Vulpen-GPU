@@ -62,6 +62,9 @@ constexpr std::string_view type_usage = "type <value>...";
 // and to mark the tab of each conversation whose claude asks the person.
 constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view asks_usage = "type asks";
+// After a conversation's mark in type wait, what its turn wrote so far, as #3=2.1k, which
+// a terminal shows beside the time it waited.
+constexpr std::string_view used_mark = "=";
 // What a terminal takes to let go of a removed conversation's tab, wherever it shows, as
 // the part reaches no terminal and a tab goes only by its terminal's own line (A01).
 constexpr std::string_view end_usage = "type end";
@@ -554,6 +557,7 @@ class Agent final : public VP::Operator {
     }
     _chats.started(chat.turn, chat.number);
     chat.answering = true;
+    chat.used.clear();
     chat.asked =
         first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     remember(call.files(), chat, false);
@@ -919,17 +923,20 @@ class Agent final : public VP::Operator {
   // shows them all.
   void waits(VP::CommandPort &commands) const {
     const std::vector<VP::Usage> usages = commands.usages();
-    marks(commands, usages, wait_usage, [](const Chat &chat) { return chat.works(); });
+    const auto works = [](const Chat &chat) { return chat.works(); };
+    marks(commands, usages, wait_usage, works, true);
     marks(commands, usages, asks_usage, asks);
   }
 
   // The line of a usage a terminal takes, naming the node and each conversation the test
-  // holds for, as #3, or alone none; nothing where no terminal takes it.
+  // holds for, as #3, with what its turn wrote so far where used and the bridge said, or
+  // alone none; nothing where no terminal takes it.
   template <class Test>
   void marks(VP::CommandPort &commands,
              std::span<const VP::Usage> usages,
              std::string_view usage,
-             const Test &test) const {
+             const Test &test,
+             bool used = false) const {
     if (std::ranges::none_of(
             usages, [&](const VP::Usage &each) { return each.usage.starts_with(usage); }))
       return;
@@ -937,7 +944,10 @@ class Agent final : public VP::Operator {
     for (const Chat *const chat : _chats.all())
       if (test(*chat))
         line.append(line.size() == usage.size() ? std::format(" {}", _name) : "")
-            .append(std::format(" {}{}", number_mark, chat->number));
+            .append(std::format(" {}{}", number_mark, chat->number))
+            .append(used && !chat->used.empty()
+                        ? std::format("{}{}", used_mark, chat->used)
+                        : "");
     commands.send(line);
   }
 
@@ -979,7 +989,10 @@ class Agent final : public VP::Operator {
       _status = after_first(text);
       if (takes(frame.commands(), status_usage))
         frame.commands().send(std::format("{} {}", status_usage, _status));
-    } else if (kind != ".session" && kind != ".beat")
+    } else if (kind == ".used" && chat) {
+      chat->used = first_line(after_first(text));
+      waits(frame.commands());
+    } else if (kind != ".session" && kind != ".beat" && kind != ".used")
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
   }

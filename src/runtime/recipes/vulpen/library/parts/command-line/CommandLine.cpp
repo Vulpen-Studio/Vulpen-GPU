@@ -77,6 +77,11 @@ constexpr std::uint32_t heading_role = VP_VIEW::role("type");
 // alike (C01).
 constexpr std::string_view waiting_dots = "...";
 constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a second
+// After a mark of type wait, what its turn wrote so far, as #3=2.1k, which shows after
+// the time as 2.1k tokens, so a long turn shows how much it is doing, not only how long.
+constexpr char used_mark = '=';
+constexpr std::string_view used_unit = "tokens";
+constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
 // What a node prints, as claude's answers and the lines it ran, shows on a band of its
 // own, a faint wash of the accent, a blank row of it above and below, so it stands apart
 // from the lines typed and what they answered, and its text reads clear of its edges.
@@ -652,7 +657,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "shows dots running where a node's next row lands here, while it "
                      "works on it, as the agent part sends while claude thinks: the "
                      "node, then each of its conversations working, as #3, whose rows "
-                     "show under its name and mark; alone, takes them away");
+                     "show under its name and mark, with what its turn wrote so far "
+                     "after =, as #3=2.1k, shown beside the time as 2.1k tokens; alone, "
+                     "takes them away");
     _asks = node.command("type asks [<value>...]",
                          "marks the tab of each conversation whose claude asks the "
                          "person, as the agent part sends while claude waits for ai yes "
@@ -2886,36 +2893,41 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Beside the dots, how long who they wait for has been waited for, as 14 s, 2 min 5 s
-  // or 1 h 3 min, from its first second, so a long turn shows it still goes on: the
-  // speaker over the dots, else the first waited for. Written into a buffer of its own,
-  // so a frame allocates nothing for it (CPP10).
+  // or 1 h 3 min, from its first second, so a long turn shows it still goes on, and what
+  // it wrote so far where its node says, as 2.1k tokens: the speaker over the dots, else
+  // the first waited for. Written into a buffer of its own, so a frame allocates nothing
+  // for it (CPP10).
   void lay_out_waited(Labels &text, glm::ivec2 at, glm::ivec2 cell) const {
-    if (_rows.waited.empty() || _rows.waited_from.size() != _rows.waited.size())
+    if (_rows.waited.empty() || _rows.waited_from.size() != _rows.waited.size() ||
+        _rows.waited_used.size() != _rows.waited.size())
       return;
     const auto held = std::ranges::find(_rows.waited, _rows.speaker);
-    const auto from =
-        _rows.waited_from[held == _rows.waited.end() ? 0 : held - _rows.waited.begin()];
+    const auto index = static_cast<std::size_t>(
+        held == _rows.waited.end() ? 0 : held - _rows.waited.begin());
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
-                             std::chrono::steady_clock::now() - from)
+                             std::chrono::steady_clock::now() - _rows.waited_from[index])
                              .count();
     if (seconds < 1)
       return;
-    std::array<char, 32> written{};
-    const auto end =
-        seconds < 60
-            ? std::format_to_n(written.data(), written.size(), "{} s", seconds).out
-        : seconds < 3600 ? std::format_to_n(written.data(),
-                                            written.size(),
-                                            "{} min {} s",
-                                            seconds / 60,
-                                            seconds % 60)
-                               .out
-                         : std::format_to_n(written.data(),
-                                            written.size(),
-                                            "{} h {} min",
-                                            seconds / 3600,
-                                            seconds / 60 % 60)
-                               .out;
+    std::array<char, waited_most> written{};
+    auto end = seconds < 60
+                   ? std::format_to_n(written.data(), written.size(), "{} s", seconds).out
+               : seconds < 3600 ? std::format_to_n(written.data(),
+                                                   written.size(),
+                                                   "{} min {} s",
+                                                   seconds / 60,
+                                                   seconds % 60)
+                                      .out
+                                : std::format_to_n(written.data(),
+                                                   written.size(),
+                                                   "{} h {} min",
+                                                   seconds / 3600,
+                                                   seconds / 60 % 60)
+                                      .out;
+    if (const std::string &used = _rows.waited_used[index]; !used.empty())
+      end = std::format_to_n(
+                end, written.data() + written.size() - end, ", {} {}", used, used_unit)
+                .out;
     const std::string_view shown(written.data(),
                                  static_cast<std::size_t>(end - written.data()));
     text.add({.offset = at + glm::ivec2(static_cast<std::int32_t>(waiting_dots.size() +
@@ -3612,9 +3624,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   static std::string waits_answer(std::span<const std::string_view> words) {
     std::string names;
-    for (const std::string_view mark : words.empty() ? words : words.subspan(1))
+    for (const std::string_view word : words.empty() ? words : words.subspan(1))
       names.append(names.empty() ? "" : ", ")
-          .append(std::format("{} {}", words.front(), mark));
+          .append(std::format("{} {}", words.front(), mark_and_used(word).first));
     if (names.empty() && !words.empty())
       names = words.front();
     return names.empty() ? "no dots wait here"
@@ -3631,12 +3643,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void wait_for(std::span<const std::string_view> words) override {
     each_tab([&](std::size_t chat) {
       std::vector<std::string> waited;
-      for (const std::string_view mark : words.empty() ? words : words.subspan(1))
-        if (mark == std::format("{}{}", conversation_mark, chat) ||
-            (chat == 0 && _head && unheld(mark)))
+      std::vector<std::string> used;
+      for (const std::string_view word : words.empty() ? words : words.subspan(1))
+        if (const auto [mark, wrote] = mark_and_used(word);
+            mark == std::format("{}{}", conversation_mark, chat) ||
+            (chat == 0 && _head && unheld(mark))) {
           waited.push_back(std::format("{} {}", words.front(), mark));
-      if (waited.empty() && !words.empty() && words.size() == 1 && chat == 0)
+          used.emplace_back(wrote);
+        }
+      if (waited.empty() && !words.empty() && words.size() == 1 && chat == 0) {
         waited.emplace_back(words.front());
+        used.emplace_back();
+      }
+      _rows.waited_used = std::move(used);
       if (waited != _rows.waited)
         _rows.waited_since = _frame;
       std::vector<std::chrono::steady_clock::time_point> from;
@@ -3651,6 +3670,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (_rows.waited.empty())
         drop_dots(true);
     });
+  }
+
+  // A word of type wait, as #3=2.1k: the mark, and what its turn wrote so far, if said.
+  static std::pair<std::string_view, std::string_view>
+  mark_and_used(std::string_view word) {
+    const std::size_t at = std::min(word.find(used_mark), word.size());
+    return {word.substr(0, at), word.substr(std::min(at + 1, word.size()))};
   }
 
   // Whether no terminal holds a tab of the conversation a mark names, as #3.

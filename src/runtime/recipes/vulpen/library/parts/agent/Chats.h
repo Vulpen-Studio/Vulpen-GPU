@@ -42,6 +42,7 @@ struct Chat {
   Said said;
   std::string turn; // the turn asked last, empty before the first
   bool answering = false;
+  std::string used;     // what that turn wrote so far, as the bridge counts it, as 2.1k
   std::string asked;    // the first line of the words that turn answers
   std::string question; // the stem of what Claude asks, while it waits for ai yes or no
   std::string asking;   // and what it asks to do

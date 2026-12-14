@@ -1067,6 +1067,12 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
             telling.begin((streamed.get("message") or {}).get("id", ""))
         elif streamed.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
             telling.stream(streamed.get("index", 0), delta.get("text", ""))
+        elif streamed.get("type") == "message_delta":
+            # What a message wrote, thinking too, comes once it ends: the turn's so far,
+            # which a terminal shows beside the time the dots waited.
+            seen["wrote"] = (seen.get("wrote", 0)
+                             + ((streamed.get("usage") or {}).get("output_tokens") or 0))
+            post(telling.box, "used", f"{telling.turn}\n{tokens(seen['wrote'])}")
     elif kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
         if not seen.get("aside"):
