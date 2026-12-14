@@ -2221,12 +2221,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (_written_read && !node_in(_written, seated.panel) && closing(seated.kind))
         rooms.push_back(seated.panel);
     for (const std::string &room : rooms) {
-      const VP::Connection *const seat =
-          feeding(*call.view(_view), room + std::string(bar_node));
-      if (!seat)
+      if (!feeding(*call.view(_view), room + std::string(bar_node)))
         continue;
-      if (!node_in(_written, parent_of(seat->from.node)))
-        leave(call, room);
+      leave(call, room);
       send(call, std::format("node remove keep {}", room));
     }
   }
@@ -2846,10 +2843,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            .to = {{seat_of(*call.view(_view), halves_of[at]), std::string(area_port)}}});
   }
 
-  // The dock seating the panel goes, its other half taking its place.
+  // The dock seating the panel goes, its other half taking its place. One its desk's
+  // lines add stays, its half empty, which gets none of its room: those lines seat
+  // their kind there as it comes back, and the desks part a desk's room in its root.
   void leave(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     const std::string split = feeding(view, panel + std::string(bar_node))->from.node;
+    if (_written_read && node_in(_written, parent_of(split)))
+      return;
     const std::string_view half = feeding(view, panel + std::string(bar_node))->from.port;
     const VP::Connection *const rest = connection_from(
         view, split, half == half_ports[0] ? half_ports[1] : half_ports[0]);
