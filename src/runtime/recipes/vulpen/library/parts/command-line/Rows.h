@@ -85,6 +85,13 @@ std::uint32_t role_of(const VP::Logged &line) {
 // row of help, the dots that wait for a node's next row, or any other.
 enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help, wait };
 
+// The kind of block a row is in, which its owner's frame and its own faint fill show: the
+// person's ai question, and their lines with what those answer; a node's words, the steps
+// it took with what they gave, as claude's commands, and the lines it ran with what those
+// answered; the log's lines; a blank row parting blocks, which nothing frames; and none
+// for a row whose kind its keep finds.
+enum class Block : std::uint8_t { none, gap, asked, typed, said, worked, ran, logged };
+
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
 // before its words ends, or for a row of help where what the command does starts, for an
@@ -105,6 +112,7 @@ struct Shown {
   bool spoken = false;
   bool problem = false;
   bool item = false;
+  Block block = Block::none;
 };
 
 // A run of a row's color: the byte of its text it starts at, and its role; no_role draws
@@ -352,6 +360,7 @@ struct Rows {
   std::string speaker;
   bool printing = false;
   bool helping = false; // the newest rows it printed answer a line of help it ran
+  Block block = Block::none; // the kind of the newest row that is no gap
   // Who the dots wait for, a node or a node's conversation, none for none, and when each
   // began to be waited for, from which the time beside the dots counts; the frame one
   // last printed, or the wait began, from which the dots count; and the row the dots

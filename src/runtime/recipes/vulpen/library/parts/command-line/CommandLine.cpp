@@ -87,6 +87,28 @@ constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 m
 // from the lines typed and what they answered, and its text reads clear of its edges.
 constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
 constexpr float spoken_clear = 0.95f;
+// Who a block's rows are, framed in their color: the person's, a node's, as claude's, or
+// the log's; and the faint fill of each kind of block, by Block, a blank row's none.
+enum class Owner : std::uint8_t { none, person, node, log };
+constexpr std::array<Owner, 8> owners{Owner::none,
+                                      Owner::none,
+                                      Owner::person,
+                                      Owner::person,
+                                      Owner::node,
+                                      Owner::node,
+                                      Owner::node,
+                                      Owner::log};
+constexpr std::array<std::uint32_t, 4> owner_roles{
+    0, VP_VIEW::role("number"), spoken_role, VP_VIEW::role("muted")};
+constexpr std::array<std::uint32_t, 8> block_roles{0,
+                                                   0,
+                                                   VP_VIEW::role("number"),
+                                                   VP_VIEW::role("shell"),
+                                                   spoken_role,
+                                                   VP_VIEW::role("keyword"),
+                                                   VP_VIEW::role("shell"),
+                                                   VP_VIEW::role("muted")};
+constexpr float frame_clear = 0.4f; // a block's frame, and the rule between its kinds
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // The param naming the conversations a terminal holds a tab of, and the line a press on
 // its own tab sends, the terminal named after it: the keys to that terminal, which shows
@@ -177,7 +199,7 @@ constexpr std::uint32_t label_room = 6 * rows_most + 11;
 // pressed in the rows, the line under the reference pointed at, a row shown's band, its
 // selection, its step's dot or item's bullet and the rule above a sticky line, and a
 // field row's selection.
-constexpr std::uint32_t rect_room = 9 + 5 * rows_most;
+constexpr std::uint32_t rect_room = 9 + 8 * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -2533,8 +2555,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t named = text.find(node_end);
     const std::size_t node = output_mark.size() + 1;
     if (line.level <= VP::Level::warn || !text.starts_with(output_mark) ||
-        named == std::string_view::npos || named <= node)
+        named == std::string_view::npos || named <= node) {
+      _rows.block = Block::logged;
       return show(text, role_of(line), line.level <= VP::Level::warn);
+    }
     std::string_view printed = text.substr(named + node_end.size());
     std::string speaker(text.substr(node, named - node));
     if (const std::size_t mark = mark_of(printed); mark > 0) {
@@ -2700,6 +2724,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                   : _rows.scrollback.back().text.empty() &&
                                         _rows.scrollback.back().spoken == row.spoken))
       return;
+    if (row.block == Block::none)
+      row.block = block_of(row);
+    if (row.block != Block::gap) {
+      // A blank row parts blocks of two owners, where the frames stand.
+      if (!_rows.scrollback.empty() && _rows.scrollback.back().block != Block::gap &&
+          owners[static_cast<std::size_t>(_rows.scrollback.back().block)] !=
+              owners[static_cast<std::size_t>(row.block)])
+        keep({});
+      _rows.block = row.block;
+    }
     if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
         row.text.size() > row.lead) {
       settle(worked_role);
@@ -2717,6 +2751,27 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (; !_rows.pieces.empty() && _rows.pieces.front().row < _rows.dropped; ++dropped)
       _rows.pieces.pop_front();
     fit(dropped);
+  }
+
+  // The kind of block a row is in: a line typed, an ai question or not, as typed; of what
+  // a node prints, the lines it ran, as help it ran answers, and what they answer, its
+  // rows starting with a blank under the line, the steps it took, and its words; a blank
+  // row of no role and not printed a gap; any other in the block of the rows before it,
+  // as what a line typed answers, or the log's.
+  Block block_of(const Shown &row) const {
+    if (row.look == Look::typed)
+      return row.head > 0 ? Block::asked : Block::typed;
+    if (row.spoken) {
+      if (row.look == Look::ran || row.look == Look::help ||
+          (_rows.block == Block::ran && row.text.starts_with(' ')))
+        return Block::ran;
+      return row.look == Look::step || row.look == Look::result ? Block::worked
+                                                                : Block::said;
+    }
+    if (row.text.empty() && row.role == 0 && row.look == Look::plain)
+      return Block::gap;
+    return _rows.block == Block::asked || _rows.block == Block::typed ? _rows.block
+                                                                      : Block::logged;
   }
 
   // The scroll, as the scrollback and the area are now. While the newest rows showed,
@@ -3127,25 +3182,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
-    const VP_VIEW::Rect region = rows_area(grid);
     const std::size_t shown = rows_from_first(grid);
     const auto fix = fix_at(grid);
+    lay_out_blocks(rects, count, grid, shown);
     for (std::size_t row = 0; row < shown; ++row) {
       const Piece &piece = _rows.pieces[_rows.scroll.first() + row];
       const Shown &kept = _rows.scrollback[piece.row - _rows.dropped];
       const auto from_bottom = static_cast<std::int32_t>(shown - row) * cell.y;
       const glm::ivec2 at{grid.left + static_cast<std::int32_t>(piece.indent) * cell.x,
                           grid.bottom - from_bottom};
-      if (kept.spoken)
-        rects[count++] = {.offset = {region.offset.x, at.y},
-                          .extent = {region.extent.x, static_cast<std::uint32_t>(cell.y)},
-                          .role = spoken_role,
-                          .clear = spoken_clear};
-      if (kept.look == Look::typed && kept.head > 0 && piece.bytes.from == 0 && row > 0 &&
-          parts_turns(_rows.pieces[_rows.scroll.first() + row - 1]))
-        rects[count++] = {.offset = {region.offset.x, at.y},
-                          .extent = {region.extent.x, rule_width},
-                          .role = VP_VIEW::role("border")};
       if (const auto selection = select(piece, kept, at, cell))
         rects[count++] = *selection;
       const bool beside = fix && fix->second.offset.y == at.y;
@@ -3241,11 +3286,72 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              shown);
   }
 
-  // Whether a rule parts a line of a sticky word, as an ai question, from the row above
-  // it: a blank row, so the rule crosses no words, and each turn of a conversation
-  // starts under a line of its own.
-  bool parts_turns(const Piece &above) const {
-    return _rows.scrollback[above.row - _rows.dropped].text.empty();
+  // Each run of rows of one owner, the person's, a node's or the log's, framed in its
+  // owner's color, the frame half a row into the blank row parting it from the next, and
+  // each run of one kind inside it filled faintly in that kind's, a rule of that color
+  // where the kind changes, a problem's rows in its level's; cut where the rows shown cut
+  // it, as scrolled.
+  void lay_out_blocks(std::span<VP_VIEW::Rect> rects,
+                      std::uint32_t &count,
+                      const Grid &grid,
+                      std::size_t shown) const {
+    const glm::ivec2 cell(_font->font.cell);
+    const auto kept = [&](std::size_t row) -> const Shown & {
+      return _rows
+          .scrollback[_rows.pieces[_rows.scroll.first() + row].row - _rows.dropped];
+    };
+    const auto owner = [&](std::size_t row) {
+      return owners[static_cast<std::size_t>(kept(row).block)];
+    };
+    const auto y_of = [&](std::size_t row) {
+      return grid.bottom - static_cast<std::int32_t>(shown - row) * cell.y;
+    };
+    const std::int32_t left = grid.left - margin - Scroll::width / 2;
+    const std::int32_t right = grid.left + grid.columns * cell.x + margin / 2;
+    const auto bar =
+        [&](glm::ivec2 at, glm::ivec2 size, std::uint32_t role, float clear) {
+          if (size.x > 0 && size.y > 0)
+            rects[count++] = {
+                .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
+        };
+    const auto rule = static_cast<std::int32_t>(rule_width);
+    for (std::size_t row = 0; row < shown;) {
+      std::size_t end = row + 1;
+      while (end < shown && owner(end) == owner(row))
+        ++end;
+      if (owner(row) == Owner::none) {
+        row = end;
+        continue;
+      }
+      const bool gap_above = row > 0 && kept(row - 1).block == Block::gap;
+      const bool gap_below = end < shown && kept(end).block == Block::gap;
+      const std::int32_t top = y_of(row) - (gap_above ? cell.y / 2 : 0);
+      const std::int32_t bottom = y_of(end) + (gap_below ? cell.y / 2 : 0);
+      for (std::size_t from = row; from < end;) {
+        const Shown &first = kept(from);
+        std::size_t to = from + 1;
+        while (to < end && kept(to).block == first.block &&
+               kept(to).problem == first.problem)
+          ++to;
+        const std::int32_t from_y = from == row ? top : y_of(from);
+        const std::int32_t to_y = to == end ? bottom : y_of(to);
+        const std::uint32_t role =
+            first.problem ? first.role
+                          : block_roles[static_cast<std::size_t>(first.block)];
+        bar({left, from_y}, {right - left, to_y - from_y}, role, spoken_clear);
+        if (from > row && kept(from - 1).block != first.block)
+          bar({left, from_y}, {right - left, rule}, role, frame_clear);
+        from = to;
+      }
+      const std::uint32_t framed = owner_roles[static_cast<std::size_t>(owner(row))];
+      if (row > 0 || _rows.scroll.first() == 0)
+        bar({left, top}, {right - left, rule}, framed, frame_clear);
+      if (end < shown || _rows.scroll.at_end())
+        bar({left, bottom - rule}, {right - left, rule}, framed, frame_clear);
+      bar({left, top}, {rule, bottom - top}, framed, frame_clear);
+      bar({right - rule, top}, {rule, bottom - top}, framed, frame_clear);
+      row = end;
+    }
   }
 
   // A row's runs of color, each as much of it as a piece shows, up to the most cells
