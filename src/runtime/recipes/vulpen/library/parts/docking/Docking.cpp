@@ -758,9 +758,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     for (const VP::Event &event : frame.input().events())
       follow(frame, event, cell);
+    // The focus a docking part first finds, after a start or a rebuild of it, is where
+    // the desk's replay left it: recorded only, so no terminal's own tab is shown for it.
+    // A focus that moves afterwards is a person's, and its terminal shows its own tab.
     if (_typed && _typed->focus != _focus_seen) {
+      const bool moved = _focus_known;
+      _focus_known = true;
       _focus_seen = _typed->focus;
-      front_terminal(frame);
+      if (moved)
+        front_terminal(frame);
     }
     if (_showing && _binds > _showing->binds)
       frame.commands().send(std::exchange(_showing, std::nullopt)->line);
@@ -3920,6 +3926,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   const VP_VIEW::Graphs *_graphs = nullptr;   // so too
   const VP_VIEW::Terminals *_terminals = nullptr; // so too
   std::string _focus_seen; // the node in focus as the frame before found it
+  bool _focus_known = false; // whether a focus was seen since this part bound
   const VP_VIEW::Typed *_typed = nullptr; // so too
   // How often it was bound, and the line showing a conversation's tab moved, which waits
   // for the bind after the move, as the bind counted then; none for none.

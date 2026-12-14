@@ -2420,6 +2420,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t down = (candidates.size() + across - 1) / across;
     _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
     show_typed(_field.line);
+    // The rows answer the line echoed above them, so they take its block, as the list is
+    // what that line asked.
+    const Block echoed = _rows.block;
     for (std::size_t row = 0; row < down; ++row) {
       std::string text;
       for (std::size_t at = row; at < candidates.size(); at += down) {
@@ -2428,7 +2431,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         if (at + down < candidates.size())
           text.append(width - name.size(), ' ');
       }
-      show(text, VP_VIEW::role("text"));
+      show(text, VP_VIEW::role("text"), false, echoed);
     }
   }
 
@@ -2436,7 +2439,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // in columns wrapping under its last, each a problem's where the log reported the text
   // as one. A step answered, as ai's receipt, stands apart from the line it answers by a
   // blank row, as the rows it brings come under it.
-  void show(std::string_view text, std::uint32_t role, bool problem = false) {
+  void show(std::string_view text,
+            std::uint32_t role,
+            bool problem = false,
+            Block kind = Block::none) {
     if (_terminal) { // printed in place of the line typed, which is drawn again after
       if (!text.empty())
         _terminal->print(text);
@@ -2446,6 +2452,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (const std::string_view line : lines_of(text)) {
       Shown row = step_or(line, role);
       row.problem = problem;
+      row.block = kind;
       if (row.look == Look::step && !_rows.scrollback.empty() &&
           _rows.scrollback.back().look != Look::step &&
           _rows.scrollback.back().look != Look::result)
