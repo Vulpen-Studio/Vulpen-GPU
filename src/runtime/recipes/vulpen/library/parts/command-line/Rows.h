@@ -110,7 +110,8 @@ enum class Block : std::uint8_t {
 // many bytes of its words a sticky word takes, the role of its > once its answer is
 // known, the accent's until then, whether a node printed it, which shows it on a band,
 // whether the log reported it as a problem, an error or a warning, whose fix a press
-// asks for, and whether it starts an item of a list a node printed.
+// asks for, whether it starts an item of a list a node printed, and for a line typed
+// whether its sticky word leads it before the >, as ai > words.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -123,6 +124,7 @@ struct Shown {
   bool spoken = false;
   bool problem = false;
   bool item = false;
+  bool hung = false;
   Block block = Block::none;
 };
 
@@ -236,13 +238,13 @@ std::size_t references_of(std::string_view text, const Ids &ids, References &fou
 }
 
 // A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
-// its head as a line to type and the rest in its role, and a line a node ran alike from
-// its >; a step leaves its * to the dot drawn over it, an item its - to the bullet, and
-// a row of help shows its
-// command as text; then, in any row but those first two, a span between backticks shows
-// as a line to type, its ticks not drawn, as its color marks it, while room is left for
-// the whole span, so its color never runs on past it. The ticks stay in the text, so a
-// selection copies them, and a press tells the span apart by them.
+// its head as a line to type and the rest in its role, or its head first where it hangs
+// before the >, as ai > words, and a line a node ran alike from its >; a step leaves
+// its * to the dot drawn over it, an item its - to the bullet, and a row of help shows
+// its command as text; then, in any row but those first two, a span between backticks
+// shows as a line to type, its ticks not drawn, as its color marks it, while room is left
+// for the whole span, so its color never runs on past it. The ticks stay in the text, so
+// a selection copies them, and a press tells the span apart by them.
 std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   std::size_t count = 0;
   const auto add = [&](std::size_t from, std::uint32_t role) {
@@ -251,6 +253,12 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   };
   const std::uint32_t muted = VP_VIEW::role("muted");
   const std::uint32_t command = VP_VIEW::role("highlight");
+  if (row.hung) {
+    add(0, sticky_role);
+    add(row.lead - prompt_end.size(), row.mark);
+    add(row.lead, row.role);
+    return count;
+  }
   if (row.look == Look::typed || row.look == Look::ran) {
     if (row.lead >= prompt_end.size()) {
       add(0, muted);

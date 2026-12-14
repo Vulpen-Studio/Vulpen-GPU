@@ -2590,9 +2590,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A line typed, flush with the rows' left past a blank row, so each starts a block; its
-  // prompt before it, and each further line of it under the first's words; in a
-  // conversation's tab, as the field showed it, the head alone beside the prompt and each
-  // line under it, a column in.
+  // prompt before it, and each further line of it under the first's words, in the first's
+  // block, so an ai question reads as one; as the field showed it, a hung head before the
+  // >, as ai > words, without the folder, which an ai question does not go to.
   void show_typed(std::string_view line) {
     const std::string start = prompt();
     if (_terminal)
@@ -2605,24 +2605,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t hung = hang(shown);
     const std::uint32_t role =
         head > 0 ? VP_VIEW::role("text") : VP_VIEW::role("highlight");
-    if (hung > 0)
-      keep({.text = start + shown.substr(0, head),
-            .role = role,
-            .lead = start.size(),
-            .head = head,
-            .look = Look::typed});
+    const std::string lead = hung > 0 ? shown.substr(0, hung).append(prompt_end) : start;
     const std::vector<std::string_view> lines =
         lines_of(std::string_view(shown).substr(hung));
-    const auto indent = static_cast<std::uint32_t>(hung > 0 ? head_indent : start.size());
     for (std::size_t at = 0; at < std::max<std::size_t>(lines.size(), 1); ++at) {
       const std::string_view each = at < lines.size() ? lines[at] : std::string_view();
-      const bool first = at == 0 && hung == 0;
-      keep({.text = first ? start + std::string(each) : std::string(each),
+      const bool first = at == 0;
+      keep({.text = first ? lead + std::string(each) : std::string(each),
             .role = role,
-            .indent = first ? 0 : indent,
-            .lead = first ? start.size() : 0,
+            .indent = first ? 0 : static_cast<std::uint32_t>(lead.size()),
+            .lead = first ? lead.size() : 0,
             .head = first ? head : 0,
-            .look = Look::typed});
+            .look = Look::typed,
+            .hung = first && hung > 0,
+            .block = first ? Block::none : _rows.block});
     }
   }
 
