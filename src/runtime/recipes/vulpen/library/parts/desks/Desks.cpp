@@ -378,7 +378,8 @@ class Desks final : public VP::Operator {
   // the parts of lines needing it wait for it, each once, as the desk's file kept them,
   // or as its files have them while those changed since, so the kind comes back as a desk
   // brings one (send_waiting). A close lets go at once, as a replay of it does, so a
-  // run, its restart and its replay hold one graph (V08).
+  // run, its restart and its replay hold one graph (V08). Each chain closes over what
+  // goes, as over a desk that goes, so no member before it becomes a second head.
   void let_go(VP::Cook &frame, Desk &desk) {
     const std::vector<std::string> kinds = kinds_of(frame, desk.view);
     if (kinds.empty() || desk.held.empty() || holds_all(desk.held, kinds))
@@ -396,8 +397,11 @@ class Desks final : public VP::Operator {
         if (std::string node = marked(member.node, desk.name, mark);
             std::ranges::find(own.nodes, node, &VP::Node::name) != own.nodes.end())
           going.push_back(std::move(node));
+    const std::vector<std::string> closing = closing_chains(own, going, desk.name);
     for (const std::string &node : going)
       send(frame, std::format("node remove keep {}", node));
+    for (const std::string &line : closing)
+      send(frame, line);
   }
 
   // The parts of the desk's lines needing a kind it does not hold wait for it, those keep
@@ -1085,7 +1089,8 @@ class Desks final : public VP::Operator {
   void remove(VP::Cook &frame, const std::string &desk) {
     const VP::View &own = *frame.view(_view);
     const std::string node = std::format("{}.{}", _name, desk);
-    const std::vector<std::string> closing = closing_chains(own, node, desk);
+    const std::vector<std::string> closing =
+        closing_chains(own, std::span(&node, 1), desk);
     send(frame, std::format("panel move {} {} middle", node, seat_of(own)));
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
@@ -1111,7 +1116,8 @@ class Desks final : public VP::Operator {
         for (const Record &to : _room)
           room += std::format(" {}.{}.{}", node, to.node, to.key);
       }
-    const std::vector<std::string> closing = closing_chains(own, node, desk.name);
+    const std::vector<std::string> closing =
+        closing_chains(own, std::span(&node, 1), desk.name);
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
       send(frame, line);
@@ -1128,10 +1134,10 @@ class Desks final : public VP::Operator {
     join(frame, desk);
   }
 
-  // The lines by which each chain closes over a desk's members as it goes, the member
-  // before them handing the chain on to the one after.
+  // The lines by which each chain closes over the members within the nodes going, a
+  // desk's or a kind's, the member before them handing the chain on to the one after.
   std::vector<std::string> closing_chains(const VP::View &own,
-                                          const std::string &node,
+                                          std::span<const std::string> going,
                                           std::string_view desk) const {
     std::vector<std::string> closing;
     for (const Chain &chain : _chains) {
@@ -1139,7 +1145,9 @@ class Desks final : public VP::Operator {
       const std::string *kept = nullptr;
       bool skipped = false;
       for (const std::string &member : members) {
-        if (VP::within(member, node)) {
+        if (std::ranges::any_of(going, [&](const std::string &node) {
+              return VP::within(member, node);
+            })) {
           skipped = true;
           continue;
         }
