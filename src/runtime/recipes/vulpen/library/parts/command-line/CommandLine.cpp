@@ -722,7 +722,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         node.command("type status [<value>...]",
                      "shows the words at the right of each terminal's line, muted, "
                      "where the line leaves room, as the agent part sends the plan's "
-                     "use from its start on; alone, takes them away");
+                     "use from its start on; alone, takes them away; after a "
+                     "conversation's number, as #3, the words its tab shows before "
+                     "them, as the agent part sends its model and effort");
     _end = node.command("type end <value>...",
                         "takes the tab of the conversation the line names, as ai #3, "
                         "with its rows and its line, from the terminal holding it, as "
@@ -3756,7 +3758,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The status, as type status sent it, at the right of the field's first row, muted,
   // where the prompt and the words there leave it room and a gap: the first row of the
   // line typed shown, or the head row, which holds none; else none, so it never covers
-  // what is typed.
+  // what is typed. The conversation the field talks in shows its own words before it.
   void
   lay_out_status(Labels &text, std::size_t prompt, const Grid &grid, glm::ivec2 cell) {
     const std::size_t first = _field.scroll.first();
@@ -3764,16 +3766,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                   ? _field.wrapped[first].to - _field.wrapped[first].from
                                   : 0;
     const auto columns = static_cast<std::size_t>(std::max(grid.columns, 0));
-    if (_status_words.empty() ||
-        prompt + typed + column_gap.size() + _status_words.size() > columns)
+    const auto chat = _chat_status.find(talks());
+    const std::string_view own =
+        chat != _chat_status.end() ? std::string_view(chat->second) : std::string_view();
+    const std::size_t gap = own.empty() || _status_words.empty() ? 0 : column_gap.size();
+    const std::size_t wide = own.size() + gap + _status_words.size();
+    if (wide == 0 || prompt + typed + column_gap.size() + wide > columns)
       return;
-    add_words(
-        text,
-        _status_words,
-        {grid.left + static_cast<std::int32_t>(columns - _status_words.size()) * cell.x,
-         grid.line},
-        cell,
-        VP_VIEW::role("muted"));
+    for (const auto &[words, from] :
+         {std::pair(own, columns - wide),
+          std::pair(std::string_view(_status_words), columns - _status_words.size())})
+      add_words(text,
+                words,
+                {grid.left + static_cast<std::int32_t>(from) * cell.x, grid.line},
+                cell,
+                VP_VIEW::role("muted"));
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.
@@ -4026,11 +4033,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         terminal->asks_for(call.arguments());
       call.reply(asks_answer(call.arguments()));
     } else if (call.is(_status)) {
-      const std::string words = line_of(call.arguments());
-      for (VP_VIEW::Terminal *const terminal : *_terminals)
-        if (auto *const each = dynamic_cast<CommandLine *>(terminal))
-          each->_status_words = words;
-      call.reply(words.empty() ? "took the status away" : "showed the status " + words);
+      show_status(call);
     } else if (call.is(_end)) {
       end_chat(call);
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
@@ -4103,6 +4106,28 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     call.reply(from.empty() ? std::format("no terminal holds a tab of #{}", chat)
                             : std::format("took the tab of #{} from {}", chat, from));
+  }
+
+  // type status: the words at the right of each terminal's line, or, after a
+  // conversation's number, the words before them in that conversation's tab.
+  void show_status(VP::Call &call) {
+    const std::span<const std::string_view> words = call.arguments();
+    const std::size_t chat = !words.empty() && words[0].starts_with(conversation_mark)
+                                 ? number_in(words[0].substr(1))
+                                 : 0;
+    const std::string said = line_of(chat != 0 ? words.subspan(1) : words);
+    for (VP_VIEW::Terminal *const terminal : *_terminals)
+      if (auto *const each = dynamic_cast<CommandLine *>(terminal)) {
+        if (chat == 0)
+          each->_status_words = said;
+        else if (said.empty())
+          each->_chat_status.erase(chat);
+        else
+          each->_chat_status[chat] = said;
+      }
+    const std::string of = chat != 0 ? std::format(" of #{}", chat) : std::string();
+    call.reply(said.empty() ? std::format("took the status{} away", of)
+                            : std::format("showed the status{} {}", of, said));
   }
 
   // The conversations a terminal holds a tab of: as this sent its chats param since the
@@ -4448,6 +4473,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   bool _undrafted = false;
   bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
   std::string _status_words; // at the right of its line, as type status sent it
+  std::map<std::size_t, std::string> _chat_status; // before them, a conversation's
   std::optional<Pointed> _hovered;
   std::optional<Pointed> _pressed_on;
   // The least rows a drag of the rule above the field left it, and whether the rule is

@@ -56,7 +56,6 @@ constexpr auto usage_every = std::chrono::minutes(5);
 // on in, as ai #3, which a terminal in a window shows begun.
 constexpr std::string_view ai_word = "ai";
 constexpr std::string_view begin_usage = "type begin";
-constexpr std::string_view type_usage = "type <value>...";
 // What a terminal in a window takes to show dots where claude's next lines land while it
 // works, the node and each conversation working after it, and alone to take them away;
 // and to mark the tab of each conversation whose claude asks the person.
@@ -215,7 +214,7 @@ class Agent final : public VP::Operator {
                                 : std::nullopt)
       return go_to(call, *number, rest);
     if (rest.size() == 1 && std::ranges::find(kept_settings, word) != kept_settings.end())
-      return keep_setting(call, word, rest.front());
+      return keep_setting(call, word, rest.front(), only);
     if (rest.empty() && std::ranges::find(beside, word) != beside.end())
       return aside(call, std::format("{}{}", own_mark, word));
     if (std::ranges::find(passed, word) != passed.end())
@@ -257,9 +256,19 @@ class Agent final : public VP::Operator {
                            "edit and line.",
                            _mode,
                            _set));
-    call.reply(std::format(
-        "effort  {:<9}`ai effort low` answers sooner, high thinks longer.", _effort));
-    call.reply(std::format("model   {:<9}`ai model sonnet` picks the model.", _model));
+    const auto [model, effort] =
+        number != 0 ? settings(call.files(), number) : std::pair(_model, _effort);
+    const std::string whose =
+        number != 0 ? std::format("#{}'s", number) : std::string("a new conversation's");
+    call.reply(std::format("effort  {:<9}`ai effort low` sets {}: low answers sooner, "
+                           "high thinks longer.",
+                           effort,
+                           whose));
+    call.reply(std::format("model   {:<9}`ai model sonnet` sets {}; `{} model opus` "
+                           "a new one's.",
+                           model,
+                           whose,
+                           _set));
     call.reply(std::format(
         "tools   {:<9}`{} tools full` gives claude code's whole set.", _tools, _set));
     const std::vector<std::string> rows = rows_of(_held.held(call.files()), number);
@@ -474,6 +483,8 @@ class Agent final : public VP::Operator {
       }
       if (!_status.empty() && takes(frame.commands(), status_usage))
         frame.commands().send(std::format("{} {}", status_usage, _status));
+      for (const Chat *const chat : _chats.all())
+        show_settings(frame.files(), frame.commands(), chat->number);
     }
     finish(frame.files());
     for (const std::string &name : frame.files().list(_inbox))
@@ -693,14 +704,15 @@ class Agent final : public VP::Operator {
         if (!selected.ends_with('\n'))
           selected.append("\n");
       }
+    const auto [model, effort] = settings(call.files(), chat.number);
     return std::format("session {}\nchat {}\nmode {}\neffort {}\nmodel {}\ntools "
                        "{}\nstart {}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}selected "
                        "{}\n{}words\n{}",
                        chat.session,
                        chat.number,
                        _mode,
-                       _effort,
-                       _model,
+                       effort,
+                       model,
                        _tools,
                        std::filesystem::current_path().string(),
                        chat.folder,
@@ -831,25 +843,59 @@ class Agent final : public VP::Operator {
   }
 
   // ai model and ai effort, alike after a /: a turn of Claude Code forgets either as it
-  // ends, so this node's param keeps it for every turn after, set by the line a person
-  // would type, which a terminal in a window runs as typed, so it shows and undo takes
-  // it back; with none, the refusal names it. The line names this node's view, as a
-  // project's desk runs what its terminal types in that project.
-  void keep_setting(VP::Call &call, std::string_view key, std::string_view value) const {
+  // ends, so the conversation the line goes on in keeps it for every turn after, each
+  // conversation its own, as each has a tab, which shows them beside the plan's use;
+  // default gives it this node's param again, which a new one takes. With none going
+  // on, the refusal names the param's line.
+  void keep_setting(VP::Call &call,
+                    std::string_view key,
+                    std::string_view value,
+                    std::size_t only) {
     if (const std::string refusal =
             key == "effort" ? effort_refused(value) : std::string();
         !refusal.empty())
       throw std::runtime_error(refusal);
-    const std::string line = std::format("{} {} {}", _set, key, value);
-    const std::vector<VP::Usage> usages = call.commands().usages();
-    if (std::ranges::find(usages, type_usage, &VP::Usage::usage) == usages.end())
+    const std::size_t number = only != 0 ? only : current(call);
+    if (number == 0)
       throw std::runtime_error(std::format(
-          "a turn of claude code forgets its {} as it ends; `{}` keeps it for every turn",
+          "no conversation goes on here to keep its {}; `ai #<n> {} {}` sets one's, and "
+          "`{} {} {}` the one a new conversation takes",
           key,
-          line));
-    call.commands().send(std::format("type {}", line));
-    begin(call.commands(), current(call));
-    call.reply(std::format("{}runs `{}`, which every turn after takes", step_mark, line));
+          key,
+          value,
+          _set,
+          key,
+          value));
+    _held.keep_setting(
+        call.files(), number, key, value == left_default ? std::string_view() : value);
+    show_settings(call.files(), call.commands(), number);
+    begin(call.commands(), number);
+    call.reply(std::format("#{} takes {} {} from its next turn{}",
+                           number,
+                           key,
+                           value,
+                           value == left_default ? ", as this node's param says" : ""));
+  }
+
+  // The model and the effort a conversation's turns take: its own, else this node's.
+  std::pair<std::string, std::string> settings(VP::FilePort &files,
+                                               std::size_t number) const {
+    std::string model = _held.setting(files, number, "model");
+    std::string effort = _held.setting(files, number, "effort");
+    return {model.empty() ? _model : std::move(model),
+            effort.empty() ? _effort : std::move(effort)};
+  }
+
+  // A conversation's model and effort, as the words a person types to set them, before
+  // the plan's use at the right of the line in its tab, wherever a terminal holds one.
+  void show_settings(VP::FilePort &files,
+                     VP::CommandPort &commands,
+                     std::size_t number) const {
+    if (!takes(commands, status_usage))
+      return;
+    const auto [model, effort] = settings(files, number);
+    commands.send(std::format(
+        "{} {}{} model {} effort {}", status_usage, number_mark, number, model, effort));
   }
 
   // A new conversation takes the next number now, so the line begun shows it, in a tab

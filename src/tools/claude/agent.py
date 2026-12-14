@@ -830,8 +830,9 @@ def answer(box: Path, turn: str) -> str:
         before = first_edit
     changed = kept_changes(box, fields.get("chat", ""), before,
                            snapshot(fields.get("start", "")) if before else None)
+    ran = f", on {seen['model']}" if seen.get("model") else ""
     return changed + closing(result, stopped.is_set(), errors, process.returncode,
-                             time.monotonic() - began, held(result, seen))
+                             time.monotonic() - began, ran + held(result, seen))
 
 
 def hand(process: subprocess.Popen, typed: dict, words: str) -> bool:
@@ -1337,7 +1338,7 @@ def meter(share: float, cells: int = 10) -> str:
 def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
             seconds: float, context: str = "") -> str:
     """The turn's last line, past a blank one, so it stands apart as ai's receipt does,
-    with how full the context is then."""
+    with the model it ran on and how full the context is then."""
     ended = time.strftime("%H:%M:%S")  # the person's own clock, as the ask's answer
     if stopped:
         return f"\n· stopped at {ended}{context}"

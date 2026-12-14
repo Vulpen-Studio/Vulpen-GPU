@@ -35,13 +35,15 @@ constexpr auto held_for = std::chrono::days(30);
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
 // each view goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
-// changes, as <number>.diff, which go with it.
+// changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
+// which go with it.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
 constexpr std::string_view diff_extension = ".diff";
-constexpr std::array<std::string_view, 3> held_extensions{
-    log_extension, diff_extension, ".turns"};
+constexpr std::string_view settings_extension = ".settings";
+constexpr std::array<std::string_view, 4> held_extensions{
+    log_extension, diff_extension, ".turns", settings_extension};
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
@@ -321,6 +323,35 @@ public:
     return currents;
   }
 
+  // A setting a conversation took of its own, as ai model set in it, a row of its
+  // settings file each, as model opus; empty for one it took none of.
+  std::string
+  setting(VP::FilePort &files, std::size_t number, std::string_view key) const {
+    for (const std::string &row : settings_of(files, number))
+      if (is_setting(row, key))
+        return row.substr(key.size() + 1);
+    return {};
+  }
+
+  // A conversation takes a setting of its own, or, given none, takes its own of the key
+  // no more.
+  void keep_setting(VP::FilePort &files,
+                    std::size_t number,
+                    std::string_view key,
+                    std::string_view value) const {
+    std::string text;
+    for (const std::string &row : settings_of(files, number))
+      if (!row.empty() && !is_setting(row, key))
+        text.append(row).append("\n");
+    if (!value.empty())
+      text.append(std::format("{} {}\n", key, value));
+    const std::string name = std::format("{}{}", number, settings_extension);
+    if (!text.empty())
+      files.save(path(name), text);
+    else if (there(files, name))
+      files.remove(path(name));
+  }
+
   // A conversation's file of the kind, as 3.diff, where the bridge wrote one; none
   // where it wrote none.
   std::optional<std::string>
@@ -347,6 +378,16 @@ private:
 
   std::string path(std::string_view name) const {
     return (_folder / name).string();
+  }
+
+  std::vector<std::string> settings_of(VP::FilePort &files, std::size_t number) const {
+    const std::string name = std::format("{}{}", number, settings_extension);
+    return there(files, name) ? rows_of_text(files.read(path(name)))
+                              : std::vector<std::string>{};
+  }
+
+  static bool is_setting(std::string_view row, std::string_view key) {
+    return row.size() > key.size() && row.starts_with(key) && row[key.size()] == ' ';
   }
 
   // The number a conversation's file's name holds, a log's or its turns'; none for any

@@ -21,7 +21,7 @@ namespace {
 // What ai does, each way to use it a row of its card, as a usage and what it does. Its
 // options are usages of their own, so help lists them and Tab completes them: the
 // person's, then Claude Code's own commands, which pass to it as its own, but model and
-// effort, which a turn forgets as it ends, so they set this node's params instead. The
+// effort, which a turn forgets as it ends, so the conversation keeps them instead. The
 // words and a conversation's number come within ai [<value>...], as does any other of
 // Claude Code's commands, after a /.
 struct Form {
@@ -67,22 +67,22 @@ constexpr std::array<Form, 15> options{
      {"ai compact [<value>...]",
       "compacts the conversation into a summary; words after it say what to keep"},
      {"ai model <value>",
-      "sets the model for every turn after: sonnet, opus, haiku, a full name, or "
-      "default"},
+      "sets the model of the conversation, for every turn after: sonnet, opus, haiku, a "
+      "full name, or default, this node's model param, which a new one takes"},
      {"ai effort <value>",
-      "sets how hard claude thinks for every turn after: low, medium, high, xhigh, max, "
-      "or default"}}};
+      "sets how hard claude thinks in the conversation, for every turn after: low, "
+      "medium, high, xhigh, max, or default, this node's effort param"}}};
 constexpr Form any_own{"ai /<command>", "runs any other of claude code's own commands"};
 // Each value Tab offers after ai model and ai effort, a usage of its own, as a variant of
 // a command is (V06), so a person picks from what claude code takes; ai model <value>
 // still takes any model's full name.
 constexpr std::array<Form, 11> choices{
-    {{"ai model default", "leaves the model to claude code"},
+    {{"ai model default", "takes this node's model param, as a new conversation does"},
      {"ai model haiku", "picks haiku, the fastest, for questions and small changes"},
      {"ai model sonnet", "picks sonnet, quick and able, for most work"},
      {"ai model opus", "picks opus, for large changes and the engine"},
      {"ai model fable", "picks fable"},
-     {"ai effort default", "leaves how hard claude thinks to claude code"},
+     {"ai effort default", "takes this node's effort param, as a new conversation does"},
      {"ai effort low", "thinks least, so answers soonest"},
      {"ai effort medium", "thinks a little longer"},
      {"ai effort high", "thinks longer"},
@@ -101,6 +101,8 @@ constexpr std::array<std::string_view, 6> efforts{
 // and change files, or Claude Code's own set.
 constexpr std::array<std::string_view, 2> tool_sets{"lean", "full"};
 
+// The setting that leaves a conversation's to this node's param, as a new one takes it.
+constexpr std::string_view left_default = "default";
 // Why an effort is refused, empty for one of the efforts: ai effort refuses what bind
 // would refuse, as the param it sets leaves the node out of the view at the next bind,
 // and every answer running with it.
