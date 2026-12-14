@@ -45,6 +45,7 @@ class Hit final : public VP::Operator {
     _items = &node.input<VP_VIEW::Items>("items");
     _rects = &node.input<VP_VIEW::Rects>("rects");
     _marks = &node.input<VP_VIEW::Rects>("marks");
+    _hover_place = &node.output<VP_VIEW::Rect>("hover-place");
   }
 
   // The lines the presses of the frame before held go first. Then the events, in the
@@ -144,7 +145,9 @@ class Hit final : public VP::Operator {
     frame.commands().send(std::exchange(_grabbing, {}));
   }
 
-  // Once as the pointer comes onto an Item, so resting on it sends nothing more.
+  // Once as the pointer comes onto an Item, so resting on it sends nothing more; where it
+  // shows is handed on, so what its hover opens drops right under it, as a menubar
+  // button's list of its kind's panels.
   void hover(VP::Cook &frame) {
     const std::optional<std::size_t> at = under();
     if (at == _hovered)
@@ -153,13 +156,17 @@ class Hit final : public VP::Operator {
     if (!at)
       return;
     const VP_VIEW::Item &item = (*_items)[*at];
-    if (!item.hover.empty() && (!item.current || item.hover == item.command))
-      frame.commands().send(item.hover);
+    if (item.hover.empty() || (item.current && item.hover != item.command))
+      return;
+    if (*at < _rects->size())
+      *_hover_place = (*_rects)[*at];
+    frame.commands().send(item.hover);
   }
 
   const VP_VIEW::Items *_items = nullptr;
   const VP_VIEW::Rects *_rects = nullptr;
   const VP_VIEW::Rects *_marks = nullptr;
+  VP_VIEW::Rect *_hover_place = nullptr; // where the Item whose hover it sent last shows
   bool _typed = true;                  // a press goes through the terminal's type
   glm::vec2 _pointer{};                // as the events so far left it
   std::optional<std::size_t> _hovered; // the Item the pointer is on, as last seen

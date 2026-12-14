@@ -274,8 +274,10 @@ class List final : public VP::Operator {
         continue;
       const std::string &line =
           VP_VIEW::contains(_marks->back(), _pointer) ? item.close : item.command;
-      const bool resting =
-          _moved_at && frame.index() >= *_moved_at + rest_frames && !line.empty();
+      // One whose hover is the line sent it as the pointer came, and what it opened, as
+      // a menubar button's list, drops where the tip would show.
+      const bool resting = _moved_at && frame.index() >= *_moved_at + rest_frames &&
+                           !line.empty() && line != item.hover;
       if (resting || item.label.size() > tab_cells) {
         _tip = at;
         _tip_text = resting ? std::string_view(line) : std::string_view(item.label);

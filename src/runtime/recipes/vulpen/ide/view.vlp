@@ -193,9 +193,9 @@ recipe = glyphs
 recipe = tooltip
 
 # The panels of a kind the desk shown holds several of, which the menubar's button for
-# them lists as panel list opens them, dropping from below the menubar where the pointer
-# is; listed after the desk and what its docking draws, so it drops over them. A press
-# on one runs its line as typed, as the menubar's buttons do.
+# them lists as panel list opens them, dropping right under that button, as wide as it
+# at least; listed after the desk and what its docking draws, so it drops over them. A
+# press on one runs its line as typed, as the menubar's buttons do.
 [node "ide.panel-list"]
 recipe = tooltip
 param  = list.drop=below
@@ -287,14 +287,15 @@ to   = ide.menubar-tip.list.place
 from = ide.modes.perform
 to   = ide.screen.area
 
-# The panels panel list lists, and where it opened, which the list drops below.
+# The panels panel list lists, and the menubar button whose hover sent it, which the list
+# drops below.
 [connection "panel-list"]
 from = ide.room.docking.list
 to   = ide.panel-list.list.items
 to   = ide.panel-list-hit.items
 
 [connection "panel-list-at"]
-from = ide.room.docking.list-at
+from = ide.menubar.hit.hover-place
 to   = ide.panel-list.list.place
 
 [connection "panel-list-shown"]

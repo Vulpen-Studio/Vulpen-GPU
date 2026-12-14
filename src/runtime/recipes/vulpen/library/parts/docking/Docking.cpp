@@ -55,8 +55,6 @@ constexpr std::string_view panel_suffix = "-panel";
 // button for them sends it.
 constexpr std::string_view list_usage = "panel list";
 constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
-// Rows between the menubar and the list, where its button's tip shows the line it sends.
-constexpr std::int32_t tip_rows = 2;
 // The Rects a dock's split hands its two halves, in the order the ratio counts them.
 constexpr std::array<std::string_view, 2> half_ports{"first", "second"};
 constexpr std::array<std::string_view, 4> sides{"left", "right", "top", "bottom"};
@@ -570,7 +568,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _manifest_file = node.file(_manifest);
     _buttons = &node.output<VP_VIEW::Items>("buttons");
     _list = &node.output<VP_VIEW::Items>("list");
-    _list_at = &node.output<VP_VIEW::Rect>("list-at");
     _name = node.name();
     _parent = parent_of(_name);
     _view = node.view_name();
@@ -1746,7 +1743,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // panel list: the buttons of a kind's panels, of the docking whose panels show, as a
-  // column dropping where the pointer is, below the menubar and its button's tip.
+  // column dropping right under the menubar's button for them, where its hit hands the
+  // place of the button whose hover sent the line to the list that shows them.
   void list_kind(VP::Call &call, const VP_VIEW::Docking &docking, std::string_view kind) {
     VP_VIEW::Items panels = docking.listed(kind);
     if (panels.empty())
@@ -1755,32 +1753,30 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           kind));
     const std::size_t count = panels.size();
     *_list = std::move(panels);
-    *_list_at = {.offset = {static_cast<std::int32_t>(_pointer.x),
-                            _area->offset.y +
-                                tip_rows * static_cast<std::int32_t>(_font->font.cell.y)},
-                 .extent = {1, 0}};
+    _list_at = {static_cast<std::int32_t>(_pointer.x), _area->offset.y};
     _list_pressed = false;
     call.reply(std::format("listed the {} {} panels", count, kind));
   }
 
   // The list shuts the frame after a press, which ran the line of one of it if on it, and
-  // as the pointer goes off it below the menubar, or off its width along the menubar:
-  // as wide as its longest label and a few cells, as tall as its rows and one.
+  // as the pointer goes off it below the menubar, or along the menubar further from where
+  // it opened than the list is wide, either side, as the list drops from its button's
+  // left, which may lie left of the pointer by as much as the button is wide: as wide as
+  // its longest label and a few cells, as tall as its rows and one.
   void follow_list(glm::uvec2 cell) {
     if (_list->empty())
       return;
     std::size_t longest = 0;
     for (const VP_VIEW::Item &item : *_list)
       longest = std::max(longest, item.label.size());
-    const glm::vec2 from(_list_at->offset);
-    const glm::vec2 to =
-        from + glm::vec2(cell) * glm::vec2(longest + list_cells, _list->size() + 1);
-    const bool along =
-        _pointer.x >= from.x - static_cast<float>(cell.x) && _pointer.x <= to.x;
+    const glm::vec2 from(_list_at);
+    const glm::vec2 room =
+        glm::vec2(cell) * glm::vec2(longest + list_cells, _list->size() + 1);
+    const bool along = _pointer.x >= from.x - room.x && _pointer.x <= from.x + room.x;
     if (std::exchange(_list_pressed, false) || !along ||
-        (_pointer.y >= from.y && _pointer.y > to.y)) {
+        (_pointer.y >= from.y && _pointer.y > from.y + room.y)) {
       _list->clear();
-      *_list_at = {};
+      _list_at = {};
     }
   }
 
@@ -3857,11 +3853,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP_VIEW::Items _own_buttons; // a panel each it seats, as the last hands them on
   // The buttons of each kind it seats several of, which panel list lists.
   Kinds _listed;
-  // The list panel list opened, as the last of the dockings hands it out, where it drops
-  // from, and whether a press came since, which shuts it the next frame, once the press
-  // on one of it ran.
+  // The list panel list opened, as the last of the dockings hands it out, where it
+  // opened, the pointer along the menubar's bottom, and whether a press came since, which
+  // shuts it the next frame, once the press on one of it ran.
   VP_VIEW::Items *_list = nullptr;
-  VP_VIEW::Rect *_list_at = nullptr;
+  glm::ivec2 _list_at{};
   bool _list_pressed = false;
   // The dockings before it, as its host connects them, and those it hands on; whether it
   // is the last, which registers the panel commands.
