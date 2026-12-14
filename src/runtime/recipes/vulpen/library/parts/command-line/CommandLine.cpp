@@ -175,6 +175,9 @@ constexpr std::size_t head_indent = prompt_end.size();
 // The grey of the head row's words, its folder and the status: on the strips' ground the
 // muted grey reads too faint, so the files' grey, as the tree shows them.
 constexpr std::string_view head_words_role = "file";
+// What the head row shows where the prompt names no folder, as at the top, where vulpen
+// started, so the row never stands empty, as if nothing were there.
+constexpr std::string_view top_folder = "/";
 // The command a find bar sends its words to, unless its finds param names another.
 constexpr std::string_view find_command = "find";
 // Between a node's word and its value, as node add and node set take it, and the word
@@ -2544,10 +2547,33 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
   }
 
-  // help's answer, typed here or run by a node, as Claude runs it.
+  // help's answer, typed here or run by a node, as Claude runs it. At a console a person
+  // types at, each row wraps to its width, what a command does hanging under its column
+  // as in a window, where the console would break it anywhere and start it at the left;
+  // piped, as a script reads it, no console edits a line, and each row stays whole.
   void show_help(std::string_view text) {
-    if (_terminal)
-      return show(text, VP_VIEW::role("text"));
+    if (_terminal) {
+      // A column short of the width, so a row as wide never wraps by itself as well.
+      const std::size_t columns = std::max<std::size_t>(_terminal->columns(), 2) - 1;
+      std::string wrapped;
+      for (const std::string_view line : lines_of(text)) {
+        Shown row = help_row(line);
+        row.indent = 0;
+        std::deque<Piece> pieces;
+        wrap_row(row, 0, columns, pieces);
+        for (const Piece &piece : pieces) {
+          std::string_view shown = std::string_view(row.text).substr(
+              piece.bytes.from, piece.bytes.to - piece.bytes.from);
+          if (piece.bytes.from > 0)
+            shown.remove_prefix(std::min(shown.find_first_not_of(' '), shown.size()));
+          shown = shown.substr(0, shown.find_last_not_of(' ') + 1); // npos + 1 is 0
+          wrapped.append(wrapped.empty() ? "" : "\n")
+              .append(piece.indent, ' ')
+              .append(shown);
+        }
+      }
+      return show(wrapped, VP_VIEW::role("text"));
+    }
     end_band();
     for (const std::string_view line : lines_of(text))
       keep(help_row(line));
@@ -3870,11 +3896,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string start = shown_prompt();
     const std::size_t head = hang(_field.line);
     const bool headed = head_row() > 0;
-    // Its folder alone on the head row.
-    const std::string_view folder =
+    // Its folder alone on the head row, or the top's mark for none.
+    std::string_view folder =
         headed && start.ends_with(prompt_end)
             ? std::string_view(start).substr(0, start.size() - prompt_end.size())
             : std::string_view(start);
+    if (headed && folder.empty())
+      folder = top_folder;
     const std::size_t lead =
         headed ? folder.size() + (folder.empty() ? 0 : 1) : start.size();
     _line_left = grid.left + static_cast<std::int32_t>(typed_column()) * cell.x;
@@ -3939,7 +3967,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // on the head row's ground in its grey, where the prompt and the words there leave it
   // room and a gap: the first row of the line typed shown, or the head row, which holds
   // none; else none, so it never covers what is typed. The conversation the field talks
-  // in shows its own words before it.
+  // in shows its own words before it, as the agent part sends them, each setting and its
+  // value, as model opus effort high: the settings in the status's grey and the values
+  // brighter, a pair apart from the next by a gap, so the values read first.
   void
   lay_out_status(Labels &text, std::size_t prompt, const Grid &grid, glm::ivec2 cell) {
     const std::size_t first = _field.scroll.first();
@@ -3950,18 +3980,35 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto chat = _chat_status.find(talks());
     const std::string_view own =
         chat != _chat_status.end() ? std::string_view(chat->second) : std::string_view();
+    // A blank more between each two pairs: one fewer than the pairs.
+    const auto pairs = static_cast<std::size_t>((std::ranges::count(own, ' ') + 2) / 2);
+    const std::size_t paired = own.empty() ? 0 : own.size() + pairs - 1;
     const std::size_t gap = own.empty() || _status_words.empty() ? 0 : column_gap.size();
-    const std::size_t wide = own.size() + gap + _status_words.size();
+    const std::size_t wide = paired + gap + _status_words.size();
     if (wide == 0 || prompt + typed + column_gap.size() + wide > columns)
       return;
-    for (const auto &[words, from] :
-         {std::pair(own, columns - wide),
-          std::pair(std::string_view(_status_words), columns - _status_words.size())})
+    const std::uint32_t grey =
+        head_row() > 0 ? VP_VIEW::role(head_words_role) : VP_VIEW::role("muted");
+    const std::uint32_t bright =
+        head_row() > 0 ? VP_VIEW::role("text") : VP_VIEW::role(head_words_role);
+    std::size_t column = columns - wide;
+    for (std::size_t at = 0, word = 0; at < own.size(); ++word) {
+      const std::size_t end = std::min(own.find(' ', at), own.size());
       add_words(text,
-                words,
-                {grid.left + static_cast<std::int32_t>(from) * cell.x, grid.line},
+                own.substr(at, end - at),
+                {grid.left + static_cast<std::int32_t>(column) * cell.x, grid.line},
                 cell,
-                head_row() > 0 ? VP_VIEW::role(head_words_role) : VP_VIEW::role("muted"));
+                word % 2 == 0 ? grey : bright);
+      column += end - at + (word % 2 == 0 ? 1 : column_gap.size());
+      at = end + 1;
+    }
+    add_words(
+        text,
+        _status_words,
+        {grid.left + static_cast<std::int32_t>(columns - _status_words.size()) * cell.x,
+         grid.line},
+        cell,
+        grey);
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.
