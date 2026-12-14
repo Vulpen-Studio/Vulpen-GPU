@@ -113,7 +113,7 @@ constexpr std::array<std::uint32_t, 9> block_roles{
 // and claude's chat a shade lighter, the person's and vulpen's the lightest, so the kinds
 // read as one set: how much of the hue each shows, as clear, the ground's share the rest.
 constexpr std::array<float, 9> wash_clears{
-    1.0f, 1.0f, 0.985f, 0.985f, 0.98f, 0.97f, 0.97f, 0.985f, 1.0f};
+    1.0f, 1.0f, 0.985f, 0.985f, 0.97f, 0.985f, 0.985f, 0.985f, 1.0f};
 constexpr float edge_clear = 0.97f;
 constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
@@ -2776,8 +2776,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             at->look == Look::speaker || at->block == Block::state);
   }
 
+  // Whether a kind stands apart by a blank row above and below: a node's steps and lines
+  // it ran, and what claude says.
   static bool technical(Block kind) {
-    return kind == Block::worked || kind == Block::ran;
+    return kind == Block::worked || kind == Block::ran || kind == Block::said;
   }
 
   void keep_blank(Block kind) {
