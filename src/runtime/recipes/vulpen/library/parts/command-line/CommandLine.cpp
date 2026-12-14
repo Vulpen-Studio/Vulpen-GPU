@@ -92,13 +92,12 @@ constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a
 constexpr char used_mark = '=';
 constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
-// Who a block's rows are, a border of blanks in a shade of their color, as the graph's
-// layer buttons show theirs: the person's ai questions in the docs' green, a node's rows
-// in the purple of the code's keywords, as claude's, and vulpen's, the lines typed to it
-// with what they answered and the log's, in the blue of lines to type. Inside it, words
-// in a fainter wash of that color, and what is technical, the lines typed with what they
-// answered, the steps a node took and the lines it ran, and the log's, on the dark of the
-// ground, so it reads as a terminal's; a turn's state in the border's shade, by Block.
+// Who a block's rows are, a rail down their left in their color, as the graph's layer
+// buttons show theirs: the person's ai questions in the docs' green, a node's rows, as
+// claude's, in the blue of the accent, and vulpen's, the lines typed to it with what they
+// answered and the log's, in the purple of the code's keywords. The rows lie on the
+// ground itself, as a terminal's do, but a problem's, on a wash of its level's color, so
+// color marks only who speaks and what went wrong, by Block.
 enum class Owner : std::uint8_t { none, person, node, vulpen };
 constexpr std::array<Owner, 9> owners{Owner::none,
                                       Owner::none,
@@ -114,20 +113,18 @@ constexpr std::uint32_t node_role = VP_VIEW::role("accent");    // claude, in bl
 constexpr std::uint32_t accent_role = VP_VIEW::role("keyword"); // vulpen, in purple
 constexpr std::array<std::uint32_t, 4> owner_roles{
     0, person_role, node_role, accent_role};
-constexpr std::array<std::uint32_t, 9> block_roles{
-    0, 0, person_role, accent_role, node_role, node_role, node_role, accent_role, 0};
-// Every kind lifts the ground's black a little toward its hue, the technical rows darkest
-// and claude's chat a shade lighter, the person's and vulpen's the lightest, so the kinds
-// read as one set: how much of the hue each shows, as clear, the ground's share the rest.
-constexpr std::array<float, 9> wash_clears{
-    1.0f, 1.0f, 0.985f, 0.985f, 0.97f, 0.985f, 0.985f, 0.985f, 1.0f};
-constexpr float edge_clear = 0.97f;
-constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
-constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
-// The columns left of the field's text, as wide as a block's border and fill, where the
-// head of the line typed hangs before the >, as ai >.
+// How much of the ground shows through a problem's wash, as clear, and through a rail.
+constexpr float wash_clear = 0.985f;
+constexpr float rail_clear = 0.5f;
+// A rail is a quarter of a cell wide, and never less than two pixels, so it shows.
+constexpr std::int32_t rail_share = 4;
+constexpr std::int32_t rail_least = 2;
+constexpr std::int32_t edge_cells = 2; // left of the rail, as wide as two blanks
+constexpr std::int32_t pad_cells = 2;  // blanks between the rail and the text
+// The columns left of the field's text, as wide as the rows' margin and the rail's, where
+// the head of the line typed hangs before the >, as ai >.
 constexpr auto hang_room = static_cast<std::size_t>(edge_cells + pad_cells);
-constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
+constexpr std::size_t parting_rows = 1;      // blank rows parting two owners' blocks
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // What ends the number of an item of a numbered list typed in a conversation's tab, as
 // 1., which a line break after it numbers on.
@@ -1619,8 +1616,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                       (field_rows() + head_row()) * cell.y};
     grid.typed = grid.line + head_row() * cell.y;
     grid.rule = grid.line - margin;
-    // A row under the newest, for the border of the block they are in.
-    grid.bottom = grid.rule - margin - (_finder ? 0 : cell.y);
+    grid.bottom = grid.rule - margin;
     grid.above = grid.bottom - _area->offset.y - margin;
     grid.room = grid.columns > static_cast<std::int32_t>(prompt_end.size()) &&
                 grid.above >= cell.y;
@@ -3398,13 +3394,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return waiting_dots.size() + column_gap.size() + shown.size();
   }
 
-  // Each run of rows of one owner, the person's, a node's or the log's, bordered in a
-  // shade of its owner's color, edge_cells blanks wide at its sides and a row deep in the
-  // blank rows parting it from the next, half a row where one blank row parts them; the
-  // first shown up to the top where less than a row is left there, and the last in the
-  // row under the newest. Inside, each run of one kind filled in that kind's, a problem's
-  // rows in its level's, its blank rows in the run's above them, and a turn's state in
-  // the border's shade, whole. Cut where the rows shown cut it, as scrolled.
+  // Each block, the rows between two blank rows parting them, as a line typed and what it
+  // answered, with a rail down its left in its owner's color, the person's, a node's or
+  // vulpen's, a pad's width from the text, as a quote's bar; inside it, each run of a
+  // problem's rows washed in its level's color. Cut where the rows shown cut it.
   void lay_out_blocks(std::span<VP_VIEW::Rect> rects,
                       std::uint32_t &count,
                       const Grid &grid,
@@ -3423,72 +3416,39 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto y_of = [&](std::size_t row) {
       return grid.bottom - static_cast<std::int32_t>(shown - row) * cell.y;
     };
-    const auto deep = [&](std::size_t gaps) {
-      return gaps >= parting_rows ? cell.y : gaps == 1 ? cell.y / 2 : 0;
-    };
-    const std::int32_t edge = edge_cells * cell.x;
-    const std::int32_t inset = (edge_cells + pad_cells) * cell.x;
-    const std::int32_t left = grid.left - inset;
-    const std::int32_t right = grid.left + grid.columns * cell.x + inset;
-    const std::int32_t area_top = _area->offset.y;
+    const std::int32_t rail = std::max(rail_least, cell.x / rail_share);
+    const std::int32_t left = grid.left - pad_cells * cell.x;
+    const std::int32_t right = grid.left + (grid.columns + pad_cells) * cell.x;
     const auto bar =
         [&](glm::ivec2 at, glm::ivec2 size, std::uint32_t role, float clear) {
           if (size.x > 0 && size.y > 0)
             rects[count++] = {
                 .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
         };
-    bool first = true;
     for (std::size_t row = 0; row < shown;) {
       if (gap(row)) {
         ++row;
         continue;
       }
       std::size_t end = row + 1;
-      for (std::size_t next = end;
-           next < shown && (gap(next) || owner(next) == owner(row));
-           ++next)
-        if (!gap(next))
-          end = next + 1;
-      std::size_t above = 0;
-      while (above < row && gap(row - 1 - above))
-        ++above;
-      std::size_t below = 0;
-      while (end + below < shown && gap(end + below))
-        ++below;
-      const bool last = end + below == shown;
-      const std::uint32_t edged = owner_roles[static_cast<std::size_t>(owner(row))];
-      const std::int32_t inner_top = y_of(row);
-      const std::int32_t inner_bottom = y_of(end);
+      while (end < shown && !gap(end) && owner(end) == owner(row))
+        ++end;
       for (std::size_t from = row; from < end;) {
-        const Shown &head = kept(from);
         std::size_t to = from + 1;
-        while (to < end && (gap(to) || (kept(to).block == head.block &&
-                                        kept(to).problem == head.problem)))
+        while (to < end && kept(to).problem == kept(from).problem &&
+               kept(to).role == kept(from).role)
           ++to;
-        const bool state = head.block == Block::state;
-        const std::uint32_t role =
-            head.problem ? head.role
-            : state      ? edged
-                         : block_roles[static_cast<std::size_t>(head.block)];
-        bar({left + edge, y_of(from)},
-            {right - left - 2 * edge, y_of(to) - y_of(from)},
-            role,
-            state ? edge_clear : wash_clears[static_cast<std::size_t>(head.block)]);
+        if (kept(from).problem)
+          bar({left, y_of(from)},
+              {right - left, y_of(to) - y_of(from)},
+              kept(from).role,
+              wash_clear);
         from = to;
       }
-      std::int32_t top = inner_top - deep(above);
-      if (first) {
-        top = std::max(area_top, inner_top - std::max(deep(above), cell.y));
-        if (top - area_top < cell.y)
-          top = area_top;
-      }
-      const std::int32_t bottom =
-          last ? grid.bottom + cell.y : inner_bottom + deep(below);
-      bar({left, top}, {right - left, inner_top - top}, edged, edge_clear);
-      bar({left, inner_bottom}, {right - left, bottom - inner_bottom}, edged, edge_clear);
-      bar({left, inner_top}, {edge, inner_bottom - inner_top}, edged, edge_clear);
-      bar({right - edge, inner_top}, {edge, inner_bottom - inner_top}, edged, edge_clear);
-      first = false;
+      bar({left - rail, y_of(row)},
+          {rail, y_of(end) - y_of(row)},
+          owner_roles[static_cast<std::size_t>(owner(row))],
+          rail_clear);
       row = end;
     }
   }
