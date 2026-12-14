@@ -107,8 +107,8 @@ constexpr std::array<std::uint32_t, 8> block_roles{0,
                                                    VP_VIEW::role("shell"),
                                                    VP_VIEW::role("muted")};
 constexpr float fill_clear = 0.97f;
-constexpr float edge_clear = 0.4f;
-constexpr std::int32_t edge_width = 2;
+constexpr float edge_clear = 0.5f;
+constexpr std::int32_t edge_cells = 2;       // as wide as two blanks
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // The param naming the conversations a terminal holds a tab of, and the line a press on
 // its own tab sends, the terminal named after it: the keys to that terminal, which shows
@@ -1579,10 +1579,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   Grid grid() const {
     const glm::ivec2 size(_area->extent);
     const glm::ivec2 cell(_font->font.cell);
-    Grid grid{
-        .columns = cell.x == 0 ? 0 : (size.x - 2 * margin - 2 * Scroll::width) / cell.x,
-        .left = _area->offset.x + Scroll::width + margin,
-        .line = _area->offset.y + size.y - margin - (field_rows() + head_row()) * cell.y};
+    Grid grid{.columns = cell.x == 0 ? 0 : (size.x - 2 * side()) / cell.x,
+              .left = _area->offset.x + side(),
+              .line = _area->offset.y + size.y - margin -
+                      (field_rows() + head_row()) * cell.y};
     grid.typed = grid.line + head_row() * cell.y;
     grid.rule = grid.line - margin;
     grid.bottom = grid.rule - margin;
@@ -3305,8 +3305,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto y_of = [&](std::size_t row) {
       return grid.bottom - static_cast<std::int32_t>(shown - row) * cell.y;
     };
-    const std::int32_t left = grid.left - margin - Scroll::width / 2;
-    const std::int32_t right = grid.left + grid.columns * cell.x + margin / 2;
+    const std::int32_t edge = edge_cells * cell.x;
+    const std::int32_t left = grid.left - margin - edge;
+    const std::int32_t right = grid.left + grid.columns * cell.x + margin + edge;
     const auto bar =
         [&](glm::ivec2 at, glm::ivec2 size, std::uint32_t role, float clear) {
           if (size.x > 0 && size.y > 0)
@@ -3340,8 +3341,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         from = to;
       }
       const std::uint32_t edged = owner_roles[static_cast<std::size_t>(owner(row))];
-      bar({left, top}, {edge_width, bottom - top}, edged, edge_clear);
-      bar({right - edge_width, top}, {edge_width, bottom - top}, edged, edge_clear);
+      bar({left, top}, {edge, bottom - top}, edged, edge_clear);
+      bar({right - edge, top}, {edge, bottom - top}, edged, edge_clear);
       row = end;
     }
   }
@@ -3517,7 +3518,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::int32_t grid_columns() const {
     const glm::ivec2 size(_area->extent);
     const glm::ivec2 cell(_font->font.cell);
-    return cell.x == 0 ? 0 : (size.x - 2 * margin - 2 * Scroll::width) / cell.x;
+    return cell.x == 0 ? 0 : (size.x - 2 * side()) / cell.x;
+  }
+
+  // The room left and right of the text: the scroll's strip and a margin, and but in a
+  // finder, a block's edge of edge_cells blanks and a margin more.
+  std::int32_t side() const {
+    const auto cell = static_cast<std::int32_t>(_font->font.cell.x);
+    return Scroll::width + margin + (_finder ? 0 : edge_cells * cell + margin);
   }
 
   // The most rows the field may take, so the rows above it keep their last.
