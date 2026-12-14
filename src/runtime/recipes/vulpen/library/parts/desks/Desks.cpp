@@ -1045,7 +1045,7 @@ class Desks final : public VP::Operator {
   void join(VP::Cook &frame, const Desk &desk) {
     for (const Chain &chain : _chains) {
       const VP::View &own = *frame.view(_view);
-      const std::string member = std::format("{}.{}.{}", _name, desk.name, chain.member);
+      const std::string member = member_of(own, desk.name, chain);
       if (!holds_member(own, member) || hands_on(own, member, chain.port) ||
           connection_into(own, member, before_port))
         continue;
@@ -1148,7 +1148,7 @@ class Desks final : public VP::Operator {
                                     std::string_view joining = {}) const {
     std::vector<std::string> members;
     for (const Desk &desk : _desks) {
-      std::string member = std::format("{}.{}.{}", _name, desk.name, chain.member);
+      std::string member = member_of(own, desk.name, chain);
       if (member == joining || !holds_member(own, member) ||
           hands_on(own, member, chain.port))
         continue;
@@ -1167,6 +1167,24 @@ class Desks final : public VP::Operator {
     }
     std::ranges::reverse(members);
     return members;
+  }
+
+  // A desk's member of a chain, its last: the one its lines name, else, as that one went
+  // and others of its kind stay, every tab being like the others, the one handing the
+  // chain on past the desk, whatever its name.
+  std::string
+  member_of(const VP::View &own, std::string_view desk, const Chain &chain) const {
+    const std::string named = std::format("{}.{}.{}", _name, desk, chain.member);
+    if (holds_member(own, named))
+      return named;
+    const std::string inside = std::format("{}.{}.", _name, desk);
+    for (const VP::Connection &each : own.connections)
+      if (each.from.port == chain.port && each.from.node.starts_with(inside) &&
+          std::ranges::none_of(each.to, [&](const VP::Endpoint &to) {
+            return to.port == before_port && to.node.starts_with(inside);
+          }))
+        return each.from.node;
+    return named;
   }
 
   // Whether the view holds a node of a desk, or one whose recipe holds it, as
