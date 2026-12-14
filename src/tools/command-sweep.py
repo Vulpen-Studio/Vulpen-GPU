@@ -110,7 +110,7 @@ ERROR = "{!!!}"
 WARNING = "{ ! }"
 # A line of the log, by its tag, after the time or the blanks in its place; anything else
 # is a command's answer.
-LOGGED = re.compile(r"^(?: \d\d\.\d\d\.\d\d \d\d:\d\d:\d\d | {19})\{([^}]*)\} ?(.*)$")
+LOGGED = re.compile(r"^(?: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d | {21})\{([^}]*)\} ?(.*)$")
 STARTED = "a file changed; building"
 BUILT = re.compile(r"built in [\d.]+ s and swapped|live: the build of .+ failed")
 FAILED = re.compile(r"live: the build of .+ failed")

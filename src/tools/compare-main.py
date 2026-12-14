@@ -45,8 +45,8 @@ COPY = "main-"  # a main project's copy: a name neither build holds a view of
 SETTLE_FRAMES = 60  # a project runs, once built, before what it met is read
 SHOWN = 3  # of a project's problems, in the table
 # A line vulpen logs: its time on the first, then the tag of who says it; an answer has
-# neither.
-TAGGED = re.compile(r"^\s*(\d\d\.\d\d\.\d\d \d\d:\d\d:\d\d\s+)?\{")
+# neither. main's build may date it as 26.12.14 still, this one as 2026-12-14.
+TAGGED = re.compile(r"^\s*((?:\d{4}-\d\d-\d\d|\d\d\.\d\d\.\d\d) \d\d:\d\d:\d\d\s+)?\{")
 GAP = re.compile(r"\s{2,}")  # between a usage and its help, as help aligns them
 
 

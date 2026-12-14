@@ -19,9 +19,10 @@ namespace {
 // which was, and which is to come, the Almighty." Revelation 1:8
 
 // The time column: the date and time at a line that starts a new second, blank at the
-// lines after it, so a burst of lines reads as one block.
-constexpr const char *time_format = " %y.%m.%d %H:%M:%S ";
-constexpr int time_width = 19;
+// lines after it, so a burst of lines reads as one block; the date as ISO 8601 writes
+// it, year first, which reads the same in every country and sorts as text.
+constexpr const char *time_format = " %Y-%m-%d %H:%M:%S ";
+constexpr int time_width = 21;
 
 // The header and the footer; with the time column, each line fits 80 columns.
 constexpr std::string_view rule =
@@ -74,7 +75,7 @@ constexpr std::size_t file_capacity = std::size_t{1} << 20;
 constexpr std::size_t last_capacity = std::size_t{256} << 10;
 // Where a line's text starts, past the time column and a mark, as each further line of a
 // line's text and each of the last lines start; the time column alone is its start.
-constexpr std::string_view text_indent = "                         ";
+constexpr std::string_view text_indent = "                           ";
 // The room a crash puts its text together in: what crashed, its frames each indented.
 constexpr std::size_t crash_room = std::size_t{24} << 10;
 constexpr const char *last_time_format = "%H:%M:%S ";

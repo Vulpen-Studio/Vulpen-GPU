@@ -194,7 +194,7 @@ std::vector<std::string> ran(const Rows &rows,
     }
   });
   std::vector<std::string> lines;
-  constexpr std::size_t time_column = 19; // " 26.11.17 19:40:43 "
+  constexpr std::size_t time_column = 21; // " 2026-11-17 19:40:43 "
   const std::string text = Files::text(log);
   bool last_lines = false;
   for (const std::string_view line : lines_in(text)) {

@@ -65,7 +65,7 @@ def failed_run(vulpen: str, folder: Path) -> list[str]:
 CRASHED = {
     "the machine, at its start": "GiB of memory",
     "what crashed": "{!!!} crashed: SIGSEGV",
-    "a frame of its stack": "\n                         #1 ",
+    "a frame of its stack": "\n                           #1 ",
     "the last lines": "the run failed; its last lines, at every level, led there:",
     "an info line among them": " info  {nod} probe: pipeline from Probe.comp",
 }

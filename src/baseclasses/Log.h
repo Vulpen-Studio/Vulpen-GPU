@@ -68,9 +68,9 @@ struct Logged {
 // and to a file when one is named, under the time it was written, which shows only when
 // the second changes:
 //
-//    26.09.30 10:40:12 {run} vulpen 6214db8
-//                      {nod} wave: pipeline from Wave.comp
-//                      {!!!} view.vlp node probe: param every = x is not a uint
+//    2026-09-30 10:40:12 {run} vulpen 6214db8
+//                        {nod} wave: pipeline from Wave.comp
+//                        {!!!} view.vlp node probe: param every = x is not a uint
 //
 // An error shows {!!!} and a warning { ! } in place of its tag, so a problem stands out
 // in a file as well as in color. A line that repeats prints once, then a count.

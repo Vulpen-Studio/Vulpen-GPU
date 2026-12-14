@@ -99,8 +99,9 @@ FRAME = re.compile(r"([\x1e\x1f])([^\n]*)\n")
 COSTED = re.compile(r"\x1dcost rows=(\d+) calls=(\d+) nanoseconds=(\d+) allocations=(\d+) "
                     r"bytes=(\d+)")
 # The log's time column: the date and time at a line that starts a new second, blank at
-# the others, so it shows the same either way.
-CLOCK = re.compile(r"^((?:\r\x1b\[K)?)(?: \d\d\.\d\d\.\d\d \d\d:\d\d:\d\d |[ ]{19})",
+# the others, so it shows the same either way; shown as wide as it was before its date
+# took the century, so the records written then still hold.
+CLOCK = re.compile(r"^((?:\r\x1b\[K)?)(?: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d |[ ]{21})",
                    re.MULTILINE)
 CLOCK_SHOWN = "\\1<clock>" + " " * 12
 # A Vulkan handle as the validation layer prints it in a message, numbered by when its
