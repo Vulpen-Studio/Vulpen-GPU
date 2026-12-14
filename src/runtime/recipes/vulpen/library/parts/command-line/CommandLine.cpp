@@ -763,6 +763,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void cook(VP::Cook &frame) override {
     if (_finder)
       return find_bar(frame);
+    if (_window && _head)
+      hand_parked();
     follow(frame);
     if (_window && _head && focused_by(_typed->focus))
       _last = _typed->focus;
@@ -1036,9 +1038,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void hold_chats(std::vector<std::size_t> chats) {
     if (std::ranges::find(chats, _shown_chat) == chats.end())
       show_tab(0);
-    std::erase_if(_kept_tabs, [&](const Tab &tab) {
-      return tab.chat != 0 && std::ranges::find(chats, tab.chat) == chats.end();
-    });
+    for (auto tab = _kept_tabs.begin(); tab != _kept_tabs.end();)
+      if (tab->chat != 0 && std::ranges::find(chats, tab->chat) == chats.end()) {
+        _parked.push_back(std::move(*tab));
+        tab = _kept_tabs.erase(tab);
+      } else {
+        ++tab;
+      }
     if (std::ranges::find(chats, _own) == chats.end())
       _own = 0;
     for (const std::size_t chat : chats)
@@ -1048,6 +1054,33 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (_chats_alone && _shown_chat == 0 && !_chats.empty())
       show_tab(_chats.front());
     name_tab();
+  }
+
+  // The chain's last hands each tab a terminal let go at its last bind to the terminal
+  // holding its conversation now, as a tab dragged to a panel of its own leaves one
+  // terminal for another, so its rows and its line go with it; one none holds goes, as
+  // a tab closed does (A03).
+  void hand_parked() {
+    for (VP_VIEW::Terminal *const each : *_terminals)
+      if (auto *const from = dynamic_cast<CommandLine *>(each); from)
+        for (Tab &parked : std::exchange(from->_parked, {}))
+          for (VP_VIEW::Terminal *const other : *_terminals)
+            if (auto *const to = dynamic_cast<CommandLine *>(other); to && to->took(parked))
+              break;
+  }
+
+  // Whether it holds a parked tab's conversation, whose tab takes the parked one's rows
+  // and line, the rows that came to it meanwhile after them.
+  bool took(Tab &parked) {
+    if (!tab_of(parked.chat))
+      return false;
+    in_tab(parked.chat, [&] {
+      std::swap(_rows, parked.rows);
+      std::swap(_field, parked.field);
+      for (Shown &row : parked.rows.scrollback)
+        keep(std::move(row));
+    });
+    return true;
   }
 
   // A conversation's tab, its line begun as the conversation's: its sticky word, the tab
@@ -4034,6 +4067,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // what each keeps while another shows, the one shown's in the members below; the
   // conversation shown, 0 for its own; and the conversations it holds a tab of.
   std::vector<Tab> _kept_tabs{Tab{}};
+  // Those its last bind let go, until the chain's last hands them on (hand_parked).
+  std::vector<Tab> _parked;
   std::size_t _shown_chat = 0;
   std::size_t _own = 0; // the conversation the own tab talks in; 0 for none
   std::vector<std::size_t> _chats;
