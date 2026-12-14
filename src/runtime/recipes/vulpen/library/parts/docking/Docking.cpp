@@ -878,7 +878,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           continue;
         // Read again: a send above, for an editor or a terminal, replaced the view.
         const VP::View *const current = frame.view(_view);
-        const bool holding = !terminal->chats().empty();
+        const bool holding = current && !terminal->chats_in(*current).empty();
         if (std::exchange(_terminals_seen[terminal->name()], holding) && !holding &&
             current && holds_chats_alone(*current, *terminal))
           frame.commands().send(
@@ -1268,16 +1268,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       label.remove_suffix(panel_suffix.size());
     const std::optional<Content> held = content_of(view, seated.panel);
     const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
-    const bool chats =
-        terminal && holds_chats_alone(view, *terminal) && !terminal->chats().empty();
+    const std::vector<std::string> chats = terminal && holds_chats_alone(view, *terminal)
+                                               ? chats_held(view, *terminal)
+                                               : std::vector<std::string>();
     const bool shows = seated.area.extent.x != 0 && seated.area.extent.y != 0;
-    return {.label = chats ? std::format(
-                                 "{}{}",
-                                 terminal->chat_line(terminal->chats().front()),
-                                 terminal->chats().size() > 1
-                                     ? std::format(" +{}", terminal->chats().size() - 1)
-                                     : std::string())
-                           : std::string(label),
+    return {.label =
+                !chats.empty()
+                    ? std::format("{}{}",
+                                  terminal->chat_line(number<std::size_t>(chats.front())),
+                                  chats.size() > 1 ? std::format(" +{}", chats.size() - 1)
+                                                   : std::string())
+                    : std::string(label),
             .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
             .current = shows,
             .menu = closes(seated) ? std::format("menu panel for {}", seated.panel)
@@ -2288,15 +2289,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           terminal = each;
     if (!terminal || holds_chats_alone(view, *terminal))
       return false;
-    std::vector<std::size_t> rest(terminal->chats().begin(), terminal->chats().end());
-    const std::size_t own = terminal->own();
-    std::erase(rest, own);
+    std::vector<std::string> rest = chats_held(view, *terminal);
+    const std::string own(terminal->own_in(view));
+    const bool talks = std::erase(rest, own) > 0;
     if (rest.empty())
       return false;
-    if (own != 0) {
+    if (talks)
       send(call, chats_line(node, rest));
+    if (!own.empty())
       send(call, std::format("param unset {} {}", node, own_param));
-    }
     send(call, std::format("param set {} {} {}", node, on_param, chats_alone));
     call.reply(std::format("took the own tab of {}: its conversations' tabs stay", node));
     return true;
@@ -2483,7 +2484,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // would leave empty, moves whole.
     const bool chat_shown =
         terminal && terminal->shown() > 0 &&
-        !(holds_chats_alone(view, *terminal) && terminal->chats().size() == 1);
+        !(holds_chats_alone(view, *terminal) && chats_held(view, *terminal).size() == 1);
     if (panel == target && !graph && !chat_shown && alone)
       throw std::runtime_error(std::format(
           "{} splits beside itself only holding several, the one it shows leaving it, "
@@ -2749,10 +2750,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string took = taking.name();
     const std::size_t chat = terminal.shown();
     const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
-    std::vector<std::size_t> chats(taking.chats().begin(), taking.chats().end());
-    for (const std::size_t each : terminal.chats())
+    const VP::View &view = *call.view(_view);
+    std::vector<std::string> chats = chats_held(view, taking);
+    for (std::string &each : chats_held(view, terminal))
       if (std::ranges::find(chats, each) == chats.end())
-        chats.push_back(each);
+        chats.push_back(std::move(each));
     const bool typed_here = _typed && _typed->focus == leaving;
     send(call, chats_line(took, chats));
     remove_copy(call, leaving, terminals_port);
@@ -3822,13 +3824,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::size_t chat = terminal.shown();
     const std::string leaving = terminal.name();
     const std::string showing = terminal.chat_line(chat);
-    std::vector<std::size_t> rest(terminal.chats().begin(), terminal.chats().end());
-    std::erase(rest, chat);
+    std::vector<std::string> rest = chats_held(*call.view(_view), terminal);
+    std::erase(rest, std::to_string(chat));
     const bool typed_here = _typed && _typed->focus == leaving;
     const std::string took = add_terminal(call, terminal, panel, target, side);
     send(call, std::format("param set {} {} {}", took, on_param, chats_alone));
     send(call, chats_line(leaving, rest));
-    send(call, chats_line(took, std::array{chat}));
+    send(call, chats_line(took, {std::to_string(chat)}));
     // As a press on the tab sends it, to the view current, whose conversation it is, once
     // the terminals bound anew hold their tabs as these lines left them: sent now, it
     // would reach the one the tab left, which still held it.
@@ -3881,16 +3883,22 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         "{}.{}", terminal.substr(parent_of(terminal).size() + 1), chats_param);
   }
 
+  // The conversations a terminal holds a tab of, as its chats param names them in the
+  // view, as the lines so far left it: what the terminal holds, which no part keeps a
+  // copy of, so a line reads what the lines before it in its frame set.
+  static std::vector<std::string> chats_held(const VP::View &view,
+                                             const VP_VIEW::Terminal &terminal) {
+    return split_names(terminal.chats_in(view));
+  }
+
   // The line naming the conversations a terminal holds a tab of, as the terminal writes
   // it; none unsets the param.
   static std::string chats_line(std::string_view terminal,
-                                std::span<const std::size_t> chats) {
-    std::string named;
-    for (const std::size_t chat : chats)
-      named.append(named.empty() ? "" : ",").append(std::to_string(chat));
-    return named.empty()
+                                const std::vector<std::string> &chats) {
+    return chats.empty()
                ? std::format("param unset {} {}", terminal, chats_param)
-               : std::format("param set {} {} {}", terminal, chats_param, named);
+               : std::format(
+                     "param set {} {} {}", terminal, chats_param, joined_names(chats));
   }
 
   // The terminal whose tabs a panel's content hands on; none for none.

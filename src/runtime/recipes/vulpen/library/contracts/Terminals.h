@@ -34,17 +34,23 @@ public:
   // A line handed to it, as the words of type, type begin or type list.
   virtual void type(VP::Call &call, Typing typing) = 0;
   // Dots running where what type wait names, a node and each of its conversations
-  // working, as #3, puts its next rows here, or none for none: the words after type wait.
-  virtual void wait_for(std::span<const std::string_view> words) = 0;
+  // working, as #3, puts its next rows here, or none for none: the words after type wait,
+  // and the view the terminals run in, as the lines so far left it, whose params say
+  // which conversations each holds.
+  virtual void wait_for(const VP::View &view,
+                        std::span<const std::string_view> words) = 0;
   // The view its desk is for, : the start view, as its project param names it; none for
   // one of no desk. Its desk shows while that view, or one inside it, is current.
   virtual const std::optional<std::string> &project() const = 0;
-  // The conversations it holds a tab of, as #3, by their numbers, as its chats param
-  // names them: a conversation's rows show there, and a line begun in it goes there.
-  virtual std::span<const std::size_t> chats() const = 0;
-  // The one of them its own tab talks in, as ai typed there began it, as its own param
-  // names it, the tab reading ai #3 in place of the terminal; 0 for none.
-  virtual std::size_t own() const = 0;
+  // Which conversations it holds a tab of, as #3, its params name, and nothing else keeps
+  // them: its chats param, by their numbers, as 3,5, where a conversation's rows show and
+  // a line begun in it goes; and its own param, the one of them its own tab talks in, as
+  // ai typed there began it, the tab reading ai #3 in place of the terminal. Each as the
+  // lines so far left the view given, the one it runs in, read without allocating, so a
+  // part reads what the lines before it in its frame set, and changes them by a line, as
+  // param set chats 3,5; empty for none.
+  virtual std::string_view chats_in(const VP::View &view) const = 0;
+  virtual std::string_view own_in(const VP::View &view) const = 0;
   // The conversation whose tab it shows, by its number; 0 for its own. And the line a
   // press on a conversation's tab sends, which shows that tab where a terminal holds it,
   // as ai #3: so the docking part moves a tab dragged out, as it moves a file's.
