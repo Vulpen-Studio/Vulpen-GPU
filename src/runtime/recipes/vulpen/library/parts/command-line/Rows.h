@@ -30,6 +30,7 @@ namespace {
 
 // Between the columns the terminal prints: a usage and what it does, or candidates.
 constexpr std::string_view column_gap = "  ";
+constexpr std::string_view manifest_equals = "= "; // after a word's key, as info answers
 constexpr std::string_view prompt_end = "> ";
 constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log marks them
 // What a row a node prints starts with, past its blanks, to show as a line it ran, as a
@@ -259,6 +260,20 @@ template <class Add> void usage_runs(const Shown &row, const Add &add) {
   }
 }
 
+// Where the value of a row starts that holds a word as a manifest writes one, a key of
+// lowercase letters, then blanks and = and a blank, as info answers; 0 for any other.
+std::size_t value_at(std::string_view text, std::size_t from) {
+  const std::size_t key = std::min(text.find_first_not_of(' ', from), text.size());
+  std::size_t end = key;
+  while (end < text.size() &&
+         (std::islower(static_cast<unsigned char>(text[end])) != 0 || text[end] == '_'))
+    ++end;
+  const std::size_t equals = std::min(text.find_first_not_of(' ', end), text.size());
+  return end > key && equals > end && text.substr(equals).starts_with(manifest_equals)
+             ? equals + manifest_equals.size()
+             : 0;
+}
+
 // A row's runs, in order. A line typed shows its folder muted, its > in the accent, then
 // its head as a line to type and the rest in its role, or its head first where it hangs
 // before the >, as ai > words, and a line a node ran alike from its >; a step leaves
@@ -302,7 +317,16 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   if (row.problem)
     add(0, row.mark);
   const std::uint32_t words = row.problem ? VP_VIEW::role("text") : row.role;
-  add(row.lead, words);
+  // An answer's word as a manifest writes it, as info's, its key and = muted, so its
+  // value reads.
+  if (const std::size_t value = !row.spoken && row.look == Look::plain && !row.problem
+                                    ? value_at(row.text, row.lead)
+                                    : 0;
+      value > 0) {
+    add(row.lead, muted);
+    add(value, words);
+  } else
+    add(row.lead, words);
   if (row.item && row.hang >= row.lead + item_mark.size()) {
     add(row.hang - item_mark.size(), no_role);
     add(row.hang - item_mark.size() + 1, words);

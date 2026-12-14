@@ -35,6 +35,7 @@ FRAMES = 121  # the probe prints every 60th frame, so each run prints three line
 # GLSL's sin may be off by 2^-11 within [-pi, pi]; this view's angles go past it.
 TOLERANCE = 1e-3
 NUMBER = re.compile(r"[-+]?\d[\d.e+-]*")
+BLANKS = re.compile(r" +")
 # They rebuild the schedule once, before the first frame, and the graph ends as the
 # manifest has it.
 EDITS = """\
@@ -87,8 +88,12 @@ def write(device: str, printed: dict[int, list[str]]) -> None:
 
 
 def close(expected: str, got: str, tolerance: float) -> bool:
-    """Equal but for numbers, and each number within the tolerance."""
-    if NUMBER.sub("#", expected) != NUMBER.sub("#", got):
+    """Equal but for numbers, and each number within the tolerance. The blanks after a
+    number count as one, as the probe pads each to a column and another device's value
+    may print with other digits."""
+    def shape(line: str) -> str:
+        return BLANKS.sub(" ", NUMBER.sub("#", line))
+    if shape(expected) != shape(got):
         return False
     return all(abs(float(a) - float(b)) <= tolerance
                for a, b in zip(NUMBER.findall(expected), NUMBER.findall(got)))

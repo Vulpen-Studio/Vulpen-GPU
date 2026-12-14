@@ -65,9 +65,10 @@ ROOT = Path(__file__).resolve().parents[2]
 CLI = Path("src/runtime/recipes/vulpen/cli/view.vlp")
 IDE = Path("src/runtime/recipes/vulpen/ide/view.vlp")
 # The start desk's editor, which takes the files of a project's desk as the project
-# closes, changes and all, and the param naming the files it holds, as info shows it.
+# closes, changes and all, and the param naming the files it holds, as info shows it,
+# its = lined up under the other words'.
 START_EDITOR = "ide.desks.cli.editor"
-EDITOR_FILES = re.compile(r"^param = (?:text\.)?files=(.*)$")
+EDITOR_FILES = re.compile(r"^param += (?:text\.)?files=(.*)$")
 MENUS = Path("src/runtime/recipes/vulpen/library/parts/menus/menu.ini")
 RECIPES = Path("src/runtime/recipes")
 KEYMAP = Path("src/runtime/recipes/vulpen/library/parts/keys/keymap.ini")

@@ -325,6 +325,16 @@ class Inspect final : public VP::Operator {
                                     .append(note));
   }
 
+  // Words as a manifest writes them, each = under the one above, as a manifest lines
+  // them up, so the values read down one column.
+  static void reply_words(VP::Call &call, std::span<const Rows::value_type> words) {
+    std::size_t width = 0;
+    for (const auto &[key, value] : words)
+      width = std::max(width, key.size());
+    for (const auto &[key, value] : words)
+      call.reply(std::format("{:<{}} = {}", key, width, value));
+  }
+
   // A node's folder, its files, then the folders of the nodes inside it, each in the
   // manifest's order.
   static void
@@ -364,10 +374,12 @@ class Inspect final : public VP::Operator {
     }
     // Its folder as the view runs, which a recipe a node uses unfolds into the library's.
     const std::filesystem::path folder = folder_of(call, name);
+    Rows words;
     for (const VP::Word &word : VP::words_of(*node))
-      call.reply(std::format("{} = {}", word.key, word.value));
+      words.emplace_back(word.key, word.value);
     if (!folder.empty())
-      call.reply(std::format("folder = {}/", shown(folder)));
+      words.emplace_back("folder", shown(folder) + "/");
+    reply_words(call, words);
     for (const std::string &file : node->files)
       call.reply(
           std::format("holds {}, {} lines", file, lines_in(call, folder / file).all()));

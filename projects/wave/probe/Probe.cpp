@@ -7,10 +7,12 @@
 namespace {
 
 constexpr std::size_t line_capacity = 256;
+constexpr std::size_t value_width = 12; // a sign, 0. and nine digits
 
 // Prints what the GPU wrote every so many frames: a headless view is seen through it.
 // Each value prints as the shortest text that reads back to the same bits, so two runs
-// that print the same lines computed the same output (C01).
+// that print the same lines computed the same output (C01), its sign first, in a column
+// as wide as most values print, so the rows read as a table.
 class Probe final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _samples = node.readback<float>("samples");
@@ -23,7 +25,11 @@ class Probe final : public VP::Operator {
     char *end =
         std::format_to_n(line.data(), line.size(), "frame {:6}:", frame.index()).out;
     for (const float sample : frame.read(_samples))
-      end = std::format_to_n(end, line.data() + line.size() - end, " {:+}", sample).out;
+      end = std::format_to_n(
+                end, line.data() + line.size() - end, " {:<+{}}", sample, value_width)
+                .out;
+    while (end > line.data() && end[-1] == ' ')
+      --end;
     frame.log(VP::Level::info, {line.data(), end});
   }
 
