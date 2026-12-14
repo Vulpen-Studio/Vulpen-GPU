@@ -104,13 +104,17 @@ constexpr std::array<Owner, 9> owners{Owner::none,
                                       Owner::node};
 constexpr std::uint32_t person_role = VP_VIEW::role("string");
 constexpr std::uint32_t node_role = VP_VIEW::role("keyword");
-constexpr std::uint32_t ground_role = VP_VIEW::role("background");
+constexpr std::uint32_t accent_role = VP_VIEW::role("accent");
 constexpr std::array<std::uint32_t, 4> owner_roles{
     0, person_role, node_role, VP_VIEW::role("accent")};
 constexpr std::array<std::uint32_t, 9> block_roles{
-    0, 0, person_role, ground_role, node_role, ground_role, ground_role, ground_role, 0};
-constexpr float wash_clear = 0.975f; // words' wash; the ground's dark shows whole
-constexpr float edge_clear = 0.93f;
+    0, 0, person_role, accent_role, node_role, node_role, node_role, accent_role, 0};
+// Every kind lifts the ground's black a little toward its hue, the technical rows darkest
+// and claude's chat a shade lighter, the person's and vulpen's the lightest, so the kinds
+// read as one set: how much of the hue each shows, as clear, the ground's share the rest.
+constexpr std::array<float, 9> wash_clears{
+    1.0f, 1.0f, 0.975f, 0.975f, 0.97f, 0.945f, 0.945f, 0.975f, 1.0f};
+constexpr float edge_clear = 0.95f;
 constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
 constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
@@ -3393,9 +3397,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         bar({left + edge, y_of(from)},
             {right - left - 2 * edge, y_of(to) - y_of(from)},
             role,
-            state                 ? edge_clear
-            : role == ground_role ? 0.0f
-                                  : wash_clear);
+            state ? edge_clear : wash_clears[static_cast<std::size_t>(head.block)]);
         from = to;
       }
       std::int32_t top = inner_top - deep(above);
