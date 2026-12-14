@@ -914,6 +914,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (_pressed && *_pressed != _frame)
       _pressed.reset();
+    // Once, as its on param still says chats, which the line sent changes (V08).
+    if (std::exchange(_unheld, false) && view && param_held(*view, on_param) == "chats")
+      own_tab_back(frame);
     unseen_refusal(frame);
     // No refusal in the log of the frame after it: the line worked.
     each_tab([&](Tab &) {
@@ -953,20 +956,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A log line to the one tab it belongs in, so no row shows twice: a conversation's row
   // to its tab, where this terminal holds it, else, while no terminal does, to the own
   // tab of the last of the chain, which a conversation begun with no terminal to show
-  // it, as on the CLI, comes to; what answers a line typed in a conversation's tab, a
-  // refusal too, to that tab; any other to the own tab, which so keeps the terminal's
-  // own lines, a warning or an error marking it while another tab shows, so no problem
-  // hides behind a tab (A02). A terminal holding its conversations' tabs alone shows
-  // only their rows, the answers to its lines, and a warning or an error, in the tab in
-  // front, as it has no own tab to mark. A row every terminal takes, while another's
-  // line waits for its answer, is that one's.
+  // it, as on the CLI, comes to, marked while another shows, and brought back while it
+  // holds its conversations' tabs alone (RV10); what answers a line typed in a
+  // conversation's tab, a refusal too, to that tab; any other to the own tab, which so
+  // keeps the terminal's own lines, a warning or an error marking it while another tab
+  // shows, so no problem hides behind a tab (A02). A terminal holding its conversations'
+  // tabs alone shows only their rows, the answers to its lines, and a warning or an
+  // error, in the tab in front, as it has no own tab to mark. A row every terminal takes,
+  // while another's line waits for its answer, is that one's.
   void
   route(const VP::View *view, const VP::Logged &line, Tab *answered, bool elsewhere) {
     const std::size_t of = chat_of(line);
     Tab *const held = _kept_tabs.of(of);
     if (of > 0 && !held) {
       if (_head && view && !held_anywhere(*view, of))
-        in_tab(_kept_tabs.own(), [&] { show_logged(line); });
+        unheld_row(line);
       return;
     }
     Tab &tab = held ? *held : answered ? *answered : _kept_tabs.own();
@@ -980,6 +984,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if ((!plain || line.level <= VP::Level::warn) && &tab != &_kept_tabs.shown() &&
         !std::exchange(tab.unseen, true))
       name_tab();
+  }
+
+  // A row of a conversation no terminal holds, in the own tab, marked while another tab
+  // shows; while it holds its conversations' tabs alone, the own tab comes back after the
+  // log, so the row shows somewhere.
+  void unheld_row(const VP::Logged &line) {
+    Tab &own = _kept_tabs.own();
+    in_tab(own, [&] { show_logged(line); });
+    if (&own != &_kept_tabs.shown() && !std::exchange(own.unseen, true))
+      name_tab();
+    _unheld = _unheld || _chats_alone;
   }
 
   // The conversation a node's row is of, by the mark at its head, as #3; 0 for none.
@@ -4170,7 +4185,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // too, its dots run on uncounted. The last of the chain hands it to every terminal.
   // A tab waits for the conversation it talks in alone, as its rows show there alone; the
   // own tab for the node too, and in the last of the chain for each conversation no
-  // terminal holds a tab of, whose rows come to it.
+  // terminal holds a tab of, whose rows come to it, as its dots bring it back.
   void wait_for(const VP::View &view, std::span<const std::string_view> words) override {
     hold(view);
     each_tab([&](const Tab &tab) {
@@ -4180,6 +4195,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         if (const auto [mark, wrote] = mark_and_used(word);
             (tab.chat != 0 && mark == std::format("{}{}", conversation_mark, tab.chat)) ||
             (tab.own && _head && unheld(view, mark))) {
+          _unheld = _unheld || (tab.own && _chats_alone);
           waited.push_back(std::format("{} {}", words.front(), mark));
           used.emplace_back(wrote);
         }
@@ -4415,6 +4431,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // As a panel a conversation's tab was dragged into, on=chats: its own tab never shows,
   // so a tab is in one place, and the log's rows but its conversations' never come.
   bool _chats_alone = false;
+  // Rows or dots of a conversation no terminal holds came to its own tab, hidden, since
+  // the log was read last, which then brings it back.
+  bool _unheld = false;
   // The frame whose log answers the line typed here last, which then shows here alone.
   std::uint64_t _answered_in = 0;
   // The conversations whose claude asks the person, as type asks names them.
