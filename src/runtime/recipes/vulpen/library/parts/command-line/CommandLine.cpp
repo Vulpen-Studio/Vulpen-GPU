@@ -82,13 +82,11 @@ constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a
 constexpr char used_mark = '=';
 constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
-// What a node prints, as claude's answers and the lines it ran, shows on a band of its
-// own, a faint wash of the accent, a blank row of it above and below, so it stands apart
-// from the lines typed and what they answered, and its text reads clear of its edges.
+// What a node prints, as claude's answers and the lines it ran, is washed in the accent.
 constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
-constexpr float spoken_clear = 0.95f;
-// Who a block's rows are, framed in their color: the person's, a node's, as claude's, or
-// the log's; and the faint fill of each kind of block, by Block, a blank row's none.
+// Who a block's rows are, an edge left and right in their color: the person's, a node's,
+// as claude's, or the log's; and the faint fill of each kind of block, by Block, a blank
+// row's none, so the kinds read apart with no line between them.
 enum class Owner : std::uint8_t { none, person, node, log };
 constexpr std::array<Owner, 8> owners{Owner::none,
                                       Owner::none,
@@ -108,7 +106,9 @@ constexpr std::array<std::uint32_t, 8> block_roles{0,
                                                    VP_VIEW::role("keyword"),
                                                    VP_VIEW::role("shell"),
                                                    VP_VIEW::role("muted")};
-constexpr float frame_clear = 0.4f; // a block's frame, and the rule between its kinds
+constexpr float fill_clear = 0.97f;
+constexpr float edge_clear = 0.4f;
+constexpr std::int32_t edge_width = 2;
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // The param naming the conversations a terminal holds a tab of, and the line a press on
 // its own tab sends, the terminal named after it: the keys to that terminal, which shows
@@ -3286,11 +3286,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              shown);
   }
 
-  // Each run of rows of one owner, the person's, a node's or the log's, framed in its
-  // owner's color, the frame half a row into the blank row parting it from the next, and
-  // each run of one kind inside it filled faintly in that kind's, a rule of that color
-  // where the kind changes, a problem's rows in its level's; cut where the rows shown cut
-  // it, as scrolled.
+  // Each run of rows of one owner, the person's, a node's or the log's, edged left and
+  // right in its owner's color, half a row into the blank row parting it from the next,
+  // and each run of one kind inside it filled faintly in that kind's, a problem's rows in
+  // its level's; cut where the rows shown cut it, as scrolled.
   void lay_out_blocks(std::span<VP_VIEW::Rect> rects,
                       std::uint32_t &count,
                       const Grid &grid,
@@ -3314,7 +3313,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             rects[count++] = {
                 .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
         };
-    const auto rule = static_cast<std::int32_t>(rule_width);
     for (std::size_t row = 0; row < shown;) {
       std::size_t end = row + 1;
       while (end < shown && owner(end) == owner(row))
@@ -3338,18 +3336,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         const std::uint32_t role =
             first.problem ? first.role
                           : block_roles[static_cast<std::size_t>(first.block)];
-        bar({left, from_y}, {right - left, to_y - from_y}, role, spoken_clear);
-        if (from > row && kept(from - 1).block != first.block)
-          bar({left, from_y}, {right - left, rule}, role, frame_clear);
+        bar({left, from_y}, {right - left, to_y - from_y}, role, fill_clear);
         from = to;
       }
-      const std::uint32_t framed = owner_roles[static_cast<std::size_t>(owner(row))];
-      if (row > 0 || _rows.scroll.first() == 0)
-        bar({left, top}, {right - left, rule}, framed, frame_clear);
-      if (end < shown || _rows.scroll.at_end())
-        bar({left, bottom - rule}, {right - left, rule}, framed, frame_clear);
-      bar({left, top}, {rule, bottom - top}, framed, frame_clear);
-      bar({right - rule, top}, {rule, bottom - top}, framed, frame_clear);
+      const std::uint32_t edged = owner_roles[static_cast<std::size_t>(owner(row))];
+      bar({left, top}, {edge_width, bottom - top}, edged, edge_clear);
+      bar({right - edge_width, top}, {edge_width, bottom - top}, edged, edge_clear);
       row = end;
     }
   }
