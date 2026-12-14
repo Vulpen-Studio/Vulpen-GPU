@@ -26,11 +26,15 @@ struct Line {
 };
 
 // The line typed as the field's rows, each of its lines wrapped to so many columns, as a
-// field for words wraps them; into rows, whose room is reused (CPP10).
-void wrap(std::string_view text, std::size_t columns, std::vector<Wrapped> &rows) {
+// field for words wraps them; into rows, whose room is reused (CPP10). From a place in
+// it, as past a head the field shows beside the prompt.
+void wrap(std::string_view text,
+          std::size_t columns,
+          std::vector<Wrapped> &rows,
+          std::size_t start = 0) {
   rows.clear();
   const std::size_t room = std::max<std::size_t>(columns, 1);
-  for (std::size_t at = 0;;) {
+  for (std::size_t at = start;;) {
     const std::size_t end = std::min(text.find('\n', at), text.size());
     std::size_t from = at;
     while (end - from > room) {

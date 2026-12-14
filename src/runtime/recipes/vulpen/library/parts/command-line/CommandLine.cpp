@@ -1031,12 +1031,51 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     name_tab();
   }
 
-  // A conversation's tab, its line begun as the conversation's: its sticky word and mark.
+  // A conversation's tab, its line begun as the conversation's: its sticky word, the tab
+  // naming the conversation.
   Tab new_tab(std::size_t chat) const {
     Tab tab{.chat = chat};
-    tab.field.line = std::format("{} ", chat_line(chat));
+    tab.field.line = untagged(std::format("{} ", chat_line(chat)), chat);
     tab.field.caret = tab.field.line.size();
     return tab;
+  }
+
+  // A line as a conversation's tab holds and shows it: the #tag naming that conversation
+  // gone, as ai #3 is ai, since the tab names it; enter puts it back (tag_head).
+  std::string untagged(std::string line, std::size_t chat) const {
+    const std::size_t head = line_head(line);
+    const std::size_t tag = line.find(tag_start);
+    if (chat == 0 || chat_begun(line) != chat || tag >= head)
+      return line;
+    return line.erase(tag, head - tag);
+  }
+
+  // In a conversation's tab, how many bytes of a line show as its head, beside the
+  // prompt, its rows after the first hanging under its words: its sticky word and the
+  // blank after it, while it names no conversation, as ai and words; none else.
+  std::size_t hang(std::string_view line) const {
+    if (!_window || _finder || _shown_chat == 0 || chat_begun(line) > 0)
+      return 0;
+    const std::size_t head = sticky_head(line);
+    return head > 0 && head < line.size() && line[head] == ' ' ? head + 1 : 0;
+  }
+
+  // Before the line typed is sent: an untagged head goes to the tab's conversation, as
+  // the head stood for ai #3.
+  void tag_head() {
+    if (const std::size_t head = hang(_field.line); head > 0)
+      _field.line.insert(head - 1, std::format("{}{}", tag_start, _shown_chat));
+  }
+
+  // The caret, and where the selection starts, past the head the field shows beside the
+  // prompt, so what is typed lands after it.
+  void past_head() {
+    const std::size_t head = hang(_field.line);
+    _field.caret = std::max(_field.caret, head);
+    if (_field.from)
+      _field.from = std::max(*_field.from, head);
+    if (_field.from == _field.caret)
+      _field.from.reset();
   }
 
   // The line that goes to a conversation, as ai #3, which a press on its tab sends.
@@ -1504,8 +1543,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _shift = event.down;
     if (event.kind == VP::Event::Kind::key && event.down && _control &&
         event.name == undo_key) {
-      if (!(_shift ? _field.redone : _field.undone).empty())
-        return undo(_shift);
+      if (!(_shift ? _field.redone : _field.undone).empty()) {
+        undo(_shift);
+        return past_head();
+      }
       const std::string line(_shift ? redo_line : undo_line);
       show_typed(line);
       show(run(frame, line), VP_VIEW::role("text"));
@@ -1515,6 +1556,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t sent = _sent;
     const bool finding = _field.finding;
     change(frame, event);
+    past_head();
     if (_sent != sent || _field.finding != finding) {
       _field.undone.clear();
       _field.redone.clear();
@@ -1528,8 +1570,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                        !event.name.starts_with(' ');
     _field.typing = typed;
     _field.typed_to = _field.caret;
-    if (joins)
-      return;
+    if (!joins)
+      undoable(std::move(before));
+  }
+
+  // The line as it was before an edit, for control with z to bring back.
+  void undoable(Line before) {
     _field.undone.push_back(std::move(before));
     if (_field.undone.size() > undo_room)
       _field.undone.erase(_field.undone.begin());
@@ -1605,8 +1651,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show(run(frame, "clear"), VP_VIEW::role("text"));
     else if (key == "enter" && _shift && _window && !_finder && !_field.finding)
       break_line();
-    else if (key == "enter")
+    else if (key == "enter") {
+      tag_head();
       submit(frame);
+    } else if (key == "backspace" && _field.caret > 0 &&
+               _field.caret == hang(_field.line)) // the head goes whole, as it shows
+      drop_head();
     else if (key == "backspace" && _field.caret > 0) {
       const std::size_t from =
           _control ? word_before(_field.line, _field.caret) : _field.caret - 1;
@@ -1625,16 +1675,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // sticky word begun, as ai #3, so what is typed after it goes as a line of its own,
   // then in a window the focus, so the next escape reaches what takes the rest.
   void escaped(VP::Cook &frame) {
-    if (_rows.anchor != _rows.end) {
+    if (_rows.anchor != _rows.end)
       _rows.anchor = _rows.end;
-    } else if (const std::size_t head = sticky_head(_field.line); head > 0) {
-      const std::size_t words =
-          std::min(_field.line.find_first_not_of(' ', head), _field.line.size());
-      _field.line.erase(0, words);
-      _field.caret = _field.caret > words ? _field.caret - words : 0;
-    } else if (_window) {
+    else if (sticky_head(_field.line) > 0)
+      drop_head();
+    else if (_window)
       frame.commands().send("focus");
-    }
+  }
+
+  // The line's sticky word, its #tag and the blanks after them go, so what is typed after
+  // them goes as a line of its own.
+  void drop_head() {
+    const std::size_t words = std::min(
+        _field.line.find_first_not_of(' ', sticky_head(_field.line)), _field.line.size());
+    _field.line.erase(0, words);
+    _field.caret = _field.caret > words ? _field.caret - words : 0;
   }
 
   // Where left and right move the caret, a character over or with control a word, and
@@ -1802,7 +1857,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     // In the tab it ran in, which keeps a line of its own begun there.
     if (const std::size_t head = sticky_head(ran); head > 0 && _field.line.empty()) {
-      _field.line = ran.substr(0, head) + ' ';
+      _field.line = untagged(ran.substr(0, head) + ' ', _shown_chat);
       _field.caret = _field.line.size();
     }
   }
@@ -1886,21 +1941,37 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             ? std::min(line.find_first_not_of(' ', sticky_head(line)), caret)
             : newline + 1;
     const std::size_t text = std::min(line.find_first_not_of(' ', start), caret);
-    const std::string_view row = line.substr(text, caret - text);
-    const std::size_t numbered = std::min(row.find_first_not_of(digits), row.size());
-    const std::string_view after = row.substr(numbered); // a number's end, as 1. or 1.5
-    std::string next;
-    if (row.starts_with(item_mark))
-      next = item_mark;
-    else if (numbered > 0 && after.starts_with(number_end) &&
-             (after.size() == number_end.size() || after[number_end.size()] == ' '))
-      next = std::format("{}{} ", number_in(row.substr(0, numbered)) + 1, number_end);
+    const auto [mark, next] = item_of(line.substr(text, caret - text));
+    // An item with nothing after its mark ends the list, as a .md editor ends one: its
+    // mark goes, and no next item begins.
+    const std::size_t end = std::min(line.find('\n', caret), line.size());
+    if (_shown_chat != 0 && mark > 0 &&
+        line.substr(text + mark, end - text - mark).find_first_not_of(' ') ==
+            std::string_view::npos) {
+      _field.line.erase(start, end - start);
+      _field.caret = start;
+      return;
+    }
     const std::string broken =
         _shown_chat == 0 || next.empty()
             ? std::string(1, '\n')
             : std::format("\n{}{}", std::string(text - start, ' '), next);
     _field.line.insert(caret, broken);
     _field.caret += broken.size();
+  }
+
+  // The bytes of the mark a row of a list starts with, as - or 2., and what begins the
+  // next item, as 3.; none for a row that is no item.
+  static std::pair<std::size_t, std::string> item_of(std::string_view row) {
+    if (row.starts_with(item_mark))
+      return {item_mark.size(), std::string(item_mark)};
+    const std::size_t numbered = std::min(row.find_first_not_of(digits), row.size());
+    const std::string_view after = row.substr(numbered); // a number's end, as 1. or 1.5
+    if (numbered == 0 || !after.starts_with(number_end) ||
+        (after.size() > number_end.size() && after[number_end.size()] != ' '))
+      return {};
+    return {numbered + number_end.size(),
+            std::format("{}{} ", number_in(row.substr(0, numbered)) + 1, number_end)};
   }
 
   // Whether a line's words after its sticky word are words to someone, as ai and a
@@ -1961,8 +2032,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // ai #3, the conversation the line goes on in, which the next line starts with again;
   // none for a line starting with no sticky word, or in a search.
   std::size_t sticky_head(std::string_view line) const {
+    return _field.finding ? 0 : line_head(line);
+  }
+
+  // A line's sticky head, as sticky_head, whatever the field shown holds.
+  std::size_t line_head(std::string_view line) const {
     const std::vector<std::string_view> words = VP::words_in(line);
-    if (_field.finding || _finder || words.empty() ||
+    if (_finder || words.empty() ||
         std::ranges::find(_sticky, words.front()) == _sticky.end())
       return 0;
     const std::size_t end = static_cast<std::size_t>(words.front().data() - line.data()) +
@@ -1997,16 +2073,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           _chats.push_back(chat);
         }
         show_tab(chat);
-        // A search ends, as escape ends it, its words kept for the next, so the line
-        // begun is the line typed, not the words searched.
-        if (std::exchange(_field.finding, false)) {
-          _field.words = std::move(_field.line);
-          _field.set_aside.clear();
-        }
-        _field.line = std::move(brought.text);
-        _field.caret = _field.line.size();
-        _field.from.reset();
-        if (brought.way == Way::list)
+        // A search ends, as escape ends it, its words kept for the next and the line
+        // typed back, so the line begun takes the line typed's place, not the words'.
+        if (std::exchange(_field.finding, false))
+          _field.words = std::exchange(_field.line, std::exchange(_field.set_aside, {}));
+        if (begin_line(untagged(std::move(brought.text), chat)) &&
+            brought.way == Way::list)
           complete_word(frame);
         continue;
       }
@@ -2040,6 +2112,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (shown)
         _pressed = _frame;
     }
+  }
+
+  // A line begun in the line typed's place, the caret at its end; whether it was. A line
+  // begun that only says where the next words go, as ai #3 once a job's end asked in
+  // #3, leaves words typed there as they are; any other takes their place, and control
+  // with z brings them back, so a line begun never loses what a person typed.
+  bool begin_line(std::string begun) {
+    const bool words = _field.line.find_first_not_of(' ', sticky_head(_field.line)) !=
+                       std::string::npos;
+    if (words && sticky_head(begun) >= begun.find_last_not_of(' ') + 1)
+      return false;
+    if (_field.line != begun && _field.line.find_first_not_of(' ') != std::string::npos)
+      undoable({_field.line, _field.caret});
+    _field.line = std::move(begun);
+    _field.caret = _field.line.size();
+    _field.from.reset();
+    return true;
   }
 
   // A line a press brought, refused in the log of the frame after it ran: its own tab
@@ -2087,7 +2176,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (back && _recalled == _history.size())
       _field.draft = _field.line;
     _recalled = back ? _recalled - 1 : _recalled + 1;
-    _field.line = _recalled < _history.size() ? _history[_recalled] : _field.draft;
+    _field.line = _recalled < _history.size() ? untagged(_history[_recalled], _shown_chat)
+                                              : _field.draft;
     _field.caret = _field.line.size();
   }
 
@@ -2281,15 +2371,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return _terminal->print(start + std::string(line));
     end_band();
     keep({});
-    const std::size_t head = sticky_head(line);
+    // As the field showed it, in a conversation's tab its #tag gone, its rows hanging.
+    const std::string shown = untagged(std::string(line), _shown_chat);
+    const std::size_t head = sticky_head(shown);
+    const auto hung = static_cast<std::uint32_t>(start.size() + hang(shown));
     const std::uint32_t role =
         head > 0 ? VP_VIEW::role("text") : VP_VIEW::role("highlight");
-    const std::vector<std::string_view> lines = lines_of(line);
+    const std::vector<std::string_view> lines = lines_of(shown);
     for (std::size_t at = 0; at < std::max<std::size_t>(lines.size(), 1); ++at) {
       const std::string_view each = at < lines.size() ? lines[at] : std::string_view();
       keep({.text = at == 0 ? start + std::string(each) : std::string(each),
             .role = role,
-            .indent = at == 0 ? 0 : static_cast<std::uint32_t>(start.size()),
+            .indent = at == 0 ? 0 : hung,
             .lead = at == 0 ? start.size() : 0,
             .head = at == 0 ? head : 0,
             .look = Look::typed});
@@ -3097,6 +3190,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (from != to)
       _field.from = from;
     _field.caret = to;
+    past_head();
   }
 
   void drag_line() {
@@ -3110,11 +3204,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return _finder ? column_at(_pointer.x) : caret_at(_pointer);
   }
 
-  // The line typed as the field wraps it now, past the prompt.
+  // The line typed as the field wraps it now, past the prompt and the head beside it.
   void rewrap() {
-    const std::int32_t columns =
-        grid_columns() - static_cast<std::int32_t>(shown_prompt().size());
-    wrap(_field.line, static_cast<std::size_t>(std::max(columns, 1)), _field.wrapped);
+    const std::size_t head = hang(_field.line);
+    const std::int32_t columns = grid_columns() -
+                                 static_cast<std::int32_t>(shown_prompt().size() + head);
+    wrap(_field.line,
+         static_cast<std::size_t>(std::max(columns, 1)),
+         _field.wrapped,
+         head);
   }
 
   std::int32_t grid_columns() const {
@@ -3218,8 +3316,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                              const Grid &grid) {
     const glm::ivec2 cell(_font->font.cell);
     const std::string start = shown_prompt();
-    _line_left = grid.left + static_cast<std::int32_t>(start.size()) * cell.x;
+    const std::size_t head = hang(_field.line);
+    _line_left = grid.left + static_cast<std::int32_t>(start.size() + head) * cell.x;
     lay_out_prompt(text, start, {grid.left, grid.line}, cell);
+    add_words(text,
+              std::string_view(_field.line).substr(0, head),
+              {grid.left + static_cast<std::int32_t>(start.size()) * cell.x, grid.line},
+              cell,
+              sticky_role);
     const auto shown = static_cast<std::size_t>(field_rows());
     _field.scroll.fit(_field.wrapped.size(),
                       shown,
@@ -3239,7 +3343,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (const auto thumb = _field.scroll.thumb(_field.scroll.track(field_area(grid))))
       rects[count++] = *thumb;
-    lay_out_status(text, start.size(), grid, cell);
+    lay_out_status(text, start.size() + head, grid, cell);
     if (row < first || row >= first + shown)
       return std::nullopt;
     return VP_VIEW::Rect{
