@@ -21,6 +21,9 @@
   agent.py guard MAILBOX TURN CHAT START
       What Claude Code runs before each edit of ask's turn, as a hook: lets it go on to
       ask the person where no other conversation edits now, else waits for that one.
+  agent.py bash MAILBOX TURN START before|after
+      What Claude Code runs before and after each Bash line of a conversation's turn, as
+      hooks: notes the files the line changed as the turn's own.
   agent.py usage MAILBOX
       The plan's use alone, as a turn's end fetches it, which the part asks for as it
       starts and every few minutes, so the terminals show it before any turn ends.
@@ -44,8 +47,9 @@ renames it, so the other never reads half of one; the reader removes what it rea
                job (a job ended: its conversation, the line saying so, and what to ask
                there)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
-files in a git repository: the working tree before and after it as git trees, and the
-repository's top; N.diff holds the newest such turn's changes, for ai diff. In jobs/
+files in a git repository: the working tree before and after it as git trees, the after
+holding only the files the turn's own tools wrote, and the repository's top; N.diff holds
+the newest such turn's changes, for ai diff. In jobs/
 beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
 while ai jobs stop asks it to.
@@ -128,6 +132,11 @@ USE_WEEK = re.compile(r"^Current week \(all models\): (\d+)% used", re.M)
 # each manifest stays out, as its files change while a turn runs.
 SNAPSHOT_SECONDS = 60
 SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
+# The files a turn's own tools wrote, one absolute path a line: its edits' by their path,
+# its Bash lines' as the snapshots around each tell. A turn's changes are these alone, so
+# a file the person saved while it ran, or another conversation took back, is none of it.
+WROTE = ".wrote"
+BASH_BEFORE = ".bash"  # the snapshot before a Bash line of the turn, until after it
 TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
 # One conversation edits at a time, so two never write over each other's lines, and each
 # turn's snapshots hold its own changes alone: the first turn to edit holds the mailbox's
@@ -452,6 +461,13 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
         "type": "command", "timeout": EDIT_WAIT_SECONDS + 60,
         "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]}}
+    if tracks(fields):
+        for event, when in (("PreToolUse", "before"), ("PostToolUse", "after")):
+            watch = [sys.executable, str(Path(__file__).resolve()), "bash", str(box.resolve()),
+                     fields.get("turn", ""), fields.get("start", ""), when]
+            hooks["hooks"].setdefault(event, []).append({"matcher": "Bash", "hooks": [{
+                "type": "command", "timeout": SNAPSHOT_SECONDS + 10,
+                "command": subprocess.list2cmdline(watch) if os.name == "nt" else shlex.join(watch)}]})
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
                f"--permission-mode={fields.get('mode') or 'manual'}",
@@ -604,15 +620,103 @@ def snapshot(start: str) -> tuple[str, str] | None:
         return None
 
 
+def tracks(fields: dict[str, str]) -> bool:
+    """Whether the turn keeps its changes: a conversation's, not an aside, which changes
+    nothing, nor the terminal's own."""
+    return fields.get("chat", "0") != "0" and not fields.get("turn", "").startswith(ASIDE)
+
+
+def own_files(box: Path, turn: str, files: list[str]) -> None:
+    """Notes files the turn's own tools wrote, by absolute path."""
+    if files:
+        with open(box / f"{turn}{WROTE}", "a", encoding="utf-8") as wrote:
+            wrote.writelines(f"{file}\n" for file in files)
+
+
+def changed_since(box: Path, turn: str, now: tuple[str, str] | None) -> None:
+    """The files changed since the snapshot before the turn's last Bash line, noted as
+    the turn's own; then that snapshot goes. A line whose after never came, as one Claude
+    Code stopped, counts till now, the next line's before or the turn's end."""
+    pending = box / f"{turn}{BASH_BEFORE}"
+    try:
+        top, _, tree = pending.read_text(encoding="utf-8").partition("\t")
+        pending.unlink()
+    except OSError:
+        return
+    if now and now[0] == top and now[1] != tree:
+        try:
+            names = git(top, "diff", "--no-renames", "--name-only", "-z", tree, now[1])
+        except (OSError, subprocess.SubprocessError):
+            return
+        own_files(box, turn, [str(Path(top, name)) for name in names.split("\0") if name])
+
+
+def bash_watch(box: Path, turn: str, start: str, when: str) -> None:
+    """Around a Bash line of the turn, as Claude Code's hooks: the snapshot before it,
+    and after it the files it changed, noted as the turn's own. Says nothing, so the line
+    goes on as it would."""
+    sys.stdin.read()  # the line itself, which the snapshots do not need
+    now = snapshot(start)
+    changed_since(box, turn, now)
+    if when == "before" and now:
+        written(box / f"{turn}{BASH_BEFORE}", "\t".join(now))
+
+
+def own_tree(top: str, before: str, after: str, files: list[str]) -> str:
+    """The tree before, with the files given as after has them: the turn's changes and
+    no one else's."""
+    with tempfile.TemporaryDirectory() as folder:
+        environment = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index"),
+                       "GIT_LITERAL_PATHSPECS": "1"}
+        git(top, "read-tree", before, environment=environment)
+        listed = git(top, "ls-tree", "-r", "-z", after, "--", *files, environment=environment)
+        present: dict[str, str] = {}
+        for entry in filter(None, listed.split("\0")):
+            info, _, path = entry.partition("\t")
+            if path in files:
+                mode, _, rest = info.partition(" ")
+                present[path] = f"{mode} {rest.partition(' ')[2]}"
+        if present:
+            git(top, "update-index", "-z", "--index-info", environment=environment,
+                given="".join(f"{entry}\t{path}\0" for path, entry in present.items()))
+        if gone := [file for file in files if file not in present]:
+            git(top, "update-index", "--force-remove", "--", *gone, environment=environment)
+        return git(top, "write-tree", environment=environment).strip()
+
+
+def turn_files(box: Path, turn: str, top: str) -> list[str]:
+    """The files the turn's own tools wrote, from the repository's top; the note goes."""
+    noted = box / f"{turn}{WROTE}"
+    try:
+        lines = noted.read_text(encoding="utf-8").splitlines()
+        noted.unlink()
+    except OSError:
+        return []
+    root, files = Path(top).resolve(), set()
+    for line in lines:
+        try:
+            files.add(Path(line).resolve().relative_to(root).as_posix())
+        except ValueError:
+            continue  # outside the repository, which no snapshot holds
+    return sorted(files)
+
+
 def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
-                 after: tuple[str, str] | None) -> str:
+                 after: tuple[str, str] | None, own: list[str]) -> str:
     """Where the turn changed files, a row for it in the conversation's N.turns and its
     changes in N.diff, and a step naming the files, the lines that show and take them
-    back; nothing where it changed none, or no snapshot was taken."""
+    back; nothing where it changed none, or no snapshot was taken. Only the files its own
+    tools wrote count: one the person saved while it ran is none of its changes, nor is
+    what another conversation took back."""
     if not before or not after or before[0] != after[0] or before[1] == after[1]:
         return ""
     top = before[0]
     try:
+        changed = git(top, "diff", "--no-renames", "--name-only", "-z", before[1], after[1])
+        mine = [file for file in changed.split("\0") if file and file in own]
+        if not mine:
+            return ""
+        after = (top, own_tree(top, before[1], after[1], mine))
         files = git(top, "diff", "--name-only", before[1], after[1]).split()
         (box.parent / f"{chat}.diff").write_text(
             git(top, "diff", before[1], after[1]), encoding="utf-8")
@@ -628,7 +732,12 @@ def revert(box: Path, turn: str, number: str) -> None:
     """Says how taking back went in the conversation, then ends, whatever failed."""
     try:
         try:
-            said = taken_back(box.parent, number)
+            # Not while a turn edits, as its changes and the taken back would mix.
+            held = holder(box)
+            name = f"#{held[1]}" if held and held[1] not in ("", "0") else "another turn"
+            said = (f"· did not take back #{number}'s turn: {name} edits files now; "
+                    "take it back once that turn ends") if held and held[0] else (
+                taken_back(box.parent, number))
         except Exception as failure:  # noqa: BLE001: whatever it was, the terminal names it
             said = f"· did not take back #{number}'s turn: {failure}"
         post(box, "say", f"{turn}\n{said}")
@@ -690,8 +799,18 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
     them, saying so in the terminal once, and after EDIT_WAIT_SECONDS refuses the edit,
     telling Claude why. Ends once the turn did, as after ai stop, when its bridge removed
     the file of what Claude is told."""
-    sys.stdin.read()  # the edit itself, which the answer does not need
+    edit = sys.stdin.read()
     lock, running = box / EDIT_LOCK, box / f"{turn}.told"
+    try:
+        given = json.loads(edit).get("tool_input", {})
+        path = given.get("file_path") or given.get("notebook_path")
+    except (ValueError, AttributeError):
+        path = None
+
+    def goes_on() -> None:
+        """The edit goes on: its file is the turn's own."""
+        own_files(box, turn, [path] if path else [])
+
     end, told = time.monotonic() + EDIT_WAIT_SECONDS, False
     while True:
         try:
@@ -703,6 +822,7 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
                 lock.unlink(missing_ok=True)
                 continue
             if held[0] == turn:
+                goes_on()
                 return
             name = f"#{held[1]}" if held[1] not in ("", "0") else "another turn"
             if not told and held[0]:
@@ -722,6 +842,7 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
         else:
             if before := snapshot(start):
                 written(box / f"{turn}.before", "\t".join(before))
+            goes_on()
             return
 
 
@@ -783,7 +904,7 @@ def answer(box: Path, turn: str) -> str:
     if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
         environment.pop(EFFORT_FIRST, None)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
-    before = snapshot(fields.get("start", "")) if fields.get("chat", "0") != "0" else None
+    before = snapshot(fields.get("start", "")) if tracks(fields) else None
     began, since = time.monotonic(), time.time()
     told_file = told(box, blocks["help"], turn)
     process = subprocess.Popen(claude_command(program, fields, box, blocks["help"], told_file),
@@ -828,8 +949,11 @@ def answer(box: Path, turn: str) -> str:
     first_edit = released(box, turn)
     if before and others:  # its changes count from its first edit, as another's came before
         before = first_edit
-    changed = kept_changes(box, fields.get("chat", ""), before,
-                           snapshot(fields.get("start", "")) if before else None)
+    end = snapshot(fields.get("start", "")) if before else None
+    changed_since(box, turn, end)
+    changed = kept_changes(box, fields.get("chat", ""), before, end,
+                           turn_files(box, turn, before[0]) if before else [])
+    (box / f"{turn}{WROTE}").unlink(missing_ok=True)
     ran = f", on {seen['model']}" if seen.get("model") else ""
     return changed + closing(result, stopped.is_set(), errors, process.returncode,
                              time.monotonic() - began, ran + held(result, seen))
@@ -1717,6 +1841,8 @@ def main() -> None:
         run_job(Path(sys.argv[2]))
     elif len(sys.argv) == 6 and sys.argv[1] == "guard":
         guard(Path(sys.argv[2]), *sys.argv[3:])
+    elif len(sys.argv) == 6 and sys.argv[1] == "bash":
+        bash_watch(Path(sys.argv[2]), *sys.argv[3:])
     elif len(sys.argv) == 3 and sys.argv[1] == "usage":
         status(Path(sys.argv[2]), "")
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
