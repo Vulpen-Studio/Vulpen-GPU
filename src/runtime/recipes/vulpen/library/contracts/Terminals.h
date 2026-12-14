@@ -42,6 +42,9 @@ public:
   // The conversations it holds a tab of, as #3, by their numbers, as its chats param
   // names them: a conversation's rows show there, and a line begun in it goes there.
   virtual std::span<const std::size_t> chats() const = 0;
+  // The one of them its own tab talks in, as ai typed there began it, as its own param
+  // names it, the tab reading ai #3 in place of the terminal; 0 for none.
+  virtual std::size_t own() const = 0;
   // The conversation whose tab it shows, by its number; 0 for its own. And the line a
   // press on a conversation's tab sends, which shows that tab where a terminal holds it,
   // as ai #3: so the docking part moves a tab dragged out, as it moves a file's.

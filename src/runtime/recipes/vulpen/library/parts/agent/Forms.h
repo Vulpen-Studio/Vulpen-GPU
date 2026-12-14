@@ -34,8 +34,11 @@ constexpr std::array<Form, 2> forms{
       "asks in conversation n; alone, goes back to it and shows its log and the "
       "claude --resume line that goes on in it in a shell; a number none holds starts "
       "one"}}};
-constexpr std::array<Form, 14> options{
+constexpr std::array<Form, 15> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
+     {"ai end",
+      "turns the terminal tab talking in the conversation back into the terminal, its "
+      "rows kept, or closes a tab ai new opened; ai #<n> goes back to it"},
      {"ai remove <value>...",
       "removes conversations by their numbers, as #3, with their logs and their tabs; "
       "each goes by itself 30 days after it was last asked in"},

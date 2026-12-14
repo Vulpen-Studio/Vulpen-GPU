@@ -192,6 +192,8 @@ class Agent final : public VP::Operator {
         return answer(call, *asking, words);
     if (rest.empty() && word == "stop")
       return stop(call, only);
+    if (rest.empty() && word == "end")
+      return end(call, only);
     if (rest.empty() && word == "diff")
       return show_changes(call, only);
     if (rest.empty() && word == "revert")
@@ -788,6 +790,20 @@ class Agent final : public VP::Operator {
     call.reply(std::format("{}asked job {} to stop; its conversation says so once it did",
                            step_mark,
                            number));
+  }
+
+  // ai end: the terminals' tab of the conversation, one named, as ai #3 end names it, or
+  // the one the view goes on in, goes, as its close sends; a terminal's own tab talking
+  // in it stays, the terminal again. The conversation is kept, as stop keeps it.
+  void end(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    if (number == 0)
+      throw std::runtime_error("no conversation goes on here; ai end takes one's tab");
+    if (!takes(call.commands(), end_usage))
+      throw std::runtime_error(
+          "no terminal here holds conversations' tabs; ai end takes one in a window");
+    call.reply(call.commands().send(
+        std::format("{} {} {}{}", end_usage, ai_word, number_mark, number)));
   }
 
   // The bridge ends Claude's run when it reads the stop; what it said by then still

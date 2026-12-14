@@ -92,6 +92,8 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // its own tab sends, the terminal named after it: the keys to that terminal, which shows
 // that tab, its line as left, so the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
+// The param naming the one of them its own tab talks in, as ai typed there began it.
+constexpr std::string_view own_param = "own";
 constexpr std::string_view own_line = "panel focus";
 // What ends the number of an item of a numbered list typed in a conversation's tab, as
 // 1., which a line break after it numbers on.
@@ -623,8 +625,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _tabs = &node.output<VP_VIEW::Items>("tabs");
     // The conversations it holds a tab of, as 3,5, which it names itself as they change,
     // so a desk's file and a replay bring their tabs back.
+    const std::size_t talked = std::exchange(
+        _own,
+        node.sets(own_param) && !_chats_alone
+            ? number_in(node.param<std::string>(own_param))
+            : 0);
     hold_chats(node.sets(chats_param) ? numbers_in(node.param<std::string>(chats_param))
                                       : std::vector<std::size_t>());
+    if (talked != 0 && _own == 0)
+      in_tab(0, [&] { drop_lone_head(); });
     _chats_sent.clear();
     // A graph's place, which the prompt shows, when a connection brings it.
     _place = connected(node.view(), _name, place_port)
@@ -674,7 +683,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         "takes the tab of the conversation the line names, as ai #3, "
                         "with its rows and its line, from the terminal holding it, as "
                         "the agent part sends once ai remove removed it, and as the "
-                        "tab's close does");
+                        "tab's close does; a terminal's own tab talking in it stays, "
+                        "its terminal again, as ai end sends");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -941,9 +951,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (chat == 0 && (_chats_alone || (elsewhere && everyones(line))))
       return;
     in_tab(chat, [&] { show_logged(line); });
-    if (of > 0)
-      std::erase(_ready, of);
-    if ((chat > 0 || line.level <= VP::Level::warn) && chat != _shown_chat &&
+    if ((chat > 0 || line.level <= VP::Level::warn) && key_of(chat) != _shown_chat &&
         !std::exchange(tab_of(chat)->unseen, true))
       name_tab();
   }
@@ -972,7 +980,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A tab's own state in the members for the call, traded in and out again where another
   // shows; nothing for a conversation it holds no tab of.
   template <class Do> void in_tab(std::size_t chat, const Do &does) {
-    if (chat == _shown_chat)
+    if (key_of(chat) == _shown_chat)
       return does();
     Tab *const tab = tab_of(chat);
     if (!tab)
@@ -983,13 +991,25 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   Tab *tab_of(std::size_t chat) {
-    const auto found = std::ranges::find(_kept_tabs, chat, &Tab::chat);
+    const auto found = std::ranges::find(_kept_tabs, key_of(chat), &Tab::chat);
     return found == _kept_tabs.end() ? nullptr : &*found;
+  }
+
+  // The tab a conversation's rows and lines go to, by its number: 0, the own tab's, for
+  // the one the own tab talks in.
+  std::size_t key_of(std::size_t chat) const {
+    return chat != 0 && chat == _own ? 0 : chat;
+  }
+
+  // The conversation the tab shown talks in, whose words go to claude; 0 for none.
+  std::size_t talks() const {
+    return _shown_chat != 0 ? _shown_chat : _own;
   }
 
   // The tab shown from now: its state in the members, the one shown before's kept; what
   // the pointer was over goes, as it was over the other tab's rows.
   void show_tab(std::size_t chat) {
+    chat = key_of(chat);
     if (chat == _shown_chat || !tab_of(chat))
       return;
     trade(*tab_of(_shown_chat));
@@ -1019,9 +1039,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     std::erase_if(_kept_tabs, [&](const Tab &tab) {
       return tab.chat != 0 && std::ranges::find(chats, tab.chat) == chats.end();
     });
-    std::erase_if(_ready, [&](std::size_t chat) {
-      return std::ranges::find(chats, chat) == chats.end();
-    });
+    if (std::ranges::find(chats, _own) == chats.end())
+      _own = 0;
     for (const std::size_t chat : chats)
       if (!tab_of(chat))
         _kept_tabs.push_back(new_tab(chat));
@@ -1054,7 +1073,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // prompt, its rows after the first hanging under its words: its sticky word and the
   // blank after it, while it names no conversation, as ai and words; none else.
   std::size_t hang(std::string_view line) const {
-    if (!_window || _finder || _shown_chat == 0 || chat_begun(line) > 0)
+    if (!_window || _finder || talks() == 0 || chat_begun(line) > 0)
       return 0;
     const std::size_t head = sticky_head(line);
     return head > 0 && head < line.size() && line[head] == ' ' ? head + 1 : 0;
@@ -1064,7 +1083,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // the head stood for ai #3.
   void tag_head() {
     if (const std::size_t head = hang(_field.line); head > 0)
-      _field.line.insert(head - 1, std::format("{}{}", tag_start, _shown_chat));
+      _field.line.insert(head - 1, std::format("{}{}", tag_start, talks()));
   }
 
   // The caret, and where the selection starts, past the head the field shows beside the
@@ -1119,10 +1138,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     std::string named;
     for (const std::size_t chat : chats)
       named.append(named.empty() ? "" : ",").append(std::to_string(chat));
-    return named.empty()
-               ? std::format("{}: param unset {} {}", _own_view, terminal, chats_param)
-               : std::format(
-                     "{}: param set {} {} {}", _own_view, terminal, chats_param, named);
+    return param_line(terminal, chats_param, named);
+  }
+
+  // The line that sets a terminal's param to a value, or unsets it for none.
+  std::string param_line(std::string_view terminal,
+                         std::string_view param,
+                         std::string_view value) const {
+    return value.empty()
+               ? std::format("{}: param unset {} {}", _own_view, terminal, param)
+               : std::format("{}: param set {} {} {}", _own_view, terminal, param, value);
   }
 
   // A press in its area gives it the focus, so typing goes where the pointer was, and one
@@ -1488,8 +1513,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Its title, and the folder of the graph whose place its prompt shows, by its last
   // part, so the tab is not cut, or with none the view a line goes to unless that is the
   // host, as a shell's title names the folder it is in: terminals stacked under one strip
-  // read apart, as each types into its graph. Then a tab for each conversation it holds.
-  // The own tab's close mark hides its panel, as the panel's does, or takes a terminal
+  // read apart, as each types into its graph; while it talks in a conversation, as ai
+  // typed there began it, that conversation's line, as ai #3. Then a tab for each other
+  // conversation it holds. The own tab's close mark hides its panel, as the panel's does, or takes a terminal
   // a split added away; a conversation's closes its tab, the conversation kept, and is
   // lit in the orange its line shows in, as ai #3, so it reads apart from the terminal's.
   // A right press on either opens its lines. Holding its conversations' tabs alone, it
@@ -1503,32 +1529,44 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           0, _folder.ends_with('/') ? _folder.size() - 1 : _folder.size());
       const std::string_view where =
           _place && !folder.empty() ? folder.substr(folder.rfind('/') + 1) : _view;
-      _tabs->push_back({.label = std::format("{}{}{}{}",
-                                             _title,
-                                             where.empty() ? "" : " - ",
-                                             where,
-                                             tab_of(0)->unseen ? unseen_mark : ""),
-                        .command = _chats.empty() ? std::string() : own_tab_line(),
-                        .current = _shown_chat == 0,
-                        .close = std::format("panel hide {}", _name),
-                        .menu = std::format("menu {} for {}", own_menu, _name)});
+      const bool unseen = tab_of(0)->unseen;
+      _tabs->push_back(
+          {.label = _own != 0 ? chat_label(_own, unseen)
+                              : std::format("{}{}{}{}",
+                                            _title,
+                                            where.empty() ? "" : " - ",
+                                            where,
+                                            unseen ? unseen_mark : ""),
+           .command = _chats.size() > (_own != 0 ? 1 : 0) ? own_tab_line() : std::string(),
+           .current = _shown_chat == 0,
+           .close = std::format("panel hide {}", _name),
+           .menu = _own != 0 ? std::format("menu {} for {}{}", chat_menu, conversation_mark, _own)
+                             : std::format("menu {} for {}", own_menu, _name),
+           .role = _own != 0 ? std::optional(sticky_role) : std::nullopt});
     }
     for (const std::size_t chat : _chats) {
+      if (chat == _own)
+        continue;
       std::vector<std::size_t> rest = _chats;
       std::erase(rest, chat);
       const Tab *const tab = tab_of(chat);
       _tabs->push_back(
-          {.label = std::format(
-               "{}{}{}",
-               chat_line(chat),
-               tab && tab->unseen ? unseen_mark : "",
-               std::ranges::find(_asking, chat) != _asking.end() ? asks_mark : ""),
+          {.label = chat_label(chat, tab && tab->unseen),
            .command = chat_line(chat),
            .current = _shown_chat == chat,
            .close = chats_line(_name, rest),
            .menu = std::format("menu {} for {}{}", chat_menu, conversation_mark, chat),
            .role = sticky_role});
     }
+  }
+
+  // A conversation's tab's label, as ai #3, marked while rows came to it behind another
+  // tab, and while its claude asks the person.
+  std::string chat_label(std::size_t chat, bool unseen) const {
+    return std::format("{}{}{}",
+                       chat_line(chat),
+                       unseen ? unseen_mark : "",
+                       std::ranges::find(_asking, chat) != _asking.end() ? asks_mark : "");
   }
 
   // Control with z takes the line's last edit back, and with shift too makes it again;
@@ -1681,6 +1719,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       drop_head();
     else if (_window)
       frame.commands().send("focus");
+  }
+
+  // A line that holds only a sticky word, as ai a tab talking in a conversation kept,
+  // goes once the tab no longer talks, so the terminal is back as it was.
+  void drop_lone_head() {
+    if (_field.line.find_first_not_of(' ', line_head(_field.line)) == std::string::npos) {
+      _field.line.clear();
+      _field.caret = 0;
+      _field.from.reset();
+    }
   }
 
   // The line's sticky word, its #tag and the blanks after them go, so what is typed after
@@ -1842,9 +1890,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     std::string ran;
     for (const std::string &typed : filled(frame, line)) {
       ran = in_its_tab(frame, typed);
-      std::erase(_ready, _shown_chat);
       show_typed(ran);
-      const std::size_t brought = _brought.size();
       const std::string answer = run(frame, ran);
       if (_unseen && !answer.empty())
         frame.log(VP::Level::info, answer);
@@ -1852,12 +1898,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         show_help(answer);
       else
         show(answer, VP_VIEW::role("text"));
-      if (const std::size_t chat = starts_chat(ran) ? begun_since(brought) : 0; chat > 0)
-        _ready.push_back(chat);
     }
     // In the tab it ran in, which keeps a line of its own begun there.
     if (const std::size_t head = sticky_head(ran); head > 0 && _field.line.empty()) {
-      _field.line = untagged(ran.substr(0, head) + ' ', _shown_chat);
+      _field.line = untagged(ran.substr(0, head) + ' ', talks());
       _field.caret = _field.line.size();
     }
   }
@@ -1883,10 +1927,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The line a line typed runs, in the tab it runs in, shown from now: a line of a
   // conversation this terminal holds a tab of, as ai #3 and words, in that tab, and the
   // line a press on the own tab sends in the own tab; words typed in the own tab after a
-  // sticky word, as ai and a question, in a conversation of their own, as ai new starts
-  // one, unless a tab started so here holds nothing yet, the line naming it; any other
-  // where it was typed. So the own tab keeps the terminal's own lines, and a
-  // conversation's tab all of it, what was asked too.
+  // sticky word, as ai and a question, in the conversation it talks in, or in one
+  // started for them, as ai new starts one, which it talks in from now, the line naming
+  // it; any other where it was typed. So a terminal becomes a conversation where it is,
+  // its rows kept, and ai new alone adds a tab beside it.
   std::string in_its_tab(VP::Cook &frame, const std::string &line) {
     if (!_window || _finder)
       return line;
@@ -1905,9 +1949,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (_shown_chat != 0 || !asks_words(frame.commands().usages(), words))
       return line;
-    std::size_t chat = ready_chat();
-    if (chat == 0)
-      chat = started(frame, words[0]);
+    const std::size_t chat = _own != 0 ? _own : started(frame, words[0]);
     if (chat == 0)
       return line;
     show_at(chat);
@@ -1945,7 +1987,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // An item with nothing after its mark ends the list, as a .md editor ends one: its
     // mark goes, and no next item begins.
     const std::size_t end = std::min(line.find('\n', caret), line.size());
-    if (_shown_chat != 0 && mark > 0 &&
+    if (talks() != 0 && mark > 0 &&
         line.substr(text + mark, end - text - mark).find_first_not_of(' ') ==
             std::string_view::npos) {
       _field.line.erase(start, end - start);
@@ -1953,7 +1995,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     }
     const std::string broken =
-        _shown_chat == 0 || next.empty()
+        talks() == 0 || next.empty()
             ? std::string(1, '\n')
             : std::format("\n{}{}", std::string(text - start, ' '), next);
     _field.line.insert(caret, broken);
@@ -1987,32 +2029,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     });
   }
 
-  // The newest conversation a line starting one, as ai new, typed here, started in a tab
-  // of this terminal, which holds nothing yet; 0 for none.
-  std::size_t ready_chat() const {
-    for (auto chat = _ready.rbegin(); chat != _ready.rend(); ++chat)
-      if (std::ranges::find(_kept_tabs, *chat, &Tab::chat) != _kept_tabs.end())
-        return *chat;
-    return 0;
-  }
-
-  // Whether a line starts a conversation, as ai new, which holds nothing until asked in.
-  bool starts_chat(std::string_view line) const {
-    const std::vector<std::string_view> words = VP::words_in(line);
-    return words.size() == 2 && words[1] == new_word &&
-           std::ranges::find(_sticky, words[0]) != _sticky.end();
-  }
-
   // A conversation started for words typed in the own tab, as ai new starts it: its
-  // number, from the line begun that brings this terminal its tab, the tab made at once,
-  // as that line shows it the next frame; 0 where none came here.
+  // number, from the line begun that brings it here, which the own tab talks in from
+  // now, its own param naming it, so a restart brings it back; 0 where none came here.
   std::size_t started(VP::Cook &frame, std::string_view word) {
     const std::size_t brought = _brought.size();
     run(frame, std::format("{} {}", word, new_word));
     const std::size_t chat = begun_since(brought);
     if (chat > 0 && !tab_of(chat)) {
-      _kept_tabs.push_back(new_tab(chat));
-      _chats.push_back(chat);
+      _own = chat;
+      if (std::ranges::find(_chats, chat) == _chats.end())
+        _chats.push_back(chat);
+      frame.commands().send(param_line(_name, own_param, std::to_string(chat)));
       name_tab();
     }
     return chat;
@@ -2176,7 +2204,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (back && _recalled == _history.size())
       _field.draft = _field.line;
     _recalled = back ? _recalled - 1 : _recalled + 1;
-    _field.line = _recalled < _history.size() ? untagged(_history[_recalled], _shown_chat)
+    _field.line = _recalled < _history.size() ? untagged(_history[_recalled], talks())
                                               : _field.draft;
     _field.caret = _field.line.size();
   }
@@ -2372,7 +2400,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     end_band();
     keep({});
     // As the field showed it, in a conversation's tab its #tag gone, its rows hanging.
-    const std::string shown = untagged(std::string(line), _shown_chat);
+    const std::string shown = untagged(std::string(line), talks());
     const std::size_t head = sticky_head(shown);
     const auto hung = static_cast<std::uint32_t>(start.size() + hang(shown));
     const std::uint32_t role =
@@ -3676,7 +3704,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // type end: each terminal holding the conversation's tab names the rest in its chats
-  // param, as the tab's close sends, so a restart brings none back either.
+  // param, as the tab's close sends, so a restart brings none back either; one whose own
+  // tab talks in it names none in its own param, the tab staying, its terminal again.
   void end_chat(VP::Call &call) {
     const std::string line = line_of(call.arguments());
     const std::size_t chat = chat_begun(line);
@@ -3692,7 +3721,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         continue;
       call.commands().send(chats_line(each->name(), held));
       _chats_sent[each->name()] = std::move(held);
-      from.append(from.empty() ? "" : ", ").append(each->name());
+      const bool own = each->own() == chat;
+      if (own)
+        call.commands().send(param_line(each->name(), own_param, {}));
+      from.append(from.empty() ? "" : ", ")
+          .append(each->name())
+          .append(own ? ", its own tab the terminal again" : "");
     }
     call.reply(from.empty() ? std::format("no terminal holds a tab of #{}", chat)
                             : std::format("took the tab of #{} from {}", chat, from));
@@ -3717,6 +3751,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   std::span<const std::size_t> chats() const override {
     return _chats;
+  }
+
+  std::size_t own() const override {
+    return _own;
   }
 
   std::size_t shown() const override {
@@ -3997,6 +4035,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // conversation shown, 0 for its own; and the conversations it holds a tab of.
   std::vector<Tab> _kept_tabs{Tab{}};
   std::size_t _shown_chat = 0;
+  std::size_t _own = 0; // the conversation the own tab talks in; 0 for none
   std::vector<std::size_t> _chats;
   // As a panel a conversation's tab was dragged into, on=chats: its own tab never shows,
   // so a tab is in one place, and the log's rows but its conversations' never come.
@@ -4005,10 +4044,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::uint64_t _answered_in = 0;
   // Each terminal's chats as this sent them since the last bind, which brings them.
   std::map<std::string, std::vector<std::size_t>, std::less<>> _chats_sent;
-  // Those a line starting one, as ai new, typed here started, while their tabs hold
-  // nothing, the newest last, where words typed in the own tab go; and those whose
-  // claude asks the person, as type asks names them.
-  std::vector<std::size_t> _ready;
+  // The conversations whose claude asks the person, as type asks names them.
   std::vector<std::size_t> _asking;
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels;
