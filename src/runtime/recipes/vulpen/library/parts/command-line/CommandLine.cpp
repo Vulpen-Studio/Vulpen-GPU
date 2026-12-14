@@ -117,6 +117,9 @@ constexpr std::array<float, 9> wash_clears{
 constexpr float edge_clear = 0.97f;
 constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
+// The columns left of the field's text, as wide as a block's border and fill, where the
+// head of the line typed hangs before the >, as ai >.
+constexpr auto hang_room = static_cast<std::size_t>(edge_cells + pad_cells);
 constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // What ends the number of an item of a numbered list typed in a conversation's tab, as
@@ -1161,22 +1164,26 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return line.erase(tag, head - tag);
   }
 
-  // In a window, how many bytes of a line show as its head, beside the prompt, the words
-  // typed starting on the row under it: its sticky word and the blank after it, while it
-  // names no conversation, as ai and words, so typing ai and a blank in any tab moves ai
-  // up beside the prompt, and a backspace there takes it away again; none else.
+  // In a window, how many bytes of a line show as its head, hanging before the > the
+  // words typed start past: its sticky word and the blank after it, while it names no
+  // conversation, as ai and words, so typing ai and a blank in any tab hangs it before
+  // the >, as ai >, the > and the words staying where they are, and a backspace there
+  // takes it away again; none else, nor for a word wider than the room left of the >,
+  // which stays a word of the line.
   std::size_t hang(std::string_view line) const {
-    if (!_window || _finder || chat_begun(line) > 0)
+    if (head_row() == 0 || chat_begun(line) > 0)
       return 0;
     const std::size_t head = sticky_head(line);
-    return head > 0 && head < line.size() && line[head] == ' ' ? head + 1 : 0;
+    return head > 0 && head < hang_room && head < line.size() && line[head] == ' '
+               ? head + 1
+               : 0;
   }
 
-  // In a window the field's first row shows the folder and the head alone, as path ai,
-  // on the ground of the panels' strips, as it is no row to type in; what is typed starts
-  // on the row under it, past the > leading it, flush with the folder, so it has the
-  // field's width whatever the folder's length, and stays there as ai comes and goes: 1,
-  // that row; 0 in a search, whose words follow its prompt, and at a terminal.
+  // In a window the field's first row shows the folder alone, on the ground of the
+  // panels' strips, as it is no row to type in; what is typed starts on the row under it,
+  // past the > leading it, flush with the folder, so it has the field's width whatever
+  // the folder's length, and stays there as ai comes and goes before the >: 1, that row;
+  // 0 in a search, whose words follow its prompt, and at a terminal.
   std::int32_t head_row() const {
     return _window && !_finder && !_field.finding ? 1 : 0;
   }
@@ -3290,8 +3297,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         .role = VP_VIEW::role("accent")};
   }
 
-  // Behind the head of the line typed, on the row above it, which holds nothing typed, as
-  // the status beside it: dots running in the color of a node's rows while one this tab
+  // Behind the folder on the row above the line typed, which holds nothing typed, as the
+  // status beside it: dots running in the color of a node's rows while one this tab
   // waits for works, then how long it has been waited for, as 14 s, 2 min 5 s or 1 h 3
   // min, from its first second, so a long turn shows it still goes on, and what it wrote
   // so far where its node says, as 2.1k tokens: the speaker's, else the first waited
@@ -3704,10 +3711,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The field: the prompt at its top, then the line typed as it wraps, each row under the
-  // first's words, or in a window the folder and the head alone on its first row and the
-  // rows under it, the first led by the >, as many as show from the field's first, which
-  // follows the caret as it moves; behind them what is selected, and down its right edge
-  // a bar while rows do not show. The caret, while its row shows.
+  // first's words, or in a window the folder alone on its first row and the rows under
+  // it, the first led by the > and the head hanging before it, as ai >, as many as show
+  // from the field's first, which follows the caret as it moves; behind them what is
+  // selected, and down its right edge a bar while rows do not show. The caret, while its
+  // row shows.
   std::optional<VP_VIEW::Rect> lay_out_field(Labels &text,
                                              std::span<VP_VIEW::Rect> rects,
                                              std::uint32_t &count,
@@ -3716,7 +3724,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string start = shown_prompt();
     const std::size_t head = hang(_field.line);
     const bool headed = head_row() > 0;
-    // Its folder alone on the head row, the head a column past it.
+    // Its folder alone on the head row.
     const std::string_view folder =
         headed && start.ends_with(prompt_end)
             ? std::string_view(start).substr(0, start.size() - prompt_end.size())
@@ -3729,11 +3737,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           text, folder, {grid.left, grid.line}, cell, VP_VIEW::role(head_words_role));
     else
       lay_out_prompt(text, start, {grid.left, grid.line}, cell);
-    add_words(text,
-              std::string_view(_field.line).substr(0, head),
-              {grid.left + static_cast<std::int32_t>(lead) * cell.x, grid.line},
-              cell,
-              sticky_role);
     const auto shown = static_cast<std::size_t>(field_rows());
     _field.scroll.fit(_field.wrapped.size(),
                       shown,
@@ -3743,8 +3746,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         std::pair{_field.caret, _field.line.size()})
       _field.scroll.show(row);
     const std::size_t first = _field.scroll.first();
-    if (headed && first == 0)
+    if (headed && first == 0) {
       lay_out_prompt(text, prompt_end, {grid.left, grid.typed}, cell);
+      add_words(text,
+                std::string_view(_field.line).substr(0, head),
+                {grid.left - static_cast<std::int32_t>(head) * cell.x, grid.typed},
+                cell,
+                sticky_role);
+    }
     for (std::size_t at = first; at < std::min(_field.wrapped.size(), first + shown);
          ++at) {
       const glm::ivec2 place{_line_left,
@@ -3756,10 +3765,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (const auto thumb = _field.scroll.thumb(_field.scroll.track(field_area(grid))))
       rects[count++] = *thumb;
     const std::size_t waited = lay_out_waited(
-        text,
-        {grid.left + static_cast<std::int32_t>(lead + head) * cell.x, grid.line},
-        cell);
-    lay_out_status(text, lead + head + waited, grid, cell);
+        text, {grid.left + static_cast<std::int32_t>(lead) * cell.x, grid.line}, cell);
+    lay_out_status(text, lead + waited, grid, cell);
     if (row < first || row >= first + shown)
       return std::nullopt;
     return VP_VIEW::Rect{
