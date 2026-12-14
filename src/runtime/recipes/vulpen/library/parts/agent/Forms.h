@@ -49,7 +49,7 @@ constexpr std::array<Form, 15> options{
       "diff"},
      {"ai revert",
       "takes back the changes of the conversation's newest turn not taken back yet, "
-      "unless a file changed since"},
+      "keeping what changed beside its lines since"},
      {"ai jobs [<value>...]",
       "lists the jobs claude started, which run apart from its turns: ai jobs <n> "
       "opens a job's log, ai jobs stop <n> stops it"},

@@ -747,8 +747,9 @@ class Agent final : public VP::Operator {
   }
 
   // ai revert: the bridge takes back the changes of the conversation's newest turn not
-  // taken back yet, unless a file changed since, and says how it went in the
-  // conversation, as an aside does; not while it answers, as that turn may change more.
+  // taken back yet, merged out of what changed beside its lines since, and says how it
+  // went in the conversation, as an aside does; not while it answers, as that turn may
+  // change more.
   void take_back(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)

@@ -106,6 +106,10 @@ if(NOT WIN32)
   vulpen_test(keys ${python} ${tests}/keys.py ${vulpen_file})
 endif()
 
+# ai revert takes back a turn's lines and keeps what changed beside them: the bridge's
+# functions on scratch git repositories, with no Claude.
+vulpen_test(agent-turns ${python} ${tests}/agent-turns.py)
+
 add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp)
 target_include_directories(barriers PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(barriers PRIVATE Vulkan::Headers)

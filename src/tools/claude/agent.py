@@ -12,8 +12,9 @@
       Vulpen that runs from its folder.
   agent.py revert MAILBOX TURN NUMBER
       Takes back the changes of conversation NUMBER's newest turn not yet taken back,
-      as the snapshots ask took around it hold them, unless a file changed since; says
-      how it went in that conversation, as TURN, and ends it.
+      as the snapshots ask took around it hold them, merged out of each file three ways,
+      unless lines changed since where it changed them; says how it went in that
+      conversation, as TURN, and ends it.
   agent.py job FILE
       Runs the job FILE names, apart from any turn, as the tool job starts it: its
       output into its log; once it ends, tells the conversation that started it, and
@@ -747,10 +748,11 @@ def revert(box: Path, turn: str, number: str) -> None:
 
 
 def taken_back(folder: Path, number: str) -> str:
-    """The newest turn of the conversation not yet taken back that changed files: its
-    changes reversed onto the working tree, its row marked taken, and N.diff the turn's
-    before it that still stands, or none. Refused, naming the files, where one changed
-    since, as the reversed changes would not apply."""
+    """The newest turn of the conversation not yet taken back that changed files: each
+    of its files merged back three ways, so what changed since beside its lines stays,
+    its row marked taken, and N.diff the turn's before it that still stands, or none.
+    Nothing is written unless every file merges: else refused, naming the files whose
+    lines changed since where the turn changed them."""
     held = folder / f"{number}.turns"
     rows = held.read_text(encoding="utf-8").splitlines() if held.is_file() else []
     standing = [at for at, row in enumerate(rows) if not row.startswith(TAKEN)]
@@ -758,17 +760,18 @@ def taken_back(folder: Path, number: str) -> str:
         return f"· #{number} has no turn that changed files left to take back"
     at = standing[-1]
     before, after, top = rows[at].split("\t", 2)
-    files = git(top, "diff", "--name-only", before, after).split()
-    reverse = git(top, "diff", "--binary", after, before)
-    try:
-        git(top, "apply", "--check", "-", given=reverse)
-    except subprocess.CalledProcessError:
-        now = snapshot(top)
-        since = set(git(top, "diff", "--name-only", after, now[1]).split()) if now else set()
-        named = [file for file in files if file in since] or files
-        return (f"· did not take back #{number}'s turn: {', '.join(named)} changed since; "
-                f"take those back by hand, or ask claude")
-    git(top, "apply", "-", given=reverse)
+    planned, clashing = {}, []
+    for path, was, now in changes(top, before, after):
+        try:
+            planned[path] = (was, *reversal(top, path, was, now))
+        except Clash:
+            clashing.append(path)
+    if clashing:
+        return (f"· did not take back #{number}'s turn: {', '.join(clashing)} changed since "
+                "where it changed them; take those back by hand, or ask claude")
+    for path, (was, current, wanted) in planned.items():
+        if wanted != current:
+            put(top, path, wanted, was[0] if was and wanted == was[1] else None)
     rows[at] = f"{TAKEN}\t{rows[at]}"
     held.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
     diff = folder / f"{number}.diff"
@@ -777,7 +780,108 @@ def taken_back(folder: Path, number: str) -> str:
         diff.write_text(git(where, "diff", earlier, later), encoding="utf-8")
     else:
         diff.unlink(missing_ok=True)
-    return f"· took back #{number}'s turn: {', '.join(files)}"
+    return f"· took back #{number}'s turn: {', '.join(planned)}"
+
+
+class Clash(Exception):
+    """A file whose lines changed since where a turn changed them, so its change cannot
+    be taken back without losing what came after."""
+
+
+# Files git keeps as content: a symbolic link or a submodule is taken back by hand.
+PLAIN_MODES = ("100644", "100755")
+
+
+def changes(top: str, before: str, after: str) -> list[tuple[str, tuple | None,
+                                                               tuple | None]]:
+    """Each file that differs from tree before to after, from the repository's top, with
+    its mode and blob on each side, None on the side where it is absent."""
+    raw = git(top, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", before, after)
+    fields, found = raw.split("\0"), []
+    for at in range(0, len(fields) - 1, 2):
+        old_mode, new_mode, old, new, _ = fields[at].lstrip(":").split(" ")
+        found.append((fields[at + 1], None if set(old) == {"0"} else (old_mode, old),
+                      None if set(new) == {"0"} else (new_mode, new)))
+    return found
+
+
+def reversal(top: str, path: str, was: tuple | None,
+             now: tuple | None) -> tuple[str | None, str | None]:
+    """The file's blob in the working tree, and the blob it holds once the turn's change
+    of it is taken back, None where it is absent: as before the turn where the file is
+    still as the turn left it, else the turn's change merged out of what is there by
+    git merge-file. A file the turn added goes only while it is as the turn left it, one
+    it deleted comes back only while it is absent. Raises Clash where it cannot."""
+    current = working_blob(top, path)
+    if any(side and side[0] not in PLAIN_MODES for side in (was, now)):
+        if current == (was and was[1]):
+            return current, current
+        raise Clash(path)
+    if current == (now and now[1]):
+        return current, was and was[1]
+    if current == (was and was[1]):
+        return current, current
+    if not (current and was and now):
+        raise Clash(path)
+    merged = merge_file(top, *(git_bytes(top, "cat-file", "blob", blob)
+                               for blob in (current, now[1], was[1])))
+    if merged is None:
+        raise Clash(path)
+    return current, stored(top, merged)
+
+
+def git_bytes(top: str, *arguments: str, given: bytes | None = None) -> bytes:
+    """What git answers in the folder, as bytes, as a file may hold any; raises where it
+    fails."""
+    return subprocess.run(["git", "-C", top, *arguments], input=given, capture_output=True,
+                          check=True, timeout=SNAPSHOT_SECONDS).stdout
+
+
+def working_blob(top: str, path: str) -> str | None:
+    """The working file as git would keep it, its line ends as the repository holds
+    them, written as a blob; None where it is absent."""
+    if not Path(top, path).is_file():
+        return None
+    return git(top, "hash-object", "-w", "--", path).strip()
+
+
+def stored(top: str, content: bytes) -> str:
+    """Content as the repository holds it, written as a blob."""
+    return git_bytes(top, "hash-object", "-w", "--no-filters", "--stdin",
+                     given=content).decode().strip()
+
+
+def merge_file(top: str, current: bytes, base: bytes, other: bytes) -> bytes | None:
+    """Current, with the change from base to other made in it too, by git merge-file
+    through files of its own; None where the two overlap, or git cannot merge them."""
+    with tempfile.TemporaryDirectory() as folder:
+        names = []
+        for name, content in (("current", current), ("base", base), ("other", other)):
+            Path(folder, name).write_bytes(content)
+            names.append(str(Path(folder, name)))
+        merged = subprocess.run(["git", "-C", top, "merge-file", "-p", *names],
+                                capture_output=True, timeout=SNAPSHOT_SECONDS)
+    return merged.stdout if merged.returncode == 0 else None
+
+
+def put(top: str, path: str, blob: str | None, mode: str | None) -> None:
+    """The working file as the blob holds it, its line ends as the person's checkout
+    keeps them, written whole through another name, so a killed run never leaves half
+    of it; removed where blob is None. Its mode stays, or becomes mode where given."""
+    file = Path(top, path)
+    if blob is None:
+        file.unlink(missing_ok=True)
+        return
+    content = git_bytes(top, "cat-file", "--filters", f"--path={path}", blob)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = file.with_name(f"{file.name}.{os.getpid()}")
+    temporary.write_bytes(content)
+    if file.exists():
+        shutil.copymode(file, temporary)
+    if mode:
+        kept = temporary.stat().st_mode
+        temporary.chmod(kept | 0o111 if mode == "100755" else kept & ~0o111)
+    temporary.replace(file)
 
 
 def holder(box: Path, left_too: bool = False) -> tuple[str, str] | None:

@@ -27,7 +27,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai remove <n>...` | removes conversations and their logs, as `ai remove #3 5`, or each held in a range, as `ai remove 1-20` |
 | `ai stop` | ends the answer that runs, as `ai #<n> stop` ends n's; the conversation keeps what it said so far |
 | `ai diff` | opens what the conversation's newest turn that changed files changed, as a diff, as `ai #<n> diff` opens n's |
-| `ai revert` | takes back the changes of the conversation's newest turn not taken back yet, as `ai #<n> revert` does n's: the files its own edits and Bash lines wrote, not one you saved meanwhile; refused, naming the files, where one changed since, and while another turn edits |
+| `ai revert` | takes back the changes of the conversation's newest turn not taken back yet, as `ai #<n> revert` does n's: the files its own edits and Bash lines wrote, not one you saved meanwhile, each merged three ways, so what changed beside its lines since stays; refused, naming the files, where lines changed since where it changed them, and while another turn edits |
 | `ai jobs` | lists the jobs Claude started, which run apart from its turns; `ai jobs <n>` opens a job's log, `ai jobs stop <n>` stops it |
 | `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above, as `ai #<n> yes` answers n; the words after `no` tell it what to do instead |
 | `ai usage` | the plan's use: the five-hour session's and the week's; after each answer, a terminal in a window also shows both at the right of its line, as `5h [===-------] 28%, week [======----] 61%` |
