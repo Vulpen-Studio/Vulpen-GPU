@@ -87,9 +87,9 @@ constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
 // Who a block's rows are, a border of blanks in a shade of their color, as the graph's
 // layer buttons show theirs: the person's ai questions in the docs' green, a node's rows
-// in the orange of who speaks, as claude's, and vulpen's, the lines typed to it with what
-// they answered and the log's, in the blue of lines to type. Inside it, words in a
-// fainter wash of that color, and what is technical, the lines typed with what they
+// in the purple of the code's keywords, as claude's, and vulpen's, the lines typed to it
+// with what they answered and the log's, in the blue of lines to type. Inside it, words
+// in a fainter wash of that color, and what is technical, the lines typed with what they
 // answered, the steps a node took and the lines it ran, and the log's, on the dark of the
 // ground, so it reads as a terminal's; a turn's state in the border's shade, by Block.
 enum class Owner : std::uint8_t { none, person, node, vulpen };
@@ -103,20 +103,14 @@ constexpr std::array<Owner, 9> owners{Owner::none,
                                       Owner::vulpen,
                                       Owner::node};
 constexpr std::uint32_t person_role = VP_VIEW::role("string");
+constexpr std::uint32_t node_role = VP_VIEW::role("keyword");
 constexpr std::uint32_t ground_role = VP_VIEW::role("background");
 constexpr std::array<std::uint32_t, 4> owner_roles{
-    0, person_role, speaker_role, VP_VIEW::role("accent")};
-constexpr std::array<std::uint32_t, 9> block_roles{0,
-                                                   0,
-                                                   person_role,
-                                                   ground_role,
-                                                   speaker_role,
-                                                   ground_role,
-                                                   ground_role,
-                                                   ground_role,
-                                                   0};
-constexpr float wash_clear = 0.95f; // words' wash; the ground's dark shows whole
-constexpr float edge_clear = 0.88f;
+    0, person_role, node_role, VP_VIEW::role("accent")};
+constexpr std::array<std::uint32_t, 9> block_roles{
+    0, 0, person_role, ground_role, node_role, ground_role, ground_role, ground_role, 0};
+constexpr float wash_clear = 0.975f; // words' wash; the ground's dark shows whole
+constexpr float edge_clear = 0.93f;
 constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
 constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
