@@ -4205,9 +4205,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Where a begun line of a conversation goes: to the terminal holding its tab in the
   // desk shown, else to the terminal of the desk shown, which takes the tab from any
   // other holding it, as a conversation goes where a person goes on in it; each named in
-  // its chats param by a line of this one, as a command has one owner. Each terminal's
-  // param is read in the view as the lines so far left it, so a second line in a frame
-  // finds what the first sent, before the terminals bind again.
+  // its chats param by a line of this one, as a command has one owner, and one whose own
+  // tab talked in it names none in its own param, the tab its terminal again, as type end
+  // leaves it, so the param never names a conversation the terminal let go. Each
+  // terminal's params are read in the view as the lines so far left it, so a second line
+  // in a frame finds what the first sent, before the terminals bind again.
   template <class Find>
   VP_VIEW::Terminal &
   chat_target(VP::Call &call, const Find &view_of, VP_VIEW::Terminal &here) {
@@ -4221,8 +4223,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           desk_holds(view_of, each->project(), current))
         return *each;
     for (VP_VIEW::Terminal *const each : *_terminals) {
-      std::vector<std::size_t> held = held_by(*call.view(_own_view), *each);
+      // Read again for each: a line sent replaced the view.
+      const VP::View &now = *call.view(_own_view);
+      std::vector<std::size_t> held = held_by(now, *each);
       const bool holds = std::ranges::find(held, chat) != held.end();
+      const bool own = number_in(each->own_in(now)) == chat;
       if (each == &here && !holds)
         held.push_back(chat);
       else if (each != &here && holds)
@@ -4230,6 +4235,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       else
         continue;
       call.commands().send(chats_line(each->name(), held));
+      if (own && each != &here)
+        call.commands().send(param_line(each->name(), own_param, {}));
     }
     return here;
   }
