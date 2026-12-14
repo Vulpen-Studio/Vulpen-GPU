@@ -82,15 +82,15 @@ std::uint32_t role_of(const VP::Logged &line) {
 
 // What a row of the scrollback is, which its colors follow: a line typed, a node's name
 // over what it printed, a line a node ran, a step it took, a row of what that printed, a
-// row of help, the dots that wait for a node's next row, or any other.
-enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help, wait };
+// row of help, or any other.
+enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help };
 
 // The kind of block a row is in, which its owner's frame and its own faint fill show: the
 // person's ai question, and their lines with what those answer; a node's words, the steps
 // it took with what they gave, as claude's commands, and the lines it ran with what those
 // answered; the log's lines; a blank row parting blocks, which nothing frames; none for
-// a row whose kind its keep finds; and a turn's state, the dots waiting with its time and
-// tokens and the step saying it ended, shown in its owner's border.
+// a row whose kind its keep finds; and a turn's state, the step saying it ended, shown
+// in its owner's border.
 enum class Block : std::uint8_t {
   none,
   gap,
@@ -316,15 +316,6 @@ struct Piece {
   bool cut = false;
 };
 
-// The dots' first row, and who spoke last before them and whether it printed the newest
-// row, so the dots go whole as another speaker's row comes.
-struct Dots {
-  std::size_t row = 0;
-  std::string speaker;
-  bool printing = false;
-  std::size_t own = 0; // the dots' own row, after the blank row of steps above them
-};
-
 // A row as pieces as wide as the columns, the newest last, its words kept whole. The
 // pieces after its first hang under its words, past a line's prompt or a step's dot, or
 // under an answer's last column, while that leaves them half the columns, so a wrapped
@@ -375,14 +366,13 @@ struct Rows {
   Block block = Block::none; // the kind of the newest row that is no gap
   // Who the dots wait for, a node or a node's conversation, none for none, and when each
   // began to be waited for, from which the time beside the dots counts; the frame one
-  // last printed, or the wait began, from which the dots count; and the row the dots
-  // brought first, with who spoke last before them and whether it printed the newest row;
-  // and what each wrote so far, as its node counts it, as 2.1k, empty where unknown.
+  // last printed, or the wait began, from which the dots count; and what each wrote so
+  // far, as its node counts it, as 2.1k, empty where unknown. They show on the row above
+  // the line typed.
   std::vector<std::string> waited;
   std::vector<std::chrono::steady_clock::time_point> waited_from;
   std::vector<std::string> waited_used;
   std::uint64_t waited_since = 0;
-  Dots dots;
   // The line typed or run last whose answer is not known yet, by its row counted from
   // the first ever kept, and the frame it came in, as a refusal comes in the log the
   // frame after.

@@ -702,8 +702,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          "may come next, as Tab lists them");
     _wait =
         node.command("type wait [<value>...]",
-                     "shows dots running where a node's next row lands here, while it "
-                     "works on it, as the agent part sends while claude thinks: the "
+                     "shows dots running behind the head of the line typed, on the row "
+                     "above it, while a node works, as the agent part sends while "
+                     "claude thinks: the "
                      "node, then each of its conversations working, as #3, whose rows "
                      "show under its name and mark, with what its turn wrote so far "
                      "after =, as #3=2.1k, shown beside the time as 2.1k tokens; alone, "
@@ -945,11 +946,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (grid().room)
       for (const VP::Event &event : _typed->to(_name))
         edit(frame, event);
-    each_tab([&](std::size_t) {
-      if (!_rows.waited.empty() &&
-          (_rows.scrollback.empty() || _rows.scrollback.back().look != Look::wait))
-        keep_dots();
-    });
     lay_out(frame);
   }
 
@@ -2637,9 +2633,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A band ends with a blank row of its own once a row of another kind comes, or another
-  // node's, the dots going first with what they brought.
+  // node's.
   void end_band() {
-    drop_dots(true);
     if (std::exchange(_rows.printing, false))
       keep({.spoken = true});
   }
@@ -2668,43 +2663,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return std::ranges::find(_rows.waited, speaker) != _rows.waited.end();
   }
 
-  // The dots, where the speaker waited for prints its next row, the one that spoke last
-  // if it is waited for, else the first: past the blank row and its name that row would
-  // bring, so the row takes the dots' place as it comes. What came before them is kept,
-  // so they go whole as another speaker's row comes.
-  void keep_dots() {
-    _rows.dots = {.row = _rows.dropped + _rows.scrollback.size(),
-                  .speaker = _rows.speaker,
-                  .printing = _rows.printing};
-    speak(waits_for(_rows.speaker) ? std::string(_rows.speaker) : _rows.waited.front());
-    _rows.dots.own = _rows.dropped + _rows.scrollback.size();
-    keep({.text = std::string(waiting_dots),
-          .role = VP_VIEW::role("muted"),
-          .indent = answer_indent,
-          .look = Look::wait,
-          .spoken = true});
-  }
-
-  // The dots give their place to the row that comes, as the newest row, with their
-  // pieces; whole, with the blank rows and the name they brought, to a row of another
-  // speaker, so no name stays with nothing under it.
-  void drop_dots(bool whole) {
-    if (_rows.scrollback.empty() || _rows.scrollback.back().look != Look::wait)
-      return;
-    const std::size_t from =
-        std::max(whole ? _rows.dots.row : _rows.dots.own, _rows.dropped);
-    while (!_rows.scrollback.empty() && _rows.dropped + _rows.scrollback.size() > from) {
-      const std::size_t row = _rows.dropped + _rows.scrollback.size() - 1;
-      _rows.scrollback.pop_back();
-      while (!_rows.pieces.empty() && _rows.pieces.back().row == row)
-        _rows.pieces.pop_back();
-    }
-    if (whole) {
-      _rows.speaker = std::move(_rows.dots.speaker);
-      _rows.printing = _rows.dots.printing;
-    }
-  }
-
   // How many of the dots show this frame.
   std::size_t dots_shown() const {
     return (_frame - std::min(_frame, _rows.waited_since)) / dot_frames %
@@ -2725,8 +2683,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // after it. A blank row first or after a blank row is none, but a band's blank row,
   // which pads it, first too, and the blank rows parting two owners' blocks.
   void keep(Shown row) {
-    if (row.look != Look::wait)
-      drop_dots(false);
     if (row.text.empty() && row.block == Block::none &&
         (_rows.scrollback.empty() ? !row.spoken
                                   : _rows.scrollback.back().text.empty() &&
@@ -2820,13 +2776,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // rows starting with a blank under the line, the steps it took, and its words; a blank
   // row of no role and not printed a gap; any other in the block of the rows before it,
   // as what a line typed answers, or the log's. A blank row a node prints under its steps
-  // is of theirs, and the dots and the step saying a turn ended are its state.
+  // is of theirs, and the step saying a turn ended is its state.
   Block block_of(const Shown &row) const {
-    if (row.look == Look::wait ||
-        (row.spoken && row.look == Look::step &&
-         std::ranges::any_of(ended_words, [&](std::string_view words) {
-           return std::string_view(row.text).substr(row.lead).starts_with(words);
-         })))
+    if (row.spoken && row.look == Look::step &&
+        std::ranges::any_of(ended_words, [&](std::string_view words) {
+          return std::string_view(row.text).substr(row.lead).starts_with(words);
+        }))
       return Block::state;
     if (row.look == Look::typed)
       return row.head > 0 ? Block::asked : Block::typed;
@@ -3275,8 +3230,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          : std::string_view::npos);
       if (const auto dot = dot_of(kept, piece, at, cell))
         rects[count++] = *dot;
-      if (kept.look == Look::wait)
-        lay_out_waited(text, at, cell);
       if (_hovered && _hovered->row == piece.row)
         if (const auto under = underline(piece, _hovered->reference, at, cell))
           rects[count++] = *under;
@@ -3309,15 +3262,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         .role = VP_VIEW::role("accent")};
   }
 
-  // Beside the dots, how long who they wait for has been waited for, as 14 s, 2 min 5 s
-  // or 1 h 3 min, from its first second, so a long turn shows it still goes on, and what
-  // it wrote so far where its node says, as 2.1k tokens: the speaker over the dots, else
-  // the first waited for. Written into a buffer of its own, so a frame allocates nothing
-  // for it (CPP10).
-  void lay_out_waited(Labels &text, glm::ivec2 at, glm::ivec2 cell) const {
-    if (_rows.waited.empty() || _rows.waited_from.size() != _rows.waited.size() ||
+  // Behind the head of the line typed, on the row above it, which holds nothing typed, as
+  // the status beside it: dots running in the color of a node's rows while one this tab
+  // waits for works, then how long it has been waited for, as 14 s, 2 min 5 s or 1 h 3
+  // min, from its first second, so a long turn shows it still goes on, and what it wrote
+  // so far where its node says, as 2.1k tokens: the speaker's, else the first waited
+  // for's. The rows keep their room for what it prints. Written into a buffer of its own,
+  // so a frame allocates nothing for it (CPP10). The columns it takes.
+  std::size_t lay_out_waited(Labels &text, glm::ivec2 at, glm::ivec2 cell) const {
+    if (head_row() == 0 || _rows.waited.empty() ||
+        _rows.waited_from.size() != _rows.waited.size() ||
         _rows.waited_used.size() != _rows.waited.size())
-      return;
+      return 0;
+    add_words(text, waiting_dots.substr(0, dots_shown()), at, cell, node_role);
     const auto held = std::ranges::find(_rows.waited, _rows.speaker);
     const auto index = static_cast<std::size_t>(
         held == _rows.waited.end() ? 0 : held - _rows.waited.begin());
@@ -3325,7 +3282,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                              std::chrono::steady_clock::now() - _rows.waited_from[index])
                              .count();
     if (seconds < 1)
-      return;
+      return waiting_dots.size();
     std::array<char, waited_most> written{};
     auto end = seconds < 60
                    ? std::format_to_n(written.data(), written.size(), "{} s", seconds).out
@@ -3355,6 +3312,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                    static_cast<std::uint32_t>(cell.y)),
               .role = VP_VIEW::role("muted")},
              shown);
+    return waiting_dots.size() + column_gap.size() + shown.size();
   }
 
   // Each run of rows of one owner, the person's, a node's or the log's, bordered in a
@@ -3466,8 +3424,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t made = runs_of(row, _ids, runs);
     const std::size_t first = piece.bytes.from;
     const std::size_t past =
-        std::min(row.look == Look::wait ? std::min(shown_end(piece), first + dots_shown())
-                                        : shown_end(piece),
+        std::min(shown_end(piece),
                  most == std::string_view::npos ? std::string_view::npos : first + most);
     for (std::size_t at_run = 0; at_run < made; ++at_run) {
       const std::size_t end = at_run + 1 < made ? runs[at_run + 1].from : row.text.size();
@@ -3758,7 +3715,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (const auto thumb = _field.scroll.thumb(_field.scroll.track(field_area(grid))))
       rects[count++] = *thumb;
-    lay_out_status(text, start.size() + head, grid, cell);
+    const std::size_t waited = lay_out_waited(
+        text,
+        {grid.left + static_cast<std::int32_t>(start.size() + head) * cell.x, grid.line},
+        cell);
+    lay_out_status(text, start.size() + head + waited, grid, cell);
     if (row < first || row >= first + shown)
       return std::nullopt;
     return VP_VIEW::Rect{
@@ -4203,8 +4164,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       }
       _rows.waited = std::move(waited);
       _rows.waited_from = std::move(from);
-      if (_rows.waited.empty())
-        drop_dots(true);
     });
   }
 
