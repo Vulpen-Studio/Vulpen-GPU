@@ -244,6 +244,7 @@ class Desks final : public VP::Operator {
     show(frame);
     if (std::exchange(_changed, false)) {
       gain(frame);
+      check_chains(frame);
       keep(frame);
     }
     name_tabs();
@@ -1143,6 +1144,42 @@ class Desks final : public VP::Operator {
     return closing;
   }
 
+  // Each chain has one head, the member whose port reaches no before, which registers the
+  // chain's commands: with two, both register them, one is refused, and a node stays in
+  // error. So once an edit rebuilt the view, every desk's member of each chain and every
+  // member inside a desk, as a copy a split added, is walked to its head, and a chain
+  // with more than one is named in the log with its heads, once for each set of them: a
+  // warning, as an error each frame would take the window out of perform mode (A02).
+  void check_chains(VP::Cook &frame) {
+    const VP::View &own = *frame.view(_view);
+    _heads.resize(_chains.size());
+    for (std::size_t at = 0; at < _chains.size(); ++at) {
+      const Chain &chain = _chains[at];
+      std::vector<std::string> members;
+      for (const Desk &desk : _desks)
+        if (std::string member = member_of(own, desk.name, chain);
+            holds_member(own, member))
+          members.push_back(std::move(member));
+      for (const VP::Connection &each : own.connections)
+        if (each.from.port == chain.port && VP::within(each.from.node, _name))
+          members.push_back(each.from.node);
+      const std::vector<std::string> heads = chain_heads(own, members, chain.port);
+      std::string named = heads.size() > 1 ? VP::joined(heads) : std::string();
+      if (named == _heads[at])
+        continue;
+      _heads[at] = std::move(named);
+      if (!_heads[at].empty())
+        frame.log(VP::Level::warn,
+                  std::format("the desks' chain {}:{} has {} heads, {}, so its commands "
+                              "register twice: each member but the last hands it on to "
+                              "the next one's before",
+                              chain.member,
+                              chain.port,
+                              heads.size(),
+                              _heads[at]));
+    }
+  }
+
   // The members of a chain, the first first: the last, the start view's desk's, else, as
   // that desk left its kind of panel out, one handing the chain on to none, and the ones
   // before it, each the one its before reaches from; none while no desk holds one. The
@@ -1421,6 +1458,9 @@ class Desks final : public VP::Operator {
   // as its panels param names it; none for none.
   std::string _panels;
   std::vector<Chain> _chains;
+  // The heads of each chain the log named last, joined, a chain each; empty while it has
+  // one.
+  std::vector<std::string> _heads;
   // The recipes of nodes another part adds in a desk, which a desk's file leaves to it.
   std::vector<std::string> _leave;
   // The panel the desks sit in, as its seat param names it, and the
