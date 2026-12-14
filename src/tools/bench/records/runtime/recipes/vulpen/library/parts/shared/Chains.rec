@@ -1,0 +1,65 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/shared/Chains.h, a call each (src/tools/bench/bench.py).
+
+## Chains.h/chain_closing
+cli's graph: ["node remove keep ide.desks.cli.graph"] -> heads ["ide.desks.life.graph.graph"]
+life's copy: ["node remove keep ide.desks.life.graph2", "connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.life.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+life's desk: ["node remove keep ide.desks.life", "connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+life's graphs: ["node remove keep ide.desks.life.graph2", "node remove keep ide.desks.life.graph", "connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+life's last: ["node remove keep ide.desks.life.graph", "connect life.graph2-graphs ide.desks.life.graph2.graph.graphs ide.desks.life.docking.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+nothing: [] -> heads ["ide.desks.cli.graph.graph"]
+wave's desk: ["node remove keep ide.desks.wave"] -> heads ["ide.desks.cli.graph.graph"]
+
+## Chains.h/chain_first_within
+desks, "ide.desks.cli.graph.graph" within "ide.desks" -> "ide.desks.wave.graph.graph"
+desks, "ide.desks.cli.graph.graph" within "ide.desks.cli" -> "ide.desks.cli.graph.graph"
+desks, "ide.desks.life.graph.graph" within "ide.desks.life" -> "ide.desks.life.graph2.graph"
+desks, "nowhere" within "ide.desks" -> "nowhere"
+looped, "ide.desks.life.graph.graph" within "ide.desks" -> "ide.desks.life.graph2.graph"
+
+## Chains.h/chain_head
+desks, "ide.desks.cli.graph.graph" -> "ide.desks.cli.graph.graph"
+desks, "ide.desks.wave.docking" -> "ide.room.docking"
+desks, "ide.desks.wave.graph.graph" -> "ide.desks.cli.graph.graph"
+desks, "nowhere" -> "nowhere"
+looped, "ide.desks.wave.graph.graph" -> "ide.desks.life.graph2.graph"
+unjoined, "ide.desks.life.graph2.graph" -> "ide.desks.life.graph.graph"
+
+## Chains.h/chain_heads
+desks -> ["ide.desks.cli.graph.graph"]
+looped -> ["ide.desks.life.graph2.graph", "ide.desks.life.graph.graph", "ide.desks.wave.graph.graph", "ide.desks.cli.graph.graph"]
+none -> []
+unjoined -> ["ide.desks.cli.graph.graph", "ide.desks.life.graph.graph"]
+
+## Chains.h/chain_joining
+desks: ["connect cli.graphs ide.desks.cli.graph.graph.graphs ide.desks.wave.graph.graph.before"] -> "connect cli.graphs ide.desks.cli.graph.graph.graphs ide.desks.wave.graph.graph.before" refused: "connection cli.graphs would close a cycle through ide.desks.wave.graph.graph"
+life's graph alone: ["connect joined ide.desks.life.graph.graph.graphs ide.desks.wave.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+unjoined: ["connect life.graphs ide.desks.life.graph.graph.graphs ide.desks.wave.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+
+## Chains.h/chain_next
+"ide.desks.cli.docking" by dockings -> "ide.room.docking"
+"ide.desks.cli.graph.graph" by graphs -> ""
+"ide.desks.life.graph.graph" by graphs -> "ide.desks.cli.graph.graph"
+"ide.desks.wave.graph.graph" by dockings -> ""
+"ide.desks.wave.graph.graph" by graphs -> "ide.desks.life.graph2.graph"
+"ide.room.docking" by dockings -> ""
+"nowhere" by graphs -> ""
+
+## Chains.h/chain_previous
+"ide.desks.cli.graph.graph" -> "ide.desks.life.graph.graph"
+"ide.desks.life.graph2.graph" -> "ide.desks.wave.graph.graph"
+"ide.desks.wave.graph.graph" -> ""
+"ide.room.docking" -> "ide.desks.cli.docking"
+"nowhere" -> ""
+
+## Chains.h/chain_splicing
+cli: ["disconnect life.graphs", "connect life.graphs ide.desks.life.graph.graph.graphs ide.desks.life.docking.graphs ide.desks.cli.graph3.graph.before", "connect cli.graph3-graphs ide.desks.cli.graph3.graph.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+life: ["disconnect life.graph2-graphs", "connect life.graph2-graphs ide.desks.life.graph2.graph.graphs ide.desks.life.graph3.graph.before", "connect life.graph3-graphs ide.desks.life.graph3.graph.graphs ide.desks.life.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+wave: ["connect wave.graph3-graphs ide.desks.wave.graph3.graph.graphs ide.desks.wave.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+
+## Chains.h/chain_to
+desks, "ide.desks.cli.graph.graph" -> ["ide.desks.wave.graph.graph", "ide.desks.life.graph2.graph", "ide.desks.life.graph.graph", "ide.desks.cli.graph.graph"]
+desks, "ide.desks.life.graph.graph" -> ["ide.desks.wave.graph.graph", "ide.desks.life.graph2.graph", "ide.desks.life.graph.graph"]
+desks, "ide.room.docking" -> ["ide.desks.wave.docking", "ide.desks.life.docking", "ide.desks.cli.docking", "ide.room.docking"]
+desks, "nowhere" -> ["nowhere"]
+looped, "ide.desks.life.graph.graph" -> ["ide.desks.wave.graph.graph", "ide.desks.life.graph2.graph", "ide.desks.life.graph.graph"]
+unjoined, "ide.desks.life.graph.graph" -> ["ide.desks.life.graph2.graph", "ide.desks.life.graph.graph"]
