@@ -1827,7 +1827,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _field.line.erase(_field.caret,
                         _control ? word_after(_field.line, _field.caret) - _field.caret
                                  : 1);
-    else if (const std::optional<std::size_t> to = moved(key))
+    else if (const std::string_view rest = ghost(); key == "right" && !rest.empty()) {
+      _field.line.append(rest);
+      _field.caret = _field.line.size();
+    } else if (const std::optional<std::size_t> to = moved(key))
       _field.caret = *to;
     else if ((key == "up" || key == "down") && !step_row(key == "up"))
       recall(key == "up");
@@ -2983,6 +2986,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // the area wraps, and the line typed scrolls to keep the caret in view.
   void lay_out(VP::Cook &frame) {
     rewrap();
+    mark_unknown(frame);
     const VP_VIEW::Rect &area = *_area;
     const Grid grid = this->grid();
     const std::int32_t rule = grid.rule;
@@ -3846,6 +3850,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (const auto thumb = _field.scroll.thumb(_field.scroll.track(field_area(grid))))
       rects[count++] = *thumb;
+    // The ghost after the caret, in the muted grey, as much as the row leaves room for.
+    if (const std::string_view rest = ghost();
+        !rest.empty() && focused() && row >= first && row < first + shown)
+      add_words(
+          text,
+          rest.substr(
+              0,
+              static_cast<std::size_t>(std::max(
+                  grid.columns - static_cast<std::int32_t>(typed_column() + column), 0))),
+          {_line_left + static_cast<std::int32_t>(column) * cell.x,
+           grid.typed + static_cast<std::int32_t>(row - first) * cell.y},
+          cell,
+          VP_VIEW::role("muted"));
     const std::size_t waited = lay_out_waited(
         text, {grid.left + static_cast<std::int32_t>(lead) * cell.x, grid.line}, cell);
     lay_out_status(text, lead + waited, grid, cell);
@@ -3901,20 +3918,69 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A row of the field: a sticky word as a line to type and its words as words, or the
-  // whole as a line to type, as the line shows once sent.
+  // whole as a line to type, as the line shows once sent; a first word no command starts
+  // with in the error's red, as fish marks one before it is sent.
   void lay_out_wrapped(Labels &text,
                        const Wrapped &row,
                        glm::ivec2 at,
                        glm::ivec2 cell) const {
     const std::size_t head = sticky_head(_field.line);
-    const std::size_t split = std::clamp(head, row.from, row.to);
     const std::string_view line = _field.line;
-    add_words(text, line.substr(row.from, split - row.from), at, cell, sticky_role);
-    add_words(text,
-              line.substr(split, row.to - split),
-              at + glm::ivec2(static_cast<std::int32_t>(split - row.from) * cell.x, 0),
-              cell,
-              head > 0 ? VP_VIEW::role("text") : VP_VIEW::role("highlight"));
+    const auto role_at = [&](std::size_t byte) {
+      return byte < head                                        ? sticky_role
+             : byte >= _unknown.first && byte < _unknown.second ? VP_VIEW::role("error")
+             : head > 0                                         ? VP_VIEW::role("text")
+                        : VP_VIEW::role("highlight");
+    };
+    for (std::size_t from = row.from; from < row.to;) {
+      std::size_t to = from + 1;
+      while (to < row.to && role_at(to) == role_at(from))
+        ++to;
+      add_words(text,
+                line.substr(from, to - from),
+                at + glm::ivec2(static_cast<std::int32_t>(from - row.from) * cell.x, 0),
+                cell,
+                role_at(from));
+      from = to;
+    }
+  }
+
+  // The bytes of the line's first word, past a view it addresses, while no command starts
+  // with it; none for a sticky line, whose words go to whom it talks to. Checked once the
+  // line changed, so a frame allocates nothing for it (CPP10).
+  void mark_unknown(VP::Cook &frame) {
+    if (_checked == _field.line)
+      return;
+    _checked = _field.line;
+    _unknown = {};
+    if (_finder || _field.finding || sticky_head(_field.line) > 0)
+      return;
+    std::vector<std::string_view> each = VP::words_in(_field.line);
+    if (!each.empty() && each.front().ends_with(':'))
+      each.erase(each.begin());
+    if (each.empty())
+      return;
+    const std::vector<VP::Usage> usages = frame.commands().usages();
+    if (std::ranges::any_of(usages, [&](const VP::Usage &usage) {
+          return VP::words_in(usage.usage).front().starts_with(each.front());
+        }))
+      return;
+    const auto from = static_cast<std::size_t>(each.front().data() - _field.line.data());
+    _unknown = {from, from + each.front().size()};
+  }
+
+  // The rest of the newest line sent that starts as the line typed does, while the caret
+  // ends it in a window, as fish suggests one; right takes it. None for a line holding
+  // nothing, a sticky line, a search or a selection, nor from a line of several rows.
+  std::string_view ghost() const {
+    if (!_window || _finder || _field.finding || _field.from || _field.line.empty() ||
+        _field.caret != _field.line.size() || sticky_head(_field.line) > 0)
+      return {};
+    for (auto each = _history.rbegin(); each != _history.rend(); ++each)
+      if (each->size() > _field.line.size() && each->starts_with(_field.line) &&
+          each->find('\n') == std::string::npos)
+        return std::string_view(*each).substr(_field.line.size());
+    return {};
   }
 
   // Behind what is selected of a row of the field.
@@ -4578,6 +4644,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   Caret _blink; // the caret's mark, as it blinks
   std::vector<std::string> _history;
   std::size_t _recalled = 0;        // the line recalled; past the history for a new one
+  // The line typed as mark_unknown last checked it, and the bytes of its first word while
+  // no command starts with it, empty for none.
+  std::string _checked;
+  std::pair<std::size_t, std::size_t> _unknown{};
   std::vector<std::string> _sticky; // the words that stay typed, from its sticky param
   // As a find bar: the node whose control+f opens it, held as its keys say, the view its
   // lines go to, whether it is open, what the last find answered, and the Rect it leaves
