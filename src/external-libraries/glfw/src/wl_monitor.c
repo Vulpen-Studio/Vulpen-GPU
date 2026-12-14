@@ -192,6 +192,24 @@ void _glfwAddOutputWayland(uint32_t name, uint32_t version)
 
 void _glfwFreeMonitorWayland(_GLFWmonitor* monitor)
 {
+    // Vulpen: a window on the output never hears it leave once the output is destroyed,
+    // as the leave then names no output, so it is dropped from each window's outputs
+    // here, and their scale follows the outputs left.
+    for (_GLFWwindow* window = _glfw.windowListHead;  window;  window = window->next)
+    {
+        for (size_t i = 0; i < window->wl.outputScaleCount; i++)
+        {
+            if (window->wl.outputScales[i].output == monitor->wl.output)
+            {
+                window->wl.outputScales[i] =
+                    window->wl.outputScales[window->wl.outputScaleCount - 1];
+                window->wl.outputScaleCount--;
+                _glfwUpdateBufferScaleFromOutputsWayland(window);
+                break;
+            }
+        }
+    }
+
     if (monitor->wl.output)
         wl_output_destroy(monitor->wl.output);
 }

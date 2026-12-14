@@ -590,6 +590,11 @@ static void surfaceHandleEnter(void* userData,
                                struct wl_surface* surface,
                                struct wl_output* output)
 {
+    // Vulpen: an output removed, as a monitor turned off, comes as no output here once
+    // its wl_output is destroyed, and the tag of none is read from address 0x48.
+    if (!output)
+        return;
+
     if (wl_proxy_get_tag((struct wl_proxy*) output) != &_glfw.wl.tag)
         return;
 
@@ -617,6 +622,11 @@ static void surfaceHandleLeave(void* userData,
                                struct wl_surface* surface,
                                struct wl_output* output)
 {
+    // Vulpen: an output removed, as a monitor turned off, comes as no output here once
+    // its wl_output is destroyed, and the tag of none is read from address 0x48.
+    if (!output)
+        return;
+
     if (wl_proxy_get_tag((struct wl_proxy*) output) != &_glfw.wl.tag)
         return;
 

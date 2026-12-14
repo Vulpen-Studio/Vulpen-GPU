@@ -21,14 +21,14 @@ Code lines, each part with all its subfolders. Vulpen is the program: `src/main.
 
 | Language | Vulpen | `runtime/` | `baseclasses/` | `external-libraries/` | `tools/` |
 | --- | --: | --: | --: | --: | --: |
-| C | 0 | 0 | 0 | 21083 | 0 |
+| C | 0 | 0 | 0 | 21101 | 0 |
 | C++ | 48476 | 42817 | 5645 | 110771 | 21860 |
 | CMake | 414 | 414 | 0 | 502 | 187 |
 | GLSL | 606 | 494 | 112 | 0 | 296 |
 | Manifest | 796 | 796 | 0 | 0 | 70 |
 | Objective-C | 0 | 0 | 0 | 3206 | 0 |
 | Python | 0 | 0 | 0 | 0 | 11000 |
-| **Total** | 50292 | 44521 | 5757 | 135562 | 33413 |
+| **Total** | 50292 | 44521 | 5757 | 135580 | 33413 |
 
 ## By folder
 
