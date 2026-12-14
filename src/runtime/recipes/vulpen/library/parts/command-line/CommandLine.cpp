@@ -162,8 +162,12 @@ constexpr std::string_view find_prompt =
     "find: "; // the line a search's words are typed on
 // The prompt the field shows takes at most a half of its columns.
 constexpr std::int32_t prompt_share = 2;
-// Under the prompt's row, the columns the line typed starts in from the left.
-constexpr std::size_t head_indent = 1;
+// Under the head's row, the columns the line typed starts in from the left: past the >
+// that leads its first row, flush with the folder above it.
+constexpr std::size_t head_indent = prompt_end.size();
+// The grey of the head row's words, its folder and the status: on the strips' ground the
+// muted grey reads too faint, so the files' grey, as the tree shows them.
+constexpr std::string_view head_words_role = "file";
 // Where each tab's words typed are kept, in the view's folder, so a run started anew or
 // the part swapped in anew gives them back; and how many frames apart they are written.
 constexpr std::string_view drafts_folder = ".vulpen/typed";
@@ -204,11 +208,11 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 // A row's runs of color, a Label each, a step's cut mark, the prompt's and each field
 // row's two, a problem's fix label, the time beside the dots, and the status.
 constexpr std::uint32_t label_room = 6 * rows_most + 11;
-// The ground, the rule above the field, the caret, the three bars' thumbs, the place
-// pressed in the rows, the line under the reference pointed at, a row shown's band, its
-// selection, its step's dot or item's bullet and the rule above a sticky line, and a
-// field row's selection.
-constexpr std::uint32_t rect_room = 9 + 8 * rows_most;
+// The ground, the head row's ground, the rule above the field, the caret, the three bars'
+// thumbs, the place pressed in the rows, the line under the reference pointed at, a row
+// shown's band, its selection, its step's dot or item's bullet and the rule above a
+// sticky line, and a field row's selection.
+constexpr std::uint32_t rect_room = 10 + 8 * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -1159,15 +1163,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return head > 0 && head < line.size() && line[head] == ' ' ? head + 1 : 0;
   }
 
-  // In a window the field's first row shows the prompt and the head alone, as path> ai,
-  // and what is typed starts on the row under it, a column in from the left, so it has
-  // the field's width whatever the prompt's length, and stays there as ai comes and goes:
-  // 1, that row; 0 in a search, whose words follow its prompt, and at a terminal.
+  // In a window the field's first row shows the folder and the head alone, as path ai,
+  // on the ground of the panels' strips, as it is no row to type in; what is typed starts
+  // on the row under it, past the > leading it, flush with the folder, so it has the
+  // field's width whatever the folder's length, and stays there as ai comes and goes: 1,
+  // that row; 0 in a search, whose words follow its prompt, and at a terminal.
   std::int32_t head_row() const {
     return _window && !_finder && !_field.finding ? 1 : 0;
   }
 
-  // The column of the field the line typed starts in: a column in under the prompt's row,
+  // The column of the field the line typed starts in: past the > under the head's row,
   // else past the prompt.
   std::size_t typed_column() const {
     return head_row() > 0 ? head_indent : shown_prompt().size();
@@ -2910,6 +2915,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                            static_cast<std::uint32_t>(held ? rule_held : rule_width)},
                 .role = held ? VP_VIEW::role("accent") : VP_VIEW::role("border")};
     std::uint32_t count = 2;
+    // The head row on the strips' ground, under the rule.
+    if (head_row() > 0) {
+      rects[count++] = rects[1];
+      rects[1] = {
+          .offset = {area.offset.x, rule},
+          .extent = {area.extent.x, static_cast<std::uint32_t>(grid.typed - rule)},
+          .role = VP_VIEW::role("panel")};
+    }
     Labels text{frame.write(_labels),
                 frame.write(_characters),
                 static_cast<float>(_font->font.cell.x)};
@@ -3704,10 +3717,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The field: the prompt at its top, then the line typed as it wraps, each row under the
-  // first's words, or in a conversation's tab the head beside the prompt alone and the
-  // rows under it, as many as show from the field's first, which follows the caret as it
-  // moves; behind them what is selected, and down its right edge a bar while rows do not
-  // show. The caret, while its row shows.
+  // first's words, or in a window the folder and the head alone on its first row and the
+  // rows under it, the first led by the >, as many as show from the field's first, which
+  // follows the caret as it moves; behind them what is selected, and down its right edge
+  // a bar while rows do not show. The caret, while its row shows.
   std::optional<VP_VIEW::Rect> lay_out_field(Labels &text,
                                              std::span<VP_VIEW::Rect> rects,
                                              std::uint32_t &count,
@@ -3715,11 +3728,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const glm::ivec2 cell(_font->font.cell);
     const std::string start = shown_prompt();
     const std::size_t head = hang(_field.line);
+    const bool headed = head_row() > 0;
+    // Its folder alone on the head row, the head a column past it.
+    const std::string_view folder =
+        headed && start.ends_with(prompt_end)
+            ? std::string_view(start).substr(0, start.size() - prompt_end.size())
+            : std::string_view(start);
+    const std::size_t lead =
+        headed ? folder.size() + (folder.empty() ? 0 : 1) : start.size();
     _line_left = grid.left + static_cast<std::int32_t>(typed_column()) * cell.x;
-    lay_out_prompt(text, start, {grid.left, grid.line}, cell);
+    if (headed)
+      add_words(
+          text, folder, {grid.left, grid.line}, cell, VP_VIEW::role(head_words_role));
+    else
+      lay_out_prompt(text, start, {grid.left, grid.line}, cell);
     add_words(text,
               std::string_view(_field.line).substr(0, head),
-              {grid.left + static_cast<std::int32_t>(start.size()) * cell.x, grid.line},
+              {grid.left + static_cast<std::int32_t>(lead) * cell.x, grid.line},
               cell,
               sticky_role);
     const auto shown = static_cast<std::size_t>(field_rows());
@@ -3731,6 +3756,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         std::pair{_field.caret, _field.line.size()})
       _field.scroll.show(row);
     const std::size_t first = _field.scroll.first();
+    if (headed && first == 0)
+      lay_out_prompt(text, prompt_end, {grid.left, grid.typed}, cell);
     for (std::size_t at = first; at < std::min(_field.wrapped.size(), first + shown);
          ++at) {
       const glm::ivec2 place{_line_left,
@@ -3743,9 +3770,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       rects[count++] = *thumb;
     const std::size_t waited = lay_out_waited(
         text,
-        {grid.left + static_cast<std::int32_t>(start.size() + head) * cell.x, grid.line},
+        {grid.left + static_cast<std::int32_t>(lead + head) * cell.x, grid.line},
         cell);
-    lay_out_status(text, start.size() + head + waited, grid, cell);
+    lay_out_status(text, lead + head + waited, grid, cell);
     if (row < first || row >= first + shown)
       return std::nullopt;
     return VP_VIEW::Rect{
@@ -3755,10 +3782,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         .role = VP_VIEW::role("accent")};
   }
 
-  // The status, as type status sent it, at the right of the field's first row, muted,
-  // where the prompt and the words there leave it room and a gap: the first row of the
-  // line typed shown, or the head row, which holds none; else none, so it never covers
-  // what is typed. The conversation the field talks in shows its own words before it.
+  // The status, as type status sent it, at the right of the field's first row, muted, or
+  // on the head row's ground in its grey, where the prompt and the words there leave it
+  // room and a gap: the first row of the line typed shown, or the head row, which holds
+  // none; else none, so it never covers what is typed. The conversation the field talks
+  // in shows its own words before it.
   void
   lay_out_status(Labels &text, std::size_t prompt, const Grid &grid, glm::ivec2 cell) {
     const std::size_t first = _field.scroll.first();
@@ -3780,7 +3808,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                 words,
                 {grid.left + static_cast<std::int32_t>(from) * cell.x, grid.line},
                 cell,
-                VP_VIEW::role("muted"));
+                head_row() > 0 ? VP_VIEW::role(head_words_role) : VP_VIEW::role("muted"));
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.
