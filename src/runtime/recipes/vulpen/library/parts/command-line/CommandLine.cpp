@@ -978,8 +978,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // refusal too, to that tab; any other to the own tab, which so keeps the terminal's
   // own lines, a warning or an error marking it while another tab shows, so no problem
   // hides behind a tab (A02). A terminal holding its conversations' tabs alone shows
-  // only their rows and the answers to its lines. A row every terminal takes, while
-  // another's line waits for its answer, is that one's.
+  // only their rows, the answers to its lines, and a warning or an error, in the tab in
+  // front, as it has no own tab to mark. A row every terminal takes, while another's
+  // line waits for its answer, is that one's.
   void route(const VP::Logged &line, std::size_t answered, bool elsewhere) {
     const std::size_t of = chat_of(line);
     if (of > 0 && !tab_of(of)) {
@@ -990,8 +991,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     }
     const std::size_t chat = of > 0 ? of : answered;
-    if (chat == 0 && (_chats_alone || (elsewhere && everyones(line))))
+    if (chat == 0 && ((elsewhere && everyones(line)) ||
+                      (_chats_alone && line.level > VP::Level::warn)))
       return;
+    if (chat == 0 && _chats_alone)
+      return in_tab(_shown_chat, [&] { show_logged(line); });
     in_tab(chat, [&] { show_logged(line); });
     if ((chat > 0 || line.level <= VP::Level::warn) && key_of(chat) != _shown_chat &&
         !std::exchange(tab_of(chat)->unseen, true))
@@ -1606,12 +1610,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // host, as a shell's title names the folder it is in: terminals stacked under one strip
   // read apart, as each types into its graph; while it talks in a conversation, as ai
   // typed there began it, that conversation's line, as ai #3. Then a tab for each other
-  // conversation it holds. The own tab's close mark hides its panel, as the panel's does,
-  // or takes a terminal a split added away; a conversation's closes its tab, the
-  // conversation kept, and is lit in the orange its line shows in, as ai #3, so it reads
-  // apart from the terminal's. A right press on either opens its lines. Holding its
-  // conversations' tabs alone, it has none of its own, unless it holds none, so no panel
-  // shows without a tab.
+  // conversation it holds. The own tab's close mark sends panel hide, which takes it as
+  // any tab: it leaves the strip while conversations' tabs stay beside it, else the
+  // terminal goes while another of its desk stays, else its panel hides. A
+  // conversation's closes its tab, the conversation kept, but the last of a terminal
+  // holding them alone, which closes as the own tab does; it is lit in the orange its
+  // line shows in, as ai #3, so it reads apart from the terminal's. A right press on
+  // either opens its lines. Holding its conversations' tabs alone, it has none of its
+  // own, unless it holds none, so no panel shows without a tab.
   void name_tab() {
     if (!_window)
       return;
@@ -1646,7 +1652,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           {.label = chat_label(chat, tab && tab->unseen),
            .command = chat_line(chat),
            .current = _shown_chat == chat,
-           .close = chats_line(_name, rest),
+           .close = _chats_alone && _chats.size() == 1
+                        ? std::format("panel hide {}", _name)
+                        : chats_line(_name, rest),
            .menu = std::format("menu {} for {}{}", chat_menu, conversation_mark, chat),
            .role = sticky_role});
     }
