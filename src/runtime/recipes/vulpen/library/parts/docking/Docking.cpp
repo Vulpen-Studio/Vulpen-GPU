@@ -2846,6 +2846,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                    const std::string &target,
                    std::string_view side) {
     const VP::View &view = *call.view(_view);
+    const Outermost outermost = outermost_of(view);
     const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
     const std::string split = into->from.node;
     const std::string_view other =
@@ -2875,6 +2876,84 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const bool across = side == "left" || side == "right";
     send(call, std::format("param set {} axis {}", split, across ? "x" : "y"));
     send(call, std::format("param set {} ratio {}", split, ratio));
+    keep_outermost(call, outermost);
+  }
+
+  // The split the docking's room feeds, its outermost dock's, and that room's name.
+  struct Outermost {
+    std::string split;
+    std::string room;
+  };
+  Outermost outermost_of(const VP::View &view) const {
+    if (const VP::Connection *const room = feeding(view, _name))
+      for (const VP::Endpoint &to : room->to)
+        if (to.port == area_port && to.node.ends_with(split_node))
+          return {.split = to.node, .room = room->name};
+    return {};
+  }
+
+  // The dock the docking's room fed stays its outermost, as a desk's lines seat the desk
+  // in it and the desks part its room as it comes back, which its desk.log leaves to it:
+  // a move that seated another there swaps the two, each taking the other's seat, halves
+  // and split, so the panels show as the move left them, and the room keeps its name.
+  void keep_outermost(VP::Call &call, const Outermost &was) {
+    const VP::View &view = *call.view(_view);
+    const std::string now = outermost_of(view).split;
+    if (was.split.empty() || now.empty() || now == was.split ||
+        !dock_named(view, seated_by(was.split)) || !dock_named(view, seated_by(now)))
+      return;
+    const auto swapped = [&](const std::string &node) {
+      return node == was.split ? now : node == now ? was.split : node;
+    };
+    const auto half = [&](const VP::Endpoint &from) {
+      return swapped(from.node) != from.node &&
+             std::ranges::find(half_ports, from.port) != half_ports.end();
+    };
+    const auto seats = [&](const VP::Endpoint &to) {
+      return to.port == area_port && swapped(to.node) != to.node;
+    };
+    // Copied first: each edit replaces the view these point into.
+    std::vector<VP::Connection> moving;
+    for (const VP::Connection &connection : view.connections)
+      if (half(connection.from) || std::ranges::any_of(connection.to, seats))
+        moving.push_back(connection);
+    // A dock is one node here, its split's params its own, as split.ratio, else the
+    // split's own: x and half.
+    const std::array<std::string, 2> splits{was.split, now};
+    std::array<std::string, 2> axes, ratios;
+    for (std::size_t at = 0; at < splits.size(); ++at) {
+      const VP::Node &node = *node_in(view, seated_by(splits[at]));
+      const std::string_view axis = param_value(node, "split.axis");
+      const std::string_view ratio = param_value(node, "split.ratio");
+      axes[at] = axis.empty() ? "x" : axis;
+      ratios[at] = ratio.empty() ? "0.5" : ratio;
+    }
+    const std::string room = feeding(view, _name)->name;
+    for (const VP::Connection &connection : moving)
+      send(call, std::format("disconnect {}", connection.name));
+    for (VP::Connection connection : moving) {
+      const auto into = std::ranges::find_if(connection.to, seats);
+      if (half(connection.from))
+        connection.from.node = swapped(connection.from.node);
+      for (VP::Endpoint &to : connection.to)
+        if (seats(to))
+          to.node = swapped(to.node);
+      if (connection.name == room && !named(*call.view(_view), was.room))
+        connection.name = was.room;
+      else if (connection.name != room && into != connection.to.end())
+        connection.name = free_name(call, short_name(seated_by(into->node)));
+      connect(call, connection);
+    }
+    for (std::size_t at = 0; at < splits.size(); ++at) {
+      send(call, std::format("param set {} axis {}", splits[at], axes[1 - at]));
+      send(call, std::format("param set {} ratio {}", splits[at], ratios[1 - at]));
+    }
+    const auto kept = _ratios.extract(was.split);
+    const auto other = _ratios.extract(now);
+    if (!kept.empty())
+      _ratios[now] = kept.mapped();
+    if (!other.empty())
+      _ratios[was.split] = other.mapped();
   }
 
   // A split's halves seat the panel and the target, the panel at the side given, each by
@@ -3232,6 +3311,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                 const std::string &target,
                 std::string_view side) {
     const VP::View &view = *call.view(_view);
+    const Outermost outermost = outermost_of(view);
     const std::string parent(parent_of(target));
     // As move reads it, since a line before the first frame comes before start.
     read_written(call.files());
@@ -3293,6 +3373,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
              .from = content.tabs,
              .to = {{panel + std::string(tabs_node), std::string(items_port)},
                     {panel + std::string(hit_node), std::string(items_port)}}});
+    keep_outermost(call, outermost);
   }
 
   // The view a deck shows goes into a deck of its own, in a new panel beside the target,
