@@ -880,9 +880,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       for (const VP_VIEW::Terminal *terminal : *_terminals) {
         if (!owns(terminal->name()))
           continue;
+        // Read again: a send above, for an editor or a terminal, replaced the view.
+        const VP::View *const current = frame.view(_view);
         const bool holding = !terminal->chats().empty();
         if (std::exchange(_terminals_seen[terminal->name()], holding) && !holding &&
-            holds_chats_alone(*now, *terminal))
+            current && holds_chats_alone(*current, *terminal))
           frame.commands().send(
               spare(terminal->name())
                   ? std::format("{}: panel close {}", _view, terminal->name())
