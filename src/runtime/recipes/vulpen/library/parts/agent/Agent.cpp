@@ -175,10 +175,10 @@ class Agent final : public VP::Operator {
 
   // What the words after ai ask, in the conversation the view goes on in unless they
   // name one: none the card; an option, alike after a / as Claude Code spells its own,
-  // remove only before numbers, so ai remove and words asks claude; a conversation by its
-  // number, and what the words after it ask there, a yes, a no or a stop in it alone;
-  // jobs alone, before a number or before stop and a number; any other of Claude Code's
-  // commands after a /; else claude, the words.
+  // remove only before numbers or ranges of them, as 1-20, so ai remove and words asks
+  // claude; a conversation by its number, and what the words after it ask there, a yes,
+  // a no or a stop in it alone; jobs alone, before a number or before stop and a number;
+  // any other of Claude Code's commands after a /; else claude, the words.
   void
   act(VP::Call &call, std::span<const std::string_view> words, std::size_t only = 0) {
     if (words.empty())
@@ -203,7 +203,7 @@ class Agent final : public VP::Operator {
       return forget(call);
     if (word == "remove" && !rest.empty() &&
         std::ranges::all_of(
-            rest, [](std::string_view each) { return number_named(each).has_value(); }))
+            rest, [](std::string_view each) { return range_named(each).has_value(); }))
       return remove(call, rest);
     if (word == "jobs" &&
         (rest.empty() || (rest.size() == 1 && number_named(rest[0]).has_value()) ||
@@ -401,8 +401,9 @@ class Agent final : public VP::Operator {
     }
   }
 
-  // ai remove: each conversation numbered, but one claude answers in, with its log; a
-  // view that went on in one goes on in none, so its next ai starts a new one.
+  // ai remove: each conversation numbered or held in a range, as 1-20, but one claude
+  // answers in, with its log; a view that went on in one goes on in none, so its next ai
+  // starts a new one.
   void remove(VP::Call &call, std::span<const std::string_view> words) {
     const std::vector<std::size_t> numbers = _held.numbers(call.files(), words);
     for (const std::size_t number : numbers)

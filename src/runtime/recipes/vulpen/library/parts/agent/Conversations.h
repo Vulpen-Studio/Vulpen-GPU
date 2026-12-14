@@ -48,6 +48,7 @@ constexpr std::array<std::string_view, 4> held_extensions{
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
 constexpr char number_mark = '#';       // before a conversation's number, as ai #3
+constexpr char range_mark = '-';        // between the first and last of a range, as 1-20
 
 std::int64_t seconds_now() {
   return std::chrono::duration_cast<std::chrono::seconds>(
@@ -79,6 +80,18 @@ template <class Number> std::optional<Number> number_of(std::string_view word) {
 // A conversation's number as a word names it, after a # or not.
 std::optional<std::size_t> number_named(std::string_view word) {
   return number_of<std::size_t>(word.substr(word.starts_with(number_mark) ? 1 : 0));
+}
+
+// The first and last number a word names: one, as #3, or a range, as 1-20, #1-20 or
+// #1-#20, either end first.
+std::optional<std::pair<std::size_t, std::size_t>> range_named(std::string_view word) {
+  const std::size_t mark = word.find(range_mark);
+  const std::optional<std::size_t> first = number_named(word.substr(0, mark));
+  const std::optional<std::size_t> last =
+      mark == std::string_view::npos ? first : number_named(word.substr(mark + 1));
+  if (!first || !last)
+    return std::nullopt;
+  return std::pair(std::min(*first, *last), std::max(*first, *last));
 }
 
 // The conversations file's lines, newest first, each its number, id, when, turns and
@@ -212,18 +225,33 @@ public:
     return found == held.end() ? std::nullopt : std::optional(*found);
   }
 
-  // The numbers the words name, each once; refused naming one none holds.
+  // The numbers the words name, each once: a number, refused as none holds it, and a
+  // range, every one held in it, lowest first, refused holding none. A range is read
+  // by those held, so a wide one costs no more than a narrow one.
   std::vector<std::size_t> numbers(VP::FilePort &files,
                                    std::span<const std::string_view> words) const {
-    const std::vector<Conversation> held = this->held(files);
+    std::vector<Conversation> held = this->held(files);
+    std::ranges::sort(held, {}, &Conversation::number);
     std::vector<std::size_t> numbers;
     for (const std::string_view word : words) {
-      const std::size_t number = number_named(word).value_or(0);
-      if (std::ranges::find(held, number, &Conversation::number) == held.end())
+      const auto [first, last] =
+          range_named(word).value_or(std::pair<std::size_t, std::size_t>());
+      std::size_t found = 0;
+      for (const Conversation &each : held) {
+        if (each.number < first || each.number > last)
+          continue;
+        ++found;
+        if (std::ranges::find(numbers, each.number) == numbers.end())
+          numbers.push_back(each.number);
+      }
+      if (found == 0 && first == last)
         throw std::runtime_error(
-            std::format("no conversation #{} is held here; `ai` lists them", number));
-      if (std::ranges::find(numbers, number) == numbers.end())
-        numbers.push_back(number);
+            std::format("no conversation #{} is held here; `ai` lists them", first));
+      if (found == 0)
+        throw std::runtime_error(
+            std::format("no conversation from #{} to #{} is held here; `ai` lists them",
+                        first,
+                        last));
     }
     return numbers;
   }

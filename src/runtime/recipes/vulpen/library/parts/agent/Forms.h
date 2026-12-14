@@ -40,8 +40,9 @@ constexpr std::array<Form, 15> options{
       "turns the terminal tab talking in the conversation back into the terminal, its "
       "rows kept, or closes a tab ai new opened; ai #<n> goes back to it"},
      {"ai remove <value>...",
-      "removes conversations by their numbers, as #3, with their logs and their tabs; "
-      "each goes by itself 30 days after it was last asked in"},
+      "removes conversations by their numbers, as #3, or each held in a range, as 1-20, "
+      "with their logs and their tabs; each goes by itself 30 days after it was last "
+      "asked in"},
      {"ai stop", "ends claude's answer; the conversation keeps what it said"},
      {"ai diff",
       "opens what the conversation's newest turn that changed files changed, as a "
