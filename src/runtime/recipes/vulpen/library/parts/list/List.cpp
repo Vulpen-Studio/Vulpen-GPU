@@ -256,6 +256,7 @@ class List final : public VP::Operator {
     scroll(frame, head, std::max(tail_from - gap, 0), current, across);
     const auto shift = head.offset.x - static_cast<std::int32_t>(std::lround(_pan));
     const std::int32_t tail_shift = right_of(strip) - tail_wide - tail_from;
+    std::optional<std::size_t> pointed;
     for (std::size_t at = 0; at < _laid.size(); ++at) {
       VP_VIEW::Rect &tab = _laid[at];
       tab.offset.x += at < tail ? shift : tail_shift;
@@ -274,21 +275,28 @@ class List final : public VP::Operator {
         continue;
       const std::string &line =
           VP_VIEW::contains(_marks->back(), _pointer) ? item.close : item.command;
-      // One whose hover is the line sent it as the pointer came, and what it opened, as
-      // a menubar button's list, drops where the tip would show.
-      const bool resting = _moved_at && frame.index() >= *_moved_at + rest_frames &&
-                           !line.empty() && line != item.hover;
-      if (resting || item.label.size() > tab_cells) {
+      pointed = at;
+      const bool resting =
+          _moved_at && frame.index() >= *_moved_at + rest_frames && !line.empty();
+      if ((resting || item.label.size() > tab_cells) && _quiet != at) {
         _tip = at;
         _tip_text = resting ? std::string_view(line) : std::string_view(item.label);
         _tip_row =
             tip_row(tab, _tip_text.size(), cell, place, frame.resolution(), _tip_side);
       }
     }
+    // A tab pressed shows no tip until the pointer leaves it, as what the press opened,
+    // as a menubar button's list, may drop where the tip would.
+    if (_quiet != pointed)
+      _quiet.reset();
     if (const std::optional<glm::vec2> pressed = std::exchange(_pressed, std::nullopt))
-      for (std::size_t at = 0; at < _shown->size(); ++at)
-        if ((*_items)[at].stuck && VP_VIEW::contains((*_shown)[at], *pressed))
+      for (std::size_t at = 0; at < _shown->size(); ++at) {
+        if (!VP_VIEW::contains((*_shown)[at], *pressed))
+          continue;
+        _quiet = at;
+        if ((*_items)[at].stuck)
           _flash = Flash{.tab = at, .from = frame.index()};
+      }
   }
 
   // Whether an Item goes on from the one before it as one tab, its label right after.
@@ -572,6 +580,7 @@ class List final : public VP::Operator {
   std::optional<std::size_t> _followed;
   std::size_t _followed_count = 0;
   std::optional<std::size_t> _tip;
+  std::optional<std::size_t> _quiet; // the tab pressed, which shows no tip till left
   std::string_view _tip_text; // into its Item, which lasts the frame
   VP_VIEW::Rect _tip_row{};
   std::string _fitted; // a tab's label as it shows, kept so a frame allocates none

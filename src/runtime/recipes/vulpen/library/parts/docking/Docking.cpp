@@ -55,6 +55,8 @@ constexpr std::string_view panel_suffix = "-panel";
 // button for them sends it.
 constexpr std::string_view list_usage = "panel list";
 constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
+constexpr std::uint64_t shut_cooks =
+    4; // after a press shut a list, its button's line came
 // The Rects a dock's split hands its two halves, in the order the ratio counts them.
 constexpr std::array<std::string_view, 2> half_ports{"first", "second"};
 constexpr std::array<std::string_view, 4> sides{"left", "right", "top", "bottom"};
@@ -730,6 +732,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   void cook(VP::Cook &frame) override {
+    ++_cooks;
     const glm::uvec2 cell = _font->font.cell;
     if (const Laid laid{_area->offset, _area->extent, cell}; _laid_out != laid) {
       _laid_out = laid;
@@ -1171,7 +1174,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // A button a kind of panel, in the order its kinds param names them, lit while one of
   // them shows, only as they change, so a frame allocates nothing for them (CPP10). One
   // panel of a kind is its own button; several are one named for their kind and count,
-  // as terminal 2, whose press and the pointer coming onto it list them (panel list).
+  // as terminal 2, whose press lists them (panel list), and a second press shuts them.
   // The last of the dockings hands on those of the one whose panels show, which its
   // cook finds.
   void write_buttons(const VP::View &view) {
@@ -1184,10 +1187,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         continue;
       }
       const std::string line = std::format("{} {}", list_usage, kind);
-      buttons.push_back({.label = std::format("{} {}", kind, panels.size()),
-                         .command = line,
-                         .current = std::ranges::any_of(panels, &VP_VIEW::Item::current),
-                         .hover = line});
+      buttons.push_back(
+          {.label = std::format("{} {}", kind, panels.size()),
+           .command = line,
+           .current = std::ranges::any_of(panels, &VP_VIEW::Item::current)});
       _listed.emplace_back(kind, std::move(panels));
     }
     if (buttons != _own_buttons)
@@ -1745,12 +1748,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // panel list: the buttons of a kind's panels, of the docking whose panels show, as a
   // column dropping right under the menubar's button for them, where its hit hands the
   // place of the button whose hover sent the line to the list that shows them.
+  // The press on the button that sent it shut the list a cook or two before, as any press
+  // does: that list stays shut, so a second press on the button shuts what the first
+  // opened.
   void list_kind(VP::Call &call, const VP_VIEW::Docking &docking, std::string_view kind) {
     VP_VIEW::Items panels = docking.listed(kind);
     if (panels.empty())
       throw std::runtime_error(std::format(
           "the desk shown holds less than two {} panels; its button shows or hides one",
           kind));
+    if (kind == _shut_kind && _cooks <= _shut_at + shut_cooks) {
+      _shut_kind.clear();
+      return call.reply(std::format("shut the list of {} panels", kind));
+    }
+    _list_kind = kind;
     const std::size_t count = panels.size();
     *_list = std::move(panels);
     _list_at = {static_cast<std::int32_t>(_pointer.x), _area->offset.y};
@@ -1773,8 +1784,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const glm::vec2 room =
         glm::vec2(cell) * glm::vec2(longest + list_cells, _list->size() + 1);
     const bool along = _pointer.x >= from.x - room.x && _pointer.x <= from.x + room.x;
-    if (std::exchange(_list_pressed, false) || !along ||
-        (_pointer.y >= from.y && _pointer.y > from.y + room.y)) {
+    const bool pressed = std::exchange(_list_pressed, false);
+    if (pressed || !along || (_pointer.y >= from.y && _pointer.y > from.y + room.y)) {
+      _shut_kind = pressed ? _list_kind : std::string();
+      _shut_at = _cooks;
       _list->clear();
       _list_at = {};
     }
@@ -2248,19 +2261,35 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return;
       }
     }
-    std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
-    if (!seating)
+    std::vector<Seating> way; // from the panel up, read before a line changes the view
+    for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
+         seating;
+         seating = seating_of(view, seating->split))
+      way.push_back(*seating);
+    if (way.empty())
       throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
-    for (; seating; seating = seating_of(view, seating->split)) {
-      if (seating->gives_none(seating->half))
+    for (const Seating &seating : way) {
+      if (seating.gives_none(seating.half))
         return;
-      if (!seating->gives_none(1 - seating->half)) {
-        _ratios[seating->split] = seating->ratio;
-        send(call, std::format("param set {} ratio {}", seating->split, seating->half));
+      if (!seating.gives_none(1 - seating.half)) {
+        _ratios[seating.split] = seating.ratio;
+        send(call, std::format("param set {} ratio {}", seating.split, seating.half));
         return;
       }
     }
-    throw std::runtime_error(std::format("{} is the last panel shown", panel));
+    give_back_hiding(call, way);
+  }
+
+  // A panel given all the room, as a maximize or hiding each other panel gives it, hides
+  // as the x on its tab asks: the docks above it give the others back the room they had,
+  // as a second maximize does, and the one seating it gives its other half all of its.
+  void give_back_hiding(VP::Call &call, std::span<const Seating> way) {
+    send(call, std::format("param set {} ratio {}", way.front().split, way.front().half));
+    for (const Seating &seating : way.subspan(1))
+      send(
+          call,
+          std::format("param set {} ratio {}", seating.split, kept_ratio(seating.split)));
+    _maximized = {};
   }
 
   // Every dock above the panel gives its half room again: at the ratio it had before it
@@ -3858,6 +3887,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // shuts it the next frame, once the press on one of it ran.
   VP_VIEW::Items *_list = nullptr;
   glm::ivec2 _list_at{};
+  std::string _list_kind; // the kind it lists
+  // The kind whose list a press shut, and the cook it did, which its button's line, from
+  // the same press, comes soon after.
+  std::string _shut_kind;
+  std::uint64_t _shut_at = 0;
+  std::uint64_t _cooks = 0;
   bool _list_pressed = false;
   // The dockings before it, as its host connects them, and those it hands on; whether it
   // is the last, which registers the panel commands.
