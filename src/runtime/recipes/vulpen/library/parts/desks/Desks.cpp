@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -656,15 +657,28 @@ class Desks final : public VP::Operator {
   // its panels, so what draws over the panels, as the docking part's frames, stays over
   // them. A desk its view's folder kept, in its desk.log, comes from that file instead,
   // in a run with a window open, while the files read as they did then; else from the
-  // files, the log saying why;
-  // either way without the kinds of panel the file left out. Returns whether it came.
+  // files, the log saying why; either way without the kinds of panel the file left out.
+  // Then it joins the chains and takes its seat. Returns whether it came.
   bool add(VP::Cook &frame, const std::string &view) {
     const std::string desk = free_desk(*frame.view(_view), view.empty() ? _start : view);
+    std::optional<Desk> laid = lay_desk(frame, view, desk, _session);
+    if (!laid)
+      return false;
+    _desks.push_back(std::move(*laid));
+    if (!view.empty())
+      join(frame, _desks.back());
+    seat(frame, desk);
+    return true;
+  }
+
+  // A desk of the name given for a view, laid and listed as add says, from its kept file
+  // only if that is to be read; none if a line of its files was refused.
+  std::optional<Desk>
+  lay_desk(VP::Cook &frame, const std::string &view, const std::string &desk, bool read) {
     const std::string node = std::format("{}.{}", _name, desk);
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
     const std::filesystem::path folder = folder_of(frame, view);
-    const bool unkept = std::erase(_from_files, view) > 0;
-    std::string kept = _session && !unkept ? read_kept(frame, folder) : std::string();
+    std::string kept = read ? read_kept(frame, folder) : std::string();
     const bool fresh = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
     if (!kept.empty() && !fresh)
       frame.log(VP::Level::info,
@@ -680,7 +694,7 @@ class Desks final : public VP::Operator {
     if (!from_kept) {
       laying.waiting.clear();
       if (!lay_files(frame, node, desk, mark, view, laying))
-        return false;
+        return std::nullopt;
     } else
       name_copies(frame, node, desk, mark, view);
     if (!kinds.empty() && held_now(*frame.view(_view), desk) != laying.held)
@@ -693,17 +707,13 @@ class Desks final : public VP::Operator {
     send(frame, std::format("node move {} {}", node, _before));
     for (const std::string &last : _last)
       send(frame, std::format("node move {}.{} {}", node, last, _before));
-    _desks.push_back({.name = desk,
-                      .view = view,
-                      .folder = folder,
-                      .saved = std::move(kept),
-                      .held = std::move(laying.held),
-                      .waiting = std::move(laying.waiting),
-                      .checking = from_kept});
-    if (!view.empty())
-      join(frame, _desks.back());
-    seat(frame, desk);
-    return true;
+    return Desk{.name = desk,
+                .view = view,
+                .folder = folder,
+                .saved = std::move(kept),
+                .held = std::move(laying.held),
+                .waiting = std::move(laying.waiting),
+                .checking = from_kept};
   }
 
   // A desk takes its place in the panel its seat param names, as a panel of the desks'
@@ -793,8 +803,8 @@ class Desks final : public VP::Operator {
   // A desk its kept file brought back that left a node of it in error once bound, as a
   // copy whose room the file lost, comes as its files have it instead, as one a line of
   // its file refused does (A02), so a file a fault wrote cannot spoil every start. Each
-  // is checked once, a frame after its lines, when their nodes bound; its next keep
-  // writes the file anew.
+  // is checked once, a frame after its lines, when their nodes bound; it comes again in
+  // its place (relay), and its next keep writes the file anew.
   void check_kept(VP::Cook &frame) {
     const auto laid = std::ranges::find_if(_desks, &Desk::checking);
     if (laid == _desks.end())
@@ -813,20 +823,7 @@ class Desks final : public VP::Operator {
                           (laid->folder / kept_folder / desk_file).string(),
                           failing->node,
                           laid->name));
-    const std::string view = laid->view;
-    const std::string desk = laid->name;
-    _from_files.push_back(view);
-    drop(frame, desk);
-    // Its tab's connection outlives it, from this node's port named for it, which its
-    // seat makes anew.
-    const std::string tab_port = desk + std::string(tabs_suffix);
-    for (const VP::Connection &each : frame.view(_view)->connections)
-      if (each.from.node == _name && each.from.port == tab_port) {
-        send(frame, std::format("disconnect {}", each.name));
-        break;
-      }
-    if (!add(frame, view))
-      _refused.push_back(view);
+    relay(frame, *laid);
   }
 
   // A desk from the lines its file kept, safe without the params its safe param names;
@@ -1096,15 +1093,39 @@ class Desks final : public VP::Operator {
     std::erase_if(_desks, [&](const Desk &gone) { return gone.name == desk; });
   }
 
-  // A desk goes where it sits, with all it holds, as remove takes it but for the move.
-  void drop(VP::Cook &frame, const std::string &desk) {
-    const std::string node = std::format("{}.{}", _name, desk);
-    const std::vector<std::string> closing =
-        closing_chains(*frame.view(_view), node, desk);
+  // A desk comes again as its files have it, in its place: its nodes go, each chain
+  // closing over them, and its files lay it anew under its name, in the same frame, so
+  // the panel it sits in, its tab from this node and its place among the desks stay, and
+  // no stack it sits in folds. The connection giving it its room, which loses its ends
+  // with the nodes, reaches the new ones under its name and from its source, and the
+  // desk joins each chain again, the start view's desk's at its end, as join puts it.
+  // Refused a line of its files, it goes, as at its add, and the stack it sat in folds.
+  void relay(VP::Cook &frame, Desk &desk) {
+    const VP::View &own = *frame.view(_view);
+    const std::string node = std::format("{}.{}", _name, desk.name);
+    std::string room;
+    if (!_room.empty())
+      if (const VP::Connection *const in = connection_into(
+              own, std::format("{}.{}", node, _room.front().node), _room.front().key)) {
+        room = std::format("connect {} {}", in->name, in->from.text());
+        for (const Record &to : _room)
+          room += std::format(" {}.{}.{}", node, to.node, to.key);
+      }
+    const std::vector<std::string> closing = closing_chains(own, node, desk.name);
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
       send(frame, line);
-    std::erase_if(_desks, [&](const Desk &gone) { return gone.name == desk; });
+    std::optional<Desk> anew = lay_desk(frame, desk.view, desk.name, false);
+    if (!anew) {
+      const std::string gone = desk.name;
+      _refused.push_back(desk.view);
+      std::erase_if(_desks, [&](const Desk &each) { return each.name == gone; });
+      return;
+    }
+    if (!room.empty())
+      send(frame, room);
+    desk = std::move(*anew);
+    join(frame, desk);
   }
 
   // The lines by which each chain closes over a desk's members as it goes, the member
@@ -1438,9 +1459,6 @@ class Desks final : public VP::Operator {
   const VP_VIEW::Typed *_typed = nullptr; // the keys part's, if connected: whose keys
   std::vector<Desk> _desks;               // in the order they came
   std::vector<std::string> _refused; // views whose desk a line refused, which get none
-  // Views whose desk comes from its files at its next add, as its kept file left a node
-  // in error.
-  std::vector<std::string> _from_files;
   std::string _start;                // the start view's folder, its desk's name
   std::string _shown;                // the desk shown; empty before the first
   std::string _current;              // the current view, as the frame began
