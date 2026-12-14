@@ -84,9 +84,9 @@ constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
 // What a node prints, as claude's answers and the lines it ran, is washed in the accent.
 constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
-// Who a block's rows are, an edge left and right in their color: the person's, a node's,
-// as claude's, or the log's; and the faint fill of each kind of block, by Block, a blank
-// row's none, so the kinds read apart with no line between them.
+// Who a block's rows are, a border of blanks in their color: the person's, a node's, as
+// claude's, or the log's; and inside it the fainter fill of each kind of block, by Block,
+// a blank row's none, so the kinds read apart with no line between them.
 enum class Owner : std::uint8_t { none, person, node, log };
 constexpr std::array<Owner, 8> owners{Owner::none,
                                       Owner::none,
@@ -106,9 +106,11 @@ constexpr std::array<std::uint32_t, 8> block_roles{0,
                                                    VP_VIEW::role("keyword"),
                                                    VP_VIEW::role("shell"),
                                                    VP_VIEW::role("muted")};
-constexpr float fill_clear = 0.97f;
-constexpr float edge_clear = 0.5f;
-constexpr std::int32_t edge_cells = 2;       // as wide as two blanks
+constexpr float fill_clear = 0.98f;
+constexpr float edge_clear = 0.97f;
+constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
+constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
+constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
 constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 // The param naming the conversations a terminal holds a tab of, and the line a press on
 // its own tab sends, the terminal named after it: the keys to that terminal, which shows
@@ -2714,12 +2716,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // A row, wrapped to the columns, the oldest dropped past the scrollback's room with
   // their pieces, in the dots' place while they wait, which the frame's end puts back
-  // after it. A blank row first or after a blank row is none, so blocks part by one, but
-  // a band's blank row, which pads it, first too.
+  // after it. A blank row first or after a blank row is none, but a band's blank row,
+  // which pads it, first too, and the blank rows parting two owners' blocks.
   void keep(Shown row) {
     if (row.look != Look::wait)
       drop_dots(false);
-    if (row.text.empty() &&
+    if (row.text.empty() && row.block != Block::gap &&
         (_rows.scrollback.empty() ? !row.spoken
                                   : _rows.scrollback.back().text.empty() &&
                                         _rows.scrollback.back().spoken == row.spoken))
@@ -2727,11 +2729,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (row.block == Block::none)
       row.block = block_of(row);
     if (row.block != Block::gap) {
-      // A blank row parts blocks of two owners, where the frames stand.
-      if (!_rows.scrollback.empty() && _rows.scrollback.back().block != Block::gap &&
-          owners[static_cast<std::size_t>(_rows.scrollback.back().block)] !=
-              owners[static_cast<std::size_t>(row.block)])
-        keep({});
+      // Blank rows part blocks of two owners, where their borders stand.
+      const auto [before, gaps] = owner_before();
+      if (before != Owner::none && before != owners[static_cast<std::size_t>(row.block)])
+        for (std::size_t added = gaps; added < parting_rows; ++added) {
+          Shown parting;
+          parting.block = Block::gap;
+          keep(std::move(parting));
+        }
       _rows.block = row.block;
     }
     if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
@@ -2751,6 +2756,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (; !_rows.pieces.empty() && _rows.pieces.front().row < _rows.dropped; ++dropped)
       _rows.pieces.pop_front();
     fit(dropped);
+  }
+
+  // Whose the newest row kept that is no blank row is, and how many blank rows follow it.
+  std::pair<Owner, std::size_t> owner_before() const {
+    std::size_t gaps = 0;
+    for (auto at = _rows.scrollback.rbegin(); at != _rows.scrollback.rend(); ++at, ++gaps)
+      if (at->block != Block::gap)
+        return {owners[static_cast<std::size_t>(at->block)], gaps};
+    return {Owner::none, gaps};
   }
 
   // The kind of block a row is in: a line typed, an ai question or not, as typed; of what
@@ -3286,10 +3300,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              shown);
   }
 
-  // Each run of rows of one owner, the person's, a node's or the log's, edged left and
-  // right in its owner's color, half a row into the blank row parting it from the next,
-  // and each run of one kind inside it filled faintly in that kind's, a problem's rows in
-  // its level's; cut where the rows shown cut it, as scrolled.
+  // Each run of rows of one owner, the person's, a node's or the log's, bordered in its
+  // owner's color, edge_cells blanks wide at its sides and a row deep in the blank rows
+  // parting it from the next, half a row where one blank row parts them; inside it, each
+  // run of one kind filled fainter in that kind's, a problem's rows in its level's, its
+  // blank rows in the run's above them. Cut where the rows shown cut it, as scrolled.
   void lay_out_blocks(std::span<VP_VIEW::Rect> rects,
                       std::uint32_t &count,
                       const Grid &grid,
@@ -3299,15 +3314,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return _rows
           .scrollback[_rows.pieces[_rows.scroll.first() + row].row - _rows.dropped];
     };
+    const auto gap = [&](std::size_t row) { return kept(row).block == Block::gap; };
     const auto owner = [&](std::size_t row) {
       return owners[static_cast<std::size_t>(kept(row).block)];
     };
     const auto y_of = [&](std::size_t row) {
       return grid.bottom - static_cast<std::int32_t>(shown - row) * cell.y;
     };
+    const auto deep = [&](std::size_t gaps) {
+      return gaps >= parting_rows ? cell.y : gaps == 1 ? cell.y / 2 : 0;
+    };
     const std::int32_t edge = edge_cells * cell.x;
-    const std::int32_t left = grid.left - margin - edge;
-    const std::int32_t right = grid.left + grid.columns * cell.x + margin + edge;
+    const std::int32_t inset = (edge_cells + pad_cells) * cell.x;
+    const std::int32_t left = grid.left - inset;
+    const std::int32_t right = grid.left + grid.columns * cell.x + inset;
     const auto bar =
         [&](glm::ivec2 at, glm::ivec2 size, std::uint32_t role, float clear) {
           if (size.x > 0 && size.y > 0)
@@ -3315,34 +3335,46 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                 .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
         };
     for (std::size_t row = 0; row < shown;) {
-      std::size_t end = row + 1;
-      while (end < shown && owner(end) == owner(row))
-        ++end;
-      if (owner(row) == Owner::none) {
-        row = end;
+      if (gap(row)) {
+        ++row;
         continue;
       }
-      const bool gap_above = row > 0 && kept(row - 1).block == Block::gap;
-      const bool gap_below = end < shown && kept(end).block == Block::gap;
-      const std::int32_t top = y_of(row) - (gap_above ? cell.y / 2 : 0);
-      const std::int32_t bottom = y_of(end) + (gap_below ? cell.y / 2 : 0);
+      std::size_t end = row + 1;
+      for (std::size_t next = end;
+           next < shown && (gap(next) || owner(next) == owner(row));
+           ++next)
+        if (!gap(next))
+          end = next + 1;
+      std::size_t above = 0;
+      while (above < row && gap(row - 1 - above))
+        ++above;
+      std::size_t below = 0;
+      while (end + below < shown && gap(end + below))
+        ++below;
+      const std::int32_t inner_top = y_of(row);
+      const std::int32_t inner_bottom = y_of(end);
       for (std::size_t from = row; from < end;) {
         const Shown &first = kept(from);
         std::size_t to = from + 1;
-        while (to < end && kept(to).block == first.block &&
-               kept(to).problem == first.problem)
+        while (to < end && (gap(to) || (kept(to).block == first.block &&
+                                        kept(to).problem == first.problem)))
           ++to;
-        const std::int32_t from_y = from == row ? top : y_of(from);
-        const std::int32_t to_y = to == end ? bottom : y_of(to);
         const std::uint32_t role =
             first.problem ? first.role
                           : block_roles[static_cast<std::size_t>(first.block)];
-        bar({left, from_y}, {right - left, to_y - from_y}, role, fill_clear);
+        bar({left + edge, y_of(from)},
+            {right - left - 2 * edge, y_of(to) - y_of(from)},
+            role,
+            fill_clear);
         from = to;
       }
       const std::uint32_t edged = owner_roles[static_cast<std::size_t>(owner(row))];
-      bar({left, top}, {edge, bottom - top}, edged, edge_clear);
-      bar({right - edge, top}, {edge, bottom - top}, edged, edge_clear);
+      const std::int32_t top = inner_top - deep(above);
+      const std::int32_t bottom = inner_bottom + deep(below);
+      bar({left, top}, {right - left, inner_top - top}, edged, edge_clear);
+      bar({left, inner_bottom}, {right - left, bottom - inner_bottom}, edged, edge_clear);
+      bar({left, inner_top}, {edge, inner_bottom - inner_top}, edged, edge_clear);
+      bar({right - edge, inner_top}, {edge, inner_bottom - inner_top}, edged, edge_clear);
       row = end;
     }
   }
@@ -3522,10 +3554,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The room left and right of the text: the scroll's strip and a margin, and but in a
-  // finder, a block's edge of edge_cells blanks and a margin more.
+  // finder, a block's border and the fill's blanks inside it.
   std::int32_t side() const {
     const auto cell = static_cast<std::int32_t>(_font->font.cell.x);
-    return Scroll::width + margin + (_finder ? 0 : edge_cells * cell + margin);
+    return Scroll::width + margin + (_finder ? 0 : (edge_cells + pad_cells) * cell);
   }
 
   // The most rows the field may take, so the rows above it keep their last.
