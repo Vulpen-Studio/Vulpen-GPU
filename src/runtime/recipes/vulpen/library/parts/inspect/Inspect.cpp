@@ -22,6 +22,7 @@ namespace {
 // John 20:27
 
 constexpr std::string_view note_gap = "  "; // between a folder and what it is
+constexpr std::string_view recipe_word = "recipe"; // beside a folder a recipe made
 constexpr std::size_t bar_room = 10;        // a bar's #, for the costliest beside it
 // Half a microsecond, in milliseconds: a time below it prints as 0.000, so it has no bar.
 constexpr float least_shown = 0.0005f;
@@ -336,14 +337,15 @@ class Inspect final : public VP::Operator {
   }
 
   // A node's folder, its files, then the folders of the nodes inside it, each in the
-  // manifest's order.
+  // manifest's order. Beside the folder the recipe it uses, by its name where that is not
+  // the folder's own, as a part dropped under its name is, so the column reads as what
+  // each folder is, not its name again.
   static void
   list(const VP::View &view, const VP::Node &node, std::size_t depth, Rows &rows) {
     const std::string indent(2 * depth, ' ');
     const std::string_view name =
         std::string_view(node.name).substr(node.name.rfind('.') + 1);
-    rows.emplace_back(indent + std::string(name) + '/',
-                      node.recipe.empty() ? "" : std::format("recipe {}", node.recipe));
+    rows.emplace_back(indent + std::string(name) + '/', recipe_note(node.recipe, name));
     for (const std::string &file : node.files)
       rows.emplace_back(indent + "  " + file, "");
     const std::string inside = node.name + '.';
@@ -351,6 +353,13 @@ class Inspect final : public VP::Operator {
       if (inner.name.starts_with(inside) &&
           inner.name.find('.', inside.size()) == std::string::npos)
         list(view, inner, depth + 1, rows);
+  }
+
+  static std::string recipe_note(std::string_view recipe, std::string_view name) {
+    if (recipe.empty())
+      return {};
+    return recipe == name ? std::string(recipe_word)
+                          : std::format("{} {}", recipe_word, recipe);
   }
 
   // In the manifest's words, so what info shows is what a node section would hold, then

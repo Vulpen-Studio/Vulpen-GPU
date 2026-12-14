@@ -119,6 +119,13 @@ constexpr float rail_clear = 0.5f;
 // A rail is a quarter of a cell wide, and never less than two pixels, so it shows.
 constexpr std::int32_t rail_share = 4;
 constexpr std::int32_t rail_least = 2;
+// An answer nested by blanks, as ls's folders in folders, shows a guide of a pixel down
+// each level's blanks, under the first letter of the row it is inside, as an editor's
+// indent guides, so the tree reads by its levels; two columns a level, as ls nests, and
+// at most four, so a deep tree stays quiet.
+constexpr std::size_t guide_step = 2;
+constexpr std::size_t guides_most = 4;
+constexpr float guide_clear = 0.6f;
 constexpr std::int32_t edge_cells = 2; // left of the rail, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;  // blanks between the rail and the text
 // The columns left of the field's text, as wide as the rows' margin and the rail's, where
@@ -206,8 +213,8 @@ constexpr std::uint32_t label_room = 6 * rows_most + 11;
 // The ground, the head row's ground, the rule above the field, the caret, the three bars'
 // thumbs, the place pressed in the rows, the line under the reference pointed at, a row
 // shown's band, its selection, its step's dot or item's bullet and the rule above a
-// sticky line, and a field row's selection.
-constexpr std::uint32_t rect_room = 10 + 8 * rows_most;
+// sticky line, its guides, and a field row's selection.
+constexpr std::uint32_t rect_room = 10 + (8 + guides_most) * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -3154,6 +3161,33 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return line;
   }
 
+  // A piece's indent guides: one a level of the blanks its row starts with, down the
+  // blanks the piece shows there, its row's first piece's or the hang of a piece after
+  // it, so a guide never crosses a letter. An answer only: help, a problem and what a
+  // node prints start with blanks that hang words or set them apart, not a level.
+  static void lay_out_guides(std::span<VP_VIEW::Rect> rects,
+                             std::uint32_t &count,
+                             const Shown &row,
+                             const Piece &piece,
+                             glm::ivec2 left,
+                             glm::ivec2 cell) {
+    if (row.look != Look::plain || row.problem || row.spoken)
+      return;
+    const std::size_t blanks = row.text.find_first_not_of(' ');
+    if (blanks == std::string::npos || blanks < guide_step)
+      return;
+    const std::size_t open = piece.bytes.from == 0 ? blanks : piece.indent - row.indent;
+    for (std::size_t level = 0; level < std::min(blanks / guide_step, guides_most) &&
+                                level * guide_step < open && count < rects.size();
+         ++level) {
+      const auto column = static_cast<std::int32_t>(row.indent + level * guide_step);
+      rects[count++] = {.offset = left + glm::ivec2(column * cell.x + cell.x / 2, 0),
+                        .extent = {rule_width, static_cast<std::uint32_t>(cell.y)},
+                        .role = VP_VIEW::role("muted"),
+                        .clear = guide_clear};
+    }
+  }
+
   // A line under the reference pointed at, as much of it as a piece shows.
   static std::optional<VP_VIEW::Rect> underline(const Piece &piece,
                                                 const Reference &reference,
@@ -3328,6 +3362,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                           grid.bottom - from_bottom};
       if (const auto selection = select(piece, kept, at, cell))
         rects[count++] = *selection;
+      lay_out_guides(rects, count, kept, piece, glm::ivec2(grid.left, at.y), cell);
       const bool beside = fix && fix->second.offset.y == at.y;
       const auto room = (fix ? fix->second.offset.x - at.x : 0) / cell.x - 1;
       lay_out_row(text,
