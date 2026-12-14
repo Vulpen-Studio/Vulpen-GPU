@@ -3768,12 +3768,29 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       chain_port,
                       going,
                       [&](std::string_view member) { return owns(member); });
+    if (chain_port == terminals_port)
+      drop_drafts(call, chained);
     remove_seated(call, room_in(view, finder.empty() ? content : finder));
     if (!finder.empty())
       send(call, std::format("node remove keep {}", finder));
     send(call, std::format("node remove keep {}", content));
     for (const std::string &line : closing)
       send(call, line);
+  }
+
+  // The words a terminal going kept typed in its tabs go first, so a terminal later given
+  // its name, as a split's next terminal2, never reads them back as its own (A03); one
+  // that cannot go refuses the line, before anything else went. Undo brings the terminal
+  // back without them, as it keeps nothing in .vulpen/.
+  void drop_drafts(VP::Call &call, std::string_view terminal) const {
+    if (!_terminals)
+      return;
+    for (const VP_VIEW::Terminal *const each : *_terminals)
+      if (const std::filesystem::path &folder = each->drafts();
+          each->name() == terminal && !folder.empty())
+        for (const std::string &name : call.files().list(folder.string()))
+          if (!name.ends_with('/'))
+            call.files().remove((folder / name).string());
   }
 
   // A graph goes, and a graph of its desk that stays hands on what it handed on but its

@@ -249,6 +249,10 @@ public:
     _folder = std::move(folder);
   }
 
+  const std::filesystem::path &folder() const {
+    return _folder;
+  }
+
   template <class Head, class Begun>
   void
   keep(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head, const Begun &begun) {

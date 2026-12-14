@@ -1085,6 +1085,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return param_held(view, own_param);
   }
 
+  const std::filesystem::path &drafts() const override {
+    return _drafts.folder();
+  }
+
   // A param of its own as the lines so far left the view, as held_param reads it, its key
   // where the node using the recipe it is in holds it, as command-line.chats, compared a
   // piece at a time, so a frame reads it without allocating (CPP10).
