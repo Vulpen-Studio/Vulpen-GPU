@@ -11,7 +11,8 @@
 # param names the chains a desk's members join at the front, a member then the port it
 # hands the chain on by, as graph.graph:graphs, joined by commas, so the start view's
 # desk keeps the last of each, a member coming later joining at the end of its chain
-# there. Its before param names the node each desk is
+# there. A chain left with two lasts, whose commands then register twice, is named in
+# the log with them, as a warning. Its before param names the node each desk is
 # listed before, its last param the nodes inside a desk listed after the desk's panels,
 # joined by commas, as what draws over them, and its focus param the node inside a desk
 # that has the keys as it shows, unless one of it had them last, or a line gave them
