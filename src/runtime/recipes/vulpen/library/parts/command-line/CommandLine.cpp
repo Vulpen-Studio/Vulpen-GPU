@@ -113,8 +113,8 @@ constexpr std::array<std::uint32_t, 9> block_roles{
 // and claude's chat a shade lighter, the person's and vulpen's the lightest, so the kinds
 // read as one set: how much of the hue each shows, as clear, the ground's share the rest.
 constexpr std::array<float, 9> wash_clears{
-    1.0f, 1.0f, 0.975f, 0.975f, 0.97f, 0.945f, 0.945f, 0.975f, 1.0f};
-constexpr float edge_clear = 0.95f;
+    1.0f, 1.0f, 0.985f, 0.985f, 0.98f, 0.97f, 0.97f, 0.985f, 1.0f};
+constexpr float edge_clear = 0.97f;
 constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
 constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
