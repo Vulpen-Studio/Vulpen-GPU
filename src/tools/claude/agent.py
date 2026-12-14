@@ -50,8 +50,9 @@ renames it, so the other never reads half of one; the reader removes what it rea
                starts, its claude- left off)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
 files in a git repository: the working tree before and after it as git trees, the after
-holding only the files the turn's own tools wrote, and the repository's top; N.diff holds
-the newest such turn's changes, for ai diff. In jobs/
+holding only the files the turn's own tools wrote, its commit on the conversation's
+history, refs/vulpen/ai/<key>/N in that repository, and the repository's top; N.diff
+holds the newest such turn's changes, for ai diff. In jobs/
 beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
 while ai jobs stop asks it to.
@@ -61,6 +62,7 @@ while ai jobs stop asks it to.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -140,6 +142,17 @@ SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
 WROTE = ".wrote"
 BASH_BEFORE = ".bash"  # the snapshot before a Bash line of the turn, until after it
 TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
+# Each conversation's turns that changed files, as commits on a ref of its own, which no
+# branch, index or stage of the person's sees: the ref's name holds a key of the folder
+# the conversations are kept in, as worktrees of one repository share their refs. Each
+# turn is two commits, the tree as the turn found it, then its own changes on it, so a
+# turn's commit shows its changes alone. Under a name and address of their own, never
+# the person's.
+HISTORY = "refs/vulpen/ai"
+HISTORY_KEY = 8  # hex digits of the folder's sha1
+HISTORY_NAME = "Vulpen ai #{}"
+HISTORY_EMAIL = "ai@vulpen.invalid"
+SUBJECT_MOST = 72  # of a turn's commit's first line, as git log --oneline shows it
 # One conversation edits at a time, so two never write over each other's lines, and each
 # turn's snapshots hold its own changes alone: the first turn to edit holds the mailbox's
 # .edits until it ends, its bridge touching it each beat; one not touched three beats is
@@ -622,6 +635,14 @@ def snapshot(start: str) -> tuple[str, str] | None:
         return None
 
 
+def top_of(folder: str) -> str:
+    """The top of the git repository the folder is in; empty where it is in none."""
+    try:
+        return git(folder, "rev-parse", "--show-toplevel").strip() if folder else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def tracks(fields: dict[str, str]) -> bool:
     """Whether the turn keeps its changes: a conversation's, not an aside, which changes
     nothing, nor the terminal's own."""
@@ -667,21 +688,29 @@ def bash_watch(box: Path, turn: str, start: str, when: str) -> None:
 def own_tree(top: str, before: str, after: str, files: list[str]) -> str:
     """The tree before, with the files given as after has them: the turn's changes and
     no one else's."""
+    listed = git(top, "ls-tree", "-r", "-z", after, "--", *files,
+                 environment={**os.environ, "GIT_LITERAL_PATHSPECS": "1"})
+    entries: dict[str, tuple | None] = dict.fromkeys(files)
+    for entry in filter(None, listed.split("\0")):
+        info, _, path = entry.partition("\t")
+        if path in entries:
+            mode, _, rest = info.partition(" ")
+            entries[path] = (mode, rest.partition(" ")[2])
+    return tree_with(top, before, entries)
+
+
+def tree_with(top: str, tree: str, entries: dict[str, tuple | None]) -> str:
+    """The tree, with each file given as its mode and blob, or left out where None,
+    written through an index of its own, so the person's stage stays as it is."""
     with tempfile.TemporaryDirectory() as folder:
         environment = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index"),
                        "GIT_LITERAL_PATHSPECS": "1"}
-        git(top, "read-tree", before, environment=environment)
-        listed = git(top, "ls-tree", "-r", "-z", after, "--", *files, environment=environment)
-        present: dict[str, str] = {}
-        for entry in filter(None, listed.split("\0")):
-            info, _, path = entry.partition("\t")
-            if path in files:
-                mode, _, rest = info.partition(" ")
-                present[path] = f"{mode} {rest.partition(' ')[2]}"
-        if present:
+        git(top, "read-tree", tree, environment=environment)
+        if present := {path: entry for path, entry in entries.items() if entry}:
             git(top, "update-index", "-z", "--index-info", environment=environment,
-                given="".join(f"{entry}\t{path}\0" for path, entry in present.items()))
-        if gone := [file for file in files if file not in present]:
+                given="".join(f"{mode} {blob}\t{path}\0"
+                              for path, (mode, blob) in present.items()))
+        if gone := [path for path, entry in entries.items() if not entry]:
             git(top, "update-index", "--force-remove", "--", *gone, environment=environment)
         return git(top, "write-tree", environment=environment).strip()
 
@@ -704,12 +733,13 @@ def turn_files(box: Path, turn: str, top: str) -> list[str]:
 
 
 def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
-                 after: tuple[str, str] | None, own: list[str]) -> str:
-    """Where the turn changed files, a row for it in the conversation's N.turns and its
-    changes in N.diff, and a step naming the files, the lines that show and take them
-    back; nothing where it changed none, or no snapshot was taken. Only the files its own
-    tools wrote count: one the person saved while it ran is none of its changes, nor is
-    what another conversation took back."""
+                 after: tuple[str, str] | None, own: list[str], words: str = "") -> str:
+    """Where the turn changed files, a row for it in the conversation's N.turns, its
+    changes in N.diff and as commits on the conversation's history, and a step naming
+    the files, the lines that show and take them back, and the history; nothing where it
+    changed none, or no snapshot was taken. Only the files its own tools wrote count: one
+    the person saved while it ran is none of its changes, nor is what another
+    conversation took back."""
     if not before or not after or before[0] != after[0] or before[1] == after[1]:
         return ""
     top = before[0]
@@ -719,15 +749,96 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
         if not mine:
             return ""
         after = (top, own_tree(top, before[1], after[1], mine))
-        files = git(top, "diff", "--name-only", before[1], after[1]).split()
+        files = [file for file in git(top, "diff", "--no-renames", "--name-only", "-z",
+                                      before[1], after[1]).split("\0") if file]
         (box.parent / f"{chat}.diff").write_text(
             git(top, "diff", before[1], after[1]), encoding="utf-8")
+        try:
+            commit = kept_in_history(box.parent, chat, top, before[1], after[1],
+                                     f"#{chat}: {subject(words)}", files)
+        except (OSError, subprocess.SubprocessError):
+            commit = ""  # the row still holds the trees, which revert reads
         with open(box.parent / f"{chat}.turns", "a", encoding="utf-8") as turns:
-            turns.write(f"{before[1]}\t{after[1]}\t{top}\n")
+            turns.write(f"{before[1]}\t{after[1]}\t{commit}\t{top}\n")
     except (OSError, subprocess.SubprocessError):
         return ""
+    kept = f"; git log {history(box.parent, chat)} holds its history" if commit else ""
     return (f"· changed {clipped(', '.join(files))}: `ai #{chat} diff` shows how, "
-            f"`ai #{chat} revert` takes it back\n")
+            f"`ai #{chat} revert` takes it back{kept}\n")
+
+
+def history(chats: Path, number: str) -> str:
+    """The ref a conversation's turns are kept on."""
+    key = hashlib.sha1(str(chats.resolve()).encode("utf-8")).hexdigest()[:HISTORY_KEY]
+    return f"{HISTORY}/{key}/{number}"
+
+
+def subject(words: str) -> str:
+    """The first line of what was asked, clipped, as a commit's subject."""
+    line = words.strip().split("\n", 1)[0].strip()
+    return line if len(line) <= SUBJECT_MOST else line[:SUBJECT_MOST - 3] + "..."
+
+
+def kept_in_history(chats: Path, number: str, top: str, found: str, left: str,
+                    message: str, files: list[str], who: str = "") -> str:
+    """Commits on the conversation's history: the tree found, as who found it, where the
+    history's tip holds another, then on it the tree left, its message the files' names
+    below the words; the commit left, which the ref now names. A history whose N.turns
+    is gone is another conversation's that held the number, so it goes first."""
+    ref, who = history(chats, number), who or f"#{number}'s turn"
+    if not (chats / f"{number}.turns").is_file():
+        git(top, "update-ref", "-d", ref)
+    tip = tip_of(top, ref)
+    parent = tip
+    if not tip or git(top, "rev-parse", f"{tip}^{{tree}}").strip() != found:
+        parent = committed(top, number, found, tip, f"as {who} found it")
+    commit = committed(top, number, left, parent, "\n\n".join([message, "\n".join(files)]))
+    git(top, "update-ref", ref, commit, tip or "")
+    return commit
+
+
+def tip_of(top: str, ref: str) -> str:
+    """The commit a ref names; empty where there is none."""
+    try:
+        return git(top, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").strip()
+    except subprocess.CalledProcessError:
+        return ""
+
+
+def committed(top: str, number: str, tree: str, parent: str, message: str) -> str:
+    """A commit of the tree, by the conversation's own name, unsigned, as it is the
+    bridge's record and no one's word."""
+    name = HISTORY_NAME.format(number)
+    environment = {**os.environ, "GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": name,
+                   "GIT_AUTHOR_EMAIL": HISTORY_EMAIL, "GIT_COMMITTER_EMAIL": HISTORY_EMAIL}
+    return git(top, "commit-tree", "--no-gpg-sign", *(["-p", parent] if parent else []),
+               tree, given=message + "\n", environment=environment).strip()
+
+
+def pruned_histories(box: Path) -> None:
+    """Deletes the history of each number whose N.turns is gone, as ai remove, the
+    conversation's end after 30 days or a number given again removed it: in each
+    repository a row of N.turns names, and the one the run started in."""
+    chats = box.parent
+    tops = {row.rsplit("\t", 1)[-1] for turns in chats.glob("*.turns")
+            for row in turns.read_text(encoding="utf-8").splitlines() if "\t" in row}
+    if started := top_of(about(box).get("folder", "")):
+        tops.add(started)
+    prefix = history(chats, "")
+    for top in tops:
+        for ref in git(top, "for-each-ref", "--format=%(refname)", prefix).split():
+            if not (chats / f"{ref.removeprefix(prefix)}.turns").is_file():
+                git(top, "update-ref", "-d", ref)
+
+
+def turn_row(row: str) -> tuple[str, str, str, str]:
+    """A row of N.turns, not taken back: the trees before and after, the turn's commit,
+    which a row kept before commits were has not, and the repository's top."""
+    fields = row.split("\t", 3)
+    if len(fields) == 4 and re.fullmatch(r"[0-9a-f]*", fields[2]):
+        return fields[0], fields[1], fields[2], fields[3]
+    before, after, top = row.split("\t", 2)
+    return before, after, "", top
 
 
 def revert(box: Path, turn: str, number: str) -> None:
@@ -759,28 +870,47 @@ def taken_back(folder: Path, number: str) -> str:
     if not standing:
         return f"· #{number} has no turn that changed files left to take back"
     at = standing[-1]
-    before, after, top = rows[at].split("\t", 2)
+    before, after, _, top = turn_row(rows[at])
     planned, clashing = {}, []
     for path, was, now in changes(top, before, after):
         try:
-            planned[path] = (was, *reversal(top, path, was, now))
+            planned[path] = (was, now, *reversal(top, path, was, now))
         except Clash:
             clashing.append(path)
     if clashing:
         return (f"· did not take back #{number}'s turn: {', '.join(clashing)} changed since "
                 "where it changed them; take those back by hand, or ask claude")
-    for path, (was, current, wanted) in planned.items():
+    for path, (was, _, current, wanted) in planned.items():
         if wanted != current:
             put(top, path, wanted, was[0] if was and wanted == was[1] else None)
     rows[at] = f"{TAKEN}\t{rows[at]}"
     held.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
     diff = folder / f"{number}.diff"
     if len(standing) > 1:
-        earlier, later, where = rows[standing[-2]].split("\t", 2)
+        earlier, later, _, where = turn_row(rows[standing[-2]])
         diff.write_text(git(where, "diff", earlier, later), encoding="utf-8")
     else:
         diff.unlink(missing_ok=True)
+    try:
+        taken_in_history(folder, number, top, planned)
+    except (OSError, subprocess.SubprocessError):
+        pass  # the files are back; only the history lacks the step
     return f"· took back #{number}'s turn: {', '.join(planned)}"
+
+
+def taken_in_history(chats: Path, number: str, top: str, planned: dict) -> None:
+    """The taking back as commits on the conversation's history, so it matches the
+    files: the files as it found them, where they changed since the history's last
+    commit, then as it left them."""
+    tip = tip_of(top, history(chats, number))
+    if not tip:
+        return  # a turn kept before histories were, or one pruned
+    tree = git(top, "rev-parse", f"{tip}^{{tree}}").strip()
+    found, left = ({path: ((was or now)[0], blobs[at]) if blobs[at] else None
+                    for path, (was, now, *blobs) in planned.items()} for at in (0, 1))
+    kept_in_history(chats, number, top, tree_with(top, tree, found),
+                    tree_with(top, tree, left), f"#{number}'s turn taken back",
+                    list(planned), f"taking back #{number}'s turn")
 
 
 class Clash(Exception):
@@ -983,7 +1113,12 @@ def status(box: Path, turn: str) -> None:
     week's, each a meter. After the end, so no answer waits for it; nothing where claude
     prints no such rows, as an API key's use has none, or fails. And the model default
     takes, which Claude Code names as it starts, though /usage asks no model, so default
-    shows what it is before any turn."""
+    shows what it is before any turn. First the histories of conversations gone go, as
+    this runs after each turn and every few minutes."""
+    try:
+        pruned_histories(box)
+    except (OSError, subprocess.SubprocessError):
+        pass  # the next fetch tries again
     try:
         lines = subprocess.run(
             [claude_program(), "-p", "--no-session-persistence",
@@ -1077,7 +1212,8 @@ def answer(box: Path, turn: str) -> str:
     end = snapshot(fields.get("start", "")) if before else None
     changed_since(box, turn, end)
     changed = kept_changes(box, fields.get("chat", ""), before, end,
-                           turn_files(box, turn, before[0]) if before else [])
+                           turn_files(box, turn, before[0]) if before else [],
+                           fields.get("words", ""))
     (box / f"{turn}{WROTE}").unlink(missing_ok=True)
     ran = f", on {seen['model']}" if seen.get("model") else ""
     return changed + closing(result, stopped.is_set(), errors, process.returncode,
