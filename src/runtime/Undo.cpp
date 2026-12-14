@@ -821,7 +821,13 @@ std::optional<std::string> Undo::relies(const Step &later, const Step &earlier) 
 // written, as a typed line's are. What would lose a change made since is refused before
 // anything changes.
 void Undo::take_back(Call &call, std::string_view view, bool again) {
-  _step.reset(); // undo and redo are no steps of their own
+  // Undo and redo are no steps of their own. One a part sent within the frames its lines
+  // join a person's step in, as the graph's key does, opened that step again: it goes
+  // back in its place first, as it was, to be the one taken back.
+  if (const std::optional<std::size_t> joined = std::exchange(_joined, std::nullopt);
+      joined && _step)
+    _done.insert(_done.begin() + static_cast<std::ptrdiff_t>(*joined), std::move(*_step));
+  _step.reset();
   std::vector<Step> &from = again ? _undone : _done;
   const auto last = std::ranges::find_if(
       from.rbegin(), from.rend(), [&](const Step &step) { return step.view == view; });

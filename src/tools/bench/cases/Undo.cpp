@@ -729,13 +729,15 @@ void cases(Bench &bench) {
   // A part's line answering a person's joins that line's step: undo takes back what both
   // changed, as the log hides both, and redo brings both back. A group no step owns
   // joins none, nor one a later step that changed a view follows, and what the line
-  // changed then stays.
+  // changed then stays. A part's undo joining it, as the graph's key sends one, takes
+  // that step back, the step being no less the person's for the join.
   bench.check("Undo.cpp/Undo::join", [](Rows &rows) {
-    for (const auto &[said, group, after] :
-         std::vector<std::tuple<std::string_view, std::size_t, bool>>{
-             {"the step's group", 0, false},
-             {"the step's group, a later step changing a view", 0, true},
-             {"a group no step owns", 1, false}}) {
+    for (const auto &[said, group, after, undoing] :
+         std::vector<std::tuple<std::string_view, std::size_t, bool, bool>>{
+             {"the step's group", 0, false, false},
+             {"the step's group, a later step changing a view", 0, true, false},
+             {"a group no step owns", 1, false, false},
+             {"the step's group, by a part's undo", 0, false, true}}) {
       rows.row(std::format("{} -> {}", said, rows.quiet([&] {
         Log log{Level::error, "bench"};
         SandboxFiles files;
@@ -755,8 +757,10 @@ void cases(Bench &bench) {
         if (after)
           step("set d2.split ratio=0.7", std::nullopt);
         undo.join(group);
-        views.edit("ide", "add d1.answer");
-        undo.end(std::nullopt);
+        if (!undoing) {
+          views.edit("ide", "add d1.answer");
+          undo.end(std::nullopt);
+        }
         std::string shown = views.shown();
         for (const bool again : {false, false, true, true}) {
           ReplyCall call;
