@@ -1043,12 +1043,17 @@ class Desks final : public VP::Operator {
   // front, handing the chain on to the member first so far; the start view's desk's, as
   // a kind of panel it left out comes back, at the end, the member last so far handing
   // it on, so that desk keeps the last of each, which answers the chain's commands (C02).
+  // A desk may hold several members of a chain, as a copy its file kept before its last:
+  // the desk's first takes the chain, and its last hands it on, so the desk is joined
+  // once either reaches another desk, not by a before inside it.
   void join(VP::Cook &frame, const Desk &desk) {
     for (const Chain &chain : _chains) {
       const VP::View &own = *frame.view(_view);
       const std::string member = member_of(own, desk.name, chain);
+      const std::string first =
+          chain_first_within(own, member, std::format("{}.{}", _name, desk.name));
       if (!holds_member(own, member) || hands_on(own, member, chain.port) ||
-          !chain_previous(own, member).empty())
+          !chain_previous(own, first).empty())
         continue;
       const std::vector<std::string> members = chain_of(own, chain, desk.name);
       if (members.empty())
@@ -1059,7 +1064,7 @@ class Desks final : public VP::Operator {
            chain_joining(own,
                          from,
                          chain.port,
-                         desk.view.empty() ? member : members.front(),
+                         desk.view.empty() ? first : members.front(),
                          std::format("{}.{}",
                                      from_desk.substr(0, from_desk.find('.')),
                                      chain.port)));
