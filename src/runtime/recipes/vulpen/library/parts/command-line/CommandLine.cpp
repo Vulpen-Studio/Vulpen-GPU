@@ -103,10 +103,10 @@ constexpr std::array<Owner, 9> owners{Owner::none,
                                       Owner::vulpen,
                                       Owner::node};
 constexpr std::uint32_t person_role = VP_VIEW::role("string");
-constexpr std::uint32_t node_role = VP_VIEW::role("keyword");
-constexpr std::uint32_t accent_role = VP_VIEW::role("accent");
+constexpr std::uint32_t node_role = VP_VIEW::role("accent");    // claude, in blue
+constexpr std::uint32_t accent_role = VP_VIEW::role("keyword"); // vulpen, in purple
 constexpr std::array<std::uint32_t, 4> owner_roles{
-    0, person_role, node_role, VP_VIEW::role("accent")};
+    0, person_role, node_role, accent_role};
 constexpr std::array<std::uint32_t, 9> block_roles{
     0, 0, person_role, accent_role, node_role, node_role, node_role, accent_role, 0};
 // Every kind lifts the ground's black a little toward its hue, the technical rows darkest
@@ -2423,6 +2423,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // The rows answer the line echoed above them, so they take its block, as the list is
     // what that line asked.
     const Block echoed = _rows.block;
+    // Nothing a node printed last parts the rows from the line echoed above them.
+    _rows.printing = false;
     for (std::size_t row = 0; row < down; ++row) {
       std::string text;
       for (std::size_t at = row; at < candidates.size(); at += down) {
