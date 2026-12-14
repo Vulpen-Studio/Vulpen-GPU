@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-"""Fail when ai revert loses what changed beside a turn's lines, or a conversation's
-history holds another's (A00, A02).
+"""Fail when two conversations' turns in one tree write over each other's lines, when
+ai revert loses what changed beside a turn's lines, or when a conversation's history
+holds another's (A00, A01, A02).
 
-The bridge, src/tools/claude/agent.py, keeps each turn of a conversation that changed
-files as git trees and as commits on a ref of the conversation's own, and ai revert takes
-the newest back. Here its functions run as the part and Claude Code's hooks run them, on
-scratch git repositories in a temporary folder, with no Claude: each case makes a
-repository, plays what turns and the person do to its files, and checks the files, the
-history and what the bridge said.
+The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
+until it ends: another turn's edit of them waits and is refused, a Bash line's change of
+them is put back. It keeps each turn of a conversation that changed files as git trees
+and as commits on a ref of the conversation's own, and ai revert takes the newest back.
+Here its functions run as the part and Claude Code's hooks run them, on scratch git
+repositories in a temporary folder, with no Claude: each case makes a repository, plays
+what turns and the person do to its files, and checks the files, the history and what
+the bridge said.
 
 Usage: python3 src/tools/tests/agent-turns.py
 """
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 AGENT = Path(__file__).resolve().parents[1] / "claude" / "agent.py"
@@ -85,6 +92,73 @@ class Scratch:
         return git(self.top, "log", f"--format={format}", ref).splitlines()
 
 
+class Turn:
+    """A turn running in the scratch run: its record of lines begun as the bridge begins
+    it, its edits and Bash lines through the hooks Claude Code runs around them."""
+
+    def __init__(self, scratch: Scratch, chat: str):
+        self.scratch, self.chat, self.name = scratch, chat, f"turn{chat}"
+        self.before = agent.snapshot(str(scratch.top))
+        agent.began_owning(scratch.box, self.name, chat, self.before[0])
+        (scratch.box / f"{self.name}.told").write_text("")  # removed as the turn ends
+
+    def hook(self, function, payload: dict, *arguments) -> str:
+        """A hook as Claude Code runs it, its payload on standard input: what it
+        printed."""
+        sys.stdin, printed = io.StringIO(json.dumps(payload)), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(printed):
+                function(self.scratch.box, self.name, *arguments)
+        finally:
+            sys.stdin = sys.__stdin__
+        return printed.getvalue()
+
+    def edit(self, name: str, old: str, new: str) -> str:
+        """An Edit: the guard, then where it lets it go, the edit as Claude Code makes
+        it and the hook after it; why the guard refused it, else nothing."""
+        payload = {"tool_name": "Edit", "tool_input": {
+            "file_path": str(Path(self.scratch.top, name)), "old_string": old,
+            "new_string": new}}
+        refused = self.hook(agent.guard, payload, self.chat, str(self.scratch.top))
+        if refused:
+            return json.loads(refused)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.scratch.write(name, self.scratch.read(name).replace(old, new, 1))
+        self.hook(agent.wrote, payload)
+        return ""
+
+    def bash(self, change) -> str:
+        """A Bash line that changes files as change does, between the hooks: what Claude
+        is told after it."""
+        self.hook(agent.bash_watch, {}, str(self.scratch.top), "before")
+        change()
+        said = self.hook(agent.bash_watch, {}, str(self.scratch.top), "after")
+        return json.loads(said)["hookSpecificOutput"]["additionalContext"] if said else ""
+
+    def end(self, words: str = "change them") -> str:
+        """The turn's end, as the bridge's: the step naming what it changed."""
+        (self.scratch.box / f"{self.name}.told").unlink()
+        return agent.turn_end(self.scratch.box, self.name, {
+            "start": str(self.scratch.top), "chat": self.chat, "words": words}, self.before)
+
+
+def said(scratch: Scratch) -> list[str]:
+    """The rows the bridge posted for the terminal since asked last, its turn left off."""
+    rows = []
+    for post in sorted((scratch.box / ".vulpen").glob("*.say")):
+        rows += post.read_text(encoding="utf-8").splitlines()[1:]
+        post.unlink()
+    return rows
+
+
+def a_txt(changed: dict[int, str]) -> str:
+    return numbered("a.txt", changed)
+
+
+def line(number: int, text: str = "") -> str:
+    """Line number of a.txt as numbered writes it, its end too, so an edit names it whole."""
+    return f"{text or f'a.txt line {number}'}\n"
+
+
 def expect(what: str, got, wanted) -> None:
     if got != wanted:
         sys.exit(f"FAIL {what}:\n  got    {got!r}\n  wanted {wanted!r}")
@@ -98,7 +172,7 @@ def revert_merges(scratch: Scratch) -> None:
         scratch.write("c.txt", "new\n")
     scratch.kept_turn("1", turn)
     scratch.write("a.txt", numbered("a.txt", {2: "turn 2", 3: "turn 3", 9: "person 9"}))
-    said = agent.taken_back(scratch.chats, "1")
+    said = agent.taken_back(scratch.box, "1")
     expect("revert's step", said, "· took back #1's turn: a.txt, c.txt")
     expect("a.txt after revert", scratch.read("a.txt"), numbered("a.txt", {9: "person 9"}))
     expect("c.txt after revert", scratch.read("c.txt"), None)
@@ -114,7 +188,7 @@ def revert_refused_on_conflict(scratch: Scratch) -> None:
         scratch.write("b.txt", numbered("b.txt", {5: "turn 5"}))
     scratch.kept_turn("1", turn)
     scratch.write("a.txt", numbered("a.txt", {3: "person 3"}))
-    said = agent.taken_back(scratch.chats, "1")
+    said = agent.taken_back(scratch.box, "1")
     expect("revert's refusal", said, "· did not take back #1's turn: a.txt changed since "
            "where it changed them; take those back by hand, or ask claude")
     expect("a.txt kept", scratch.read("a.txt"), numbered("a.txt", {3: "person 3"}))
@@ -129,12 +203,12 @@ def revert_added_and_deleted(scratch: Scratch) -> None:
         Path(scratch.top, "b.txt").unlink()
     scratch.kept_turn("1", turn)
     scratch.write("c.txt", "new\nperson\n")
-    said = agent.taken_back(scratch.chats, "1")
+    said = agent.taken_back(scratch.box, "1")
     expect("an added file changed since", said, "· did not take back #1's turn: c.txt "
            "changed since where it changed them; take those back by hand, or ask claude")
     expect("b.txt not back while refused", scratch.read("b.txt"), None)
     scratch.write("c.txt", "new\n")
-    expect("taken back", agent.taken_back(scratch.chats, "1"),
+    expect("taken back", agent.taken_back(scratch.box, "1"),
            "· took back #1's turn: b.txt, c.txt")
     expect("b.txt back", scratch.read("b.txt"), numbered("b.txt"))
     expect("c.txt gone", scratch.read("c.txt"), None)
@@ -153,7 +227,7 @@ def history_chain(scratch: Scratch) -> None:
     scratch.write("b.txt", numbered("b.txt", {7: "person 7"}))
     scratch.kept_turn("1", lambda: scratch.write("a.txt", numbered("a.txt", {2: "x", 4: "y"})),
                       "now line 4")
-    agent.taken_back(scratch.chats, "1")
+    agent.taken_back(scratch.box, "1")
     expect("the history", scratch.history("1"), [
         "#1's turn taken back", "#1: now line 4", "as #1's turn found it", "#1: tidy a.txt",
         "as #1's turn found it"])
@@ -181,8 +255,8 @@ def old_rows_read(scratch: Scratch) -> None:
     (scratch.chats / "1.turns").write_text(f"{before[1]}\t{after[1]}\t{before[0]}\n")
     scratch.kept_turn("1", lambda: scratch.write("b.txt", numbered("b.txt", {2: "new"})))
     scratch.write("b.txt", numbered("b.txt", {2: "new", 9: "person"}))
-    expect("the newer", agent.taken_back(scratch.chats, "1"), "· took back #1's turn: b.txt")
-    expect("the older", agent.taken_back(scratch.chats, "1"), "· took back #1's turn: a.txt")
+    expect("the newer", agent.taken_back(scratch.box, "1"), "· took back #1's turn: b.txt")
+    expect("the older", agent.taken_back(scratch.box, "1"), "· took back #1's turn: a.txt")
     expect("both files", (scratch.read("a.txt"), scratch.read("b.txt")),
            (numbered("a.txt"), numbered("b.txt", {9: "person"})))
     expect("the history", scratch.history("1"), [
@@ -206,7 +280,112 @@ def reused_number_pruned(scratch: Scratch) -> None:
     expect("#2's history kept", len(scratch.history("2")), 2)
 
 
-CASES = [revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
+def different_lines_both_go(scratch: Scratch) -> None:
+    """Two turns change different lines of one file, each twice and in turn: every edit
+    goes at once, and each turn's commit holds its own lines alone."""
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    for turn, number in ((one, 2), (two, 10), (one, 4), (two, 11)):
+        expect(f"#{turn.chat}'s edit of line {number}",
+               turn.edit("a.txt", line(number), line(number, f"#{turn.chat} {number}")), "")
+    expect("no waits", said(scratch), [])
+    expect("a.txt", scratch.read("a.txt"),
+           a_txt({2: "#1 2", 4: "#1 4", 10: "#2 10", 11: "#2 11"}))
+    one.end(), two.end()
+    for chat, changed in (("1", {2: "#1 2", 4: "#1 4"}), ("2", {10: "#2 10", 11: "#2 11"})):
+        expect(f"#{chat}'s commit", git(scratch.top, "show",
+                                        f"{agent.history(scratch.chats, chat)}:a.txt"),
+               a_txt(changed))
+
+
+def same_lines_wait_then_refused(scratch: Scratch) -> None:
+    """A turn's edit of lines another running turn changed waits, says so once, and is
+    refused, naming the turn, the file and the lines; the file keeps the first's."""
+    agent.EDIT_WAIT_SECONDS = 1
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(3) + line(4), "#1 3\n#1 4\n")
+    began = time.monotonic()
+    refused = two.edit("a.txt", "#1 4\n", "#2 4\n")
+    expect("waited", time.monotonic() - began >= 1, True)
+    expect("the refusal", refused, "#1, a turn of this Vulpen that still runs after 0 min, "
+           "changed line 4 of a.txt, which this edit changes too: leave those lines to #1, "
+           "or tell the person, who can stop it")
+    expect("the wait's step", said(scratch), ["· waits for #1, which changed line 4 of a.txt"])
+    expect("a.txt", scratch.read("a.txt"), a_txt({3: "#1 3", 4: "#1 4"}))
+    expect("an insertion inside the run waits too",
+           two.edit("a.txt", "#1 3\n#1 4\n", "#1 3\n#2 new\n#1 4\n") != "", True)
+    expect("next to it goes", two.edit("a.txt", line(5), line(5, "#2 5")), "")
+
+
+def bash_puts_back(scratch: Scratch) -> None:
+    """A Bash line changing a running turn's line and another: the first comes back as
+    that turn left it, the other stays, and Claude and the person are told."""
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(3), line(3, "#1 3"))
+    told = two.bash(lambda: scratch.write("a.txt", a_txt({3: "sed 3", 10: "sed 10"})))
+    expect("a.txt", scratch.read("a.txt"), a_txt({3: "#1 3", 10: "sed 10"}))
+    expect("Claude is told", told, "Vulpen put back #1's line 3 of a.txt: this command "
+           "changed them, and #1 is a turn that still runs beside this one. The command's "
+           "other changes stay. Leave those lines to #1, or ask the person.")
+    expect("the person is told", said(scratch), [
+        "· put back #1's line 3 of a.txt, which this line changed; its other changes stay"])
+    expect("#2's own lines go on", one.edit("a.txt", line(10, "sed 10"), "x\n") != "", True)
+
+
+def stale_whole_file(scratch: Scratch) -> None:
+    """A Bash line writing a whole file from an old read, as cat > does, would drop the
+    lines a running turn added since: they come back, and the line's own change stays,
+    which alone is the writing turn's."""
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(6), line(6) + "#1 added\n#1 added too\n")
+    two.bash(lambda: scratch.write("a.txt", a_txt({12: "#2 12"})))
+    expect("a.txt", scratch.read("a.txt"), a_txt({6: "a.txt line 6\n#1 added\n#1 added too",
+                                                   12: "#2 12"}))
+    two.end("write a.txt")
+    expect("#2's commit", git(scratch.top, "show",
+                              f"{agent.history(scratch.chats, '2')}:a.txt"), a_txt({12: "#2 12"}))
+
+
+def person_not_checked(scratch: Scratch) -> None:
+    """The person's save of a running turn's line is never held; the line is theirs
+    then, so another turn's edit of it goes."""
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(3), line(3, "#1 3"))
+    scratch.write("a.txt", a_txt({3: "person 3"}))
+    expect("another's edit of it", two.edit("a.txt", line(3, "person 3"), "#2 3\n"), "")
+    expect("no waits", said(scratch), [])
+
+
+def ownership_ends(scratch: Scratch) -> None:
+    """A turn's lines are its own until it ends, or until its bridge stops beating."""
+    agent.EDIT_WAIT_SECONDS = 1
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(3), line(3, "#1 3"))
+    one.end()
+    expect("once it ended", two.edit("a.txt", line(3, "#1 3"), "#2 3\n"), "")
+    three = Turn(scratch, "3")
+    three.edit("a.txt", line(5), line(5, "#3 5"))
+    left = time.time() - 2 * agent.EDIT_LEFT_SECONDS
+    os.utime(scratch.box / f"{three.name}{agent.OWNS}", (left, left))
+    expect("once its beat stopped", two.edit("a.txt", line(5, "#3 5"), "#2 5\n"), "")
+
+
+def revert_held_by_running(scratch: Scratch) -> None:
+    """Taking back a turn is refused, naming the running turn, where that turn changed
+    its lines since; a running turn's lines elsewhere in the file stay."""
+    scratch.kept_turn("1", lambda: scratch.write("a.txt", a_txt({3: "#1 3"})))
+    two = Turn(scratch, "2")
+    two.edit("a.txt", line(9), line(9, "#2 9"))
+    two.edit("a.txt", line(3, "#1 3"), "#2 3\n")
+    expect("refused", agent.taken_back(scratch.box, "1"), "· did not take back #1's turn: "
+           "#2, which still runs, changed line 3 of a.txt; take it back once that turn ends")
+    scratch.write("a.txt", a_txt({3: "#1 3", 9: "#2 9"}))  # as if #2 changed line 9 alone
+    expect("taken back", agent.taken_back(scratch.box, "1"), "· took back #1's turn: a.txt")
+    expect("a.txt", scratch.read("a.txt"), a_txt({9: "#2 9"}))
+
+
+CASES = [different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
+         stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
+         revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned]
 
 

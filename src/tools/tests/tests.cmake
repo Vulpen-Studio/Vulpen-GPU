@@ -106,9 +106,9 @@ if(NOT WIN32)
   vulpen_test(keys ${python} ${tests}/keys.py ${vulpen_file})
 endif()
 
-# ai revert takes back a turn's lines and keeps what changed beside them, and each
-# conversation's history holds its own turns: the bridge's functions on scratch git
-# repositories, with no Claude.
+# Two conversations' turns in one tree keep each other's lines, ai revert takes back a
+# turn's lines and keeps what changed beside them, and each conversation's history holds
+# its own turns: the bridge's functions on scratch git repositories, with no Claude.
 vulpen_test(agent-turns ${python} ${tests}/agent-turns.py)
 
 add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp)
