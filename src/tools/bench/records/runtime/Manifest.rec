@@ -14,7 +14,7 @@
 (path "recipes/vulpen/library/parts/p/view.vlp") -> "{view \"p\" nodes [] connections [] children []}"
 
 ## Manifest.cpp/Manifest::flatten
-projects/life/view.vlp: 3 nodes, 2 connections, words #acebc4a8167cde85; kept [], read from 0 files; 0 folders no node's
+projects/life/view.vlp: 4 nodes, 3 connections, words #d1540c9fc0d928d9; kept [], read from 0 files; 0 folders no node's
 projects/ray-cubes/view.vlp: 28 nodes, 25 connections, words #ba03e6b46a285c42; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-compute/view.vlp: 2 nodes, 1 connections, words #c170a623a100ef55; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-cpp-raster/view.vlp: 2 nodes, 1 connections, words #dbf30d814391ef53; kept [], read from 0 files; 0 folders no node's
@@ -27,7 +27,7 @@ projects/triangles/triangle-wire/view.vlp: 2 nodes, 1 connections, words #2d9102
 projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
 projects/wave/view.vlp: 2 nodes, 1 connections, words #9f7751dcb66012ca; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #756c808ae0ba8975; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
-src/runtime/recipes/vulpen/ide/view.vlp: 49 nodes, 55 connections, words #fb637f16fb798bb5; kept [bar desks docking font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 68 files; 0 folders no node's
+src/runtime/recipes/vulpen/ide/view.vlp: 54 nodes, 62 connections, words #99e711c1d7ea2a77; kept [bar desks docking font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 68 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/dock/view.vlp: 3 nodes, 1 connections, words #c10d0caa2b137dff; kept [rects split], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/file-tree/view.vlp: 6 nodes, 6 connections, words #96b074ab966d941b; kept [folders glyphs list rects], read from 8 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/find-bar/view.vlp: 4 nodes, 3 connections, words #feb465cba71334d3; kept [command-line glyphs rects], read from 6 files; 0 folders no node's

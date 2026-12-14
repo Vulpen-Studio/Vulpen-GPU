@@ -1,10 +1,10 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/hit/Hit.cpp, a call each (src/tools/bench/bench.py).
 
 ## Hit.cpp/Hit::bind
-typed  -> ["input items", "input rects", "input marks"]
+typed  -> ["input items", "input rects", "input marks", "output sent-at"]
 typed maybe -> throws runtime_error: "param typed = maybe: yes or no"
-typed no -> ["input items", "input rects", "input marks"]
-typed yes -> ["input items", "input rects", "input marks"]
+typed no -> ["input items", "input rects", "input marks", "output sent-at"]
+typed yes -> ["input items", "input rects", "input marks", "output sent-at"]
 
 ## Hit.cpp/Hit::cook
 a dragged onto b -> sent ["tab move a b"], the next frame ["type open a"]

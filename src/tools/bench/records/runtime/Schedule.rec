@@ -10,20 +10,21 @@ the first with no time: wave timed false, gpu 0.5 last 0.5; probe timed true, gp
 ## Schedule.cpp/a chain waiting for a node not built yet
 a schedule, ok false, 4 nodes
 a schedule, ok true, 0 nodes
-after them, node cells: waits, "connection cells: waits for engine2, which waits for land"
+after them, node cells: left out, "connection cells: waits for engine2, which waits for land"
 after them, node engine2: waits, "invocations = seeded: waits for engine, which waits for land"
 after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
 engine2 counting its own, connections listed from the end: a schedule, ok false, 4 nodes
 engine2 counting its own, connections listed from the end: a schedule, ok true, 0 nodes
-engine2 counting its own, connections listed from the end: after them, node cells: waits, "connection cells: waits for engine2, which waits for land"
-engine2 counting its own, connections listed from the end: after them, node engine2: waits, "connection stepped: waits for engine, which waits for land"
+engine2 counting its own, connections listed from the end: after them, node cells: left out, "camera reads nothing: connect it to a buffer another node writes, or write it from the operator"
+engine2 counting its own, connections listed from the end: after them, node engine2: left out, "param grid_xy: nothing reads it"
 engine2 counting its own, connections listed from the end: after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 engine2 counting its own, connections listed from the end: after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
-engine2 counting its own, connections listed from the end: node cells: waits, "connection cells: waits for engine2, which waits for land"
-engine2 counting its own, connections listed from the end: node engine2: waits, "connection stepped: waits for engine, which waits for land"
+engine2 counting its own, connections listed from the end: node cells: left out, "camera reads nothing: connect it to a buffer another node writes, or write it from the operator"
+engine2 counting its own, connections listed from the end: node engine2: left out, "param grid_xy: nothing reads it"
 engine2 counting its own, connections listed from the end: node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 engine2 counting its own, connections listed from the end: node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 counting its own, connections listed from the end: port cells.camera: buffer read Camera
 engine2 counting its own, connections listed from the end: port cells.cells: buffer read Cell, joined
 engine2 counting its own, connections listed from the end: port cells.out_color: image written -
 engine2 counting its own, connections listed from the end: port engine.frames_per_generation: value read uint, joined
@@ -31,30 +32,32 @@ engine2 counting its own, connections listed from the end: port engine.generatio
 engine2 counting its own, connections listed from the end: port engine2.cell_a: buffer written Cell
 engine2 counting its own, connections listed from the end: port engine2.cell_b: buffer written Cell
 engine2 counting its own, connections listed from the end: port engine2.cells: buffer written Cell, joined
+engine2 counting its own, connections listed from the end: port engine2.face_side: value read uint
 engine2 counting its own, connections listed from the end: port engine2.frames_per_generation: value read uint, joined
 engine2 counting its own, connections listed from the end: port engine2.generations: value read -
-engine2 counting its own, connections listed from the end: port engine2.grid_xy: value read ivec2, joined
 engine2 counting its own, connections listed from the end: port engine2.seeded: buffer read Cell, joined
 engine2 counting its own, connections listed from the end: three frames -> done
 engine2 not built either: a schedule, ok false, 4 nodes
 engine2 not built either: a schedule, ok true, 0 nodes
-engine2 not built either: after them, node cells: waits, "connection cells: waits for engine2, which the live build builds"
+engine2 not built either: after them, node cells: left out, "connection cells: waits for engine2, which the live build builds"
 engine2 not built either: after them, node engine2: waits, "is not built yet: the live build builds it, and says why if it cannot"
 engine2 not built either: after them, node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 engine2 not built either: after them, node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
-engine2 not built either: node cells: waits, "connection cells: waits for engine2, which the live build builds"
+engine2 not built either: node cells: left out, "connection cells: waits for engine2, which the live build builds"
 engine2 not built either: node engine2: waits, "is not built yet: the live build builds it, and says why if it cannot"
 engine2 not built either: node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 engine2 not built either: node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+engine2 not built either: port cells.camera: buffer read Camera
 engine2 not built either: port cells.cells: buffer read Cell, joined
 engine2 not built either: port cells.out_color: image written -
 engine2 not built either: port engine.frames_per_generation: value read uint, joined
 engine2 not built either: port engine.generations: value read -
 engine2 not built either: three frames -> done
-node cells: waits, "connection cells: waits for engine2, which waits for land"
+node cells: left out, "connection cells: waits for engine2, which waits for land"
 node engine2: waits, "invocations = seeded: waits for engine, which waits for land"
 node engine: waits, "invocations = seeded: waits for land, which the live build builds"
 node land: waits, "is not built yet: the live build builds it, and says why if it cannot"
+port cells.camera: buffer read Camera
 port cells.cells: buffer read Cell, joined
 port cells.out_color: image written -
 port engine.frames_per_generation: value read uint, joined
@@ -362,24 +365,39 @@ wave 2 node set probe log=warn: {nod} wave: keeps its operator
 wave 2 node set probe log=warn: {nod} wave: keeps its pipeline
 
 ## Schedule.cpp/every project
-projects/life/view.vlp: a schedule, ok true, 3 nodes
+projects/life/view.vlp: a schedule, ok true, 4 nodes
+projects/life/view.vlp: after them, node camera: cooks true, runs false
 projects/life/view.vlp: after them, node cells: cooks false, runs true
 projects/life/view.vlp: after them, node engine: cooks true, runs true
 projects/life/view.vlp: after them, node seed-cells: cooks true, runs true
+projects/life/view.vlp: node camera: cooks false, runs false
 projects/life/view.vlp: node cells: cooks false, runs true
 projects/life/view.vlp: node engine: cooks false, runs true
 projects/life/view.vlp: node seed-cells: cooks false, runs true
-projects/life/view.vlp: pass dispatch of 1024 groups, reads 0, writes 1
-projects/life/view.vlp: pass dispatch of 1024 groups, reads 3, writes 3
+projects/life/view.vlp: pass dispatch of 1536 groups, reads 0, writes 1
+projects/life/view.vlp: pass dispatch of 1536 groups, reads 3, writes 3
 projects/life/view.vlp: pass draw of 6 vertices, counted instances, into the window
+projects/life/view.vlp: port camera.camera: buffer written -, joined
+projects/life/view.vlp: port camera.double_click: value read -, joined
+projects/life/view.vlp: port camera.eye: value read vec3, joined
+projects/life/view.vlp: port camera.far: value read float, joined
+projects/life/view.vlp: port camera.frames_per_turn: value read uint, joined
+projects/life/view.vlp: port camera.glide_speed: value read float, joined
+projects/life/view.vlp: port camera.ground_margin: value read float, joined
+projects/life/view.vlp: port camera.lens: value read float, joined
+projects/life/view.vlp: port camera.near: value read float, joined
+projects/life/view.vlp: port camera.target: value read vec3, joined
+projects/life/view.vlp: port camera.turn: value read -, joined
+projects/life/view.vlp: port camera.up: value read vec3, joined
+projects/life/view.vlp: port cells.camera: buffer read Camera, joined
 projects/life/view.vlp: port cells.cells: buffer read Cell, joined
 projects/life/view.vlp: port cells.out_color: image written -
 projects/life/view.vlp: port engine.cell_a: buffer written Cell
 projects/life/view.vlp: port engine.cell_b: buffer written Cell
 projects/life/view.vlp: port engine.cells: buffer written Cell, joined
+projects/life/view.vlp: port engine.face_side: value read uint, joined
 projects/life/view.vlp: port engine.frames_per_generation: value read uint, joined
 projects/life/view.vlp: port engine.generations: value read -
-projects/life/view.vlp: port engine.grid_xy: value read ivec2, joined
 projects/life/view.vlp: port engine.seeded: buffer read Cell, joined
 projects/life/view.vlp: port seed-cells.alive_percent: value read uint, joined
 projects/life/view.vlp: port seed-cells.seed: value read uint, joined
