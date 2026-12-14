@@ -275,10 +275,15 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
     add(row.lead - result_kept.size(), no_role);
   if (row.look == Look::help)
     add(0, VP_VIEW::role("text"));
-  add(row.lead, row.role);
+  // A problem's label in its mark's color, its words in the text's, which its ground
+  // already marks as a problem.
+  if (row.problem)
+    add(0, row.mark);
+  const std::uint32_t words = row.problem ? VP_VIEW::role("text") : row.role;
+  add(row.lead, words);
   if (row.item && row.hang >= row.lead + item_mark.size()) {
     add(row.hang - item_mark.size(), no_role);
-    add(row.hang - item_mark.size() + 1, row.role);
+    add(row.hang - item_mark.size() + 1, words);
   }
   if (row.look == Look::speaker)
     return count;
@@ -290,8 +295,8 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
     const bool quoted = kind == Points::quoted;
     add(row.lead + from, quoted ? no_role : command);
     add(row.lead + from + (quoted ? 1 : 0), command);
-    add(row.lead + to - (quoted ? 1 : 0), quoted ? no_role : row.role);
-    add(row.lead + to, row.role);
+    add(row.lead + to - (quoted ? 1 : 0), quoted ? no_role : words);
+    add(row.lead + to, words);
   }
   return count;
 }

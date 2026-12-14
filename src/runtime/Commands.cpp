@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <format>
 #include <fstream>
+#include <numeric>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -86,9 +87,51 @@ std::string_view view_in(const std::vector<std::string_view> &words) {
              : std::string_view();
 }
 
+// A word is mistyped from a command's first word within a third of its letters, rounded
+// up, so hlep is help's; a refusal names the nearest few.
+constexpr std::size_t near_share = 3;
+constexpr std::size_t near_most = 3;
+
+// How many letters put in, taken out or changed turn one word into the other.
+std::size_t edits_between(std::string_view from, std::string_view to) {
+  std::vector<std::size_t> row(to.size() + 1);
+  std::iota(row.begin(), row.end(), std::size_t{0});
+  for (std::size_t at = 0; at < from.size(); ++at) {
+    std::size_t diagonal = std::exchange(row[0], at + 1);
+    for (std::size_t on = 0; on < to.size(); ++on)
+      diagonal = std::exchange(
+          row[on + 1],
+          std::min(
+              {row[on + 1] + 1, row[on] + 1, diagonal + (from[at] != to[on] ? 1 : 0)}));
+  }
+  return row.back();
+}
+
+// The commands' first words a word is mistyped from, the nearest first; none where no
+// command is near, as for a word a script made up, which every command is listed for.
+std::vector<std::string_view> near_words(std::string_view word,
+                                         std::span<const Usage> usages) {
+  const std::size_t most = (word.size() + near_share - 1) / near_share;
+  std::vector<std::pair<std::size_t, std::string_view>> near;
+  for (const Usage &usage : usages) {
+    const std::string_view first = words_in(usage.usage).front();
+    const std::size_t edits = edits_between(word, first);
+    if (edits <= most && std::ranges::none_of(near, [&](const auto &each) {
+          return each.second == first;
+        }))
+      near.emplace_back(edits, first);
+  }
+  std::ranges::sort(near);
+  std::vector<std::string_view> words;
+  for (const auto &each : near | std::views::take(near_most))
+    words.push_back(each.second);
+  return words;
+}
+
 // Why a line's words name no command, which lists the commands they could have meant: a
 // word=value, as a line going on from node set, those taking one; the words a group of
-// commands starts with, as view alone, that group's; any other word, every command.
+// commands starts with, as view alone, that group's; a word mistyped from commands'
+// first words, those; any other word, every command.
 std::string unknown(std::span<const std::string_view> words,
                     std::span<const Usage> usages) {
   std::vector<std::string_view> meant;
@@ -119,6 +162,10 @@ std::string unknown(std::span<const std::string_view> words,
                        joined(words.first(given), " "),
                        joined(meant));
   }
+  if (const std::vector<std::string_view> near = near_words(words.front(), usages);
+      !near.empty())
+    return std::format(
+        "unknown command {}; did you mean {}?", words.front(), joined(near, " or "));
   return std::format("unknown command {}; the commands are {}",
                      words.front(),
                      joined(std::views::transform(usages, &Usage::usage)));

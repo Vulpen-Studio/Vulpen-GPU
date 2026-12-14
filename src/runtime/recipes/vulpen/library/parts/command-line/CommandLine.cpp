@@ -63,6 +63,13 @@ constexpr std::string_view no_word = "\"\"";
 // After a usage's last placeholder: it takes one argument or more.
 constexpr std::string_view one_or_more = "...";
 constexpr std::string_view node_end = ": ";       // after the node a log line names
+// A problem shows as a compiler shows one: its label, error: or warning:, in place of
+// the log's mark, by level, and what a refusal says to do, past its first ; outside a
+// line to type, on a row of its own after note:, so the cause reads first.
+constexpr std::array<std::string_view, 2> problem_marks{"{!!!} ", "{ ! } "};
+constexpr std::array<std::string_view, 2> problem_labels{"error: ", "warning: "};
+constexpr std::string_view note_label = "note: ";
+constexpr std::string_view advice_mark = "; ";
 // How far in from a line typed the rows after it sit, so each line typed starts a block
 // the rows it brought hang under.
 constexpr std::uint32_t answer_indent = 2;
@@ -2638,7 +2645,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       // log's own lines take their block of their own.
       if (_rows.block != Block::asked && _rows.block != Block::typed)
         _rows.block = Block::logged;
-      return show(text, role_of(line), line.level <= VP::Level::warn);
+      if (line.level <= VP::Level::warn)
+        return show_problem(line);
+      return show(text, role_of(line));
     }
     std::string_view printed = text.substr(named + node_end.size());
     std::string speaker(text.substr(node, named - node));
@@ -2650,6 +2659,47 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return output(speaker, printed);
     for (const std::string_view each : lines_of(printed))
       output(speaker, each);
+  }
+
+  // A problem's rows: its label leading its first, in its level's color as the ground
+  // under them, its words in the text's; its advice under it after note:, in the accent.
+  void show_problem(const VP::Logged &line) {
+    end_band();
+    const auto level = static_cast<std::size_t>(line.level);
+    std::string_view text = line.text;
+    if (text.starts_with(problem_marks[level]))
+      text.remove_prefix(problem_marks[level].size());
+    const std::size_t end = std::min(text.find('\n'), text.size());
+    const std::size_t advice = advice_at(text.substr(0, end));
+    const auto row =
+        [&](std::string_view label, std::string_view words, std::uint32_t mark) {
+          keep({.text = std::string(label).append(words),
+                .role = role_of(line),
+                .indent = answer_indent,
+                .lead = label.size(),
+                .hang = label.size(),
+                .mark = mark,
+                .problem = true});
+        };
+    row(problem_labels[level], text.substr(0, advice), role_of(line));
+    if (advice < end)
+      row(note_label,
+          text.substr(advice + advice_mark.size(), end - advice - advice_mark.size()),
+          VP_VIEW::role("accent"));
+    if (end < text.size())
+      for (const std::string_view each : lines_of(text.substr(end + 1)))
+        row({}, each, role_of(line));
+  }
+
+  // Where a problem's advice starts: its first ; outside a line to type; none for none.
+  static std::size_t advice_at(std::string_view text) {
+    bool quoted = false;
+    for (std::size_t at = 0; at < text.size(); ++at) {
+      quoted = quoted != (text[at] == quote_mark);
+      if (!quoted && text.substr(at).starts_with(advice_mark))
+        return at;
+    }
+    return text.size();
   }
 
   // How many bytes a conversation's mark takes at the head of what a node prints: a #

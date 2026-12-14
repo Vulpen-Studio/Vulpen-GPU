@@ -55,7 +55,7 @@ two frames after [ide]
 two frames after [none] 
 
 ## Commands.cpp/Commands::replay
-a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked nothing; log ""; refused ["nope: unknown command nope; the commands are quit, quit force, s..., shared <value>" (369 characters, hash 3ba9a214223fa23b)]
+a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked nothing; log ""; refused ["nope: unknown command nope; did you mean node?"]
 
 ## Commands.cpp/Commands::run
 ("   ") -> "answers \"\"; handed nothing; asked nothing; log \"\""
@@ -72,7 +72,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 ("echo hi\r") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 ("echo") -> "throws \"echo does not fit the usage `echo <value>...`\"; handed nothing; asked nothing; log \"\""
-("echo-x") -> "throws \"unknown command echo-x; the commands are quit, quit for...othing; log \"\"" (417 characters, hash e017c920a9b9d76d)
+("echo-x") -> "throws \"unknown command echo-x; did you mean echo?\"; handed nothing; asked nothing; log \"\""
 ("echo\thi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 ("file open ../x") -> "answers \"ran\\n\"; handed [\"<root>/x\"]; asked nothing; log \"\""
 ("file open /abs/x") -> "answers \"ran\\n\"; handed [\"/abs/x\"]; asked nothing; log \"\""
@@ -84,7 +84,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("game:") -> "answers \"\"; handed nothing; asked nothing; log \"\""
 ("log save") -> "throws \"log save does not fit the usage `log save <file>`\"; handed nothing; asked nothing; log \"\""
 ("nest echo inner") -> "answers \"nested: ran\\nran\\n\"; handed [\"inner\"] [\"echo\", \"inner\"]; asked nothing; log \"nest echo inner\\n\""
-("nest nope") -> "throws \"unknown command nope; the commands are quit, quit force...othing; log \"\"" (418 characters, hash e1f62ad851dd5258)
+("nest nope") -> "throws \"unknown command nope; did you mean node?\"; handed [\"nope\"]; asked nothing; log \"\""
 ("nest refuse") -> "throws \"refused by its handler\"; handed [\"refuse\"]; asked nothing; log \"\""
 ("node add a lamp more") -> "throws \"node add a lamp more does not fit the usage `node add [<name>] <recipe>`: more is one word too many\"; handed nothing; asked nothing; log \"\""
 ("node add a lamp") -> "answers \"ran\\n\"; handed [\"a\", \"lamp\"]; asked nothing; log \"node add a lamp\\n\""
@@ -94,7 +94,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("node set a") -> "throws \"node set a does not fit the usage `node set <node> <word=value>...`\"; handed nothing; asked nothing; log \"\""
 ("node") -> "throws \"unknown command node; the commands node starts are node...othing; log \"\"" (162 characters, hash 830e4b1c0c599293)
 ("nogame: echo hi") -> "throws \"no view is named nogame; view list lists those a view hosts\"; handed nothing; asked nothing; log \"\""
-("nope") -> "throws \"unknown command nope; the commands are quit, quit force...othing; log \"\"" (415 characters, hash d40dda9df0b348bd)
+("nope") -> "throws \"unknown command nope; did you mean node?\"; handed nothing; asked nothing; log \"\""
 ("refuse now") -> "answers \"ran\\n\"; handed [\"now\"]; asked nothing; log \"refuse now\\n\""
 ("shared x") -> "answers \"ran\\n\"; handed [\"x\"]; asked nothing; log \"shared x\\n\""
 ("source") -> "throws \"source does not fit the usage `source <file>`\"; handed nothing; asked nothing; log \"\""
@@ -149,7 +149,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 ("echo hi\r") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 ("echo") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} echo does not fit the usage `echo <value>...`\"; log \"\""
-("echo-x") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...lue>\"; log \"\"" (437 characters, hash b0dd86a57e01544d)
+("echo-x") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unknown command echo-x; did you mean echo?\"; log \"\""
 ("echo\thi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 ("file open ../x") -> "answers \"ran\\n\"; handed [\"<sandbox>/x\"]; asked nothing; log \"\""
 ("file open /abs/x") -> "answers \"ran\\n\"; handed [\"/abs/x\"]; asked nothing; log \"\""
@@ -161,7 +161,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("game:") -> "answers \"\"; handed nothing; asked nothing; log \"\""
 ("log save") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} log save does not fit the usage `log save <file>`\"; log \"\""
 ("nest echo inner") -> "answers \"nested: ran\\nran\\n\"; handed [\"inner\"] [\"echo\", \"inner\"]; asked nothing; log \"nest echo inner\\n\""
-("nest nope") -> "answers \"\"; handed [\"nope\"]; asked nothing; logged \"{!!!} u...lue>\"; log \"\"" (438 characters, hash ea6a42b9ee5852d0)
+("nest nope") -> "answers \"\"; handed [\"nope\"]; asked nothing; logged \"{!!!} unknown command nope; did you mean node?\"; log \"\""
 ("nest refuse") -> "answers \"\"; handed [\"refuse\"]; asked nothing; logged \"{!!!} refused by its handler\"; log \"\""
 ("node add a lamp more") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} node...many\"; log \"\"" (171 characters, hash 361af5ff95270b99)
 ("node add a lamp") -> "answers \"ran\\n\"; handed [\"a\", \"lamp\"]; asked nothing; log \"node add a lamp\\n\""
@@ -171,7 +171,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("node set a") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} node set a does not fit the usage `node set <node> <word=value>...`\"; log \"\""
 ("node") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...>...\"; log \"\"" (182 characters, hash 55a7cae52835e343)
 ("nogame: echo hi") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} no view is named nogame; view list lists those a view hosts\"; log \"\""
-("nope") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...lue>\"; log \"\"" (435 characters, hash 3fcb825a1fe46655)
+("nope") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unknown command nope; did you mean node?\"; log \"\""
 ("refuse now") -> "answers \"ran\\n\"; handed [\"now\"]; asked nothing; log \"refuse now\\n\""
 ("shared x") -> "answers \"ran\\n\"; handed [\"x\"]; asked nothing; log \"shared x\\n\""
 ("source") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} source does not fit the usage `source <file>`\"; log \"\""
@@ -188,7 +188,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("ECHO hi node set a x=1 y=2") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...lue>\"; log \"\"" (435 characters, hash 13f00d968b62b622)
 ~("ECHO hi source") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...lue>\"; log \"\"" (435 characters, hash 13f00d968b62b622)
 ~("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa... add a lamp more" (321 characters, hash 220183eeef020c08)) -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...lue>\"; log \"\"" (731 characters, hash 20393a69576ff375)
-~("echo-x : echo hi") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unkn...lue>\"; log \"\"" (437 characters, hash b0dd86a57e01544d)
+~("echo-x : echo hi") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} unknown command echo-x; did you mean echo?\"; log \"\""
 ~("echo\thi file open a/b.txt") -> "answers \"ran\\n\"; handed [\"hi\", \"file\", \"open\", \"a/b.txt\"]; asked nothing; log \"\""
 ~("echo\thi nest nope") -> "answers \"ran\\n\"; handed [\"hi\", \"nest\", \"nope\"]; asked nothing; log \"\""
 ~("file open a/b.txt node add lamp") -> "answers \"\"; handed nothing; asked nothing; logged \"{!!!} file...lank\"; log \"\"" (207 characters, hash e68b3e851521cc1d)
@@ -225,7 +225,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \"echo hi\"; end step, nothing kept; log \"\""
 ("echo hi\r") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \"echo hi\\r\"; end step, nothing kept; log \"\""
 ("echo") -> "answers \"\"; handed nothing; asked begin step \"echo\"; end step, nothing kept; logged \"{!!!} echo does not fit the usage `echo <value>...`\"; log \"\""
-("echo-x") -> "answers \"\"; handed nothing; asked begin step \"echo-x\"; end s...lue>\"; log \"\"" (475 characters, hash a831b0115f98bc56)
+("echo-x") -> "answers \"\"; handed nothing; asked begin step \"echo-x\"; end step, nothing kept; logged \"{!!!} unknown command echo-x; did you mean echo?\"; log \"\""
 ("echo\thi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \"echo\\thi\"; end step, nothing kept; log \"\""
 ("file open ../x") -> "answers \"ran\\n\"; handed [\"<root>/x\"]; asked begin step \"file open ../x\"; end step, nothing kept; log \"\""
 ("file open /abs/x") -> "answers \"ran\\n\"; handed [\"/abs/x\"]; asked begin step \"file open /abs/x\"; end step, nothing kept; log \"\""
@@ -237,7 +237,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("game:") -> "answers \"\"; handed nothing; asked begin step \"game:\" in game; end step, nothing kept; log \"\""
 ("log save") -> "answers \"\"; handed nothing; asked begin step \"log save\"; end...le>`\"; log \"\"" (161 characters, hash fcd04fc244058cee)
 ("nest echo inner") -> "answers \"nested: ran\\nran\\n\"; handed [\"inner\"] [\"echo\", ... echo inner\\n\"" (181 characters, hash 6aafd2167266de87)
-("nest nope") -> "answers \"\"; handed [\"nope\"]; asked begin step \"nest nope\";...lue>\"; log \"\"" (479 characters, hash afd84a2fad0a1c37)
+("nest nope") -> "answers \"\"; handed [\"nope\"]; asked begin step \"nest nope\"; end step, nothing kept; logged \"{!!!} unknown command nope; did you mean node?\"; log \"\""
 ("nest refuse") -> "answers \"\"; handed [\"refuse\"]; asked begin step \"nest refuse\"; end step, nothing kept; logged \"{!!!} refused by its handler\"; log \"\""
 ("node add a lamp more") -> "answers \"\"; handed nothing; asked begin step \"node add a lamp...many\"; log \"\"" (223 characters, hash c1a2a71b3b24f345)
 ("node add a lamp") -> "answers \"ran\\n\"; handed [\"a\", \"lamp\"]; asked begin step \"node add a lamp\"; write the start view; end step, group 0; log \"node add a lamp\\n\""
@@ -247,7 +247,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("node set a") -> "answers \"\"; handed nothing; asked begin step \"node set a\"; e......`\"; log \"\"" (181 characters, hash 013ad6e4f750c9db)
 ("node") -> "answers \"\"; handed nothing; asked begin step \"node\"; end ste...>...\"; log \"\"" (218 characters, hash 7cc1450e0d0d9b36)
 ("nogame: echo hi") -> "answers \"\"; handed nothing; asked begin step \"nogame: echo hi...osts\"; log \"\"" (188 characters, hash fcd0a125b59922e6)
-("nope") -> "answers \"\"; handed nothing; asked begin step \"nope\"; end ste...lue>\"; log \"\"" (471 characters, hash 4668f27154cc249e)
+("nope") -> "answers \"\"; handed nothing; asked begin step \"nope\"; end step, nothing kept; logged \"{!!!} unknown command nope; did you mean node?\"; log \"\""
 ("refuse now") -> "answers \"ran\\n\"; handed [\"now\"]; asked begin step \"refuse now\"; write the start view; end step, group 0; log \"refuse now\\n\""
 ("shared x") -> "answers \"ran\\n\"; handed [\"x\"]; asked begin step \"shared x\"; write the start view; end step, group 0; log \"shared x\\n\""
 ("source") -> "answers \"\"; handed nothing; asked begin step \"source\"; end step, nothing kept; logged \"{!!!} source does not fit the usage `source <file>`\"; log \"\""
@@ -269,7 +269,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("file open /abs/x echo-x") -> "answers \"\"; handed nothing; asked begin step \"file open /abs/...lank\"; log \"\"" (247 characters, hash dc4d746149c263fa)
 ~("file open a b echo\thi") -> "answers \"\"; handed nothing; asked begin step \"file open a b e...lank\"; log \"\"" (250 characters, hash f9ec09eb97e00e50)
 ~("game: echo hi view save p/q") -> "answers \"ran\\n\"; handed [\"hi\", \"view\", \"save\", \"p/q\"]; asked begin step \"game: echo hi view save p/q\" in game; end step, nothing kept; log \"\""
-~("nest nope log save") -> "answers \"\"; handed [\"nope\", \"log\", \"save\"]; asked begin ...lue>\"; log \"\"" (507 characters, hash 86b0a1e51d6faf09)
+~("nest nope log save") -> "answers \"\"; handed [\"nope\", \"log\", \"save\"]; asked begin ...ode?\"; log \"\"" (184 characters, hash afeb6b291f33287b)
 ~("nest refuse echo-x") -> "answers \"\"; handed [\"refuse\", \"echo-x\"]; asked begin step ...dler\"; log \"\"" (161 characters, hash 462ee330fa27a970)
 ~("node add a lamp node set a x=1 y=2") -> "answers \"\"; handed nothing; asked begin step \"node add a lamp...many\"; log \"\"" (265 characters, hash 5c0e5850377ec3e9)
 ~("node add a.b lamp echo") -> "answers \"\"; handed nothing; asked begin step \"node add a.b la...many\"; log \"\"" (232 characters, hash 3a337d24974772d8)
@@ -285,7 +285,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 a file it sources after a view switch -> answers ""; handed ["two"] ["one"]; asked nothing; log "game: shared one\nshared two\n"
 a folder -> throws "<here>/d: cannot be read"; handed nothing; asked nothing; log ""
 a path from its folder -> answers ""; handed ["<here>/d/x/y.txt"]; asked nothing; log ""
-a refusal in the middle -> throws "<here>/s:2: unknown command nope; the commands are quit, quit fo..., shared <value>" (375 characters, hash 0578d73b7b2b3ab1); handed ["one"]; asked nothing; log ""
+a refusal in the middle -> throws "<here>/s:2: unknown command nope; did you mean node?"; handed ["one"]; asked nothing; log ""
 a refusal not passed over -> throws "<here>/s:2: refused by its handler"; handed ["one"] ["refuse"]; asked nothing; log ""
 a refusal passed over -> answers ""; handed ["one"] ["refuse"] ["three"]; asked nothing; logged "{!!!} <here>/s:2: refused by its handler; the lines after it of game are passed over"; log ""
 a view switch it ran -> answers ""; handed ["one"] ["three"] ["two"]; asked nothing; log "shared one\ngame: shared two\nshared three\n"
