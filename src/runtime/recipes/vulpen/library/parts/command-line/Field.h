@@ -77,6 +77,7 @@ struct Field {
   Scroll scroll;
   std::pair<std::size_t, std::size_t> caret_shown;
   std::size_t first = 0; // the first character of the line shown
+  std::string drafted;   // the line as its file keeps it, none for none
   // The line before each edit, and before each taken back, the newest last; and whether
   // the last edit typed, and where it left the caret, so the next typed there joins it.
   std::vector<Line> undone;

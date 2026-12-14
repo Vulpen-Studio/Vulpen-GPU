@@ -131,8 +131,13 @@ constexpr std::string_view find_prompt =
     "find: "; // the line a search's words are typed on
 // The prompt the field shows takes at most a half of its columns.
 constexpr std::int32_t prompt_share = 2;
-// Under a conversation's head row, the columns the line typed starts in from the left.
+// Under the prompt's row, the columns the line typed starts in from the left.
 constexpr std::size_t head_indent = 1;
+// Where each tab's words typed are kept, in the view's folder, so a run started anew or
+// the part swapped in anew gives them back; and how many frames apart they are written.
+constexpr std::string_view drafts_folder = ".vulpen/typed";
+constexpr std::string_view own_draft = "own";
+constexpr std::uint64_t draft_frames = 30;
 // The command a find bar sends its words to, unless its finds param names another.
 constexpr std::string_view find_command = "find";
 // Between a node's word and its value, as node add and node set take it, and the word
@@ -569,6 +574,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _window = on != "terminal";
     _finder = on == "find";
     _chats_alone = on == "chats";
+    _drafts = _window && !_finder
+                  ? node.view().file.parent_path() / drafts_folder / node.name()
+                  : std::filesystem::path();
     // The words a line may start with that stay typed for the next line, as ai, whose
     // words are to someone: so a conversation goes on without typing its word again.
     _sticky.clear();
@@ -877,6 +885,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _frame = frame.index();
     if (!std::exchange(_ids_read, true))
       read_ids(frame);
+    keep_drafts(frame);
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     // A line typed in a conversation's tab the frame before waits for its answer there,
     // and one typed in another terminal there.
@@ -1106,26 +1115,27 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return line.erase(tag, head - tag);
   }
 
-  // In a conversation's tab, how many bytes of a line show as its head, beside the
-  // prompt, its rows after the first hanging under its words: its sticky word and the
-  // blank after it, while it names no conversation, as ai and words; none else.
+  // In a window, how many bytes of a line show as its head, beside the prompt, the words
+  // typed starting on the row under it: its sticky word and the blank after it, while it
+  // names no conversation, as ai and words, so typing ai and a blank in any tab moves ai
+  // up beside the prompt, and a backspace there takes it away again; none else.
   std::size_t hang(std::string_view line) const {
-    if (!_window || _finder || talks() == 0 || chat_begun(line) > 0)
+    if (!_window || _finder || chat_begun(line) > 0)
       return 0;
     const std::size_t head = sticky_head(line);
     return head > 0 && head < line.size() && line[head] == ' ' ? head + 1 : 0;
   }
 
-  // In a conversation's tab, while the line has a head, the field's first row shows the
-  // prompt and the head alone, as path> ai, and what is typed starts on the row under it,
-  // a column in from the left, so it has the field's width whatever the prompt's length:
-  // 1, that row, while it does; else 0.
+  // In a window the field's first row shows the prompt and the head alone, as path> ai,
+  // and what is typed starts on the row under it, a column in from the left, so it has
+  // the field's width whatever the prompt's length, and stays there as ai comes and goes:
+  // 1, that row; 0 in a search, whose words follow its prompt, and at a terminal.
   std::int32_t head_row() const {
-    return hang(_field.line) > 0 ? 1 : 0;
+    return _window && !_finder && !_field.finding ? 1 : 0;
   }
 
-  // The column of the field the line typed starts in: a column in under a head row, else
-  // past the prompt.
+  // The column of the field the line typed starts in: a column in under the prompt's row,
+  // else past the prompt.
   std::size_t typed_column() const {
     return head_row() > 0 ? head_indent : shown_prompt().size();
   }
@@ -1133,7 +1143,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Before the line typed is sent: an untagged head goes to the tab's conversation, as
   // the head stood for ai #3.
   void tag_head() {
-    if (const std::size_t head = hang(_field.line); head > 0)
+    if (const std::size_t head = hang(_field.line); head > 0 && talks() != 0)
       _field.line.insert(head - 1, std::format("{}{}", tag_start, talks()));
   }
 
@@ -1944,7 +1954,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (const std::string &typed : filled(frame, line)) {
       ran = in_its_tab(frame, typed);
       show_typed(ran);
+      const std::size_t brought = _brought.size();
       const std::string answer = run(frame, ran);
+      talk_on_here(frame, ran, brought);
       if (_unseen && !answer.empty())
         frame.log(VP::Level::info, answer);
       if (asks_help(ran))
@@ -2022,10 +2034,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
   }
 
-  // A line break, so the field takes several lines. In a conversation's tab, after a row
-  // that is an item of a list, as 1. or -, the next row begins the next item, as far in,
-  // numbered on, so a list to claude is typed as one is written.
+  // A line break, so the field takes several lines. In a conversation's tab, or after ai
+  // in any, after a row that is an item of a list, as 1., a., A. or -, the next row
+  // begins the next item, as far in, numbered or lettered on, so a list to claude is
+  // typed as one is written.
   void break_line() {
+    const bool talking = talks() != 0 || hang(_field.line) > 0;
     const std::string_view line = _field.line;
     const std::size_t caret = _field.caret;
     const std::size_t newline =
@@ -2040,7 +2054,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // An item with nothing after its mark ends the list, as a .md editor ends one: its
     // mark goes, and no next item begins.
     const std::size_t end = std::min(line.find('\n', caret), line.size());
-    if (talks() != 0 && mark > 0 &&
+    if (talking && mark > 0 &&
         line.substr(text + mark, end - text - mark).find_first_not_of(' ') ==
             std::string_view::npos) {
       _field.line.erase(start, end - start);
@@ -2048,18 +2062,25 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     }
     const std::string broken =
-        talks() == 0 || next.empty()
+        !talking || next.empty()
             ? std::string(1, '\n')
             : std::format("\n{}{}", std::string(text - start, ' '), next);
     _field.line.insert(caret, broken);
     _field.caret += broken.size();
   }
 
-  // The bytes of the mark a row of a list starts with, as - or 2., and what begins the
-  // next item, as 3.; none for a row that is no item.
+  // The bytes of the mark a row of a list starts with, as -, 2., b. or B., and what
+  // begins the next item, as 3., c. or C.; none for a row that is no item, nor for z.,
+  // the last.
   static std::pair<std::size_t, std::string> item_of(std::string_view row) {
     if (row.starts_with(item_mark))
       return {item_mark.size(), std::string(item_mark)};
+    const char letter = row.empty() ? '\0' : row.front();
+    if (((letter >= 'a' && letter < 'z') || (letter >= 'A' && letter < 'Z')) &&
+        row.substr(1).starts_with(number_end) &&
+        (row.size() == 1 + number_end.size() || row[1 + number_end.size()] == ' '))
+      return {1 + number_end.size(),
+              std::format("{}{} ", static_cast<char>(letter + 1), number_end)};
     const std::size_t numbered = std::min(row.find_first_not_of(digits), row.size());
     const std::string_view after = row.substr(numbered); // a number's end, as 1. or 1.5
     if (numbered == 0 || !after.starts_with(number_end) ||
@@ -2084,19 +2105,39 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // A conversation started for words typed in the own tab, as ai new starts it: its
   // number, from the line begun that brings it here, which the own tab talks in from
-  // now, its own param naming it, so a restart brings it back; 0 where none came here.
+  // now; 0 where none came here.
   std::size_t started(VP::Cook &frame, std::string_view word) {
     const std::size_t brought = _brought.size();
     run(frame, std::format("{} {}", word, new_word));
     const std::size_t chat = begun_since(brought);
-    if (chat > 0 && !tab_of(chat)) {
-      _own = chat;
-      if (std::ranges::find(_chats, chat) == _chats.end())
-        _chats.push_back(chat);
-      frame.commands().send(param_line(_name, own_param, std::to_string(chat)));
-      name_tab();
-    }
+    if (chat > 0 && !tab_of(chat))
+      talk_in_own(frame, chat);
     return chat;
+  }
+
+  // The own tab talks in a conversation from now, its own param naming it, so a restart
+  // brings it back.
+  void talk_in_own(VP::Cook &frame, std::size_t chat) {
+    _own = chat;
+    if (std::ranges::find(_chats, chat) == _chats.end())
+      _chats.push_back(chat);
+    frame.commands().send(param_line(_name, own_param, std::to_string(chat)));
+    name_tab();
+  }
+
+  // ai alone, or ai #3 alone, run in the own tab while it talks in none: the conversation
+  // it begins goes on in the own tab, as words typed there do, rather than in a tab
+  // beside it, unless a tab here or beside holds it already.
+  void talk_on_here(VP::Cook &frame, std::string_view ran, std::size_t brought) {
+    const std::vector<std::string_view> words = VP::words_in(ran);
+    if (!_window || _finder || _chats_alone || _shown_chat != 0 || _own != 0 ||
+        words.empty() || words.size() > 2 ||
+        std::ranges::find(_sticky, words[0]) == _sticky.end() ||
+        (words.size() == 2 && !words[1].starts_with(conversation_mark)))
+      return;
+    if (const std::size_t chat = begun_since(brought);
+        chat > 0 && !tab_of(chat) && !held_beside(frame, chat))
+      talk_in_own(frame, chat);
   }
 
   // The conversation the newest line begun here since so many were brought is of; 0 for
@@ -2980,6 +3021,75 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   void bring_line(std::string line, Way way) {
     _brought.push_back({.text = std::move(line), .way = way});
+  }
+
+  // Each tab's words typed, kept in a file of its own as they change, every so many
+  // frames, so a run started anew, or the part swapped in anew as a save of its code
+  // does, gives them back at its first cook; a tab holding only its head, as ai, keeps
+  // none. Only in a run with a window open, as a tool's or a script's leaves a person's
+  // as they were; a file that cannot be written warns once (A02).
+  void keep_drafts(VP::Cook &frame) {
+    if (_drafts.empty() || !frame.input().windowed())
+      return;
+    if (!std::exchange(_drafts_read, true))
+      return read_drafts(frame);
+    if (frame.index() < _drafts_at + draft_frames)
+      return;
+    _drafts_at = frame.index();
+    for (Tab &tab : _kept_tabs) {
+      Field &field = tab.chat == _shown_chat ? _field : tab.field;
+      const bool words =
+          field.line.find_first_not_of(" \n", line_head(field.line)) != std::string::npos;
+      const std::string_view kept = words ? std::string_view(field.line) : "";
+      if (kept == field.drafted)
+        continue;
+      try {
+        if (words)
+          frame.files().save(draft_of(tab.chat), kept);
+        else
+          frame.files().remove(draft_of(tab.chat));
+      } catch (const std::runtime_error &failure) {
+        if (!std::exchange(_undrafted, true))
+          frame.log(VP::Level::warn,
+                    std::format("the words typed are not kept: {}", failure.what()));
+      }
+      field.drafted.assign(kept);
+    }
+  }
+
+  // The words each tab held, from its file, in place of a field holding no more than its
+  // head; the own tab talking in a conversation begins its head, as ai, where none came,
+  // so a line typed after a swap still goes to claude.
+  void read_drafts(VP::Cook &frame) {
+    const std::vector<std::string> kept = frame.files().list(_drafts.string());
+    for (Tab &tab : _kept_tabs) {
+      Field &field = tab.chat == _shown_chat ? _field : tab.field;
+      const std::string name = draft_name(tab.chat);
+      if (std::ranges::find(kept, name) != kept.end()) {
+        try {
+          field.drafted = frame.files().read(draft_of(tab.chat));
+        } catch (const std::runtime_error &failure) {
+          frame.log(VP::Level::warn, std::format("the words typed: {}", failure.what()));
+        }
+      }
+      const bool words =
+          field.line.find_first_not_of(" \n", line_head(field.line)) != std::string::npos;
+      if (!field.drafted.empty() && !words)
+        field.line = field.drafted;
+      else if (field.line.empty() && tab.chat == 0 && _own != 0)
+        field.line = untagged(std::format("{} ", chat_line(_own)), _own);
+      field.caret = field.line.size();
+      field.from.reset();
+    }
+  }
+
+  std::string draft_name(std::size_t chat) const {
+    return std::format("{}.txt",
+                       chat == 0 ? std::string(own_draft) : std::to_string(chat));
+  }
+
+  std::string draft_of(std::size_t chat) const {
+    return (_drafts / draft_name(chat)).string();
   }
 
   // The IDs the ids files define, each where a row's first bold words start with it, as
@@ -4134,6 +4244,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   Ids _ids;
   std::vector<std::string> _id_files;
   bool _ids_read = true;
+  // Where its tabs' words typed are kept, none where it keeps none; whether it read them
+  // back, the frame it last wrote them, and whether a write failed, said once.
+  std::filesystem::path _drafts;
+  bool _drafts_read = false;
+  std::uint64_t _drafts_at = 0;
+  bool _undrafted = false;
   bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
   std::string _status_words; // at the right of its line, as type status sent it
   std::optional<Pointed> _hovered;
