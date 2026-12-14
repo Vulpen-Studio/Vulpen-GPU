@@ -88,9 +88,20 @@ enum class Look : std::uint8_t { plain, typed, speaker, ran, step, result, help,
 // The kind of block a row is in, which its owner's frame and its own faint fill show: the
 // person's ai question, and their lines with what those answer; a node's words, the steps
 // it took with what they gave, as claude's commands, and the lines it ran with what those
-// answered; the log's lines; a blank row parting blocks, which nothing frames; and none
-// for a row whose kind its keep finds.
-enum class Block : std::uint8_t { none, gap, asked, typed, said, worked, ran, logged };
+// answered; the log's lines; a blank row parting blocks, which nothing frames; none for
+// a row whose kind its keep finds; and a turn's state, the dots waiting with its time and
+// tokens and the step saying it ended, shown in its owner's border.
+enum class Block : std::uint8_t {
+  none,
+  gap,
+  asked,
+  typed,
+  said,
+  worked,
+  ran,
+  logged,
+  state
+};
 
 // A row of the scrollback: its text, the role its words show in, how many columns in from
 // the rows' left it starts, and for a line typed, a line ran or a step, where the mark
@@ -311,6 +322,7 @@ struct Dots {
   std::size_t row = 0;
   std::string speaker;
   bool printing = false;
+  std::size_t own = 0; // the dots' own row, after the blank row of steps above them
 };
 
 // A row as pieces as wide as the columns, the newest last, its words kept whole. The

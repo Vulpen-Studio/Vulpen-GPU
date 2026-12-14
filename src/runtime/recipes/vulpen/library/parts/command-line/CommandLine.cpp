@@ -76,38 +76,46 @@ constexpr std::uint32_t heading_role = VP_VIEW::role("type");
 // none between them. Frames count, as the caret's blink does, so a replay draws them
 // alike (C01).
 constexpr std::string_view waiting_dots = "...";
+// How a node's step starts once its turn ended, as agent.py's done at and stopped at, so
+// it shows as the turn's state, as the dots did.
+constexpr std::array<std::string_view, 2> ended_words{"done at ", "stopped at "};
 constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a second
 // After a mark of type wait, what its turn wrote so far, as #3=2.1k, which shows after
 // the time as 2.1k tokens, so a long turn shows how much it is doing, not only how long.
 constexpr char used_mark = '=';
 constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
-// What a node prints, as claude's answers and the lines it ran, is washed in the accent.
-constexpr std::uint32_t spoken_role = VP_VIEW::role("accent");
-// Who a block's rows are, a border of blanks in their color: the person's, a node's, as
-// claude's, or the log's; and inside it the fainter fill of each kind of block, by Block,
-// a blank row's none, so the kinds read apart with no line between them.
+// Who a block's rows are, a border of blanks in a shade of their color, as the graph's
+// layer buttons show theirs: the person's in the blue of lines to type, a node's in the
+// orange of who speaks, as claude's, the log's muted. Inside it, words in a fainter wash
+// of that color, and what is technical, the lines typed with what they answered, the
+// steps a node took and the lines it ran, and the log's, on the dark of the ground, so it
+// reads as a terminal's; a turn's state in the border's shade, by Block.
 enum class Owner : std::uint8_t { none, person, node, log };
-constexpr std::array<Owner, 8> owners{Owner::none,
+constexpr std::array<Owner, 9> owners{Owner::none,
                                       Owner::none,
                                       Owner::person,
                                       Owner::person,
                                       Owner::node,
                                       Owner::node,
                                       Owner::node,
-                                      Owner::log};
+                                      Owner::log,
+                                      Owner::node};
+constexpr std::uint32_t person_role = VP_VIEW::role("accent");
+constexpr std::uint32_t ground_role = VP_VIEW::role("background");
 constexpr std::array<std::uint32_t, 4> owner_roles{
-    0, VP_VIEW::role("number"), spoken_role, VP_VIEW::role("muted")};
-constexpr std::array<std::uint32_t, 8> block_roles{0,
+    0, person_role, speaker_role, VP_VIEW::role("muted")};
+constexpr std::array<std::uint32_t, 9> block_roles{0,
                                                    0,
-                                                   VP_VIEW::role("number"),
-                                                   VP_VIEW::role("shell"),
-                                                   spoken_role,
-                                                   VP_VIEW::role("keyword"),
-                                                   VP_VIEW::role("shell"),
-                                                   VP_VIEW::role("muted")};
-constexpr float fill_clear = 0.98f;
-constexpr float edge_clear = 0.97f;
+                                                   person_role,
+                                                   ground_role,
+                                                   speaker_role,
+                                                   ground_role,
+                                                   ground_role,
+                                                   ground_role,
+                                                   0};
+constexpr float wash_clear = 0.95f; // words' wash; the ground's dark shows whole
+constexpr float edge_clear = 0.88f;
 constexpr std::int32_t edge_cells = 2;  // a border's sides, as wide as two blanks
 constexpr std::int32_t pad_cells = 2;   // blanks of the fill between border and text
 constexpr std::size_t parting_rows = 2; // blank rows parting two owners, a border each
@@ -1587,7 +1595,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                       (field_rows() + head_row()) * cell.y};
     grid.typed = grid.line + head_row() * cell.y;
     grid.rule = grid.line - margin;
-    grid.bottom = grid.rule - margin;
+    // A row under the newest, for the border of the block they are in.
+    grid.bottom = grid.rule - margin - (_finder ? 0 : cell.y);
     grid.above = grid.bottom - _area->offset.y - margin;
     grid.room = grid.columns > static_cast<std::int32_t>(prompt_end.size()) &&
                 grid.above >= cell.y;
@@ -2672,6 +2681,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                   .speaker = _rows.speaker,
                   .printing = _rows.printing};
     speak(waits_for(_rows.speaker) ? std::string(_rows.speaker) : _rows.waited.front());
+    _rows.dots.own = _rows.dropped + _rows.scrollback.size();
     keep({.text = std::string(waiting_dots),
           .role = VP_VIEW::role("muted"),
           .indent = answer_indent,
@@ -2685,8 +2695,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void drop_dots(bool whole) {
     if (_rows.scrollback.empty() || _rows.scrollback.back().look != Look::wait)
       return;
-    const std::size_t from = whole ? std::max(_rows.dots.row, _rows.dropped)
-                                   : _rows.dropped + _rows.scrollback.size() - 1;
+    const std::size_t from =
+        std::max(whole ? _rows.dots.row : _rows.dots.own, _rows.dropped);
     while (!_rows.scrollback.empty() && _rows.dropped + _rows.scrollback.size() > from) {
       const std::size_t row = _rows.dropped + _rows.scrollback.size() - 1;
       _rows.scrollback.pop_back();
@@ -2721,24 +2731,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void keep(Shown row) {
     if (row.look != Look::wait)
       drop_dots(false);
-    if (row.text.empty() && row.block != Block::gap &&
+    if (row.text.empty() && row.block == Block::none &&
         (_rows.scrollback.empty() ? !row.spoken
                                   : _rows.scrollback.back().text.empty() &&
                                         _rows.scrollback.back().spoken == row.spoken))
       return;
-    if (row.block == Block::none)
+    if (row.block == Block::none) {
       row.block = block_of(row);
-    if (row.block != Block::gap) {
-      // Blank rows part blocks of two owners, where their borders stand.
-      const auto [before, gaps] = owner_before();
-      if (before != Owner::none && before != owners[static_cast<std::size_t>(row.block)])
-        for (std::size_t added = gaps; added < parting_rows; ++added) {
-          Shown parting;
-          parting.block = Block::gap;
-          keep(std::move(parting));
-        }
-      _rows.block = row.block;
+      if (row.block != Block::gap)
+        part_and_pad(row.block);
     }
+    if (row.block != Block::gap)
+      _rows.block = row.block;
     if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
         row.text.size() > row.lead) {
       settle(worked_role);
@@ -2758,27 +2762,70 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     fit(dropped);
   }
 
-  // Whose the newest row kept that is no blank row is, and how many blank rows follow it.
-  std::pair<Owner, std::size_t> owner_before() const {
-    std::size_t gaps = 0;
-    for (auto at = _rows.scrollback.rbegin(); at != _rows.scrollback.rend(); ++at, ++gaps)
-      if (at->block != Block::gap)
-        return {owners[static_cast<std::size_t>(at->block)], gaps};
-    return {Owner::none, gaps};
+  // Before a row of a kind: a blank row of the technical kinds, the steps a node took and
+  // the lines it ran, above and below a run of them, so their dark stands apart from the
+  // words around it, a blank row there taking their kind where one stands; and the blank
+  // rows parting blocks of two owners, where their borders stand.
+  void part_and_pad(Block kind) {
+    std::size_t last = _rows.scrollback.size();
+    while (last > 0 && _rows.scrollback[last - 1].block == Block::gap)
+      --last;
+    if (last == 0)
+      return;
+    const Block before = _rows.scrollback[last - 1].block;
+    const bool parts = owners[static_cast<std::size_t>(before)] !=
+                       owners[static_cast<std::size_t>(kind)];
+    std::size_t gaps = _rows.scrollback.size() - last;
+    if (technical(before) && (parts || !technical(kind)) &&
+        !_rows.scrollback[last - 1].text.empty()) {
+      if (gaps > 0) {
+        _rows.scrollback[last].block = before;
+        --gaps;
+      } else
+        keep_blank(before);
+    }
+    for (; parts && gaps < parting_rows; ++gaps)
+      keep_blank(Block::gap);
+    if (technical(kind) && (parts || !technical(before))) {
+      if (Shown &back = _rows.scrollback.back(); !parts && back.text.empty())
+        back.block = kind;
+      else
+        keep_blank(kind);
+    }
+  }
+
+  static bool technical(Block kind) {
+    return kind == Block::worked || kind == Block::ran;
+  }
+
+  void keep_blank(Block kind) {
+    Shown blank;
+    blank.block = kind;
+    blank.spoken = owners[static_cast<std::size_t>(kind)] == Owner::node;
+    keep(std::move(blank));
   }
 
   // The kind of block a row is in: a line typed, an ai question or not, as typed; of what
   // a node prints, the lines it ran, as help it ran answers, and what they answer, its
   // rows starting with a blank under the line, the steps it took, and its words; a blank
   // row of no role and not printed a gap; any other in the block of the rows before it,
-  // as what a line typed answers, or the log's.
+  // as what a line typed answers, or the log's. A blank row a node prints under its steps
+  // is of theirs, and the dots and the step saying a turn ended are its state.
   Block block_of(const Shown &row) const {
+    if (row.look == Look::wait ||
+        (row.spoken && row.look == Look::step &&
+         std::ranges::any_of(ended_words, [&](std::string_view words) {
+           return std::string_view(row.text).substr(row.lead).starts_with(words);
+         })))
+      return Block::state;
     if (row.look == Look::typed)
       return row.head > 0 ? Block::asked : Block::typed;
     if (row.spoken) {
       if (row.look == Look::ran || row.look == Look::help ||
           (_rows.block == Block::ran && row.text.starts_with(' ')))
         return Block::ran;
+      if (row.text.empty() && technical(_rows.block))
+        return _rows.block;
       return row.look == Look::step || row.look == Look::result ? Block::worked
                                                                 : Block::said;
     }
@@ -3300,15 +3347,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              shown);
   }
 
-  // Each run of rows of one owner, the person's, a node's or the log's, bordered in its
-  // owner's color, edge_cells blanks wide at its sides and a row deep in the blank rows
-  // parting it from the next, half a row where one blank row parts them; inside it, each
-  // run of one kind filled fainter in that kind's, a problem's rows in its level's, its
-  // blank rows in the run's above them. Cut where the rows shown cut it, as scrolled.
+  // Each run of rows of one owner, the person's, a node's or the log's, bordered in a
+  // shade of its owner's color, edge_cells blanks wide at its sides and a row deep in the
+  // blank rows parting it from the next, half a row where one blank row parts them; the
+  // first shown up to the top where less than a row is left there, and the last in the
+  // row under the newest. Inside, each run of one kind filled in that kind's, a problem's
+  // rows in its level's, its blank rows in the run's above them, and a turn's state in
+  // the border's shade, whole. Cut where the rows shown cut it, as scrolled.
   void lay_out_blocks(std::span<VP_VIEW::Rect> rects,
                       std::uint32_t &count,
                       const Grid &grid,
                       std::size_t shown) const {
+    if (_finder)
+      return;
     const glm::ivec2 cell(_font->font.cell);
     const auto kept = [&](std::size_t row) -> const Shown & {
       return _rows
@@ -3328,12 +3379,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::int32_t inset = (edge_cells + pad_cells) * cell.x;
     const std::int32_t left = grid.left - inset;
     const std::int32_t right = grid.left + grid.columns * cell.x + inset;
+    const std::int32_t area_top = _area->offset.y;
     const auto bar =
         [&](glm::ivec2 at, glm::ivec2 size, std::uint32_t role, float clear) {
           if (size.x > 0 && size.y > 0)
             rects[count++] = {
                 .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
         };
+    bool first = true;
     for (std::size_t row = 0; row < shown;) {
       if (gap(row)) {
         ++row;
@@ -3351,30 +3404,43 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       std::size_t below = 0;
       while (end + below < shown && gap(end + below))
         ++below;
+      const bool last = end + below == shown;
+      const std::uint32_t edged = owner_roles[static_cast<std::size_t>(owner(row))];
       const std::int32_t inner_top = y_of(row);
       const std::int32_t inner_bottom = y_of(end);
       for (std::size_t from = row; from < end;) {
-        const Shown &first = kept(from);
+        const Shown &head = kept(from);
         std::size_t to = from + 1;
-        while (to < end && (gap(to) || (kept(to).block == first.block &&
-                                        kept(to).problem == first.problem)))
+        while (to < end && (gap(to) || (kept(to).block == head.block &&
+                                        kept(to).problem == head.problem)))
           ++to;
+        const bool state = head.block == Block::state;
         const std::uint32_t role =
-            first.problem ? first.role
-                          : block_roles[static_cast<std::size_t>(first.block)];
-        bar({left + edge, y_of(from)},
-            {right - left - 2 * edge, y_of(to) - y_of(from)},
+            head.problem ? head.role
+            : state      ? edged
+                         : block_roles[static_cast<std::size_t>(head.block)];
+        const std::int32_t side = state ? edge : 0;
+        bar({left + edge - side, y_of(from)},
+            {right - left - 2 * (edge - side), y_of(to) - y_of(from)},
             role,
-            fill_clear);
+            state                 ? edge_clear
+            : role == ground_role ? 0.0f
+                                  : wash_clear);
         from = to;
       }
-      const std::uint32_t edged = owner_roles[static_cast<std::size_t>(owner(row))];
-      const std::int32_t top = inner_top - deep(above);
-      const std::int32_t bottom = inner_bottom + deep(below);
+      std::int32_t top = inner_top - deep(above);
+      if (first) {
+        top = std::max(area_top, inner_top - std::max(deep(above), cell.y));
+        if (top - area_top < cell.y)
+          top = area_top;
+      }
+      const std::int32_t bottom =
+          last ? grid.bottom + cell.y : inner_bottom + deep(below);
       bar({left, top}, {right - left, inner_top - top}, edged, edge_clear);
       bar({left, inner_bottom}, {right - left, bottom - inner_bottom}, edged, edge_clear);
       bar({left, inner_top}, {edge, inner_bottom - inner_top}, edged, edge_clear);
       bar({right - edge, inner_top}, {edge, inner_bottom - inner_top}, edged, edge_clear);
+      first = false;
       row = end;
     }
   }
