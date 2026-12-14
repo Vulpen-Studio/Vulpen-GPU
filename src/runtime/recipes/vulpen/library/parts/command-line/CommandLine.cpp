@@ -1424,7 +1424,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // As the area, the font and the prompt are now, the text clear of the scroll bar, and
-  // of a strip as wide as a bar at its left, so it sits as far in from either side.
+  // of a strip as wide as a bar at its left, so it sits as far in from either side. A
+  // conversation's tab fills from its top, as Claude Code's own terminal does, so what it
+  // is for heads it and its turns run down from there, until they fill it and scroll on
+  // as the own tab's rows do.
   Grid grid() const {
     const glm::ivec2 size(_area->extent);
     const glm::ivec2 cell(_font->font.cell);
@@ -1437,6 +1440,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     grid.above = grid.bottom - _area->offset.y - margin;
     grid.room = grid.columns > static_cast<std::int32_t>(prompt_end.size()) &&
                 grid.above >= cell.y;
+    if (_shown_chat != 0 && grid.room)
+      grid.bottom -=
+          (grid.above / cell.y - static_cast<std::int32_t>(rows_shown(grid))) * cell.y;
     return grid;
   }
 
@@ -2540,8 +2546,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The scrollback fills the area down to the line typed, its newest row last, as a
-  // shell's does. A row wider than the area wraps, and the line typed scrolls to keep
-  // the caret in view.
+  // shell's does; a conversation's tab from its top, as grid places it. A row wider than
+  // the area wraps, and the line typed scrolls to keep the caret in view.
   void lay_out(VP::Cook &frame) {
     rewrap();
     const VP_VIEW::Rect &area = *_area;
