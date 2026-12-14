@@ -2756,6 +2756,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (std::ranges::find(chats, each) == chats.end())
         chats.push_back(std::move(each));
     const bool typed_here = _typed && _typed->focus == leaving;
+    hand_drafts(call, terminal, taking, chats_held(view, terminal));
     send(call, chats_line(took, chats));
     remove_copy(call, leaving, terminals_port);
     if (chat > 0)
@@ -3776,6 +3777,31 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     send(call, std::format("node remove keep {}", content));
     for (const std::string &line : closing)
       send(call, line);
+  }
+
+  // The words typed in each conversation's tab a terminal folding into another held,
+  // moved to the file the one taking the tab keeps them in, which reads it as the tab
+  // comes, so they go where the tab goes; where that one keeps some already, its own
+  // stay.
+  static void hand_drafts(VP::Call &call,
+                          const VP_VIEW::Terminal &from,
+                          const VP_VIEW::Terminal &to,
+                          std::span<const std::string> chats) {
+    if (from.drafts().empty() || to.drafts().empty())
+      return;
+    const std::vector<std::string> kept = call.files().list(from.drafts().string());
+    const std::vector<std::string> there = call.files().list(to.drafts().string());
+    const auto listed = [](std::span<const std::string> names,
+                           const std::filesystem::path &file) {
+      return std::ranges::find(names, file.filename().string()) != names.end();
+    };
+    for (const std::string &each : chats)
+      if (const std::size_t chat = number<std::size_t>(each); chat > 0) {
+        const std::filesystem::path going = from.draft(chat);
+        const std::filesystem::path coming = to.draft(chat);
+        if (listed(kept, going) && !listed(there, coming))
+          call.files().rename(going.string(), coming.string());
+      }
   }
 
   // The words a terminal going kept typed in its tabs go first, so a terminal later given

@@ -99,6 +99,7 @@ struct Tab {
   Rows rows;
   Field field;
   bool unseen = false; // rows came to it while another tab showed
+  bool unread = true;  // its words not yet read back from its file (Drafts::read)
 };
 
 // A terminal's tabs: its own first, then a conversation's each, as its chats param lists
@@ -253,6 +254,11 @@ public:
     return _folder;
   }
 
+  // The file a conversation's tab keeps its words in; none where the terminal keeps none.
+  std::filesystem::path of(std::size_t chat) const {
+    return _folder.empty() ? _folder : _folder / name(chat);
+  }
+
   template <class Head, class Begun>
   void
   keep(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head, const Begun &begun) {
@@ -260,8 +266,11 @@ public:
       tabs.undrafted();
       return;
     }
-    if (!std::exchange(_read, true))
-      return read(frame, tabs, shown, head, begun);
+    const bool first = !std::exchange(_read, true);
+    if (std::ranges::any_of(tabs, &Tab::unread))
+      read(frame, tabs, shown, head, begun);
+    if (first)
+      return;
     if (frame.index() < _at + draft_frames)
       return;
     _at = frame.index();
@@ -310,13 +319,17 @@ private:
   }
 
   // The words each tab held, from its file, in place of a field holding no more than its
-  // head; the own tab talking in a conversation begins its head, as ai, where none came,
-  // so a line typed after a swap still goes to claude.
+  // head, at the first cook and for a tab held anew after it, as one a terminal folding
+  // handed on with its file (Terminal::draft); the own tab talking in a conversation
+  // begins its head, as ai, where none came, so a line typed after a swap still goes to
+  // claude.
   template <class Head, class Begun>
   void
   read(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head, const Begun &begun) {
     const std::vector<std::string> kept = frame.files().list(_folder.string());
     for (Tab &tab : tabs) {
+      if (!std::exchange(tab.unread, false))
+        continue;
       Field &field = &tab == &tabs.shown() ? shown : tab.field;
       if (std::ranges::find(kept, name(tab)) != kept.end()) {
         try {
@@ -344,8 +357,11 @@ private:
 
   // The own tab's file is the own tab's whatever it talks in, so its words stay its own.
   static std::string name(const Tab &tab) {
-    return std::format("{}.txt",
-                       tab.own ? std::string(own_draft) : std::to_string(tab.chat));
+    return tab.own ? std::format("{}.txt", own_draft) : name(tab.chat);
+  }
+
+  static std::string name(std::size_t chat) {
+    return std::format("{}.txt", chat);
   }
 
   std::string of(const Tab &tab) const {
