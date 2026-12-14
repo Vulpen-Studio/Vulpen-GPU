@@ -51,6 +51,12 @@ constexpr std::string_view bar_node = ".bar";
 constexpr std::string_view area_port = "area";
 // What a panel's button shows: its name, but this, as the ide names its panels.
 constexpr std::string_view panel_suffix = "-panel";
+// What lists the panels of a kind the desk shown holds several of, as the menubar's
+// button for them sends it.
+constexpr std::string_view list_usage = "panel list";
+constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
+// Rows between the menubar and the list, where its button's tip shows the line it sends.
+constexpr std::int32_t tip_rows = 2;
 // The Rects a dock's split hands its two halves, in the order the ratio counts them.
 constexpr std::array<std::string_view, 2> half_ports{"first", "second"};
 constexpr std::array<std::string_view, 4> sides{"left", "right", "top", "bottom"};
@@ -513,6 +519,9 @@ float share_of(std::string_view word, std::string_view side) {
   return share;
 }
 
+// A kind of panel and the buttons of those of it, as the menubar shows them.
+using Kinds = std::vector<std::pair<std::string, VP_VIEW::Items>>;
+
 // Moves, hides, shows and maximizes the panels of its own view, each as edits of the
 // docks that seat them in the view's manifest: one log group, which a save keeps and a
 // replay rebuilds (V08). It finds where each panel and its strip show, from its area,
@@ -560,6 +569,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _manifest = view.file.string();
     _manifest_file = node.file(_manifest);
     _buttons = &node.output<VP_VIEW::Items>("buttons");
+    _list = &node.output<VP_VIEW::Items>("list");
+    _list_at = &node.output<VP_VIEW::Rect>("list-at");
     _name = node.name();
     _parent = parent_of(_name);
     _view = node.view_name();
@@ -671,6 +682,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "the next of that kind, so a key bound to it goes round them; a "
                      "terminal shows its own tab; a kind its desk came without comes "
                      "back");
+    _list_command =
+        node.command("panel list <value>",
+                     "lists the panels of a kind the desk shown holds several of, as "
+                     "terminal, below the menubar where the pointer is, as the pointer "
+                     "coming onto that kind's button lists them: a press on one shows "
+                     "or hides it, as its own button would, and a press anywhere, or "
+                     "the pointer going away, shuts the list");
   }
 
   // The kinds its panels param names, all its kinds param does while it names none: a
@@ -725,8 +743,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       give_empty_none(frame);
       show_gained(frame);
     }
-    if (_head)
+    if (_head) {
       hand_buttons();
+      follow_list(cell); // before this frame's press, which the list's hit takes first
+    }
     for (const VP::Event &event : frame.input().events())
       follow(frame, event, cell);
     if (_typed && _typed->focus != _focus_seen) {
@@ -1151,45 +1171,85 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     write_buttons(view);
   }
 
-  // A button a panel, lit while it shows, only as they change, so a frame allocates
-  // nothing for them (CPP10). The last of the dockings hands on those of the one whose
-  // panels show, which its cook finds. A panel with no strip has none: it is what it
-  // holds, which shows and hides by its own, as the desks by their tabs. A terminal
-  // holding conversations' tabs alone is named for them, as ai #3, not as a terminal.
+  // A button a kind of panel, in the order its kinds param names them, lit while one of
+  // them shows, only as they change, so a frame allocates nothing for them (CPP10). One
+  // panel of a kind is its own button; several are one named for their kind and count,
+  // as terminal 2, whose press and the pointer coming onto it list them (panel list).
+  // The last of the dockings hands on those of the one whose panels show, which its
+  // cook finds.
   void write_buttons(const VP::View &view) {
+    Kinds kinds = kinds_of(view);
     VP_VIEW::Items buttons;
-    for (const Seated &seated : _seated) {
-      if (seated.bare)
+    _listed.clear();
+    for (auto &[kind, panels] : kinds) {
+      if (panels.size() == 1) {
+        buttons.push_back(std::move(panels.front()));
         continue;
-      std::string_view label = short_name(seated.panel);
-      if (label.ends_with(panel_suffix))
-        label.remove_suffix(panel_suffix.size());
-      const std::optional<Content> held = content_of(view, seated.panel);
-      const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
-      const bool chats =
-          terminal && holds_chats_alone(view, *terminal) && !terminal->chats().empty();
-      const bool shows = seated.area.extent.x != 0 && seated.area.extent.y != 0;
-      buttons.push_back(
-          {.label =
-               chats ? std::format("{}{}",
-                                   terminal->chat_line(terminal->chats().front()),
-                                   terminal->chats().size() > 1
-                                       ? std::format(" +{}", terminal->chats().size() - 1)
-                                       : std::string())
-                     : std::string(label),
-           .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
-           .current = shows,
-           .menu = closes(seated) ? std::format("menu panel for {}", seated.panel)
-                                  : std::string()});
+      }
+      const std::string line = std::format("{} {}", list_usage, kind);
+      buttons.push_back({.label = std::format("{} {}", kind, panels.size()),
+                         .command = line,
+                         .current = std::ranges::any_of(panels, &VP_VIEW::Item::current),
+                         .hover = line});
+      _listed.emplace_back(kind, std::move(panels));
     }
-    // After them a button each kind its desk left out, which adds it back.
-    for (const std::string &kind : _kinds)
-      if (left_out(kind))
-        buttons.push_back({.label = kind, .command = adding(kind), .current = false});
     if (buttons != _own_buttons)
       _own_buttons = std::move(buttons);
     if (!_head && _own_buttons != *_buttons)
       *_buttons = _own_buttons;
+  }
+
+  // Its panels' buttons by kind, and a button each kind its desk left out, which adds
+  // it back, in the order its kinds param names them.
+  Kinds kinds_of(const VP::View &view) const {
+    Kinds kinds;
+    for (const Seated &seated : _seated) {
+      if (seated.bare)
+        continue;
+      const std::string_view kind = kind_of(seated.panel);
+      auto group = std::ranges::find(kinds, kind, &Kinds::value_type::first);
+      if (group == kinds.end())
+        group = kinds.insert(kinds.end(), {std::string(kind), {}});
+      group->second.push_back(button_of(view, seated));
+    }
+    for (const std::string &kind : _kinds)
+      if (left_out(kind))
+        kinds.push_back({kind, {{.label = kind, .command = adding(kind)}}});
+    std::ranges::stable_sort(kinds, {}, [&](const auto &group) {
+      return std::ranges::find(_kinds, group.first) - _kinds.begin();
+    });
+    return kinds;
+  }
+
+  // A panel's button, lit while it shows, whose press hides it or brings it back. A
+  // panel with no strip has none: it is what it holds, which shows and hides by its own,
+  // as the desks by their tabs. A terminal holding conversations' tabs alone is named for
+  // them, as ai #3, not as a terminal.
+  VP_VIEW::Item button_of(const VP::View &view, const Seated &seated) const {
+    std::string_view label = short_name(seated.panel);
+    if (label.ends_with(panel_suffix))
+      label.remove_suffix(panel_suffix.size());
+    const std::optional<Content> held = content_of(view, seated.panel);
+    const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
+    const bool chats =
+        terminal && holds_chats_alone(view, *terminal) && !terminal->chats().empty();
+    const bool shows = seated.area.extent.x != 0 && seated.area.extent.y != 0;
+    return {.label = chats ? std::format(
+                                 "{}{}",
+                                 terminal->chat_line(terminal->chats().front()),
+                                 terminal->chats().size() > 1
+                                     ? std::format(" +{}", terminal->chats().size() - 1)
+                                     : std::string())
+                           : std::string(label),
+            .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
+            .current = shows,
+            .menu = closes(seated) ? std::format("menu panel for {}", seated.panel)
+                                   : std::string()};
+  }
+
+  VP_VIEW::Items listed(std::string_view kind) const override {
+    const auto found = std::ranges::find(_listed, kind, &Kinds::value_type::first);
+    return found == _listed.end() ? VP_VIEW::Items() : found->second;
   }
 
   // Whether panel close takes a panel, as its desk's lines add its kind, or a copy of
@@ -1367,6 +1427,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         seat_all(frame.view(), cell);
       }
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
+      _list_pressed = _list_pressed || (event.down && !_list->empty());
       _pressing = event.down;
       const auto closing = std::ranges::find_if(_seated, [&](const Seated &seated) {
         return VP_VIEW::contains(close_of(seated, cell), _pointer);
@@ -1678,6 +1739,48 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } else if (call.is(_focus)) {
       call.no_step(); // where a person looks, as a switch
       docking.focus(call, panel);
+    } else if (call.is(_list_command)) {
+      call.no_step();
+      list_kind(call, docking, panel);
+    }
+  }
+
+  // panel list: the buttons of a kind's panels, of the docking whose panels show, as a
+  // column dropping where the pointer is, below the menubar and its button's tip.
+  void list_kind(VP::Call &call, const VP_VIEW::Docking &docking, std::string_view kind) {
+    VP_VIEW::Items panels = docking.listed(kind);
+    if (panels.empty())
+      throw std::runtime_error(std::format(
+          "the desk shown holds less than two {} panels; its button shows or hides one",
+          kind));
+    const std::size_t count = panels.size();
+    *_list = std::move(panels);
+    *_list_at = {.offset = {static_cast<std::int32_t>(_pointer.x),
+                            _area->offset.y +
+                                tip_rows * static_cast<std::int32_t>(_font->font.cell.y)},
+                 .extent = {1, 0}};
+    _list_pressed = false;
+    call.reply(std::format("listed the {} {} panels", count, kind));
+  }
+
+  // The list shuts the frame after a press, which ran the line of one of it if on it, and
+  // as the pointer goes off it below the menubar, or off its width along the menubar:
+  // as wide as its longest label and a few cells, as tall as its rows and one.
+  void follow_list(glm::uvec2 cell) {
+    if (_list->empty())
+      return;
+    std::size_t longest = 0;
+    for (const VP_VIEW::Item &item : *_list)
+      longest = std::max(longest, item.label.size());
+    const glm::vec2 from(_list_at->offset);
+    const glm::vec2 to =
+        from + glm::vec2(cell) * glm::vec2(longest + list_cells, _list->size() + 1);
+    const bool along =
+        _pointer.x >= from.x - static_cast<float>(cell.x) && _pointer.x <= to.x;
+    if (std::exchange(_list_pressed, false) || !along ||
+        (_pointer.y >= from.y && _pointer.y > to.y)) {
+      _list->clear();
+      *_list_at = {};
     }
   }
 
@@ -3742,6 +3845,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP::Command _maximize;
   VP::Command _close;
   VP::Command _close_force;
+  VP::Command _list_command;
   // Where the view's manifest is, watched, and the view it writes, as read last, and
   // whether it read.
   std::string _manifest;
@@ -3751,6 +3855,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   bool _written_read = false;
   VP_VIEW::Items *_buttons = nullptr;
   VP_VIEW::Items _own_buttons; // a panel each it seats, as the last hands them on
+  // The buttons of each kind it seats several of, which panel list lists.
+  Kinds _listed;
+  // The list panel list opened, as the last of the dockings hands it out, where it drops
+  // from, and whether a press came since, which shuts it the next frame, once the press
+  // on one of it ran.
+  VP_VIEW::Items *_list = nullptr;
+  VP_VIEW::Rect *_list_at = nullptr;
+  bool _list_pressed = false;
   // The dockings before it, as its host connects them, and those it hands on; whether it
   // is the last, which registers the panel commands.
   const VP_VIEW::Dockings *_before = nullptr;

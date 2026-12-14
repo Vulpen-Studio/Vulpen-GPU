@@ -28,6 +28,9 @@ public:
   virtual bool shown() const = 0;
   // A button a panel it seats, lit while it shows, as its own buttons hand them on.
   virtual const Items &buttons() const = 0;
+  // The buttons of the panels of a kind it seats several of, which its one button for
+  // them lists, as panel list opens them; none for a kind it seats one or none of.
+  virtual Items listed(std::string_view kind) const = 0;
   // panel move, move grab, lines, hide, show, maximize and focus, on this docking.
   virtual void move(VP::Call &call) = 0;
   virtual void grab(VP::Call &call, const std::string &node) = 0;

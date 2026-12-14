@@ -47,7 +47,8 @@ struct Item {
   // and a strip flashes it in the error's color, so it reads as pressed in vain.
   bool stuck = false;
   // What the pointer coming onto it sends while it is not current, as a menu's word opens
-  // the words that may follow it beside it; empty for none.
+  // the words that may follow it beside it, or lit too where its press sends the same,
+  // as a menubar button listing several panels of a kind; empty for none.
   std::string hover;
   // In a strip, drawn on from the Item before it as one tab, with no gap or blank
   // between, as the words of where a graph is, each pressed going to its own place.

@@ -150,8 +150,11 @@ class Hit final : public VP::Operator {
     if (at == _hovered)
       return;
     _hovered = at;
-    if (at && !(*_items)[*at].current && !(*_items)[*at].hover.empty())
-      frame.commands().send(std::string((*_items)[*at].hover));
+    if (!at)
+      return;
+    const VP_VIEW::Item &item = (*_items)[*at];
+    if (!item.hover.empty() && (!item.current || item.hover == item.command))
+      frame.commands().send(item.hover);
   }
 
   const VP_VIEW::Items *_items = nullptr;

@@ -192,6 +192,18 @@ recipe = glyphs
 [node "ide.menubar-tip"]
 recipe = tooltip
 
+# The panels of a kind the desk shown holds several of, which the menubar's button for
+# them lists as panel list opens them, dropping from below the menubar where the pointer
+# is; listed after the desk and what its docking draws, so it drops over them. A press
+# on one runs its line as typed, as the menubar's buttons do.
+[node "ide.panel-list"]
+recipe = tooltip
+param  = list.drop=below
+param  = list.hover=yes
+
+[node "ide.panel-list-hit"]
+recipe = hit
+
 # The menus' columns, listed after the desk and what its docking draws over its panels,
 # so they drop over all of it.
 [node "ide.menu"]
@@ -275,6 +287,24 @@ to   = ide.menubar-tip.list.place
 from = ide.modes.perform
 to   = ide.screen.area
 
+# The panels panel list lists, and where it opened, which the list drops below.
+[connection "panel-list"]
+from = ide.room.docking.list
+to   = ide.panel-list.list.items
+to   = ide.panel-list-hit.items
+
+[connection "panel-list-at"]
+from = ide.room.docking.list-at
+to   = ide.panel-list.list.place
+
+[connection "panel-list-shown"]
+from = ide.panel-list.list.shown
+to   = ide.panel-list-hit.rects
+
+[connection "panel-list-marks"]
+from = ide.panel-list.list.marks
+to   = ide.panel-list-hit.marks
+
 # Each column's words, and where the menus opened, which the first column drops below.
 [connection "menu-at"]
 from = ide.menus.at
@@ -313,6 +343,8 @@ to   = ide.menubar.rects.palette
 to   = ide.menubar.glyphs.palette
 to   = ide.menubar-tip.rects.palette
 to   = ide.menubar-tip.glyphs.palette
+to   = ide.panel-list.rects.palette
+to   = ide.panel-list.glyphs.palette
 to   = ide.menu.first-rects.palette
 to   = ide.menu.first-glyphs.palette
 to   = ide.menu.second-rects.palette
@@ -328,6 +360,7 @@ to   = ide.room.docking-glyphs.palette
 from = ide.font.font
 to   = ide.menubar.glyphs.font
 to   = ide.menubar-tip.glyphs.font
+to   = ide.panel-list.glyphs.font
 to   = ide.menu.first-glyphs.font
 to   = ide.menu.second-glyphs.font
 to   = ide.menu.third-glyphs.font
@@ -338,6 +371,7 @@ to   = ide.room.docking-glyphs.font
 from = ide.font.atlas
 to   = ide.menubar.glyphs.atlas
 to   = ide.menubar-tip.glyphs.atlas
+to   = ide.panel-list.glyphs.atlas
 to   = ide.menu.first-glyphs.atlas
 to   = ide.menu.second-glyphs.atlas
 to   = ide.menu.third-glyphs.atlas
@@ -349,6 +383,7 @@ from = ide.font.metrics
 to   = ide.menubar.bar.font
 to   = ide.menubar.tabs.font
 to   = ide.menubar-tip.list.font
+to   = ide.panel-list.list.font
 to   = ide.menu.first.font
 to   = ide.menu.second.font
 to   = ide.menu.third.font
