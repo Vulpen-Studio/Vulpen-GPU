@@ -1319,13 +1319,19 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A dock's half that seats no panel, as its desk left one out, gets no room, its other
   // half all of it, as a hide gives it, the ratio before kept so a panel coming back
-  // there gets it back. Only with kinds listed, whose desk may leave one out.
+  // there gets it back. Only with kinds listed, whose desk may leave one out. Read in the
+  // view as the changes so far left it, which the line acts on, each line replacing it:
+  // a desk laid anew this frame under the same names, as the desks part lays one its
+  // kept file left in error, seats what the view as this frame runs it did not.
   void give_empty_none(VP::Cook &frame) {
     if (_kinds.empty())
       return;
     for (const Seam &seam : _seams) {
-      const bool first = seats(frame.view(), seam.split, half_ports[0]);
-      if (first == seats(frame.view(), seam.split, half_ports[1]) ||
+      const VP::View *const now = frame.view(_view);
+      if (!now)
+        return;
+      const bool first = seats(*now, seam.split, half_ports[0]);
+      if (first == seats(*now, seam.split, half_ports[1]) ||
           (first ? seam.ratio >= 1.0f : seam.ratio <= 0.0f))
         continue;
       if (seam.ratio > 0.0f && seam.ratio < 1.0f)
