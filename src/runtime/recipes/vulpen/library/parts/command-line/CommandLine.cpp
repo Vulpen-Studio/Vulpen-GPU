@@ -1087,16 +1087,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // longer named, the own tab shown where it was the one shown; and holding its
   // conversations' tabs alone, the first of them shown. The params are the one record of
   // what a terminal holds, which every part reads, so the tabs follow them and none keeps
-  // a copy of its own.
+  // a copy of its own. A tab gone whose words typed are kept in a file has it noted, to
+  // go with it.
   void hold(std::string_view chats, std::size_t own) {
     if (_chats_alone || !lists(chats, own))
       own = 0;
     if (!_shown->own && !named(chats, own, _shown->chat))
       show_tab(own_tab());
     for (auto tab = _kept_tabs.begin(); tab != _kept_tabs.end();)
-      if (!tab->own && !named(chats, own, tab->chat))
+      if (!tab->own && !named(chats, own, tab->chat)) {
+        if (!tab->field.drafted.empty())
+          _undrafts.push_back(tab->chat);
         _parked.splice(_parked.end(), _kept_tabs, tab++);
-      else
+      } else
         ++tab;
     if (std::exchange(own_tab().chat, own) != 0 && own == 0)
       in_tab(own_tab(), [&] { drop_lone_head(); });
@@ -1191,7 +1194,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Whether it holds a parked tab's conversation, whose tab takes the parked one's rows
-  // and line, the rows that came to it meanwhile after them.
+  // and line, the rows that came to it meanwhile after them. Its line is kept in no file
+  // of this terminal yet, so the next keep_drafts writes one.
   bool took(Tab &parked) {
     Tab *const tab = tab_of(parked.chat);
     if (!tab)
@@ -1199,6 +1203,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     in_tab(*tab, [&] {
       std::swap(_rows, parked.rows);
       std::swap(_field, parked.field);
+      _field.drafted.clear();
       for (Shown &row : parked.rows.scrollback)
         keep(std::move(row));
     });
@@ -3272,16 +3277,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Each tab's words typed, kept in a file of its own as they change, every so many
   // frames, so a run started anew, or the part swapped in anew as a save of its code
   // does, gives them back at its first cook; a tab holding only its head, as ai, keeps
-  // none. Only in a run with a window open, as a tool's or a script's leaves a person's
-  // as they were; a file that cannot be written warns once (A02).
+  // none, and a tab gone keeps none either, so a conversation of its number later begins
+  // with none. Only in a run with a window open, as a tool's or a script's leaves a
+  // person's as they were; a file that cannot be written warns once (A02).
   void keep_drafts(VP::Cook &frame) {
     if (_drafts.empty() || !frame.input().windowed())
-      return;
+      return _undrafts.clear();
     if (!std::exchange(_drafts_read, true))
       return read_drafts(frame);
     if (frame.index() < _drafts_at + draft_frames)
       return;
     _drafts_at = frame.index();
+    if (!_undrafts.empty())
+      drop_drafts(frame);
     for (Tab &tab : _kept_tabs) {
       Field &field = &tab == _shown ? _field : tab.field;
       const bool words =
@@ -3300,6 +3308,28 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                     std::format("the words typed are not kept: {}", failure.what()));
       }
       field.drafted.assign(kept);
+    }
+  }
+
+  // The file of each tab gone, as hold noted it, where it is still there; a tab of that
+  // conversation held again writes its own after, its field noting none written.
+  void drop_drafts(VP::Cook &frame) {
+    std::vector<std::string> kept = frame.files().list(_drafts.string());
+    for (const std::size_t chat : std::exchange(_undrafts, {})) {
+      const auto file = std::ranges::find(kept, std::format("{}.txt", chat));
+      if (file == kept.end())
+        continue;
+      const std::string name = *file;
+      kept.erase(file); // noted twice, as a tab gone, back and gone again
+      try {
+        frame.files().remove((_drafts / name).string());
+      } catch (const std::runtime_error &failure) {
+        if (!std::exchange(_undrafted, true))
+          frame.log(VP::Level::warn,
+                    std::format("the words typed are not kept: {}", failure.what()));
+      }
+      if (Tab *const tab = tab_of(chat); tab && !tab->own)
+        (tab == _shown ? _field : tab->field).drafted.clear();
     }
   }
 
@@ -4606,11 +4636,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::vector<std::string> _id_files;
   bool _ids_read = true;
   // Where its tabs' words typed are kept, none where it keeps none; whether it read them
-  // back, the frame it last wrote them, and whether a write failed, said once.
+  // back, the frame it last wrote them, and whether a write failed, said once; the
+  // conversations whose tab went, its file to go at the next write.
   std::filesystem::path _drafts;
   bool _drafts_read = false;
   std::uint64_t _drafts_at = 0;
   bool _undrafted = false;
+  std::vector<std::size_t> _undrafts;
   bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
   std::string _status_words; // at the right of its line, as type status sent it
   std::map<std::size_t, std::string> _chat_status; // before them, a conversation's
