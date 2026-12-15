@@ -83,11 +83,11 @@ public:
   // line's: what that log says then shows in it alone, not in another's own tab too.
   virtual bool answers(std::uint64_t frame) const = 0;
   // The folder the words typed in its tabs and not sent are kept in, a file each, and the
-  // file a conversation's tab keeps them in, as 3.txt; empty where it keeps none. A part
-  // removing it removes them too, so none outlive it, as a terminal later given its name
-  // would read them back as its own (A03); one folding it into another moves each
-  // conversation's to the file of the one taking its tab, which reads it as the tab
-  // comes, so the words go where the tab goes.
+  // file a conversation's words are in, as 3.txt, or its own tab's where that talks in
+  // the conversation; empty where it keeps none. A part removing it removes them too, so
+  // none outlive it, as a terminal later given its name would read them back as its own
+  // (A03); one folding it into another moves each conversation's to the file of the one
+  // taking its tab, which reads it as the tab comes, so the words go where the tab goes.
   virtual const std::filesystem::path &drafts() const = 0;
   virtual std::filesystem::path draft(std::size_t chat) const = 0;
   // What it drew this frame, as Drawn holds it; read after it cooked, before it cooks

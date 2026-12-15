@@ -1105,8 +1105,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return _drafts.folder();
   }
 
+  // A conversation's words are its tab's, or the own tab's where that talks in it, whose
+  // words stay its own (Drafts::name): so a fold hands those on too, as the conversation
+  // goes on in a tab of the terminal taking it.
   std::filesystem::path draft(std::size_t chat) const override {
-    return _drafts.of(chat);
+    const Tab &own = _kept_tabs.own();
+    return chat != 0 && own.chat == chat ? _drafts.path_of(own) : _drafts.of(chat);
   }
 
   // A param of its own as the lines so far left the view, as held_param reads it, its key

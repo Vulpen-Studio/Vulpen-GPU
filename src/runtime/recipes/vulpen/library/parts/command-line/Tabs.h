@@ -259,6 +259,12 @@ public:
     return _folder.empty() ? _folder : _folder / name(chat);
   }
 
+  // The file a tab keeps its words in, the own tab its own whatever it talks in; none
+  // where the terminal keeps none.
+  std::filesystem::path path_of(const Tab &tab) const {
+    return _folder.empty() ? _folder : _folder / name(tab);
+  }
+
   template <class Head, class Begun>
   void
   keep(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head, const Begun &begun) {
