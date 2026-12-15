@@ -725,6 +725,135 @@ projects/wave/view.vlp: port wave.values: buffer written float, joined
 projects/wave/view.vlp: three frames -> done
 the device goes -> done
 
+## Schedule.cpp/readers of the frame before
+mistakes: a schedule, ok false, 26 nodes
+mistakes: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+mistakes: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
+mistakes: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+mistakes: after them, node fill: cooks false, runs true
+mistakes: after them, node frame: cooks true, runs true
+mistakes: after them, node give: cooks true, runs false
+mistakes: after them, node ink: warns, "draws nothing yet, as its folder holds no .vert: new ink/Ink.vert writes one, or connect the outputs of a node whose folder holds a lone .vert to its inputs"
+mistakes: after them, node input: cooks true, runs false
+mistakes: after them, node look: left out, "connection painted: look reads it the frame before, but paint draws an image; only a dispatch reads the frame before, from a buffer a shader writes"
+mistakes: after them, node maker: left out, "the operator writes shapes, which nothing reads: connect it to a buffer of another node's shader"
+mistakes: after them, node paint: cooks false, runs true
+mistakes: after them, node pairs: cooks false, runs true
+mistakes: after them, node picture: cooks true, runs true
+mistakes: after them, node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+mistakes: after them, node scene: cooks false, runs true
+mistakes: after them, node scratch: cooks true, runs false
+mistakes: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
+mistakes: after them, node shape: cooks true, runs true
+mistakes: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+mistakes: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
+mistakes: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
+mistakes: after them, node spare: cooks false, runs false
+mistakes: after them, node stamp: cooks false, runs true
+mistakes: after them, node sum: cooks false, runs true
+mistakes: after them, node take: left out, "connection count: take reads a C++ object the frame before, whic... a shader writes" (209 characters, hash 9061de3e3fb6e599)
+mistakes: after them, node twin: cooks true, runs false
+mistakes: after them, node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290)
+mistakes: node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+mistakes: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
+mistakes: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+mistakes: node fill: cooks false, runs true
+mistakes: node frame: cooks false, runs true
+mistakes: node give: cooks false, runs false
+mistakes: node ink: warns, "draws nothing yet, as its folder holds no .vert: new ink/Ink.vert writes one, or connect the outputs of a node whose folder holds a lone .vert to its inputs"
+mistakes: node input: cooks false, runs false
+mistakes: node look: left out, "connection painted: look reads it the frame before, but paint draws an image; only a dispatch reads the frame before, from a buffer a shader writes"
+mistakes: node maker: left out, "the operator writes shapes, which nothing reads: connect it to a buffer of another node's shader"
+mistakes: node paint: cooks false, runs true
+mistakes: node pairs: cooks false, runs true
+mistakes: node picture: cooks false, runs true
+mistakes: node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+mistakes: node scene: cooks false, runs true
+mistakes: node scratch: cooks false, runs false
+mistakes: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
+mistakes: node shape: cooks false, runs true
+mistakes: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+mistakes: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
+mistakes: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
+mistakes: node stamp: cooks false, runs true
+mistakes: node sum: cooks false, runs true
+mistakes: node take: left out, "connection count: take reads a C++ object the frame before, whic... a shader writes" (209 characters, hash 9061de3e3fb6e599)
+mistakes: node twin: cooks false, runs false
+mistakes: node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290)
+mistakes: pass dispatch of 1 groups, reads 0, writes 0, stores
+mistakes: pass dispatch of 1 groups, reads 0, writes 1
+mistakes: pass dispatch of 1 groups, reads 0, writes 1
+mistakes: pass dispatch of 1 groups, reads 0, writes 1
+mistakes: pass dispatch of 1 groups, reads 1, writes 1
+mistakes: pass dispatch of 1 groups, reads 1, writes 1
+mistakes: pass dispatch of 2 groups, reads 0, writes 1
+mistakes: pass draw of 3 vertices, 1 instances, into an image
+mistakes: pass draw of 6 vertices, 1 instances, into the window
+mistakes: port brush.shade: varying written float at 1, alike ink.shade
+mistakes: port brush.uv: varying written vec2 at 0, alike ink.uv
+mistakes: port draw.color: image written -, alike picture.picture
+mistakes: port draw.values: buffer written float
+mistakes: port fill.amount: value read float, joined
+mistakes: port fill.values: buffer written float, joined
+mistakes: port frame.after: value read float, joined
+mistakes: port frame.at: value read vec2, joined
+mistakes: port frame.seen: buffer written float
+mistakes: port frame.tint: value read vec3, joined
+mistakes: port give.count: object written vp_mistakes::Count, joined
+mistakes: port ink.shade: varying read float at 1, alike brush.shade
+mistakes: port ink.uv: varying read vec2 at 0, alike brush.uv
+mistakes: port look.painted: image read Texture, joined
+mistakes: port look.texels: buffer written vec2
+mistakes: port maker.shapes: buffer written -
+mistakes: port paint.color: image written R8G8B8A8_UNORM, joined
+mistakes: port pairs.pairs: buffer written vec2
+mistakes: port picture.picture: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port picture.texels: buffer written float
+mistakes: port scene.color: image written -, alike picture.picture
+mistakes: port shape.shapes: buffer read Shape, joined
+mistakes: port shape.sums: buffer written float
+mistakes: port sign.characters: buffer written -
+mistakes: port sign.labels: buffer written -
+mistakes: port sign.rects: buffer written -
+mistakes: port smudge.shade: varying read float at 2
+mistakes: port smudge.uv: varying read vec3 at 0
+mistakes: port stamp.canvas: image written Image, alike picture.picture
+mistakes: port sum.sums: buffer written float
+mistakes: port sum.values: buffer read float, joined
+mistakes: port take.count: object read vp_mistakes::Count, joined
+mistakes: port wrong.amount: value read float, joined
+mistakes: port wrong.values: buffer written float
+mistakes: three frames -> done
+ray-cubes: after them, node rays: left out, "connection camera: rays reads it the frame before, but camera's ... a shader writes" (169 characters, hash 711b812134324f23)
+ray-cubes: node rays: left out, "connection camera: rays reads it the frame before, but camera's ... a shader writes" (169 characters, hash 711b812134324f23)
+the device goes -> done
+triangle-wire: a schedule, ok false, 2 nodes
+triangle-wire: after them, node corners: cooks false, runs true
+triangle-wire: after them, node face: left out, "connection angles: face reads it the frame before, but face draw... a shader writes" (190 characters, hash ab8fe247925f0b91)
+triangle-wire: node corners: cooks false, runs true
+triangle-wire: node face: left out, "connection angles: face reads it the frame before, but face draw... a shader writes" (190 characters, hash ab8fe247925f0b91)
+triangle-wire: pass dispatch of 3 groups, reads 0, writes 1
+triangle-wire: port corners.angles: buffer written float, joined
+triangle-wire: port corners.frames_per_turn: value read uint, joined
+triangle-wire: port face.angles: buffer read float, joined
+triangle-wire: port face.pixel: image written -
+triangle-wire: three frames -> done
+wave: a schedule, ok true, 2 nodes
+wave: after them, node probe: cooks true, runs true
+wave: after them, node wave: cooks true, runs true
+wave: node probe: cooks false, runs true
+wave: node wave: cooks false, runs true
+wave: pass dispatch of 1 groups, reads 1, writes 1
+wave: pass dispatch of 16 groups, reads 1, writes 1
+wave: port probe.every: value read uint, joined
+wave: port probe.samples: buffer written float
+wave: port probe.step: value read uint, joined
+wave: port probe.values: buffer read float, joined
+wave: port wave.amplitude: value read float, joined
+wave: port wave.speed: value read float, joined
+wave: port wave.values: buffer written float, joined
+wave: three frames -> done
+
 ## Schedule.cpp/the fail-loud view
 src/tools/tests/mistakes/view.vlp: a schedule, ok false, 26 nodes
 src/tools/tests/mistakes/view.vlp: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"

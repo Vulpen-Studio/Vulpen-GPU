@@ -175,12 +175,12 @@ struct Note {
 using Notes = std::map<std::string, Note, std::less<>>;
 
 // A line's place: a section's header, or one word of it. A word that may repeat is told
-// apart by what it names: a param by its key, an image and a to by their port.
+// apart by what it names: a param by its key, an image, a to and a before by their port.
 std::string
 place(std::string_view section, std::string_view key = {}, std::string_view value = {}) {
   if (key == "param" || key == "image")
     value = trim(value.substr(0, value.find('=')));
-  else if (key != "to")
+  else if (key != "to" && key != before_word)
     value = {};
   return std::format("{}\n{}\n{}", section, key, value);
 }
@@ -379,10 +379,15 @@ void Reader::connection_word(std::string_view key, std::string_view value) {
     if (!connection.from.node.empty())
       fail("from is set twice");
     edit(_line, [&] { connection.from = Edits::endpoint(value); });
-  } else if (key == "to") {
-    edit(_line, [&] { connection.to.push_back(Edits::endpoint(value)); });
+  } else if (key == "to" || key == before_word) {
+    edit(_line, [&] {
+      Endpoint reader = Edits::endpoint(value);
+      reader.before = key == before_word;
+      connection.to.push_back(std::move(reader));
+    });
   } else {
-    fail(std::format("unknown word {} in a connection; its words are from and to", key));
+    fail(std::format("unknown word {} in a connection; its words are from, to and before",
+                     key));
   }
 }
 
@@ -419,7 +424,7 @@ std::vector<Word> words(const Child &child, const std::filesystem::path &folder)
 std::vector<Word> words(const Connection &connection) {
   std::vector<Word> words{{"from", connection.from.text()}};
   for (const Endpoint &to : connection.to)
-    words.push_back({"to", to.text()});
+    words.push_back({to.before ? before_word : "to", to.text()});
   return words;
 }
 

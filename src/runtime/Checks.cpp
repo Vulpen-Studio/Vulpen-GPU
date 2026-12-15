@@ -719,6 +719,7 @@ void Schedule::check_connections() {
 // between operators, a varying; else by what it writes.
 void Schedule::check_connection(const Connection &connection) {
   if (connection.from.view()) {
+    check_before(connection, std::format("view {} draws an image", connection.from.node));
     check_sampled(connection, std::format("view {} draws", connection.from.node));
     return;
   }
@@ -745,8 +746,11 @@ void Schedule::check_connection(const Connection &connection) {
       (!writer.loaded() ||
        std::ranges::find(writer.stage(vertex_stage).outputs(),
                          connection.from.port,
-                         &Varying::name) != writer.stage(vertex_stage).outputs().end()))
+                         &Varying::name) != writer.stage(vertex_stage).outputs().end())) {
+    if (writer.loaded())
+      check_before(connection, "it is a varying, which a draw passes on as it draws");
     return;
+  }
   check_written(connection, writer);
 }
 
@@ -756,13 +760,17 @@ void Schedule::check_written(const Connection &connection, Bound &writer) {
   // A buffer C++ fills at a port no shader of its node holds reaches shaders that hold
   // its element as C++ writes it.
   const Bound::Written *const filled = writer.upload(connection.from.port);
+  const std::string by_cpp =
+      std::format("{}'s C++ fills it, before any pass runs", connection.from.node);
   if (filled && !writer.field(connection.from.port)) {
+    check_before(connection, by_cpp);
     check_readers(connection, filled->count == 0 ? nullptr : &filled->element, true);
     return;
   }
   const bool drawn = writer.drawn && connection.from.port == writer.output;
   const Field *const out = writer.field(connection.from.port);
   if (out && out->depth()) {
+    check_before(connection, std::format("{} draws a depth", connection.from.node));
     if (!writer.drawn && !(writer.fragment && writer.fragment->drawn))
       writer.errors.push_back(std::format(
           "connection {}: its depth reaches a later pass only from an image it draws "
@@ -772,12 +780,13 @@ void Schedule::check_written(const Connection &connection, Bound &writer) {
     return;
   }
   if (writer.fills(connection.from.port) || drawn || (out && out->image())) {
-    check_sampled(connection,
-                  std::format("{} {}",
-                              connection.from.node,
-                              drawn                 ? "draws"
-                              : out && out->image() ? "stores"
-                                                    : "fills"));
+    const std::string what = std::format("{} {}",
+                                         connection.from.node,
+                                         drawn                 ? "draws"
+                                         : out && out->image() ? "stores"
+                                                               : "fills");
+    check_before(connection, what + " an image");
+    check_sampled(connection, what);
     return;
   }
   const bool written = out && out->buffer() &&
@@ -787,7 +796,37 @@ void Schedule::check_written(const Connection &connection, Bound &writer) {
         std::format("connection {}: {} is not a buffer its shader or operator writes",
                     connection.name,
                     connection.from.port));
+  if (writer.uploads_to(connection.from.port))
+    check_before(connection, by_cpp);
+  else if (out && out->type == draw_count_type)
+    check_before(connection,
+                 "it is a DrawCount, which the frame zeroes before its passes");
+  else
+    for (const Endpoint &to : connection.to)
+      if (const Node &reader = *find(to.node)->node;
+          to.before && (is_draw(reader) || is_fragment(reader)))
+        check_before({connection.name, connection.from, {to}},
+                     std::format("{} draws, and a draw into the window runs after every "
+                                 "dispatch",
+                                 to.node));
   check_readers(connection, written ? out : nullptr, false);
+}
+
+// A reader of the frame before reads only a buffer a shader writes, and only as a
+// dispatch: what the writer's pass left there, as its own pass runs before it, whose
+// pass then waits for the read (V10). The rest are refused, saying why (A02): an image,
+// whose barriers keep only its readers after it; a buffer C++ fills, which holds this
+// frame's values before any pass runs; a DrawCount, which the frame zeroes first; and a
+// draw reading one, as the draws into the window run last.
+void Schedule::check_before(const Connection &connection, std::string_view why) {
+  for (const Endpoint &to : connection.to)
+    if (to.before)
+      find(to.node)->errors.push_back(std::format(
+          "connection {}: {} reads it the frame before, but {}; only a dispatch "
+          "reads the frame before, from a buffer a shader writes",
+          connection.name,
+          to.node,
+          why));
 }
 
 // An image reaches only Textures. A reader whose shaders did not load says why on its

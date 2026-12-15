@@ -135,12 +135,12 @@ src/runtime/recipes/vulpen/library/parts/viewport/view.vlp: 1 nodes, 0 connectio
 ("version = 1\n[manifest]\n") -> throws runtime_error: "<root>/m/view.vlp:1: a word before any section; a manifest starts with [manifest]"
 ~("[manifest]\nversion = 1\n# note\n") -> "{view \"m\" nodes [] connections [] children []}"
 ~("[manifest]\nversion = 1\n[connection \"c\"]\n") -> throws runtime_error: "<root>/m/view.vlp:3: connection c needs a from and at least one to"
-~("[manifest]\nversion = 1\n[connection \"c\"]\n# note\nversion = 1\n[manifest]\n[connection \"c\"]\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word version in a connection; its words are from and to"
+~("[manifest]\nversion = 1\n[connection \"c\"]\n# note\nversion = 1\n[manifest]\n[connection \"c\"]\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word version in a connection; its words are from, to and before"
 ~("[manifest]\nversion = 1\n[connection \"c\"]\n[node \"a\"]\nparam = x=1\n[connection \"c\"]\n[node \"a\"]\ninvocations = 4\n[node \"b\"]\n") -> throws runtime_error: "<root>/m/view.vlp:7: two nodes or views are named a"
-~("[manifest]\nversion = 1\n[connection \"c\"]\nlog = info\nlog = info\n[node \"a\"]\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word log in a connection; its words are from and to"
-~("[manifest]\nversion = 1\n[connection \"c\"]\nlog = info\nversion = 1\n[connection \"c\"]\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word log in a connection; its words are from and to"
-~("[manifest]\nversion = 1\n[connection \"c\"]\nto = b.in\nparam = x=1\nversion = 1\n[node \"b\"]\nfrom = a.out\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word param in a connection; its words are from and to"
-~("[manifest]\nversion = 1\n[connection \"c\"]\nversion = 1\n[node \"b\"]\nversion = 1\n[connection \"c\"]\nlog = info\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word version in a connection; its words are from and to"
+~("[manifest]\nversion = 1\n[connection \"c\"]\nlog = info\nlog = info\n[node \"a\"]\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word log in a connection; its words are from, to and before"
+~("[manifest]\nversion = 1\n[connection \"c\"]\nlog = info\nversion = 1\n[connection \"c\"]\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word log in a connection; its words are from, to and before"
+~("[manifest]\nversion = 1\n[connection \"c\"]\nto = b.in\nparam = x=1\nversion = 1\n[node \"b\"]\nfrom = a.out\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word param in a connection; its words are from, to and before"
+~("[manifest]\nversion = 1\n[connection \"c\"]\nversion = 1\n[node \"b\"]\nversion = 1\n[connection \"c\"]\nlog = info\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word version in a connection; its words are from, to and before"
 ~("[manifest]\nversion = 1\n[manifest]\n") -> throws runtime_error: "<root>/m/view.vlp:3: [manifest] is given twice"
 ~("[manifest]\nversion = 1\n[manifest]\n[manifest]\nfrom = a.out\n# note\n") -> throws runtime_error: "<root>/m/view.vlp:3: [manifest] is given twice"
 ~("[manifest]\nversion = 1\n[manifest]\nfrom = a.out\nparam = x=1\nto = b.in\n# note\nto = b.in\n[node \"a.b\"]\n") -> throws runtime_error: "<root>/m/view.vlp:3: [manifest] is given twice"
@@ -148,7 +148,7 @@ src/runtime/recipes/vulpen/library/parts/viewport/view.vlp: 1 nodes, 0 connectio
 ~("[manifest]\nversion = 1\n[node \"a.b\"]\nversion = 1\nto = b.in\nversion = 1\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word version in a node; its words are recipe, operator, invocations, vertex_count, instance_count, param, image and log"
 ~("[manifest]\nversion = 1\n[node \"a.b\"]\nversion = 1\nversion = 1\n[node \"a.b\"]\nversion = 1\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word version in a node; its words are recipe, operator, invocations, vertex_count, instance_count, param, image and log"
 ~("[manifest]\nversion = 1\n[node \"a\"]\n") -> "{view \"m\" nodes [a at \"m/view.vlp:3\"] connections [] children []}"
-~("[manifest]\nversion = 1\n[node \"a\"]\n[connection \"c\"]\nversion = 1\ninvocations = 4\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word version in a connection; its words are from and to"
+~("[manifest]\nversion = 1\n[node \"a\"]\n[connection \"c\"]\nversion = 1\ninvocations = 4\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word version in a connection; its words are from, to and before"
 ~("[manifest]\nversion = 1\n[node \"a\"]\n[manifest]\n") -> throws runtime_error: "<root>/m/view.vlp:4: [manifest] is given twice"
 ~("[manifest]\nversion = 1\n[node \"a\"]\n[node \"a.b\"]\nfrom = a.out\nparam = x=1\n[node \"a.b\"]\n") -> throws runtime_error: "<root>/m/view.vlp:5: unknown word from in a node; its words are recipe, operator, invocations, vertex_count, instance_count, param, image and log"
 ~("[manifest]\nversion = 1\n[node \"a\"]\nfrom = a.out\n[node \"a.b\"]\nparam = x=1\n") -> throws runtime_error: "<root>/m/view.vlp:4: unknown word from in a node; its words are recipe, operator, invocations, vertex_count, instance_count, param, image and log"
@@ -217,7 +217,7 @@ src/runtime/recipes/vulpen/library/parts/viewport/view.vlp: 1 nodes, 0 connectio
 ~("[manifest]\nversion = 1\n# note\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n\n# note\n"
 ~("[manifest]\nversion = 1\n# note\n[node \"b\"]\nto = b.in\nversion = 1\n[node \"b\"]\nversion = 1\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...m, image and log" (271 characters, hash 285ce6b468f8b2da)
 ~("[manifest]\nversion = 1\n# note\ninvocations = 4\n[node \"b\"]\nfrom = a.out\nlog = info\ninvocations = 4\nfrom = a.out\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ... word is version" (212 characters, hash 1649b77a69d0110d)
-~("[manifest]\nversion = 1\n[connection \"c\"]\nparam = x=1\n[node \"b\"]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ... are from and to" (210 characters, hash 8789a10f92a42538)
+~("[manifest]\nversion = 1\n[connection \"c\"]\nparam = x=1\n[node \"b\"]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...m, to and before" (218 characters, hash 53b1db285c998675)
 ~("[manifest]\nversion = 1\n[manifest]\n[node \"a.b\"]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...] is given twice" (174 characters, hash 8fc1d818e4bf5e90)
 ~("[manifest]\nversion = 1\n[manifest]\n[node \"a\"]\n[manifest]\n# note\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...] is given twice" (174 characters, hash 8fc1d818e4bf5e90)
 ~("[manifest]\nversion = 1\n[manifest]\nlog = info\n[connection \"c\"]\nparam = x=1\nversion = 1\n[connection \"c\"]\n[node \"a.b\"]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...] is given twice" (174 characters, hash 8fc1d818e4bf5e90)
@@ -259,6 +259,10 @@ every view.vlp of projects/ and the recipes saves as it was
 two image lines -> the same
 two param lines -> the same
 two to lines -> the same
+
+## Manifest.cpp/a reader of the frame before
+after -> throws "<root>/m/view.vlp:10: unknown word after in a connection; its words are from, to and before"
+to and before -> the same; read as {view "m" nodes [a at "m/view.vlp:4", b at "m/view.vlp:6"] connections [c: a.out -> [b.in, before b.back]] children []}
 
 ## Manifest.cpp/listed
 ("") -> false

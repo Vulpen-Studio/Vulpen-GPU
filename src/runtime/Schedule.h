@@ -237,6 +237,7 @@ private:
   void check_fields(Bound &bound) const;
   void check_connections();
   void check_connection(const Connection &connection);
+  void check_before(const Connection &connection, std::string_view why);
   void check_written(const Connection &connection, Bound &writer);
   void check_sampled(const Connection &connection, std::string_view drawn);
   void check_readers(const Connection &connection, const Field *written, bool by_cpp);

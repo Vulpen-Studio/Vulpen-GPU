@@ -221,11 +221,21 @@ missing_stages(const std::vector<std::string> &files) {
   return missing;
 }
 
+// The word, in a connection section and on a connect line, naming a reader of the frame
+// before.
+inline constexpr std::string_view before_word = "before";
+
 // A node's port, or with no port a view this view hosts, as `<view>:`: what the view
 // draws into its window, as one image, which only the view that hosts it takes (V03).
 struct Endpoint {
   std::string node;
   std::string port;
+  // A reader of the frame before, as a manifest's before and a connect line's word before
+  // name one: it runs before the writer, whose pass then waits for its read (V10), so it
+  // reads what the writer left the frame before, and two nodes may feed each other. Only
+  // a dispatch reads so, from a buffer a shader writes; the first frame reads it as it
+  // was made, zeroed.
+  bool before = false;
 
   bool operator==(const Endpoint &) const = default;
   bool view() const {
@@ -234,6 +244,10 @@ struct Endpoint {
   // As a manifest and a command write it.
   std::string text() const {
     return view() ? node + ':' : node + '.' + port;
+  }
+  // A reader as a connect line names it, with before for one of the frame before.
+  std::string reader_text() const {
+    return before ? std::string(before_word) + ' ' + text() : text();
   }
 };
 
