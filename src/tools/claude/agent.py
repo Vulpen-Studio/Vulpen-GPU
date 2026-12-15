@@ -515,7 +515,8 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
         "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]},
         "permissions": {"deny": fence(fields.get("start", ""), work_folder(fields))}}
     if tracks(fields):
-        for event, when in (("PreToolUse", "before"), ("PostToolUse", "after")):
+        for event, when in (("PreToolUse", "before"), ("PostToolUse", "after"),
+                            ("PostToolUseFailure", "failed")):
             watch = [sys.executable, str(Path(__file__).resolve()), "bash", str(box.resolve()),
                      fields.get("turn", ""), work_folder(fields), when]
             hooks["hooks"].setdefault(event, []).append({"matcher": "Bash", "hooks": [{
@@ -744,8 +745,7 @@ def changed_since(box: Path, turn: str, now: tuple[str, str] | None,
                   line: bool = False) -> str:
     """The files changed since the snapshot before the turn's last Bash line, noted as
     the turn's own, with their lines; then that snapshot goes. A line whose after never
-    came, as one Claude Code stopped, counts till now, the next line's before or the
-    turn's end. Right after the line itself, the lines it changed that another running
+    came, as one Claude Code stopped, counts till the turn's end. Right after the line itself, the lines it changed that another running
     turn owns are put back first, as a stale write of a whole file would lose them, and
     its other changes stay: what was put back, as Claude is told it, else nothing."""
     pending = box / f"{turn}{BASH_BEFORE}"
@@ -757,7 +757,11 @@ def changed_since(box: Path, turn: str, now: tuple[str, str] | None,
     if not now or now[0] != top or now[1] == tree:
         return ""
     try:
-        found = changes(top, tree, now[1])
+        # A file whose content is the last another running turn wrote stays that turn's:
+        # its own tool wrote it while this line ran, which changed it no further.
+        found = [(path, was, after) for path, was, after in changes(top, tree, now[1])
+                 if not any(after and after[1] == other.get("after")
+                            for other in owners(box, turn, top, path))]
         own_files(box, turn, [str(Path(top, path)) for path, _, _ in found])
         owns = owning(box, turn)
         if not owns or owns["top"] != top:
@@ -837,11 +841,15 @@ def bash_watch(box: Path, turn: str, work: str, when: str) -> None:
                 "this conversation. Read and Grep read them; leave changes there to the "
                 "person, and say what to change.")}}))
         return
+    # A snapshot no after closed is a line that never ran, as a rule of the person's
+    # refused it: an ai no drops its own, and a line that failed ends as one that ran.
+    if when == "before":
+        (box / f"{turn}{BASH_BEFORE}").unlink(missing_ok=True)
     now = snapshot(work)
-    said = changed_since(box, turn, now, when == "after")
+    said = "" if when == "before" else changed_since(box, turn, now, True)
     if when == "before" and now:
         written(box / f"{turn}{BASH_BEFORE}", "\t".join(now))
-    elif said:
+    elif said and when == "after":
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                                  "additionalContext": said}}))
 
@@ -2468,9 +2476,26 @@ def asked(box: Path, arguments: dict) -> tuple[str, bool]:
     else:
         use = described(tool, given, about(box).get("folder", ""), whole=True)
         yes, why = answer_of(box, use or f"use {tool}", details(given))
+    if tool == "Bash":
+        bash_answered(box, os.environ.get("VULPEN_TURN", ""),
+                      os.environ.get("VULPEN_WORK", ""), yes)
     if yes:
         return json.dumps({"behavior": "allow", "updatedInput": given}), False
     return json.dumps({"behavior": "deny", "message": why}), False
+
+
+def bash_answered(box: Path, turn: str, work: str, yes: bool) -> None:
+    """The snapshot before a Bash line, taken as Claude proposed it, taken again as the
+    person allows it, so what they saved while they decided stays theirs; refused, the
+    line never runs, and its snapshot goes."""
+    pending = box / f"{turn}{BASH_BEFORE}"
+    if not turn or not pending.exists():
+        return
+    now = snapshot(work) if yes and work else None
+    if now:
+        written(pending, "\t".join(now))
+    else:
+        pending.unlink(missing_ok=True)
 
 
 def called(name: str, arguments: dict) -> dict:

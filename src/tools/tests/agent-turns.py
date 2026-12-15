@@ -141,6 +141,14 @@ class Turn:
             "start": str(self.scratch.top), "chat": self.chat, "words": words}, self.before)
 
 
+def kept(scratch: Scratch, chat: str) -> list[str]:
+    """The files the conversation's newest kept turn changed; none where it kept none."""
+    ref = agent.history(scratch.chats, chat)
+    if not git(scratch.top, "for-each-ref", ref).strip():
+        return []
+    return git(scratch.top, "show", "--name-only", "--format=", ref).split()
+
+
 def said(scratch: Scratch) -> list[str]:
     """The rows the bridge posted for the terminal since asked last, its turn left off."""
     rows = []
@@ -345,6 +353,65 @@ def stale_whole_file(scratch: Scratch) -> None:
                               f"{agent.history(scratch.chats, '2')}:a.txt"), a_txt({12: "#2 12"}))
 
 
+def save_while_asked(scratch: Scratch) -> None:
+    """The person's save while they decide on a Bash line is theirs: the line's window
+    opens as they allow it, so the turn keeps, and revert takes back, the line's own."""
+    one = Turn(scratch, "1")
+    one.hook(agent.bash_watch, {}, str(scratch.top), "before")
+    scratch.write("b.txt", numbered("b.txt", {4: "person 4"}))
+    agent.bash_answered(scratch.box, one.name, str(scratch.top), True)
+    scratch.write("a.txt", a_txt({3: "sed 3"}))
+    one.hook(agent.bash_watch, {}, str(scratch.top), "after")
+    one.end("sed a.txt")
+    expect("the turn keeps", kept(scratch, "1"), ["a.txt"])
+
+
+def refused_line_takes_nothing(scratch: Scratch) -> None:
+    """A Bash line the person refused never ran: what they save after it, till the
+    turn's end, is no turn's."""
+    one = Turn(scratch, "1")
+    one.hook(agent.bash_watch, {}, str(scratch.top), "before")
+    agent.bash_answered(scratch.box, one.name, str(scratch.top), False)
+    scratch.write("b.txt", numbered("b.txt", {4: "person 4"}))
+    one.end("sed a.txt")
+    expect("the turn keeps", kept(scratch, "1"), [])
+
+
+def failed_line_ends(scratch: Scratch) -> None:
+    """A Bash line that failed ends as one that ran: what the person saves after it is
+    no turn's."""
+    one = Turn(scratch, "1")
+    one.hook(agent.bash_watch, {}, str(scratch.top), "before")
+    scratch.write("a.txt", a_txt({3: "sed 3"}))
+    one.hook(agent.bash_watch, {}, str(scratch.top), "failed")
+    scratch.write("b.txt", numbered("b.txt", {4: "person 4"}))
+    one.end("sed a.txt")
+    expect("the turn keeps", kept(scratch, "1"), ["a.txt"])
+
+
+def unclosed_line_takes_nothing(scratch: Scratch) -> None:
+    """A Bash line no hook closed, as one a rule refused: the next line's window opens
+    anew, so the person's save between them is no turn's."""
+    one = Turn(scratch, "1")
+    one.hook(agent.bash_watch, {}, str(scratch.top), "before")
+    scratch.write("b.txt", numbered("b.txt", {4: "person 4"}))
+    one.bash(lambda: scratch.write("a.txt", a_txt({3: "sed 3"})))
+    one.end("sed a.txt")
+    expect("the turn keeps", kept(scratch, "1"), ["a.txt"])
+
+
+def edit_while_line_runs(scratch: Scratch) -> None:
+    """Another turn's edit while a Bash line runs stays that turn's: its next edit of
+    the same line goes, and the line's turn keeps only what the line changed."""
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    two.bash(lambda: (one.edit("a.txt", line(3), line(3, "#1 3")),
+                      scratch.write("b.txt", numbered("b.txt", {4: "sed 4"}))))
+    expect("#1 edits its line again", one.edit("a.txt", line(3, "#1 3"), line(3, "#1 3!")),
+           "")
+    two.end("sed b.txt")
+    expect("#2 keeps", kept(scratch, "2"), ["b.txt"])
+
+
 def person_not_checked(scratch: Scratch) -> None:
     """The person's save of a running turn's line is never held; the line is theirs
     then, so another turn's edit of it goes."""
@@ -424,7 +491,8 @@ def works_in_the_repository(scratch: Scratch) -> None:
 CASES = [works_in_the_repository, fence_refuses, different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         old_rows_read, reused_number_pruned]
+         old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
+         failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs]
 
 
 def main() -> None:
