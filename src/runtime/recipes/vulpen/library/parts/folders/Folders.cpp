@@ -145,6 +145,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     // The open folders may differ, which a row's mark shows even where the rows are the
     // same: listed again, checked, and handed on.
     _listed_at.reset();
+    _asked_open.reset();
     _checked = false;
     _dirty = true;
     // A desk carried to a renamed view sets the project param anew, after the frame it
@@ -237,7 +238,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
               const std::filesystem::path &path,
               const std::filesystem::path &below,
               bool opening) {
-    std::vector<std::string> folders = _listed_open;
+    const std::vector<std::string> &open = open_now();
+    std::vector<std::string> folders = open;
     std::filesystem::path holding;
     for (auto step = below.begin(); step != below.end(); ++step) {
       holding /= *step;
@@ -246,9 +248,11 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
           !std::ranges::binary_search(folders, folder))
         folders.insert(std::ranges::upper_bound(folders, folder), folder);
     }
-    if (folders != _listed_open)
+    if (folders != open) {
       commands.send(std::format(
           "{}: param set {} {} {}", _view, _name, open_param, joined_names(folders)));
+      _asked_open = folders;
+    }
     // Each showed as it was sent, so a move that takes one before the next check, as
     // view rename after view rename does, makes it no misspelling.
     _checked_open = folders;
@@ -673,8 +677,17 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     return (_root / row.path).lexically_normal();
   }
 
+  // Open as the line it sent last asks, so a key held over a frame does not shut what
+  // its first press opened.
   bool is_open(const Entry &row) const {
-    return row.folder && std::ranges::binary_search(_listed_open, row.path);
+    return row.folder && std::ranges::binary_search(open_now(), row.path);
+  }
+
+  // The open folders as the line it sent last asks, till the param set comes back as a
+  // bind, so a second press or reveal in a frame adds to the first; before a bind's first
+  // listing, the param's; else the listing's.
+  const std::vector<std::string> &open_now() const {
+    return _asked_open ? *_asked_open : _listed_at ? _listed_open : _open;
   }
 
   // Open, whose owner hands the file to the editor holding it, or to the preview of an
@@ -684,16 +697,18 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   // The line that opens a folder shut, or shuts one open with every folder in it, so the
-  // param names only folders that show; with none left, the param goes.
-  std::string toggled(const Entry &row) const {
+  // param names only folders that show; with none left, the param goes. It asks for
+  // those, as it is sent.
+  std::string toggled(const Entry &row) {
     const bool open = is_open(row);
     std::vector<std::string> folders;
     const std::string inside = row.path + '/';
-    for (const std::string &folder : _listed_open)
+    for (const std::string &folder : open_now())
       if (!open || (folder != row.path && !folder.starts_with(inside)))
         folders.push_back(folder);
     if (!open)
       folders.insert(std::ranges::upper_bound(folders, row.path), row.path);
+    _asked_open = folders;
     return folders.empty()
                ? std::format("{}: param unset {} {}", _view, _name, open_param)
                : std::format("{}: param set {} {} {}",
@@ -735,6 +750,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   std::size_t _widest = 0; // cells
   std::vector<std::string> _listed_open;
   std::optional<std::uint64_t> _listed_at;
+  // The open folders a reveal's param set line asks for, sorted, till a bind; none for
+  // none sent since.
+  std::optional<std::vector<std::string>> _asked_open;
   bool _checked = false;
   std::vector<std::string> _checked_open;
   std::vector<Entry> _listing;
