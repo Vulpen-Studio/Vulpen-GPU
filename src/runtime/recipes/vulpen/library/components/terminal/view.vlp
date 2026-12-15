@@ -18,4 +18,3 @@ version = 1
 recipe = command-line
 param  = on=window
 param  = title=terminal
-
