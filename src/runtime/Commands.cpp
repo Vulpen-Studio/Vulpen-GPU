@@ -940,6 +940,10 @@ std::vector<std::string> Commands::source(const std::filesystem::path &file,
   // view it names.
   const Restore depth(_depth, std::size_t{0});
   const Restore addressed(_addressed, std::string());
+  // A line of the file that is no step, as the view switch every saved log ends with,
+  // leaves the step of the line that sources the file whole, so undo takes the file
+  // back as one.
+  const Restore stepless(_stepless, false);
   std::size_t number = 0;
   std::vector<std::string> refused; // the views whose lines past_refusals passes over
   for (std::string line; !_quitting && std::getline(in, line);) {

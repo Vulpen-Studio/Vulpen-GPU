@@ -329,6 +329,7 @@ game: verify x -> answers "ran for game\n"; handed ["x"]; asked nothing; log ""
 verify x -> throws "the view vulpen started with has no verify; `game: verify <value>` runs game's"; handed nothing; asked nothing; log ""
 
 ## Commands.cpp/a typed source, one step
+answers "ran\n"; handed ["a", "x=1"] ["a", "lamp"] ["b", "lamp"]; asked begin step "source t"; write the start view; end step, groups 0 to 1; begin step "node add b lamp"; write the start view; end step, group 2; log "node add a lamp\nnode set a x=1\nnode add b lamp\n"
 answers "ran\n"; handed ["one"] ["a", "x=1"] ["two"] ["a", "lamp"] ["b", "lamp"]; asked begin step "source s"; write the start view; end step, groups 0 to 1; begin step "node add b lamp"; write the start view; end step, group 2; log "node add a lamp\nnode set a x=1\nnode add b lamp\n"
 
 ## Commands.cpp/command_word

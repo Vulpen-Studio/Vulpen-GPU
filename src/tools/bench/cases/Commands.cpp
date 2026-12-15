@@ -587,18 +587,24 @@ void cases(Bench &bench) {
   // A line typed that runs lines opening groups of their own, as source runs a file's,
   // is one step over all of them, but for a group its last line opened and left empty,
   // which the next line typed takes: an undo of the one then hides none of the other.
+  // A file ending in a view switch, as every saved log does, is one step too: the
+  // switch is no step of its own, and leaves the source's whole.
   bench.check("Commands.cpp/a typed source, one step", [](Rows &rows) {
     const std::filesystem::path folder =
-        planted(rows, {"s=node add a lamp\necho one\nnode set a x=1\necho two\n"});
-    rows.row(rows.quiet([&] {
-      Port port;
-      return port.run(
-          [&] {
-            std::string said = port.port.send_typed("source s", folder.string());
-            return said + port.port.send_typed("node add b lamp", folder.string());
-          },
-          folder);
-    }));
+        planted(rows,
+                {"s=node add a lamp\necho one\nnode set a x=1\necho two\n",
+                 "t=node add a lamp\nnode set a x=1\nview switch\n"});
+    for (const char *const script : {"s", "t"})
+      rows.row(rows.quiet([&] {
+        Port port;
+        return port.run(
+            [&] {
+              std::string said =
+                  port.port.send_typed(std::format("source {}", script), folder.string());
+              return said + port.port.send_typed("node add b lamp", folder.string());
+            },
+            folder);
+      }));
   });
 
   // quit: refused while a node holds work or a project's files differ from its last
