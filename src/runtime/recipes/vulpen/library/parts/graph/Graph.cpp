@@ -1249,8 +1249,10 @@ void Graph::show_folder(VP::CommandPort &commands,
 // shows, or the folders down to the one shown, from the folder holding its repository's
 // top, so the repository's name leads them. Where it is takes no line. A press types the
 // line in this graph's terminal, so its path counts from the place, as the prompt's do.
-// The tab's close mark hides its panel, as the panel's does, or takes a graph a split or
-// a plus added away, as a terminal's own tab's does.
+// The tab's close mark takes the graph away while another of its desk stays, else hides
+// its panel, as a terminal's own tab's does. It names the view the graph runs in, as the
+// panel's close mark does: the docking finds a node inside a recipe, as this one inside
+// its graph-editor, only by a line to its own view, and a press goes to the current one.
 void Graph::name_tab(VP::Cook &frame) {
   _tabs->clear();
   const auto word = [&](std::string label, std::string line) {
@@ -1291,7 +1293,7 @@ void Graph::name_tab(VP::Cook &frame) {
     }
   }
   _tabs->back().command.clear();
-  _tabs->back().close = std::format("panel hide {}", _name);
+  _tabs->back().close = std::format("{}: panel hide {}", _view, _name);
 }
 
 // All the graph draws in the middle of the area, a margin round it, whatever the area's
