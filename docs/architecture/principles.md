@@ -13,13 +13,13 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 - **V00** Vulpen's core language is the nodes and their connections, expressed in the manifest (`.vlp` file).
 - **V01** Vulpen is fractal and extends itself from itself at the lowest possible abstraction level.
 - **V02** Vulpen uses recipes to allow instant deployment of combinations of premade nodes, which can be used and modified as if they were made by hand.
-- **V03** A view is a project, not a window: one manifest and a folder per node, holding its own copy of every recipe dropped into it. It loads, runs and moves as a whole, and a later edit of a library recipe reaches it only when the view asks for it. A view names the views it hosts, so views are fractal too (V01).
+- **V03** A view is a project, not a window: one manifest and a folder per node, holding its own copy of every recipe dropped into it. It loads, runs and moves as a whole, and a later edit of a library recipe reaches it only when the view asks for it. A copy records the recipe and the fingerprint of what it copied (`recipe = name@print`), and a copy whose files no longer match it is named as its view loads: one changed on purpose becomes the view's own recipe, never a library copy that differs unseen. A view names the views it hosts, so views are fractal too (V01).
 - **V04** The manifest language stays small and closed: a few words, each with a closed set of values. A new word needs a job no existing word can do.
 
 ### Architecture
 
 - **V05 Features are recipes.** Vulpen itself only offers general ports (input, commands such as graph edits, file access). When a recipe needs something Vulpen lacks, Vulpen gains the general port, never the feature.
-- **V06 Every action is a command.** Vulpen offers one command port that every front end uses: the CLI and the GUIs are recipes on it, scripts and agents send it text, and none has a private way in. Every command has a text form, so anything a GUI does can also be typed or scripted. Commands stay few: a variant of a command is an option of it, as `quit force`, never a command of its own. A GUI labels each action with the words of the line it sends, so using it teaches the terminal; where a label would read unclear, the command changes, not the label.
+- **V06 Every action is a command.** Vulpen offers one command port that every front end uses: the CLI and the GUIs are recipes on it, scripts and agents send it text, and none has a private way in. Every command has a text form, so anything a GUI does can also be typed or scripted. Commands stay few: a variant of a command is an option of it, as `quit force`, never a command of its own. A GUI labels each action with the words of the line it sends, so using it teaches the terminal; where a label would read unclear, the command changes, not the label. A typed line meets every rule its GUI applies: the command holds the rule, not the GUI.
 - **V07 Headless is first-class.** Everything runs without a window or display: batch compute on HPC nodes and servers, and tests, scripts and agents driving Vulpen. A window is one output next to files and streams, never a precondition.
 - **V08 Replayable.** A session is its command log: replaying the log headless rebuilds the same graph and, with C01, the same output. A bug report, a test and an HPC job all become a log file, and undo comes for free.
 - **V09** A node's log level applies to it and everything nested under it; a setting nested deeper only raises it, never lowers it, and none means the process level. This keeps C09's quiet default usable in a large graph.
@@ -30,7 +30,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 
 ### Recipes
 
-- **V11 Recipes grow by addition.** In the library, a bigger recipe uses smaller ones and connects them; it never copies their code, or uses a bigger one and removes nodes. Two recipes share only the contract on the connection between them, a GLSL struct for data on the GPU or a C++ header for data between C++ nodes, and shared code for a job too small to be a node, so every recipe stays whole on its own, any recipe that honors the same contracts can replace it, and a fix to a part or to shared code reaches every library recipe built on it.
+- **V11 Recipes grow by addition.** In the library, a bigger recipe uses smaller ones and connects them; it never copies their code, or uses a bigger one and removes nodes. Two recipes share only the contract on the connection between them, a GLSL struct for data on the GPU or a C++ header for data between C++ nodes, and shared code for a job too small to be a node, so every recipe stays whole on its own, any recipe that honors the same contracts can replace it, and a fix to a part or to shared code reaches every library recipe built on it. A command's usage is such a contract too: a recipe knows another only by these, and by the names a param its host sets gives it, never by the names of another's nodes or params written into its code.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 
 - **C00** Build minimalistic: features are only added if used.
 - **C01** Deterministic: the same input gives the same output.
-- **C02** A single source of truth for all data structures, constants and paths.
+- **C02** A single source of truth for all data structures, constants and paths. A constant both a shader and the CPU use is defined once, in a file both include.
 - **C03** Optimize for runtime performance; measure before and after.
 - **C04** Minimize LOC (lines of code) for every implementation.
 - **C05** Build modular: a module is self-contained, so it can be replaced or moved whole.
@@ -73,7 +73,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 - **CPP09** RAII: the owner's destructor releases the resource.
 - **CPP10** No heap allocation on the hot path.
 - **CPP11** Vulkan structs are filled with designated initializers (`.sType = …, .size = …`); fields left out are zero. This keeps CPP05's exception blocks flat and shaped like the spec.
-- **CPP12** A file stays small enough to read whole (about 800 lines); a longer one says why at its top.
+- **CPP12** A file stays small enough to read whole (about 800 lines), a shader too, and so does a class whose code is split over several files; a longer one says why at its top, naming the jobs it holds.
 - **CPP13** A header includes less than its `.cpp`. It only declares what it borrows by reference or pointer, keeps what it owns but its users never touch behind a pointer (pimpl), and leaves the includes to the `.cpp`. A header-to-header edge costs the included header's whole include tree, in every file that includes the header; a `.cpp`-to-header edge costs one file.
 
 ### GLSL
