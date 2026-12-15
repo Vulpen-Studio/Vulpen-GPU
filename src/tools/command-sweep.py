@@ -299,6 +299,9 @@ class Vulpen:
         script.write_text("".join(line + "\n" for line in setup))
         env = {key: value for key, value in os.environ.items()
                if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        # The walks send ai lines: set empty, no turn asks the person's Claude Code, as
+        # agent.py reads it, and each ends as on a machine without one.
+        env["VULPEN_CLAUDE"] = ""
         self.out = said.open("a")
         self.start = self.read = self.out.tell()
         self.process = subprocess.Popen(
