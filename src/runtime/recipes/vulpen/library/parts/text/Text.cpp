@@ -106,6 +106,12 @@ bool there(VP::FilePort &files, const std::filesystem::path &path) {
   return std::ranges::find(names, path.filename().string()) != names.end();
 }
 
+// A path from where vulpen started, as the prompt names a folder, so an answer names a
+// file as a person types it, and no home folder shows.
+std::string from_start(const std::filesystem::path &path) {
+  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+}
+
 // Its folder and name, which tell apart the many view.vlp of a project, or for a file
 // with no name yet its stand-in alone, and a mark while it has changes.
 std::string label_of(const Document &document) {
@@ -1061,9 +1067,7 @@ void Text::tell_caret(VP::Call &call) const {
     return call.reply(std::format("{} shows no file", _name));
   const Document &document = _documents[_shown];
   call.reply(std::format("{}:{}, column {}{}{}",
-                         std::filesystem::path(document.path)
-                             .lexically_proximate(std::filesystem::current_path())
-                             .generic_string(),
+                         from_start(document.path),
                          document.caret.row + 1,
                          document.caret.column + 1,
                          document.unnamed ? ", with no name yet" : "",
@@ -1435,11 +1439,7 @@ void Text::show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &so
       std::format("{}: param set {} file {}", _view, _name, source.file));
   if (showing.name() != _typed->focus)
     call.commands().send(std::format("{}: focus {}", _view, showing.name()));
-  call.reply(std::format("{}:{}",
-                         std::filesystem::path(source.file)
-                             .lexically_proximate(std::filesystem::current_path())
-                             .generic_string(),
-                         source.row + 1));
+  call.reply(std::format("{}:{}", from_start(source.file), source.row + 1));
 }
 
 // The editor the chain's commands act on, as chain_target picks it: the one in focus, or
@@ -1627,7 +1627,7 @@ void Text::write(VP::Call &call, bool force) {
   document.gone = false;
   document.saved = document.undone.size();
   name_tabs();
-  call.reply(std::format("wrote {}", document.path));
+  call.reply(std::format("wrote {}", from_start(document.path)));
 }
 
 // The file shown saved as the file named, which its tab shows from then on, as a file
@@ -1652,7 +1652,7 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
         std::format("a file is at {}: write force {} writes over it", path, path));
   const std::string was = document.unnamed
                               ? std::filesystem::path(document.path).filename().string()
-                              : document.path;
+                              : from_start(document.path);
   std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
   files.save(path, text);
   if (document.path == _file) {
@@ -1670,7 +1670,7 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   document.gone = false;
   document.saved = document.undone.size();
   name_tabs();
-  call.reply(std::format("wrote {} as {}", was, path));
+  call.reply(std::format("wrote {} as {}", was, from_start(path)));
 }
 
 // A file with no name yet takes one in the terminal, where a terminal takes type begin:
