@@ -112,6 +112,23 @@ std::optional<std::pair<std::string, std::string>> running(VP::Call &call,
                    std::string(target.substr(colon + 1))};
 }
 
+// The kind of panel the editor open hands a file to sits in, as its app names it by the
+// kind param of the node named, or, where the desk named left that panel out, of the
+// node in its place in another desk; else the recipe's name given, as the part goes by
+// with none.
+std::string
+kind_named(const VP::View &view, std::string_view named, std::string_view own) {
+  if (const std::string_view kind = held_param(view, named, kind_param); !kind.empty())
+    return std::string(kind);
+  std::string found;
+  desk_members(
+      view, named, [&](const VP::Node &node, std::string_view inside, const VP::Param &) {
+        if (found.empty())
+          found = held_param(view, node.name + std::string(inside), kind_param);
+      });
+  return found.empty() ? std::string(own) : found;
+}
+
 // A target of open's in the desk shown, the one for the current view, where the view
 // holds desks, each node of them naming the view its desk is for; else the target itself.
 // So a picture opened in a project's desk previews there, and the editor's panel shown
@@ -190,6 +207,10 @@ class Editor final : public VP::Operator {
     // to the program, and every folder.
     _window = node.sets("window") ? node.param<std::string>("window") : std::string();
     _images = node.sets("images") ? node.param<std::string>("images") : std::string();
+    // The kind of panel the images param's node sits in, which a picture opened while
+    // the desk shown has none names; unset, that node's recipe's name.
+    _images_kind = node.sets("images_kind") ? node.param<std::string>("images_kind")
+                                            : std::string("image-file");
     _name = node.name();
     _open = node.command("open [<path>]",
                          "opens a text file in the editor in a window while one runs, a "
@@ -212,24 +233,26 @@ class Editor final : public VP::Operator {
     if (!path.empty() && folder(call.files(), path) &&
         registered("cd", call.commands().usages())) {
       call.commands().send(std::format("cd {}", path));
-      call.reply(std::format("opened {} in the graph", named));
+      call.reply(std::format("opened {} by cd", named));
     } else if (images && !path.empty() && image(path)) {
-      const auto previewer = of_desk_shown(call, *images, "preview", "output");
-      handed(call, "output", previewer, previewer, "file", path);
+      const auto previewer = of_desk_shown(call, *images, "preview", _images_kind);
+      handed(call, _images_kind, previewer, previewer, "file", path);
       call.reply(std::format("opened {} as a preview", named));
     } else if (window) {
       const std::string file = path.empty() ? call.view().file.string() : path;
       readable(call, file);
       refuse_elsewhere(call, *window, file);
-      const auto editor = of_desk_shown(call, *window, "editor", "editor");
+      const std::string kind =
+          kind_named(*call.view(window->first), window->second, "text");
+      const auto editor = of_desk_shown(call, *window, kind, kind);
       handed(call,
-             "editor",
+             kind,
              editor,
              {editor.first,
               chain_head(*call.view(editor.first), editor.second, editors_port)},
              "file",
              file);
-      call.reply(std::format("opened {} in the editor", named));
+      call.reply(std::format("opened {} in the {}", named, kind));
     } else {
       in_program(call, path);
       call.reply(std::format("opened {} with {}",
@@ -373,6 +396,7 @@ class Editor final : public VP::Operator {
   std::string _program;
   std::string _window;
   std::string _images;
+  std::string _images_kind;
   std::string _name;
   VP::Command _open;
   struct Waiting {

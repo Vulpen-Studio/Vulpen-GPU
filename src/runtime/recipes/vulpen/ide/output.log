@@ -18,7 +18,10 @@ node add ide.desks.{desk}.output-tabs recipe=switch-tabs
 # a divider between, and into another output panel's middle joins its tabs; an output
 # panel added goes once its last tab closes or leaves, and this one hides then, as the
 # editor's panel does once its last file closes.
-node add ide.desks.{desk}.projects recipe=deck param=project={view}
+# The deck and the pins each take the panel's kind, output, as docks.log's kinds name it:
+# an empty tab names the panel by it, and a right press in pins showing nothing opens
+# menu.ini's section of that name. The cli's open names it too, by its images_kind.
+node add ide.desks.{desk}.projects recipe=deck param=project={view} param=kind=output
 # An image file open opens, as a preview: it shows in the output panel in place of the
 # view presented, never in perform mode, under a tab of its own, whose close mark closes
 # it, the view presented showing again.
@@ -26,7 +29,7 @@ node add ide.desks.{desk}.preview-file recipe=image-file param=switch=ide.desks.
 node add ide.desks.{desk}.preview recipe=image param=moves=yes
 # The images its project's nodes make that a person pinned, by graph pin, a tab each
 # after the picture file's, the one shown at the panel's size, live, in the same half.
-node add ide.desks.{desk}.pins recipe=pins param=project={view} param=switch=ide.desks.{desk}.output
+node add ide.desks.{desk}.pins recipe=pins param=project={view} param=switch=ide.desks.{desk}.output param=kind=output
 node add ide.desks.{desk}.pin-previews recipe=previews
 # Along the bottom of the output panel's room, a button a setting of what it shows, as
 # the graph panel's: interact, the panes part's, lit as it starts, whose project in a

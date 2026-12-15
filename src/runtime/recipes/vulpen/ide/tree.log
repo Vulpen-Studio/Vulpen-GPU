@@ -9,7 +9,9 @@
 # "I Jesus have sent mine angel to testify unto you these things in the churches. I am the
 # root and the offspring of David, and the bright and morning star." Revelation 22:16
 
-node add ide.desks.{desk}.tree recipe=file-tree param=folders.project={view} param=folders.root=../../../../../../..
+# Its kind is its panel's, tree, as docks.log's kinds name it: tree show names the panel
+# by it.
+node add ide.desks.{desk}.tree recipe=file-tree param=folders.project={view} param=folders.kind=tree param=folders.root=../../../../../../..
 node add ide.desks.{desk}.tree-panel recipe=panel
 connect {desk}.tree-panel ide.desks.{desk}.left.split.first ide.desks.{desk}.tree-panel.bar.area
 connect {desk}.tree-area ide.desks.{desk}.tree-panel.bar.rest ide.desks.{desk}.tree.folders.area

@@ -1,7 +1,7 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/editor/Editor.cpp, a call each (src/tools/bench/bench.py).
 
 ## Editor.cpp/Editor::bind
-[("program", "code"), ("window", "ide:editor"), ("images", "ide:viewer")] -> ["command open [<path>]: opens a text file in the editor in a wind... its folder here" (261 characters, hash a04343a35313f687)]
+[("program", "code"), ("window", "ide:editor"), ("images", "ide:viewer"), ("images_kind", "output")] -> ["command open [<path>]: opens a text file in the editor in a wind... its folder here" (261 characters, hash a04343a35313f687)]
 [("program", "code")] -> ["command open [<path>]: opens a text file in the editor in a wind... its folder here" (261 characters, hash a04343a35313f687)]
 
 ## Editor.cpp/Editor::command
@@ -9,9 +9,10 @@ a file -> sent ["ide: panel show editor", "ide: param set editor file <here>/mai
 a file in Latin-1 -> throws runtime_error: "<here>/latin.txt is not text: no UTF-8 at offset 3; the editor in the window opens text files"
 a file in UTF-8 -> sent ["ide: panel show editor", "ide: param set editor file <here>/utf8.txt"]; started []; answered ["opened <here>/utf8.txt in the editor"]
 a file with a zero byte -> throws runtime_error: "<here>/zero.bin is not text: a zero byte at offset 2; the editor in the window opens text files"
-a file, its editor inside a node using a recipe -> sent ["ide: panel show desk.editor.text", "ide: param set desk.editor.text file <here>/main/Main.cpp"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
-a file, the editor let go, as panel close force does -> sent ["ide: panel focus editor"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
-a folder -> sent ["cd <here>/sub"]; started []; answered ["opened <here>/sub in the graph"]
+a file, its editor inside a node using a recipe -> sent ["ide: panel show desk.editor.text", "ide: param set desk.editor.text file <here>/main/Main.cpp"]; started []; answered ["opened <here>/main/Main.cpp in the text"]
+a file, the editor let go, as panel close force does -> sent ["ide: panel focus text"]; started []; answered ["opened <here>/main/Main.cpp in the text"]
+a file, the ide naming no kind -> sent ["ide: panel show editor", "ide: param set editor file <here>/main/Main.cpp"]; started []; answered ["opened <here>/main/Main.cpp in the text"]
+a folder -> sent ["cd <here>/sub"]; started []; answered ["opened <here>/sub by cd"]
 a path that names nothing -> throws runtime_error: "<here>/Gone.h names nothing, as a typed path counts from the folder the prompt shows"
 a path that names nothing, its name held elsewhere -> throws runtime_error: "<here>/main/Twice.h names nothing, as a typed path counts from the folder the prompt shows; the view holds <here>/one/Twice.h"
 a path through .. -> sent ["ide: panel show editor", "ide: param set editor file <here>/sub/../view.vlp"]; started []; answered ["opened <here>/sub/../view.vlp in the editor"]
@@ -25,10 +26,10 @@ none -> sent ["ide: panel show editor", "ide: param set editor file <here>/view.
 ## Editor.cpp/Editor::cook
 a frame after -> sent []; said []
 a frame, the editor still away -> sent []; said []
-main/Main.cpp, the editor let go -> sent ["ide: panel focus editor"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
+main/Main.cpp, the editor let go -> sent ["ide: panel focus text"]; started []; answered ["opened <here>/main/Main.cpp in the text"]
 one more let go, the editor away past the frames it waits -> sent []; said ["warn: editor did not come back, so `ide: param set editor file <here>/utf8.txt` was not sent; open again"]
 the editor back -> sent ["ide: param set editor file <here>/main/Main.cpp", "ide: param set editor file <here>/utf8.txt"]; said []
-utf8.txt, the editor let go -> sent []; started []; answered ["opened <here>/utf8.txt in the editor"]
+utf8.txt, the editor let go -> sent []; started []; answered ["opened <here>/utf8.txt in the text"]
 
 ## Editor.cpp/Editor::in_program
 a file -> sent []; started ["code <here>/main/Main.cpp"]; answered ["opened <here>/main/Main.cpp with code"]

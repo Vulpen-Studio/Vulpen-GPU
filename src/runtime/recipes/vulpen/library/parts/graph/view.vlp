@@ -27,6 +27,9 @@
 # graph preview. A box's image draws through previews, which its host connects to a
 # previews part. A right press on a box lists graph preview with the images its node, or
 # a node inside it, makes.
+# Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
+# which is its tab's first word and which a line the desk shown has no graph for names;
+# unset, graph.
 [manifest]
 version = 1
 

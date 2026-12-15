@@ -22,6 +22,8 @@
 #            a chain of trees acts on a tree of the desk shown, the one whose view is
 #            current or holds it; a project's tree shows each view its desk shows, the
 #            first time in a run, its folder open and selected, as tree show does
+#   kind  the kind of panel its app shows it in, as a docking's kinds name it, which tree
+#         show names while the desk shown has no tree; unset, folders
 [manifest]
 version = 1
 

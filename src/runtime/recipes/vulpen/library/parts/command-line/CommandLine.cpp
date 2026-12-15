@@ -146,9 +146,10 @@ constexpr std::string_view asks_mark = " (asks)";
 // Past the most bytes the line a problem's fix label begins takes, its rows are cut.
 constexpr std::size_t fix_most = 1000;
 // What a right press on a tab opens, as menu.ini names its sections: a conversation's
-// lines, its #tag pressed, and the terminal's own, its node pressed.
+// lines, its #tag pressed, and the section of its kind for the terminal's own, its node
+// pressed. Its kind while its kind param names none is its recipe's name.
 constexpr std::string_view chat_menu = "chat";
-constexpr std::string_view own_menu = "terminal";
+constexpr std::string_view own_kind = "command-line";
 // Before a command of what a sticky word talks to, as ai /usage, which goes where it is.
 constexpr char command_mark = '/';
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows; the
@@ -640,6 +641,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _project = node.sets(project_param)
                    ? std::optional(node.param<std::string>(project_param))
                    : std::nullopt;
+    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
+                                  : std::string(own_kind);
     if (_finder) {
       // A find bar draws its one row itself; a terminal hands what it draws to a screen
       // part (Canvas), so it keeps no GPU buffer.
@@ -759,6 +762,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   const std::optional<std::string> &project() const override {
     return _project;
+  }
+
+  std::string_view kind() const override {
+    return _kind;
   }
 
   const std::string &graph() const override {
@@ -1705,7 +1712,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             .menu = own.chat != 0
                         ? std::format(
                               "menu {} for {}{}", chat_menu, conversation_mark, own.chat)
-                        : std::format("menu {} for {}", own_menu, _name),
+                        : std::format("menu {} for {}", _kind, _name),
             .role = own.chat != 0 ? std::optional(sticky_role) : std::nullopt};
   }
 
@@ -4831,6 +4838,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::string _name;                   // as the focus names it
   glm::vec2 _pointer{};                // as the events so far left it
   std::optional<std::string> _project; // the view its desk is for; none for none
+  std::string _kind; // of the panel its app shows it in, as its kind param names it
   std::string _title;
   VP_VIEW::Items *_tabs = nullptr; // what a panel shows for it: its own, then its chats'
   // Its tabs, its own first, then a conversation's each, as its chats param lists them:

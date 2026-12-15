@@ -31,6 +31,12 @@
 # gets a button after the others that adds it back, by a param set of panels naming it
 # too, as panel show of its panel and panel focus of the kind send; its panel shows once
 # it comes, and a dock's half that seats no panel gets no room.
+# Its rules for a chain of editors, graphs or terminals hold for the panels of the kind
+# the chain's last says, by its kind param, as its app names it: a panel of the editors'
+# kind stays while one holds unsaved files, one of the terminals' shows a terminal's own
+# tab as it is focused, and panel close of a kind takes that chain's copies with it. A
+# copy takes the kind of the one copied, and a deck or pins it adds the kind of the
+# panel they come from.
 [manifest]
 version = 1
 

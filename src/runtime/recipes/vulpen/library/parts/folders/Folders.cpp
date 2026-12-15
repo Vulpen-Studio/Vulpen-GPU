@@ -59,6 +59,9 @@ constexpr std::size_t row_room = 4096;
 constexpr std::int32_t edge_room = 4;
 constexpr std::string_view root_param = "root";
 constexpr std::string_view open_param = "open";
+// Its kind while its kind param names none, its recipe's name, which a line the desk
+// shown holds no tree for names.
+constexpr std::string_view own_kind = "folders";
 
 // A row of the tree, a folder or a file: its path from the root, by /, a folder's with no
 // / at its end, and how far down the tree it is.
@@ -108,6 +111,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     _project = node.sets(project_param)
                    ? std::optional(node.param<std::string>(project_param))
                    : std::nullopt;
+    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
+                                  : std::string(own_kind);
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
     _editors = connected(view, name, "editors") ? &node.input<VP_VIEW::Editors>("editors")
@@ -183,7 +188,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
         target([&](std::string_view name) { return call.view(name); },
                call.commands().current());
     if (!tree)
-      throw std::runtime_error(desk_left_out("tree", "tree"));
+      throw std::runtime_error(desk_left_out(_kind, _kind));
     tree->show_path(call);
   }
 
@@ -728,6 +733,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   std::string _name;      // as a line names the node
   std::string _view;      // the one it runs in, where its lines go
   std::optional<std::string> _project; // the view its desk is for; none for none
+  std::string _kind; // of the panel its app shows it in, as its kind param names it
   // The view current as it followed it last, none before its first frame, as the start
   // view's name is empty; and each it showed in this run.
   std::optional<std::string> _followed;

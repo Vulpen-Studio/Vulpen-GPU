@@ -94,7 +94,9 @@ constexpr std::string_view leave_key = ","; // up a level
 constexpr std::string_view every_key = "a"; // with control, every box selected
 constexpr std::string_view undo_key = "z";  // with control the last change of where the
                                             // boxes are taken back, with shift too again
-constexpr std::string_view title = "graph";
+// Its kind while its kind param names none, its recipe's name. The kind is its tab's
+// first word, which a press on goes to the top view's folder.
+constexpr std::string_view own_kind = "graph";
 // The ports a graph node chains by, the graphs before it and those it hands on.
 constexpr std::string_view before_port = "before";
 constexpr std::string_view graphs_port = "graphs";
@@ -396,6 +398,8 @@ void Graph::bind(VP::Bind &node) {
   _project = node.sets(project_param)
                  ? std::optional(node.param<std::string>(project_param))
                  : std::nullopt;
+  _kind =
+      node.sets(kind_param) ? node.param<std::string>(kind_param) : std::string(own_kind);
   // The pins part of its desk's output panel, which graph pin adds an image to; none in
   // a graph of no desk.
   _pins = node.sets("pins") ? node.param<std::string>("pins") : std::string();
@@ -661,7 +665,7 @@ void Graph::command(VP::Call &call) {
   VP_VIEW::Graph *const shown = target(
       [&](std::string_view name) { return call.view(name); }, call.commands().current());
   if (!shown)
-    throw std::runtime_error(desk_left_out("graph", "graph"));
+    throw std::runtime_error(desk_left_out(_kind, _kind));
   VP_VIEW::Graph &here = *shown;
   if (call.is(_arrange))
     here.arrange(call);
@@ -930,6 +934,10 @@ bool Graph::focused(std::string_view focus) const {
 // neither this one.
 const std::optional<std::string> &Graph::project() const {
   return _project;
+}
+
+std::string_view Graph::kind() const {
+  return _kind;
 }
 
 // The graph the focus is on, or on its terminal; none for none.
@@ -1289,7 +1297,7 @@ void Graph::name_tab(VP::Cook &frame) {
   };
   const VP::View *const top = frame.view("");
   const std::string_view copy = copy_number(_name);
-  word(std::format("{}{}{}", title, copy.empty() ? "" : " ", copy),
+  word(std::format("{}{}{}", _kind, copy.empty() ? "" : " ", copy),
        top ? cd(top->file.parent_path()) : std::string());
   if (const std::filesystem::path folder(_relations->folder); !folder.empty()) {
     std::filesystem::path at = std::filesystem::path(_relations->top).parent_path();
@@ -2331,7 +2339,7 @@ void Graph::show_path(VP::Call &call) {
   _showing_selected = false;
   _at_home = true;
   _homing = _homing || there;
-  call.reply(std::format("showed {} in the graph", typed_path(path)));
+  call.reply(std::format("showed {} in the {}", typed_path(path), _kind));
 }
 
 // Whether the boxes shown are a folder's level, as into_folder goes to it: the folder's

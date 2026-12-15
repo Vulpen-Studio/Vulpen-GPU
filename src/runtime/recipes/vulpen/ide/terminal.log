@@ -13,7 +13,9 @@
 # should bear witness unto the truth. Every one that is of the truth heareth my voice."
 # John 18:37
 
-node add ide.desks.{desk}.terminal recipe=terminal param=command-line.project={view} param=command-line.sticky=ai param=command-line.starts=new param=command-line.fixes=fix param=command-line.ids=../../../../../../../docs/architecture/principles.md,../../../../../../../docs/architecture/requirements.md
+# Its kind is its panel's, terminal, as docks.log's kinds name it: a right press on its
+# own tab opens menu.ini's section of that name.
+node add ide.desks.{desk}.terminal recipe=terminal param=command-line.project={view} param=command-line.kind=terminal param=command-line.sticky=ai param=command-line.starts=new param=command-line.fixes=fix param=command-line.ids=../../../../../../../docs/architecture/principles.md,../../../../../../../docs/architecture/requirements.md
 node add ide.desks.{desk}.terminal-panel recipe=panel
 node add ide.desks.{desk}.terminal-screen recipe=terminal-screen param=screen.project={view}
 connect {desk}.terminal-panel ide.desks.{desk}.dock.split.second ide.desks.{desk}.terminal-panel.bar.area

@@ -79,6 +79,9 @@ public:
   // The files it saved last, each once, at its newest save, the newest last, so a program
   // changing files beside the person tells their saves from its own changes.
   virtual std::span<const Save> saves() const = 0;
+  // The kind of panel its app shows it in, as its kind param names it, else text: the
+  // docking part's rules for editors hold for the panels of that kind (RV07).
+  virtual std::string_view kind() const = 0;
 
 protected:
   ~Editor() = default;

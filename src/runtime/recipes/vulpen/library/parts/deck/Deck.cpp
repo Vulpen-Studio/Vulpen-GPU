@@ -24,9 +24,10 @@ namespace {
 
 constexpr std::string_view tabs_port = "tabs";
 constexpr std::string_view typed_port = "typed"; // the keys part's, for the focus
-// Its tab while it holds no view hosted, so its strip has a tab to take, as an empty
-// editor's has.
-constexpr std::string_view empty_tab = "output";
+// Its kind while its kind param names none, its recipe's name. The kind labels its tab
+// while it holds no view hosted, so its strip has a tab to take, as an empty editor's
+// has.
+constexpr std::string_view own_kind = "deck";
 
 // Holds views and shows one of them in its area: the view presented while it holds that
 // one, else the one its shown param names, else the first. The panes part connects each
@@ -51,6 +52,8 @@ class Deck final : public VP::Operator {
     // The view a desk is for, as a desk's nodes name it, whose tab hides its panel.
     _project =
         node.sets(project_param) ? node.param<std::string>(project_param) : std::string();
+    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
+                                  : std::string(own_kind);
     _area = &node.input<VP_VIEW::Rect>("area");
     _tabs = &node.output<VP_VIEW::Items>(tabs_port);
     _typed = connected(node.view(), _name, typed_port)
@@ -140,7 +143,7 @@ class Deck final : public VP::Operator {
              .role = view == _presented ? std::optional(VP_VIEW::role("string"))
                                         : std::nullopt});
     if (_tabs->empty())
-      _tabs->push_back({.label = std::string(empty_tab), .current = true});
+      _tabs->push_back({.label = _kind, .current = true});
   }
 
   // The line a tab's close mark sends: the deck holds the view no more. The view stays
@@ -187,6 +190,7 @@ class Deck final : public VP::Operator {
   std::string _view;               // the one it runs in, which its lines change
   std::vector<std::string> _holds; // as its param names them
   std::string _project;            // the view its desk is for; empty for none
+  std::string _kind; // of the panel its app shows it in, as its kind param names it
   std::string _shown_param;
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Typed *_typed = nullptr; // while its host connects it

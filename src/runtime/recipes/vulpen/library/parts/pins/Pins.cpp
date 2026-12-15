@@ -18,15 +18,15 @@ namespace {
 // "Behold, I have graven thee upon the palms of my hands; thy walls are continually
 // before me." Isaiah 49:16
 
-// The menus' section a right press opens in pins showing nothing, as an output panel's
-// plus makes them, where the menus part runs: the lines that fill them, begun in the
-// terminal, where Tab completes the rest.
-constexpr std::string_view menu_section = "output";
+// Its kind while its kind param names none, its recipe's name. The kind names the menus'
+// section a right press opens in pins showing nothing, as a plus on a panel of its kind
+// makes them, where the menus part runs: the lines that fill them, begun in the
+// terminal, where Tab completes the rest. And it labels the tab of pins of their own
+// holding nothing, so they show as open, empty, and a strip stacking them with other
+// contents has a tab to show them again by; its close mark lets them go, as the docking
+// part takes the pins it added away.
+constexpr std::string_view own_kind = "pins";
 constexpr std::string_view menu_usage = "menu [<value>...]";
-// The tab of pins of their own holding nothing, so they show as open, empty, and a strip
-// stacking them with other contents has a tab to show them again by; its close mark lets
-// them go, as the docking part takes the pins it added away.
-constexpr std::string_view empty_tab = "output";
 
 // The images a desk's output panel keeps in view, by node.port, as its holds param lists
 // them: each an image a node of the desk's project makes, which a graph's box shows too,
@@ -49,6 +49,8 @@ class Pins final : public VP::Operator {
     _changed = std::exchange(_shown, shown) != shown || _changed;
     _project = node.param<std::string>(project_param);
     _switch = node.sets("switch") ? node.param<std::string>("switch") : std::string();
+    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
+                                  : std::string(own_kind);
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>("area");
@@ -96,7 +98,7 @@ class Pins final : public VP::Operator {
         _tabs->push_back(std::move(tab));
       }
     if (_holds.empty() && _tabs->empty() && _switch.empty())
-      _tabs->push_back({.label = std::string(empty_tab),
+      _tabs->push_back({.label = _kind,
                         .current = true,
                         .close = std::format("{}: panel hide {}", _view, _name)});
     for (const std::string &image : _holds) {
@@ -128,8 +130,7 @@ class Pins final : public VP::Operator {
                  event.name == "right" && empty && VP_VIEW::contains(*_area, _pointer)) {
         const std::vector<VP::Usage> usages = frame.commands().usages();
         if (std::ranges::find(usages, menu_usage, &VP::Usage::usage) != usages.end())
-          frame.commands().send(
-              std::format("{}: menu {} for {}", _view, menu_section, _name));
+          frame.commands().send(std::format("{}: menu {} for {}", _view, _kind, _name));
       }
   }
 
@@ -143,6 +144,7 @@ class Pins final : public VP::Operator {
   std::optional<std::size_t> _files; // the file tabs as the frame before had them
   std::string _project;            // the view whose nodes' images it holds
   std::string _switch;
+  std::string _kind; // of the panel its app shows it in, as its kind param names it
   std::string _name;
   std::string _view; // the one it runs in, where its lines go
   glm::vec2 _pointer{}; // as the events so far left it

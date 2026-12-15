@@ -7,6 +7,8 @@
 # A tab's close mark lets go of its view, the view hosted still; its project param, which
 # it may go without, names the view a desk is for, whose tab's close mark hides the panel
 # holding the deck, the view kept.
+# Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
+# which labels its tab while it holds no view; unset, deck.
 [manifest]
 version = 1
 

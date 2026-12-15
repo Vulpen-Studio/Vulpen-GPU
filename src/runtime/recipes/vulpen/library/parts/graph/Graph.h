@@ -148,6 +148,7 @@ private:
   const std::string &name() const override;
   bool focused(std::string_view focus) const override;
   const std::optional<std::string> &project() const override;
+  std::string_view kind() const override;
   const VP_VIEW::Place &place() const override;
   const std::string &ini() const override;
   bool saved() override;
@@ -413,6 +414,7 @@ private:
   // a graph following every view current.
   std::optional<std::string> _project;
   bool _opened = false;    // whether the start desk's opened at the top, as it does once
+  std::string _kind;       // of the panel its app shows it in, as its kind param names it
   bool _tab_named = false; // the tab names what shows, named again only as that changes
   // The boxes of the view shown, built again only when the views they were built from
   // change, which each edit replaces, and laid out again only then, as the font's cell

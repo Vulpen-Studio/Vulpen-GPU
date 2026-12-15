@@ -10,6 +10,9 @@
 # hands it on there. A folder goes to the graph by cd while one runs, which the graph a
 # line is typed at takes, its panel showing. The editor in a window takes text files
 # alone.
+# A line the desk shown has no editor for names the kind of panel its window param's
+# node sits in, as that node's kind param names it; one it has no preview for, the kind
+# its images_kind param names, else image-file.
 [manifest]
 version = 1
 

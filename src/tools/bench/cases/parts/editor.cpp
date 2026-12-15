@@ -55,13 +55,15 @@ struct Framed {
   }
   // open with these words, the views named running, each holding the nodes named, by
   // the recipe each uses, as the editor and the viewer the params name unless they were
-  // let go, and a graph's cd with them or not: what it sent, started and answered, or
-  // what it refused.
+  // let go, the editor naming the kind of panel it sits in, editor, as the ide does,
+  // unless kinds is false, and a graph's cd with them or not: what it sent, started and
+  // answered, or what it refused.
   std::string opened(std::vector<std::string> words,
                      const std::vector<std::string> &running,
                      Rows &rows,
                      bool graph = false,
-                     const Params &held = {{"editor", ""}, {"viewer", ""}}) {
+                     const Params &held = {{"editor", ""}, {"viewer", ""}},
+                     bool kinds = true) {
     commands.listed =
         graph ? std::vector<std::string>{"cd [<folder>]"} : std::vector<std::string>{};
     commands.now = ""; // the start view current, the desk shown none's, as no view has desks
@@ -78,8 +80,12 @@ struct Framed {
     };
     for (const std::string &view : running) {
       View &made = call.views[view];
-      for (const auto &[name, recipe] : held)
-        made.nodes.emplace_back(node_of(name, {})).recipe = recipe;
+      for (const auto &[name, recipe] : held) {
+        Node &added = made.nodes.emplace_back(node_of(name, {}));
+        added.recipe = recipe;
+        if (kinds && name == "editor")
+          added.params = {{std::string(kind_param), "editor"}};
+      }
     }
     call.unfolded_view.nodes = {node_of("main", {"Main.cpp"}),
                                 node_of("one", {"Twice.h"}),
@@ -110,7 +116,10 @@ struct Framed {
 };
 
 Params every() {
-  return {{"program", "code"}, {"window", "ide:editor"}, {"images", "ide:viewer"}};
+  return {{"program", "code"},
+          {"window", "ide:editor"},
+          {"images", "ide:viewer"},
+          {"images_kind", "output"}};
 }
 
 } // namespace
@@ -127,7 +136,8 @@ void cases(Bench &bench) {
 
   // With the ide running, its graph too: a folder to the graph, an image to the preview,
   // a file to the editor in the window, none the view's manifest there; a word the view
-  // holds once, a word it holds twice or not at all, and a path that names nothing; and
+  // holds once, a word it holds twice or not at all, and a path that names nothing; a
+  // file while the ide names the editor's panel no kind, which open then calls text; and
   // a file with the editor let go, which asks its panel back and waits for it.
   bench.check("Editor.cpp/Editor::command", [](Rows &rows) {
     Framed frame(rows, every());
@@ -150,6 +160,10 @@ void cases(Bench &bench) {
     open({(frame.place / "latin.txt").string()}, "a file in Latin-1");
     open({(frame.place / "utf8.txt").string()}, "a file in UTF-8");
     rows.row(
+        "a file, the ide naming no kind -> " +
+        frame.opened(
+            {(frame.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, {{"editor", ""}, {"viewer", ""}}, false));
+    rows.row(
         "a file, the editor let go, as panel close force does -> " +
         frame.opened(
             {(frame.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, {}));
@@ -159,7 +173,8 @@ void cases(Bench &bench) {
     Framed desk(rows,
                 {{"program", "code"},
                  {"window", "ide:desk.editor.text"},
-                 {"images", "ide:desk.viewer"}});
+                 {"images", "ide:desk.viewer"},
+                 {"images_kind", "output"}});
     const Params group{{"desk", ""}, {"desk.editor", "text-area"}};
     rows.row(
         "an image, its viewer gone from its group -> " +

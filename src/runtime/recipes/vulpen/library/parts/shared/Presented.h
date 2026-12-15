@@ -148,6 +148,13 @@ inline std::string desk_left_out(std::string_view what, std::string_view kind) {
                      kind);
 }
 
+// The param naming the kind of panel an app shows a content part in, as the ide's editor
+// panel holds its text, which the part's lines and tabs name, as desk_left_out, and
+// which the docking part keeps on the copies it adds. A part the app names no kind goes
+// by its own recipe's name: the kinds of panel are the app's words, never a library
+// part's (RV07).
+constexpr std::string_view kind_param = "kind";
+
 // The view a desk's part shows: the current one while the desk is for it, else the one
 // it shows while the desk is for that, else the view the desk is for; with no project,
 // the current one, wherever it is. So a part of a hidden desk keeps its place while

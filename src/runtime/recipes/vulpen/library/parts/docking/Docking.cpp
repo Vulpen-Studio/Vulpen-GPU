@@ -120,17 +120,9 @@ constexpr std::string_view own_param = "own";
 constexpr std::string_view host_param = "command-line.host";
 // The keys part's, whose focus names the node the panel framed holds.
 constexpr std::string_view typed_port = "typed";
-// A deck a view goes into, as one of a panel holding several leaves for a panel of its
-// own, named for the output panel's kind, which is its kind and names its panel.
-constexpr std::string_view deck_name = "output";
-// A terminal's panel, by its button, and the line that shows a terminal's own tab, which
-// a terminal given the keys this way shows, as its own tab's press sends panel focus.
-constexpr std::string_view terminal_kind = "terminal";
+// The line that shows a terminal's own tab, which a terminal given the keys by a press on
+// its panel's button shows, as its own tab's press sends panel focus.
 constexpr std::string_view own_tab_line = "type begin";
-// The kinds whose copies a split or a plus adds to a chain, which panel close of the
-// kind takes away with it.
-constexpr std::string_view editor_kind = "editor";
-constexpr std::string_view graph_kind = "graph";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -467,6 +459,14 @@ std::string_view kind_of(std::string_view panel) {
   while (!kind.empty() && kind.back() >= '0' && kind.back() <= '9')
     kind.remove_suffix(1);
   return kind;
+}
+
+// The kind of panel a chain's contents sit in, as the last of the chain says it, by its
+// app's word: the docking's rules for the chain hold for the panels of that kind, as an
+// editor's unsaved files keep its panel, a terminal's panel shows its own tab, and panel
+// close takes the chain's copies with it. Empty for no chain.
+template <class Chain> std::string_view kind_of_chain(const Chain *chain) {
+  return chain && !chain->empty() ? chain->back()->kind() : std::string_view();
 }
 
 // Whether kinds joined so, as a stack holding graph, terminal, name the one given.
@@ -1998,7 +1998,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
     const std::optional<std::size_t> now = focused(view);
     if (now && std::ranges::find(kind, *now) != kind.end() &&
-        kind_of(_seated[*now].panel) == terminal_kind)
+        kind_of(_seated[*now].panel) == kind_of_chain(_terminals))
       if (const std::string line = next_tab(view, _seated[*now].panel); !line.empty()) {
         call.commands().send(line);
         call.reply(std::format("showed {}, in {}", line, _seated[*now].panel));
@@ -2015,7 +2015,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       show(call, panel.panel);
     send(call, std::format("focus {}", reader));
     // type begin goes to the terminal in focus, which a focus line moves the frame after.
-    if (kind_of(panel.panel) == terminal_kind && begins(call.commands())) {
+    if (kind_of(panel.panel) == kind_of_chain(_terminals) && begins(call.commands())) {
       if (!_typed || _typed->focus == reader)
         send(call, own_tab_line);
       else
@@ -2230,7 +2230,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (listed.empty())
       throw std::runtime_error(
           std::format("{} is the last kind of panel its desk holds", VP::joined(going)));
-    if (!force && _editors && std::ranges::find(going, editor_kind) != going.end())
+    if (!force && _editors &&
+        std::ranges::find(going, kind_of_chain(_editors)) != going.end())
       for (const VP_VIEW::Editor *const editor : *_editors)
         if (owns(editor->name()) && !editor->unsaved().empty())
           throw std::runtime_error(std::format(
@@ -2349,19 +2350,19 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The copies a split or a plus added of the kinds a close lets go, each with what it
   // came with, as a graph's terminal.
   void remove_copies(VP::Call &call, std::span<const std::string> going) {
-    const auto copies = [&](const auto *chain, std::string_view kind) {
+    const auto copies = [&](const auto *chain) {
       std::vector<std::string> names;
-      if (chain && std::ranges::find(going, kind) != going.end())
+      if (chain && std::ranges::find(going, kind_of_chain(chain)) != going.end())
         for (const auto *const each : *chain)
           if (owns(each->name()) && added(each->name()))
             names.push_back(each->name());
       return names;
     };
-    for (const std::string &editor : copies(_editors, editor_kind))
+    for (const std::string &editor : copies(_editors))
       remove_copy(call, editor, editors_port);
-    for (const std::string &graph : copies(_graphs, graph_kind))
+    for (const std::string &graph : copies(_graphs))
       remove_graph(call, graph);
-    for (const std::string &terminal : copies(_terminals, terminal_kind))
+    for (const std::string &terminal : copies(_terminals))
       if (node_in(*call.view(_view), terminal))
         remove_copy(call, terminal, terminals_port);
   }
@@ -2577,8 +2578,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       throw std::runtime_error(std::format(
           "{} splits beside itself only holding several, the one it shows leaving it, "
           "holding a graph, a copy of it coming beside it, or showing a conversation's "
-          "tab, as ai #3, which goes beside it, or as an output panel; a terminal's own "
-          "tab is its one",
+          "tab, as ai #3, which goes beside it, or holding a deck or pins; a terminal's "
+          "own tab is its one",
           panel));
     if (!into || !into->from.node.ends_with(split_node) || !held)
       throw std::runtime_error(
@@ -2705,10 +2706,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       const std::string project(param_value(*node_in(view, kept), project_param));
       add_pins(call, project, {}, panel, panel, middle);
     } else {
-      throw std::runtime_error(std::format("{} takes no new tab: a graph's panel, a "
-                                           "terminal's, an editor's or an output panel "
-                                           "takes one",
-                                           panel));
+      throw std::runtime_error(std::format(
+          "{} takes no new tab: a panel holding a graph, a terminal, an editor, a "
+          "deck or pins takes one",
+          panel));
     }
   }
 
@@ -3479,7 +3480,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // as a file an editor shows goes into another editor: the decks' holds and shown params
   // follow, and the connection bringing the view's pane its room then comes from the deck
   // holding it, so the pane, and what it holds, as a frame held still, stay. The new deck
-  // takes what the deck the view left takes, but its room, as the keys part's typed.
+  // takes what the deck the view left takes, but its room, as the keys part's typed, and
+  // is named for the kind of the panel the view left, which it takes as its kind, so its
+  // panel is of that kind too.
   void move_view(VP::Call &call,
                  const std::string &deck,
                  const std::string &panel,
@@ -3501,8 +3504,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::erase(left, moved);
     const VP::Connection *const room = connection_from(view, deck, moved);
     const std::optional<VP::Connection> pane = room ? std::optional(*room) : std::nullopt;
+    const std::string kind(kind_of(panel));
     const std::string into =
-        free_node(view, std::format("{}.{}", parent_of(target), deck_name));
+        free_node(view, std::format("{}.{}", parent_of(target), kind));
     std::vector<VP::Connection> grown;
     for (const VP::Connection &connection : view.connections) {
       VP::Connection more = connection;
@@ -3513,13 +3517,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         grown.push_back(std::move(more));
     }
     send(call,
-         std::format("node add {} recipe={} param={}={} param={}={}",
+         std::format("node add {} recipe={} param={}={} param={}={} param={}={}",
                      into,
                      deck_recipe,
                      holds_param,
                      moved,
                      shown_param,
-                     moved));
+                     moved,
+                     kind_param,
+                     kind));
     send(call, std::format("node move {} {}", into, _name));
     for (const VP::Connection &connection : grown) {
       send(call, std::format("disconnect {}", connection.name));
@@ -3591,11 +3597,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       send(call, std::format("param set {} {} {}", switcher, shown_param, project_half));
   }
 
-  // Pins of their own for the project, in a new output panel beside the target, or in its
-  // middle as a tab, holding the pin given, shown, or none, as graph pin then fills them;
-  // drawn by previews of
-  // their own, added after the panel, so the picture draws over its ground. Listed before
-  // the docking part, as the panel's tabs, which read theirs, then draw under its marks.
+  // Pins of their own for the project, in a new panel of the kind of the one given, as an
+  // output panel, beside the target, or in its middle as a tab, holding the pin given,
+  // shown, or none, as graph pin then fills them; named for that kind, which they take as
+  // theirs; drawn by previews of their own, added after the panel, so the picture draws
+  // over its ground. Listed before the docking part, as the panel's tabs, which read
+  // theirs, then draw under its marks.
   void add_pins(VP::Call &call,
                 const std::string &project,
                 const std::string &pin,
@@ -3604,11 +3611,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                 std::string_view side) {
     const VP::View &view = *call.view(_view);
     const std::string parent(parent_of(target));
-    const std::string into = free_node(view, std::format("{}.{}", parent, deck_name));
+    const std::string kind(kind_of(panel));
+    const std::string into = free_node(view, std::format("{}.{}", parent, kind));
     const std::string drawn =
         free_node(view, std::format("{}.pin-{}", parent, previews_recipe));
-    std::string add = std::format(
-        "node add {} recipe={} param={}={}", into, pins_recipe, project_param, project);
+    std::string add = std::format("node add {} recipe={} param={}={} param={}={}",
+                                  into,
+                                  pins_recipe,
+                                  project_param,
+                                  project,
+                                  kind_param,
+                                  kind);
     if (!pin.empty())
       add += std::format(" param={}={} param={}={}", holds_param, pin, shown_param, pin);
     send(call, add);
@@ -3721,10 +3734,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // the chain, with its find bar, whose host is then the copy: each takes what the one
   // copied takes but its room, its place in the chain and a graph's place, and, given
   // params, the copied one's params but the one named without, as a graph's where it is,
-  // and not a terminal's conversations. The copy goes in the chain just before the
-  // last, which answers the kind's commands, so that one stays (Chains.h). Returns
-  // its node in the chain, as ide.graph2.graph for ide.graph.graph, and what a panel
-  // holds of it: the room of its find bar, else its own, and its tabs.
+  // and not a terminal's conversations, and, given none, its kind alone. The copy goes in
+  // the chain just before the last, which answers the kind's commands, so that one stays
+  // (Chains.h). Returns its node in the chain, as ide.graph2.graph for ide.graph.graph,
+  // and what a panel holds of it: the room of its find bar, else its own, and its tabs.
   Copy add_copy(VP::Call &call,
                 std::string_view chained,
                 std::string_view chain_port,
@@ -3747,9 +3760,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     for (VP::Param &param : finding)
       if (param.key == host_param)
         param.value = node;
-    std::vector<VP::Param> given =
-        params ? node_in(view, content)->params : std::vector<VP::Param>();
-    std::erase_if(given, [&](const VP::Param &param) { return param.key == without; });
+    // A copy given no params still takes its kind, so the rules for its chain hold for
+    // its panel too, as an editor's unsaved files keep it.
+    const std::string kind_key =
+        std::format("{}.{}", chained.substr(content.size() + 1), kind_param);
+    std::vector<VP::Param> given = node_in(view, content)->params;
+    std::erase_if(given, [&](const VP::Param &param) {
+      return param.key == without || (!params && param.key != kind_key);
+    });
     // The find bar first, as the manifest lists its own before what it finds in.
     if (!finder.empty())
       add_like(call, finder, finder_fresh, finding);

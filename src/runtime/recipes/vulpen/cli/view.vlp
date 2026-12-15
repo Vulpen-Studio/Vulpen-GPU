@@ -39,11 +39,13 @@ recipe = declare
 
 # open starts the person's editor, or, while the ide runs, gives a file to its editor, a
 # folder to its graph, by cd, and an image file to its output panel, as a preview, and
-# shows the panel it goes to.
+# shows the panel it goes to. The editor's text names the kind of its panel itself; the
+# preview's kind, output, is named here, as the ide's docks.log names it.
 [node "cli.editor"]
 recipe = editor
 param  = window=ide:ide.desks.cli.editor.text
 param  = images=ide:ide.desks.cli.preview-file
+param  = images_kind=output
 
 # ai asks Claude Code, on the person's own login: it answers here, and may run lines here
 # as typed and edit the code a live build swaps in.

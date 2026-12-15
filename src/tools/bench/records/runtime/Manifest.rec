@@ -24,7 +24,7 @@ projects/triangles/triangle-twin/view.vlp: 1 nodes, 0 connections, words #65cffc
 projects/triangles/triangle-wire/view.vlp: 2 nodes, 1 connections, words #2d91024880b73f73; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
 projects/wave/view.vlp: 2 nodes, 1 connections, words #9f7751dcb66012ca; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #d4f8c65cf4d8f760; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
+src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #f6994c55cb5a6fe7; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
 src/runtime/recipes/vulpen/ide/view.vlp: 54 nodes, 62 connections, words #11190f444e80bc51; kept [bar desks docking font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 68 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/dock/view.vlp: 3 nodes, 1 connections, words #c10d0caa2b137dff; kept [rects split], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/file-tree/view.vlp: 6 nodes, 6 connections, words #96b074ab966d941b; kept [folders glyphs list rects], read from 8 files; 0 folders no node's

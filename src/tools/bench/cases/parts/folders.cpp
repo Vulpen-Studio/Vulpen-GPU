@@ -92,6 +92,9 @@ public:
   std::span<const VP_VIEW::Save> saves() const override {
     return {};
   }
+  std::string_view kind() const override {
+    return "text";
+  }
 
 private:
   std::string _name;

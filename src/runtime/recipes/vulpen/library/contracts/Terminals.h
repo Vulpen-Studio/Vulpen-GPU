@@ -93,6 +93,10 @@ public:
   // What it drew this frame, as Drawn holds it; read after it cooked, before it cooks
   // again.
   virtual Drawn drawn() const = 0;
+  // The kind of panel its app shows it in, as its kind param names it, else
+  // command-line: the docking part's rules for terminals hold for the panels of that
+  // kind (RV07).
+  virtual std::string_view kind() const = 0;
 
 protected:
   ~Terminal() = default;

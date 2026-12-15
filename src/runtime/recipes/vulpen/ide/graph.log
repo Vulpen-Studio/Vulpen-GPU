@@ -12,7 +12,9 @@
 # Psalm 139:3
 
 node add ide.desks.{desk}.graph-find recipe=find-bar param=command-line.host=ide.desks.{desk}.graph.graph param=command-line.finds=select,find
-node add ide.desks.{desk}.graph recipe=graph-editor param=graph.project={view} param=relations.project={view} param=graph.pins=ide.desks.{desk}.pins param=graph.stand_ins=ide.stand-ins
+# Its kind is its panel's, graph, as docks.log's kinds name it: the graph's lines name
+# the panel by it, as its tab's first word does.
+node add ide.desks.{desk}.graph recipe=graph-editor param=graph.project={view} param=graph.kind=graph param=relations.project={view} param=graph.pins=ide.desks.{desk}.pins param=graph.stand_ins=ide.stand-ins
 node add ide.desks.{desk}.graph-panel recipe=panel
 connect {desk}.graph-panel ide.desks.{desk}.side.split.first ide.desks.{desk}.graph-panel.bar.area
 connect {desk}.graph-area ide.desks.{desk}.graph-panel.bar.rest ide.desks.{desk}.graph-find.command-line.area

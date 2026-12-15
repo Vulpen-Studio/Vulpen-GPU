@@ -11,6 +11,9 @@
 # current or holds it, and opens a file there that no editor holds; one an editor of
 # another desk holds is refused, naming that desk, so it is closed there first. The files
 # of an editor whose desk goes, as its project closes, come to the last, changes and all.
+# Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
+# which labels its tab while it holds no file and which a line the desk shown has no
+# editor for names; unset, text.
 [manifest]
 version = 1
 

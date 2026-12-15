@@ -141,6 +141,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
 
   const std::string &name() const override;
   const std::optional<std::string> &project() const override;
+  std::string_view kind() const override;
   bool holds(std::string_view path) const override;
   std::size_t count() const override;
   std::string_view shown() const override;
@@ -239,6 +240,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset
   std::optional<std::string> _project; // the view its desk is for; none for none
+  std::string _kind; // of the panel its app shows it in, as its kind param names it
   // Its own folder, in the library: where its file param counts from, and from which
   // jump reaches the engine's headers, as a node's include path does, where a project's
   // file includes one.

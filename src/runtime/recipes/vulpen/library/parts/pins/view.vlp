@@ -9,6 +9,9 @@
 # on going to the image showing the file; a file opened shows over a pin. A pin tab's
 # press shows it, as param set of shown, and its close mark lets it go, as param set of
 # holds; graph pin adds one.
+# Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
+# which labels the tab of pins holding nothing and names the menus' section a right press
+# in them opens; unset, pins.
 [manifest]
 version = 1
 

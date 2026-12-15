@@ -22,13 +22,14 @@ namespace VP::bench {
 
 namespace {
 
-// The deck d in view v: its holds, shown and project params as given, none for unset;
-// its area from the dock; a pane of nodes a and b for p1, of c for p2, of e for p3; the
-// keys' typed connected, or not; the view presented, none for empty.
+// The deck d in view v: its holds, shown, project and kind params as given, none for
+// unset; its area from the dock; a pane of nodes a and b for p1, of c for p2, of e for
+// p3; the keys' typed connected, or not; the view presented, none for empty.
 struct Setup {
   std::optional<std::string> holds = "p1,p2";
   std::optional<std::string> shown;
   std::optional<std::string> project;
+  std::optional<std::string> kind;
   std::vector<std::string> hosted{"p1", "p2"};
   std::string presented;
   bool typed = true;
@@ -45,6 +46,8 @@ View own_view(const Setup &setup) {
     deck.params.push_back({.key = "shown", .value = *setup.shown});
   if (setup.project)
     deck.params.push_back({.key = "project", .value = *setup.project});
+  if (setup.kind)
+    deck.params.push_back({.key = "kind", .value = *setup.kind});
   view.nodes.push_back(std::move(deck));
   const auto connect = [&](std::string name, Endpoint from, std::vector<Endpoint> to) {
     view.connections.push_back(
@@ -101,6 +104,8 @@ struct Framed {
       node.bind.params.emplace_back("shown", *setup.shown);
     if (setup.project)
       node.bind.params.emplace_back("project", *setup.project);
+    if (setup.kind)
+      node.bind.params.emplace_back("kind", *setup.kind);
     node.bind.in_view = own_view(setup);
     node.bound();
     node.cook.views = {{"", top_view(setup.hosted)}};
@@ -166,6 +171,7 @@ void cases(Bench &bench) {
         {"it holds p1 and p3, p3 not hosted", {.holds = "p1,p3"}},
         {"it holds p2 only", {.holds = "p2"}},
         {"it holds none", {.holds = std::nullopt}},
+        {"it holds none, its kind output", {.holds = std::nullopt, .kind = "output"}},
         {"p1 and p2 held, none hosted", {.hosted = {}}},
         {"holds with empty names", {.holds = ",p2,,p1,"}},
         {"its desk's project p2", {.project = "p2"}}};

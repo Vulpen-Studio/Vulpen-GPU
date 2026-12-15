@@ -52,6 +52,9 @@ public:
   // graph preview, on this graph: the image a node makes, or a file's rows, shown behind
   // its box's rows, or hidden again.
   virtual void preview(VP::Call &call) = 0;
+  // The kind of panel its app shows it in, as its kind param names it, else graph: the
+  // docking part's rules for graphs hold for the panels of that kind (RV07).
+  virtual std::string_view kind() const = 0;
 
 protected:
   ~Graph() = default;

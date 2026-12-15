@@ -59,9 +59,10 @@ constexpr std::string_view undo_key = "z";
 constexpr std::size_t saves_kept = 64;
 constexpr std::string_view select_all_key = "a"; // with control, the whole file
 constexpr std::string_view comment_key = "/";    // with control, the rows a comment
-// The tab of an editor holding no file, so it still shows as open, empty, and a strip
-// that stacks it with other contents has a tab to show it again by.
-constexpr std::string_view empty_tab = "editor";
+// Its kind while its kind param names none, its recipe's name. The kind labels its tab
+// while it holds no file, so it still shows as open, empty, and a strip that stacks it
+// with other contents has a tab to show it again by.
+constexpr std::string_view own_kind = "text";
 // The ports a chain of editors joins by: the editors before a text node, and those it
 // hands on, itself last.
 constexpr std::string_view before_port = "before";
@@ -521,6 +522,8 @@ void Text::bind(VP::Bind &node) {
   _project = node.sets(project_param)
                  ? std::optional(node.param<std::string>(project_param))
                  : std::nullopt;
+  _kind =
+      node.sets(kind_param) ? node.param<std::string>(kind_param) : std::string(own_kind);
   _library = node.folder();
   // The editors before it come through a connection to its before, when one brings them,
   // and it hands them on with itself; the last of the chain, whose editors no text node's
@@ -1134,7 +1137,7 @@ void Text::command(VP::Call &call) {
   VP_VIEW::Editor *const shown = target(view_of, current);
   const auto acted_on = [&]() -> VP_VIEW::Editor & {
     if (!shown)
-      throw std::runtime_error(desk_left_out("editor", "editor"));
+      throw std::runtime_error(desk_left_out(_kind, _kind));
     return *shown;
   };
   if (_opening && held_elsewhere(view_of, current, _file).empty()) {
@@ -1258,6 +1261,10 @@ void Text::keep_save(std::string_view path) {
                     .at = std::chrono::duration_cast<std::chrono::milliseconds>(
                               std::chrono::system_clock::now().time_since_epoch())
                               .count()});
+}
+
+std::string_view Text::kind() const {
+  return _kind;
 }
 
 bool Text::holds(std::string_view path) const {
@@ -2027,7 +2034,7 @@ void Text::find(VP::Call &call) {
 void Text::name_tabs() {
   _tabs->clear();
   if (_documents.empty())
-    _tabs->push_back({.label = std::string(empty_tab), .current = true});
+    _tabs->push_back({.label = _kind, .current = true});
   std::string changed;
   std::size_t count = 0;
   bool nameless = false;
