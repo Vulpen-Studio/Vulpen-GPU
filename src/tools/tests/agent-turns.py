@@ -408,7 +408,17 @@ def fence_refuses(scratch: Scratch) -> None:
     expect("no snapshot", (scratch.box / f"{turn.name}{agent.BASH_BEFORE}").exists(), False)
 
 
-CASES = [fence_refuses, different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
+def works_in_the_repository(scratch: Scratch) -> None:
+    """A turn's Claude Code starts in the top of the repository the prompt's folder is
+    in, so that repository's AGENTS.md applies; outside one, where Vulpen started."""
+    (scratch.top / "deep").mkdir()
+    expect("in the repository", agent.work_folder(
+        {"folder": str(scratch.top / "deep"), "start": str(scratch.box)}), str(scratch.top))
+    expect("outside one", agent.work_folder(
+        {"folder": str(scratch.box), "start": str(scratch.chats)}), str(scratch.chats))
+
+
+CASES = [works_in_the_repository, fence_refuses, different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned]

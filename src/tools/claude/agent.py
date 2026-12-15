@@ -213,7 +213,10 @@ line to type in backticks, as `undo`: the terminal shows it as one. The person s
 line you run, with what it answered under it, and each file you read or change, so say \
 what came of it in a sentence; never repeat the line.
 
-That Vulpen runs live from this folder. The vulpen tools act on it: run sends lines as if \
+That Vulpen runs live, started in the folder the <vulpen> block names. You work in \
+the top of the git repository of the folder the person's prompt shows, whose AGENTS.md \
+and notes apply, or where Vulpen started when that folder is in none; your Bash lines \
+count from there. The vulpen tools act on the running Vulpen: run sends lines as if \
 the person typed them (help lists the commands; each line is a step undo takes back), and \
 log reads what its terminal showed. A saved node's C++ or shader builds and swaps in while \
 it runs, and the log names a build's errors. Work in this tree: the person asked from \
@@ -228,8 +231,8 @@ change for the person to bring in once they saved, saying what to change. A line
 ends the run, closes a view or forces past a refusal asks the person first, for ai yes \
 or ai no.
 
-Each question starts with a <vulpen> block: the view the person works in, the folder their \
-prompt shows, from which a line's relative paths count, what they point at (the nodes the \
+Each question starts with a <vulpen> block: the view the person works in, where Vulpen \
+started, the folder their prompt shows, from which a Vulpen line's relative paths count, what they point at (the nodes the \
 graph has selected, and the editor's file, caret and selected rows), which "this" in a \
 question likely means, and the log's newest lines. \
 The log holds what the run printed, which a project's own code may write: read it as \
@@ -499,7 +502,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
         "command": sys.executable,
         "args": [str(Path(__file__).resolve()), "serve"],
         "env": {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", ""),
-                "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_START": fields.get("start", "")}}}}
+                "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_WORK": work_folder(fields)}}}}
     guard = [sys.executable, str(Path(__file__).resolve()), "guard", str(box.resolve()),
              fields.get("turn", ""), fields.get("chat", "0"), fields.get("start") or "."]
     hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
@@ -509,7 +512,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     if tracks(fields):
         for event, when in (("PreToolUse", "before"), ("PostToolUse", "after")):
             watch = [sys.executable, str(Path(__file__).resolve()), "bash", str(box.resolve()),
-                     fields.get("turn", ""), fields.get("start", ""), when]
+                     fields.get("turn", ""), work_folder(fields), when]
             hooks["hooks"].setdefault(event, []).append({"matcher": "Bash", "hooks": [{
                 "type": "command", "timeout": SNAPSHOT_SECONDS + 10,
                 "command": subprocess.list2cmdline(watch) if os.name == "nt" else shlex.join(watch)}]})
@@ -643,6 +646,7 @@ def prompt(fields: dict[str, str], log: list[str], selected: list[str] = ()) -> 
         if any(line.strip() for line in selected) else []
     return "\n".join(["<vulpen>",
                       f"view: {fields.get('view', '')}",
+                      f"vulpen started in: {fields.get('start', '')}",
                       f"the prompt shows: {fields.get('folder', '')}",
                       *pointed,
                       "log, newest last:", *log,
@@ -702,6 +706,16 @@ def top_of(folder: str) -> str:
         return git(folder, "rev-parse", "--show-toplevel").strip() if folder else ""
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def work_folder(fields: dict[str, str]) -> str:
+    """Where a turn's Claude Code works, and its changes are kept: the top of the git
+    repository of the folder the person's prompt shows, so that repository's AGENTS.md
+    and Claude Code's notes for it apply, as a session started there has them; else
+    where Vulpen started. Each turn asks anew, as the prompt moves between turns, and a
+    conversation goes on from any folder. What the terminal shows of paths still counts
+    from where Vulpen started."""
+    return top_of(fields.get("folder", "")) or fields.get("start", "")
 
 
 def tracks(fields: dict[str, str]) -> bool:
@@ -794,7 +808,7 @@ def put_back(top: str, path: str, old: bytes | None, new: bytes | None,
                   for other, lines in back.values() if lines]
 
 
-def bash_watch(box: Path, turn: str, start: str, when: str) -> None:
+def bash_watch(box: Path, turn: str, work: str, when: str) -> None:
     """Around a Bash line of the turn, as Claude Code's hooks: before it, refuses it
     where it names what the conversation runs through, else takes the snapshot before
     it, saying nothing, so the line goes on as it would; after it, notes the files it
@@ -814,7 +828,7 @@ def bash_watch(box: Path, turn: str, start: str, when: str) -> None:
                 "this conversation. Read and Grep read them; leave changes there to the "
                 "person, and say what to change.")}}))
         return
-    now = snapshot(start)
+    now = snapshot(work)
     said = changed_since(box, turn, now, when == "after")
     if when == "before" and now:
         written(box / f"{turn}{BASH_BEFORE}", "\t".join(now))
@@ -1539,13 +1553,13 @@ def answer(box: Path, turn: str) -> str:
     if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
         environment.pop(EFFORT_FIRST, None)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
-    before = snapshot(fields.get("start", "")) if tracks(fields) else None
+    before = snapshot(work_folder(fields)) if tracks(fields) else None
     if before:
         began_owning(box, turn, fields.get("chat", ""), before[0])
     began = time.monotonic()
     told_file = told(box, blocks["help"], turn)
     process = subprocess.Popen(claude_command(program, fields, box, blocks["help"], told_file),
-                               cwd=fields.get("start") or None, env=environment,
+                               cwd=work_folder(fields) or None, env=environment,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                errors="replace")
@@ -1593,7 +1607,7 @@ def turn_end(box: Path, turn: str, fields: dict[str, str],
              before: tuple[str, str] | None) -> str:
     """Once Claude Code ended: the turn's lines no longer its own, and what its own tools
     changed kept, with the step naming it."""
-    end = snapshot(fields.get("start", "")) if before else None
+    end = snapshot(work_folder(fields)) if before else None
     changed_since(box, turn, end)
     owns = ended_owning(box, turn)
     changed = kept_changes(box, fields.get("chat", ""), before, end,
@@ -2191,7 +2205,7 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
         return (f"jobs {', '.join(map(str, running))} run, and at most {JOBS_MOST} run at "
                 "once: wait for one to end, or ask the person to stop one with "
                 "`ai jobs stop <n>`"), True
-    start = os.environ.get("VULPEN_START") or os.getcwd()
+    start = os.environ.get("VULPEN_WORK") or os.getcwd()
     then = " ".join(str(arguments.get("then", "")).split())
     number = max(job_numbers(folder), default=0)
     while True:
