@@ -1451,10 +1451,12 @@ UNWALKED = ("quit", "input", "help", "clear", "complete", "probe", "menu", "focu
             "panel", "mode", "gpu", "log save", "source", "jump", "find", "arrange")
 # Usages whose lines write files: the log keeps the graph edits they make, as recipe drop's
 # node add, not the files, so a log replayed where they are not rebuilds the graph alone.
-# A declare writes its field into a shader or a .cpp, as the file's own line.
+# A declare writes its field into a shader or a .cpp, as the file's own line. search and
+# diff write their list through git, kept in their part's .vulpen/, and open it in the
+# editor: the log keeps the open, and the put back before a replay takes the list away.
 WRITES = ("new", "remove", "rename", "recipe", "view new", "view save",
           "view rename", "view remove", "copy", "write", "param declare",
-          "connect declare")
+          "connect declare", "search", "diff")
 
 
 def walk(copy: Copy, seed: int, steps: int) -> None:
