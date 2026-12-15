@@ -22,9 +22,13 @@
 - RC08: no comment there runs past 15 lines, so a class's comment stays what the class is
   for, and what the code does is said where it does it, rather than growing a clause
   with each feature (C07).
-- CPP12: a C++ file past 800 lines says why at its top, naming CPP12 in its first
-  comment, so a file that grows past what one reads whole is split or kept so on
-  purpose, when it crosses the line rather than when someone counts.
+- CPP12: a C++ file or a shader past 800 lines says why at its top, naming CPP12 in
+  its first comment, so a file that grows past what one reads whole is split or kept so
+  on purpose, when it crosses the line rather than when someone counts. So does a class
+  whose methods are defined in several .cpp files of a folder past 800 lines together,
+  in the header there that declares it, else in one of its files: split over files
+  each under the line, it is still more than one reads whole, and a file's note on why
+  it was split off says nothing of the whole.
 
 Comments and string literals are left out of every other rule, so prose and log text
 never trip one.
@@ -61,7 +65,10 @@ DOCS = ROOT / "docs" / "architecture"
 # RC05 and RC08 read the comments of these; the other rules hold for C++ alone.
 COMMENTED = ("*.h", "*.cpp", "*.in", "*.glsl", "*.comp", "*.vert", "*.frag")
 LONGEST_COMMENT = 15  # lines a comment may run (RC08)
-LONGEST_FILE = 800  # lines a C++ file runs without saying why (CPP12)
+LONGEST_FILE = 800  # lines a file, or a class's files, run without saying why (CPP12)
+# A method defined outside its class, at a line's start, as Schedule::bind( or
+# void MenuNode::tabs(: the class it is of.
+METHOD = re.compile(r"^[A-Za-z_][^;{}()\n]*?\b([A-Za-z_]\w*)::~?\w+\s*\(", re.MULTILINE)
 DEFINED = re.compile(r"\*\*([A-Z]+\d+)\b")
 CITED = re.compile(r"\(([^()\n]*)\)")
 ID = re.compile(r"\b[A-Z]+\d+[a-z]?\b")  # as V07, or a plan tag as IT1a, which no ID is
@@ -108,22 +115,56 @@ def long_comments(name: str, text: str) -> list[str]:
     return found
 
 
-def long_file(name: str, text: str) -> list[str]:
-    """A file past LONGEST_FILE lines whose first comment, the first run of lines that
-    hold only one, does not name CPP12."""
-    lines = text.splitlines()
-    if len(lines) <= LONGEST_FILE:
-        return []
+def says_why(text: str) -> bool:
+    """Whether the file's first comment, the first run of lines that hold only one,
+    names CPP12."""
     first = []
-    for line in lines:
+    for line in text.splitlines():
         if line.lstrip().startswith("//"):
             first.append(line)
         elif first:
             break
-    if any("CPP12" in line for line in first):
+    return any("CPP12" in line for line in first)
+
+
+def long_file(name: str, text: str) -> list[str]:
+    """A file past LONGEST_FILE lines that does not say why."""
+    lines = text.count("\n") + (not text.endswith("\n") and bool(text))
+    if lines <= LONGEST_FILE or says_why(text):
         return []
-    return [f"{name}: {len(lines)} lines, past {LONGEST_FILE}: split it, or say why at its "
+    return [f"{name}: {lines} lines, past {LONGEST_FILE}: split it, or say why at its "
             "top, naming CPP12 in its first comment (CPP12)"]
+
+
+def split_classes(files: list[Path]) -> list[str]:
+    """Each class whose methods several .cpp files of a folder define, past
+    LONGEST_FILE lines together, where the header there declaring it does not say why,
+    or, with no such header, none of its files does."""
+    defined: dict[tuple[Path, str], set[Path]] = {}
+    for file in files:
+        if file.suffix == ".cpp":
+            code = LITERALS.sub(blank, file.read_text(encoding="utf-8"))
+            for match in METHOD.finditer(code):
+                defined.setdefault((file.parent, match.group(1)), set()).add(file)
+    found = []
+    for (folder, name), split in sorted(defined.items()):
+        if len(split) < 2:
+            continue
+        texts = {file: file.read_text(encoding="utf-8") for file in split}
+        lines = sum(text.count("\n") for text in texts.values())
+        if lines <= LONGEST_FILE:
+            continue
+        declares = re.compile(rf"^\s*(?:class|struct)\s+{re.escape(name)}\b[^;]*$",
+                              re.MULTILINE)
+        headers = [text for header in sorted(folder.glob("*.h"))
+                   if declares.search(text := header.read_text(encoding="utf-8"))]
+        if any(says_why(text) for text in (headers or texts.values())):
+            continue
+        found.append(f"{name_of(folder)}: class {name} is {lines} lines over "
+                     f"{len(split)} files ({', '.join(sorted(f.name for f in split))}), past "
+                     f"{LONGEST_FILE}: split it, or say why at the top of the header that "
+                     "declares it, naming CPP12 and the jobs it holds (CPP12)")
+    return found
 
 
 def citations(name: str, text: str, ids: set[str]) -> list[str]:
@@ -188,9 +229,10 @@ def main() -> None:
         text = file.read_text(encoding="utf-8")
         found += citations(name_of(file), text, ids)
         found += long_comments(name_of(file), text)
+        found += long_file(name_of(file), text)
         if file.suffix in (".h", ".cpp"):
             found += problems(file)
-            found += long_file(name_of(file), text)
+    found += split_classes(files)
     if found:
         sys.exit("\n".join(found))
 
