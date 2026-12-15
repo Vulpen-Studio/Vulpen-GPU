@@ -821,7 +821,7 @@ def settled(box: Path, turn: str, owns: dict, path: str, was: str | None,
         old, new = blob_bytes(top, was), blob_bytes(top, now)
         if found := clashes(box, turn, top, path, old, new):
             now, said = put_back(top, path, old, new, [other for other, _ in found])
-    owns["files"][path] = {"base": took_base(top, owns["files"].get(path), was), "after": now}
+    owns["files"][path] = entry_from(top, owns["files"].get(path), was, now)
     return said
 
 
@@ -884,15 +884,19 @@ def bash_watch(box: Path, turn: str, work: str, when: str) -> None:
 
 
 def own_tree(top: str, before: str, after: str, files: list[str],
-             owned_files: dict | None = None) -> str:
+             owned_files: dict | None = None) -> tuple[str, list[str]]:
     """The tree before, with the files given as the turn's own changes leave them: as
     after has them, or, for a file whose lines it owns, its change from its base to its
-    after made in what before holds, so another turn's lines in the same file stay out."""
+    after made in what before holds, so another turn's lines in the same file stay out;
+    and the files where some of its lines touch another's, which stay as before holds
+    them."""
     entries, starts = listed(top, after, files), listed(top, before, files)
+    tangled = []
     for path, entry in (owned_files or {}).items():
         if path in entries:
-            entries[path] = own_entry(top, starts[path], entries[path], entry)
-    return tree_with(top, before, entries)
+            entries[path], touches = own_entry(top, starts[path], entries[path], entry)
+            tangled += [path] if touches else []
+    return tree_with(top, before, entries), tangled
 
 
 def listed(top: str, tree: str, files: list[str]) -> dict[str, tuple | None]:
@@ -907,18 +911,23 @@ def listed(top: str, tree: str, files: list[str]) -> dict[str, tuple | None]:
     return found
 
 
-def own_entry(top: str, start: tuple | None, end: tuple | None, entry: dict) -> tuple | None:
+def own_entry(top: str, start: tuple | None, end: tuple | None,
+              entry: dict) -> tuple[tuple | None, bool]:
     """A file as the turn's own change leaves it: its after, where it found the file as
     it began, else that change merged into what it found, as another changed the file
-    first; its after again where they overlap."""
+    first, a hunk of it touching another's lines left as it found it; and whether one
+    did, here or as the turn wrote, so the turn says revert leaves those lines. Its after
+    again where git cannot merge at all."""
+    touches = bool(entry.get("tangled"))
     if entry["after"] is None:
-        return None
+        return None, touches
     mode = (end or start or ("100644",))[0]
     if start is None or entry["base"] in (None, start[1]):
-        return mode, entry["after"]
-    merged = merge_file(top, *(blob_bytes(top, blob)
-                               for blob in (start[1], entry["base"], entry["after"])))
-    return mode, entry["after"] if merged is None else stored(top, merged)
+        return (mode, entry["after"]), touches
+    merged, clashed = merged_apart(top, *(blob_bytes(top, blob) for blob in
+                                          (start[1], entry["base"], entry["after"])))
+    return ((mode, entry["after"] if merged is None else stored(top, merged)),
+            touches or clashed)
 
 
 def tree_with(top: str, tree: str, entries: dict[str, tuple | None]) -> str:
@@ -962,7 +971,8 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
     the files, the lines that show and take them back, and the history; nothing where it
     changed none, or no snapshot was taken. Only the files its own tools wrote count: one
     the person saved while it ran is none of its changes, nor is what another
-    conversation took back, nor another turn's lines in a file it shares."""
+    conversation took back, nor another turn's lines in a file it shares. Where its lines
+    touch another's, so neither can be taken back alone, both stay, and it says so."""
     if not before or not after or before[0] != after[0] or before[1] == after[1]:
         return ""
     top = before[0]
@@ -971,9 +981,13 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
         mine = [file for file in changed.split("\0") if file and file in own]
         if not mine:
             return ""
-        after = (top, own_tree(top, before[1], after[1], mine, owned_files))
+        tree, tangled = own_tree(top, before[1], after[1], mine, owned_files)
+        left = (f"· could not tell #{chat}'s lines of {clipped(', '.join(tangled))} from "
+                "lines another changed at or beside them, so "
+                f"`ai #{chat} revert` leaves those as they are\n" if tangled else "")
+        after = (top, tree)
         if after[1] == before[1]:
-            return ""
+            return left
         files = [file for file in git(top, "diff", "--no-renames", "--name-only", "-z",
                                       before[1], after[1]).split("\0") if file]
         (box.parent / f"{chat}.diff").write_text(
@@ -989,7 +1003,7 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
         return ""
     kept = f"; git log {history(box.parent, chat)} holds its history" if commit else ""
     return (f"· changed {clipped(', '.join(files))}: `ai #{chat} diff` shows how, "
-            f"`ai #{chat} revert` takes it back{kept}\n")
+            f"`ai #{chat} revert` takes it back{kept}\n{left}")
 
 
 def history(chats: Path, number: str) -> str:
@@ -1229,17 +1243,30 @@ def stored(top: str, content: bytes) -> str:
                      given=content).decode().strip()
 
 
-def merge_file(top: str, current: bytes, base: bytes, other: bytes) -> bytes | None:
+def merge_file(top: str, current: bytes, base: bytes, other: bytes,
+               *favor: str) -> bytes | None:
     """Current, with the change from base to other made in it too, by git merge-file
-    through files of its own; None where the two overlap, or git cannot merge them."""
+    through files of its own; None where the two overlap, or git cannot merge them. With
+    --ours given, a hunk where they overlap stays as current holds it."""
     with tempfile.TemporaryDirectory() as folder:
         names = []
         for name, content in (("current", current), ("base", base), ("other", other)):
             Path(folder, name).write_bytes(content)
             names.append(str(Path(folder, name)))
-        merged = subprocess.run(["git", "-C", top, "merge-file", "-p", *names],
+        merged = subprocess.run(["git", "-C", top, "merge-file", "-p", *favor, *names],
                                 capture_output=True, timeout=SNAPSHOT_SECONDS)
     return merged.stdout if merged.returncode == 0 else None
+
+
+def merged_apart(top: str, current: bytes, base: bytes,
+                 other: bytes) -> tuple[bytes | None, bool]:
+    """Current, with the change from base to other made in it, but each hunk of it that
+    touches current's own changes, as git counts a change next to another one a clash,
+    left as current holds it, so neither writer's lines are lost or taken for the other's;
+    and whether one was."""
+    if (merged := merge_file(top, current, base, other)) is not None:
+        return merged, False
+    return merge_file(top, current, base, other, "--ours"), True
 
 
 def put(top: str, path: str, blob: str | None, mode: str | None) -> None:
@@ -1405,19 +1432,31 @@ def blob_bytes(top: str, blob: str | None) -> bytes | None:
     return None if blob is None else git_bytes(top, "cat-file", "blob", blob)
 
 
-def took_base(top: str, entry: dict | None, current: str | None) -> str | None:
+def took_base(top: str, entry: dict | None,
+              current: str | None) -> tuple[str | None, bool]:
     """The base a write of the turn counts from: before its first write of the file,
     what the file held; after it, what the file holds now with the turn's own change
     taken out, as another turn may have changed other lines since, which are not the
-    turn's. Where that cannot be taken out, as the person changed the turn's lines,
-    what the file holds now, so the turn owns only what it changes from here."""
+    turn's. Where some of its lines cannot be taken out, as another changed them or the
+    lines beside them, those stay as the file holds them, so the turn no longer owns
+    them; and whether some did. Where git cannot merge at all, what the file holds now."""
     if not entry or entry["after"] == current:
-        return entry["base"] if entry else current
+        return (entry["base"] if entry else current), False
     if None in (entry["base"], entry["after"], current):
-        return current
-    merged = merge_file(top, *(blob_bytes(top, blob)
-                               for blob in (current, entry["after"], entry["base"])))
-    return current if merged is None else stored(top, merged)
+        return current, False
+    merged, touches = merged_apart(top, *(blob_bytes(top, blob) for blob in
+                                          (current, entry["after"], entry["base"])))
+    return (current if merged is None else stored(top, merged)), touches
+
+
+def entry_from(top: str, entry: dict | None, current: str | None,
+               after: str | None) -> dict:
+    """A file's entry in the turn's record as a write of it leaves it: the base took_base
+    finds, its after, and, once some of its lines touched another's, a mark that stays,
+    so the turn says revert leaves those."""
+    base, touches = took_base(top, entry, current)
+    return {"base": base, "after": after,
+            **({"tangled": True} if touches or (entry or {}).get("tangled") else {})}
 
 
 def edited(tool: str, given: dict, current: bytes | None) -> bytes | None:
@@ -1473,8 +1512,8 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
             new = edited(tool, given, now)
             found = clashes(box, turn, top, where, now, new) if new is not None else []
             if not found:
-                owns["files"][where] = {
-                    "base": took_base(top, owns["files"].get(where), current), "after": current}
+                owns["files"][where] = entry_from(top, owns["files"].get(where), current,
+                                                  current)
                 written(box / f"{turn}{OWNS}", json.dumps(owns))
         except (OSError, subprocess.SubprocessError):
             break  # git cannot compare the file now, so the edit goes unchecked

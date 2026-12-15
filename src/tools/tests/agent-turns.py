@@ -484,6 +484,39 @@ def save_before_line_counts(scratch: Scratch) -> None:
     expect("#1's commit", files_of(scratch, "1"), ["b.txt"])
 
 
+TANGLED = ("· could not tell #1's lines of a.txt from lines another changed at or beside "
+           "them, so `ai #1 revert` leaves those as they are\n")
+
+
+def adjacent_lines_kept_apart(scratch: Scratch) -> None:
+    """Two turns change lines next to each other, which git merges only as a clash: the
+    first keeps its lines that stand apart, says it leaves the one beside the other's,
+    and its revert takes back its own alone."""
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(3), line(3, "#1 3"))
+    one.edit("a.txt", line(10), line(10, "#1 10"))
+    two.edit("a.txt", line(4), line(4, "#2 4"))
+    one.edit("a.txt", line(8), line(8, "#1 8"))
+    expect("#1 says so", one.end().endswith(TANGLED), True)
+    expect("#1's commit", git(scratch.top, "show", f"{agent.history(scratch.chats, '1')}:a.txt"),
+           a_txt({8: "#1 8", 10: "#1 10"}))
+    two.end()
+    expect("taken back", agent.taken_back(scratch.box, "1"), "· took back #1's turn: a.txt")
+    expect("a.txt", scratch.read("a.txt"), a_txt({3: "#1 3", 4: "#2 4"}))
+
+
+def adjacent_to_person_kept(scratch: Scratch) -> None:
+    """The person changes a line next to one a turn then changes: the turn's record holds
+    neither, so its revert never takes back the person's line, and it says so."""
+    one = Turn(scratch, "1")
+    scratch.write("a.txt", a_txt({4: "person 4"}))
+    one.edit("a.txt", line(3), line(3, "#1 3"))
+    expect("#1 says so", one.end(), TANGLED)
+    expect("nothing to take back", agent.taken_back(scratch.box, "1"),
+           "· #1 has no turn that changed files left to take back")
+    expect("a.txt", scratch.read("a.txt"), a_txt({3: "#1 3", 4: "person 4"}))
+
+
 def person_not_checked(scratch: Scratch) -> None:
     """The person's save of a running turn's line is never held; the line is theirs
     then, so another turn's edit of it goes."""
@@ -565,7 +598,7 @@ CASES = [works_in_the_repository, fence_refuses, different_lines_both_go, same_l
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
-         save_before_line_counts]
+         save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept]
 
 
 def main() -> None:
