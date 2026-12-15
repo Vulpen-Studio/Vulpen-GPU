@@ -1395,11 +1395,11 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     }
     _pointer = event.at;
   } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
-    // While a menu shows over it, the press is the menu's: it picks a word, or shuts it.
+    // While a menu shows over it, each press is the menu's: it picks a word, opens the
+    // words after one, or shuts it; the menu shows until the focus leaves it.
     if (!event.down && !std::exchange(_handing, false))
       release(frame, room);
-    else if (event.down && std::exchange(_menu_shown, {}).empty() && room &&
-             inside(*_area, _pointer))
+    else if (event.down && _menu_shown.empty() && room && inside(*_area, _pointer))
       press(frame, event.presses);
   } else if (event.kind == VP::Event::Kind::button && event.name == "right") {
     // A menu shown already opens again in place, keeping the focus it took.
