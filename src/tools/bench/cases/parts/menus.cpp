@@ -97,7 +97,7 @@ std::vector<Connection> connected() {
 // a node inside a, a shader its only file, which has no ports yet, as before its first
 // build; a node b with a lone vertex shader; a node c that uses a recipe; a node d with a
 // shader of two pass block fields and C++ that takes one; a view it hosts; a folder no
-// node names, a shader in it; and the library's menu.ini.
+// node names, a shader in it; and the ide's menu.ini.
 std::filesystem::path tree(const Rows &rows) {
   const std::filesystem::path place = planted(
       rows,
@@ -116,8 +116,8 @@ std::filesystem::path tree(const Rows &rows) {
        "proj/stray/S.txt=s\n",
        "proj/stray/S.comp=void main() {}\n"});
   Files::save(place / "menus" / "menu.ini",
-              Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" /
-                          "library" / "parts" / "menus" / "menu.ini"));
+              Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" / "ide" /
+                          "menu.ini"));
   return place;
 }
 
@@ -437,9 +437,8 @@ void cases(Bench &bench) {
   // Each line under its section, in order; refused, naming the line, for a line before
   // a section, a section no name or one the command takes itself, and a line twice.
   bench.check("Lines.h/lines_of", [](Rows &rows) {
-    const std::string shipped =
-        Files::text(rows.repo() / "src" / "runtime" / "recipes" / "vulpen" / "library" /
-                    "parts" / "menus" / "menu.ini");
+    const std::string shipped = Files::text(rows.repo() / "src" / "runtime" / "recipes" /
+                                            "vulpen" / "ide" / "menu.ini");
     std::vector<std::string> sections;
     for (const ::Line &line : lines_of(shipped))
       if (sections.empty() || !sections.back().starts_with(line.section + " "))
@@ -449,7 +448,7 @@ void cases(Bench &bench) {
             std::format("{} {}",
                         line.section,
                         std::stoi(sections.back().substr(line.section.size())) + 1);
-    rows.row("the library's menu.ini -> " + show(sections, rows.names()));
+    rows.row("the ide's menu.ini -> " + show(sections, rows.names()));
     for (const std::string_view text : {"cd ..\n",
                                         "[]\ncd ..\n",
                                         "[point]\ncd ..\n",

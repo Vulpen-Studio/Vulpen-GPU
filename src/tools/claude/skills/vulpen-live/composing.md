@@ -109,7 +109,7 @@ It has panels: the editor, the graph, the output panel (what the views draw) and
 - The arrows move the selection. Delete removes it, and escape lets go. Control with a selects all, control with z undoes, and with shift too redoes.
 - A right press opens the menu of what is under the pointer.
 
-**Keys anywhere** (from `src/runtime/recipes/vulpen/library/parts/keys/keymap.ini`):
+**Keys anywhere** (from `src/runtime/recipes/vulpen/ide/keymap.ini`):
 - f2 terminal, f3 graph, f4 editor, f5 perform; f1 toggles perform mode, and shift with escape leaves it.
 - control with s saves the file, and control with = or - zooms the text.
 - f12 jumps to where the name at the editor's caret comes from.

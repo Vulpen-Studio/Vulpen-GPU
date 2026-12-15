@@ -54,6 +54,7 @@ recipe = font
 
 [node "ide.keys"]
 recipe = keys
+param  = keymap=keymap.ini
 
 [node "ide.viewport"]
 recipe = viewport
@@ -101,6 +102,7 @@ recipe = git-status
 # terminal of the graph the line is for, as the desk's terminals and graph connect them.
 [node "ide.menus"]
 recipe = menus
+param  = file=menu.ini
 
 # Adds a desk for the view vulpen started with at the first frame, one for each project as
 # it is hosted and goes as it closes, and the ide's own once it is current, from the files

@@ -69,9 +69,9 @@ IDE = Path("src/runtime/recipes/vulpen/ide/view.vlp")
 # its = lined up under the other words'.
 START_EDITOR = "ide.desks.cli.editor"
 EDITOR_FILES = re.compile(r"^param += (?:text\.)?files=(.*)$")
-MENUS = Path("src/runtime/recipes/vulpen/library/parts/menus/menu.ini")
+MENUS = Path("src/runtime/recipes/vulpen/ide/menu.ini")
 RECIPES = Path("src/runtime/recipes")
-KEYMAP = Path("src/runtime/recipes/vulpen/library/parts/keys/keymap.ini")
+KEYMAP = Path("src/runtime/recipes/vulpen/ide/keymap.ini")
 GPU_CHOICE = Path("src/runtime/recipes/vulpen/cli/.vulpen/gpu.ini")
 PARTS = ("sweep", "tab", "walk", "gui", "seen")
 SIZE = "1280x720"

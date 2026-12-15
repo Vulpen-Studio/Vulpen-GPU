@@ -185,8 +185,9 @@ Line line_of(std::string_view text, std::string section) {
   return line;
 }
 
-// Each line under its section, in the order they come, so a menu shows them so.
-std::vector<Line> lines_of(std::string_view text) {
+// Each line under its section, in the order they come, so a menu shows them so; a
+// mistake names the file by its name.
+std::vector<Line> lines_of(std::string_view text, std::string_view file = menu_file) {
   std::vector<Line> lines;
   std::string section;
   for (const Row &row : rows_of(text)) {
@@ -212,8 +213,7 @@ std::vector<Line> lines_of(std::string_view text) {
         throw std::runtime_error(std::format("[{}] gives {} twice", section, row.text));
       lines.push_back(std::move(line));
     } catch (const std::runtime_error &mistake) {
-      throw std::runtime_error(
-          std::format("{}:{}: {}", menu_file, row.line, mistake.what()));
+      throw std::runtime_error(std::format("{}:{}: {}", file, row.line, mistake.what()));
     }
   }
   return lines;

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
@@ -88,7 +89,9 @@ std::size_t equals_of(std::string_view text) {
 // keymap names may come after it, or go; one that none takes is refused then, naming
 // its cause. That is later than A02 asks, since at load it would refuse good rows; the
 // command sweep checks the rows the repository keeps.
-std::vector<Chord> chords_of(std::string_view keymap, const VP::InputPort &input) {
+std::vector<Chord> chords_of(std::string_view keymap,
+                             const VP::InputPort &input,
+                             std::string_view file = keymap_file) {
   std::vector<Chord> chords;
   for (const Row &row : rows_of(keymap)) {
     const std::string_view text = row.text;
@@ -105,8 +108,7 @@ std::vector<Chord> chords_of(std::string_view keymap, const VP::InputPort &input
             std::format("{} is given twice", trim(text.substr(0, equals))));
       chords.push_back(std::move(chord));
     } catch (const std::runtime_error &mistake) {
-      throw std::runtime_error(
-          std::format("{}:{}: {}", keymap_file, row.line, mistake.what()));
+      throw std::runtime_error(std::format("{}:{}: {}", file, row.line, mistake.what()));
     }
   }
   return chords;
@@ -128,7 +130,14 @@ class Keys final : public VP::Operator {
     _name = node.name();
     _view = node.view_name();
     _start = node.sets("focus") ? node.param<std::string>("focus") : std::string();
-    _keymap = node.file(keymap_file);
+    // The app's keymap, from the folder of the node's view, as the ide keeps its own
+    // (RV07); with none, keymap.ini in the node's folder.
+    const std::filesystem::path keymap =
+        node.sets("keymap")
+            ? node.view().file.parent_path() / node.param<std::string>("keymap")
+            : std::filesystem::path(keymap_file);
+    _keymap_name = keymap.filename().string();
+    _keymap = node.file(keymap.string());
     _typed = &node.output<VP_VIEW::Typed>(typed_port);
   }
 
@@ -137,7 +146,7 @@ class Keys final : public VP::Operator {
     _typed->events.clear();
     const std::string_view keymap = frame.files().text(_keymap);
     if (!_read || keymap != *_read) {
-      _chords = chords_of(keymap, frame.input());
+      _chords = chords_of(keymap, frame.input(), _keymap_name);
       _read.emplace(keymap);
     }
     give_focus(frame);
@@ -248,6 +257,7 @@ class Keys final : public VP::Operator {
   bool _started = false;            // whether the param gave the focus yet
   std::optional<std::string> _next; // the node a focus line gave, for the next frame
   VP::File _keymap;
+  std::string _keymap_name;         // as a mistake in it names it
   std::optional<std::string> _read; // the keymap the chords are from
   std::vector<Chord> _chords;
   Held _held = 0;                  // the modifiers down now

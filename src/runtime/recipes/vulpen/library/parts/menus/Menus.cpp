@@ -126,7 +126,14 @@ class Menus final : public VP::Operator {
     _view = node.view_name();
     _line = node.sets("line") ? node.param<std::string>("line") : std::string();
     _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
-    _file = node.file(menu_file);
+    // The app's file of menu lines, from the folder of the node's view, as the ide keeps
+    // its own (RV07); with none, menu.ini in the node's folder.
+    const std::filesystem::path file =
+        node.sets("file")
+            ? node.view().file.parent_path() / node.param<std::string>("file")
+            : std::filesystem::path(menu_file);
+    _file_name = file.filename().string();
+    _file = node.file(file.string());
     _typed = &node.input<VP_VIEW::Typed>("typed");
     const VP::View &view = node.view();
     _area = connected(view, _name, "area") ? &node.input<VP_VIEW::Rect>("area") : nullptr;
@@ -173,7 +180,7 @@ class Menus final : public VP::Operator {
     const std::string_view text = files.text(_file);
     if (_read && text == *_read)
       return;
-    _lines = lines_of(text);
+    _lines = lines_of(text, _file_name);
     _found.assign(_lines.size(), {});
     _read.emplace(text);
     _written = false;
@@ -815,7 +822,7 @@ class Menus final : public VP::Operator {
           "menu press takes a section, the words of one of its lines that names what it "
           "is for and wants no word more, for and names, as menu press file remove for "
           "./notes.txt; {} gives {}",
-          menu_file,
+          _file_name,
           sections()));
     _subjects = std::move(names);
     hand(call, *line, std::nullopt);
@@ -856,7 +863,7 @@ class Menus final : public VP::Operator {
       if (std::ranges::none_of(_lines,
                                [&](const Line &line) { return line.section == section; }))
         throw std::runtime_error(std::format("no section of {} is named {}; it gives {}",
-                                             menu_file,
+                                             _file_name,
                                              section,
                                              this->sections()));
     std::string opened = "opened the menu of";
@@ -892,6 +899,7 @@ class Menus final : public VP::Operator {
   std::string _line;  // the node whose line a begun one is typed into; none for none
   std::string _shows; // the panel holding it, or a node it holds; none for none
   VP::File _file;
+  std::string _file_name;           // as a mistake in it names it
   std::optional<std::string> _read; // the file the lines are from
   std::vector<Line> _lines;
   const VP_VIEW::Typed *_typed = nullptr;

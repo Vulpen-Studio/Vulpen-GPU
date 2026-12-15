@@ -1,5 +1,7 @@
-# The keys part: one node whose operator is Keys; it turns the chords keymap.ini binds into
-# the lines they send, and hands every other key, and text, on as typed, to the node in
+# The keys part: one node whose operator is Keys; it turns the chords its host's keymap
+# binds, which its keymap param names from the folder of the host's view, as the ide's
+# keymap.ini, else keymap.ini in the node's folder, into the lines they send, and hands
+# every other key, and text, on as typed, to the node in
 # focus. Its host names that node at first with the focus param, which has no default,
 # and connects typed to every node that takes keys.
 [manifest]
