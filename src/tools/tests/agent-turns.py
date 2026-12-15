@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Fail when two conversations' turns in one tree write over each other's lines, when
 ai revert loses what changed beside a turn's lines, when a conversation's history holds
-another's, or when a turn may change what its conversation runs through (A00, A01, A02).
+another's, when a turn may change what its conversation runs through, or when ai remote
+or ai back leaves a background Claude Code or its records behind, or loses what it
+changed (A00, A01, A02).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
@@ -626,7 +628,127 @@ def works_in_the_repository(scratch: Scratch) -> None:
         {"folder": str(scratch.box), "start": str(scratch.chats)}), str(scratch.chats))
 
 
-CASES = [works_in_the_repository, fence_refuses, different_lines_both_go,
+class Background:
+    """Claude Code as ai remote and ai back drive it, in place of claude_says: a
+    background session on the conversation's session, which notes Remote Control's
+    link in its transcript where the plan keeps it, and the commands it was given."""
+    SESSION = "1234abcd-0000-4000-8000-000000000001"
+
+    def __init__(self, scratch: Scratch, linking: bool):
+        self.scratch, self.linking, self.running, self.given = scratch, linking, False, []
+        folder = scratch.chats.parent / "claude" / "projects" / "tree"
+        folder.mkdir(parents=True)
+        self.transcript = folder / f"{self.SESSION}.jsonl"
+        self.note({"type": "user", "message": {"role": "user", "content": "asked here"}})
+        self.kept = {name: getattr(agent, name) for name in
+                     ("claude_program", "claude_says", "REMOTE_WAIT_SECONDS")}
+        os.environ["CLAUDE_CONFIG_DIR"] = str(scratch.chats.parent / "claude")
+        agent.claude_program = lambda: "claude"
+        agent.claude_says = self.says
+        agent.REMOTE_WAIT_SECONDS = 1
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *failed) -> None:
+        """The bridge as it was, for the cases after."""
+        for name, value in self.kept.items():
+            setattr(agent, name, value)
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
+
+    def note(self, entry: dict) -> None:
+        with open(self.transcript, "a", encoding="utf-8") as kept:
+            kept.write(json.dumps(entry) + "\n")
+
+    def says(self, command: list[str], work: str = "", environment=None):
+        self.given.append(command)
+        if "--bg" in command:
+            self.running = True
+            if self.linking:
+                self.note({"type": "system", "subtype": "bridge_status",
+                           "url": "https://claude.ai/code/session_x"})
+            return 0, "backgrounded · abcd1234"
+        if command[1:] == ["agents", "--json"]:
+            return 0, json.dumps([{"id": "abcd1234", "sessionId": self.SESSION,
+                                   "kind": "background", "status": "idle"}]
+                                 if self.running else [])
+        self.running = self.running and command[1] not in ("stop", "rm")
+        return 0, ""
+
+    def ask(self, verb: str, *arguments: str) -> list[str]:
+        """The part's turn for the verb, as it writes one; what the bridge said."""
+        turn = f"aside-{verb}-{len(self.given)}"
+        (self.scratch.box / ".agent").mkdir(exist_ok=True)
+        (self.scratch.box / ".agent" / f"{turn}.turn").write_text(
+            f"session {self.SESSION}\nchat 1\nmode auto\neffort default\nmodel default\n"
+            f"tools lean\nstart {self.scratch.top}\nfolder {self.scratch.top}\nview x\n"
+            "log 0\nhelp 0\nselected 0\nwords\n", encoding="utf-8")
+        getattr(agent, verb)(self.scratch.box, turn, *arguments)
+        return said(self.scratch)
+
+    def left(self) -> list[str]:
+        """What stays of the remote beside the conversations: its record, its told file
+        and its hooks' notes."""
+        return sorted(path.name for path in self.scratch.chats.glob("*remote*"))
+
+
+def remote_and_back(scratch: Scratch) -> None:
+    """ai remote starts the conversation's Claude Code in the background on its own
+    session, with Remote Control, and keeps a record; ai back ends it, says what was
+    asked there, keeps what its own tools changed as one turn, and leaves nothing."""
+    with Background(scratch, linking=True) as claude:
+        expect("remote", claude.ask("remote")[-1], "· #1 goes on remotely, as vulpen #1 tree "
+               "in the Claude app, or at https://claude.ai/code/session_x; `ai #1 back` "
+               "brings it here, with what it did there")
+        started = claude.given[0]
+        expect("in the background", started[1:4], ["--bg", f"--resume={claude.SESSION}",
+                                                    "--remote-control=vulpen #1 tree"])
+        expect("not printing, nor asking Vulpen", [word for word in started if word.startswith(
+            ("-p", "--output-format", "--permission-prompt-tool"))], [])
+        server = json.loads(next(word for word in started if word.startswith("--mcp-config="))
+                            .removeprefix("--mcp-config="))
+        expect("the tools find the run", server["mcpServers"]["vulpen"]["env"],
+               {"VULPEN_WORK": str(scratch.top)})
+        expect("its records", claude.left(), ["1.remote", "remote-1.told"])
+        # On the phone: a question, an edit its guard notes, and the person's own change.
+        claude.note({"type": "user", "message": {"role": "user", "content": [
+            {"type": "text", "text": "change line 3\nplease"}]}})
+        claude.note({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "content": "ok"}]}})
+        sys.stdin = io.StringIO(json.dumps({"tool_name": "Edit", "tool_input": {
+            "file_path": str(scratch.top / "a.txt")}}))
+        try:
+            agent.guard(scratch.chats, "remote-1", "1", str(scratch.top))
+        finally:
+            sys.stdin = sys.__stdin__
+        scratch.write("a.txt", a_txt({3: "phone 3"}))
+        scratch.write("b.txt", "the person's own\n")
+        back = claude.ask("back", "1")
+        expect("back", back[:3], ["· ended #1's background claude code",
+                                  "· asked there: change line 3",
+                                  "· changed a.txt: `ai #1 diff` shows how, `ai #1 revert` "
+                                  "takes it back; git log " + agent.history(scratch.chats, "1")
+                                  + " holds its history"])
+        expect("stopped and gone", [command[1:] for command in claude.given[-2:]],
+               [["stop", "abcd1234"], ["rm", "abcd1234"]])
+        expect("nothing left", claude.left(), [])
+        expect("the turn's subject", scratch.history("1")[0], "#1: remotely: change line 3")
+
+
+def remote_without_link(scratch: Scratch) -> None:
+    """A Claude Code that notes no link within the wait keeps no Remote Control on a
+    background session: the session it started ends again, and no record stays."""
+    with Background(scratch, linking=False) as claude:
+        said_now = claude.ask("remote")
+        expect("refused", said_now[-1].startswith("· claude code kept no remote control on "
+                                                  "#1's background session"), True)
+        expect("stopped and gone", [command[1:] for command in claude.given[-2:]],
+               [["stop", "abcd1234"], ["rm", "abcd1234"]])
+        expect("nothing left", claude.left(), [])
+
+
+CASES = [works_in_the_repository, fence_refuses, remote_and_back, remote_without_link,
+         different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,

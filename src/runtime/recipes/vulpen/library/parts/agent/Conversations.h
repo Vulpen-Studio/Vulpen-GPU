@@ -37,15 +37,21 @@ constexpr auto held_for = std::chrono::days(30);
 // each view goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
 // changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
-// which go with it; and where it was last asked in, as <number>.where.
+// which go with it; where it was last asked in, as <number>.where; and, while it goes
+// on remotely, what brings it back, as <number>.remote, a key and its value a line.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
 constexpr std::string_view diff_extension = ".diff";
 constexpr std::string_view settings_extension = ".settings";
 constexpr std::string_view where_extension = ".where";
-constexpr std::array<std::string_view, 5> held_extensions{
-    log_extension, diff_extension, ".turns", settings_extension, where_extension};
+constexpr std::string_view remote_extension = ".remote";
+constexpr std::array<std::string_view, 6> held_extensions{log_extension,
+                                                          diff_extension,
+                                                          ".turns",
+                                                          settings_extension,
+                                                          where_extension,
+                                                          remote_extension};
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row

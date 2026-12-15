@@ -151,6 +151,14 @@ public:
     _flying.push_back({std::move(turn), number});
   }
 
+  // Whether a turn whose name starts so flies for the conversation, as ai remote's
+  // while its bridge starts it.
+  bool flies(std::size_t number, std::string_view named) const {
+    return std::ranges::any_of(_flying, [&](const Flying &each) {
+      return each.number == number && each.turn.starts_with(named);
+    });
+  }
+
   // The turns in flight, as a node that goes stops each.
   std::vector<std::string> turns() const {
     std::vector<std::string> turns;

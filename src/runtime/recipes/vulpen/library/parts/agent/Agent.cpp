@@ -94,6 +94,10 @@ constexpr std::string_view saves_usage = "saves";
 // number; and a run of Claude Code beside the answer, as ai usage starts.
 constexpr std::string_view turn_name = "turn-";
 constexpr std::string_view aside_name = "aside-";
+// The asides of ai remote and ai back, after aside-, so a turn of the conversation waits
+// for either; and the words their bridge's verbs are.
+constexpr std::string_view remote_word = "remote";
+constexpr std::string_view back_word = "back";
 // What the bridge writes after a line the person allowed, as a quit asks them first.
 constexpr std::string_view allowed_mark = "allowed";
 // How a turn ended, as the bridge's end names it before the clock, which the part shows
@@ -209,6 +213,10 @@ class Agent final : public VP::Operator {
       return show_changes(call, only);
     if (rest.empty() && word == "revert")
       return take_back(call, only);
+    if (rest.empty() && word == remote_word)
+      return go_remote(call, only);
+    if (rest.empty() && word == back_word)
+      return come_back(call, only);
     if (rest.empty() && word == status_word)
       return fetch_usage(call);
     if (rest.empty() && (word == "new" || head == "/clear"))
@@ -283,7 +291,12 @@ class Agent final : public VP::Operator {
                            _set));
     call.reply(std::format(
         "tools   {:<9}`{} tools full` gives claude code's whole set.", _tools, _set));
-    if (const Chat *const chat = _chats.find(number); chat && !chat->session.empty())
+    if (const std::optional<std::string> record =
+            _held.file_of(call.files(), number, remote_extension))
+      call.reply(std::format("remote  {}: `ai #{} back` brings it here.",
+                             remote_said(call.files().read(*record)),
+                             number));
+    else if (const Chat *const chat = _chats.find(number); chat && !chat->session.empty())
       call.reply(std::format("session `claude --resume {}` goes on in #{} in a shell "
                              "outside vulpen.",
                              chat->session,
@@ -426,6 +439,8 @@ class Agent final : public VP::Operator {
   void remove(VP::Call &call, std::span<const std::string_view> words) {
     const std::vector<std::size_t> numbers = _held.numbers(call.files(), words);
     for (const std::size_t number : numbers)
+      refuse_remote(call.files(), number);
+    for (const std::size_t number : numbers)
       if (const Chat *const chat = _chats.find(number); chat && chat->answering)
         throw std::runtime_error(
             std::format("claude still answers \"{}\" in #{}; `ai #{} stop` ends it first",
@@ -560,6 +575,8 @@ class Agent final : public VP::Operator {
     const std::size_t going = _retyped > 0 ? _retyped : current(call);
     if (going == 0)
       refuse_missing_bridge(); // before a new conversation is made for the words
+    else
+      refuse_remote(call.files(), going);
     Chat &chat = go_on(call.files(),
                        call.commands(),
                        going > 0 ? going : _chats.next(_held.next(call.files())),
@@ -685,16 +702,18 @@ class Agent final : public VP::Operator {
           "bridge {} names no file; `{} bridge <path>` names one", _bridge, _set));
   }
 
-  // The bridge, on a turn written into the mailbox for it.
+  // The bridge, on a turn written into the mailbox for it, which its verb reads.
   void start(VP::Call &call,
              const std::string &turn,
              const Chat &chat,
-             const std::string &words) {
+             const std::string &words,
+             std::string_view verb = "ask") {
     const std::string file = (_mailbox / to_agent / (turn + ".turn")).string();
     call.files().save(file, turn_text(call, chat, words));
     try {
       call.processes().start(
-          _program, std::vector<std::string>{_bridge, "ask", _mailbox.string(), turn});
+          _program,
+          std::vector<std::string>{_bridge, std::string(verb), _mailbox.string(), turn});
     } catch (const std::runtime_error &failure) {
       call.files().remove(file);
       throw std::runtime_error(
@@ -781,6 +800,7 @@ class Agent final : public VP::Operator {
     if (const Chat *const chat = _chats.find(number); chat && chat->answering)
       throw std::runtime_error(std::format(
           "claude answers in #{}; `ai #{} stop` ends it first", number, number));
+    refuse_remote(call.files(), number);
     refuse_missing_bridge();
     const std::string turn = std::format("{}{}", aside_name, ++_asides);
     try {
@@ -795,6 +815,104 @@ class Agent final : public VP::Operator {
     _chats.started(turn, number);
     call.reply(std::format(
         "{}asked to take back #{}'s newest turn that changed files", step_mark, number));
+  }
+
+  // ai remote: the conversation goes on in a Claude Code of its own in the background,
+  // with Remote Control, which the Claude app reaches while this run ends or not; its
+  // bridge says here once it is up, with its link, or why not. Not while claude answers
+  // in it, nor before it holds a session to go on in.
+  void go_remote(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    Chat *const chat = _chats.find(number);
+    if (!chat || chat->session.empty())
+      throw std::runtime_error(
+          number == 0 ? std::string("no conversation goes on here; ai remote takes one "
+                                    "claude answered in")
+                      : std::format("claude has answered nothing in #{} yet; `ai #{} "
+                                    "<words>` asks in it first",
+                                    number,
+                                    number));
+    if (chat->answering)
+      throw std::runtime_error(std::format(
+          "claude answers in #{}; `ai #{} stop` ends it first", number, number));
+    refuse_remote(call.files(), number);
+    refuse_missing_bridge();
+    const std::string turn = std::format("{}{}-{}", aside_name, remote_word, ++_asides);
+    start(call, turn, *chat, {}, remote_word);
+    _chats.started(turn, number);
+    receipt(
+        call,
+        *chat,
+        std::format("{}asked claude code to go on with #{} remotely; it says here once "
+                    "it is up",
+                    step_mark,
+                    number));
+  }
+
+  // ai back: the bridge ends the conversation's remote Claude Code and keeps what it did
+  // as one turn, saying so in it, then the conversation takes turns here again.
+  void come_back(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    if (number == 0)
+      throw std::runtime_error(
+          "no conversation goes on here; ai back takes one that goes on remotely");
+    if (_chats.flies(number, std::format("{}{}", aside_name, remote_word)) ||
+        _chats.flies(number, std::format("{}{}", aside_name, back_word)))
+      throw std::runtime_error(std::format(
+          "#{} goes remote or comes back now; it says here once it did", number));
+    if (!_held.file_of(call.files(), number, remote_extension))
+      throw std::runtime_error(
+          std::format("#{} goes on here, not remotely; `ai #{} remote` takes it there",
+                      number,
+                      number));
+    refuse_missing_bridge();
+    const std::string turn = std::format("{}{}-{}", aside_name, back_word, ++_asides);
+    try {
+      call.processes().start(_program,
+                             std::vector<std::string>{_bridge,
+                                                      std::string(back_word),
+                                                      _mailbox.string(),
+                                                      turn,
+                                                      std::to_string(number)});
+    } catch (const std::runtime_error &failure) {
+      throw std::runtime_error(
+          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+    }
+    _chats.started(turn, number);
+    call.reply(std::format(
+        "{}asked claude code to bring #{} back from remote", step_mark, number));
+  }
+
+  // A conversation that goes on remotely, or goes there or comes back now, takes no
+  // turn here, nor goes, as two Claude Codes writing one conversation lose what each
+  // wrote, and a remote one left behind would run on with none to bring it back.
+  void refuse_remote(VP::FilePort &files, std::size_t number) const {
+    if (_chats.flies(number, std::format("{}{}", aside_name, remote_word)) ||
+        _chats.flies(number, std::format("{}{}", aside_name, back_word)))
+      throw std::runtime_error(std::format(
+          "#{} goes remote or comes back now; it says here once it did", number));
+    if (const std::optional<std::string> record =
+            _held.file_of(files, number, remote_extension))
+      throw std::runtime_error(
+          std::format("#{} {}; `ai #{} back` brings it here, with what it did there",
+                      number,
+                      remote_said(files.read(*record)),
+                      number));
+  }
+
+  // Where a conversation goes on remotely and since when, as its record holds them.
+  static std::string remote_said(std::string_view record) {
+    const auto value = [record](std::string_view key) {
+      for (const std::string &row : rows_of_text(record))
+        if (row.starts_with(key) && row.size() > key.size() && row[key.size()] == ' ')
+          return row.substr(key.size() + 1);
+      return std::string();
+    };
+    const std::optional<std::int64_t> since = number_of<std::int64_t>(value("since"));
+    return std::format("goes on remotely{}, as {} in the claude app, or at {}",
+                       since ? std::format(" since {}", clock_at(*since)) : "",
+                       value("name"),
+                       value("link"));
   }
 
   // ai jobs: the jobs claude started, a row each; with a number, the job's log in the
