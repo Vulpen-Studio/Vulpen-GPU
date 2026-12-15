@@ -174,11 +174,13 @@ private:
   void home();
   std::optional<std::pair<glm::vec2, glm::vec2>> reach() const;
   void follow_font();
+  void follow_menu();
   void follow(VP::Cook &frame, bool room, const VP::Event &event);
   void press(VP::Cook &frame, std::uint32_t presses);
   // A right press opens the menu of what lies under the pointer, as menu.ini names a kind
-  // of thing, with the names its lines take; the ground's, its level's, for none.
-  void context(VP::Cook &frame);
+  // of thing, with the names its lines take; the ground's, its level's, for none. Whether
+  // it asked for one.
+  bool context(VP::Cook &frame);
   std::pair<std::string, std::string>
   menu_of(VP::Cook &frame, std::size_t at, bool by_row) const;
   std::pair<std::string, std::string> node_menu(VP::Cook &frame,
@@ -351,6 +353,13 @@ private:
   // for none. Whether a press on it hands its project the pointer till it is let go.
   std::string _interact;
   bool _handing = false;
+  // A menu its right press asked for, by the focus as that press found it, until the
+  // focus moves to the menu, or any press or key comes first, as a menu refused never
+  // takes it. Then the node of the menu shown over it, by the focus it took, until the
+  // focus leaves it, as a pick, a press elsewhere or escape shuts it; none for none.
+  // While one shows no tip shows under it, and the next left press is the menu's.
+  std::optional<std::string> _menu_asked;
+  std::string _menu_shown;
   // The node of its own view that lends a lone .vert or .frag the stage it lacks, so a
   // box asked to show that file given no range draws it alone, as its stand_ins param
   // names it; none for none, and the box shows the file's rows, as for any file.

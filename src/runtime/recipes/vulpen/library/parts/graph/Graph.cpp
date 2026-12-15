@@ -621,6 +621,7 @@ void Graph::cook(VP::Cook &frame) {
     else if (!_showing.empty())
       show_asked(frame);
   }
+  follow_menu();
   // A press may send a line that edits the view shown, as open does the ide's own, or
   // closes it; the boxes, built from the view before, stay until the next frame.
   for (const VP::Event &event : frame.input().events())
@@ -1360,9 +1361,27 @@ void Graph::follow_font() {
   _homing = _homing || _at_home;
 }
 
+// The menu a right press asked for shows once the focus moved from where that press found
+// it to another node, the menu, which takes it as it opens; it shows until the focus
+// leaves it, as it gives it back once shut, so no press or key it ends on is missed.
+void Graph::follow_menu() {
+  if (_menu_asked && _typed->focus != *_menu_asked && _typed->focus != _name) {
+    _menu_shown = _typed->focus;
+    _menu_asked.reset();
+  } else if (_typed->focus != _menu_shown) {
+    _menu_shown.clear();
+  }
+}
+
 // In the order the events came, so a press is tested where the pointer was then. With
 // no view in its area it takes no press and no wheel, only where the pointer went.
 void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
+  // A press, or a key past the modifiers, ends the wait for a menu asked for, as one
+  // refused never takes the focus; one that comes later only shows its tips through it.
+  if (event.down && (event.kind == VP::Event::Kind::button ||
+                     (event.kind == VP::Event::Kind::key && event.name != "shift" &&
+                      event.name != "control")))
+    _menu_asked.reset();
   if (event.kind == VP::Event::Kind::pointer) {
     if (_panning != no_box && room) {
       pan_image(event.at);
@@ -1376,14 +1395,17 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     }
     _pointer = event.at;
   } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
+    // While a menu shows over it, the press is the menu's: it picks a word, or shuts it.
     if (!event.down && !std::exchange(_handing, false))
       release(frame, room);
-    else if (event.down && room && inside(*_area, _pointer))
+    else if (event.down && std::exchange(_menu_shown, {}).empty() && room &&
+             inside(*_area, _pointer))
       press(frame, event.presses);
   } else if (event.kind == VP::Event::Kind::button && event.name == "right") {
+    // A menu shown already opens again in place, keeping the focus it took.
     if (event.down && room && inside(*_area, _pointer) && !_grab && !_dragging &&
-        !on_interacting(_pointer))
-      context(frame);
+        !on_interacting(_pointer) && context(frame) && _menu_shown.empty())
+      _menu_asked = _typed->focus;
   } else if (event.kind == VP::Event::Kind::button && event.name == "middle") {
     if (!event.down)
       _zooming.reset();
@@ -1511,7 +1533,7 @@ void Graph::select_after(VP::CommandPort &commands,
 // connection's or a relation's, which names the files at its ends; or the ground. A box
 // selected among others names every box selected of its kind, whose lines run once for
 // each. A name a line cannot carry, as one holding a blank, opens the ground's instead.
-void Graph::context(VP::Cook &frame) {
+bool Graph::context(VP::Cook &frame) {
   std::string kind;
   std::vector<std::string> names;
   if (const std::size_t at = under(_pointer).box; at != no_box) {
@@ -1554,7 +1576,7 @@ void Graph::context(VP::Cook &frame) {
     std::string name;
     std::tie(kind, name) = ground(frame);
     if (name.empty() || !nameable(name))
-      return;
+      return false;
     names.push_back(std::move(name));
   }
   // A background's menu ends with what the terminal does for the whole project, muted.
@@ -1563,6 +1585,7 @@ void Graph::context(VP::Cook &frame) {
   for (const std::string &name : names)
     line.append(" ").append(name);
   frame.commands().send(line);
+  return true;
 }
 
 // What kind of thing a box is, as menu.ini names it, and its name as a line takes it;
@@ -3500,6 +3523,8 @@ std::string Graph::cut_under() const {
 void Graph::write_tip() {
   _tip->clear();
   *_tip_place = {};
+  if (!_menu_shown.empty())
+    return; // what lies under the menu shows no tip through it
   const glm::ivec2 cell(_font->font.cell);
   if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
     const std::string &image = *shown_in(at);
