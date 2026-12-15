@@ -1,6 +1,7 @@
 // The library part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
-// list, drop, sync and make; what a drop copies is in Copies.h beside it.
+// list, drop, sync and make, and the drops each view names as it loads; what a drop
+// copies is in Copies.h beside it.
 #include "Copies.h"
 
 #include "runtime/Operator.h"
@@ -69,6 +70,90 @@ class Library final : public VP::Operator {
       sync(call);
     else if (call.is(_make))
       make(call);
+  }
+
+  // Each view's drops, once as the view loads: a copy whose files no longer match the
+  // fingerprint its node records is named, as a change made in it is the view's own and
+  // recipe make makes it so, never a library copy that differs unseen (V03); a copy as
+  // it was, of a recipe the library changed since, is said, as recipe sync brings it up.
+  // It only reads, so a load writes nothing (RA04). The views are walked each frame, but
+  // a drop's files are read once for each view file it is in.
+  void cook(VP::Cook &frame) override {
+    std::erase_if(_checked, [&](const Checked &checked) {
+      const VP::View *const view = frame.view(checked.view);
+      return !view || view->file != checked.file;
+    });
+    const VP::View *const top = frame.view("");
+    if (!top)
+      return;
+    check_drops(frame, "", *top);
+    for (const VP::Child &child : top->children)
+      if (const VP::View *const view = frame.view(child.name))
+        check_drops(frame, child.name, *view);
+  }
+
+  // A view the recipes hold uses recipes as they are (V11), so it has no drops to check.
+  void check_drops(VP::Cook &frame, std::string_view name, const VP::View &view) {
+    if (view.file.empty() || inside(view.file.parent_path(), _recipes))
+      return;
+    for (const VP::Node &node : view.nodes) {
+      if (node.recipe.find(fingerprint_mark) == std::string::npos)
+        continue;
+      // Compared in place, so a frame that finds every drop checked allocates nothing.
+      if (std::ranges::any_of(_checked, [&](const Checked &checked) {
+            return checked.view == name && checked.file == view.file &&
+                   checked.node == node.name && checked.recipe == node.recipe;
+          }))
+        continue;
+      _checked.push_back({std::string(name), view.file, node.name, node.recipe});
+      try {
+        check_drop(frame, name, view, node.name);
+      } catch (const std::runtime_error &failure) {
+        frame.log(VP::Level::info,
+                  std::format("node {}{} could not be compared with its recipe: {}",
+                              node.name,
+                              of_view(name),
+                              failure.what()));
+      }
+    }
+  }
+
+  void check_drop(VP::Cook &frame,
+                  std::string_view name,
+                  const VP::View &view,
+                  const std::string &root) const {
+    VP::FilePort &files = frame.files();
+    const auto [from, print] = origin(view, root);
+    const std::string address = name.empty() ? "" : std::format("{}: ", name);
+    if (fingerprint(files, copy_in(files, view, view.file.parent_path(), root)) !=
+        print) {
+      frame.log(VP::Level::warn,
+                std::format("node {}{} changed since it was dropped from {}{}{}: "
+                            "{}recipe make {} makes it the view's own recipe",
+                            root,
+                            of_view(name),
+                            from,
+                            fingerprint_mark,
+                            print,
+                            address,
+                            root));
+      return;
+    }
+    const Found found = find(files, from);
+    if (fingerprint(files, recipe(files, found)) != print)
+      frame.log(VP::Level::info,
+                std::format("node {}{} is behind recipe {}/{}, changed since the drop: "
+                            "{}recipe sync {} brings it up",
+                            root,
+                            of_view(name),
+                            found.group,
+                            found.name,
+                            address,
+                            root));
+  }
+
+  static std::string of_view(std::string_view name) {
+    return name.empty() ? std::string() : std::format(" of view {}", name);
   }
 
   // A group with none yet by its folder, as custom/ before a recipe is made, so the
@@ -829,6 +914,16 @@ class Library final : public VP::Operator {
   VP::Command _drop;
   VP::Command _sync;
   VP::Command _make;
+  // A drop compared with its recipe, by the view it is in, that view's file, its node and
+  // the recipe and fingerprint it names, so a view loaded again, or a drop synced or
+  // made, is compared anew.
+  struct Checked {
+    std::string view;
+    std::filesystem::path file;
+    std::string node;
+    std::string recipe;
+  };
+  std::vector<Checked> _checked;
 };
 
 } // namespace
