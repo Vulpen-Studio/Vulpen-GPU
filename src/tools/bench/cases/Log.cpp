@@ -179,11 +179,13 @@ template <> struct Shown<Tag> {
   }
 };
 
-// With the view it is about, when not the start view, as a desk's terminal sorts it by.
+// With the view it is about, when not the start view, as a desk's terminal sorts it by,
+// and whether it answers a line refused.
 template <> struct Shown<Logged> {
   static std::string text(const Logged &line, Names &names) {
     return show(line.level, names) + " " + escaped(line.text) +
-           (line.view.empty() ? "" : " about view " + escaped(line.view));
+           (line.view.empty() ? "" : " about view " + escaped(line.view)) +
+           (line.refusal ? " a refusal" : "");
   }
 };
 
@@ -399,6 +401,23 @@ void cases(Bench &bench) {
       domain::Type{},
       domain::Type{},
       domain::ViewName{});
+
+  // A line refused, as often as times, then an error with the same words that is no
+  // refusal: what take hands on marks the refusals and their count, and the error
+  // apart, though the file reads the same.
+  bench.sweep(
+      "Log.cpp/Log::refused",
+      [](const Rows &rows, std::uint8_t times) {
+        return rows.quiet([&] {
+          const Log log(Level::debug, title, fresh(rows).string());
+          for (std::uint8_t time = 0; time < times % 4; ++time)
+            log.refused("no such move");
+          log.write(Level::error, Tag::run, "no such move");
+          log.write(Level::info, Tag::run, "other");
+          return Said{written(log), taken(log)};
+        });
+      },
+      domain::Type{});
 
   // A line about a node of view b, the same three times, at each level: its count keeps
   // the line's level and view, so a terminal shows the count where it shows the line.

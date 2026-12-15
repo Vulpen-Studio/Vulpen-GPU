@@ -163,6 +163,12 @@ void Log::write(Level level, Tag tag, std::string_view text) const {
     print(level, tag, {}, {}, text, false);
 }
 
+void Log::refused(std::string_view text) const {
+  _refusing = true;
+  write(Level::error, Tag::run, text);
+  _refusing = false;
+}
+
 Log::Speaking::Speaking(const Log &log, const Speaker &speaker) : _log(log) {
   if (log._printed)
     log._printed->end_lines();
@@ -285,7 +291,8 @@ void Log::print(Level level,
   if (!shown && _file.empty())
     return;
   const Mark mark = compose(_line, level, tag, node, text);
-  if (_line == _previous && view == _previous_view && shown == _previous_shown) {
+  if (_line == _previous && view == _previous_view && shown == _previous_shown &&
+      _refusing == _previous_refusal) {
     ++_repeats;
     return;
   }
@@ -294,7 +301,7 @@ void Log::print(Level level,
       std::string_view(_line).substr(mark.text.size() + 1);
   if (shown) {
     emit(mark.text, mark.color, after_mark);
-    keep(level, mark.text, after_mark, view);
+    keep(level, mark.text, after_mark, view, _refusing);
   } else {
     to_file(mark.text, after_mark);
   }
@@ -302,6 +309,7 @@ void Log::print(Level level,
   _previous_level = level;
   _previous_view.assign(view);
   _previous_shown = shown;
+  _previous_refusal = _refusing;
   if (level <= Level::warn)
     save();
 }
@@ -325,7 +333,7 @@ void Log::print_repeats() const {
     return;
   }
   emit(repeat.text, repeat.color, counted);
-  keep(_previous_level, repeat.text, counted, _previous_view);
+  keep(_previous_level, repeat.text, counted, _previous_view, _previous_refusal);
 }
 
 std::size_t Log::take(std::vector<Logged> &lines) const {
@@ -337,13 +345,15 @@ std::size_t Log::take(std::vector<Logged> &lines) const {
 void Log::keep(Level level,
                std::string_view mark,
                std::string_view text,
-               std::string_view view) const {
+               std::string_view view,
+               bool refusal) const {
   if (_count == _kept.size())
     _kept.emplace_back();
   Logged &line = _kept[_count++];
   line.level = level;
   line.text.assign(mark).append(" ").append(text);
   line.view.assign(view);
+  line.refusal = refusal;
 }
 
 void Log::clears_row(bool clears) const {

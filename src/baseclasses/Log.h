@@ -61,6 +61,9 @@ struct Logged {
   // The view of the node it is about, by the name a line addresses it with: empty for
   // the start view's nodes and for a line about none.
   std::string view;
+  // The answer to a line refused, as a game refuses a move: about the line, not a fault
+  // of a node or of the run, so a part may show it as play (V05).
+  bool refusal = false;
 };
 
 // The bottom of the tree: every module logs, so this header includes nothing of ours.
@@ -115,6 +118,8 @@ public:
   // failure is read by: the view, the GPU, the window. Const, as keep_to is.
   void pin() const;
   void write(Level level, Tag tag, std::string_view text) const;
+  // A line refused, as its answer: an error, which what take hands on marks as a refusal.
+  void refused(std::string_view text) const;
   // A run that ends failing leaves in the file what led there (RC09): its last lines at
   // every level, which the terminal and the file showed only in part, and lines, the
   // session's lines, which source replays once their indent is cut (V08). Const, as
@@ -167,7 +172,8 @@ private:
   void keep(Level level,
             std::string_view mark,
             std::string_view text,
-            std::string_view view) const;
+            std::string_view view,
+            bool refusal) const;
   void add_to_file() const;
   void save() const;
   void remember(Level level, Tag tag, std::string_view node, std::string_view text) const;
@@ -198,6 +204,8 @@ private:
   mutable Level _previous_level = Level::info;
   mutable std::string _previous_view;
   mutable bool _previous_shown = true;
+  mutable bool _previous_refusal = false;
+  mutable bool _refusing = false;          // while refused writes
   mutable std::vector<std::string> _views; // as keep_to named them
   mutable std::uint64_t _repeats = 0;
   // The second the last line printed at, apart for lines only the file keeps, so the

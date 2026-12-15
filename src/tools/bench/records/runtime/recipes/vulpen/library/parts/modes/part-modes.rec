@@ -21,6 +21,7 @@ the device goes -> done
 the device goes -> done
 
 ## Modes.cpp/Modes::cook
+a refused line logged -> sent []; edit (0,0)+(0,0), perform (10,20)+(200,100); pointer ["p1 at (43.33333 20) size (133.33334 100)"]
 a warning logged -> sent ["gpu"]; edit (0,0)+(0,0), perform (10,20)+(200,100); pointer ["p1 at (43.33333 20) size (133.33334 100)"]
 an error logged -> sent ["mode edit"]; edit (0,0)+(0,0), perform (10,20)+(200,100); pointer ["p1 at (43.33333 20) size (133.33334 100)"]
 edit, another key -> sent []; edit (10,20)+(200,100), perform (0,0)+(0,0); pointer held 1

@@ -311,12 +311,14 @@ struct Port {
     for (const std::string &each : views.asked)
       asked.append(asked.empty() ? "" : "; ").append(each);
     // What the line logged at warn or worse, as a refusal of a line typed or sent goes
-    // there rather than to its sender.
+    // there rather than to its sender, marked as one.
     port.frame();
     std::string logged;
     for (const Logged &each : port.log())
       if (each.level <= Level::warn)
-        logged.append(logged.empty() ? "" : "; ").append(escaped(each.text));
+        logged.append(logged.empty() ? "" : "; ")
+            .append(each.refusal ? "refused " : "")
+            .append(escaped(each.text));
     return here(std::format("{}; handed {}; asked {};{} log {}",
                             said,
                             handed.empty() ? "nothing" : handed,

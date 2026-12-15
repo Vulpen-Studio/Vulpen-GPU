@@ -111,7 +111,9 @@ class Modes final : public VP::Operator {
 
   // Perform mode gives way to edit mode once nothing is presented nor about to be, as
   // after view close of the view presented, and once the log printed an error since the
-  // frame before, which perform mode would hide.
+  // frame before, a fault perform mode would hide. A refused line is no fault: it is the
+  // answer to a line, which the project presented may show as play, as a game refusing
+  // a move, so it leaves perform mode as it is.
   // The views are read, and what of them it keeps copied, before a line goes, as each
   // line may replace them.
   void cook(VP::Cook &frame) override {
@@ -163,7 +165,7 @@ class Modes final : public VP::Operator {
         frame.commands().send(typed ? "type quit" : "quit");
       }
     const auto erred = [](const VP::Logged &line) {
-      return line.level == VP::Level::error;
+      return line.level == VP::Level::error && !line.refusal;
     };
     if (_perform &&
         ((!presents && none) || std::ranges::any_of(frame.commands().log(), erred)))

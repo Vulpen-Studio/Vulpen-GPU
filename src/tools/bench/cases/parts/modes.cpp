@@ -17,7 +17,8 @@
 // The library's parts/modes: edit mode gives the dock the window, perform mode the view
 // presented, its pointer handed to it there, letterboxed in the area; mode lines switch,
 // staying in edit mode with nothing to present; perform mode gives way to edit mode as
-// what it presents goes or the log prints an error; escape in edit mode runs quit; a
+// what it presents goes or the log prints an error, not a refused line; escape in edit
+// mode runs quit; a
 // project loaded shows the switch's first half and, with something to perform, the panel
 // its shows param names; its buttons edit, run, gpu and, with a window, the frames a
 // second. Its bind asks the engine which kind of GPU the other launch takes, so its rows
@@ -320,8 +321,9 @@ void cases(Bench &bench) {
   });
 
   // Perform mode gives way to edit mode once nothing is presented nor about to be, and
-  // once the log printed an error; a warning does not. Escape in edit mode runs quit in
-  // the terminal, or as it is with no terminal; in perform mode the project takes it.
+  // once the log printed an error; a warning does not, nor a refused line, which may be
+  // the project's play. Escape in edit mode runs quit in the terminal, or as it is with
+  // no terminal; in perform mode the project takes it.
   bench.check("Modes.cpp/Modes::cook", [](Rows &rows) {
     with_engine(rows, [&](const Engine &engine) {
       Framed perform(engine, ide("perform"));
@@ -329,6 +331,9 @@ void cases(Bench &bench) {
       rows.row("perform, p1 presented -> " + perform.cooked(rows));
       rows.row("a warning logged -> " +
                perform.cooked(rows, {}, {{.level = Level::warn, .text = "w"}}));
+      rows.row("a refused line logged -> " +
+               perform.cooked(
+                   rows, {}, {{.level = Level::error, .text = "e", .refusal = true}}));
       rows.row("an error logged -> " +
                perform.cooked(rows, {}, {{.level = Level::error, .text = "e"}}));
       rows.row("escape, p1 presented -> " + perform.cooked(rows, {key("escape")}));

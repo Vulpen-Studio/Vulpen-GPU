@@ -887,7 +887,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
     if (typed)
       write_since(from);
     end_step();
-    _log.write(Level::error, Tag::run, failure.what());
+    _log.refused(failure.what());
     _refused = true;
     return {};
   }
