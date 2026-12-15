@@ -4185,9 +4185,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _field.found = Mark{_rows.dropped + index, at};
       _rows.anchor = *_field.found;
       _rows.end = {_field.found->row, at + _field.line.size()};
-      _rows.scroll.show(piece_of(*_field.found));
+      reveal(piece_of(*_field.found));
       return;
     }
+  }
+
+  // As far as it must, so the piece shows: a row above comes to the top, where its
+  // block's head pins over it once that head is out of sight, so then a row further,
+  // under the head, where two rows show.
+  void reveal(std::size_t piece) {
+    _rows.scroll.show(piece);
+    if (_rows.scroll.first() == piece && rows_shown(grid()) > 1 && pinned_piece())
+      _rows.scroll.move(-1.0f);
   }
 
   // As a find bar, on=find, it is a search alone over a host. Control+f in its host opens
