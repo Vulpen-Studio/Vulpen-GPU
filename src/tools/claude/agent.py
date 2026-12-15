@@ -50,7 +50,8 @@ renames it, so the other never reads half of one; the reader removes what it rea
                conversation's id), end (a turn ended: then done or stopped, the clock
                and, done, its seconds, and a line of the model and the context, which the
                part shows in the words a terminal reads), run (a line to run as typed, and
-               allowed after it once the person allowed it), log (asks for the log), ask
+               allowed after it once the person allowed it), log (asks for the log),
+               saves (asks for the files the person saved in Vulpen's editors), ask
                (a question for the person), beat (the turn's bridge lives), status (the
                plan's use, once a turn ended or usage fetched it, its turn then empty),
                job (a job ended: its conversation, the line saying so, and what to ask
@@ -65,7 +66,8 @@ beside them, each job N has N.job (its conversation, since when, its folder, wha
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
 while ai jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
-               (what a line answered), logged (the log), answer (yes or no, and why)
+               (what a line answered), logged (the log), saved (the files the person
+               saved, as the saves line answers them), answer (yes or no, and why)
 """
 from __future__ import annotations
 
@@ -82,6 +84,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent
@@ -152,6 +155,16 @@ SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
 # a file the person saved while it ran, or another conversation took back, is none of it.
 WROTE = ".wrote"
 BASH_BEFORE = ".bash"  # the snapshot before a Bash line of the turn, until after it
+# A file the person saved in one of Vulpen's editors while a Bash line ran is theirs,
+# whatever wrote it last, so ai revert never takes their save back. The part hands on
+# what the saves line answers, a row a file, from where Vulpen started, and when, in UTC.
+# The line counts from a little before its snapshot was written, as git read the tree
+# meanwhile. The part answers at its next look, within a tenth of a second; a run that
+# answers nothing within the wait, as one gone, leaves the line's changes whole.
+SAVED_ROW = re.compile(r"^(.+), saved at (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3})Z$")
+SAVED_AT = "%Y-%m-%dT%H:%M:%S.%f"
+SAVED_EARLY_SECONDS = 5
+SAVES_WAIT_SECONDS = 5
 TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
 # Each conversation's turns that changed files, as commits on a ref of its own, which no
 # branch, index or stage of the person's sees: the ref's name holds a key of the folder
@@ -750,6 +763,7 @@ def changed_since(box: Path, turn: str, now: tuple[str, str] | None,
     its other changes stay: what was put back, as Claude is told it, else nothing."""
     pending = box / f"{turn}{BASH_BEFORE}"
     try:
+        since = pending.stat().st_mtime - SAVED_EARLY_SECONDS
         top, _, tree = pending.read_text(encoding="utf-8").partition("\t")
         pending.unlink()
     except OSError:
@@ -762,6 +776,8 @@ def changed_since(box: Path, turn: str, now: tuple[str, str] | None,
         found = [(path, was, after) for path, was, after in changes(top, tree, now[1])
                  if not any(after and after[1] == other.get("after")
                             for other in owners(box, turn, top, path))]
+        saved = saved_since(box, turn, top, since) if found else set()
+        found = [change for change in found if change[0] not in saved]
         own_files(box, turn, [str(Path(top, path)) for path, _, _ in found])
         owns = owning(box, turn)
         if not owns or owns["top"] != top:
@@ -780,6 +796,19 @@ def changed_since(box: Path, turn: str, now: tuple[str, str] | None,
     return " ".join(f"Vulpen put back {who}'s {lines}: this command changed them, and {who} "
                     "is a turn that still runs beside this one. The command's other changes "
                     f"stay. Leave those lines to {who}, or ask the person." for who, lines in said)
+
+
+def saved_since(box: Path, turn: str, top: str, since: float) -> set[str]:
+    """The files of the repository the person saved in Vulpen's editors since the
+    moment, in seconds since the epoch, from its top, as the part answers the saves line;
+    none where it answers nothing within SAVES_WAIT_SECONDS."""
+    asked = post(box, "saves", turn)
+    text = wait_for(box / ".agent" / f"{asked}.saved", box, SAVES_WAIT_SECONDS) or ""
+    start = about(box).get("folder", "")
+    return {from_top(top, str(Path(start, match[1])))
+            for match in filter(None, map(SAVED_ROW.match, text.splitlines()))
+            if datetime.strptime(match[2], SAVED_AT).replace(
+                tzinfo=timezone.utc).timestamp() >= since}
 
 
 def settled(box: Path, turn: str, owns: dict, path: str, was: str | None,

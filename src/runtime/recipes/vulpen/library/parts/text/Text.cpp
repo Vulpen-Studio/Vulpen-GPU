@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -53,6 +54,9 @@ constexpr std::string_view prose = ".md";
 // bounded (A03); and the key that takes one back with control, with shift too again.
 constexpr std::size_t undo_room = 1000;
 constexpr std::string_view undo_key = "z";
+// The files an editor names as saved, each at its newest save, the oldest going past
+// them (A03): more than a person saves while a long build runs.
+constexpr std::size_t saves_kept = 64;
 constexpr std::string_view select_all_key = "a"; // with control, the whole file
 constexpr std::string_view comment_key = "/";    // with control, the rows a comment
 // The tab of an editor holding no file, so it still shows as open, empty, and a strip
@@ -585,6 +589,10 @@ void Text::bind(VP::Bind &node) {
                           "answers where the caret of the editor in focus is, as "
                           "path:row and its column, and what a selection there holds, "
                           "its rows whole, as ai hands claude what the person points at");
+    _saves = node.command("saves",
+                          "answers the files the editors saved, each once, at its newest "
+                          "save, in UTC, the newest last, as ai leaves what the person "
+                          "saved while claude's line ran out of claude's changes");
   }
   _area = &node.input<VP_VIEW::Rect>("area");
   _font = &node.input<VP_VIEW::Metrics>("font");
@@ -1089,6 +1097,24 @@ void Text::tell_caret(VP::Call &call) const {
     call.reply(std::format("and {} rows more", last.row + 1 - end));
 }
 
+// Every editor's saves, as the contract hands them, so an editor another module builds
+// answers too, the newest last; a line saying none where none saved yet (RV10).
+void Text::tell_saves(VP::Call &call) const {
+  std::vector<VP_VIEW::Save> saves;
+  for (const VP_VIEW::Editor *const editor : *_editors) {
+    const std::span<const VP_VIEW::Save> each = editor->saves();
+    saves.insert(saves.end(), each.begin(), each.end());
+  }
+  if (saves.empty())
+    return call.reply("no editor saved a file in this run");
+  std::ranges::stable_sort(saves, {}, &VP_VIEW::Save::at);
+  for (const VP_VIEW::Save &save : saves)
+    call.reply(std::format("{}, saved at {:%FT%TZ}",
+                           from_start(save.path),
+                           std::chrono::sys_time<std::chrono::milliseconds>(
+                               std::chrono::milliseconds(save.at))));
+}
+
 // The editor as the text part it is, as every editor of a chain is one, for what the
 // editors' contract leaves out.
 Text &text_of(VP_VIEW::Editor &editor) {
@@ -1174,6 +1200,8 @@ void Text::command(VP::Call &call) {
       call.reply("no editor of the desk shown shows a file");
     else
       text_of(*shown).tell_caret(call);
+  } else if (call.is(_saves)) {
+    tell_saves(call);
   } else if (call.is(_move)) {
     const std::span<const std::string_view> files = call.arguments();
     VP_VIEW::Editor *const editor = holder(files[0]);
@@ -1214,6 +1242,22 @@ const std::string &Text::name() const {
 
 const std::optional<std::string> &Text::project() const {
   return _project;
+}
+
+std::span<const VP_VIEW::Save> Text::saves() const {
+  return _saved;
+}
+
+// A save, named once, at its newest, as the person may save a file many times while a
+// line of claude's runs.
+void Text::keep_save(std::string_view path) {
+  std::erase_if(_saved, [&](const VP_VIEW::Save &save) { return save.path == path; });
+  if (_saved.size() == saves_kept)
+    _saved.erase(_saved.begin());
+  _saved.push_back({.path = std::string(path),
+                    .at = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::system_clock::now().time_since_epoch())
+                              .count()});
 }
 
 bool Text::holds(std::string_view path) const {
@@ -1622,6 +1666,7 @@ void Text::write(VP::Call &call, bool force) {
   }
   std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
   files.save(document.path, text);
+  keep_save(document.path);
   document.disk = std::move(text);
   document.changed = false;
   document.gone = false;
@@ -1655,6 +1700,7 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
                               : from_start(document.path);
   std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
   files.save(path, text);
+  keep_save(path);
   if (document.path == _file) {
     _file = path;
     call.commands().send(std::format("{}: param set {} file {}", _view, _name, path));

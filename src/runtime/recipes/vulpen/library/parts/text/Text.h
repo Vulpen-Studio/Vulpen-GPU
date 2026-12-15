@@ -164,8 +164,11 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
               std::size_t row,
               std::size_t column,
               std::size_t length) override;
+  std::span<const VP_VIEW::Save> saves() const override;
+  void keep_save(std::string_view path);
   void jump(VP::Call &call, VP_VIEW::Editor &editor);
   void tell_caret(VP::Call &call) const;
+  void tell_saves(VP::Call &call) const;
   std::vector<Source> sources(VP::FilePort &files,
                               Listed &listed,
                               const std::string &file,
@@ -232,6 +235,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP::Command _show_tab;
   VP::Command _jump;
   VP::Command _caret;
+  VP::Command _saves;
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset
   std::optional<std::string> _project; // the view its desk is for; none for none
@@ -262,6 +266,8 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;
   std::vector<Document> _documents;
+  // The files it saved, each at its newest save, the newest last, as saves answers them.
+  std::vector<VP_VIEW::Save> _saved;
   // What the editor holds while files have changes, so quit keeps the run; named with the
   // tabs, from the same labels, so a frame allocates nothing for it (CPP10).
   std::string _unsaved;

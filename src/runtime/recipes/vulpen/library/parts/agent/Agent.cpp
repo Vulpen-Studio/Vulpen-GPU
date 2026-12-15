@@ -80,6 +80,10 @@ constexpr std::string_view help_usage = "help [<value>...]";
 // shown, where a part answers them: the graph's selection, and the caret and selection
 // of the editor in focus, so claude knows what this means in a question.
 constexpr std::array<std::string_view, 2> pointed_at{"selected", "caret"};
+// What names the files the person saved in the editors, which the bridge asks for after
+// a Bash line of a turn, so it leaves those saved while the line ran out of the turn's
+// changes: ai revert never takes back a person's save.
+constexpr std::string_view saves_usage = "saves";
 // What names a turn, as the bridge names it back with each file of the turn, by its
 // number; and a run of Claude Code beside the answer, as ai usage starts.
 constexpr std::string_view turn_name = "turn-";
@@ -1054,6 +1058,8 @@ class Agent final : public VP::Operator {
       run(frame, stem, text);
     else if (kind == ".log")
       frame.files().save(reply(stem, ".logged"), _seen.newest(log_room));
+    else if (kind == ".saves")
+      frame.files().save(reply(stem, ".saved"), saves(frame.commands()));
     else if (kind == ".ask")
       asked(frame, stem, text);
     else if (kind == ".session" && chat) {
@@ -1087,6 +1093,15 @@ class Agent final : public VP::Operator {
     const std::vector<std::string> names = files.list((_mailbox / to_agent).string());
     if (std::ranges::find(names, name) != names.end())
       files.remove((_mailbox / to_agent / name).string());
+  }
+
+  // What the saves line answers; none where no part answers it, as the cli alone seats
+  // no editor.
+  static std::string saves(VP::CommandPort &commands) {
+    const std::vector<VP::Usage> usages = commands.usages();
+    return std::ranges::find(usages, saves_usage, &VP::Usage::usage) == usages.end()
+               ? std::string()
+               : commands.send(saves_usage);
   }
 
   std::string reply(const std::string &stem, std::string_view kind) const {

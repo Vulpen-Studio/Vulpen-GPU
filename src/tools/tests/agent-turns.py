@@ -22,7 +22,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 AGENT = Path(__file__).resolve().parents[1] / "claude" / "agent.py"
@@ -38,6 +40,7 @@ def bridge():
 
 
 agent = bridge()
+SAVES_WAIT = agent.SAVES_WAIT_SECONDS  # as a run's part answers the saves line within it
 
 
 def git(top: Path, *arguments: str) -> str:
@@ -147,6 +150,47 @@ def kept(scratch: Scratch, chat: str) -> list[str]:
     if not git(scratch.top, "for-each-ref", ref).strip():
         return []
     return git(scratch.top, "show", "--name-only", "--format=", ref).split()
+
+
+class Person:
+    """The person saving files in Vulpen's editor while turns run, and the part answering
+    the bridge's saves with them, as the text part's saves line names them, from a
+    thread, as the part answers at its next look."""
+
+    def __init__(self, scratch: Scratch):
+        self.scratch, self.rows, self.done = scratch, [], threading.Event()
+        (scratch.box / ".about").write_text(f"folder {scratch.top}\nsince 0\nbeat 0\n")
+
+    def __enter__(self) -> "Person":
+        agent.SAVES_WAIT_SECONDS = SAVES_WAIT
+        threading.Thread(target=self.answer, daemon=True).start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.done.set()
+        agent.SAVES_WAIT_SECONDS = 0
+
+    def save(self, name: str, text: str, ago: float = 0) -> None:
+        """The file saved, ago seconds before now as its row names it."""
+        self.scratch.write(name, text)
+        at = datetime.now(timezone.utc) - timedelta(seconds=ago)
+        self.rows.append(f"{name}, saved at {at.strftime(agent.SAVED_AT)[:-3]}Z")
+
+    def answer(self) -> None:
+        while not self.done.wait(0.01):
+            for asked in (self.scratch.box / ".vulpen").glob("*.saves"):
+                reply = self.scratch.box / ".agent" / f"{asked.stem}.saved"
+                reply.parent.mkdir(exist_ok=True)
+                part = reply.with_name(f"{reply.name}.part")
+                part.write_text("".join(f"{row}\n" for row in self.rows), encoding="utf-8")
+                os.replace(part, reply)
+                asked.unlink()
+
+
+def files_of(scratch: Scratch, chat: str) -> list[str]:
+    """The files the conversation's newest kept turn changed, as its commit holds them."""
+    return git(scratch.top, "show", "--name-only", "--format=",
+               agent.history(scratch.chats, chat)).split()
 
 
 def said(scratch: Scratch) -> list[str]:
@@ -412,6 +456,34 @@ def edit_while_line_runs(scratch: Scratch) -> None:
     expect("#2 keeps", kept(scratch, "2"), ["b.txt"])
 
 
+def save_while_line_runs(scratch: Scratch) -> None:
+    """The person's saves in Vulpen's editor while a turn's Bash line runs stay theirs,
+    one the line wrote again after the save too: the turn keeps, and revert takes back,
+    the line's other change alone."""
+    with Person(scratch) as person:
+        one = Turn(scratch, "1")
+        one.bash(lambda: (scratch.write("a.txt", a_txt({3: "sed 3"})),
+                          person.save("b.txt", numbered("b.txt", {4: "person 4"})),
+                          person.save("c.txt", "person's\n"),
+                          scratch.write("c.txt", "person's\nand the line's\n")))
+        one.end("sed a.txt")
+    expect("#1's commit", files_of(scratch, "1"), ["a.txt"])
+    expect("taken back", agent.taken_back(scratch.box, "1"), "· took back #1's turn: a.txt")
+    expect("the person's saves", (scratch.read("b.txt"), scratch.read("c.txt")),
+           (numbered("b.txt", {4: "person 4"}), "person's\nand the line's\n"))
+
+
+def save_before_line_counts(scratch: Scratch) -> None:
+    """A file the person saved before a Bash line began is the line's to change: the
+    turn keeps it."""
+    with Person(scratch) as person:
+        person.save("b.txt", numbered("b.txt", {4: "person 4"}), ago=60)
+        one = Turn(scratch, "1")
+        one.bash(lambda: scratch.write("b.txt", numbered("b.txt", {4: "person 4", 9: "sed 9"})))
+        one.end("sed b.txt")
+    expect("#1's commit", files_of(scratch, "1"), ["b.txt"])
+
+
 def person_not_checked(scratch: Scratch) -> None:
     """The person's save of a running turn's line is never held; the line is theirs
     then, so another turn's edit of it goes."""
@@ -492,7 +564,8 @@ CASES = [works_in_the_repository, fence_refuses, different_lines_both_go, same_l
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
-         failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs]
+         failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
+         save_before_line_counts]
 
 
 def main() -> None:
@@ -500,6 +573,9 @@ def main() -> None:
     os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
     os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
     os.environ[agent.PROGRAM_SET] = ""  # no usage fetch asks the person's Claude Code
+    # No part answers the bridge's saves here, but where a case stands in for it, so a
+    # Bash line waits for none.
+    agent.SAVES_WAIT_SECONDS = 0
     for case in CASES:
         with tempfile.TemporaryDirectory() as folder:
             case(Scratch(Path(folder)))

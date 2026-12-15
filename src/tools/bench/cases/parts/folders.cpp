@@ -89,6 +89,9 @@ public:
   const std::optional<std::string> &project() const override {
     return _project;
   }
+  std::span<const VP_VIEW::Save> saves() const override {
+    return {};
+  }
 
 private:
   std::string _name;

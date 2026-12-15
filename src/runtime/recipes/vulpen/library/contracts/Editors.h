@@ -21,6 +21,14 @@ namespace VP_VIEW {
 // them with it.
 enum class Beside : std::uint8_t { left, right, all };
 
+// A file an editor saved: its absolute path, and when, in milliseconds since the epoch,
+// as the system's clock and the files' times count it, so a program outside vulpen
+// tells whether it was saved while it ran.
+struct Save {
+  std::string path;
+  std::int64_t at = 0;
+};
+
 // An editor a text part is, as the text node that answers the editor's commands reaches
 // it: a command has one owner, so one node registers them and acts on the editor in
 // focus, or the one in focus last, of the desk shown, however many editors a view seats.
@@ -68,6 +76,9 @@ public:
   // The view its desk is for, : the start view, as its project param names it; none for
   // one of no desk. Its desk shows while that view, or one inside it, is current.
   virtual const std::optional<std::string> &project() const = 0;
+  // The files it saved last, each once, at its newest save, the newest last, so a program
+  // changing files beside the person tells their saves from its own changes.
+  virtual std::span<const Save> saves() const = 0;
 
 protected:
   ~Editor() = default;
