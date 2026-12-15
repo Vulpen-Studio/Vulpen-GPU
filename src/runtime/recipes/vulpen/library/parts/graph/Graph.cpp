@@ -373,7 +373,7 @@ float corner_in(const VP_VIEW::Rect &box, float most) {
 }
 
 // What control does over a box's image while it is held there, so a press or a turn that
-// moves nothing says why: whole, the image fills its box and no edge shows (5c), so only
+// moves nothing says why: whole, the image fills its box and no edge shows, so only
 // the wheel up brings it nearer, and a drag moves it once it is.
 std::string told_look(const std::string &image, float zoom) {
   if (zoom <= 1.0f)
@@ -1413,7 +1413,7 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
              !on_interacting(_pointer))
       _zooming = _pointer;
   } else if (event.kind == VP::Event::Kind::wheel && room && inside(*_area, _pointer)) {
-    // With control over a box's image, the image zooms about the pointer (5c); over one
+    // With control over a box's image, the image zooms about the pointer; over one
     // that takes the pointer, its project turns it, as the hand gives it.
     if (on_interacting(_pointer))
       return;
@@ -1470,7 +1470,7 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
     return;
   }
   if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
-    _panning = at; // its image goes with the pointer until let go (5c)
+    _panning = at; // its image goes with the pointer until let go
     return;
   }
   const bool chosen_here = _selected_in == _shown && !_selection.empty();
