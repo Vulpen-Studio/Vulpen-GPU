@@ -5,6 +5,7 @@
 #include "Relations.h"
 
 #include "runtime/View.h"
+#include "shared/Ids.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
@@ -101,40 +102,15 @@ std::string_view trim(std::string_view text) {
   return text.substr(first, text.find_last_not_of(blanks) - first + 1);
 }
 
-// An id as a document defines it and a file cites it: capitals, then two digits or
-// three, as RV00 or CPP12.
-constexpr std::size_t id_letters_most = 5;
-constexpr std::size_t id_digits_least = 2;
-constexpr std::size_t id_digits_most = 3;
-
-std::size_t id_length(std::string_view text, std::size_t at) {
-  std::size_t end = at;
-  while (end < text.size() && text[end] >= 'A' && text[end] <= 'Z')
-    ++end;
-  const std::size_t letters = end - at;
-  while (end < text.size() && text[end] >= '0' && text[end] <= '9')
-    ++end;
-  const std::size_t digits = end - at - letters;
-  const bool word =
-      end == text.size() || !std::isalnum(static_cast<unsigned char>(text[end]));
-  return letters > 0 && letters <= id_letters_most && digits >= id_digits_least &&
-                 digits <= id_digits_most && word
-             ? end - at
-             : 0;
-}
-
-// The ids a document defines, each to the document: a bullet that starts with one in
-// bold, as - **RV00** or - **V05 Features are recipes.**
+// The ids a document defines, each to the document, as shared/Ids.h reads a row that
+// defines one, so the terminal agrees.
 void define(std::string_view text,
             const std::string &document,
             std::map<std::string, std::string, std::less<>> &ids) {
-  constexpr std::string_view bullet = "- **";
   for (std::size_t at = 0; at < text.size();) {
     const std::size_t end = std::min(text.find('\n', at), text.size());
-    if (const std::string_view line = trim(text.substr(at, end - at));
-        line.starts_with(bullet))
-      if (const std::size_t length = id_length(line, bullet.size()); length > 0)
-        ids.try_emplace(std::string(line.substr(bullet.size(), length)), document);
+    if (const std::string_view id = defined_id(text.substr(at, end - at)); !id.empty())
+      ids.try_emplace(std::string(id), document);
     at = end + 1;
   }
 }
@@ -155,11 +131,10 @@ void line_relations(Listed &listed,
 void cite(std::string_view line,
           const std::map<std::string, std::string, std::less<>> &ids,
           const Add &add) {
-  constexpr std::string_view capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   if (ids.empty())
     return;
-  for (std::size_t at = line.find_first_of(capitals); at != std::string_view::npos;
-       at = line.find_first_of(capitals, at + 1)) {
+  for (std::size_t at = line.find_first_of(id_capitals); at != std::string_view::npos;
+       at = line.find_first_of(id_capitals, at + 1)) {
     if (at > 0 && std::isalnum(static_cast<unsigned char>(line[at - 1])))
       continue;
     if (const std::size_t length = id_length(line, at); length > 0) {

@@ -3364,9 +3364,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         });
   }
 
-  // The IDs the ids files define, each where a row's first bold words start with it, as
-  // the principles and requirements define theirs as **V07**; a file that cannot be
-  // read warns, naming why (A02).
+  // The IDs the ids files define, each at the row that defines it, as shared/Ids.h reads
+  // the principles and requirements, so relations agrees; a file that cannot be read
+  // warns, naming why (A02).
   void read_ids(VP::Cook &frame) {
     _ids.clear();
     for (const std::string &file : _id_files) {
@@ -3378,16 +3378,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         continue;
       }
       const std::vector<std::string_view> lines = lines_of(text);
-      for (std::size_t row = 0; row < lines.size(); ++row) {
-        const std::size_t open = lines[row].find(bold);
-        if (open == std::string_view::npos)
-          continue;
-        const std::string_view after = lines[row].substr(open + bold.size());
-        const std::string_view id =
-            after.substr(0, std::min(after.find_first_of(" *"), after.size()));
-        if (id_like(id))
+      for (std::size_t row = 0; row < lines.size(); ++row)
+        if (const std::string_view id = defined_id(lines[row]); !id.empty())
           _ids.try_emplace(std::string(id), Defined{file, row + 1});
-      }
     }
   }
 

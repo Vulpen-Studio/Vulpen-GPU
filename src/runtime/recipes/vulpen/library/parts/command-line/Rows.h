@@ -2,6 +2,7 @@
 
 #include "contracts/Palette.h"
 #include "runtime/Operator.h"
+#include "shared/Ids.h"
 #include "shared/Printed.h"
 #include "shared/Scroll.h"
 #include "shared/Words.h"
@@ -180,12 +181,7 @@ struct Pointed {
 
   bool operator==(const Pointed &) const = default;
 };
-// An ID's capitals, as V, RV or GLSL, and the two digits after them.
-constexpr std::size_t id_letters_most = 4;
-constexpr std::size_t id_digits = 2;
-constexpr std::string_view capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 constexpr std::string_view digits = "0123456789";
-constexpr std::string_view bold = "**"; // around an ID where a file defines it
 
 // What a path, an ID or the row and column after a path are made of.
 bool path_byte(char byte) {
@@ -211,14 +207,6 @@ bool path_like(std::string_view word, bool quoted) {
   const std::string_view name = word.substr(slash + 1); // npos + 1 is 0
   const std::size_t dot = name.rfind('.');
   return dot != std::string_view::npos && dot > 0 && dot + 1 < name.size();
-}
-
-// Whether a word is an ID, as V07 or RV10: capitals, then two digits.
-bool id_like(std::string_view word) {
-  const std::size_t letters = std::min(word.find_first_not_of(capitals), word.size());
-  return letters >= 1 && letters <= id_letters_most &&
-         word.size() == letters + id_digits &&
-         word.substr(letters).find_first_not_of(digits) == std::string_view::npos;
 }
 
 // The references a row holds, in order: each span between backticks, whole; past them,
