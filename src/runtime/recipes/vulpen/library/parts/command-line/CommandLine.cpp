@@ -2794,6 +2794,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         row.role = worked_role;
       if (row.look == Look::plain && text.starts_with(removed_mark))
         row.role = refused_role;
+      diff_row(row);
       return keep(std::move(row));
     }
     _rows.helping = asks_help(text.substr(blanks + ran_mark.size()));
@@ -2808,6 +2809,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   static Shown spoken(Shown row) {
     row.spoken = true;
     return row;
+  }
+
+  // A step says whether its rows are a diff; a row of one put in shows in the green of
+  // a line that worked, one taken out in the red of one refused; any other row ends it.
+  void diff_row(Shown &row) {
+    const std::string_view words = std::string_view(row.text).substr(row.lead);
+    if (row.look == Look::step)
+      _rows.diffing = std::ranges::any_of(
+          diff_steps, [&](std::string_view step) { return words.starts_with(step); });
+    else if (row.look != Look::result)
+      _rows.diffing = false;
+    else if (_rows.diffing && words.starts_with(put_in))
+      row.role = worked_role;
+    else if (_rows.diffing && words.starts_with(taken_out))
+      row.role = refused_role;
   }
 
   // Whether a row a node printed heads those under it: flush left, short, ending in a

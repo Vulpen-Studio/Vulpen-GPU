@@ -104,8 +104,11 @@ READS_WAIT = 1.0
 # What a step printed shows under it, its first rows, the rest counted, so a person
 # follows what each command did; each row after this mark, which a terminal draws as a
 # bar down from the step's dot. A step whose output only says it worked, as an edit's,
-# shows none, but its error.
+# shows in its place the change it made, as diff rows, but its error.
 RESULT_ROWS = 4
+# An edit's or a write's diff rows under its step, as Claude Code's own editors show a
+# change as it lands; past them, the rest counted, which ai diff opens whole.
+DIFF_ROWS = 24
 RESULT_MARK = "\u2502 "
 STEP_MARK = "\u00b7 "  # before a step's row, as the part marks it
 # The whole of what a step printed past those rows goes to a numbered file here, from
@@ -168,6 +171,12 @@ SUBJECT_MOST = 72  # of a turn's commit's first line, as git log --oneline shows
 # touched three beats was left by a bridge that ended without its end.
 OWNS = ".owns"
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
+# What a file a write replaces held, as the guard before it found it, in the mailbox by
+# the turn and the use, <turn>.<use>.before, so the write's diff counts from it: the
+# bridge sees the use as Claude Code starts it, which may be after the write. None kept
+# for a file past BEFORE_MOST bytes, whose diff would not show anyway.
+BEFORE = ".before"
+BEFORE_MOST = 1 << 20
 # What the conversation runs through, which its own turns may read but never change: the
 # parts whose swap cuts it, the agent part's ending the answer, the command-line part's
 # clearing the terminal, the text part's dropping an editor's unsaved changes; and each
@@ -651,6 +660,8 @@ def ask(box: Path, turn: str) -> None:
         finally:
             (box / f"{turn}.told").unlink(missing_ok=True)
             (box / f"{turn}{OWNS}").unlink(missing_ok=True)
+            for kept in box.glob(f"{turn}.*{BEFORE}"):  # writes a stop left unread
+                kept.unlink(missing_ok=True)
         post(box, "say", f"{turn}\n{said}")
     finally:
         post(box, "end", turn)
@@ -1389,6 +1400,8 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
         path = given.get("file_path") or given.get("notebook_path")
     except (ValueError, AttributeError):
         return
+    if tool == "Write" and path:
+        keep_before(box, turn, str(edit.get("tool_use_id", "")), path)
     owns = owning(box, turn)
     where = from_top(owns["top"], path) if owns and path and tool != "NotebookEdit" else None
     end, told, running = time.monotonic() + EDIT_WAIT_SECONDS, False, box / f"{turn}.told"
@@ -1424,6 +1437,35 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
             return
         time.sleep(POLL_SECONDS * 10)
     own_files(box, turn, [path] if path else [])
+
+
+def before_file(box: Path, turn: str, use: str) -> Path | None:
+    """Where a write's file before it is kept; none for a use id that is no plain name."""
+    return box / f"{turn}.{use}{BEFORE}" if re.fullmatch(r"[A-Za-z0-9_-]+", use) else None
+
+
+def keep_before(box: Path, turn: str, use: str, path: str) -> None:
+    """What the file a write replaces holds now, an empty file for none there yet."""
+    kept = before_file(box, turn, use)
+    try:
+        if kept and (not Path(path).exists() or Path(path).stat().st_size <= BEFORE_MOST):
+            written(kept, Path(path).read_text(encoding="utf-8", errors="replace")
+                    if Path(path).exists() else "")
+    except OSError:
+        pass  # the bridge diffs against the file as it reads it then
+
+
+def taken_before(box: Path, turn: str, use: str) -> str | None:
+    """What the guard kept of a write's file, gone once read; None where it kept none."""
+    kept = before_file(box, turn, use)
+    try:
+        if kept is None:
+            return None
+        was = kept.read_text(encoding="utf-8", errors="replace")
+        kept.unlink(missing_ok=True)
+        return was
+    except OSError:
+        return None
 
 
 def wrote(box: Path, turn: str) -> None:
@@ -1715,20 +1757,25 @@ class Telling:
             post(self.box, "say", "".join(f"{line}\n" for line in [self.turn, *lines]))
             self.between = bool(self.uses and self.uses[0]["told"])
 
-    def use(self, use: str, step: str, quiet: bool) -> None:
-        """A step whose output comes later, by the id of its use."""
+    def use(self, use: str, step: str, quiet: bool, given: dict) -> None:
+        """A step whose output comes later, by the id of its use; a quiet one's input, and
+        its diff as the file reads now, which a write's guard may have kept better."""
         with self.lock:
             self.tell_reads()
             self.uses.append({"id": use, "step": step, "quiet": quiet, "told": False,
-                              "rows": None})
+                              "rows": None, "given": given,
+                              "diff": diff_shown(given) if quiet else []})
             self.tell_uses()
 
     def result(self, use: str, content, failed: bool) -> None:
         with self.lock:
             for each in self.uses:
-                if each["id"] == use:
-                    each["rows"] = ([] if each["quiet"] and not failed
-                                    else printed(content, each["step"], self.start))
+                if each["id"] == use and each["quiet"] and not failed:
+                    was = taken_before(self.box, self.turn, use)
+                    each["rows"] = (each["diff"] if was is None
+                                    else diff_shown(each["given"], was))
+                elif each["id"] == use:
+                    each["rows"] = printed(content, each["step"], self.start)
             self.tell_uses()
 
     def tell_uses(self) -> None:
@@ -1836,8 +1883,9 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
                 if use:
                     telling.say(lines)
                     lines = []
-                    telling.use(block.get("id", ""), f"· {third_person(use)}",
-                                block.get("name", "") in QUIET)
+                    quiet = block.get("name", "") in QUIET
+                    telling.use(block.get("id", ""), f"· {third_person(use)}", quiet,
+                                block.get("input") or {} if quiet else {})
         if lines:
             telling.say(lines)
     elif kind == "user" and isinstance(event.get("message", {}).get("content"), list):
@@ -1901,9 +1949,10 @@ def changed(old: str, new: str) -> list[str]:
     return rows
 
 
-def edit_rows(given: dict) -> list[str] | None:
+def edit_rows(given: dict, was: str | None = None) -> list[str] | None:
     """An edit's or a write's diff rows, or None for another tool: a write of a file that
-    is there shows against it; a new one, as all put in."""
+    is there shows against it, or against what it held as was gives it; a new one, as
+    all put in."""
     if "old_string" in given or "edits" in given:
         rows = []
         for edit in given.get("edits") or [given]:
@@ -1912,11 +1961,23 @@ def edit_rows(given: dict) -> list[str] | None:
         return rows
     if "content" in given and "file_path" in given:
         try:
-            was = Path(given["file_path"]).read_text(encoding="utf-8", errors="replace")
+            was = was if was is not None else Path(given["file_path"]).read_text(
+                encoding="utf-8", errors="replace")
         except OSError:
             was = ""
         return changed(was, str(given["content"]))
     return None
+
+
+def diff_shown(given: dict, was: str | None = None) -> list[str]:
+    """An edit's diff rows as its step shows them once it worked: as long as a step's,
+    the first DIFF_ROWS of them, the rest counted."""
+    rows = [row.expandtabs(2).rstrip().translate(ASCII)[:STEP_MOST]
+            for row in edit_rows(given, was) or []]
+    if len(rows) > DIFF_ROWS + 1:
+        rows = rows[:DIFF_ROWS] + [f"... {len(rows) - DIFF_ROWS} more lines: "
+                                   "`ai diff` opens the turn's change whole"]
+    return rows
 
 
 def details(given: dict, most: int = QUESTION_LINES) -> list[str]:

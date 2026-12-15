@@ -67,6 +67,12 @@ constexpr std::uint32_t refused_role = VP_VIEW::role("error");
 // of one refused, so a person reads an edit before allowing it (A00).
 constexpr std::string_view added_mark = "    + ";
 constexpr std::string_view removed_mark = "    - ";
+// The steps whose rows are the diff of the change they made, as the agent part's bridge
+// names an edit and a write, so what a turn changed reads as it lands, its put in and
+// taken out lines in those colors too.
+constexpr std::array<std::string_view, 2> diff_steps{"edits ", "writes "};
+constexpr std::string_view put_in = "+ ";
+constexpr std::string_view taken_out = "- ";
 constexpr std::size_t runs_most = 16; // of color in a row; the rest in its last
 
 // A log line's color: problems in their own, so they stand out as on the console; what
@@ -443,6 +449,7 @@ struct Rows {
   std::string speaker;
   bool printing = false;
   bool helping = false; // the newest rows it printed answer a line of help it ran
+  bool diffing = false; // the newest step it took was a change, its rows a diff
   Block block = Block::none; // the kind of the newest row that is no gap
   // Who the dots wait for, a node or a node's conversation, none for none, and when each
   // began to be waited for, from which the time beside the dots counts; the frame one
