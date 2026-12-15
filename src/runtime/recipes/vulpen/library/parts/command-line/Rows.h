@@ -2,6 +2,7 @@
 
 #include "contracts/Palette.h"
 #include "runtime/Operator.h"
+#include "shared/Printed.h"
 #include "shared/Scroll.h"
 #include "shared/Words.h"
 
@@ -33,21 +34,13 @@ constexpr std::string_view column_gap = "  ";
 constexpr std::string_view manifest_equals = "= "; // after a word's key, as info answers
 constexpr std::string_view prompt_end = "> ";
 constexpr std::string_view output_mark = "{out}"; // a node's lines, as the log marks them
-// What a row a node prints starts with, past its blanks, to show as a line it ran, as a
-// line typed shows, or as a step it took, a dot before it, as the agent part prints them
-// and answers ai; the dot is two bytes the font has no glyph for, so the row keeps * in
-// their place.
-constexpr std::string_view ran_mark = "> ";
-constexpr std::string_view step_mark = "\xc2\xb7 ";
+// What a row a node prints starts with, past its blanks, to show as a line it ran, a step
+// it took, what the step printed or an item of a list, is shared/Printed.h's. The step's
+// dot and the result's bar are bytes the font has no glyph for, so the row keeps these
+// in their place, and a dot and a bar down from it are drawn, so a command and what it
+// printed read as one; an item's bullet is drawn over its -.
 constexpr std::string_view step_kept = "* ";
-// What starts each row of what a step printed, as the agent part shows its first under
-// the step: a bar the font has no glyph for, so the row keeps | in its place, under which
-// a bar is drawn down from the step's dot, so a command and what it printed read as one.
-constexpr std::string_view result_mark = "\xe2\x94\x82 ";
 constexpr std::string_view result_kept = "| ";
-// What starts an item of a list a node prints, whose further rows hang under its words,
-// a bullet drawn over its -.
-constexpr std::string_view item_mark = "- ";
 // After a step's row cut at the area's edge: a step stays one row, however long the
 // command it ran, so the steps read as a list, and a selection still copies it whole; so
 // does each row it printed.

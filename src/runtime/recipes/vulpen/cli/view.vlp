@@ -8,10 +8,13 @@ version = 1
 
 [node "cli"]
 
-# A line starting with ai leaves ai typed for the next, as the ide's terminal does.
+# A line starting with ai leaves ai typed for the next, as the ide's terminal does; ai new
+# starts a conversation, and ai fix asks about a problem, as the agent's words are.
 [node "cli.command-line"]
 recipe = command-line
 param  = sticky=ai
+param  = starts=new
+param  = fixes=fix
 
 # ls lists where the ide's graph is, while the ide runs, as cd answers it: the folder it
 # shows, or the inside of the node it shows.

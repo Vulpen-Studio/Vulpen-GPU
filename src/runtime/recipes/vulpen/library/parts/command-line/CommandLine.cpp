@@ -84,13 +84,12 @@ constexpr std::uint32_t heading_role = VP_VIEW::role("type");
 // none between them. Frames count, as the caret's blink does, so a replay draws them
 // alike (C01).
 constexpr std::string_view waiting_dots = "...";
-// How a node's step starts once its turn ended, as agent.py's done at and stopped at, so
-// it shows as the turn's state, as the dots did.
-constexpr std::array<std::string_view, 2> ended_words{"done at ", "stopped at "};
+// How a node's step starts once its turn ended, as done at, is shared/Printed.h's
+// ended_words, so it shows as the turn's state, as the dots did.
 constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a second
-// After a mark of type wait, what its turn wrote so far, as #3=2.1k, which shows after
-// the time as 2.1k tokens, so a long turn shows how much it is doing, not only how long.
-constexpr char used_mark = '=';
+// After a mark of type wait, what its turn wrote so far, after Printed.h's used_mark, as
+// #3=2.1k, which shows after the time as 2.1k tokens, so a long turn shows how much it is
+// doing, not only how long.
 constexpr std::string_view used_unit = "tokens";
 constexpr std::size_t waited_most = 64; // bytes of the time and tokens, as 59 min 59 s
 // Who a block's rows are, a rail down their left in their color, as the graph's layer
@@ -144,14 +143,7 @@ constexpr std::string_view panel_show = "panel show";
 // one whose claude asks the person, as type asks names it, while it asks.
 constexpr std::string_view unseen_mark = "*";
 constexpr std::string_view asks_mark = " (asks)";
-// The word after a sticky word that starts a conversation, as ai new: words typed in the
-// own tab start one so, unless a tab it started so here holds nothing yet.
-constexpr std::string_view new_word = "new";
-// The word after the first sticky word that a problem's row offers at its right while
-// the pointer is over it, as ai fix: a press begins that line with the problem's rows
-// after it, for the person to send as it is or add to first, so claude is asked only
-// once they send it (A00); past the most bytes the line takes, the rows are cut.
-constexpr std::string_view fix_word = "fix";
+// Past the most bytes the line a problem's fix label begins takes, its rows are cut.
 constexpr std::size_t fix_most = 1000;
 // What a right press on a tab opens, as menu.ini names its sections: a conversation's
 // lines, its #tag pressed, and the terminal's own, its node pressed.
@@ -159,8 +151,6 @@ constexpr std::string_view chat_menu = "chat";
 constexpr std::string_view own_menu = "terminal";
 // Before a command of what a sticky word talks to, as ai /usage, which goes where it is.
 constexpr char command_mark = '/';
-// What starts a conversation's mark, as #3, at the head of what a node prints.
-constexpr char conversation_mark = '#';
 // A step's dot: a third of a cell wide, and never less than two pixels, so it shows; the
 // bar down from it, beside what the step printed, half as wide, and a pixel at least.
 constexpr std::int32_t dot_share = 3;
@@ -617,6 +607,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       for (const std::string_view word : VP::words_in(words))
         _sticky.emplace_back(word);
     }
+    // The app's words for what the first sticky word talks to, none without them: the
+    // word after it that starts a conversation, as ai new, which words typed in the own
+    // tab start one with, unless a tab it started so here holds nothing yet; and the one
+    // a problem's row offers at its right while the pointer is over it, as ai fix, whose
+    // press begins that line with the problem's rows after it, for the person to send as
+    // it is or add to first, so what it talks to is asked only once they send it (A00).
+    _starts = node.sets("starts") ? node.param<std::string>("starts") : std::string();
+    _fix_word = node.sets("fixes") ? node.param<std::string>("fixes") : std::string();
     // Only the one on the terminal registers help, complete and clear, as a command has
     // one owner; a terminal in a window sends them as it sends any line.
     if (!_window) {
@@ -701,30 +699,28 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _wait =
         node.command("type wait [<value>...]",
                      "shows dots running behind the head of the line typed, on the row "
-                     "above it, while a node works, as the agent part sends while "
-                     "claude thinks: the "
-                     "node, then each of its conversations working, as #3, whose rows "
+                     "above it, while a node works: the node, then each of its "
+                     "conversations working, as #3, whose rows "
                      "show under its name and mark, with what its turn wrote so far "
                      "after =, as #3=2.1k, shown beside the time as 2.1k tokens; alone, "
                      "takes them away");
-    _asks = node.command("type asks [<value>...]",
-                         "marks the tab of each conversation whose claude asks the "
-                         "person, as the agent part sends while claude waits for ai yes "
-                         "or no: the node, then each conversation asking, as #3, whose "
-                         "tab reads (asks); alone, takes the marks away");
-    _status =
-        node.command("type status [<value>...]",
-                     "shows the words at the right of each terminal's line, muted, "
-                     "where the line leaves room, as the agent part sends the plan's "
-                     "use from its start on; alone, takes them away; after a "
-                     "conversation's number, as #3, the words its tab shows before "
-                     "them, as the agent part sends its model and effort");
+    _asks =
+        node.command("type asks [<value>...]",
+                     "marks the tab of each conversation that asks the person, while "
+                     "a node waits for their answer: the node, then each conversation "
+                     "asking, as #3, whose tab reads (asks); alone, takes the marks "
+                     "away");
+    _status = node.command("type status [<value>...]",
+                           "shows the words at the right of each terminal's line, muted, "
+                           "where the line leaves room; alone, takes them away; after a "
+                           "conversation's number, as #3, the words its tab shows before "
+                           "them, as its settings");
     _end = node.command("type end <value>...",
-                        "takes the tab of the conversation the line names, as ai #3, "
-                        "with its rows and its line, from the terminal holding it, as "
-                        "the agent part sends once ai remove removed it, and as the "
-                        "tab's close does; a terminal's own tab talking in it stays, "
-                        "its terminal again, as ai end sends");
+                        "takes the tab of the conversation the line names, a sticky "
+                        "word and its mark, as #3, with its rows and its line, from the "
+                        "terminal holding it, as a node sends once the conversation "
+                        "went, and as the tab's close does; a terminal's own tab talking "
+                        "in it stays, its terminal again");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -1286,8 +1282,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // shift held.
   void point(VP::Cook &frame) {
     const Grid grid = this->grid();
-    _fixes =
-        !_sticky.empty() && problem_at(grid) && names_command(frame, _sticky.front());
+    _fixes = !_sticky.empty() && !_fix_word.empty() && problem_at(grid) &&
+             names_command(frame, _sticky.front());
     for (const VP::Event &event : frame.input().events()) {
       const bool inside = VP_VIEW::contains(*_area, _pointer);
       if (event.kind == VP::Event::Kind::pointer) {
@@ -2185,8 +2181,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // number, from the line begun that brings it here, which the own tab talks in from
   // now; 0 where none came here.
   std::size_t started(VP::Cook &frame, std::string_view word) {
+    if (_starts.empty())
+      return 0;
     const std::size_t brought = _brought.size();
-    run(frame, std::format("{} {}", word, new_word));
+    run(frame, std::format("{} {}", word, _starts));
     const std::size_t chat = begun_since(brought);
     if (chat > 0 && !_kept_tabs.of(chat))
       talk_in_own(frame, chat);
@@ -3174,7 +3172,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::optional<std::size_t> row = _fixes ? problem_at(grid) : std::nullopt;
     const auto cells =
         static_cast<std::int32_t>(_sticky.empty() ? 0 : _sticky.front().size() + 1) +
-        static_cast<std::int32_t>(fix_word.size());
+        static_cast<std::int32_t>(_fix_word.size());
     if (!row || grid.columns < 2 * cells)
       return std::nullopt;
     const glm::ivec2 cell(_font->font.cell);
@@ -3202,7 +3200,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       --first;
     while (last + 1 < _rows.scrollback.size() && _rows.scrollback[last + 1].problem)
       ++last;
-    std::string line = std::format("{} {}:", _sticky.front(), fix_word);
+    std::string line = std::format("{} {}:", _sticky.front(), _fix_word);
     for (std::size_t at = first; at <= last && line.size() < fix_most; ++at)
       if (const std::string_view text = VP::trim(_rows.scrollback[at].text);
           !text.empty())
@@ -3454,7 +3452,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
               .role = VP_VIEW::role("highlight")},
              _sticky.front());
     text.append(" ");
-    text.append(fix_word);
+    text.append(_fix_word);
     if (_hovered && _hovered->reference.kind == Points::fix)
       rects[count++] = {.offset =
                             label.offset +
@@ -4483,8 +4481,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   std::string new_chat_line() const override {
-    return _sticky.empty() ? std::string()
-                           : std::format("{} {}", _sticky.front(), new_word);
+    return _sticky.empty() || _starts.empty()
+               ? std::string()
+               : std::format("{} {}", _sticky.front(), _starts);
   }
 
   static std::string waits_answer(std::span<const std::string_view> words) {
@@ -4806,6 +4805,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::string _checked;
   std::pair<std::size_t, std::size_t> _unknown{};
   std::vector<std::string> _sticky; // the words that stay typed, from its sticky param
+  std::string _starts;              // the word starting a conversation, its starts param
+  std::string _fix_word;            // the word a problem offers, its fixes param
   // As a find bar: the node whose control+f opens it, held as its keys say, the view its
   // lines go to, whether it is open, what the last find answered, and the Rect it leaves
   // the host.

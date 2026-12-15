@@ -1,5 +1,7 @@
 #pragma once
 
+#include "shared/Printed.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <format>
@@ -18,17 +20,8 @@ namespace {
 // "Let your speech be alway with grace, seasoned with salt, that ye may know how ye ought
 // to answer every man." Colossians 4:6
 
-// What ai's receipts start with, as the bridge marks Claude's steps, so a terminal shows
-// them muted, as steps of the turn, apart from what Claude says; and what starts an item
-// of a list Claude writes.
-constexpr std::string_view step_mark = "\xc2\xb7 ";
-constexpr std::string_view item_mark = "- ";
-// What starts each row of what a step printed, as the bridge shows its first under it,
-// which a terminal draws as a bar down from the step's dot.
-constexpr std::string_view result_mark = "\xe2\x94\x82 ";
-// What a line the agent runs shows before it, as the terminal shows a line a node ran,
-// and before each line it answered, so the answer hangs under the line.
-constexpr std::string_view ran_mark = "> ";
+// Before each line a line the agent ran answered, under the line's ran_mark, so the
+// answer hangs under the line; the marks a terminal reads are in shared/Printed.h.
 constexpr std::string_view answer_indent = "  ";
 // A conversation's log keeps the last of what the terminal showed of it, fewer rows than
 // a terminal keeps, so a log shown again leaves rows above it (A03).
@@ -42,7 +35,8 @@ constexpr std::size_t said_most = 500;
 class Said {
 public:
   explicit Said(std::size_t number = 0)
-      : _mark(number == 0 ? std::string() : std::format("#{}", number)) {}
+      : _mark(number == 0 ? std::string()
+                          : std::format("{}{}", conversation_mark, number)) {}
 
   // A line to the log and the conversation's log; a blank one first where claude's words
   // turn to its steps, with what they printed, or back, and between the items of a list,

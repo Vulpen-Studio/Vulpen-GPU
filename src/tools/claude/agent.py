@@ -47,7 +47,9 @@ renames it, so the other never reads half of one; the reader removes what it rea
   .about       where the run started, since when, and its beat, every two seconds
   .vulpen/S.K  what Vulpen reads, each but log and job naming its turn first, as turns of
                several conversations answer at once: say (lines to print), session (the
-               conversation's id), end (a turn ended), run (a line to run as typed, and
+               conversation's id), end (a turn ended: then done or stopped, the clock
+               and, done, its seconds, and a line of the model and the context, which the
+               part shows in the words a terminal reads), run (a line to run as typed, and
                allowed after it once the person allowed it), log (asks for the log), ask
                (a question for the person), beat (the turn's bridge lives), status (the
                plan's use, once a turn ended or usage fetched it, its turn then empty),
@@ -659,19 +661,21 @@ def prompt(fields: dict[str, str], log: list[str], selected: list[str] = ()) -> 
 def ask(box: Path, turn: str) -> None:
     """Never ends without an end, so the part takes the next ai, though the say before
     it failed; what went wrong it says."""
+    end = ""
     try:
         try:
-            said = answer(box, turn)
-        except Exception as failure:  # noqa: BLE001: whatever it was, the terminal names it
-            said = f"claude: the bridge failed: {failure}"
+            said, end = answer(box, turn)
+        except Exception as failed:  # noqa: BLE001: whatever it was, the terminal names it
+            said = f"claude: the bridge failed: {failed}"
         finally:
             (box / f"{turn}.told").unlink(missing_ok=True)
             (box / f"{turn}{OWNS}").unlink(missing_ok=True)
             for kept in box.glob(f"{turn}.*{BEFORE}"):  # writes a stop left unread
                 kept.unlink(missing_ok=True)
-        post(box, "say", f"{turn}\n{said}")
+        if said.strip():
+            post(box, "say", f"{turn}\n{said}")
     finally:
-        post(box, "end", turn)
+        post(box, "end", f"{turn}\n{end}" if end else turn)
     status(box, turn)
 
 
@@ -1544,13 +1548,14 @@ def default_is(box: Path, turn: str, model: str) -> None:
         post(box, "model", f"{turn}\n{model.removeprefix('claude-')}")
 
 
-def answer(box: Path, turn: str) -> str:
+def answer(box: Path, turn: str) -> tuple[str, str]:
+    """What the turn says, and how it ended, as ending gives it for the part's end."""
     fields, blocks = read_turn(box / ".agent" / f"{turn}.turn")
     fields["turn"] = turn
     try:
         program = claude_program()
     except LookupError as missing:
-        return str(missing)
+        return str(missing), ""
     environment = {key: value for key, value in os.environ.items()
                    if key not in API_KEYS + INHERITED}
     if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
@@ -1602,8 +1607,9 @@ def answer(box: Path, turn: str) -> str:
         relaying.join(timeout=1)
     changed = turn_end(box, turn, fields, before)
     ran = f", on {seen['model']}" if seen.get("model") else ""
-    return changed + closing(result, stopped.is_set(), errors, process.returncode,
-                             time.monotonic() - began, ran + held(result, seen))
+    return (changed + failure(result, stopped.is_set(), errors, process.returncode),
+            ending(result, stopped.is_set(), time.monotonic() - began,
+                   ran + held(result, seen)))
 
 
 def turn_end(box: Path, turn: str, fields: dict[str, str],
@@ -2141,15 +2147,23 @@ def meter(share: float, cells: int = 10) -> str:
     return f"[{'=' * filled}{'-' * (cells - filled)}] {percent}%"
 
 
-def closing(result: dict | None, stopped: bool, errors: list[str], code: int,
-            seconds: float, context: str = "") -> str:
-    """The turn's last line, past a blank one, so it stands apart as ai's receipt does,
-    with the model it ran on and how full the context is then."""
+def ending(result: dict | None, stopped: bool, seconds: float, context: str = "") -> str:
+    """How the turn ended, for the part, which shows it in the words a terminal reads a
+    turn's end by: done or stopped, the clock and, done, its seconds; then the model it
+    ran on and how full the context is. None for a turn that failed, which says why."""
     ended = time.strftime("%H:%M:%S")  # the person's own clock, as the ask's answer
     if stopped:
-        return f"\n· stopped at {ended}{context}"
+        return f"stopped {ended}\n{context}"
     if result and not result.get("is_error"):
-        return f"\n· done at {ended} in {round(seconds)} s{context}"
+        return f"done {ended} {round(seconds)}\n{context}"
+    return ""
+
+
+def failure(result: dict | None, stopped: bool, errors: list[str], code: int) -> str:
+    """Why a turn failed, past a blank line, so it stands apart; nothing for one done or
+    stopped, whose end says so."""
+    if stopped or (result and not result.get("is_error")):
+        return ""
     said = (result or {}).get("errors") or [(result or {}).get("result") or ""]
     said = [line for line in said if line] or [line.strip() for line in errors[-3:]]
     return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")

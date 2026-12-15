@@ -1,9 +1,10 @@
 # The command-line part: one node whose operator is CommandLine. Its param on says where
-# it is: on the terminal it is the CLI; in a window it reads the input port and draws in
-# the Rect its area gives, through rects and glyphs, printing what Tab completes among the
-# rows it shows, and hands a panel its tab, named by the title param a window needs. As a
-# find bar, on=find, its host param names the node whose control+f opens it, and its finds
-# param, which it may go without, the command its words go to, find unless set. Its
+# it is: on the terminal it is the CLI; in a window it reads the input port and lays out
+# in the Rect its area gives what a screen part draws, printing what Tab completes among
+# the rows it shows, and hands a panel its tab, named by the title param a window needs. As
+# a find bar, on=find, drawing its row itself through rects and glyphs, its host param
+# names the node whose control+f opens it, and its finds param, which it may go without,
+# the command its words go to, find unless set. Its
 # sticky param, which it may go without, names words a line may start with that stay
 # typed for the next line, as sticky=ai; a command of the word typed over them, as
 # ai #1, runs as typed. In a window, the field it is typed in takes
@@ -19,13 +20,15 @@
 # tab, the last of the chain naming it in the param of the terminal of the desk shown
 # and in no other's, so a desk's file brings it back. A conversation's rows show in its
 # tab alone, and a line of one, as ai #3 and words, runs there; words typed in the own
-# tab after a sticky word, as ai and a question, run in a conversation of their own, as
-# ai new starts one, unless a tab it started so still holds nothing. type asks marks the
+# tab after a sticky word, as ai and a question, run in a conversation of their own,
+# begun by the sticky word and the word its starts param names, as ai new, unless a tab it
+# started so still holds nothing, and as typed without that param. type asks marks the
 # tab of each conversation that asks the person, and type begin alone shows the own tab
 # again, as the own tab's press does by panel focus terminal; its close mark hides its
 # panel. A row the log reported as a problem, an error or a warning, shows the first
-# sticky word and fix at its right while the pointer is over it, as ai fix, where that
-# word is a command: a press begins that line in the field with the problem's rows after
+# sticky word and the word its fixes param names at its right while the pointer is over
+# it, as ai fix, where that word is a command and the param set: a press begins that line
+# in the field with the problem's rows after
 # it, for the person to send or add to. Each row of the log shows in one tab: what
 # answers a line shows where the line was typed, and a problem the own tab takes while
 # another shows marks it. As a panel a conversation's tab was dragged into, on=chats, it

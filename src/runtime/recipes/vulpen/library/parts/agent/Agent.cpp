@@ -61,9 +61,6 @@ constexpr std::string_view begin_usage = "type begin";
 // and to mark the tab of each conversation whose claude asks the person.
 constexpr std::string_view wait_usage = "type wait";
 constexpr std::string_view asks_usage = "type asks";
-// After a conversation's mark in type wait, what its turn wrote so far, as #3=2.1k, which
-// a terminal shows beside the time it waited.
-constexpr std::string_view used_mark = "=";
 // What a terminal takes to let go of a removed conversation's tab, wherever it shows, as
 // the part reaches no terminal and a tab goes only by its terminal's own line (A01).
 constexpr std::string_view end_usage = "type end";
@@ -89,6 +86,10 @@ constexpr std::string_view turn_name = "turn-";
 constexpr std::string_view aside_name = "aside-";
 // What the bridge writes after a line the person allowed, as a quit asks them first.
 constexpr std::string_view allowed_mark = "allowed";
+// How a turn ended, as the bridge's end names it before the clock, which the part shows
+// in the words a terminal reads a turn's end by (shared/Printed.h).
+constexpr std::string_view done_state = "done";
+constexpr std::string_view stopped_state = "stopped";
 
 std::string first_line(std::string_view text) {
   return std::string(text.substr(0, text.find('\n')));
@@ -210,7 +211,7 @@ class Agent final : public VP::Operator {
         (rest.empty() || (rest.size() == 1 && number_named(rest[0]).has_value()) ||
          (rest.size() == 2 && rest[0] == "stop" && number_named(rest[1]).has_value())))
       return jobs(call, rest);
-    if (const auto number = head.starts_with(number_mark)
+    if (const auto number = head.starts_with(conversation_mark)
                                 ? number_of<std::size_t>(head.substr(1))
                                 : std::nullopt)
       return go_to(call, *number, rest);
@@ -289,8 +290,8 @@ class Agent final : public VP::Operator {
   // shows that conversation's chat.
   void begin(VP::CommandPort &commands, std::size_t number) const {
     if (number > 0 && takes(commands, begin_usage))
-      commands.send(
-          std::format("{} {} {}{} \"\"", begin_usage, ai_word, number_mark, number));
+      commands.send(std::format(
+          "{} {} {}{} \"\"", begin_usage, ai_word, conversation_mark, number));
   }
 
   // Whether a terminal in a window takes the usage, as type begin.
@@ -420,7 +421,7 @@ class Agent final : public VP::Operator {
     if (takes(call.commands(), end_usage))
       for (const std::size_t number : numbers)
         call.commands().send(
-            std::format("{} {} {}{}", end_usage, ai_word, number_mark, number));
+            std::format("{} {} {}{}", end_usage, ai_word, conversation_mark, number));
     call.reply(std::format("removed {} with {}",
                            named(numbers),
                            numbers.size() == 1 ? "its log" : "their logs"));
@@ -817,7 +818,7 @@ class Agent final : public VP::Operator {
       throw std::runtime_error(
           "no terminal here holds conversations' tabs; ai end takes one in a window");
     call.reply(call.commands().send(
-        std::format("{} {} {}{}", end_usage, ai_word, number_mark, number)));
+        std::format("{} {} {}{}", end_usage, ai_word, conversation_mark, number)));
   }
 
   // The bridge ends Claude's run when it reads the stop; what it said by then still
@@ -898,7 +899,7 @@ class Agent final : public VP::Operator {
     const auto [model, effort] = settings(files, number);
     commands.send(std::format("{} {}{} model {} effort {}",
                               status_usage,
-                              number_mark,
+                              conversation_mark,
                               number,
                               shown_model(model),
                               effort));
@@ -1020,7 +1021,7 @@ class Agent final : public VP::Operator {
     for (const Chat *const chat : _chats.all())
       if (test(*chat))
         line.append(line.size() == usage.size() ? std::format(" {}", _name) : "")
-            .append(std::format(" {}{}", number_mark, chat->number))
+            .append(std::format(" {}{}", conversation_mark, chat->number))
             .append(used && !chat->used.empty()
                         ? std::format("{}{}", used_mark, chat->used)
                         : "");
@@ -1060,7 +1061,7 @@ class Agent final : public VP::Operator {
       remember(frame.files(), *chat, false);
     } else if (kind == ".end") {
       drop_stop(frame.files(), first_line(text));
-      ended(frame, first_line(text));
+      ended(frame, first_line(text), after_first(text));
     } else if (kind == ".status") {
       _status = after_first(text);
       if (takes(frame.commands(), status_usage))
@@ -1234,8 +1235,15 @@ class Agent final : public VP::Operator {
       chat->said.print(detail);
   }
 
-  void ended(VP::Cook &frame, const std::string &turn) {
+  // A turn's end, and the row showing it where its words went, from the end its bridge
+  // posted; one the part ends itself shows none.
+  void ended(VP::Cook &frame, const std::string &turn, std::string_view end = {}) {
     Chat *const chat = _chats.of_turn(turn);
+    if (const std::string row = closing_row(end); !row.empty()) {
+      Said &said = chat ? chat->said : _plain;
+      said.print({});
+      said.print(row);
+    }
     _chats.ended(turn);
     if (!chat || chat->turn != turn)
       return;
@@ -1246,6 +1254,27 @@ class Agent final : public VP::Operator {
     waits(frame.commands());
     chat->said.print({}); // the band's last row, as its first is
     ask_typed(frame, *chat);
+  }
+
+  // The row of a turn's end: its state, the clock it ended at and, done, its seconds, as
+  // the bridge's end gives them on its first line, then what its second adds, as the
+  // model and the context; none for an end that names no state.
+  static std::string closing_row(std::string_view end) {
+    const std::string line = first_line(end);
+    const std::string_view words = line;
+    const std::size_t clock_at = std::min(words.find(' '), words.size());
+    const std::string_view state = words.substr(0, clock_at);
+    const std::string_view rest = words.substr(std::min(clock_at + 1, words.size()));
+    const std::size_t seconds_at = std::min(rest.find(' '), rest.size());
+    const std::string_view clock = rest.substr(0, seconds_at);
+    const std::string_view seconds = rest.substr(std::min(seconds_at + 1, rest.size()));
+    const std::string detail = first_line(after_first(end));
+    if (state == done_state && !clock.empty())
+      return std::format(
+          "{}{}{} in {} s{}", step_mark, done_words, clock, seconds, detail);
+    if (state == stopped_state && !clock.empty())
+      return std::format("{}{}{}{}", step_mark, stopped_words, clock, detail);
+    return {};
   }
 
   // What was typed while claude answered that the bridge handed on too late, as the
@@ -1265,7 +1294,7 @@ class Agent final : public VP::Operator {
   void ask_as_typed(VP::Cook &frame, Chat &chat, const std::string &words) {
     _retyped = chat.number;
     const std::string line =
-        std::format("{} {}{} {}", ai_word, number_mark, chat.number, words);
+        std::format("{} {}{} {}", ai_word, conversation_mark, chat.number, words);
     const bool hosted = !chat.view.empty() && frame.view(chat.view);
     chat.said.echo(frame.commands().send_typed(
         hosted ? std::format("{}: {}", chat.view, line) : line, chat.folder));

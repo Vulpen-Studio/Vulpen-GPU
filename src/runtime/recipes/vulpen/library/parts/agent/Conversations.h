@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/Operator.h"
+#include "shared/Printed.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -47,7 +48,6 @@ constexpr std::array<std::string_view, 4> held_extensions{
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
-constexpr char number_mark = '#';       // before a conversation's number, as ai #3
 constexpr char range_mark = '-';        // between the first and last of a range, as 1-20
 
 std::int64_t seconds_now() {
@@ -79,7 +79,7 @@ template <class Number> std::optional<Number> number_of(std::string_view word) {
 
 // A conversation's number as a word names it, after a # or not.
 std::optional<std::size_t> number_named(std::string_view word) {
-  return number_of<std::size_t>(word.substr(word.starts_with(number_mark) ? 1 : 0));
+  return number_of<std::size_t>(word.substr(word.starts_with(conversation_mark) ? 1 : 0));
 }
 
 // The first and last number a word names: one, as #3, or a range, as 1-20, #1-20 or
@@ -201,7 +201,7 @@ std::string named(std::span<const std::size_t> numbers) {
     text.append(at == 0                    ? ""
                 : at + 1 == numbers.size() ? " and "
                                            : ", ")
-        .append(std::format("{}{}", number_mark, numbers[at]));
+        .append(std::format("{}{}", conversation_mark, numbers[at]));
   return text;
 }
 
