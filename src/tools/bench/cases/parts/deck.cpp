@@ -14,19 +14,21 @@
 // The library's parts/deck: views it holds, one shown in its area: the view presented
 // while it holds that one, else the one its shown param names, else the first hosted. A
 // tab for each view it holds that is hosted, which presents it, and whose close mark lets
-// it go; the shown param following the view presented; the focus following the pane it
-// shows; showing none, it takes the focus at a press in its area.
+// it go, but the one of the view its desk is for, whose mark hides its panel; the shown
+// param following the view presented; the focus following the pane it shows; showing
+// none, it takes the focus at a press in its area.
 
 namespace VP::bench {
 
 namespace {
 
-// The deck d in view v: its holds and shown params as given, none for unset; its area
-// from the dock; a pane of nodes a and b for p1, of c for p2, of e for p3; the keys'
-// typed connected, or not; the view presented, none for empty.
+// The deck d in view v: its holds, shown and project params as given, none for unset;
+// its area from the dock; a pane of nodes a and b for p1, of c for p2, of e for p3; the
+// keys' typed connected, or not; the view presented, none for empty.
 struct Setup {
   std::optional<std::string> holds = "p1,p2";
   std::optional<std::string> shown;
+  std::optional<std::string> project;
   std::vector<std::string> hosted{"p1", "p2"};
   std::string presented;
   bool typed = true;
@@ -41,6 +43,8 @@ View own_view(const Setup &setup) {
     deck.params.push_back({.key = "holds", .value = *setup.holds});
   if (setup.shown)
     deck.params.push_back({.key = "shown", .value = *setup.shown});
+  if (setup.project)
+    deck.params.push_back({.key = "project", .value = *setup.project});
   view.nodes.push_back(std::move(deck));
   const auto connect = [&](std::string name, Endpoint from, std::vector<Endpoint> to) {
     view.connections.push_back(
@@ -95,6 +99,8 @@ struct Framed {
       node.bind.params.emplace_back("holds", *setup.holds);
     if (setup.shown)
       node.bind.params.emplace_back("shown", *setup.shown);
+    if (setup.project)
+      node.bind.params.emplace_back("project", *setup.project);
     node.bind.in_view = own_view(setup);
     node.bound();
     node.cook.views = {{"", top_view(setup.hosted)}};
@@ -147,7 +153,8 @@ void cases(Bench &bench) {
 
   // The view it shows: the one presented while it holds it, else its shown param's, else
   // the first it holds that is hosted; a tab for each held view hosted, the one presented
-  // green; the shown param set to the view presented.
+  // green, the x of its desk's project hiding the panel; the shown param set to the view
+  // presented.
   bench.check("Deck.cpp/Deck::cook", [](Rows &rows) {
     const std::vector<std::pair<std::string_view, Setup>> setups{
         {"none presented, shown unset", {}},
@@ -160,7 +167,8 @@ void cases(Bench &bench) {
         {"it holds p2 only", {.holds = "p2"}},
         {"it holds none", {.holds = std::nullopt}},
         {"p1 and p2 held, none hosted", {.hosted = {}}},
-        {"holds with empty names", {.holds = ",p2,,p1,"}}};
+        {"holds with empty names", {.holds = ",p2,,p1,"}},
+        {"its desk's project p2", {.project = "p2"}}};
     for (const auto &[what, setup] : setups) {
       Framed frame(setup);
       rows.row(std::format("{} -> {}", what, frame.cooked(rows)));

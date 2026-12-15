@@ -48,7 +48,7 @@ class Deck final : public VP::Operator {
                                     : std::vector<std::string>();
     _shown_param =
         node.sets(shown_param) ? node.param<std::string>(shown_param) : std::string();
-    // The view a desk is for, as a desk's nodes name it, whose tab closes its view.
+    // The view a desk is for, as a desk's nodes name it, whose tab hides its panel.
     _project =
         node.sets(project_param) ? node.param<std::string>(project_param) : std::string();
     _area = &node.input<VP_VIEW::Rect>("area");
@@ -131,23 +131,25 @@ class Deck final : public VP::Operator {
     _tabs->clear();
     for (const std::string &view : _holds)
       if (hosts(view))
-        _tabs->push_back({.label = view,
-                          .command = std::format("view switch {}", view),
-                          .current = view == _shows,
-                          .close = view == _project ? std::format("view close {}", view)
-                                                    : let_go(view),
-                          .role = view == _presented
-                                      ? std::optional(VP_VIEW::role("string"))
-                                      : std::nullopt});
+        _tabs->push_back(
+            {.label = view,
+             .command = std::format("view switch {}", view),
+             .current = view == _shows,
+             .close = view == _project ? std::format("{}: panel hide {}", _view, _name)
+                                       : let_go(view),
+             .role = view == _presented ? std::optional(VP_VIEW::role("string"))
+                                        : std::nullopt});
     if (_tabs->empty())
       _tabs->push_back({.label = std::string(empty_tab), .current = true});
   }
 
   // The line a tab's close mark sends: the deck holds the view no more. The view stays
   // hosted, and unless another deck holds it, it draws nowhere until it is presented
-  // again. The tab of the view its desk is for closes that view instead, as a desk goes
-  // with its project: let go, the desk would show nothing of it, and the panes part
-  // would present another project, so the desk shown would change under the person.
+  // again. The tab of the view its desk is for hides the panel holding the deck instead,
+  // the view kept, as a graph's last tab hides its panel: let go, the desk would show
+  // nothing of it, and the panes part would present another project, so the desk shown
+  // would change under the person. view close, or the project's tab along the menubar,
+  // closes the view.
   std::string let_go(std::string_view view) const {
     std::vector<std::string> rest = _holds;
     std::erase_if(rest, [&](const std::string &held) { return held == view; });

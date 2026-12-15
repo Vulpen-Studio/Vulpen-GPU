@@ -9,6 +9,7 @@ holds with empty names -> sent []; tabs p2 > view switch p2, current, close v: p
 it holds none -> sent []; tabs output, current; rects p1 0x0 p2 0x0 p3 0x0
 it holds p1 and p3, p3 not hosted -> sent []; tabs p1 > view switch p1, current, close v: param set d holds p3; rects p1 100x100 p2 0x0 p3 0x0
 it holds p2 only -> sent []; tabs p2 > view switch p2, current, close v: param unset d holds; rects p1 0x0 p2 100x100 p3 0x0
+its desk's project p2 -> sent []; tabs p1 > view switch p1, current, close v: param set d holds p2; p2 > view switch p2, close v: panel hide d; rects p1 100x100 p2 0x0 p3 0x0
 none presented, shown unset -> sent []; tabs p1 > view switch p1, current, close v: param set d holds p2; p2 > view switch p2, close v: param set d holds p1; rects p1 100x100 p2 0x0 p3 0x0
 p1 and p2 held, none hosted -> sent []; tabs output, current; rects p1 0x0 p2 0x0 p3 0x0
 p2 presented -> sent ["v: param set d shown p2"]; tabs p1 > view switch p1, close v: param set d holds p2; p2 > view switch p2, current, role 10, close v: param set d holds p1; rects p1 0x0 p2 100x100 p3 0x0
