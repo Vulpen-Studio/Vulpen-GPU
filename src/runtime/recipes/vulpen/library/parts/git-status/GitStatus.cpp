@@ -30,16 +30,17 @@ constexpr auto every = std::chrono::seconds(2);
 // A reading not written this long after is taken as never started, as the script's own
 // errors go nowhere a person reads (A02).
 constexpr auto written_within = std::chrono::seconds(30);
-constexpr std::string_view usage = "git status";
+// Not git status, which the changes part's git runs as typed, git printing it.
+constexpr std::string_view usage = "git marks";
 // What a row of a reading starts with, as the script writes them.
 constexpr std::string_view changed_word = "changed";
 constexpr std::string_view untracked_word = "untracked";
 constexpr std::string_view error_word = "error";
 
-// git status: what git says of the files a remote lacks, in the repositories holding the
+// git marks: what git says of the files a remote lacks, in the repositories holding the
 // views vulpen hosts, for the parts that mark them. git runs apart through the process
 // port, as diff runs it, so no frame waits on it and vulpen gains no port for it (V05).
-// The part sends git status itself, every two seconds after a reading ends; a reading
+// The part sends git marks itself, every two seconds after a reading ends; a reading
 // that cannot start, or writes nothing, is named in the log once and stops them, until
 // the line comes again or the part binds anew.
 class GitStatus final : public VP::Operator {

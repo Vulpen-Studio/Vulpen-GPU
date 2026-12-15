@@ -138,8 +138,10 @@ NOTHING = re.compile(r"no node|no view is named|is no node|unknown|holds no|no c
 SILENT = ("input ", "log save", "focus", "panel move", "zoom ", "type ")
 # A warning a line asked for: the GPU the next launch takes, or keeps where no GPU of the
 # other kind meets the floor, as where lavapipe is the only one, a stuck button's answer,
-# which warns rather than refuses.
-EXPECTED_WARNINGS = re.compile(r"the next launch (?:prefers|takes the \S+ GPU still)")
+# which warns rather than refuses; and git's own verdict on words it does not take, as
+# git 1e30, which comes once git ends, a line or more after the git line.
+EXPECTED_WARNINGS = re.compile(r"the next launch (?:prefers|takes the \S+ GPU still)"
+                               r"|\bcli\.changes: git .* ended with \d+$")
 # A node's warning as it binds, as a Texture a disconnect left unfilled or a value a param
 # unset left unset: what the line made of the node, as its errors are.
 BOUND_WARNING = re.compile(r"\{ ! \} \S+ node \S+: ")
@@ -713,6 +715,8 @@ VALID = {
         "disconnect {connection} ;; connect {fresh} {writer} {reader}",
     "disconnect <connection>": "disconnect {connection}",
     "copy [<file>...]": "copy {scrap} {newfile}",
+    # Read only, as a walk's copy is no repository of its own to change.
+    "git <value>...": "git status",
     "gpu": "gpu",
     "gpu toggle": "gpu toggle",
     "help [<value>...]": "help",
@@ -1451,12 +1455,13 @@ UNWALKED = ("quit", "input", "help", "clear", "complete", "probe", "menu", "focu
             "panel", "mode", "gpu", "log save", "source", "jump", "find", "arrange")
 # Usages whose lines write files: the log keeps the graph edits they make, as recipe drop's
 # node add, not the files, so a log replayed where they are not rebuilds the graph alone.
-# A declare writes its field into a shader or a .cpp, as the file's own line. search and
-# diff write their list through git, kept in their part's .vulpen/, and open it in the
-# editor: the log keeps the open, and the put back before a replay takes the list away.
+# A declare writes its field into a shader or a .cpp, as the file's own line. search,
+# diff and git write what they found through git, kept in their part's .vulpen/, and
+# open a long one in the editor: the log keeps the open, and the put back before a
+# replay takes the file away.
 WRITES = ("new", "remove", "rename", "recipe", "view new", "view save",
           "view rename", "view remove", "copy", "write", "param declare",
-          "connect declare", "search", "diff")
+          "connect declare", "search", "diff", "git")
 
 
 def walk(copy: Copy, seed: int, steps: int) -> None:

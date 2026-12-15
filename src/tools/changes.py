@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""What changed in a git tree since its last commit, as one diff the editor shows.
+"""What changed in a git tree since its last commit, as one diff the editor shows; or
+what a git line said, as a shell in the folder would show it.
 
   changes.py OUT DONE FOLDER [PATH...]
+  changes.py git OUT DONE FOLDER LINE
 
 What the changes part starts for each diff line. Writes OUT, then DONE, each whole
 through a file of another name renamed over it, so the part, which waits for DONE, never
@@ -10,11 +12,16 @@ first change, from the tree's top, which the part lists in the terminal for a pr
 jump to; then git diff against HEAD, staged or not; then each file git does not track
 yet, as added whole. Only the PATHs given, when any. A FOLDER outside a repository, or a
 git that fails, writes OUT saying so.
+
+What the changes part starts for each git line: runs git in FOLDER with LINE's words,
+parted as a shell parts them, so quotes keep a commit message's words together; writes
+what it printed, output and errors as they came, to OUT, then git's exit code to DONE.
 """
 from __future__ import annotations
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +29,39 @@ from pathlib import Path
 # A file's first change in a diff: the file, then its first hunk's start in the new text.
 FILE = re.compile(r"^diff --git a/.* b/(.*)$")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
+
+
+# What a git line runs with, as a shell's git would but for asking: no terminal of its
+# own, so a password or a passphrase it would ask for fails it rather than waiting on the
+# terminal vulpen started from; an editor that keeps what git proposes, so a merge's or a
+# revert's message goes as git wrote it and a commit with no -m stops on its empty one;
+# none for an interactive rebase's list, which refuses it; no pager. Stopped past ten
+# minutes, as a push hung on the network would hold the part's next git (A03).
+GIT_ENVIRONMENT = {"GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true",
+                   "GIT_SEQUENCE_EDITOR": "false", "GIT_PAGER": "cat", "PAGER": "cat"}
+GIT_SECONDS = 600
+
+
+def git_line(folder: str, line: str) -> tuple[str, int]:
+    """What git printed for the line's words, and how it ended."""
+    try:
+        words = shlex.split(line)
+    except ValueError as wrong:
+        return f"git {line}: {wrong}\n", 2
+    apart = {"start_new_session": True} if os.name != "nt" else {}
+    try:
+        done = subprocess.run(["git", *words], cwd=folder, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              encoding="utf-8", errors="replace", timeout=GIT_SECONDS,
+                              env={**os.environ, **GIT_ENVIRONMENT}, **apart)
+    except subprocess.TimeoutExpired as stopped:
+        printed = stopped.output or ""
+        if isinstance(printed, bytes):
+            printed = printed.decode("utf-8", "replace")
+        return f"{printed}stopped after {GIT_SECONDS // 60} minutes\n", 124
+    except OSError as failed:
+        return f"git: {failed}\n", 127
+    return done.stdout, done.returncode
 
 
 def git(root: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
@@ -66,6 +106,13 @@ def changes(folder: str, paths: list[str]) -> str:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["git"]:
+        if len(sys.argv) != 6:
+            sys.exit(__doc__)
+        said, code = git_line(sys.argv[4], sys.argv[5])
+        written(Path(sys.argv[2]), said)
+        written(Path(sys.argv[3]), f"{code}\n")
+        return
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     out, done, folder, paths = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4:]

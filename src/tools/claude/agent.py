@@ -229,7 +229,10 @@ three parts is refused, as is one of a .vulpen/ folder, which holds the running 
 own state, and a Bash line naming either: read them with Read and Grep, and leave such a \
 change for the person to bring in once they saved, saying what to change. A line that \
 ends the run, closes a view or forces past a refusal asks the person first, for ai yes \
-or ai no.
+or ai no. The terminal runs git too: `git <words>` runs in the repository of the folder \
+the prompt shows, as in a shell there. So a git line you hand the person to type, as \
+`git merge --ff-only wip-x`, goes as you would type it in a shell; git you run yourself \
+goes through Bash, as run refuses it.
 
 Each question starts with a <vulpen> block: the view the person works in, where Vulpen \
 started, the folder their prompt shows, from which a Vulpen line's relative paths count, what they point at (the nodes the \
@@ -2369,19 +2372,31 @@ def mailbox() -> Path:
                       "does, then ask again")
 
 
+def command_words(line: str) -> list[str]:
+    """A line's words from its command on: parted where the engine parts them
+    (runtime/Text.h's words_in), the views it names and type, which runs the rest of the
+    line as typed, looked past, as the part's guard looks past them."""
+    words = [word for word in re.split(r"[ \t\r]+", line) if word]
+    while words and (words[0].endswith(":") or words[0] == "type"):
+        words = words[1:]
+    return words
+
+
 def asks_first(line: str) -> bool:
     """A line that ends or restarts the run, closes a view, or goes past what a refusal
     keeps, as force does: each may lose what a node holds unsaved, as an editor's
     changes, or end what the person works in, so the person allows it first (A00). So
-    does a source, whose lines pass no ask of their own. Its words part where the engine
-    parts them (runtime/Text.h's words_in), and the views it names and type, which runs
-    the rest of the line as typed, are looked past before its command, as the part's
-    guard looks past them."""
-    words = [word for word in re.split(r"[ \t\r]+", line) if word]
-    while words and (words[0].endswith(":") or words[0] == "type"):
-        words = words[1:]
+    does a source, whose lines pass no ask of their own."""
+    words = command_words(line)
     return (words[:1] in (["quit"], ["source"]) or words[:2] == ["view", "close"]
             or "force" in words)
+
+
+# A git line run through Vulpen would pass by the person's permissions for Bash, which
+# decide what git Claude runs, as a push or a reset, so run refuses one, naming Bash.
+GIT_BY_BASH = ("refused: git runs through your Bash tool, where the person's permissions "
+               "decide; run takes Vulpen's own lines. Hand the person a git line to type "
+               "only where they asked to run it themselves")
 
 
 def run_lines(box: Path, lines: str) -> tuple[str, bool]:
@@ -2390,6 +2405,8 @@ def run_lines(box: Path, lines: str) -> tuple[str, bool]:
     for line in (line.strip() for line in lines.splitlines()):
         if not line:
             continue
+        if command_words(line)[:1] == ["git"]:
+            return "\n".join(said + [f"> {line}", GIT_BY_BASH]), True
         allowed = ""
         # Only under ai: a person's own Claude Code asks them in its own terminal.
         if os.environ.get("VULPEN_TURN") and asks_first(line):

@@ -406,6 +406,9 @@ def fence_refuses(scratch: Scratch) -> None:
     expect("the refusal", json.loads(refused)["hookSpecificOutput"]["permissionDecision"],
            "deny")
     expect("no snapshot", (scratch.box / f"{turn.name}{agent.BASH_BEFORE}").exists(), False)
+    # The terminal's git would pass by the person's permissions for Bash.
+    expect("run refuses git", agent.run_lines(scratch.box, "ide: git reset --hard"),
+           ("> ide: git reset --hard\n" + agent.GIT_BY_BASH, True))
 
 
 def works_in_the_repository(scratch: Scratch) -> None:

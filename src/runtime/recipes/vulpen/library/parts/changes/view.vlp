@@ -1,9 +1,13 @@
 # The changes part: one node whose operator is Changes, which owns diff, so a person reads
 # what changed before it lands (A00), as what Claude changed through ai. diff lists each
 # file changed since the last commit in the terminal, as path:row at its first change, a
-# reference a press jumps to, and opens the whole diff in the editor. Its program param
-# names what runs its script; its script param the script, from this folder, which runs
-# git and writes what it said beside this manifest.
+# reference a press jumps to, and opens the whole diff in the editor. It owns git too,
+# which runs any git line in the repository of the folder the prompt shows, as a shell
+# there would, so a person manages the repository from the terminal: what git said
+# prints once it ends, the whole in the editor past 60 rows. Neither line is kept in the
+# session log, as neither changes the graph, and undo leaves what git changed. Its
+# program param names what runs its script; its script param the script, from this
+# folder, which runs git and writes what it said beside this manifest.
 [manifest]
 version = 1
 
