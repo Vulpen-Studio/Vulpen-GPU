@@ -163,17 +163,29 @@ def soak(vulpen: str, minutes: float) -> None:
 
 
 def swaps(vulpen: str, count: int, races_only: bool) -> None:
+    """The saves are the example's own files, so their times go back as they were once the
+    run stopped: else every build of another preset, whose live build this one's did not
+    rebuild, finds its code older than the files, and its next run of the example ends
+    with 1, as gpu-validation's did after the tsan tests."""
+    times = {saved: (saved.stat().st_atime_ns, saved.stat().st_mtime_ns)
+             for saved, _ in SAVED}
     one = Run(vulpen, [WAVE / "view.vlp", "--fps", 60, "--log", "info"], headless=True,
               listen=True)
-    one.wait_for("live code:", SWAP_TIMEOUT)
-    samples = [one.sample()]
-    for index in range(count):
-        saved, took = SAVED[index % len(SAVED)]
-        os.utime(saved)  # saved, unchanged
-        if "{!!!}" in one.wait_for(took, SWAP_TIMEOUT):
-            break
-        samples.append(one.sample())
-    one.stop()
+    try:
+        one.wait_for("live code:", SWAP_TIMEOUT)
+        samples = [one.sample()]
+        for index in range(count):
+            saved, took = SAVED[index % len(SAVED)]
+            os.utime(saved)  # saved, unchanged
+            if "{!!!}" in one.wait_for(took, SWAP_TIMEOUT):
+                break
+            samples.append(one.sample())
+    finally:
+        try:
+            one.stop()  # which exits where vulpen ended early
+        finally:
+            for saved, (accessed, modified) in times.items():
+                os.utime(saved, ns=(accessed, modified))
     modules = {sample["modules"] for sample in samples}
     judge({"wave": ([] if races_only else samples, one.problems + (
         [f"the mapped modules went from {samples[0]['modules']} to {modules}"]
