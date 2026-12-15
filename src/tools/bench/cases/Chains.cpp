@@ -156,6 +156,14 @@ std::string ran(View view,
                      show(chain_heads(view, staying, port), names));
 }
 
+// Every docking of the desks, and the room's.
+std::vector<std::string> every_docking() {
+  return {"ide.desks.wave.docking",
+          "ide.desks.life.docking",
+          "ide.desks.cli.docking",
+          "ide.room.docking"};
+}
+
 // Every graph of the desks.
 std::vector<std::string> every_graph() {
   return {"ide.desks.wave.graph.graph",
@@ -246,6 +254,42 @@ void cases(Bench &bench) {
                            escaped(chain_first_within(view, member, node))));
   });
 
+  // From the member a desk's lines name, the desk's last: life's copy leads on to its
+  // graph, which hands on past the desk; a copy that took the bare name, spliced before
+  // the last, leads on to that.
+  bench.check("Chains.h/chain_last_within", [](Rows &rows) {
+    View renamed =
+        rewired(rewired(desks(),
+                        "life.graph2-graphs",
+                        "ide.desks.life.graph2.graph.graphs",
+                        {"ide.desks.life.graph3.graph.before"}),
+                "wave.graphs",
+                "ide.desks.wave.graph.graph.graphs",
+                {"ide.desks.wave.docking.graphs", "ide.desks.life.graph2.graph.before"});
+    renamed.nodes.push_back(node("ide.desks.life.graph3.graph"));
+    renamed.connections.push_back(connection("life.graph3-graphs",
+                                             "ide.desks.life.graph3.graph.graphs",
+                                             {"ide.desks.life.graph.graph.before"}));
+    for (const auto &[what, view, member, port, node] : std::vector<
+             std::tuple<std::string, View, std::string, std::string_view, std::string>>{
+             {"desks", desks(), "ide.desks.life.graph2.graph", graphs, "ide.desks.life"},
+             {"desks", desks(), "ide.desks.life.graph.graph", graphs, "ide.desks.life"},
+             {"desks", desks(), "ide.desks.wave.graph.graph", graphs, "ide.desks"},
+             {"desks", desks(), "ide.desks.cli.docking", dockings, "ide.desks"},
+             {"desks", desks(), "nowhere", graphs, "ide.desks"},
+             {"renamed",
+              renamed,
+              "ide.desks.life.graph2.graph",
+              graphs,
+              "ide.desks.life"},
+             {"looped", looped(), "ide.desks.wave.graph.graph", graphs, "ide.desks"}})
+      rows.row(std::format("{}, {} within {} -> {}",
+                           what,
+                           escaped(member),
+                           escaped(node),
+                           escaped(chain_last_within(view, member, port, node))));
+  });
+
   // Life's desk joins at the front, from its last to the chain's first, as the desks
   // part joins a project's; a port no connection leaves yet takes a connection of the
   // name given; a join that would loop is refused.
@@ -323,6 +367,25 @@ void cases(Bench &bench) {
           lines.insert(lines.begin(), std::format("node remove keep {}", node));
       rows.row(std::format(
           "{}: {}", what, ran(view, lines, graphs, every_graph(), rows.names())));
+    }
+    // The dockings' chain as the desks part walks it, up to the desks' last, cli's, which
+    // hands on to the room's: a desk going hands its before to the one before it, and the
+    // start desk going, as it is laid anew, hands the room's before to no other desk, as
+    // its files connect that again.
+    for (const auto &[what, going, desk] :
+         std::vector<std::tuple<std::string, std::vector<std::string>, std::string>>{
+             {"life's desk by the dockings", {"ide.desks.life"}, "ide.desks.life"},
+             {"cli's desk by the dockings", {"ide.desks.cli"}, "ide.desks.cli"}}) {
+      View view = desks();
+      const std::vector<std::string> members = chain_to(view, "ide.desks.cli.docking");
+      std::vector<std::string> lines =
+          chain_closing(view, members, dockings, going, [&](std::string_view member) {
+            return within(member, desk);
+          });
+      for (const std::string &node : going)
+        lines.insert(lines.begin(), std::format("node remove keep {}", node));
+      rows.row(std::format(
+          "{}: {}", what, ran(view, lines, dockings, every_docking(), rows.names())));
     }
   });
 }

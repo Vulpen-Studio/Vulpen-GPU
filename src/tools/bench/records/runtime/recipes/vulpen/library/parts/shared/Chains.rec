@@ -1,8 +1,10 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/shared/Chains.h, a call each (src/tools/bench/bench.py).
 
 ## Chains.h/chain_closing
+cli's desk by the dockings: ["node remove keep ide.desks.cli"] -> heads ["ide.desks.life.docking", "ide.room.docking"]
 cli's graph: ["node remove keep ide.desks.cli.graph"] -> heads ["ide.desks.life.graph.graph"]
 life's copy: ["node remove keep ide.desks.life.graph2", "connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.life.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+life's desk by the dockings: ["node remove keep ide.desks.life", "connect wave.dockings ide.desks.wave.docking.dockings ide.desks.cli.docking.before"] -> heads ["ide.room.docking"]
 life's desk: ["node remove keep ide.desks.life", "connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
 life's graphs: ["node remove keep ide.desks.life.graph2", "node remove keep ide.desks.life.graph", "connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
 life's last: ["node remove keep ide.desks.life.graph", "connect life.graph2-graphs ide.desks.life.graph2.graph.graphs ide.desks.life.docking.graphs ide.desks.cli.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
@@ -34,6 +36,15 @@ unjoined -> ["ide.desks.cli.graph.graph", "ide.desks.life.graph.graph"]
 desks: ["connect cli.graphs ide.desks.cli.graph.graph.graphs ide.desks.wave.graph.graph.before"] -> "connect cli.graphs ide.desks.cli.graph.graph.graphs ide.desks.wave.graph.graph.before" refused: "connection cli.graphs would close a cycle through ide.desks.wave.graph.graph"
 life's graph alone: ["connect joined ide.desks.life.graph.graph.graphs ide.desks.wave.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
 unjoined: ["connect life.graphs ide.desks.life.graph.graph.graphs ide.desks.wave.graph.graph.before"] -> heads ["ide.desks.cli.graph.graph"]
+
+## Chains.h/chain_last_within
+desks, "ide.desks.cli.docking" within "ide.desks" -> "ide.desks.cli.docking"
+desks, "ide.desks.life.graph.graph" within "ide.desks.life" -> "ide.desks.life.graph.graph"
+desks, "ide.desks.life.graph2.graph" within "ide.desks.life" -> "ide.desks.life.graph.graph"
+desks, "ide.desks.wave.graph.graph" within "ide.desks" -> "ide.desks.cli.graph.graph"
+desks, "nowhere" within "ide.desks" -> "nowhere"
+looped, "ide.desks.wave.graph.graph" within "ide.desks" -> "ide.desks.life.graph2.graph"
+renamed, "ide.desks.life.graph2.graph" within "ide.desks.life" -> "ide.desks.life.graph.graph"
 
 ## Chains.h/chain_next
 "ide.desks.cli.docking" by dockings -> "ide.room.docking"

@@ -84,6 +84,21 @@ inline std::vector<std::string> chain_to(const VP::View &view, std::string last)
   return members;
 }
 
+// The last of the members within a node, as a desk, that one of them leads on to: from
+// it, each next member, while that is within the node too.
+inline std::string chain_last_within(const VP::View &view,
+                                     std::string member,
+                                     std::string_view port,
+                                     std::string_view node) {
+  for (std::size_t step = 0; step < view.connections.size(); ++step) {
+    std::string next = chain_next(view, member, port);
+    if (next.empty() || !VP::within(next, node))
+      break;
+    member = std::move(next);
+  }
+  return member;
+}
+
 // The first of the members within a node, as a desk, that lead up to one of them: from
 // it, each previous member, while that is within the node too.
 inline std::string
@@ -142,8 +157,9 @@ inline std::vector<std::string> chain_splicing(const VP::View &view,
 // what the run's last handed on to that stays, by its port's connection, named again, as
 // the nodes going may have taken it along. One in the run's desk, as beside says of it,
 // takes all of that, as a copy staying takes on its desk's own readers from the desk's
-// last; another takes only the next one's before, as a desk never hands on to another
-// desk's own readers.
+// last; another takes only the next member's before, as a desk never hands on to another
+// desk's own readers, nor to what reads the chain past its last, as the room's docking
+// reads the start desk's, whose files connect that again.
 template <class Beside>
 std::vector<std::string> chain_closing(const VP::View &view,
                                        std::span<const std::string> members,
@@ -163,12 +179,14 @@ std::vector<std::string> chain_closing(const VP::View &view,
     while (last + 1 < members.size() && gone(members[last + 1]))
       ++last;
     const std::string &kept = members[at - 1];
+    const std::string_view next =
+        last + 1 < members.size() ? std::string_view(members[last + 1]) : "";
     const VP::Connection *const handing = connection_from(view, kept, port);
     const VP::Connection *const out = connection_from(view, members[last], port);
     std::string readers;
     for (const VP::Endpoint &to :
          out ? std::span(out->to) : std::span<const VP::Endpoint>())
-      if (!gone(to.node) && (to.port == before_port || beside(kept)))
+      if (!gone(to.node) && (beside(kept) || (to.port == before_port && to.node == next)))
         readers.append(1, ' ').append(to.text());
     if (handing && !readers.empty())
       lines.push_back(

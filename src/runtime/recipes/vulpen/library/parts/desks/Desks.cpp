@@ -1227,14 +1227,16 @@ class Desks final : public VP::Operator {
     return last.empty() ? std::vector<std::string>() : chain_to(own, std::move(last));
   }
 
-  // A desk's member of a chain, its last: the one its lines name, else, as that one went
-  // and others of its kind stay, every tab being like the others, the one handing the
-  // chain on past the desk, whatever its name.
+  // A desk's member of a chain, its last: from the one its lines name, the last within
+  // the desk it hands the chain on to, as a copy a split added after that one went takes
+  // its name and goes in before the desk's last; else, as that one went and others of its
+  // kind stay, every tab being like the others, the one handing the chain on past the
+  // desk, whatever its name.
   std::string
   member_of(const VP::View &own, std::string_view desk, const Chain &chain) const {
     const std::string named = std::format("{}.{}.{}", _name, desk, chain.member);
     if (holds_member(own, named))
-      return named;
+      return chain_last_within(own, named, chain.port, std::format("{}.{}", _name, desk));
     const std::string inside = std::format("{}.{}.", _name, desk);
     for (const VP::Connection &each : own.connections)
       if (each.from.port == chain.port && each.from.node.starts_with(inside) &&
