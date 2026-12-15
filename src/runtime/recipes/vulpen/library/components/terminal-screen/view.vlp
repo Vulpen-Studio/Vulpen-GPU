@@ -1,0 +1,34 @@
+# The terminal-screen component: screen, rects and glyphs, which draw the text of every
+# terminal of a desk shown, so the terminals beside it keep no GPU buffer of their own.
+# Its host names the view the desk is for in its screen's project param, as the
+# terminals' own, and connects the chain of its terminals to its screen's terminals, a
+# palette to its rects and glyphs, and a font to its glyphs.
+[manifest]
+version = 1
+
+# "No man, when he hath lighted a candle, covereth it with a vessel, or putteth it under a
+# bed; but setteth it on a candlestick, that they which enter in may see the light."
+# Luke 8:16
+
+[node "terminal-screen"]
+
+[node "terminal-screen.screen"]
+recipe = screen
+
+[node "terminal-screen.rects"]
+recipe = rects
+
+[node "terminal-screen.glyphs"]
+recipe = glyphs
+
+[connection "rects"]
+from = terminal-screen.screen.rects
+to   = terminal-screen.rects.rects
+
+[connection "labels"]
+from = terminal-screen.screen.labels
+to   = terminal-screen.glyphs.labels
+
+[connection "characters"]
+from = terminal-screen.screen.characters
+to   = terminal-screen.glyphs.characters

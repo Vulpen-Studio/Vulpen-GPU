@@ -1,5 +1,7 @@
 #pragma once
 
+#include "contracts/Label.h"
+#include "contracts/Rect.h"
 #include "runtime/Operator.h"
 
 #include <cstddef>
@@ -20,6 +22,18 @@ namespace VP_VIEW {
 // typed and sent, typed for a person to finish, or typed with the words that may come
 // next listed, as Tab lists them.
 enum class Typing : std::uint8_t { run, begin, list };
+
+// What a terminal in a window draws in a frame, which a screen part draws for every
+// terminal it shows, so a terminal keeps no GPU buffer of its own and a tab behind
+// another costs none (C10): the area it lays out in, empty while it shows nowhere, and
+// its Rects, its Labels and their Characters, a Label's first and a Character's label
+// counted from its own first.
+struct Drawn {
+  Rect area{};
+  std::span<const Rect> rects;
+  std::span<const Label> labels;
+  std::span<const Character> characters;
+};
 
 // A terminal a command-line part in a window is, as the terminal node that answers the
 // terminal's commands reaches it: a command has one owner, so one node registers them
@@ -76,6 +90,9 @@ public:
   // comes, so the words go where the tab goes.
   virtual const std::filesystem::path &drafts() const = 0;
   virtual std::filesystem::path draft(std::size_t chat) const = 0;
+  // What it drew this frame, as Drawn holds it; read after it cooked, before it cooks
+  // again.
+  virtual Drawn drawn() const = 0;
 
 protected:
   ~Terminal() = default;

@@ -1,6 +1,7 @@
 // Longer than a file should be (CPP12): the line typed, its completion, its history and
 // the rows above it are one part's job, and a part's class stays in one file's unnamed
 // namespace, so two copies of the part in one binary never clash.
+#include "Canvas.h"
 #include "contracts/Font.h"
 #include "contracts/Item.h"
 #include "contracts/Label.h"
@@ -637,10 +638,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _project = node.sets(project_param)
                    ? std::optional(node.param<std::string>(project_param))
                    : std::nullopt;
-    _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
-    _labels = node.upload<VP_VIEW::Label>("labels", label_room);
-    _characters = node.upload<VP_VIEW::Character>("characters", character_room);
     if (_finder) {
+      // A find bar draws its one row itself; a terminal hands what it draws to a screen
+      // part (Canvas), so it keeps no GPU buffer.
+      _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
+      _labels = node.upload<VP_VIEW::Label>("labels", label_room);
+      _characters = node.upload<VP_VIEW::Character>("characters", character_room);
       _host = node.param<std::string>("host");
       _finds = node.sets("finds") ? node.param<std::string>("finds")
                                   : std::string(find_command);
@@ -3066,9 +3069,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::int32_t rule = grid.rule;
     _line_row = {};
     if (!grid.room) {
-      frame.write(_rects, 0);
-      frame.write(_labels, 0);
-      frame.write(_characters, 0);
+      _canvas.let_go();
       return;
     }
     _line_row = {
@@ -3076,7 +3077,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         .extent = {area.extent.x,
                    static_cast<std::uint32_t>(
                        area.offset.y + static_cast<std::int32_t>(area.extent.y) - rule)}};
-    const std::span<VP_VIEW::Rect> rects = frame.write(_rects);
+    _canvas.fit(rect_room, label_room, cells_of(area));
+    const std::span<VP_VIEW::Rect> rects = _canvas.rects();
     rects[0] = {.offset = area.offset,
                 .extent = area.extent,
                 .role = VP_VIEW::role("background")};
@@ -3094,9 +3096,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           .extent = {area.extent.x, static_cast<std::uint32_t>(grid.typed - rule)},
           .role = VP_VIEW::role("panel")};
     }
-    Labels text{frame.write(_labels),
-                frame.write(_characters),
-                static_cast<float>(_font->font.cell.x)};
+    Labels text{
+        _canvas.labels(), _canvas.characters(), static_cast<float>(_font->font.cell.x)};
     lay_out_rows(text, rects, count);
     // The caret shows only in focus, so it marks where typing goes.
     const bool typed = !_typed->to(_name).empty();
@@ -3108,9 +3109,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (const std::optional<VP_VIEW::Rect> thumb =
             _rows.scroll.thumb(_rows.scroll.track(region)))
       rects[count++] = *thumb;
-    frame.write(_rects, count);
-    frame.write(_labels, text.label_count);
-    frame.write(_characters, text.character_count);
+    _canvas.drew(area, count, text.label_count, text.character_count, character_room);
+  }
+
+  // The characters an area holds, a cell each, a row and a column more for a cell cut at
+  // its edges.
+  std::size_t cells_of(const VP_VIEW::Rect &area) const {
+    const glm::uvec2 cell = glm::max(glm::uvec2(_font->font.cell), glm::uvec2(1));
+    return static_cast<std::size_t>(area.extent.x / cell.x + 1) *
+           static_cast<std::size_t>(area.extent.y / cell.y + 1);
+  }
+
+  VP_VIEW::Drawn drawn() const override {
+    return _canvas.drawn();
   }
 
   // The reference the pointer is over in the rows, by its row counted from the first
@@ -4749,6 +4760,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;
+  Canvas _canvas; // what it draws in a window, for a screen part to draw
   // The tab shown's rows and field, which a tab behind keeps in _kept_tabs; and the
   // frame now.
   Rows _rows;
