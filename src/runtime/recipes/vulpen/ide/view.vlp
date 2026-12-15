@@ -125,7 +125,8 @@ recipe = menus
 # script's run is not a person's session: it starts from its own lines. After a run that
 # did not end by itself, a crash, a kill or a lost GPU, the desks the start brings back
 # come with no box previewing its image or taking the pointer, and no pin in the output
-# panel, so a preview that crashed the run cannot crash this one too.
+# panel, so a preview that crashed the run cannot crash this one too. A desk with no
+# picture for its output panel, as the cli's and the ide's own, starts with it hidden.
 [node "ide.desks"]
 recipe = desks
 param  = files=docks.log,tree.log,editor.log,graph.log,output.log,terminal.log
@@ -133,6 +134,7 @@ param  = start=start.log
 param  = project=project.log
 param  = view=graph.graph.project,terminal.command-line.project,editor.text.project,tree.folders.project,output.project
 param  = panels=docking
+param  = picture=output-panel
 param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:terminals,tree.folders:trees,docking:dockings
 param  = before=ide.room
 param  = seat=ide.room.desks-panel

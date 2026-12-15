@@ -151,6 +151,7 @@ class Desks final : public VP::Operator {
                                 : std::vector<std::string>();
     _changed = true; // as an edit rebuilt the view, so the desks are kept anew
     _panels = node.sets("panels") ? node.param<std::string>("panels") : std::string();
+    _picture = node.sets("picture") ? node.param<std::string>("picture") : std::string();
     _records.clear();
     for (const std::string &record : split_names(node.param<std::string>("view"))) {
       const std::size_t dot = record.find('.');
@@ -672,7 +673,34 @@ class Desks final : public VP::Operator {
     if (!view.empty())
       join(frame, _desks.back());
     seat(frame, desk);
+    // Laid from its files, it shows the panel its picture param names hidden while it
+    // has no picture, as its x leaves it; from its desk.log, as the person left it.
+    if (!_desks.back().checking && !_picture.empty() && pictureless(frame, view))
+      send(frame, std::format("panel hide {}.{}.{}", _name, desk, _picture));
     return true;
+  }
+
+  // Whether a desk for the view has no picture for the panel its picture param names: it
+  // is the GUI's own, which no pane shows inside itself, or its view draws nothing into
+  // the window, the start view by its own nodes, as the projects it hosts have desks of
+  // their own, and a project by its own or a view it hosts, as the window shows those.
+  bool pictureless(VP::Cook &frame, std::string_view view) const {
+    if (view == _view)
+      return true;
+    if (view.empty()) {
+      const VP::View *const start = frame.unfolded(view);
+      return start && !VP::draws_into_window(*start);
+    }
+    return !draws(frame, view);
+  }
+
+  // Whether the view, or a view it hosts, draws into the window.
+  static bool draws(VP::Cook &frame, std::string_view name) {
+    const VP::View *const view = frame.unfolded(name);
+    return view && (VP::draws_into_window(*view) ||
+                    std::ranges::any_of(view->children, [&](const VP::Child &child) {
+                      return draws(frame, child.name);
+                    }));
   }
 
   // A desk of the name given for a view, laid and listed as add says, from its kept file
@@ -1462,6 +1490,9 @@ class Desks final : public VP::Operator {
   // The node of a desk listing the kinds of panel its files add and those it comes with,
   // as its panels param names it; none for none.
   std::string _panels;
+  // The panel inside a desk showing its view's picture, which a desk laid from its files
+  // shows hidden while it has none (pictureless); none for none.
+  std::string _picture;
   std::vector<Chain> _chains;
   // The heads of each chain the log named last, joined, a chain each; empty while it has
   // one.

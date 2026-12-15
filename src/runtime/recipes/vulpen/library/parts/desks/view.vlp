@@ -52,6 +52,13 @@
 # and each line needing one of them, a connection's reader apart from the others, wait
 # in the desk's file, after its own lines, until a param set of panels names the kind
 # again, which sends them.
+# Its picture param names the panel inside a desk that shows its view's picture, as
+# output-panel. A desk laid from its files, not from its desk.log, shows it hidden, as
+# its x leaves it, while it has no picture: the GUI's own desk, as no pane shows the GUI
+# inside itself, and a desk whose view draws nothing into the window, as the cli's: the
+# start view by its own nodes, as the projects it hosts have desks of their own, and a
+# project by its own or a view it hosts. Its button along the menubar, panel show, or a
+# line showing what goes there, as open of a picture or graph pin, shows it again.
 [manifest]
 version = 1
 

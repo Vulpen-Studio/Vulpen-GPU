@@ -496,8 +496,8 @@ void Graph::chain(VP::Bind &node) {
       node.command("graph pin <port>",
                    "keeps the image a node of the view shown makes, by node.port, in "
                    "view in the output panel of the desk shown, under a tab of its own "
-                   "named for the node, live while the person works elsewhere; its "
-                   "close mark lets it go");
+                   "named for the node, live while the person works elsewhere, "
+                   "showing the panel; its close mark lets it go");
   _preview = node.command("graph preview <port> [<value>]",
                           "shows the image a node of the view shown makes, by node.port, "
                           "behind the rows of the box showing the node, its own or the "
@@ -685,7 +685,8 @@ const std::string &Graph::name() const {
 
 // The image goes into the pins pins_for names, or, kept there already, shows again, each
 // by the param set line of the pins part, so a save and the desk's file keep them (V06,
-// V08). Refused for one no node of the view shown makes, naming the line that lists them.
+// V08), and the output panel holding them shows, as open shows a picture it opens.
+// Refused for one no node of the view shown makes, naming the line that lists them.
 void Graph::pin(VP::Call &call) {
   const std::string image(call.arguments().front());
   if (_pins.empty())
@@ -710,6 +711,7 @@ void Graph::pin(VP::Call &call) {
   }
   call.commands().send(
       std::format("{}: param set {} {} {}", _view, pins, shown_param, image));
+  call.commands().send(std::format("{}: panel show {}", _view, pins));
   call.reply(std::format("pinned {} in the output panel", image));
 }
 
