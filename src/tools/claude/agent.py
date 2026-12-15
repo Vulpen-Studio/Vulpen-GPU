@@ -513,7 +513,7 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
         "type": "command", "timeout": EDIT_WAIT_SECONDS + 60,
         "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]},
-        "permissions": {"deny": fence(fields.get("start", ""))}}
+        "permissions": {"deny": fence(fields.get("start", ""), work_folder(fields))}}
     if tracks(fields):
         for event, when in (("PreToolUse", "before"), ("PostToolUse", "after")):
             watch = [sys.executable, str(Path(__file__).resolve()), "bash", str(box.resolve()),
@@ -548,10 +548,12 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     return command
 
 
-def fence(start: str) -> list[str]:
+def fence(*tops: str) -> list[str]:
     """The deny rules that keep a turn's edit tools off what the conversation runs
-    through: each .vulpen/ folder under where Vulpen started, and the fenced parts."""
-    roots = [f"{anchored(Path(start))}/**/.vulpen/**"] if start else []
+    through: each .vulpen/ folder under where Vulpen started and under where the turn
+    works, as a project another repository holds keeps its desk beside its own manifest
+    there, and the fenced parts."""
+    roots = list(dict.fromkeys(f"{anchored(Path(top))}/**/.vulpen/**" for top in tops if top))
     return [f"Edit({root})" for root in roots + [f"{anchored(LIBRARY / 'parts' / part)}/**"
                                                  for part in FENCED_PARTS]]
 
