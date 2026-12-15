@@ -106,13 +106,14 @@ Params dropped() {
 } // namespace
 
 void cases(Bench &bench) {
-  // Its ports first, then its face: a file of its folder named without one; none for an
-  // empty face, which the loader names.
+  // Its ports first, then a height past the tallest cell, then its face: a file of its
+  // folder named without one; none for an empty face, which the loader names.
   bench.check("Font.cpp/Font::bind", [](Rows &record) {
     for (const Params &params : {dropped(),
                                  Params{{"face", "fonts/Mono.ttf"}, {"height", "18"}},
                                  Params{{"face", "C:\\Mono.ttf"}, {"height", "18"}},
-                                 Params{{"face", ""}, {"height", "18"}}}) {
+                                 Params{{"face", ""}, {"height", "18"}},
+                                 Params{{"face", "Mono.ttf"}, {"height", "5000"}}}) {
       Running<Font> node(params);
       std::string said;
       try {
@@ -183,13 +184,18 @@ void cases(Bench &bench) {
     Framed frame(
         record,
         {{"face", std::string(face)}, {"height", "170"}, {"frame_height", "4500"}});
-    for (const unsigned tall : {0u, 900u, 900u, 1080u, 1081u, 2160u, 20u}) {
+    for (const unsigned tall : {0u, 900u, 900u, 1080u, 1081u, 2160u, 20u, 100000u}) {
       frame.node.cook.size = {1600, tall};
       record.row(std::format("a frame {} tall -> {}", tall, frame.cooked(record)));
     }
     frame.node.cook.size = {1600, 2160};
     Files::save((frame.place / ".vulpen" / "font.ini").string(), "zoom = 2\n");
     record.row("zoom 2, 2160 tall -> " + frame.cooked(record));
+    Files::save((frame.place / ".vulpen" / "font.ini").string(), "zoom = 4\n");
+    frame.node.cook.size = {1600, 20000};
+    record.row("zoom 4, 20000 tall -> " + frame.cooked(record));
+    Files::save((frame.place / ".vulpen" / "font.ini").string(), "zoom = 2\n");
+    frame.node.cook.size = {1600, 2160};
     Framed fixed(record, dropped());
     for (const unsigned tall : {900u, 2160u}) {
       fixed.node.cook.size = {1600, tall};

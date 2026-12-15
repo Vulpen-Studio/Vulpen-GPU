@@ -30,6 +30,10 @@ constexpr std::uint32_t first_code = VP_VIEW::first_printable;
 constexpr std::uint32_t glyph_count = VP_VIEW::last_printable - first_code + 1;
 constexpr std::uint32_t columns = 16; // of glyphs in a row of the atlas
 constexpr std::uint32_t glyph_rows = (glyph_count + columns - 1) / columns;
+// The tallest cell it bakes: an atlas glyph_rows cells that tall stays under 4096 pixels
+// tall and some tens of MB, where a height sized to a tall frame, or zoomed, could ask
+// for GB, as the atlas's pixels are made on the CPU before any budget is asked.
+constexpr std::uint32_t tallest = 4096 / glyph_rows;
 constexpr float zoom_step = 1.1f; // how much larger a step of zoom in draws
 constexpr float zoom_least = 0.5f;
 constexpr float zoom_most = 4.0f;
@@ -116,6 +120,11 @@ class Font final : public VP::Operator {
     _zoom_reset = node.command("zoom reset", "draws the text at the font's height again");
     _kept = node.file(kept_file);
     _height = node.param<std::uint32_t>("height");
+    if (_height > tallest)
+      throw std::runtime_error(std::format(
+          "param height = {}: at most {} pixels, as its atlas holds cells that tall",
+          _height,
+          tallest));
     _frame_height =
         node.sets("frame_height") ? node.param<std::uint32_t>("frame_height") : 0;
     _face = node.param<std::string>("face");
@@ -176,21 +185,23 @@ class Font final : public VP::Operator {
   // The height param, or with a frame_height param that height for a frame as tall as
   // it, sized to this frame's: so the text keeps its size beside what the frame shows,
   // on whole pixels, as a value worked out while it runs, which no edit of the view
-  // writes; at least a pixel, and the param's own for a frame of no height, as a panel
-  // shut leaves.
+  // writes; at least a pixel and at most the tallest, and the param's own for a frame of
+  // no height, as a panel shut leaves.
   std::uint32_t sized(std::uint32_t frame_height) const {
     if (_frame_height == 0 || _height == 0 || frame_height == 0)
       return _height;
-    return std::max<std::uint32_t>(
-        1,
-        static_cast<std::uint32_t>(std::lround(
-            static_cast<float>(_height) *
-            (static_cast<float>(frame_height) / static_cast<float>(_frame_height)))));
+    return static_cast<std::uint32_t>(std::clamp(
+        std::lround(static_cast<float>(_height) * (static_cast<float>(frame_height) /
+                                                   static_cast<float>(_frame_height))),
+        1L,
+        static_cast<long>(tallest)));
   }
-  // At least a pixel for a height of one, as zoom_least is a half; 0 stays 0, which
-  // bake refuses.
+  // At least a pixel for a height of one, as zoom_least is a half, and at most the
+  // tallest; 0 stays 0, which bake refuses.
   std::uint32_t height() const {
-    return static_cast<std::uint32_t>(std::lround(static_cast<float>(_sized) * _zoom));
+    return std::min(
+        tallest,
+        static_cast<std::uint32_t>(std::lround(static_cast<float>(_sized) * _zoom)));
   }
   VP_VIEW::Metrics bake(VP::Cook &frame) const;
 
