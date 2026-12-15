@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fail when two conversations' turns in one tree write over each other's lines, when
-ai revert loses what changed beside a turn's lines, when a conversation's history holds
-another's, when a turn may change what its conversation runs through, or when ai remote
-or ai back leaves a background Claude Code or its records behind, or loses what it
-changed (A00, A01, A02).
+"""Fail when two conversations' turns in one tree write over each other's lines, when ai
+revert loses what changed beside a turn's lines or hides that git pruned a turn's
+snapshot, when a conversation's history holds another's, when a turn may change what its
+conversation runs through, or when ai remote or ai back leaves a background Claude Code
+or its records behind, or loses what it changed (A00, A01, A02).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
@@ -329,6 +329,32 @@ def old_rows_read(scratch: Scratch) -> None:
     expect("the history", scratch.history("1"), [
         "#1's turn taken back", "#1's turn taken back", "as taking back #1's turn found it",
         "#1: change them", "as #1's turn found it"])
+
+
+def pruned_snapshot_said(scratch: Scratch) -> None:
+    """Rows kept before turns had commits have no ref, so git prunes their snapshots:
+    taking back a newer turn still goes, with no diff of the pruned one left to show,
+    and taking back the pruned one writes nothing and says its snapshot is gone."""
+    before = agent.snapshot(str(scratch.top))
+    scratch.write("a.txt", numbered("a.txt", {2: "old"}))
+    after = agent.snapshot(str(scratch.top))
+    scratch.write("a.txt", numbered("a.txt", {2: "old", 9: "person"}))
+    git(scratch.top, "prune", "--expire=now")  # as gc does, two weeks on
+    expect("the snapshot pruned", agent.snapshot_gone(str(scratch.top), before[1], after[1]),
+           True)
+    (scratch.chats / "1.turns").write_text(f"{before[1]}\t{after[1]}\t{before[0]}\n")
+    scratch.kept_turn("1", lambda: scratch.write("b.txt", numbered("b.txt", {2: "new"})))
+    expect("the newer", agent.taken_back(scratch.box, "1"), "· took back #1's turn: b.txt")
+    expect("no diff of the pruned", (scratch.chats / "1.diff").exists(), False)
+    gone = "· did not take back #1's turn: its snapshot is gone, as git pruned it; "
+    expect("the pruned", agent.taken_back(scratch.box, "1"),
+           gone + "take it back by hand, or ask claude")
+    (scratch.chats / "1.diff").write_text("as the turn's end kept it\n")
+    expect("the pruned, its diff kept", agent.taken_back(scratch.box, "1"),
+           gone + "`ai #1 diff` shows what it changed: take that back by hand, or ask claude")
+    expect("a.txt kept", scratch.read("a.txt"), numbered("a.txt", {2: "old", 9: "person"}))
+    expect("its row stands", (scratch.chats / "1.turns").read_text().startswith(agent.TAKEN),
+           False)
 
 
 def reused_number_pruned(scratch: Scratch) -> None:
@@ -752,7 +778,8 @@ CASES = [works_in_the_repository, fence_refuses, remote_and_back, remote_without
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
+         old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
+         refused_line_takes_nothing,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
          save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept]
 

@@ -1192,7 +1192,7 @@ def taken_back(box: Path, number: str) -> str:
     its row marked taken, and N.diff the turn's before it that still stands, or none.
     Nothing is written unless every file merges, and no running turn's lines change:
     else refused, naming that turn and its lines, or the files whose lines changed since
-    where the turn changed them."""
+    where the turn changed them, or saying git pruned the turn's snapshot."""
     folder = box.parent
     held = folder / f"{number}.turns"
     rows = held.read_text(encoding="utf-8").splitlines() if held.is_file() else []
@@ -1202,12 +1202,21 @@ def taken_back(box: Path, number: str) -> str:
     at = standing[-1]
     before, after, _, top = turn_row(rows[at])
     planned, clashing = {}, {}
-    for path, was, now in changes(top, before, after):
-        try:
-            planned[path] = (was, now, *reversal(top, path, was, now))
-        except Clash:
-            clashing[path] = (was, now)
-    if running := held_back(box, top, planned, clashing):
+    try:
+        for path, was, now in changes(top, before, after):
+            try:
+                planned[path] = (was, now, *reversal(top, path, was, now))
+            except Clash:
+                clashing[path] = (was, now)
+        running = held_back(box, top, planned, clashing)
+    except subprocess.CalledProcessError:
+        if not snapshot_gone(top, before, after):
+            raise
+        shown = (f"`ai #{number} diff` shows what it changed: take that back by hand"
+                 if (folder / f"{number}.diff").is_file() else "take it back by hand")
+        return (f"· did not take back #{number}'s turn: its snapshot is gone, as git "
+                f"pruned it; {shown}, or ask claude")
+    if running:
         who, lines = running
         return (f"· did not take back #{number}'s turn: {who}, which still runs, changed "
                 f"{lines}; take it back once that turn ends")
@@ -1219,10 +1228,15 @@ def taken_back(box: Path, number: str) -> str:
             put(top, path, wanted, was[0] if was and wanted == was[1] else None)
     rows[at] = f"{TAKEN}\t{rows[at]}"
     held.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
-    diff = folder / f"{number}.diff"
+    diff, shown = folder / f"{number}.diff", ""
     if len(standing) > 1:
         earlier, later, _, where = turn_row(rows[standing[-2]])
-        diff.write_text(git(where, "diff", earlier, later), encoding="utf-8")
+        try:
+            shown = git(where, "diff", earlier, later)
+        except subprocess.CalledProcessError:
+            pass  # that turn's snapshot is gone, so there is none to show
+    if shown:
+        diff.write_text(shown, encoding="utf-8")
     else:
         diff.unlink(missing_ok=True)
     try:
@@ -1230,6 +1244,19 @@ def taken_back(box: Path, number: str) -> str:
     except (OSError, subprocess.SubprocessError):
         pass  # the files are back; only the history lacks the step
     return f"· took back #{number}'s turn: {', '.join(planned)}"
+
+
+def snapshot_gone(top: str, *trees: str) -> bool:
+    """Whether git no longer holds every object of the trees, the repository still
+    there: git prunes a snapshot two weeks after nothing keeps it, as no history keeps a
+    row kept before turns had commits."""
+    if not top_of(top):
+        return False
+    try:
+        git(top, "rev-list", "--objects", "--quiet", *trees)
+    except subprocess.CalledProcessError:
+        return True
+    return False
 
 
 def held_back(box: Path, top: str, planned: dict,

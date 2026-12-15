@@ -782,7 +782,8 @@ class Agent final : public VP::Operator {
     if (!file)
       throw std::runtime_error(
           std::format("#{} holds no changes to show: none of its turns changed files "
-                      "in a git repository, or each was taken back",
+                      "in a git repository, each was taken back, or git pruned the "
+                      "snapshot of the newest left",
                       number));
     call.commands().send(std::format("open {}", VP::quoted(*file)));
     call.reply(
