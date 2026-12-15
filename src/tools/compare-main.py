@@ -102,7 +102,14 @@ def session(build: Build, scratch: Path, lines: Callable) -> None:
     replay = build.replay
     scratch.mkdir(parents=True)
     before = replay.kept()
-    for path in replay.SESSION:  # the panels a person left, which the run would restore
+    # What a person left, which the run would restore: a tool that keeps SESSION_FILES
+    # names those files beside each desk, as this tree's does; an older one, as main's
+    # may be, lists their paths in SESSION.
+    if hasattr(replay, "SESSION_FILES"):
+        left = [path for path in before if path.name in replay.SESSION_FILES]
+    else:
+        left = replay.SESSION
+    for path in left:
         path.unlink(missing_ok=True)
     try:
         run = replay.Run(build.binary, scratch / "said.txt", scratch)
