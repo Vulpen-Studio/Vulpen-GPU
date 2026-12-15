@@ -18,6 +18,7 @@
 #include "shared/Connections.h"
 #include "shared/Halves.h"
 #include "shared/Labels.h"
+#include "shared/Panels.h"
 #include "shared/Presented.h"
 
 #include <glm/geometric.hpp>
@@ -50,8 +51,6 @@ namespace {
 constexpr std::string_view split_node = ".split";
 constexpr std::string_view bar_node = ".bar";
 constexpr std::string_view area_port = "area";
-// What a panel's button shows: its name, but this, as the ide names its panels.
-constexpr std::string_view panel_suffix = "-panel";
 // What lists the panels of a kind the desk shown holds several of, as the menubar's
 // button for them sends it.
 constexpr std::string_view list_usage = "panel list";
@@ -130,13 +129,6 @@ constexpr std::string_view own_tab_line = "type begin";
 // kind takes away with it.
 constexpr std::string_view editor_kind = "editor";
 constexpr std::string_view graph_kind = "graph";
-// The params listing the kinds of panel a desk's lines can add, as tree, and those the
-// desk holds: panel close leaves a kind out, nodes and all, and a hide never does.
-constexpr std::string_view kinds_param = "kinds";
-constexpr std::string_view panels_param = "panels";
-// The copies it added that its desk kept, as a run started anew brings them back with
-// its own, named inside its node and joined by commas (Desks' name_copies).
-constexpr std::string_view copies_param = "copies";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -3133,7 +3125,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (!gathered)
         for (const std::string &node : held)
           if (node != anchor)
-            lines.push_back(std::format("panel move {} {} middle", node, anchor));
+            lines.push_back(std::format("{}{} {} middle", placing, node, anchor));
       return;
     }
     // The dock's own node holds its split's params, as a save writes the view.
@@ -3169,7 +3161,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!(ratio > 0.0f && ratio < 1.0f))
       ratio = kept_ratio(end.node);
     lines.push_back(
-        std::format("panel move {} {} {} {}",
+        std::format("{}{} {} {} {}",
+                    placing,
                     other,
                     anchor,
                     across ? (first ? "right" : "left") : (first ? "bottom" : "top"),

@@ -12,6 +12,7 @@
 #include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/Hash.h"
+#include "shared/Panels.h"
 #include "shared/Presented.h"
 #include "Kept.h"
 
@@ -45,14 +46,6 @@ constexpr std::string_view switch_line = "view switch";
 // The port handing a desk's tab, named for the desk, which the panel it sits in takes,
 // as a panel takes its content's tabs.
 constexpr std::string_view tabs_suffix = "-tabs";
-// What ends a panel's name, after its kind, as the docking part reads it, and a number
-// for a second of the kind before it, as desks2-panel.
-constexpr std::string_view panel_suffix = "-panel";
-// The params of the node of a desk listing the kinds of panel its files add, and those
-// it comes with, as the docking part's are named.
-constexpr std::string_view kinds_key = "kinds";
-constexpr std::string_view panels_key = "panels";
-constexpr std::string_view copies_key = "copies";
 
 // "And he will shew you a large upper room furnished and prepared: there make ready for
 // us." Mark 14:15
@@ -734,7 +727,7 @@ class Desks final : public VP::Operator {
            std::format("param set {}.{} {} {}",
                        node,
                        _panels,
-                       panels_key,
+                       panels_param,
                        joined_names(laying.held)));
     send(frame, std::format("node move {} {}", node, _before));
     for (const std::string &last : _last)
@@ -923,7 +916,7 @@ class Desks final : public VP::Operator {
     }
     if (!copies.empty())
       send(frame,
-           std::format("param set {}.{} {} {}", node, _panels, copies_key, copies));
+           std::format("param set {}.{} {} {}", node, _panels, copies_param, copies));
   }
 
   // A line of a desk's file without the params the safe param names, each a word of the
@@ -1345,7 +1338,8 @@ class Desks final : public VP::Operator {
     const std::string node = std::format("{}.{}.{}", _name, desk_mark, _panels);
     if (!_panels.empty())
       each_file(view, [&](const Lines &file) {
-        if (const auto listed = param_added(frame.files().text(file.file), node, kinds_key);
+        if (const auto listed =
+                param_added(frame.files().text(file.file), node, kinds_param);
             listed && kinds.empty())
           kinds = split_names(*listed);
       });
@@ -1381,8 +1375,8 @@ class Desks final : public VP::Operator {
   std::vector<std::string> held_of(std::span<const std::string> kinds,
                                    std::string_view kept) const {
     const std::string node = std::format("{}.{}.{}", _name, desk_mark, _panels);
-    const auto listed = param_added(kept, node, kinds_key);
-    const auto panels = param_added(kept, node, panels_key);
+    const auto listed = param_added(kept, node, kinds_param);
+    const auto panels = param_added(kept, node, panels_param);
     const std::vector<std::string> had =
         listed ? split_names(*listed) : std::vector<std::string>();
     const std::vector<std::string> came = panels ? split_names(*panels) : had;
@@ -1403,9 +1397,9 @@ class Desks final : public VP::Operator {
         own.nodes, std::format("{}.{}.{}", _name, desk, _panels), &VP::Node::name);
     if (node == own.nodes.end())
       return {};
-    const VP::Param *const panels = node->param(panels_key);
+    const VP::Param *const panels = node->param(panels_param);
     return split_names(panels ? std::string_view(panels->value)
-                              : param_value(*node, kinds_key));
+                              : param_value(*node, kinds_param));
   }
 
   // Whether a node is inside a desk, by their names.

@@ -2,6 +2,7 @@
 
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Panels.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -52,9 +53,6 @@ constexpr std::string_view hosted_head =
     "# other, which the desks part hosts, shows and lays out again at the next start\n"
     "# that hosts none and brings back no desk, as a replay of the log does. Deleting\n"
     "# this file starts with none.\n";
-// The lines in it that lay the desks out beside each other, as the docking seating them
-// answers panel lines, sent once the desks sit in their panel.
-constexpr std::string_view placing = "panel move ";
 
 // Each line of a file's text, but its notes and its empty lines, with its number, handed
 // on until one is refused: the number of that one; none for none.
