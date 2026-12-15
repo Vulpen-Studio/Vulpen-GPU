@@ -31,9 +31,9 @@ struct Form {
 constexpr std::array<Form, 2> forms{
     {{"ai <words>", "asks claude, which answers here"},
      {"ai #<n> [<words>]",
-      "asks in conversation n; alone, goes back to it and shows its log and the "
-      "claude --resume line that goes on in it in a shell; a number none holds starts "
-      "one"}}};
+      "asks in conversation n; alone, goes back to it and shows the card, as ai "
+      "alone does, its log after it where this view showed none of it; a number none "
+      "holds starts one"}}};
 constexpr std::array<Form, 15> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
      {"ai end",

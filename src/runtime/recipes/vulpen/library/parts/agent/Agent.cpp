@@ -142,8 +142,9 @@ class Agent final : public VP::Operator {
         "run lines here as typed, each a step undo takes back; ai alone says what it "
         "does, every way to use it, its settings and the conversations held here, each "
         "by its number, 30 days after it was last asked in; ai #<n> with words asks in "
-        "conversation n, and alone goes back to it and shows its log, or starts it where "
-        "none is held; ai /<command> runs any of Claude Code's own commands");
+        "conversation n, and alone goes back to it and says what ai alone does, or "
+        "starts it where none is held; ai /<command> runs any of Claude Code's own "
+        "commands");
     for (std::size_t at = 0; at < options.size(); ++at)
       _options[at] = node.command(options[at].usage, options[at].does);
     for (std::size_t at = 0; at < choices.size(); ++at)
@@ -271,6 +272,11 @@ class Agent final : public VP::Operator {
                            _set));
     call.reply(std::format(
         "tools   {:<9}`{} tools full` gives claude code's whole set.", _tools, _set));
+    if (const Chat *const chat = _chats.find(number); chat && !chat->session.empty())
+      call.reply(std::format("session `claude --resume {}` goes on in #{} in a shell "
+                             "outside vulpen.",
+                             chat->session,
+                             number));
     const std::vector<std::string> rows = rows_of(_held.held(call.files()), number);
     if (!rows.empty())
       call.reply("");
@@ -306,9 +312,9 @@ class Agent final : public VP::Operator {
   // the words after the number are asked in; its log shows again under the answer, as
   // the next look prints it, where none of it showed since it came to this view. One
   // another view goes on in stays there while that view is hosted, as a file another
-  // desk holds does: its turns run their lines in the view its words are about. Once
-  // claude named its session, a row gives the line that goes on in it in a shell, so the
-  // person can take it up in claude code's own terminal.
+  // desk holds does: its turns run their lines in the view its words are about. Alone,
+  // it answers as ai alone does, so an empty line in a conversation's tab, which sends
+  // it, shows the card, as the same line typed elsewhere does.
   void
   go_to(VP::Call &call, std::size_t number, std::span<const std::string_view> words) {
     if (number == 0)
@@ -334,16 +340,10 @@ class Agent final : public VP::Operator {
       remember(call.files(), chat, false);
     if (!words.empty())
       return act(call, words, number);
+    if (found)
+      return card(call);
     begin(call.commands(), number);
-    call.reply(!found ? std::format("started #{}; `ai <words>` asks in it", number)
-                      : std::format("went to #{}{}, and `ai <words>` goes on in it",
-                                    number,
-                                    chat.said.rows().empty() ? ", which kept no log"
-                                    : chat.replay > 0        ? "; its log follows"
-                                                             : ""));
-    if (!chat.session.empty())
-      call.reply(
-          std::format("claude --resume {} goes on in it in a shell", chat.session));
+    call.reply(std::format("started #{}; `ai <words>` asks in it", number));
   }
 
   // The conversation the view goes on in from now, held in this run with its log read,
