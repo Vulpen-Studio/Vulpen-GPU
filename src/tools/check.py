@@ -466,8 +466,14 @@ def steps(tier: str, out: Path, window: dict[str, str] | None) -> list[Step]:
                                       "build debug"), *listed[built:]]
     presets = ("debug", "release", "asan", "tsan")
     nightly = [*quick, *(step for name in presets[1:] for step in preset(name, window))]
+    # The machine's own GPU, as its preset says, even where the caller named lavapipe for
+    # the rest: harness.py drops the driver for the runs it starts, and this for a test
+    # that starts vulpen itself, as triangle does, since the layers' GPU-assisted
+    # validation crashes inside lavapipe.
+    own_gpu = {key: value for key, value in os.environ.items()
+               if key not in ("VK_DRIVER_FILES", "VK_ICD_FILENAMES")}
     nightly += [Step("test gpu-validation", ["ctest", "--preset", "gpu-validation"],
-                     "build debug"),
+                     "build debug", own_gpu),
                 # On the run's own display, as the other test steps, so window-soak and
                 # the soak's windowed half run rather than skip.
                 Step("test nightly", ["ctest", "--preset", "nightly"], "build debug",
