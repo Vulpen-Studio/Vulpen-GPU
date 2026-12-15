@@ -8,7 +8,7 @@ VP_READS(Palette, vec4);
 
 // As many roles as contracts/Palette.h names. A role past them draws in the last, so no
 // read leaves the buffer (GLSL02).
-const uint roles = 40u;
+const uint roles = 41u;
 
 // Premultiplied, as every draw blends.
 vec4 role_color(Palette palette, uint role) {

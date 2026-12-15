@@ -215,9 +215,9 @@ constexpr std::size_t rows_most = 254; // shown at once, more than a tall window
 constexpr std::uint32_t label_room = 6 * rows_most + 11;
 // The ground, the head row's ground, the rule above the field, the caret, the three bars'
 // thumbs, the place pressed in the rows, the line under the reference pointed at, a row
-// shown's band, its selection, its step's dot or item's bullet and the rule above a
-// sticky line, its guides, and a field row's selection.
-constexpr std::uint32_t rect_room = 10 + (8 + guides_most) * rows_most;
+// shown's band, its inset ground, its selection, its step's dot or item's bullet and the
+// rule above a sticky line, its guides, and a field row's selection.
+constexpr std::uint32_t rect_room = 10 + (9 + guides_most) * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
 // area's, and keeps at least the rows a drag of the rule above it left, which takes a
 // press from a pixel above it down to the field, and shows lit and thicker while held or
@@ -3568,6 +3568,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             rects[count++] = {
                 .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
         };
+    // What a step printed, as the rows of a command claude ran, on the inset ground
+    // across the rows, a block set in below the words around it, as a block of code.
+    for (std::size_t row = 0; row < shown;) {
+      std::size_t end = row;
+      while (end < shown && kept(end).look == Look::result)
+        ++end;
+      if (end > row)
+        bar({left, y_of(row)},
+            {right - left, y_of(end) - y_of(row)},
+            VP_VIEW::role("inset"),
+            0.0f);
+      row = std::max(end, row + 1);
+    }
     for (std::size_t row = 0; row < shown;) {
       if (gap(row)) {
         ++row;
