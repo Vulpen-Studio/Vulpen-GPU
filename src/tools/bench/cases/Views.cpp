@@ -780,6 +780,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, views closed and where lines go",
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
+                               "Views.cpp/frames, an app's manifest read again",
                                "Views.cpp/frames, images shown and cleared",
                                "Views.cpp/frames, another view's image asked",
                                "Views.cpp/frames, an image asked round a cycle",
