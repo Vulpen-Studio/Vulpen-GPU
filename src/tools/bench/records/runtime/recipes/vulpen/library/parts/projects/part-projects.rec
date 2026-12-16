@@ -3,8 +3,8 @@
 ## Projects.cpp/Projects::bind
 command view export <folder>: saves the view, writes it into a folder with the slice of vulpen that builds it alone, as its own program, and builds it there, laying out in run/ what its players get; the folder is new, empty or an export of this view
 command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes
-command view load <project>: hosts the view of a project by name, or of a folder by path from where vulpen started, or of the one folder in it holding a view, as a repository's; an app's name, as ide, hosts the app beside the projects again
-command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from where vulpen started, with none project1 on, the first free, and saves its view.vlp
+command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's; an app's name, as ide, hosts the app beside the projects again
+command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from the folder the prompt shows, with none project1 on, the first free, and saves its view.vlp
 command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
 command view save as [<name>]: copies the view, its edits too, into a new project, with no name the view's numbered on, as wave2, and works on the copy; the view's own files stay as last saved

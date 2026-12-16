@@ -848,14 +848,6 @@ void cases(Bench &bench) {
                      "locale",
                      "the messages carry the C library's, in the process's "
                      "language");
-  for (const char *const id :
-       {"Commands.cpp/Commands::run", "Commands.cpp/Commands::send_typed"})
-    bench.leaves_out(id,
-                     "threads",
-                     "a project's path counts from where vulpen started, the process's "
-                     "folder, which the log names from the folder a line was typed at: "
-                     "each thread's sandbox lies a folder deeper, so the way there is "
-                     "one .. longer");
 }
 
 } // namespace VP::bench

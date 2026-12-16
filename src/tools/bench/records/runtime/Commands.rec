@@ -99,7 +99,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("shared x") -> "answers \"ran\\n\"; handed [\"x\"]; asked nothing; log \"shared x\\n\""
 ("source") -> "throws \"source does not fit the usage `source <file>`: <file> is missing; `help source` says what goes there\"; handed nothing; asked nothing; log \"\""
 ("view save p") -> "answers \"ran\\n\"; handed [\"p\"]; asked nothing; log \"view save p\\n\""
-("view save p/q") -> "answers \"ran\\n\"; handed [\"<cwd>/p/q\"]; asked nothing; log \"view save ../../cwd/p/q\\n\""
+("view save p/q") -> "answers \"ran\\n\"; handed [\"<here>/p/q\"]; asked nothing; log \"view save p/q\\n\""
 ("view save") -> "answers \"ran\\n\"; handed []; asked nothing; log \"view save\\n\""
 ("view switch game") -> "answers \"lines go to game now\\n\"; handed nothing; asked nothing; log \"\""
 ("view switch nogame") -> "throws \"no view is named nogame; view list lists those a view hosts\"; handed nothing; asked nothing; log \"\""
@@ -252,7 +252,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("shared x") -> "answers \"ran\\n\"; handed [\"x\"]; asked begin step \"shared x\"; write the start view; end step, group 0; log \"shared x\\n\""
 ("source") -> "answers \"\"; handed nothing; asked begin step \"source\"; end s...here\"; log \"\"" (218 characters, hash 36fccb670965e57d)
 ("view save p") -> "answers \"ran\\n\"; handed [\"p\"]; asked begin step \"view save p\"; end step, group 0; log \"view save p\\n\""
-("view save p/q") -> "answers \"ran\\n\"; handed [\"<cwd>/p/q\"]; asked begin step \"view save p/q\"; end step, group 0; log \"view save ../../cwd/p/q\\n\""
+("view save p/q") -> "answers \"ran\\n\"; handed [\"<here>/p/q\"]; asked begin step \"view save p/q\"; end step, group 0; log \"view save p/q\\n\""
 ("view save") -> "answers \"ran\\n\"; handed []; asked begin step \"view save\"; end step, group 0; log \"view save\\n\""
 ("view switch game") -> "answers \"lines go to game now\\n\"; handed nothing; asked begin step \"view switch game\"; drop step; log \"\""
 ("view switch nogame") -> "answers \"\"; handed nothing; asked begin step \"view switch nog...osts\"; log \"\"" (189 characters, hash 293e467c9a24a67b)

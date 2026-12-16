@@ -453,12 +453,6 @@ struct Commands::Spec {
                               std::filesystem::path(word).has_parent_path());
   }
 
-  // A project's path counts from where vulpen started, not from the folder the prompt
-  // shows, so view load ../x names the same folder from every view it is typed in.
-  bool from_start(std::size_t argument) const {
-    return kind_of(argument) == "project";
-  }
-
   // The placeholder an argument fills; the last one for every argument past it, as a
   // trailing <value>... takes them all.
   std::string_view kind_of(std::size_t argument) const {
@@ -707,15 +701,12 @@ std::string Commands::view_named(std::vector<std::string_view> &words) const {
 std::vector<std::string> Commands::resolve(const Spec &spec,
                                            std::vector<std::string_view> &arguments,
                                            const std::filesystem::path &from) const {
-  const std::filesystem::path start = paths_from({});
   std::vector<std::string> paths;
   paths.reserve(arguments.size());
   for (std::size_t index = 0; index < arguments.size(); ++index)
-    if (spec.names_file(index, arguments[index])) {
-      const std::filesystem::path &base = spec.from_start(index) ? start : from;
+    if (spec.names_file(index, arguments[index]))
       arguments[index] =
-          paths.emplace_back(resolved_from(base, arguments[index]).string());
-    }
+          paths.emplace_back(resolved_from(from, arguments[index]).string());
   return paths;
 }
 
@@ -1235,8 +1226,8 @@ std::optional<std::size_t> Commands::reaches(std::string_view address,
 
 // A relative path names a file beside the one running (RP02), so a script and the files
 // it reads and writes move together; in a line typed, in the folder it was typed at, as
-// its prompt shows it, as in a shell, but for a project (Spec::from_start); in any other,
-// from where vulpen started.
+// its prompt shows it, as in a shell, a project's path too, as the prompt shows where
+// it counts from; in any other, from where vulpen started.
 std::filesystem::path Commands::paths_from(std::string_view typed_at) const {
   return _sourcing.empty() ? std::filesystem::path(typed_at)
                            : _sourcing.back().file.parent_path();
