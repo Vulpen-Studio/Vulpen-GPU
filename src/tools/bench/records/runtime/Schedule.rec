@@ -343,17 +343,6 @@ triangle-compute 1 started, a frame at 64 by 64: {nod} screen: pass block of 16 
 triangle-compute 1 started, a frame at 64 by 64: {nod} screen: pipeline from Screen.frag and Screen.vert
 triangle-compute 2 node set screen log=warn: {nod} raster: keeps its pipeline
 triangle-compute 5 a frame at 64 by 64 again: {mem} raster: raster.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
-triangle-cpp-raster 1 started, a frame at 64 by 64: {mem} raster: cells of 2097152 bytes on the GPU
-triangle-cpp-raster 1 started, a frame at 64 by 64: {mem} raster: raster.packed of 262144 bytes written by the CPU
-triangle-cpp-raster 1 started, a frame at 64 by 64: {nod} raster: new operator Raster
-triangle-cpp-raster 1 started, a frame at 64 by 64: {nod} raster: pass block of 32 bytes: uint side at 0, readonly uint[] packed at 8, writeonly Cell[] cells at 16
-triangle-cpp-raster 1 started, a frame at 64 by 64: {nod} raster: pipeline from Raster.comp
-triangle-cpp-raster 1 started, a frame at 64 by 64: {nod} screen: pass block of 16 bytes: readonly Cell[] cells at 0
-triangle-cpp-raster 1 started, a frame at 64 by 64: {nod} screen: pipeline from Screen.frag and Screen.vert
-triangle-cpp-raster 2 node set screen log=warn: {mem} raster: keeps cells and what it holds
-triangle-cpp-raster 2 node set screen log=warn: {mem} raster: keeps raster.packed and what it holds
-triangle-cpp-raster 2 node set screen log=warn: {nod} raster: keeps its operator
-triangle-cpp-raster 2 node set screen log=warn: {nod} raster: keeps its pipeline
 wave 1 started, a frame at 64 by 64: {mem} probe: probe.samples of 32 bytes read back by the CPU
 wave 1 started, a frame at 64 by 64: {mem} wave: values of 4096 bytes on the GPU
 wave 1 started, a frame at 64 by 64: {nod} probe: new operator Probe
@@ -618,20 +607,6 @@ projects/triangles/triangle-compute/view.vlp: port raster.frames_per_turn: value
 projects/triangles/triangle-compute/view.vlp: port screen.picture: image read Texture, joined
 projects/triangles/triangle-compute/view.vlp: port screen.pixel: image written -
 projects/triangles/triangle-compute/view.vlp: three frames -> done
-projects/triangles/triangle-cpp-raster/view.vlp: a schedule, ok true, 2 nodes
-projects/triangles/triangle-cpp-raster/view.vlp: after them, node raster: cooks true, runs true
-projects/triangles/triangle-cpp-raster/view.vlp: after them, node screen: cooks false, runs true
-projects/triangles/triangle-cpp-raster/view.vlp: node raster: cooks false, runs true
-projects/triangles/triangle-cpp-raster/view.vlp: node screen: cooks false, runs true
-projects/triangles/triangle-cpp-raster/view.vlp: pass dispatch of 1024 groups, reads 1, writes 1
-projects/triangles/triangle-cpp-raster/view.vlp: pass draw of 6 vertices, counted instances, into the window
-projects/triangles/triangle-cpp-raster/view.vlp: port raster.cells: buffer written Cell, joined
-projects/triangles/triangle-cpp-raster/view.vlp: port raster.frames_per_turn: value read uint, joined
-projects/triangles/triangle-cpp-raster/view.vlp: port raster.packed: buffer read uint, joined
-projects/triangles/triangle-cpp-raster/view.vlp: port raster.side: value read uint, joined
-projects/triangles/triangle-cpp-raster/view.vlp: port screen.cells: buffer read Cell, joined
-projects/triangles/triangle-cpp-raster/view.vlp: port screen.pixel: image written -
-projects/triangles/triangle-cpp-raster/view.vlp: three frames -> done
 projects/triangles/triangle-files/view.vlp: a schedule, ok true, 4 nodes
 projects/triangles/triangle-files/view.vlp: after them, node blend: cooks false, runs false
 projects/triangles/triangle-files/view.vlp: after them, node clock: cooks true, runs false
@@ -651,19 +626,6 @@ projects/triangles/triangle-files/view.vlp: port corners.spin: object read vp_tr
 projects/triangles/triangle-files/view.vlp: port face.color: varying written vec3 at 0, joined
 projects/triangles/triangle-files/view.vlp: port face.corners: buffer read Corner, joined
 projects/triangles/triangle-files/view.vlp: three frames -> done
-projects/triangles/triangle-params/view.vlp: a schedule, ok true, 1 nodes
-projects/triangles/triangle-params/view.vlp: after them, node triangle: cooks false, runs true
-projects/triangles/triangle-params/view.vlp: node triangle: cooks false, runs true
-projects/triangles/triangle-params/view.vlp: pass draw of 3 vertices, 1 instances, into the window
-projects/triangles/triangle-params/view.vlp: port triangle.frames_per_turn: value read uint, joined
-projects/triangles/triangle-params/view.vlp: port triangle.left: value read vec2, joined
-projects/triangles/triangle-params/view.vlp: port triangle.left_color: value read vec3, joined
-projects/triangles/triangle-params/view.vlp: port triangle.pixel: image written -
-projects/triangles/triangle-params/view.vlp: port triangle.right: value read vec2, joined
-projects/triangles/triangle-params/view.vlp: port triangle.right_color: value read vec3, joined
-projects/triangles/triangle-params/view.vlp: port triangle.top: value read vec2, joined
-projects/triangles/triangle-params/view.vlp: port triangle.top_color: value read vec3, joined
-projects/triangles/triangle-params/view.vlp: three frames -> done
 projects/triangles/triangle-points/view.vlp: a schedule, ok true, 5 nodes
 projects/triangles/triangle-points/view.vlp: after them, node corners.left: cooks false, runs true
 projects/triangles/triangle-points/view.vlp: after them, node corners.right: cooks false, runs true
@@ -699,7 +661,13 @@ projects/triangles/triangle-shaders/view.vlp: after them, node triangle: cooks f
 projects/triangles/triangle-shaders/view.vlp: node triangle: cooks false, runs true
 projects/triangles/triangle-shaders/view.vlp: pass draw of 3 vertices, 1 instances, into the window
 projects/triangles/triangle-shaders/view.vlp: port triangle.frames_per_turn: value read uint, joined
+projects/triangles/triangle-shaders/view.vlp: port triangle.left: value read vec2, joined
+projects/triangles/triangle-shaders/view.vlp: port triangle.left_color: value read vec3, joined
 projects/triangles/triangle-shaders/view.vlp: port triangle.pixel: image written -
+projects/triangles/triangle-shaders/view.vlp: port triangle.right: value read vec2, joined
+projects/triangles/triangle-shaders/view.vlp: port triangle.right_color: value read vec3, joined
+projects/triangles/triangle-shaders/view.vlp: port triangle.top: value read vec2, joined
+projects/triangles/triangle-shaders/view.vlp: port triangle.top_color: value read vec3, joined
 projects/triangles/triangle-shaders/view.vlp: three frames -> done
 projects/triangles/triangle-twin/view.vlp: a schedule, ok true, 1 nodes
 projects/triangles/triangle-twin/view.vlp: after them, node triangle: cooks true, runs true

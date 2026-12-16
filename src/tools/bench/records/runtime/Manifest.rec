@@ -17,11 +17,9 @@
 projects/life/view.vlp: 4 nodes, 3 connections, words #d1540c9fc0d928d9; kept [], read from 0 files; 0 folders no node's
 projects/ray-cubes/view.vlp: 28 nodes, 25 connections, words #ba03e6b46a285c42; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-compute/view.vlp: 2 nodes, 1 connections, words #c170a623a100ef55; kept [], read from 0 files; 0 folders no node's
-projects/triangles/triangle-cpp-raster/view.vlp: 2 nodes, 1 connections, words #dbf30d814391ef53; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-files/view.vlp: 4 nodes, 3 connections, words #dadb6843b4ec2e90; kept [], read from 0 files; 0 folders no node's
-projects/triangles/triangle-params/view.vlp: 1 nodes, 0 connections, words #5563bb66ff52d9f9; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-points/view.vlp: 5 nodes, 3 connections, words #7d019ba25b24f7b0; kept [], read from 0 files; 0 folders no node's
-projects/triangles/triangle-shaders/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
+projects/triangles/triangle-shaders/view.vlp: 1 nodes, 0 connections, words #5563bb66ff52d9f9; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-twin/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-wire/view.vlp: 2 nodes, 1 connections, words #2d91024880b73f73; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's

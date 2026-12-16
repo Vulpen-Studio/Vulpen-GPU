@@ -68,7 +68,7 @@ layout(set = 1, binding = 0) uniform Pass {
   - Write the struct twice, as a contract: `contracts/Corner.glsl` holds `struct Corner { vec4 position; vec4 color; };` and `VP_READS(Corners, Corner);`. `contracts/Corner.h` holds the same in glm types, with `members()`, as `triangle-files/contracts/Corner.h` shows; C++ writes the struct through it.
   - In C++: `_corners = node.upload<VP_VIEW::Corner>("corners", count);` in `bind`, then fill `frame.write(_corners)` in `cook`.
   - In the shader: `Corners corners;` in the pass block, read as `pass.corners.at[gl_GlobalInvocationID.x]`.
-  - If the C++ and the shader are in one node, they join by the name. If they are in two, wire them. Examples: `triangle-files` (`contracts/Corner.*`, `corners/Corners.cpp`) and `triangle-cpp-raster`.
+  - If the C++ and the shader are in one node, they join by the name. If they are in two, wire them. Example: `triangle-files` (`contracts/Corner.*`, `corners/Corners.cpp`).
 - **One node's image as another's texture:** the writer, a compute, declares `Image canvas;` and stores into it. The reader, a draw, declares `Texture picture;` and samples it. Then `connect writer.canvas reader.picture`. Example: `triangle-compute`. A picture file comes from the library's `picture` part (`recipe drop picture`, then `param set picture file <path>`), and the `image` part shows an image in a rect.
 - **A loop over what a wire brings:** the reader declares `FloatsIn values;` in its pass block, and a param `uint count;` says how many, as a buffer does not carry its length:
 
@@ -86,15 +86,13 @@ layout(set = 1, binding = 0) uniform Pass {
 
 Each project in `projects/triangles/` draws the same turning triangle, one idea further each time. Read its `view.vlp` first: its comments say what it adds.
 
-- `triangle-shaders`: a node of GLSL alone
-- `triangle-params`: params
+- `triangle-shaders`: a node of GLSL alone, its corners params
 - `triangle-wire`: a wire carrying floats from a compute to a draw
 - `triangle-compute`: a wire carrying an image a compute fills
 - `triangle`: C++ writing a buffer its own shaders draw
 - `triangle-points`: nodes inside a node
 - `triangle-files`: a C++ object between C++ nodes, a contract between C++ and GLSL, and a varying between a vertex and a fragment node
 - `triangle-twin`: one header both C++ and GLSL include
-- `triangle-cpp-raster`: the same raster on the CPU
 
 `projects/wave` reads results back to C++, and `projects/ray-cubes` ray traces with a camera.
 

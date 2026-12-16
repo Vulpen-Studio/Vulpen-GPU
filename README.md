@@ -162,15 +162,13 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 
 | Project | What it adds | Stands for |
 |---|---|---|
-| `triangle-shaders` | a node: a folder, whose files are its code; GLSL alone, swapped in as you save | a shader sketch |
-| `triangle-params` | a param: a setting in the manifest, changed by `param set` while it runs | live tuning, a performance |
+| `triangle-shaders` | a node: a folder, whose files are its code; GLSL alone, swapped in as you save, each corner's place and color a param that `param set` changes while it runs | a shader sketch, live tuning |
 | `triangle-wire` | a wire: one node's buffer drawn by another | a simulation feeding a picture |
 | `triangle-compute` | a wire carrying an image a compute shader fills | image processing, ray tracing as in ray-cubes |
 | `triangle` | C++ in a node, writing a buffer its shaders draw | app or game logic on the CPU |
 | `triangle-points` | nodes inside a node, which the graph shows as one box | a large graph kept readable |
 | `triangle-files` | every file a node of its own: a C++ object between C++ nodes, a contract between C++ and GLSL, a varying between a vertex and a fragment node | parts to swap and reuse |
 | `triangle-twin` | one header that both C++ and GLSL include | tables and math the CPU and GPU share |
-| `triangle-cpp-raster` | triangle-compute's raster on the CPU: 256 KB cross to the GPU each frame, which `probe stats` shows | where work belongs: data stays on the GPU |
 
 </details>
 

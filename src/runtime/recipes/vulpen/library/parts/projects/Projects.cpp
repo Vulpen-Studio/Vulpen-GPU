@@ -279,9 +279,9 @@ class Projects final : public VP::Operator {
 
   // The folder view load hosts and the name it hosts it by. The folder: as view_in finds
   // it, or, where that holds no view, the project named as view list projects lists it,
-  // from the projects' folder, as triangles/triangle-params, which the line took for a
+  // from the projects' folder, as triangles/triangle-shaders, which the line took for a
   // path, as it takes every word holding a /: the listed name the line would have
-  // resolved to that path, so a path that only ends in one, as nope/triangle-params, is
+  // resolved to that path, so a path that only ends in one, as nope/triangle-shaders, is
   // still refused. The name: a listed project's folder's, as view list names it, so one
   // name finds it however it was loaded; one found in a repository elsewhere takes the
   // repository's, as the line named it, Generations for Generations/src, unless that is

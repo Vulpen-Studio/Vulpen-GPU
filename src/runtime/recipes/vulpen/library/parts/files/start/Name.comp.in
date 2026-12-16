@@ -3,8 +3,8 @@
 // Each way data comes in or goes out is commented out, its lines numbered alike in every
 // file of the node. To use one, uncomment its lines here and in Name.cpp, with the
 // block's first and last lines, and delete the rest. A line with two numbers needs both;
-// a field nothing fills is refused. Examples: [1] triangle-params, [2] [5] wave,
-// [3] triangle-cpp-raster, [4] triangle-wire, [6] [7] triangle-compute.
+// a field nothing fills is refused. Examples: [1] triangle-shaders, [2] [5] wave,
+// [4] triangle-wire, [6] [7] triangle-compute.
 #include "baseclasses/GpuLayout.glsl" // the pass block's types, sample_linear, store
 // VP_READS(Vec4sIn, vec4); // [3]
 // layout(set = 1, binding = 0) uniform Pass {

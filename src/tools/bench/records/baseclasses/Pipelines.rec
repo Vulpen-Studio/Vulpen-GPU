@@ -88,10 +88,7 @@ views/ray-cubes/spin/Spin comp -> made
 views/ray-cubes/tone/Tone comp -> made
 views/triangle-compute/raster/Raster comp -> made
 views/triangle-compute/screen/Screen draw -> made
-views/triangle-cpp-raster/raster/Raster comp -> made
-views/triangle-cpp-raster/screen/Screen draw -> made
 views/triangle-files/face/Face draw -> made
-views/triangle-params/triangle/Triangle draw -> made
 views/triangle-points/corners/left/Point comp -> made
 views/triangle-points/corners/right/Point comp -> made
 views/triangle-points/corners/top/Point comp -> made

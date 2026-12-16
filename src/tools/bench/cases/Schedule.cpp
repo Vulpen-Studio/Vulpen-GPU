@@ -425,7 +425,6 @@ void cases(Bench &bench) {
     const std::filesystem::path folder = planted(rows, {});
     for (const char *const project : {"projects/wave",
                                       "projects/triangles/triangle-compute",
-                                      "projects/triangles/triangle-cpp-raster",
                                       "src/tools/tests/mistakes"})
       copy_built(rows.repo() / project,
                  folder / std::filesystem::path(project).filename());
@@ -435,7 +434,6 @@ void cases(Bench &bench) {
       for (const auto &[project, line] : std::vector<std::pair<std::string, std::string>>{
                {"wave", "node set probe log=warn"},
                {"triangle-compute", "node set screen log=warn"},
-               {"triangle-cpp-raster", "node set screen log=warn"},
                {"mistakes", "node set paint log=warn"}}) {
         const std::vector<std::string> said = rows.quiet([&] {
           std::vector<std::string> lines;

@@ -6,7 +6,7 @@
 // the node. To use one, uncomment its lines here and in the stages around, with the
 // block's first and last lines, and delete the rest. A draw's stages share one pass
 // block: declare it in one of them, or in a file they all #include. Examples:
-// [1] triangle-params, [8] triangle-compute.
+// [1] triangle-shaders, [8] triangle-compute.
 #include "baseclasses/GpuLayout.glsl" // the pass block's types, and frame.time
 // layout(set = 1, binding = 0) uniform Pass {
 //   float height; // [1] from you: param set <node> height 0.1

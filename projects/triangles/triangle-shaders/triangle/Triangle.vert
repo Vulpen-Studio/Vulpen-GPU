@@ -1,16 +1,19 @@
 #include "baseclasses/GpuLayout.glsl"
 
+// Every field a param of the node, which the engine writes at load and after each edit.
 layout(set = 1, binding = 0) uniform Pass {
-  uint frames_per_turn; // a param: frames a whole turn takes; 0 holds the triangle still
+  uint frames_per_turn; // frames a whole turn takes; 0 holds the triangle still
+  vec2 top;             // in clip space, y pointing down
+  vec3 top_color;
+  vec2 right;
+  vec3 right_color;
+  vec2 left;
+  vec3 left_color;
 } pass;
 
 layout(location = 0) out vec3 color;
 
 const float turn = 6.28318530718; // radians in a whole turn
-
-// The classic triangle: its corners in clip space, y pointing down, and a color each.
-const vec2 corners[3] = vec2[](vec2(0.0, -0.5), vec2(0.5, 0.5), vec2(-0.5, 0.5));
-const vec3 colors[3] = vec3[](vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0));
 
 // How far the triangle has turned this frame, counted from the frame index, so it never
 // drifts.
@@ -33,6 +36,8 @@ vec2 square(vec2 at) {
 }
 
 void main() {
+  const vec2 corners[3] = vec2[](pass.top, pass.right, pass.left);
+  const vec3 colors[3] = vec3[](pass.top_color, pass.right_color, pass.left_color);
   // A vertex_count past 3 draws the triangle again, rather than reading past the arrays.
   const int corner = gl_VertexIndex % corners.length();
   const vec2 center = (corners[0] + corners[1] + corners[2]) / 3.0;

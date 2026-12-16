@@ -389,6 +389,10 @@ def examples(scratch: Path) -> list[Example]:
     # triangle-shaders: the example's node folder copied in, which adds the node; first
     # to a folder whose name holds a capital, then that node removed, its folder too.
     # The editor opens the copy's shaders, finds in them, moves a tab and writes one.
+    # Then the corners' params set on the node the graph selects, a line short of it, the
+    # selection filling it in, typed in the ide's terminal too; a misspelled key refused
+    # once the build bound the node, which takes any name before; a param taken back and
+    # given again.
     e = Example("triangle-shaders")
     shader = at(e.copy, "triangle", "Triangle.vert")
     e.steps = [
@@ -406,29 +410,19 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"close {at(e.copy, 'triangle', 'Triangle.frag')}"),
         ok("write"),
         ok("close all"),
-        ok("view save"),
-    ]
-    every.append(e)
-
-    # triangle-params: new; the params set on the node the graph selects, a line
-    # short of it, the selection filling it in, typed in the ide's terminal too; a
-    # misspelled key taken back.
-    e = Example("triangle-params")
-    e.steps = [
-        ok(f"view new {e.copy}"),
-        *made(e.name, "triangle"),
-        ok("node set triangle vertex_count=3 instance_count= param=frames_per_turn=600"),
         no("param set top 0,-0.5", "does not fit the usage"),
         ok("select triangle"),
         ok("selected"),
         ok("param set top 0,-0.5"),
         ok("param set top_color 1,0,0"),
-        ok("param set right_colour 0,1,0"),
-        ok("param unset right_colour"),
+        settled("param set right_colour 0,1,0", refused="reads no param of that name"),
+        no("param unset right_colour", "sets no param right_colour"),
         ok("param set right 0.5,0.5"),
         typed("param set right_color 0,1,0"),
         typed("param set left -0.5,0.5"),
         typed("param set left_color 0,0,1"),
+        ok("param unset left_color"),
+        ok("param set left_color 0,0,1"),
         ok("info"),
         ok("menu node for triangle"),
         ok("menu"),
@@ -452,7 +446,8 @@ def examples(scratch: Path) -> list[Example]:
     every.append(e)
 
     # triangle-compute: two nodes by new; a port misspelled once the build bound its node,
-    # refused naming the ports it reads, then spelled right.
+    # refused naming the ports it reads, then spelled right; three shaders opened, those
+    # beside the middle one's tab closed, then the rest.
     e = Example("triangle-compute")
     e.steps = [
         ok(f"view new {e.copy}"),
@@ -466,33 +461,11 @@ def examples(scratch: Path) -> list[Example]:
                 refused="screen.pictur names no port"),
         ok("connect canvas raster.canvas screen.picture"),
         no("image clear screen.picture", "no image a node's C++ fills"),
-        ok("view save"),
-    ]
-    every.append(e)
-
-    # triangle-cpp-raster: the contracts, a folder made by new and filled file by
-    # file, a connection first made backwards.
-    e = Example("triangle-cpp-raster")
-    e.steps = [
-        ok(f"view new {e.copy}"),
-        ok(f"copy {at(e.name, 'contracts')}/ {at(e.copy, 'contracts')}/"),
-        ok(f"new {at(e.copy, 'raster')}/"),
-        no(f"new {at(e.copy, 'raster')}/", "is there already"),
-        ok(f"copy {at(e.name, 'raster', 'Raster.comp')} {at(e.copy, 'raster', 'Raster.com')}"),
-        ok(f"rename {at(e.copy, 'raster', 'Raster.com')} "
-           f"{at(e.copy, 'raster', 'Raster.comp')}"),
-        ok(f"copy {at(e.name, 'raster', 'Raster.cpp')} {at(e.copy, 'raster', 'Raster.cpp')}",
-           "node set raster invocations=65536 param=frames_per_turn=600 param=side=256"),
-        ok(f"copy {at(e.name, 'screen')}/ {at(e.copy, 'screen')}/",
-           "node set screen vertex_count=6 instance_count=cells"),
-        ok("connect cells screen.cells raster.cells"),
-        ok("disconnect cells"),
-        ok("connect cells raster.cells screen.cells"),
         *(ok(f"open {at(e.copy, *path)}") for path in (("raster", "Raster.comp"),
-                                                      ("raster", "Raster.cpp"),
+                                                      ("screen", "Screen.vert"),
                                                       ("screen", "Screen.frag"))),
-        ok(f"close left {at(e.copy, 'raster', 'Raster.cpp')}"),
-        ok(f"close right {at(e.copy, 'raster', 'Raster.cpp')}"),
+        ok(f"close left {at(e.copy, 'screen', 'Screen.vert')}"),
+        ok(f"close right {at(e.copy, 'screen', 'Screen.vert')}"),
         ok("close force"),
         ok("view save"),
     ]

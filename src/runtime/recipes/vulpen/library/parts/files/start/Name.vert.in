@@ -5,7 +5,7 @@
 // the node. To use one, uncomment its lines here and in Name.cpp or the next stage, with
 // the block's first and last lines, and delete the rest. A draw's stages share one pass
 // block: declare it in one of them, or in a file they all #include. Examples:
-// [1] triangle-params, [2] wave, [3] triangle, [8] triangle-compute.
+// [1] triangle-shaders, [2] wave, [3] triangle, [8] triangle-compute.
 #include "baseclasses/GpuLayout.glsl" // the pass block's types, and frame.time
 // VP_READS(Vec4sIn, vec4); // [3]
 // layout(set = 1, binding = 0) uniform Pass {
