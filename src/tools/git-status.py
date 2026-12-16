@@ -18,12 +18,18 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path, PurePath, PurePosixPath
 
 CHANGED = "changed"
 UNTRACKED = "untracked"
 ROWS_MOST = 1 << 14  # so a folder of many untracked files keeps the part bounded (A03)
 STATUS_WORD = 3  # a status row's path starts past its two letters and a blank
+# On Windows a rename over a file another program has open fails, as the part's read of
+# the last reading may be at that moment: tried again for a second in all, longer than a
+# read of a reading takes, rather than ending with nothing written.
+REPLACE_TRIES = 50
+REPLACE_PAUSE = 0.02  # seconds
 
 
 def git(top: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
@@ -120,7 +126,14 @@ def main() -> None:
     # mode would end each in \r\n, and no path would match.
     temporary.write_text("".join(f"{row}\n" for row in found[:ROWS_MOST]),
                          encoding="utf-8", newline="\n")
-    temporary.replace(out)
+    for tried in range(1, REPLACE_TRIES + 1):
+        try:
+            temporary.replace(out)
+            return
+        except PermissionError:
+            if tried == REPLACE_TRIES:
+                raise
+            time.sleep(REPLACE_PAUSE)
 
 
 if __name__ == "__main__":

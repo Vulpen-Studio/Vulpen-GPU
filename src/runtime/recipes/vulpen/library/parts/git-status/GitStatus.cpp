@@ -27,8 +27,9 @@ constexpr std::string_view kept = ".vulpen/git-status";
 // From a reading's end to the next one's start: soon enough that a mark follows a save
 // while a person still looks, and seldom enough that git costs the machine little.
 constexpr auto every = std::chrono::seconds(2);
-// A reading not written this long after is taken as never started, as the script's own
-// errors go nowhere a person reads (A02).
+// A reading not written this long after is named in the log, as the script's own errors
+// go nowhere a person reads (A02); it is still taken if it comes, as git on a machine
+// busy compiling may take longer.
 constexpr auto written_within = std::chrono::seconds(30);
 // Not git status, which the changes part's git runs as typed, git printing it.
 constexpr std::string_view usage = "git marks";
@@ -41,8 +42,9 @@ constexpr std::string_view error_word = "error";
 // views vulpen hosts, for the parts that mark them. git runs apart through the process
 // port, as diff runs it, so no frame waits on it and vulpen gains no port for it (V05).
 // The part sends git marks itself, every two seconds after a reading ends; a reading
-// that cannot start, or writes nothing, is named in the log once and stops them, until
-// the line comes again or the part binds anew.
+// that cannot start is named in the log once and stops them, until the line comes again
+// or the part binds anew, and one late is named once and waited for, the line starting
+// another meanwhile.
 class GitStatus final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::filesystem::path folder(node.folder());
@@ -63,10 +65,11 @@ class GitStatus final : public VP::Operator {
   }
 
   void command(VP::Call &call) override {
-    if (_waiting) {
+    if (_waiting && !_late) {
       call.reply("git reads already; what it says shows once it ends");
       return;
     }
+    _late = false;
     std::vector<std::string> arguments{_script, _written};
     hosted(call, "", arguments);
     start(call, arguments);
@@ -91,13 +94,16 @@ class GitStatus final : public VP::Operator {
       take(frame, frame.files().text(_watched));
       if (std::exchange(_waiting, false))
         _ended = now;
+      if (std::exchange(_late, false))
+        frame.log(VP::Level::info,
+                  std::format("{}: the late reading came, so the marks go on", usage));
     }
-    if (_waiting && now - _asked >= written_within) {
-      _waiting = false;
-      _stopped = true;
+    if (_waiting && !_late && now - _asked >= written_within) {
+      _late = true;
       frame.log(VP::Level::error,
-                std::format("{}: {} {} wrote nothing in {} s; run it by hand to see why, "
-                            "then `{}: {}` reads again",
+                std::format("{}: {} {} wrote nothing in {} s; its reading is taken if it "
+                            "comes, else run it by hand to see why, then `{}: {}` reads "
+                            "again",
                             usage,
                             _program,
                             _script,
@@ -187,11 +193,12 @@ class GitStatus final : public VP::Operator {
   VP_VIEW::GitStatus *_status = nullptr;
   VP::Command _read;
   // The version of the reading's file taken last, none before the first; the errors it
-  // named; whether a reading goes on, since when, and when the last one ended; whether
-  // the readings stopped.
+  // named; whether a reading goes on, since when, whether it is late, and when the last
+  // one ended; whether the readings stopped.
   std::optional<std::uint64_t> _taken;
   std::string _errors;
   bool _waiting = false;
+  bool _late = false;
   std::chrono::steady_clock::time_point _asked;
   std::chrono::steady_clock::time_point _ended;
   bool _stopped = false;
