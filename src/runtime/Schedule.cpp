@@ -269,18 +269,18 @@ Schedule::Schedule(const Wiring &wiring,
 }
 
 // Each error and warning names the line that last added or changed the node, if a file
-// holds it, else the view's file, in its folder as the lines are. The view as the
-// schedule it replaces ran it, rebuilt for the build's new code or for where its draws
-// go, says only what that one did not say as loud, so each is said once until the view
-// changes (A02): a project loaded, which the build swaps into right after, says it once,
-// and a mistake said quietly while its node waited for that build is said loud then. The
+// holds it, else the view's file, in its folder as the lines are. A node as the schedule
+// it replaces ran it says only what that one did not say as loud, so each is said once
+// until its node changes (A02), however much else of the view did: a press in the ide,
+// whose every line changes its view, leaves a stand-in's warning said once, a project
+// loaded, which the build swaps into right after, says it once, and a mistake said
+// quietly while its node waited for that build is said loud then. The
 // log level that holds for a node, the loudest of its own and those of the nodes it is
 // inside, holds for these too (V09): a node at log = error says no warning, as a stage
 // that draws nothing on purpose.
 void Schedule::say_messages(const Schedule *replaced) const {
   const std::string file =
       (_view.file.parent_path().filename() / _view.file.filename()).generic_string();
-  const bool same = replaced && replaced->_view == _view;
   // What a node says: its errors, or its warnings when it has none.
   const auto says = [](const Bound &bound) -> const std::vector<std::string> & {
     return bound.errors.empty() ? bound.warnings : bound.errors;
@@ -292,15 +292,18 @@ void Schedule::say_messages(const Schedule *replaced) const {
            : bound.only_waits() ? Level::info
                                 : Level::error;
   };
-  // The node of that name in the schedule replaced, if it ran the view as it is.
-  const auto before = [&](std::string_view node) -> const Bound * {
-    if (!same)
+  // The node of that name in the schedule replaced, if it ran the node as it is.
+  const auto before = [&](const Node &node) -> const Bound * {
+    if (!replaced)
       return nullptr;
-    const auto found = replaced->_places.find(node);
-    return found == replaced->_places.end() ? nullptr : &replaced->_bound[found->second];
+    const auto found = replaced->_places.find(node.name);
+    if (found == replaced->_places.end())
+      return nullptr;
+    const Bound &was = replaced->_bound[found->second];
+    return *was.node == node ? &was : nullptr;
   };
   for (const Bound &bound : _bound) {
-    const Bound *const was = before(bound.node->name);
+    const Bound *const was = before(*bound.node);
     const Level level = level_of(bound);
     const auto said = [&](const std::string &message) {
       return was && level_of(*was) == level &&
