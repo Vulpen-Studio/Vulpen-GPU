@@ -150,7 +150,10 @@ A project is a view: one manifest, `view.vlp`, and a folder for each node. A nod
 - **Contracts, not copies.** What two nodes share is a contract in `contracts/`: a GLSL struct, or a C++ header both languages read.
 - **A small, closed manifest language.** A few words, each with a closed set of values; a bigger recipe of the library uses smaller ones and connects them, never copying their code.
 
-**Learn it from the triangles.** Each project in [`projects/triangles/`](projects/triangles) draws the same turning triangle, each one idea further. Run one with `./run.sh --<name>`, or type `view load <name>` in the ide, and read its `view.vlp` first.
+<details>
+<summary><b>Learn it from the triangles</b></summary>
+
+Each project in [`projects/triangles/`](projects/triangles) draws the same turning triangle, each one idea further. Run one with `./run.sh --<name>`, or type `view load <name>` in the ide, and read its `view.vlp` first.
 
 | Project | What it adds | Stands for |
 |---|---|---|
@@ -164,10 +167,14 @@ A project is a view: one manifest, `view.vlp`, and a folder for each node. A nod
 | `triangle-twin` | one header that both C++ and GLSL include | tables and math the CPU and GPU share |
 | `triangle-cpp-raster` | triangle-compute's raster on the CPU: 256 KB cross to the GPU each frame, which `probe stats` shows | where work belongs: data stays on the GPU |
 
-The graph opens any folder the same way. Here is Vulpen in its own graph, from the repository's top down to the part that draws the graph:
+</details>
+
+### Fractal development
 
 ![A dive through Vulpen in its own graph: the repository, src, the runtime, the recipes, the library, its parts, the graph part, and the ide inside its own graph](docs/images/dive.png)
-*Animated, a level every two seconds: the repository, `src/`, the runtime, the recipes, the library, its parts and the part that draws the graph, then the ide inside its own graph.*
+*Animated: the repository, `src/`, the runtime, the recipes, the library, its parts and the part that draws the graph, then the ide inside its own graph.*
+
+Vulpen allows for what we coin fractal development: develop your own project, but also Vulpen itself while it runs, using Vulpen. Vulpen is fractal and extends itself from itself at the lowest possible abstraction level, so one editor and one graph reach every layer of the run: your project's nodes swap in as you save them, the ide's own panels are recipes that swap in the same way, and even the engine's base classes in [`src/baseclasses/`](src/baseclasses) change from inside the run. `quit restart` builds Vulpen again, and the new Vulpen goes on in the same view from the same frame, replaying the edits not yet saved.
 
 ## The ide
 
