@@ -186,10 +186,12 @@ void cases(Bench &bench) {
   });
 
   // A project by its name, a group's too, or a folder by its path, its view.vlp's too;
-  // one hosted from that folder already switched to; a repository's one folder holding
-  // a view; an app by its name, beside the projects; each refused where it names none,
-  // two, or a view hosted under that name from elsewhere; and a folder elsewhere named
-  // like a project refused, as it would run that project's code.
+  // one hosted from that folder already switched to, by whichever name; a repository's
+  // one folder holding a view, named for a repository elsewhere where that is a name and
+  // for its own folder in the projects' folder; an app by its name, beside the projects;
+  // each refused where it names none, two, or a view hosted under that name from
+  // elsewhere; and a folder elsewhere named like a project refused, as it would run that
+  // project's code.
   bench.check("Projects.cpp/Projects::host", [](Rows &rows) {
     Framed frame(rows);
     const auto load_of = [&](std::string_view what, std::vector<std::string> words) {
@@ -214,6 +216,18 @@ void cases(Bench &bench) {
                 "[manifest]\nversion = 1\n");
     load_of("a folder elsewhere named like the project wave",
             {(frame.place / "elsewhere" / "wave").string()});
+    load_of("the path of repo, in the projects' folder",
+            {(frame.place / "projects" / "repo").string()});
+    const std::filesystem::path repository = frame.place / "elsewhere" / "Generations";
+    Files::save(repository / "src" / "view.vlp", "[manifest]\nversion = 1\n");
+    Files::save(frame.place / "elsewhere" / "the.repo" / "src" / "view.vlp",
+                "[manifest]\nversion = 1\n");
+    load_of("a repository elsewhere", {repository.string()});
+    load_of("its folder holding the view", {(repository / "src").string()});
+    load_of("a repository whose name is no name",
+            {(frame.place / "elsewhere" / "the.repo").string()});
+    frame.host("src", repository / "src");
+    load_of("the repository, its folder hosted as src already", {repository.string()});
     frame.host("wave", frame.place / "projects" / "wave");
     load_of("wave, hosted from its folder", {"wave"});
     frame.hosted["wave"].file = frame.place / "elsewhere" / "view.vlp";

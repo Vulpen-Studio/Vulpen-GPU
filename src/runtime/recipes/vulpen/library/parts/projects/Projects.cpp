@@ -40,17 +40,17 @@ void check_name(std::string_view name) {
         name));
 }
 
-// A view is named for its folder, which the build tree mirrors, and no two hosted views
-// share a name, so one hosted already is named, as its tab names it.
+// A line addresses a hosted view by its name, so no two share one, and one hosted already
+// is named, as its tab names it.
 void check_free(VP::Call &call, std::string_view name) {
   if (const VP::View *const hosted = call.view(name))
     throw std::runtime_error(std::format(
         "a view named {} is hosted already, from {}", name, hosted->file.string()));
 }
 
-// A view takes its folder's name, as the build names its module, and the engine hosts a
-// view by a name only, so a folder named otherwise is refused here, not by the lines that
-// would follow an answer that it was hosted (A02).
+// A view takes its folder's name, as the build names its module, or its repository's,
+// and the engine hosts a view by a name only, so a folder named otherwise is refused
+// here, not by the lines that would follow an answer that it was hosted (A02).
 void check_hostable(std::string_view name) {
   if (!VP::is_name(name))
     throw std::runtime_error(std::format(
@@ -100,8 +100,8 @@ class Projects final : public VP::Operator {
         node.command("view load <project>",
                      "hosts the view of a project by name, or of a folder by path "
                      "from the folder the prompt shows, or of the one folder in it "
-                     "holding a view, as a repository's; an app's name, as ide, hosts "
-                     "the app beside the projects again");
+                     "holding a view, as a repository's, named for the repository; an "
+                     "app's name, as ide, hosts the app beside the projects again");
     _save_as = node.command("view save as [<name>]",
                             "copies the view, its edits too, into a new project, with no "
                             "name the view's numbered on, as wave2, and works on the "
@@ -155,13 +155,15 @@ class Projects final : public VP::Operator {
     if (call.is(_load) && VP::is_name(word) && found(call, word).empty() &&
         holds_view(call, _apps / word))
       host_app(call, _apps / word);
-    else if (call.is(_new) && word.empty())
-      host(call, _folder / free_project(call, "project", 1), true);
-    else if (call.is(_new))
-      host(call, folder_of(call, word), true);
-    else if (call.is(_load))
-      host(call, loaded(call, word), false);
-    else if (call.is(_save_as))
+    else if (call.is(_new)) {
+      const std::filesystem::path folder =
+          word.empty() ? _folder / free_project(call, "project", 1)
+                       : folder_of(call, word);
+      host(call, folder, folder.filename().string(), true);
+    } else if (call.is(_load)) {
+      const auto [folder, name] = loaded(call, word);
+      host(call, folder, name, false);
+    } else if (call.is(_save_as))
       save_as(call);
     else if (call.is(_rename))
       rename(call);
@@ -275,19 +277,32 @@ class Projects final : public VP::Operator {
     return inside.empty() ? folder : folder / inside.front();
   }
 
-  // The folder view load hosts: as view_in finds it, or, where that holds no view, the
-  // project named as view list projects lists it, from the projects' folder, as
-  // triangles/triangle-params, which the line took for a path, as it takes every word
-  // holding a /: the listed name the line would have resolved to that path, so a path
-  // that only ends in one, as nope/triangle-params, is still refused.
-  std::filesystem::path loaded(VP::Call &call, std::string_view word) const {
-    const std::filesystem::path folder = view_in(call, folder_of(call, word));
-    if (!holds_view(call, folder))
-      for (const std::string &project : projects(call))
-        if (std::filesystem::path(call.resolved(project)).lexically_normal() ==
-            folder.lexically_normal())
-          return _folder / project;
-    return folder;
+  // The folder view load hosts and the name it hosts it by. The folder: as view_in finds
+  // it, or, where that holds no view, the project named as view list projects lists it,
+  // from the projects' folder, as triangles/triangle-params, which the line took for a
+  // path, as it takes every word holding a /: the listed name the line would have
+  // resolved to that path, so a path that only ends in one, as nope/triangle-params, is
+  // still refused. The name: a listed project's folder's, as view list names it, so one
+  // name finds it however it was loaded; one found in a repository elsewhere takes the
+  // repository's, as the line named it, Generations for Generations/src, unless that is
+  // no name. The build still names it by its own folder.
+  std::pair<std::filesystem::path, std::string> loaded(VP::Call &call,
+                                                       std::string_view word) const {
+    const std::filesystem::path named = folder_of(call, word);
+    const std::filesystem::path folder = view_in(call, named);
+    for (const std::string &project : projects(call)) {
+      const std::filesystem::path listed = _folder / project;
+      const bool typed =
+          !holds_view(call, folder) &&
+          std::filesystem::path(call.resolved(project)).lexically_normal() ==
+              folder.lexically_normal();
+      if (typed || listed.lexically_normal() == folder.lexically_normal())
+        return {listed, listed.filename().string()};
+    }
+    const std::string repository = named.filename().string();
+    return {folder,
+            folder != named && VP::is_name(repository) ? repository
+                                                       : folder.filename().string()};
   }
 
   // A row a project; with none, a row saying so, as an answer of no row reads as a
@@ -327,6 +342,23 @@ class Projects final : public VP::Operator {
   // A path as every answer names it, from where vulpen started.
   static std::string shown(const std::filesystem::path &path) {
     return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  }
+
+  // The name a view of that file is hosted by: the one the line would give it, or that of
+  // any view hosted beside the projects, as a load by a repository's path names a view
+  // otherwise than a load by its own folder's; empty where none is.
+  static std::string
+  hosted_as(VP::Call &call, const std::filesystem::path &file, const std::string &name) {
+    const auto from_file = [&](const std::string &hosted) {
+      const VP::View *const view = call.view(hosted);
+      return view && view->file.lexically_normal() == file.lexically_normal();
+    };
+    if (from_file(name))
+      return name;
+    for (const VP::Child &child : call.view("")->children)
+      if (from_file(child.name))
+        return child.name;
+    return {};
   }
 
   static bool holds_view(VP::Call &call, const std::filesystem::path &folder) {
@@ -386,10 +418,8 @@ class Projects final : public VP::Operator {
 
   // A folder elsewhere named like a project would run on the code the build made for that
   // project, as the build holds one view of each name.
-  void check_named(VP::Call &call,
-                   std::string_view name,
-                   const std::filesystem::path &folder) const {
-    if (const std::filesystem::path there = found(call, name);
+  void check_named(VP::Call &call, const std::filesystem::path &folder) const {
+    if (const std::filesystem::path there = found(call, folder.filename().string());
         !there.empty() && there.lexically_normal() != folder.lexically_normal())
       throw std::runtime_error(
           std::format("{} is named like the project in {}, and the build holds one view "
@@ -399,14 +429,16 @@ class Projects final : public VP::Operator {
                       there.string()));
   }
 
-  void host(VP::Call &call, const std::filesystem::path &folder, bool fresh) const {
-    const std::string name = folder.filename().string();
-    // As a press on its tab does: the view is the folder's, hosted already.
-    if (const VP::View *const hosted = call.view(name);
-        hosted && !fresh &&
-        hosted->file.lexically_normal() == (folder / manifest).lexically_normal()) {
-      call.commands().send(std::format("view switch {}", name));
-      return call.reply(std::format("{} is loaded already; lines go to it now", name));
+  void host(VP::Call &call,
+            const std::filesystem::path &folder,
+            const std::string &name,
+            bool fresh) const {
+    // As a press on its tab does: the view is the folder's, hosted already, by whichever
+    // name it took, so no folder runs as two views.
+    if (const std::string hosted = fresh ? "" : hosted_as(call, folder / manifest, name);
+        !hosted.empty()) {
+      call.commands().send(std::format("view switch {}", hosted));
+      return call.reply(std::format("{} is loaded already; lines go to it now", hosted));
     }
     check_hostable(name);
     check_free(call, name);
@@ -420,7 +452,7 @@ class Projects final : public VP::Operator {
       throw std::runtime_error(std::format(
           "{} holds no {}; view new starts a view there", folder.string(), manifest));
     if (!fresh)
-      check_named(call, name, folder);
+      check_named(call, folder);
     call.commands().send(
         std::format(": view add {} {}", name, (folder / manifest).string()));
     if (fresh)

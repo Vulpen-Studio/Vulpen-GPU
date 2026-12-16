@@ -3,7 +3,7 @@
 ## Projects.cpp/Projects::bind
 command view export <folder>: saves the view, writes it into a folder with the slice of vulpen that builds it alone, as its own program, and builds it there, laying out in run/ what its players get; the folder is new, empty or an export of this view
 command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes
-command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's; an app's name, as ide, hosts the app beside the projects again
+command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's, named for the repository; an app's name, as ide, hosts the app beside the projects again
 command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from the folder the prompt shows, with none project1 on, the first free, and saves its view.vlp
 command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
@@ -50,16 +50,21 @@ none, project1 a folder, project2 hosted, project3 a group's -> sent [": view ad
 ## Projects.cpp/Projects::host
 a b, no name -> sent []; throws runtime_error: "a b is no project's name, which is letters, digits, _ and -; a path to a folder holds a /"
 a folder elsewhere named like the project wave -> sent []; throws runtime_error: "<here>/elsewhere/wave is named like the project in <here>/projec...older to load it" (181 characters, hash ea447d09f73f5244)
+a repository elsewhere -> sent [": view add Generations <here>/elsewhere/Generations/src/view.vlp", "view switch Generations"]; answered ["loaded <here>/elsewhere/Generations/src/view.vlp; lines go to Generations now"]
+a repository whose name is no name -> sent [": view add src <here>/elsewhere/the.repo/src/view.vlp", "view switch src"]; answered ["loaded <here>/elsewhere/the.repo/src/view.vlp; lines go to src now"]
 cli, an app -> sent [": view add cli <here>/recipes/cli/view.vlp"]; answered ["loaded the app cli beside the projects"]
 cli, hosted already -> sent []; throws runtime_error: "a view named cli is hosted already, from <here>/recipes/cli/view.vlp"
 empty, holding none -> sent []; throws runtime_error: "<here>/projects/empty holds no view.vlp; view new starts a view there"
 gone, no folder -> sent []; throws runtime_error: "<here>/projects/gone holds no view.vlp; view new starts a view there"
 ide, the app vulpen started with -> sent []; throws runtime_error: "ide is the view vulpen started with, which runs already"
+its folder holding the view -> sent [": view add src <here>/elsewhere/Generations/src/view.vlp", "view switch src"]; answered ["loaded <here>/elsewhere/Generations/src/view.vlp; lines go to src now"]
 repo, whose one folder holds a view -> sent [": view add inner <here>/projects/repo/inner/view.vlp", "view switch inner"]; answered ["loaded <here>/projects/repo/inner/view.vlp; lines go to inner now"]
+the path of repo, in the projects' folder -> sent [": view add inner <here>/projects/repo/inner/view.vlp", "view switch inner"]; answered ["loaded <here>/projects/repo/inner/view.vlp; lines go to inner now"]
 the path of wave's folder -> sent [": view add wave <here>/projects/wave/view.vlp", "view switch wave"]; answered ["loaded <here>/projects/wave/view.vlp; lines go to wave now"]
 the path of wave's folder, a / after it -> sent [": view add wave <here>/projects/wave/view.vlp", "view switch wave"]; answered ["loaded <here>/projects/wave/view.vlp; lines go to wave now"]
 the path of wave's view.vlp -> sent [": view add wave <here>/projects/wave/view.vlp", "view switch wave"]; answered ["loaded <here>/projects/wave/view.vlp; lines go to wave now"]
 the projects' folder by its path -> sent [": view add wave <here>/projects/wave/view.vlp", "view switch wave"]; answered ["loaded <here>/projects/wave/view.vlp; lines go to wave now"]
+the repository, its folder hosted as src already -> sent ["view switch src"]; answered ["src is loaded already; lines go to it now"]
 triangle-params, in a group -> sent [": view add triangle-params <here>/projects/triangles/triangle-params/view.vlp", "view switch triangle-params"]; answered ["loaded <here>/projects/triangles/triangle-params/view.vlp; lines go to triangle-params now"]
 two, whose two folders hold a view each -> sent []; throws runtime_error: "<here>/projects/two holds no view.vlp, and 2 folders in it do: a, b; view load takes the path of one"
 wave -> sent [": view add wave <here>/projects/wave/view.vlp", "view switch wave"]; answered ["loaded <here>/projects/wave/view.vlp; lines go to wave now"]
