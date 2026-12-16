@@ -54,6 +54,9 @@ def places(folder: str, words: str) -> tuple[list[str], bool]:
             text = text[:ROW_MOST - 3] + "..."
         found.append(f"{path}:{row}  {text}")
     if more:
+        # The pipe shut first ends git at its next write: on Windows the git on the PATH
+        # is a launcher, whose kill leaves the real git holding the pipes, blocked writing.
+        process.stdout.close()
         process.kill()
     errors = process.stderr.read()
     if process.wait() not in (0, 1) and not more:  # 1: found nothing
