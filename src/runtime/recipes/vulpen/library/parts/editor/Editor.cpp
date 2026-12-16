@@ -8,6 +8,7 @@
 #include <array>
 #include <bit>
 #include <cctype>
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -27,6 +28,10 @@ namespace {
 // before, as the desks part chains a desk's editors: open hands a file to the chain's
 // head, which answers the chain's commands, wherever it is.
 constexpr std::string_view editors_port = "editors";
+
+// The frames a node panel focus brings back may take to come, as the docking adds a kind
+// its desk left out at its next cook, before the line waiting for it is dropped.
+constexpr std::size_t come_back_frames = 120;
 
 // The endings of the image files open hands to the node its images param names, as
 // stb_image reads them there, in lower case, as an ending of any case is.
@@ -297,15 +302,61 @@ class Editor final : public VP::Operator {
   // A file or a folder handed to a node through its param, after the panel holding the
   // node shown shows, so a line the docking part refuses changes nothing: the same node,
   // or the last of the chain of editors, wherever it is, which hands a file to the editor
-  // holding it, else to the desk shown's.
-  static void handed(VP::Call &call,
-                     const std::pair<std::string, std::string> &shown,
-                     const std::pair<std::string, std::string> &node,
-                     std::string_view param,
-                     const std::string &path) {
-    call.commands().send(std::format("{}: panel show {}", shown.first, shown.second));
+  // holding it, else to the desk shown's. A node its desk let go, as panel close force
+  // lets an editor go, comes back as panel focus of its kind adds the kind back, at the
+  // docking's next cook, so its param waits for it there (cook) rather than being
+  // refused now.
+  void handed(VP::Call &call,
+              const std::pair<std::string, std::string> &shown,
+              const std::pair<std::string, std::string> &node,
+              std::string_view param,
+              const std::string &path) {
+    std::string line =
+        std::format("{}: param set {} {} {}", node.first, node.second, param, path);
+    if (holds(*call.view(node.first), node.second)) {
+      call.commands().send(std::format("{}: panel show {}", shown.first, shown.second));
+      call.commands().send(line);
+      return;
+    }
     call.commands().send(
-        std::format("{}: param set {} {} {}", node.first, node.second, param, path));
+        std::format("{}: panel focus {}", shown.first, kind_of(shown.second)));
+    _waiting = Waiting{.view = node.first, .node = node.second, .line = std::move(line)};
+  }
+
+  // The kind of panel that shows a node, as its button names it: the name of the content
+  // holding it past its desk's, as editor of ide.desks.cli.editor.text, or a panel's own,
+  // as editor of ide.desks.cli.editor-panel.
+  static std::string_view kind_of(std::string_view shown) {
+    constexpr std::string_view suffix = "-panel";
+    if (!shown.ends_with(suffix))
+      shown = shown.substr(0, shown.rfind('.'));
+    shown.remove_prefix(shown.rfind('.') + 1);
+    if (shown.ends_with(suffix))
+      shown.remove_suffix(suffix.size());
+    return shown;
+  }
+
+  // Whether the view holds the node, as its own or inside the recipe a node of its own
+  // uses, as text inside ide.desks.cli.editor, whose name a desk's other nodes start.
+  static bool holds(const VP::View &view, std::string_view node) {
+    const VP::Node *const holding = holding_node(view, node);
+    return holding && (holding->name == node ||
+                       holding->name == node.substr(0, node.rfind('.')));
+  }
+
+  void cook(VP::Cook &frame) override {
+    if (!_waiting)
+      return;
+    if (const VP::View *const view = frame.view(_waiting->view);
+        view && holds(*view, _waiting->node)) {
+      frame.commands().send(std::exchange(_waiting, std::nullopt)->line);
+    } else if (++_waiting->frames > come_back_frames) {
+      frame.log(VP::Level::warn,
+                std::format("{} did not come back, so `{}` was not sent; open again",
+                            _waiting->node,
+                            _waiting->line));
+      _waiting.reset();
+    }
   }
 
   void in_program(VP::Call &call, const std::string &path) const {
@@ -324,6 +375,13 @@ class Editor final : public VP::Operator {
   std::string _images;
   std::string _name;
   VP::Command _open;
+  struct Waiting {
+    std::string view;
+    std::string node;
+    std::string line;
+    std::size_t frames = 0;
+  };
+  std::optional<Waiting> _waiting; // a param line for a node a panel show brings back
 };
 
 } // namespace
