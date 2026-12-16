@@ -160,9 +160,9 @@ FOLLOWED = re.compile(r"^  Wave\.comp$", re.M)  # a row ls answers for the copy
 FRAMES = 10
 NOTE = "first line\nsecond — line\nthird\n"
 EDITED = "first line!\nScond \n  x line\nthird\n"
-# What quit answers while the editor holds the note, named by its folder and name.
+# What quit answers while the editor holds the note, named by its path from the start.
 REFUSED = "quit would lose what nodes hold"
-HELD = re.compile(r"ide\.desks\.cli\.editor\.text: \S+/note\.txt\* has changes")
+HELD = re.compile(r"ide\.desks\.cli\.editor\.text: \S+/note\.txt has changes")
 # Why a run ends with 1 whose last frame lost the changes a node held.
 LOST = "the last of --frames lost what a node held"
 UNPERFORMED = "nothing is presented to perform"  # what modes answers, staying in edit mode

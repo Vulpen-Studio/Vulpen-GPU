@@ -2050,7 +2050,11 @@ void Text::name_tabs() {
     if (!_documents[at].changed)
       continue;
     nameless = nameless || _documents[at].unnamed;
-    changed.append(count++ == 0 ? "" : ", ").append(_tabs->back().label);
+    // A path from where vulpen started, as the terminal reads a path it links: a tab's
+    // label, its folder's name and its own, names no file from anywhere.
+    changed.append(count++ == 0 ? "" : ", ")
+        .append(_documents[at].unnamed ? _tabs->back().label
+                                       : from_start(_documents[at].path));
   }
   _unsaved = count == 0
                  ? std::string()
