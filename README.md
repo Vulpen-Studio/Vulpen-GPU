@@ -59,7 +59,7 @@
 
 - **Realtime.** Live code edits: save C++ or GLSL while the project runs, and it swaps in.
 - **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels. Vulpen places every Vulkan barrier.
-- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy.
+- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe of your own, which `recipe drop` brings into any project.
 - **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
 - **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
 - **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
@@ -93,17 +93,19 @@ In the ide's terminal, type `view load ray-cubes`, then double-click a file in t
 
 ### Your own node
 
-```text
-view new hello
-new sway/Sway.cpp sway/Sway.vert sway/Sway.frag
-```
+Now make your own, in the same terminal:
 
-`view new` makes a project and sends your lines to it. `new` makes a node, `sway`: a folder whose files are its code. Made in one line, the C++ and the shaders come joined, and a triangle sways in the Perform panel, as the C++ hands the vertex shader the time each frame. Two rules carry all data:
+1. **Start a project.** `view new hello` makes the project `hello` in `projects/`, and the lines you type go to it from now on.
+2. **Add a node.** `new sway/Sway.cpp sway/Sway.vert sway/Sway.frag` makes the node `sway`: a folder whose files are its code. A triangle sways in the output panel, as `Sway.cpp` hands `Sway.vert` the time each frame.
+3. **Change it while it runs.** Double-click `Sway.vert` in the graph, change `0.25` to `0.5` in its `main`, and save: the triangle sways twice as far.
+4. **Keep it.** `view save` writes the node into the project's `view.vlp`.
+
+Two rules carry all data:
 
 - **Inside a node, files join by name.** `node.value<float>("phase")` in `Sway.cpp` fills `float phase;` in `Sway.vert`.
 - **Between nodes, a wire joins them.** `connect wave.results echo.values` hands node `wave`'s results to node `echo`, and `view save` writes it into the manifest.
 
-Every other way data can take is already in the files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment a number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
+**Try more.** Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment one number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
 
 > [!NOTE]
 > Vulpen needs a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
@@ -189,16 +191,43 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 
 `./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. With no window, `--size 1280x720` gives a run the frame size that a picture of it needs, as the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves one.
 
+![The terminal: help, then ls and info on a project](docs/images/cli.png)
+
+<details>
+<summary><b>The commands, and how a run ends</b></summary>
+
+`help` lists every command and what it does; `help view` lists those that start with `view`.
+
+| Commands | What they do |
+| --- | --- |
+| `view new`, `view load`, `view save`, `view save as`, `view rename`, `view remove`, `view list`, `view export` | make, host, save, copy, rename, delete and export projects |
+| `node add`, `node set`, `node move`, `connect`, `disconnect`, `param set`, `param unset` | change the graph, in the manifest's own words |
+| `new`, `copy`, `rename`, `remove`, `open` | make, copy, rename, delete and open a project's files; a folder in a view is a node |
+| `param declare`, `connect declare` | write the field a param or a connection fills into a shader, or a connection's input into a node's C++ |
+| `recipe list`, `recipe drop`, `recipe make`, `recipe sync` | the library: list, drop in, make your own, bring a drop up to date |
+| `ls`, `info`, `view show`, `probe stats`, `gpu` | what runs: the view's nodes and files, a node's connections, one image, each node's cost, the GPU |
+| `undo`, `redo`, `log save`, `source` | take a change back and redo it, save the session as lines, replay lines |
+| `search`, `diff`, `git` | the repository the prompt's folder is in |
+| `input …`, `window …` | keys, pointer, gamepad and text; the window's title, pointer, vsync, fullscreen and samples |
+| `ai …` | ask [Claude Code](#claude-in-the-terminal) |
+| `quit`, `quit force`, `quit restart` | end the run, or build Vulpen again and go on where it was |
+
+The ide adds its panels' own, as `panel move` and `cd`.
 
 Piped lines end the run when their input ends, unless `--frames` gives the run its length, after which the files stay as the session left them. An ending nobody answers (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it. vulpen exits with 0 when all went well, 1 when the run failed (a piped or `--source` line refused, a node in error or on old code, work set aside or lost), and 2 when it never started; its last line says why.
 
-![The terminal: help, then ls and info on a project](docs/images/cli.png)
+</details>
 
 ## Claude in the terminal
 
 `ai` and your words, at either terminal, ask Claude Code on your own Claude login. It answers there, and can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
 
 ## Build and test
+
+`python3 src/tools/check.py quick`, or `python src\tools\check.py quick` on Windows, configures, builds and tests in about a minute, as CI does on every push. The tests run on lavapipe, Mesa's Vulkan on the CPU, so they need no GPU.
+
+<details>
+<summary><b>Every way to run, build and check</b></summary>
 
 | Linux | Windows | What it does |
 | --- | --- | --- |
@@ -221,6 +250,8 @@ Piped lines end the run when their input ends, unless `--frames` gives the run i
 
 The tests run headless on lavapipe, Mesa's Vulkan on the CPU, so a machine without a GPU runs them too and the `wave` golden reads the same everywhere. On Ubuntu and Debian, `sudo apt install mesa-vulkan-drivers` installs it, and CMake finds it as it configures; any other build of it is named with `cmake --preset debug -DVULPEN_TEST_DRIVER=<path>/lvp_icd.json`. Without lavapipe, they run on the machine's own GPU, and the golden compares within its tolerance rather than bit for bit.
 
+</details>
+
 ## Documentation
 
 [Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design; the [include map](docs/architecture/include-map.md) is the engine on one page. [Statistics](docs/statistics) keep the line counts, start-up times and soak results.
@@ -235,6 +266,11 @@ Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public 
 
 Copyright 2026 Vulpen Studio, to the glory of Jesus Christ our Lord.
 
+<details>
+<summary><b>Apache License 2.0</b></summary>
+
 Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any project, open or closed source, changed or not. Whoever passes Vulpen on, or a program built with it, gives its license and its [NOTICE](NOTICE) with it, and marks the files they changed; `view export` puts both beside the program. Versions before 0.2.0 were released under the Mozilla Public License 2.0. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
+
+</details>
 
 <sub>Every release build takes these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`.</sub>
