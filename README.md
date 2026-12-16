@@ -58,6 +58,7 @@
 ## Features
 
 - **Realtime.** Live code edits: save C++ or GLSL while the project runs, and it swaps in.
+- **Fractal development.** Vulpen is fractal and extends itself from itself at the lowest possible abstraction level.
 - **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels. Vulpen places every Vulkan barrier.
 - **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe of your own, which `recipe drop` brings into any project.
 - **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
