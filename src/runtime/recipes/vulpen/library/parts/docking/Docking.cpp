@@ -3584,7 +3584,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // The file the editor shows goes into a new editor, in a panel of its own beside the
   // target; then it closes in the editor it left, so a file is open in one editor at a
-  // time. A file with changes stays, as closing it would drop them.
+  // time. A file with changes stays, as closing it would drop them; so does one not on
+  // disk, as a tab new's with no name yet, which the new editor could not read: it comes
+  // empty beside it.
   void move_file(VP::Call &call,
                  VP_VIEW::Editor &editor,
                  const std::string &panel,
@@ -3595,6 +3597,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       throw std::runtime_error(
           std::format("{} has changes: write saves them before it moves", file));
     const std::string text = add_editor(call, editor, panel, target, side);
+    const std::filesystem::path path(file);
+    const std::vector<std::string> beside = call.files().list(path.parent_path().string());
+    if (std::ranges::find(beside, path.filename().string()) == beside.end())
+      return;
     send(call, std::format("param set {} file {}", text, file));
     send(call, std::format("close {}", file));
   }
