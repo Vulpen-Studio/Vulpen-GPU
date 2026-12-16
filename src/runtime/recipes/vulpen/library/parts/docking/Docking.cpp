@@ -2661,8 +2661,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // A panel dropped in another's middle merges into it, every tab it holds going there:
   // a terminal a split added hands its conversations' tabs to the terminal there, and
   // pins a move added hand theirs to the pins there, and each goes, so a split folds
-  // back; any other content, a stack whole, joins the target's in a stack, under one
-  // strip of tabs.
+  // back; a terminal dropped onto one a split added takes that one's the same way, so
+  // the fold leaves one terminal, its output kept, either way it was dragged, not two
+  // tabs of one label, the one the split added showing nearly nothing; any other
+  // content, a stack whole, joins the target's in a stack, under one strip of tabs.
   void merge(VP::Call &call, const std::string &panel, const std::string &target) {
     const VP::View &view = *call.view(_view);
     const std::optional<Content> held = content_of(view, panel);
@@ -2678,10 +2680,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       return fill(call, going, target);
     }
     const VP_VIEW::Terminal *const terminal = terminal_in(*held);
-    if (const VP_VIEW::Terminal *const taking = terminal_in(*there);
-        terminal && taking && added(terminal->name())) {
-      fold_terminal(call, *terminal, *taking);
-      return;
+    if (const VP_VIEW::Terminal *const taking = terminal_in(*there); terminal && taking) {
+      if (added(terminal->name()))
+        return fold_terminal(call, *terminal, *taking);
+      if (added(taking->name()))
+        return fold_terminal(call, *taking, *terminal);
     }
     if (const VP::Node *const pins = node_in(view, held->tabs.node);
         pins && pins->recipe == pins_recipe && owns(pins->name) &&
