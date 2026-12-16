@@ -109,6 +109,12 @@ std::uint32_t presses_of(std::string_view word) {
   return presses;
 }
 
+// The frames in a row a file whose time changed may fail to read before the node
+// reading it hears why: on Windows a program replacing the file, as a script renaming a
+// whole reading over it or an editor saving through a copy, holds it a moment, and a
+// later frame reads it whole.
+constexpr std::uint32_t unread_frames_most = 60;
+
 // What a terminal sends for a key: a byte for most, control and a letter one below the
 // blank, and for the arrows, home, end and delete an escape sequence, which ends in a
 // byte from @ to ~: a letter, or ~ after a number.
@@ -247,14 +253,27 @@ Ports::Open &Ports::opened(File file) {
   return found->second;
 }
 
-// A file that is gone reads as empty, and is read again once it is back.
+// A file that is gone reads as empty, and is read again once it is back. One that
+// changed but cannot be read keeps what it read last and is read again the next frame,
+// for unread_frames_most frames before its node hears why.
 void Ports::refresh(Open &open) {
   std::error_code gone;
   const std::filesystem::path path = readable(open.path);
   const auto changed = std::filesystem::last_write_time(path, gone);
   if (changed == open.written)
     return;
-  open.text = gone ? std::string() : read(path.string());
+  std::string text;
+  if (!gone)
+    try {
+      text = read(path.string());
+    } catch (const std::runtime_error &) {
+      if (++open.unread < unread_frames_most)
+        return;
+      open.unread = 0;
+      throw;
+    }
+  open.unread = 0;
+  open.text = std::move(text);
   open.written = changed;
   ++open.version;
 }

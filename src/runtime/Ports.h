@@ -123,6 +123,7 @@ private:
     std::uint64_t checked = 0; // the frame it was last compared with the disk
     std::uint64_t version = 0; // the times it was read anew or saved
     std::uint32_t nodes = 1;   // that hold it
+    std::uint32_t unread = 0;  // frames in a row it changed on disk but could not be read
   };
 
   // What a node reads of the input but all of it as the window gave it: outside a hold,
