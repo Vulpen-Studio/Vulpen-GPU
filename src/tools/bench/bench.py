@@ -341,6 +341,7 @@ class Sandbox:
     root: Path
     cwd: Path
     home: Path
+    temp: Path
 
     def names(self, preset: str) -> list[tuple[str, str]]:
         """Each folder as the rows may spell it, the longest first, so a folder inside
@@ -349,7 +350,7 @@ class Sandbox:
                    (self.root.parent, "<sandbox>"),
                    (self.root.parent.parent, "<sandboxes>"),  # each preset's own
                    (ROOT / "out" / "build" / preset, "<build>"), (ROOT, "<repo>"),
-                   (self.home, "<home>")]
+                   (self.home, "<home>"), (self.temp, "<temp>")]
         spelled = []
         for folder, name in folders:
             for form in {str(folder), folder.as_posix()}:
@@ -426,9 +427,13 @@ def environment(preset: str, context: Context, sandbox: Sandbox,
                 screen: str | None = None) -> dict[str, str]:
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(sandbox.home),
            "TZ": "UTC", "LC_ALL": "C", "LANG": "C"}
-    for key in ("SYSTEMROOT", "TEMP", "TMP"):  # Windows needs them to start a process
-        if key in os.environ:
-            env[key] = os.environ[key]
+    if "SYSTEMROOT" in os.environ:  # Windows needs it to start a process
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    # A temporary folder of its own, as std::filesystem::temp_directory_path reads it, on
+    # Windows from TMP and TEMP: processes side by side share none, where one's last file
+    # going takes the folder left empty from under another's write (Files::remove).
+    for key in ("TMPDIR", "TMP", "TEMP"):
+        env[key] = str(sandbox.temp)
     if lavapipe := driver(preset):
         env["VK_DRIVER_FILES"] = lavapipe
     # Synchronization validation, for every device a GPU case makes.
@@ -443,11 +448,12 @@ def environment(preset: str, context: Context, sandbox: Sandbox,
 
 def sandbox_in(scratch: Path, context: Context) -> Sandbox:
     """The folders one process runs in, made afresh: its root with the fixtures, its
-    working folder, and its HOME where the context gives it one."""
+    working folder, its temporary folder, and its HOME where the context gives it one."""
     if scratch.exists():
         shutil.rmtree(scratch)
     sandbox = Sandbox(scratch / "root", scratch / "cwd",
-                      scratch / "home" if context.home else Path.home())
+                      scratch / "home" if context.home else Path.home(), scratch / "temp")
+    sandbox.temp.mkdir(parents=True)
     for folder in ("one", "two"):  # the folders of two threads at once
         (sandbox.root / folder).mkdir(parents=True)
     # A folder holding a file and a link to the folder above, which no bench file makes
