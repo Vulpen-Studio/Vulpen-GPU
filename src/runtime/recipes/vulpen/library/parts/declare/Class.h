@@ -39,24 +39,42 @@ constexpr std::string_view default_pixel = "glm::u8vec4";
 // The rows a line changes.
 using Rows = std::vector<std::string>;
 
+// A file's rows without their line breaks, a CRLF file's as an LF one's, as an editor on
+// Windows may write one: a row ending in \r never matches the rows a line looks for.
+Rows rows_of_code(std::string_view text) {
+  Rows rows = rows_of_text(text);
+  for (std::string &row : rows)
+    if (row.ends_with('\r'))
+      row.pop_back();
+  return rows;
+}
+
 // A file as a line changes its rows, and as it read them, which a line refused after it
-// wrote puts back.
+// wrote puts back; written with the line break it was read with, so a CRLF file stays
+// CRLF.
 struct Code {
   std::filesystem::path file;
   std::string read;
   Rows rows;
+  bool crlf = false;
 
   std::string text() const {
     std::string text;
     for (std::size_t at = 0; at < rows.size(); ++at)
-      text.append(at == 0 ? "" : "\n").append(rows[at]);
+      text.append(at == 0 ? "" : crlf ? "\r\n" : "\n").append(rows[at]);
     return text;
+  }
+  // Whether a line changed its rows, so a file left alike is never written, whatever
+  // breaks it holds.
+  bool changed() const {
+    return rows != rows_of_code(read);
   }
 };
 
 Code read_code(VP::FilePort &files, const std::filesystem::path &file) {
   Code code{.file = file, .read = files.read(file.string())};
-  code.rows = rows_of_text(code.read);
+  code.rows = rows_of_code(code.read);
+  code.crlf = code.read.find("\r\n") != std::string::npos;
   return code;
 }
 
@@ -92,12 +110,12 @@ std::string named(std::span<const Code> written) {
 // Only a file whose rows changed, so a line leaves one alike as it was; put back as it
 // was read, for a line refused after it wrote.
 void save(VP::FilePort &files, const Code &code) {
-  if (code.text() != code.read)
+  if (code.changed())
     files.save(code.file.string(), code.text());
 }
 
 void put_back(VP::FilePort &files, const Code &code) {
-  if (code.text() != code.read)
+  if (code.changed())
     files.save(code.file.string(), code.read);
 }
 
@@ -498,7 +516,7 @@ std::vector<Code> declaring_cpp(VP::FilePort &files,
                 change.rows.begin(),
                 change.rows.end());
   }
-  std::erase_if(codes, [](const Code &code) { return code.text() == code.read; });
+  std::erase_if(codes, [](const Code &code) { return !code.changed(); });
   return codes;
 }
 

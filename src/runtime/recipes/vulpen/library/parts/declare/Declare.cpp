@@ -245,7 +245,7 @@ including(VP::FilePort &files, const Source &source, std::string_view declared) 
         include ? resolved_include(files, source.file, *include) : std::nullopt;
     if (!path)
       continue;
-    for (const std::string &included : rows_of_text(files.read(path->string())))
+    for (const std::string &included : rows_of_code(files.read(path->string())))
       if (const std::optional<BufferType> buffer = buffer_declared(included, false);
           (buffer && buffer->name == declared) || declares_struct(included, declared))
         return row;
@@ -281,7 +281,7 @@ std::optional<std::filesystem::path> contract_of(VP::FilePort &files,
     for (const std::string &name : files.list((at / contracts).string()))
       for (const std::string &row :
            name.ends_with(".glsl")
-               ? rows_of_text(files.read((at / contracts / name).string()))
+               ? rows_of_code(files.read((at / contracts / name).string()))
                : Rows())
         if (declares_struct(row, type))
           return at / contracts / name;
@@ -312,7 +312,7 @@ reader_type(VP::FilePort &files, const Source &source, std::string_view element)
           shown(source.file.parent_path())));
     rows.push_back(
         std::format("#include \"{}/{}\"", contracts, contract->filename().string()));
-    for (const std::string &row : rows_of_text(files.read(contract->string())))
+    for (const std::string &row : rows_of_code(files.read(contract->string())))
       if (const std::optional<BufferType> buffer = buffer_declared(row, false);
           buffer && buffer->element == element && buffer->reads && !buffer->writes)
         return {buffer->name, rows};
