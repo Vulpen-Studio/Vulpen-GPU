@@ -140,8 +140,8 @@ class Desks final : public VP::Operator {
     _last = node.sets("last") ? split_names(node.param<std::string>("last"))
                               : std::vector<std::string>();
     _focus = node.sets("focus") ? node.param<std::string>("focus") : std::string();
-    _leave = node.sets("leave") ? split_names(node.param<std::string>("leave"))
-                                : std::vector<std::string>();
+    _leave_recipes = node.sets("leave") ? split_names(node.param<std::string>("leave"))
+                                        : std::vector<std::string>();
     _changed = true; // as an edit rebuilt the view, so the desks are kept anew
     _panels = node.sets("panels") ? node.param<std::string>("panels") : std::string();
     _picture = node.sets("picture") ? node.param<std::string>("picture") : std::string();
@@ -1028,7 +1028,7 @@ class Desks final : public VP::Operator {
       for (const Record &room : _room)
         placed.push_back(std::format("{}.{}.{}", node, room.node, room.key));
       std::string text =
-          kept_text(own, marks, _leave, placed, fingerprint_of(frame, desk.view));
+          kept_text(own, marks, _leave_recipes, placed, fingerprint_of(frame, desk.view));
       if (!desk.waiting.empty())
         text.append(waiting_head);
       for (const Part &part : desk.waiting)
@@ -1494,7 +1494,7 @@ class Desks final : public VP::Operator {
   // one.
   std::vector<std::string> _heads;
   // The recipes of nodes another part adds in a desk, which a desk's file leaves to it.
-  std::vector<std::string> _leave;
+  std::vector<std::string> _leave_recipes;
   // The panel the desks sit in, as its seat param names it, and the
   // ports of a desk's nodes its room goes to, as its room param names them.
   std::string _seat;
