@@ -71,7 +71,8 @@ constexpr std::string_view status_usage = "type status";
 constexpr std::string_view status_word = "status"; // ai status, which fetches it
 // What a conversation with no log yet shows as a terminal in a window first shows it, its
 // number after the first row's ai, so an empty tab says what it is for; the log keeps
-// none of it, as it is no turn's.
+// none of it, as it is no turn's. Each row after Printed.h's welcome_mark, so the
+// terminal keeps it atop the empty tab, never among the conversation's rows.
 constexpr std::array<std::string_view, 2> welcome{
     "A conversation with Claude Code, on your own login: type what to ask after ai #{}.",
     "It answers here, and may run lines here; `ai` alone says every way to use it."};
@@ -464,11 +465,11 @@ class Agent final : public VP::Operator {
           std::min(std::exchange(chat->replay, 0), chat->said.rows().size());
       for (std::size_t at = 0; at < replay; ++at)
         chat->said.show(chat->said.rows()[at]);
-      if (std::exchange(chat->welcome, false)) {
-        chat->said.show(std::vformat(welcome[0], std::make_format_args(chat->number)));
-        for (const std::string_view row : std::span(welcome).subspan(1))
-          chat->said.show(row);
-      }
+      if (std::exchange(chat->welcome, false))
+        for (const std::string_view row : welcome)
+          chat->said.show(
+              std::string(welcome_mark)
+                  .append(std::vformat(row, std::make_format_args(chat->number))));
     }
     if (now - _beaten >= beat_every) {
       _beaten = now;

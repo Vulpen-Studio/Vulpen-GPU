@@ -125,8 +125,9 @@ enum class Block : std::uint8_t {
 // many bytes of its words a sticky word takes, the role of its > once its answer is
 // known, the accent's until then, whether a node printed it, which shows it on a band,
 // whether the log reported it as a problem, an error or a warning, whose fix a press
-// asks for, whether it starts an item of a list a node printed, and for a line typed
-// whether its sticky word leads it before the >, as ai > words.
+// asks for, whether it starts an item of a list a node printed, for a line typed
+// whether its sticky word leads it before the >, as ai > words, and whether it says what
+// a conversation is for, atop its empty tab.
 struct Shown {
   std::string text;
   std::uint32_t role = 0;
@@ -140,6 +141,7 @@ struct Shown {
   bool problem = false;
   bool item = false;
   bool hung = false;
+  bool welcome = false;
   Block block = Block::none;
 };
 

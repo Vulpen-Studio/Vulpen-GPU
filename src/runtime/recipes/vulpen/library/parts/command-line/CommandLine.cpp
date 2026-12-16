@@ -2793,6 +2793,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // that starts as a line it ran, or a step it took, shows as one, and the rows a line of
   // help it ran answers, up to a blank row, as help.
   void output(std::string_view node, std::string_view text) {
+    if (text.starts_with(welcome_mark))
+      return welcome(text.substr(welcome_mark.size()));
     if (node != _rows.speaker || text.empty())
       _rows.helping = false;
     speak(node);
@@ -2823,6 +2825,31 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           .lead = blanks + ran_mark.size(),
           .look = Look::ran,
           .spoken = true});
+  }
+
+  // What a conversation is for, as its node says it, atop its tab while the tab holds
+  // nothing else: muted, under no name and in no block, as no turn said it; none once
+  // rows came, as when a line typed in the own tab began the conversation, so it never
+  // stands among them, and keep takes it once any row comes.
+  void welcome(std::string_view text) {
+    if (_rows.scrollback.empty() || welcomed())
+      keep({.text = std::string(text),
+            .role = VP_VIEW::role("muted"),
+            .indent = answer_indent,
+            .welcome = true,
+            .block = Block::gap});
+  }
+
+  // Whether the rows say only what a conversation is for.
+  bool welcomed() const {
+    return !_rows.scrollback.empty() && _rows.scrollback.front().welcome;
+  }
+
+  // Whether words are typed past the line's sticky head, as ai and its blank, which a
+  // conversation's tab keeps typed: what it is for then makes way for them.
+  bool typed_words() const {
+    return _field.line.find_first_not_of(" \n", line_head(_field.line)) !=
+           std::string::npos;
   }
 
   static Shown spoken(Shown row) {
@@ -2901,8 +2928,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A row, wrapped to the columns, the oldest dropped past the scrollback's room with
   // their pieces, in the dots' place while they wait, which the frame's end puts back
   // after it. A blank row first or after a blank row is none, but a band's blank row,
-  // which pads it, first too, and the blank rows parting two owners' blocks.
+  // which pads it, first too, and the blank rows parting two owners' blocks. What a
+  // conversation is for goes as any other row comes.
   void keep(Shown row) {
+    if (!row.welcome && welcomed())
+      clear();
     if (row.text.empty() && row.block == Block::none &&
         (_rows.scrollback.empty() ? !row.spoken
                                   : _rows.scrollback.back().text.empty() &&
@@ -3409,7 +3439,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // end of the piece it is beside, which leaves it room and a blank. A rule of a pixel
   // runs above each line of a sticky word, as an ai question, so turns read apart. The
   // head of the block the top row is in pins over that row, while it is out of sight.
+  // What a conversation is for shows while nothing is typed.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
+    if (welcomed() && typed_words())
+      return;
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
     const std::size_t shown = rows_from_first(grid);
