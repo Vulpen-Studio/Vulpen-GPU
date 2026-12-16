@@ -9,6 +9,7 @@
 #include "contracts/Item.h"
 #include "contracts/Label.h"
 #include "contracts/Palette.h"
+#include "contracts/Place.h"
 #include "contracts/Rect.h"
 #include "contracts/Terminals.h"
 #include "contracts/Typed.h"
@@ -711,7 +712,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _list_command =
         node.command("panel list <value>",
                      "lists the panels of a kind the desk shown holds several of, as "
-                     "terminal, below the menubar where the pointer is, as the pointer "
+                     "terminal, a graph or a terminal named for where it is, as "
+                     "terminal - wave, below the menubar where the pointer is, as the "
+                     "pointer "
                      "coming onto that kind's button lists them: a press on one shows "
                      "or hides it, as its own button would, and a press anywhere, or "
                      "the pointer going away, shuts the list");
@@ -1215,14 +1218,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A button a kind of panel, in the order its kinds param names them, lit while one of
   // them shows, only as they change, so a frame allocates nothing for them (CPP10). One
-  // panel of a kind is its own button; several are one named for their kind and count,
-  // as terminal 2, whose press lists them (panel list), and a second press shuts them.
-  // The last of the dockings hands on those of the one whose panels show, which its
-  // cook finds.
+  // panel of a kind is its own button; several are one named for their kind alone, as
+  // terminal, whose press lists them (panel list), each by where it is, and a second
+  // press shuts them. The last of the dockings hands on those of the one whose panels
+  // show, which its cook finds.
   void write_buttons(const VP::View &view) {
     Kinds kinds = kinds_of(view);
     VP_VIEW::Items buttons;
     _listed.clear();
+    _held_by.clear();
+    for (const Seated &seated : _seated)
+      if (const std::optional<Content> held = content_of(view, seated.panel))
+        _held_by.emplace(seated.panel, held->tabs.node);
     for (auto &[kind, panels] : kinds) {
       if (panels.size() == 1) {
         // A copy alone, as graph2 once the first went, is the kind's panel now: its
@@ -1234,7 +1241,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       }
       const std::string line = std::format("{} {}", list_usage, kind);
       buttons.push_back(
-          {.label = std::format("{} {}", kind, panels.size()),
+          {.label = kind,
            .command = line,
            .current = std::ranges::any_of(panels, &VP_VIEW::Item::current)});
       _listed.emplace_back(kind, std::move(panels));
@@ -1297,9 +1304,45 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                    : std::string()};
   }
 
+  // A kind's panels, as its button's press lists them: a graph or a terminal named for
+  // where it is as it lists, as graph - probe, as its own tab names its place, which a cd
+  // moves while its panel stays; a terminal holding conversations alone, and any other,
+  // as its button reads.
   VP_VIEW::Items listed(std::string_view kind) const override {
     const auto found = std::ranges::find(_listed, kind, &Kinds::value_type::first);
-    return found == _listed.end() ? VP_VIEW::Items() : found->second;
+    if (found == _listed.end())
+      return {};
+    VP_VIEW::Items items = found->second;
+    for (VP_VIEW::Item &item : items) {
+      const std::string_view panel =
+          std::string_view(item.command).substr(item.command.rfind(' ') + 1);
+      if (const std::string where = where_of(panel);
+          !where.empty() && item.label.starts_with(kind))
+        item.label = std::format("{} - {}", kind, where);
+    }
+    return items;
+  }
+
+  // The last folder of the place a panel's graph shows, or of its terminal's graph, whose
+  // place its prompt shows; empty for none, as at the top of the start view, which names
+  // no folder.
+  std::string where_of(std::string_view panel) const {
+    const auto held = _held_by.find(panel);
+    if (held == _held_by.end() || !_graphs)
+      return {};
+    std::string_view node = held->second;
+    if (_terminals)
+      for (const VP_VIEW::Terminal *const terminal : *_terminals)
+        if (terminal->name() == node)
+          node = terminal->graph();
+    for (const VP_VIEW::Graph *const graph : *_graphs)
+      if (graph->name() == node) {
+        std::filesystem::path folder(graph->place().folder);
+        if (!folder.has_filename())
+          folder = folder.parent_path();
+        return folder.filename().generic_string();
+      }
+    return {};
   }
 
   // Whether panel close takes a panel, as its desk's lines add its kind, or a copy of
@@ -4171,6 +4214,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP_VIEW::Items _own_buttons; // a panel each it seats, as the last hands them on
   // The buttons of each kind it seats several of, which panel list lists.
   Kinds _listed;
+  // The node whose tabs each panel seated holds, by the panel, as its buttons were
+  // written, so a list names a graph or a terminal by where it is.
+  std::map<std::string, std::string, std::less<>> _held_by;
   // The list panel list opened, as the last of the dockings hands it out, where it
   // opened, the pointer along the menubar's bottom, and whether a press came since, which
   // shuts it the next frame, once the press on one of it ran.
