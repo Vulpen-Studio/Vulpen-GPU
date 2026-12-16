@@ -13,6 +13,9 @@
 *.geom text eol=lf
 *.frag text eol=lf
 *.comp text eol=lf
+# The starts `new` makes a node's files from, shaders among them, end in .in, which
+# the rules above miss.
+*.in   text eol=lf
 
 # GitHub would count .h files as C.
 *.h linguist-language=C++
