@@ -859,9 +859,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                          : _view.empty() || !view
                                              ? std::filesystem::path()
                                              : view->file.parent_path();
-    _folder = folder.empty() ? std::string()
-                             : folder.lexically_proximate(std::filesystem::current_path())
-                                   .generic_string();
+    // The folder vulpen started in names none, as a graph at the start view's top does,
+    // so the prompt reads as at the top either way.
+    const std::filesystem::path near =
+        folder.lexically_proximate(std::filesystem::current_path());
+    _folder = folder.empty() || near == "." ? std::string() : near.generic_string();
     name_tab();
   }
 

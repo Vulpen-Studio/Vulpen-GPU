@@ -558,6 +558,7 @@ void Graph::cook(VP::Cook &frame) {
       show_view(frame.commands());
     show(shown);
   }
+  open_start(frame, shown);
   if (const VP::View *const view = frame.view(shown); folder || view)
     arrange(frame,
             folder ? std::filesystem::path(_relations->top) : view->file.parent_path());
@@ -1229,6 +1230,21 @@ void Graph::build(VP::FilePort &files,
   place(edited, flat);
   _laid = false;
   _grab.reset();
+}
+
+// The start desk's graph opens at the folder vulpen started in, the repository's top, as
+// its terminal does, which counts its lines from there, so a desk's panels start in one
+// place: a project's desk's at its project, the start desk's at the top, the views it
+// hosts in the folders below. Once, at its first frame, unless a line or a replay named a
+// folder already, so a cd, a view switch and a restart keep where a person went.
+void Graph::open_start(VP::Cook &frame, std::string_view shown) {
+  if (std::exchange(_opened, true) || !_project || *_project != start_project ||
+      !shown.empty() || !_relations->asked.empty())
+    return;
+  if (const VP::View *const view = frame.view(_relations->view);
+      view && !held_param(*view, _relations->node, "folder").empty())
+    return;
+  show_folder(frame.commands(), std::filesystem::current_path());
 }
 
 // The view again, in place of the folder the relations part reads.

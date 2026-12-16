@@ -169,6 +169,7 @@ private:
              const VP::View *flat,
              std::span<const VP::NodePort> ports);
   void name_tab(VP::Cook &frame);
+  void open_start(VP::Cook &frame, std::string_view shown);
   void show_view(VP::CommandPort &commands) const;
   void show_folder(VP::CommandPort &commands, const std::filesystem::path &folder) const;
   void home();
@@ -411,6 +412,7 @@ private:
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
   std::optional<std::string> _project;
+  bool _opened = false;    // whether the start desk's opened at the top, as it does once
   bool _tab_named = false; // the tab names what shows, named again only as that changes
   // The boxes of the view shown, built again only when the views they were built from
   // change, which each edit replaces, and laid out again only then, as the font's cell
