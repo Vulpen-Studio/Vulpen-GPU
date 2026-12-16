@@ -519,8 +519,22 @@ void param_unset(View &view, Arguments arguments, const Around &around) {
   unset(node.params, arguments[1], node.where);
 }
 
-// The file arrives absolute, as the command port resolves a <file>.
+// Whether a view hosts a view of that name from that manifest already.
+bool hosts_already(const View &view, Arguments arguments) {
+  const auto held = std::ranges::find(view.children, arguments[0], &Child::name);
+  std::error_code unread;
+  return held != view.children.end() &&
+         std::filesystem::weakly_canonical(held->file, unread) ==
+             std::filesystem::weakly_canonical(std::filesystem::path(arguments[1]), unread);
+}
+
+// The file arrives absolute, as the command port resolves a <file>. The view hosted
+// already by that name from that manifest changes nothing, so a session's log, which
+// begins with the view add of each view the run hosted from its start, as the ide, plays
+// again into a run that hosts them from its start too (V08).
 void view_add(View &view, Arguments arguments, const Around &around) {
+  if (hosts_already(view, arguments))
+    return;
   Edits::child(view,
                Child{.name = std::string(arguments[0]),
                      .file = std::filesystem::path(arguments[1]),
@@ -628,12 +642,14 @@ std::string param_was_unset(const View &, const View &, Arguments arguments) {
 
 // The file by its path from where vulpen runs, or whole from outside it. One that is not
 // there yet starts an empty view, which a misspelt path would start too, so it says so.
-std::string view_added(const View &, const View &, Arguments arguments) {
+std::string view_added(const View &before, const View &, Arguments arguments) {
   const std::filesystem::path file(arguments[1]);
   const std::filesystem::path near =
       file.lexically_proximate(std::filesystem::current_path());
   const std::string shown =
       (near.empty() || *near.begin() == ".." ? file : near).generic_string();
+  if (hosts_already(before, arguments))
+    return std::format("hosts view {} already, from {}", arguments[0], shown);
   std::error_code unread;
   if (!std::filesystem::exists(file, unread))
     return std::format(
@@ -737,7 +753,8 @@ std::vector<std::string_view> closing(Call &call, std::string_view current) {
 
 // One manifest is hosted once: two views of it would each save over what the other
 // changed, and the second's save was refused as changed on disk. The same name hosting it
-// already is refused by name, as a second view of any file of that name is.
+// already hosts it still, as view_add says, and a second view of another file by that
+// name is refused by name.
 void host_once(ViewLookup &views, Arguments arguments) {
   std::error_code unread;
   const std::filesystem::path file =
