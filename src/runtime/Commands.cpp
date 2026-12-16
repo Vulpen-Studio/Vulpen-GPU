@@ -497,6 +497,27 @@ struct Commands::Spec {
                            ? ", as a path holds no blank"
                            : "");
   }
+
+  // What a refusal adds for the placeholders a line stops short of: which they are, and
+  // the help line that says what goes there, as a placeholder names only the kind of
+  // word, so <value> alone never says that a side goes there (RV10).
+  std::string too_few(std::span<const std::string_view> arguments, std::size_t least) const {
+    if (arguments.size() >= least)
+      return {};
+    std::string missing;
+    for (std::size_t at = arguments.size(); at < least; ++at)
+      missing.append(missing.empty() ? "<" : " <").append(kind_of(at)).append(">");
+    std::string named;
+    for (const std::string_view word : words_in(usage)) {
+      if (word.starts_with('<') || word.starts_with('['))
+        break;
+      named.append(named.empty() ? "" : " ").append(word);
+    }
+    return std::format(": {} {} missing; `help {}` says what goes there",
+                       missing,
+                       least - arguments.size() == 1 ? "is" : "are",
+                       named);
+  }
 };
 
 Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
@@ -622,10 +643,11 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
   const std::size_t expected = spec->placeholders.size();
   const std::size_t least = spec->optional ? expected - 1 : expected;
   if (arguments.size() < least || (arguments.size() > expected && !spec->more))
-    fail("{} does not fit the usage `{}`{}",
+    fail("{} does not fit the usage `{}`{}{}",
          typed,
          spec->usage,
-         spec->too_many(arguments));
+         spec->too_many(arguments),
+         spec->too_few(arguments, least));
   _log.write(Level::debug, Tag::run, std::format("command: {}", typed));
   std::filesystem::path from = paths_from(typed_at);
   const std::vector<std::string> paths = resolve(*spec, arguments, from);
