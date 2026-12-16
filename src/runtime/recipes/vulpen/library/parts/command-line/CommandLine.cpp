@@ -1646,10 +1646,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return grid;
   }
 
-  // Its title, a copy's numbered, and the folder of the graph whose place its prompt
-  // shows, by its last part, so the tab is not cut, or with none the view a line goes to
-  // unless that is the host, as a shell's title names the folder it is in: terminals
-  // stacked under one strip read apart, as each types into its graph; while it talks in a
+  // Its title, a copy's numbered, and the view a line goes to, as the graph's tab names
+  // its project, so a repository's view reads by its name, not its folder's; for the
+  // host, which has no name, the folder of the graph whose place its prompt shows, by its
+  // last part, so the tab is not cut, as a shell's title names the folder it is in. A
+  // copy's number keeps terminals stacked under one strip apart; while it talks in a
   // conversation, as ai typed there began it, that conversation's line, as ai #3. Then a
   // tab for each other conversation it holds. The own tab's close mark sends panel hide,
   // which takes it as any tab: it leaves the strip while conversations' tabs stay beside
@@ -1685,8 +1686,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP_VIEW::Item own_item() const {
     const std::string_view folder = std::string_view(_folder).substr(
         0, _folder.ends_with('/') ? _folder.size() - 1 : _folder.size());
-    const std::string_view where =
-        _place && !folder.empty() ? folder.substr(folder.rfind('/') + 1) : _view;
+    const std::string_view where = _view.empty() && _place && !folder.empty()
+                                       ? folder.substr(folder.rfind('/') + 1)
+                                       : std::string_view(_view);
     const Tab &own = _kept_tabs.own();
     const std::string_view copy = copy_number(_name);
     return {.label = own.chat != 0 ? chat_label(own.chat, own.unseen)
