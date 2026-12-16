@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -218,6 +219,17 @@ struct Seam {
   glm::length_t along = 0;
   float ratio = 0.0f;
 };
+
+// The ratio a drag gives a seam, each half keeping at least a cell of text along it, so
+// a drag never hides a panel, as its close mark does, and its seam stays to drag back:
+// a desk beside another dragged shut had no way back, as its project tab shows it but
+// gives it no room.
+float kept_open(const Seam &seam, float ratio, std::uint32_t cell) {
+  const auto whole = static_cast<float>(seam.area.extent[seam.along]);
+  const float least =
+      std::ceil(static_cast<float>(cell) / whole * ratio_steps) / ratio_steps;
+  return least >= 0.5f ? ratio : std::clamp(ratio, least, 1.0f - least);
+}
 
 // The dock's split seating a node, by the node its area endpoint names, as ide.top.split
 // or ide.editor-panel.bar: which half, and the dock's ratio, which a dock that gives none
@@ -1465,8 +1477,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _dragging =
           _dragging || (!_grabbed.empty() && glm::distance(_pointer, _from) > drag_from);
       if (_slid && _slid->held) {
-        _slid->ratio =
-            ratio_at(_slid->area, _slid->along, _slid->ratio, _pointer[_slid->along]);
+        _slid->ratio = kept_open(
+            *_slid,
+            ratio_at(_slid->area, _slid->along, _slid->ratio, _pointer[_slid->along]),
+            cell[_slid->along]);
         seat_all(frame.view(), cell);
       }
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
