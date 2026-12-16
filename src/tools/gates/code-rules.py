@@ -29,6 +29,10 @@
   in the header there that declares it, else in one of its files: split over files
   each under the line, it is still more than one reads whole, and a file's note on why
   it was split off says nothing of the whole.
+- RP01: no name is one MSVC reads as a keyword. With Microsoft's extensions on, as they
+  are by default, `_leave`, `_try` and their kin mean `__leave` and `__try`, so a member
+  spelled so builds on Linux and fails on Windows alone, where no one sees it before a
+  push.
 
 Comments and string literals are left out of every other rule, so prose and log text
 never trip one.
@@ -75,6 +79,13 @@ ID = re.compile(r"\b[A-Z]+\d+[a-z]?\b")  # as V07, or a plan tag as IT1a, which 
 WRITES = re.compile(r"\bstd::(?:ofstream|fstream|fopen|filesystem::(?:rename|remove"
                     r"|remove_all|copy|copy_file|create_directory|create_directories"
                     r"|resize_file))\b")
+# Each one MSVC failed to take as a name (Compiler Explorer, MSVC 19 latest, /std:c++20
+# /W4, 12-16); _event, _super, _interface and the like it takes.
+MSVC_KEYWORDS = re.compile(r"\b_(?:alignof|asm|assume|based|cdecl|declspec|except|fastcall"
+                           r"|finally|forceinline|inline|int8|int16|int32|int64|leave"
+                           r"|multiple_inheritance|ptr32|ptr64|restrict|single_inheritance"
+                           r"|sptr|stdcall|try|unaligned|uptr|uuidof|vectorcall"
+                           r"|virtual_inheritance|w64)\b")
 
 
 def blank(match: re.Match) -> str:
@@ -195,6 +206,8 @@ def problems(file: Path) -> list[str]:
     found = []
     for number, line in enumerate(code.splitlines(), 1):
         found += [f"{name}:{number}: {what} (RC03)" for what in ownership(line)]
+        found += [f"{name}:{number}: {word} is a keyword to MSVC, so Windows fails to build "
+                  "it: name it otherwise (RP01)" for word in MSVC_KEYWORDS.findall(line)]
     if file.parent.name == CONTRACTS and file.suffix == ".h" and not VIEW_NAMESPACE.search(code):
         found.append(f"{name}: a C++ contract opens namespace VP_VIEW, so two views' copies "
                      "of it stay two types (RV05)")
