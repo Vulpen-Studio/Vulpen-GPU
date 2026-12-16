@@ -1462,18 +1462,28 @@ def entry_from(top: str, entry: dict | None, current: str | None,
 def edited(tool: str, given: dict, current: bytes | None) -> bytes | None:
     """What the file holds once the edit is made, as Claude Code makes it: the old text
     replaced by the new, each edit in turn, or a write's content; None where it cannot be
-    told, as an old text the file does not hold, which Claude Code refuses itself."""
+    told, as an old text the file does not hold, which Claude Code refuses itself. A file
+    of CRLF lines, as a Windows checkout holds, Claude Code edits by its LF lines and
+    writes back in CRLF, so an old text spanning lines, which Claude gives with LF, still
+    matches it."""
     if tool == "Write":
         return str(given.get("content", "")).encode("utf-8", "surrogateescape")
     text = (current or b"").decode("utf-8", "surrogateescape")
+    crlf = "\r\n" in text
+    if crlf:
+        text = text.replace("\r\n", "\n")
     for edit in given.get("edits") or [given]:
         old, new = str(edit.get("old_string", "")), str(edit.get("new_string", ""))
+        if crlf:
+            old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
         if not old and not text:
             text = new
         elif not old or old not in text:
             return None
         else:
             text = text.replace(old, new, -1 if edit.get("replace_all") else 1)
+    if crlf:
+        text = text.replace("\n", "\r\n")
     return text.encode("utf-8", "surrogateescape")
 
 

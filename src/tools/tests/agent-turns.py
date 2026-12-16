@@ -54,6 +54,15 @@ def numbered(name: str, changed: dict[int, str] | None = None) -> str:
                    for at in range(1, LINES + 1))
 
 
+def rule_root(path: Path) -> str:
+    """A folder as Claude Code's permission rules name it from the root: //home/x, and
+    //c/Users/x for C:\\Users\\x, as it matches Windows paths in POSIX form."""
+    posix = path.resolve().as_posix()
+    if posix[1:3] == ":/":
+        posix = f"/{posix[0].lower()}{posix[2:]}"
+    return f"/{posix}"
+
+
 class Scratch:
     """A git repository of two files committed, and the folder beside it where the
     bridge keeps conversations, as a run's mailbox's parent."""
@@ -73,7 +82,11 @@ class Scratch:
         self.top = Path(git(self.top, "rev-parse", "--show-toplevel").strip())
 
     def write(self, name: str, text: str) -> None:
-        Path(self.top, name).write_text(text, encoding="utf-8")
+        """In LF lines on every system, or in CRLF where the file holds CRLF now, as
+        Claude Code keeps a file's line ends."""
+        path = Path(self.top, name)
+        crlf = path.exists() and b"\r\n" in path.read_bytes()
+        path.write_text(text, encoding="utf-8", newline="\r\n" if crlf else "\n")
 
     def read(self, name: str) -> str | None:
         path = Path(self.top, name)
@@ -368,6 +381,25 @@ def same_lines_wait_then_refused(scratch: Scratch) -> None:
     expect("next to it goes", two.edit("a.txt", line(5), line(5, "#2 5")), "")
 
 
+def crlf_lines_wait(scratch: Scratch) -> None:
+    """In a file of CRLF lines, as a Windows checkout holds, an edit of lines another
+    running turn changed waits and is refused all the same, though Claude gives its old
+    text in LF lines, as Claude Code matches it by the file's lines."""
+    agent.EDIT_WAIT_SECONDS = 1
+    Path(scratch.top, "a.txt").write_bytes(numbered("a.txt").replace("\n", "\r\n").encode())
+    one, two = Turn(scratch, "1"), Turn(scratch, "2")
+    one.edit("a.txt", line(3) + line(4), "#1 3\n#1 4\n")
+    expect("CRLF kept", b"#1 3\r\n#1 4\r\n" in Path(scratch.top, "a.txt").read_bytes(), True)
+    began = time.monotonic()
+    refused = two.edit("a.txt", "#1 3\n#1 4\n", "#1 3\n#2 4\n")
+    expect("waited", time.monotonic() - began >= 1, True)
+    expect("the refusal", refused, "#1, a turn of this Vulpen that still runs after 0 min, "
+           "changed line 4 of a.txt, which this edit changes too: leave those lines to #1, "
+           "or tell the person, who can stop it")
+    expect("a.txt", scratch.read("a.txt"), a_txt({3: "#1 3", 4: "#1 4"}))
+    expect("next to it goes", two.edit("a.txt", line(5), line(5, "#2 5")), "")
+
+
 def bash_puts_back(scratch: Scratch) -> None:
     """A Bash line changing a running turn's line and another: the first comes back as
     that turn left it, the other stays, and Claude and the person are told."""
@@ -564,8 +596,8 @@ def fence_refuses(scratch: Scratch) -> None:
                     if word.startswith("--settings="))
     parts = agent.LIBRARY.resolve() / "parts"
     expect("the deny rules", settings["permissions"]["deny"], [
-        f"Edit(/{scratch.top.resolve().as_posix()}/**/.vulpen/**)",
-        *(f"Edit(/{(parts / part).as_posix()}/**)" for part in ("agent", "command-line", "text"))])
+        f"Edit({rule_root(scratch.top)}/**/.vulpen/**)",
+        *(f"Edit({rule_root(parts / part)}/**)" for part in ("agent", "command-line", "text"))])
     for line, name in (("sed -i 's/a/b/' cli/.vulpen/desk.log", ".vulpen"),
                        ("cat > src/runtime/recipes/vulpen/library/parts/agent/x.h", "parts/agent"),
                        ('git apply "parts/command-line/fix.patch"', "parts/command-line"),
@@ -587,13 +619,15 @@ def works_in_the_repository(scratch: Scratch) -> None:
     """A turn's Claude Code starts in the top of the repository the prompt's folder is
     in, so that repository's AGENTS.md applies; outside one, where Vulpen started."""
     (scratch.top / "deep").mkdir()
-    expect("in the repository", agent.work_folder(
-        {"folder": str(scratch.top / "deep"), "start": str(scratch.box)}), str(scratch.top))
+    # As git names it, C:/x on Windows, where the test holds C:\x.
+    expect("in the repository", Path(agent.work_folder(
+        {"folder": str(scratch.top / "deep"), "start": str(scratch.box)})), scratch.top)
     expect("outside one", agent.work_folder(
         {"folder": str(scratch.box), "start": str(scratch.chats)}), str(scratch.chats))
 
 
-CASES = [works_in_the_repository, fence_refuses, different_lines_both_go, same_lines_wait_then_refused, bash_puts_back,
+CASES = [works_in_the_repository, fence_refuses, different_lines_both_go,
+         same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
