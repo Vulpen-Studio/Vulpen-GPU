@@ -1,5 +1,7 @@
 <h1 align="center">Vulpen</h1>
 
+<p align="center"><i>"And God said, Let there be light: and there was light."</i> Genesis 1:3</p>
+
 <p align="center">
   <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
   &nbsp;&nbsp;&nbsp;
