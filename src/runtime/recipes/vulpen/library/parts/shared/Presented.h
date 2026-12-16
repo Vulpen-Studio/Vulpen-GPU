@@ -353,6 +353,18 @@ std::optional<std::string> listed_elsewhere(const Find &view_of,
   return desk;
 }
 
+// The number of a copy a split or a plus added, as the docking numbers the node holding
+// a part's own, ide.graph2 of ide.graph2.graph; empty for the first. A tab names its
+// copy by it, so two showing one place still read apart.
+inline std::string_view copy_number(std::string_view own) {
+  const std::size_t dot = own.rfind('.');
+  if (dot == std::string_view::npos)
+    return {};
+  const std::string_view host = own.substr(0, dot);
+  const std::string_view last = host.substr(host.rfind('.') + 1);
+  return last.substr(std::min(last.find_last_not_of("0123456789") + 1, last.size()));
+}
+
 // Why a file another desk's editor holds is not opened here, naming that desk and the
 // line that goes there, so the person closes it there first.
 inline std::string open_elsewhere(std::string_view path, std::string_view project) {

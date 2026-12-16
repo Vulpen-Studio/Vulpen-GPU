@@ -380,6 +380,22 @@ void cases(Bench &bench) {
                split_names(joined_names(names)) == names;
       });
 
+  // A copy's number, from the node holding the part's own: none for the first, nor for
+  // a project's name ending in digits, nor for a part's own name doing so.
+  bench.check("Presented.h/copy_number", [](Rows &rows) {
+    for (const std::string_view own : {"ide.desks.cli.graph.graph",
+                                       "ide.desks.cli.graph2.graph",
+                                       "ide.desks.wave2.graph.graph",
+                                       "ide.desks.wave2.terminal12.command-line",
+                                       "ide.desks.cli.graph.graph3",
+                                       "graph2.graph",
+                                       "graph2",
+                                       "ide.7.graph",
+                                       ".graph",
+                                       ""})
+      rows.row(std::format("{} -> {}", escaped(own), escaped(copy_number(own))));
+  });
+
   // The desk whose editor lists a file, as open names the start desk's editor, while
   // that desk is not the one shown: the desk shown never counts, nor a name a listed
   // one only begins with.

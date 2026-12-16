@@ -1264,14 +1264,15 @@ void Graph::show_folder(VP::CommandPort &commands,
 
 // The tab names where the graph is, a word a level, joined as one tab, a press on a word
 // going there as cd and the inside param go: its own word for the view vulpen started
-// with, then the views hosting the view shown, that view and the nodes whose inside
-// shows, or the folders down to the one shown, from the folder holding its repository's
-// top, so the repository's name leads them. Where it is takes no line. A press types the
-// line in this graph's terminal, so its path counts from the place, as the prompt's do.
-// The tab's close mark takes the graph away while another of its desk stays, else hides
-// its panel, as a terminal's own tab's does. It names the view the graph runs in, as the
-// panel's close mark does: the docking finds a node inside a recipe, as this one inside
-// its graph-editor, only by a line to its own view, and a press goes to the current one.
+// with, a copy's numbered, then the views hosting the view shown, that view and the nodes
+// whose inside shows, or the folders down to the one shown, from the folder holding its
+// repository's top, so the repository's name leads them. Where it is takes no line. A
+// press types the line in this graph's terminal, so its path counts from the place, as
+// the prompt's do. The tab's close mark takes the graph away while another of its desk
+// stays, else hides its panel, as a terminal's own tab's does. It names the view the
+// graph runs in, as the panel's close mark does: the docking finds a node inside a
+// recipe, as this one inside its graph-editor, only by a line to its own view, and a
+// press goes to the current one.
 void Graph::name_tab(VP::Cook &frame) {
   _tabs->clear();
   const auto word = [&](std::string label, std::string line) {
@@ -1287,7 +1288,9 @@ void Graph::name_tab(VP::Cook &frame) {
     return std::format("cd {}", typed_path(folder, prompt));
   };
   const VP::View *const top = frame.view("");
-  word(std::string(title), top ? cd(top->file.parent_path()) : std::string());
+  const std::string_view copy = copy_number(_name);
+  word(std::format("{}{}{}", title, copy.empty() ? "" : " ", copy),
+       top ? cd(top->file.parent_path()) : std::string());
   if (const std::filesystem::path folder(_relations->folder); !folder.empty()) {
     std::filesystem::path at = std::filesystem::path(_relations->top).parent_path();
     for (const std::filesystem::path &name : folder.lexically_relative(at)) {

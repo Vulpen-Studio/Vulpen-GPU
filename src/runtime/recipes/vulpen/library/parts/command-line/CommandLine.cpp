@@ -1650,14 +1650,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return grid;
   }
 
-  // Its title, and the folder of the graph whose place its prompt shows, by its last
-  // part, so the tab is not cut, or with none the view a line goes to unless that is the
-  // host, as a shell's title names the folder it is in: terminals stacked under one strip
-  // read apart, as each types into its graph; while it talks in a conversation, as ai
-  // typed there began it, that conversation's line, as ai #3. Then a tab for each other
-  // conversation it holds. The own tab's close mark sends panel hide, which takes it as
-  // any tab: it leaves the strip while conversations' tabs stay beside it, else the
-  // terminal goes while another of its desk stays, else its panel hides. A
+  // Its title, a copy's numbered, and the folder of the graph whose place its prompt
+  // shows, by its last part, so the tab is not cut, or with none the view a line goes to
+  // unless that is the host, as a shell's title names the folder it is in: terminals
+  // stacked under one strip read apart, as each types into its graph; while it talks in a
+  // conversation, as ai typed there began it, that conversation's line, as ai #3. Then a
+  // tab for each other conversation it holds. The own tab's close mark sends panel hide,
+  // which takes it as any tab: it leaves the strip while conversations' tabs stay beside
+  // it, else the terminal goes while another of its desk stays, else its panel hides. A
   // conversation's closes its tab, the conversation kept, but the last of a terminal
   // holding them alone, which closes as the own tab does; it is lit in the orange its
   // line shows in, as ai #3, so it reads apart from the terminal's. A right press on
@@ -1692,9 +1692,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string_view where =
         _place && !folder.empty() ? folder.substr(folder.rfind('/') + 1) : _view;
     const Tab &own = _kept_tabs.own();
+    const std::string_view copy = copy_number(_name);
     return {.label = own.chat != 0 ? chat_label(own.chat, own.unseen)
-                                   : std::format("{}{}{}{}",
+                                   : std::format("{}{}{}{}{}{}",
                                                  _title,
+                                                 copy.empty() ? "" : " ",
+                                                 copy,
                                                  where.empty() ? "" : " - ",
                                                  where,
                                                  own.unseen ? unseen_mark : ""),
