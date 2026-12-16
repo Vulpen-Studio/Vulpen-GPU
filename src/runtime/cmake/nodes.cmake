@@ -81,6 +81,55 @@ target_compile_definitions(runtime PRIVATE
   VP_MIRROR_FOLDER="${mirror_folder}"
   VP_BUILT_FROM_FILE="${built_from_file}")
 
+# MSBuild's file tracker counts no file under the temp folder, AppData or ProgramData among
+# those a compile read, so a header there that changed rebuilt no node of the view: its
+# live build swapped the old code in, with no error (V11). Those folders, where Visual
+# Studio's generator builds; elsewhere none, as Ninja and Make track every header.
+set(untracked_folders "")
+if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+  foreach(untracked IN ITEMS "$ENV{TEMP}" "$ENV{TMP}" "$ENV{LOCALAPPDATA}" "$ENV{APPDATA}"
+                             "$ENV{USERPROFILE}/AppData" "$ENV{ProgramData}")
+    if(untracked AND IS_DIRECTORY "${untracked}")
+      file(REAL_PATH "${untracked}" untracked)
+      string(TOLOWER "${untracked}" untracked)
+      list(APPEND untracked_folders "${untracked}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES untracked_folders)
+endif()
+
+# A view in one of those folders: each of its headers a configure's input, and all of them
+# hashed into its nodes' flags, so a changed one reruns the configure, and MSBuild, seeing
+# new flags, builds every node of the view again. Elsewhere nothing changes.
+function(vulpen_view_headers view root)
+  if(NOT untracked_folders)
+    return()
+  endif()
+  file(REAL_PATH "${root}" real)
+  string(TOLOWER "${real}" real)
+  set(inside FALSE)
+  foreach(untracked IN LISTS untracked_folders)
+    cmake_path(IS_PREFIX untracked "${real}" NORMALIZE inside)
+    if(inside)
+      break()
+    endif()
+  endforeach()
+  if(NOT inside)
+    return()
+  endif()
+  file(GLOB_RECURSE headers CONFIGURE_DEPENDS ${root}/*.h ${root}/*.hh ${root}/*.hpp
+       ${root}/*.hxx ${root}/*.inl)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${headers})
+  set(hashes "")
+  foreach(header IN LISTS headers)
+    file(SHA256 ${header} hash)
+    string(APPEND hashes "${header}${hash}")
+  endforeach()
+  string(SHA256 stamp "${hashes}")
+  string(SUBSTRING ${stamp} 0 16 stamp)
+  set_property(GLOBAL PROPERTY vulpen_view_headers_${view} ${stamp})
+endfunction()
+
 # A view: each folder in it is a node, but its contracts/ and its shared/ (RV05, RV09). One
 # named so no target can be is named, and not built, so it stops no other build.
 function(vulpen_view folder)
@@ -91,6 +140,7 @@ function(vulpen_view folder)
     return()
   endif()
   vulpen_name(${view} ${folder})
+  vulpen_view_headers(${view} ${folder})
   get_filename_component(above ${folder} DIRECTORY)
   set_property(GLOBAL APPEND PROPERTY vulpen_read ${above})
   if(NOT VULPEN_EXPORT)
@@ -163,6 +213,7 @@ endfunction()
 # what its recipes share, which no node is (RV05, RV09).
 function(vulpen_recipes folder)
   vulpen_name(library ${folder})
+  vulpen_view_headers(library ${folder})
   set_property(GLOBAL APPEND PROPERTY vulpen_read ${folder})
   add_custom_target(vulpen_view_library_gates
     COMMAND ${Python3_EXECUTABLE} ${tools}/gates.py ${CMAKE_BINARY_DIR} --view ${folder}
@@ -312,6 +363,10 @@ function(vulpen_node view folder root)
   target_include_directories(${target} PRIVATE ${includes})
   string(MAKE_C_IDENTIFIER "vp_${view}" view_namespace)
   target_compile_definitions(${target} PRIVATE VP_VIEW=${view_namespace})
+  get_property(headers GLOBAL PROPERTY vulpen_view_headers_${view})
+  if(headers)
+    target_compile_definitions(${target} PRIVATE VP_VIEW_HEADERS=${headers})
+  endif()
   # runtime/Operator.h takes GLSL's vectors from glm, and an engine header a node includes
   # by hand Vulkan's types, which only Linux keeps where every compiler looks.
   target_include_directories(${target} SYSTEM PRIVATE

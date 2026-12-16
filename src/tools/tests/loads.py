@@ -30,6 +30,7 @@ from harness import ROOT, unmount
 from soak import SWAP_TIMEOUT, Run  # a run whose lines are read as they come
 
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
+MODULE = "module.dll" if os.name == "nt" else "module.so"  # a node's, as the build names it
 SAID_TIMEOUT = 120  # seconds for the build to end and r to speak
 REWRITE_TIMEOUT = 120  # seconds for the build to rewrite r's module
 POLL_S = 0.02
@@ -172,7 +173,7 @@ def main() -> None:
             if "{!!!}" in (line := one.wait_for("and swapped", SWAP_TIMEOUT)):
                 sys.exit(f"hosting the view was refused: {line.strip()}")
             built = Path(vulpen).resolve().parent / "views" / view.name
-            modules = {node: built / node / "module.so" for node in ("r", "q")}
+            modules = {node: built / node / MODULE for node in ("r", "q")}
             before = {node: written(file) for node, file in modules.items()}
             if None in before.values():
                 sys.exit(f"the build made no module for r or q in {built}")
