@@ -711,8 +711,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "asking, as #3, whose tab reads (asks); alone, takes the marks "
                      "away");
     _status = node.command("type status [<value>...]",
-                           "shows the words at the right of each terminal's line, muted, "
-                           "where the line leaves room; alone, takes them away; after a "
+                           "shows the words at the right of each terminal's line in a "
+                           "conversation's tab, muted, where the line leaves room; "
+                           "alone, takes them away; after a "
                            "conversation's number, as #3, the words its tab shows before "
                            "them, as its settings");
     _end = node.command("type end <value>...",
@@ -4001,7 +4002,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The status, as type status sent it, at the right of the field's first row, muted, or
   // on the head row's ground in its grey, where the prompt and the words there leave it
   // room and a gap: the first row of the line typed shown, or the head row, which holds
-  // none; else none, so it never covers what is typed. The conversation the field talks
+  // none; else none, so it never covers what is typed. Only in a conversation's tab, as
+  // the plan's use is what ai spends, which a terminal's own tab never does. The
+  // conversation the field talks
   // in shows its own words before it, as the agent part sends them, each setting and its
   // value, as model opus effort high: the settings in the status's grey and the values
   // brighter, a pair apart from the next by a gap, so the values read first.
@@ -4015,11 +4018,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto chat = _chat_status.find(talks());
     const std::string_view own =
         chat != _chat_status.end() ? std::string_view(chat->second) : std::string_view();
+    const std::string_view status =
+        talks() > 0 ? std::string_view(_status_words) : std::string_view();
     // A blank more between each two pairs: one fewer than the pairs.
     const auto pairs = static_cast<std::size_t>((std::ranges::count(own, ' ') + 2) / 2);
     const std::size_t paired = own.empty() ? 0 : own.size() + pairs - 1;
-    const std::size_t gap = own.empty() || _status_words.empty() ? 0 : column_gap.size();
-    const std::size_t wide = paired + gap + _status_words.size();
+    const std::size_t gap = own.empty() || status.empty() ? 0 : column_gap.size();
+    const std::size_t wide = paired + gap + status.size();
     if (wide == 0 || prompt + typed + column_gap.size() + wide > columns)
       return;
     const std::uint32_t grey =
@@ -4037,13 +4042,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       column += end - at + (word % 2 == 0 ? 1 : column_gap.size());
       at = end + 1;
     }
-    add_words(
-        text,
-        _status_words,
-        {grid.left + static_cast<std::int32_t>(columns - _status_words.size()) * cell.x,
-         grid.line},
-        cell,
-        grey);
+    add_words(text,
+              status,
+              {grid.left + static_cast<std::int32_t>(columns - status.size()) * cell.x,
+               grid.line},
+              cell,
+              grey);
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.
@@ -4440,8 +4444,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             : std::format("took the tab of #{} from {}", chat, from));
   }
 
-  // type status: the words at the right of each terminal's line, or, after a
-  // conversation's number, the words before them in that conversation's tab.
+  // type status: the words at the right of each terminal's line in a conversation's tab,
+  // or, after a conversation's number, the words before them in that conversation's tab.
   void show_status(VP::Call &call) {
     const std::span<const std::string_view> words = call.arguments();
     const std::size_t chat = !words.empty() && words[0].starts_with(conversation_mark)

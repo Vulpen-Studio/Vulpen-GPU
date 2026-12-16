@@ -30,7 +30,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai revert` | takes back the changes of the conversation's newest turn not taken back yet, as `ai #<n> revert` does n's: the files its own edits and Bash lines wrote, not one you saved meanwhile in Vulpen's editor, each merged three ways, so what changed beside its lines since stays; refused, naming the files, where lines changed since where it changed them, or naming the turn, where it would change lines a turn that runs changed |
 | `ai jobs` | lists the jobs Claude started, which run apart from its turns; `ai jobs <n>` opens a job's log, `ai jobs stop <n>` stops it |
 | `ai yes`, `ai no <words>` | answers what Claude asks before it acts, shown whole above, as `ai #<n> yes` answers n; the words after `no` tell it what to do instead |
-| `ai usage` | the plan's use: the five-hour session's and the week's; after each answer, a terminal in a window also shows both at the right of its line, as `5h [===-------] 28%, week [======----] 61%` |
+| `ai usage` | the plan's use: the five-hour session's and the week's; after each answer, a conversation's tab in a terminal in a window also shows both at the right of its line, as `5h [===-------] 28%, week [======----] 61%` |
 | `ai context` | how full the conversation's context is, and with what |
 | `ai compact [<words>]` | compacts the conversation into a summary; the words say what to keep |
 | `ai model <name>`, `ai effort <level>` | keeps it as the conversation's own for every turn after, as a turn of Claude Code forgets either as it ends; `default` gives it the agent node's param again. A model left to Claude Code reads `default=<model>`, the model it takes now, in `ai`'s answer and in the tab |

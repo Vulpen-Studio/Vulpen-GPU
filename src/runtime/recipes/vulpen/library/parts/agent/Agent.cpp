@@ -48,9 +48,10 @@ constexpr auto heard_within = std::chrono::seconds(60);
 // A look counts at most this much toward a turn's quiet, so a sleep of the machine or a
 // frame that took long, while the bridge's beats wait to be read, ends no turn.
 constexpr auto look_counts_most = std::chrono::seconds(1);
-// The plan's use is fetched as the first beat comes and again this often, as claude used
-// elsewhere moves it too; each beat hands the terminals the last, so one made anew, as by
-// a restart or a desk coming, shows it at once.
+// The plan's use is fetched at the first beat after a person first asked claude in the
+// run, and again this often, as claude used elsewhere moves it too; each beat hands the
+// terminals the last, so one made anew, as by a restart or a desk coming, shows it at
+// once. A run nobody typed ai in starts no claude for it, a test's above all.
 constexpr auto usage_every = std::chrono::minutes(5);
 // The command the part owns, before the number of the conversation the next line goes
 // on in, as ai #3, which a terminal in a window shows begun.
@@ -482,7 +483,8 @@ class Agent final : public VP::Operator {
       }
       if (std::ranges::any_of(_chats.all(), &Chat::works))
         waits(frame.commands());
-      if (!_other && (!_usage_asked || now - *_usage_asked >= usage_every) &&
+      if (_asked_here && !_other &&
+          (!_usage_asked || now - *_usage_asked >= usage_every) &&
           takes(frame.commands(), status_usage) && has_bridge()) {
         _usage_asked = now;
         frame.commands().send(std::format("{} {}", ai_word, status_word));
@@ -540,6 +542,7 @@ class Agent final : public VP::Operator {
   // as a turn takes minutes. Words refused where the view goes on in none, as with no
   // bridge to start, leave no new conversation behind.
   void ask(VP::Call &call, const std::string &words) {
+    _asked_here = true;
     const std::string view(call.commands().current());
     const std::size_t going = _retyped > 0 ? _retyped : current(call);
     if (going == 0)
@@ -1373,8 +1376,10 @@ class Agent final : public VP::Operator {
   std::vector<Waiting> _waiting;
   std::chrono::steady_clock::time_point _looked;
   std::chrono::steady_clock::time_point _beaten;
-  // When the plan's use was last asked for, none before the first beat; and the last the
-  // bridge sent, as the terminals show it.
+  // Whether a person asked claude in this run, before which no beat asks for the plan's
+  // use; when it was last asked for, none before the first beat; and the last the bridge
+  // sent, as the terminals show it.
+  bool _asked_here = false;
   std::optional<std::chrono::steady_clock::time_point> _usage_asked;
   std::string _status;
 };
