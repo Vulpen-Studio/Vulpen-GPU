@@ -701,8 +701,8 @@ def drops(vulpen: str, folder: Path) -> str | None:
         return output
 
     steps = [
-        ("one", ("recipe drop notes copy", "param set copy level 5"),
-         lambda out: copy.read_text() == "one" and "recipe = notes@" in manifest()),
+        ("one\nline\n", ("recipe drop notes copy", "param set copy level 5"),
+         lambda out: copy.read_text() == "one\nline\n" and "recipe = notes@" in manifest()),
         ("two", ("recipe sync copy",),
          lambda out: copy.read_text() == "two" and re.search(r"param +=", manifest())
          and "level=5" in manifest()),
@@ -714,10 +714,14 @@ def drops(vulpen: str, folder: Path) -> str | None:
         return (project / "view.vlp").read_text(encoding="utf-8")
 
     for content, lines, holds in steps:
-        (notes / "notes.ini").write_text(content, encoding="utf-8")
+        (notes / "notes.ini").write_text(content, encoding="utf-8", newline="\n")
         output = cli(*lines)
         if problems(output) or not holds(output):
             return f"drops: the library's notes as {content!r} went wrong:\n{output}\n{manifest()}"
+        if content == "one\nline\n":
+            # As a Windows checkout writes text, in CRLF lines, which the drop's
+            # fingerprint reads as LF, so the sync after it still goes.
+            copy.write_bytes(copy.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         if content == "two":
             copy.write_text("mine", encoding="utf-8")
     both = library / "components" / "both"

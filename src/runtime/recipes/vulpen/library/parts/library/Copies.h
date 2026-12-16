@@ -169,6 +169,22 @@ void hash_in(std::uint64_t &hash, std::string_view piece) {
   hash = hashed(hashed(hash, std::format("{}:", piece.size())), piece);
 }
 
+// A file as the repository keeps it: a text file's CRLF read as LF, as a Windows checkout
+// writes text in CRLF lines, so a copy hashes alike on every system and a drop made on
+// one still matches on another. A file with a NUL byte as far as git looks for one, which
+// git takes for binary and never converts, as a picture, hashes as it is.
+std::string as_kept(std::string content) {
+  constexpr std::size_t sniffed = 8000;
+  if (std::string_view(content).substr(0, sniffed).find('\0') != std::string_view::npos)
+    return content;
+  std::size_t kept = 0;
+  for (std::size_t at = 0; at < content.size(); ++at)
+    if (content[at] != '\r' || at + 1 == content.size() || content[at + 1] != '\n')
+      content[kept++] = content[at];
+  content.resize(kept);
+  return content;
+}
+
 // What a copy is made of, but its params and log, which are its user's to set (V02): its
 // nodes' names, operators, counts, image formats and files, and the connections between
 // them.
@@ -194,7 +210,7 @@ std::string fingerprint(VP::FilePort &files, const Copy &copy) {
       hash_in(hash, std::format("image {}={}", image.port, image.format));
     for (const std::string &file : node.files) {
       hash_in(hash, file);
-      hash_in(hash, files.read((node.folder / file).string()));
+      hash_in(hash, as_kept(files.read((node.folder / file).string())));
     }
   }
   std::vector<const VP::Connection *> connections;
