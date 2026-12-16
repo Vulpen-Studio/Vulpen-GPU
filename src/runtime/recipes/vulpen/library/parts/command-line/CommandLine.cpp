@@ -191,6 +191,9 @@ constexpr std::string_view separators =
 // In a window: what it keeps, and how it lays out, in pixels.
 constexpr std::size_t scrollback_rows = 1000; // the oldest go first (A03)
 constexpr std::size_t history_lines = 100;
+// The newest lines a ghost is looked for among, each asking complete a word at a time,
+// so a letter typed asks little however long the history.
+constexpr std::size_t ghost_tries = 8;
 // The edits of the line typed that control with z takes back, the oldest going past them
 // (A03); and that key, which with shift too makes one again.
 constexpr std::size_t undo_room = 100;
@@ -3067,6 +3070,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void lay_out(VP::Cook &frame) {
     rewrap();
     mark_unknown(frame);
+    find_ghost(frame);
     const VP_VIEW::Rect &area = *_area;
     const Grid grid = this->grid();
     const std::int32_t rule = grid.rule;
@@ -4115,18 +4119,63 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _unknown = {from, from + each.front().size()};
   }
 
-  // The rest of the newest line sent that starts as the line typed does, while the caret
-  // ends it in a window, as fish suggests one; right takes it. None for a line holding
-  // nothing, a sticky line, a search or a selection, nor from a line of several rows.
+  // The rest of the line find_ghost found for the line typed, while the caret ends it in
+  // a window, as fish suggests one; right takes it. None for a line holding nothing, a
+  // sticky line, a search or a selection.
   std::string_view ghost() const {
     if (!_window || _finder || _field.finding || _field.from || _field.line.empty() ||
-        _field.caret != _field.line.size() || sticky_head(_field.line) > 0)
+        _field.caret != _field.line.size() || sticky_head(_field.line) > 0 ||
+        _ghost_for != _field.line || _ghost.size() <= _field.line.size())
       return {};
-    for (auto each = _history.rbegin(); each != _history.rend(); ++each)
+    return std::string_view(_ghost).substr(_field.line.size());
+  }
+
+  // The newest line sent that starts as the line typed does, of one row, and still fits
+  // what is there now, as Tab's words say, so a view close of a view closed since, or a
+  // line naming a node gone, is not offered as if it would run. Found once the line
+  // changed, as complete answers each word (CPP10).
+  void find_ghost(VP::Cook &frame) {
+    if (_ghost_for == _field.line)
+      return;
+    _ghost_for = _field.line;
+    _ghost.clear();
+    if (!_window || _field.line.empty() || sticky_head(_field.line) > 0)
+      return;
+    std::size_t tried = 0;
+    for (auto each = _history.rbegin(); each != _history.rend() && tried < ghost_tries;
+         ++each)
       if (each->size() > _field.line.size() && each->starts_with(_field.line) &&
-          each->find('\n') == std::string::npos)
-        return std::string_view(*each).substr(_field.line.size());
-    return {};
+          each->find('\n') == std::string::npos) {
+        ++tried;
+        if (fits_now(frame, *each)) {
+          _ghost = *each;
+          return;
+        }
+      }
+  }
+
+  // Whether each word of a line past its first is one complete offers at its place, or
+  // one at a place complete offers none for, or a placeholder for, as ai's words; a line
+  // addressing a view is taken as it is.
+  bool fits_now(VP::Cook &frame, std::string_view line) const {
+    const std::vector<std::string_view> words = VP::words_in(line);
+    if (words.empty() || words.front().ends_with(':'))
+      return true;
+    for (std::size_t at = 1; at < words.size(); ++at) {
+      const std::string_view before =
+          line.substr(0, static_cast<std::size_t>(words[at].data() - line.data()));
+      const std::string answer = frame.commands().send_typed(
+          address(std::format("complete {}{}", untagged(before), words[at])), _folder);
+      const std::vector<std::string_view> offered = lines_of(answer);
+      if (!offered.empty() &&
+          std::ranges::none_of(offered, [&](std::string_view word) {
+            return placeholder(word) || word == words[at] ||
+                   (word.starts_with(words[at]) && word.size() == words[at].size() + 1 &&
+                    (word.back() == '/' || word.back() == word_equals));
+          }))
+        return false;
+    }
+    return true;
   }
 
   // Behind what is selected of a row of the field.
@@ -4805,6 +4854,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // no command starts with it, empty for none.
   std::string _checked;
   std::pair<std::size_t, std::size_t> _unknown{};
+  // The line typed as find_ghost last looked at it, and the line it found, empty for
+  // none.
+  std::string _ghost_for;
+  std::string _ghost;
   std::vector<std::string> _sticky; // the words that stay typed, from its sticky param
   std::string _starts;              // the word starting a conversation, its starts param
   std::string _fix_word;            // the word a problem offers, its fixes param
