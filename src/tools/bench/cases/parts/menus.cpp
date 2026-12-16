@@ -704,6 +704,11 @@ void cases(Bench &bench) {
     frame.frame(rows, "07 a press elsewhere", {pressed_down()});
     frame.frame(rows, "08 the frame after");
     frame.frame(rows, "09 a press with none shown", {pressed_down()});
+    // Shut, and the focus theirs still, as a refused line leaves it: they give it back
+    // once, and not again.
+    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menus";
+    frame.frame(rows, "10 shut, the focus theirs");
+    frame.frame(rows, "11 the frame after");
   });
 
   // What the terminal completes for a word, as Tab lists it; none where nothing

@@ -458,6 +458,9 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 08 the frame after 01: sent ["focus ide.graph"]
 08 the frame after 02: at (0,0)+(0,0), held 0
 09 a press with none shown 01: at (0,0)+(0,0), held 0
+10 shut, the focus theirs 01: sent ["ide: focus"]
+10 shut, the focus theirs 02: at (0,0)+(0,0), held 0
+11 the frame after 01: at (0,0)+(0,0), held 0
 
 ## Menus.cpp/Menus::found
 01 b, a lone vertex shader 1 1 line 01: answered "opened the menu of node for b"
