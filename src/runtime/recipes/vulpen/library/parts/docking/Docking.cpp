@@ -705,8 +705,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "the panel named, showing it if it hides, or the panel holding "
                      "a node named, as a terminal's own tab names its own; again, to "
                      "the next of that kind, so a key bound to it goes round them; a "
-                     "terminal shows its own tab; a kind its desk came without comes "
-                     "back");
+                     "terminal shows its own tab, and again its next tab, a "
+                     "conversation's, before the next terminal; a kind its desk came "
+                     "without comes back");
     _list_command =
         node.command("panel list <value>",
                      "lists the panels of a kind the desk shown holds several of, as "
@@ -1949,6 +1950,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       throw std::runtime_error(std::format(
           "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
     const std::optional<std::size_t> now = focused(view);
+    if (now && std::ranges::find(kind, *now) != kind.end() &&
+        kind_of(_seated[*now].panel) == terminal_kind)
+      if (const std::string line = next_tab(view, _seated[*now].panel); !line.empty()) {
+        call.commands().send(line);
+        call.reply(std::format("showed {}, in {}", line, _seated[*now].panel));
+        return;
+      }
     auto next = now ? std::ranges::find(kind, *now) : kind.end();
     next = next == kind.end() || ++next == kind.end() ? kind.begin() : next;
     const Seated &panel = _seated[*next];
@@ -1968,6 +1976,26 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
             .reader = reader, .from = _typed->focus, .line = std::string(own_tab_line)};
     }
     call.reply(std::format("focused {}, in {}", reader, panel.panel));
+  }
+
+  // The line showing the tab after the one a panel's terminal shows, in its strip's
+  // order, its own first unless it holds conversations alone, so panel focus terminal,
+  // as its key, goes round each terminal and every conversation it holds before the next
+  // terminal; none past its last tab.
+  std::string next_tab(const VP::View &view, std::string_view panel) const {
+    const std::optional<Content> held = content_of(view, panel);
+    const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
+    if (!terminal)
+      return {};
+    std::vector<std::size_t> tabs;
+    if (!holds_chats_alone(view, *terminal))
+      tabs.push_back(0);
+    for (const std::string &chat : chats_held(view, *terminal))
+      tabs.push_back(number<std::size_t>(chat));
+    const auto shown = std::ranges::find(tabs, terminal->shown());
+    if (shown == tabs.end() || shown + 1 == tabs.end())
+      return {};
+    return terminal->chat_line(*(shown + 1));
   }
 
   // Whether a terminal takes the line that shows its own tab.
