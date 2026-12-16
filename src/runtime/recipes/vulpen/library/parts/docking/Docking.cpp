@@ -1212,6 +1212,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _listed.clear();
     for (auto &[kind, panels] : kinds) {
       if (panels.size() == 1) {
+        // A copy alone, as graph2 once the first went, is the kind's panel now: its
+        // button names the kind, as a terminal's conversations still name theirs.
+        if (panels.front().label.starts_with(kind))
+          panels.front().label = kind;
         buttons.push_back(std::move(panels.front()));
         continue;
       }
