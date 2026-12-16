@@ -1246,8 +1246,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       group->second.push_back(button_of(view, seated));
     }
     for (const std::string &kind : _kinds)
+      // A press runs its line as typed, in the view the desk shown is for, so the line
+      // names the docking's own view, as send does.
       if (left_out(kind))
-        kinds.push_back({kind, {{.label = kind, .command = adding(kind)}}});
+        kinds.push_back(
+            {kind, {{.label = kind, .command = std::format("{}: {}", _view, adding(kind))}}});
     std::ranges::stable_sort(kinds, {}, [&](const auto &group) {
       return std::ranges::find(_kinds, group.first) - _kinds.begin();
     });
