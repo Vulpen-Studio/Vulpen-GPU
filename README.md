@@ -1,15 +1,24 @@
 <h1 align="center">Vulpen</h1>
 
 <p align="center">
-  <b>Write C++ and GLSL side by side. Wire them as a graph. Change them while they run.</b><br />
-  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows.<br />
-  For game developers, graphics programmers, artists making live visuals, researchers running simulations and GPU compute, and students learning how the GPU works.
+  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
 </p>
 
 <picture>
   <source srcset="docs/images/hero.avif" type="image/avif" />
   <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
 </picture>
+
+<p align="center">
+  <b><br />Write C++ and GLSL side by side. Wire them as a graph. Change them while they run.</b><br />
+  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows. For game developers, graphics programmers, artists making live visuals, researchers running simulations and GPU compute, and students learning how the GPU works.
+</p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -23,16 +32,6 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
-</p>
-
-<p align="center">
   <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0" /></a>
 </p>
@@ -43,15 +42,15 @@
 <tr>
 <td width="33%" valign="top">
 <img src="docs/images/tile-graph.png" alt="The graph inside the first bounce of the ray-cubes example: trace, shadow, shade and reflect, and the wires between them" /><br />
-<b>Programs are graphs.</b> A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
+<b>Programs are graphs.</b><br /> A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
 </td>
 <td width="33%" valign="top">
 <img src="docs/images/tile-code.png" alt="Rays.comp, the compute shader that casts a ray a pixel in the ray-cubes example, its pass block's connections from the camera and to the first bounce" /><br />
-<b>C++ and GLSL meet by name.</b> A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
+<b>C++ and GLSL meet by name.</b><br /> A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
 </td>
 <td width="33%" valign="top">
 <img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" /><br />
-<b>Every action is a command.</b> The ide's presses and drags included: anything it does can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
+<b>Every action is a command.</b><br /> The ide's presses and drags included: anything it does can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
 </td>
 </tr>
 </table>
@@ -189,6 +188,7 @@ The graph opens any folder the same way. Here is Vulpen in its own graph, from t
 ## The cli
 
 `./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. With no window, `--size 1280x720` gives a run the frame size that a picture of it needs, as the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves one.
+
 
 Piped lines end the run when their input ends, unless `--frames` gives the run its length, after which the files stay as the session left them. An ending nobody answers (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it. vulpen exits with 0 when all went well, 1 when the run failed (a piped or `--source` line refused, a node in error or on old code, work set aside or lost), and 2 when it never started; its last line says why.
 
