@@ -1,7 +1,5 @@
 <p align="center"><i>"And God said, Let there be light: and there was light."</i> Genesis 1:3</p>
-<h1></h1>
-
-
+<b><br /><b><br />
 <h1 align="center">Vulpen-GPU</h1>
 
 
