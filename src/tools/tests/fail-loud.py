@@ -738,6 +738,18 @@ def drops(vulpen: str, folder: Path) -> str | None:
             or (project / "pair" / "right").exists()
             or not (project / "pair" / "left" / "notes.ini").is_file()):
         return f"drops: a sync kept what the library let go:\n{dropped}\n{synced}\n{manifest()}"
+    # A drop named as its recipe and changed in the project, as the load's warning finds
+    # it, must not land in the library unasked: a bare name was saved over it.
+    cli("recipe drop notes")
+    (project / "notes" / "notes.ini").write_text("changed", encoding="utf-8")
+    bare = cli("recipe make notes notes")
+    made = cli("recipe make notes")
+    custom = recipes / "custom" / "notes2" / "notes.ini"
+    if (problems(bare + made) or (notes / "notes.ini").read_text(encoding="utf-8") != "three"
+            or "recipe make notes vulpen/notes" not in bare
+            or "made recipe custom/notes2 of node notes" not in made
+            or not custom.is_file() or custom.read_text(encoding="utf-8") != "changed"):
+        return f"drops: a changed drop reached the library:\n{bare}\n{made}\n{manifest()}"
     return None
 
 

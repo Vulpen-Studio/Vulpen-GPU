@@ -58,7 +58,8 @@ class Library final : public VP::Operator {
                          "component of the recipes the nodes inside it were dropped "
                          "from, unchanged since, their params and connections as the "
                          "view gives them; made again from a drop of it, it is saved "
-                         "where it is");
+                         "where it is, over vulpen's library only when named "
+                         "vulpen/<name>");
   }
 
   void command(VP::Call &call) override {
@@ -292,17 +293,20 @@ class Library final : public VP::Operator {
 
   // A recipe's name when the line gives none: the node's, its last name, numbered on
   // while a recipe other than the one it was dropped from has it, as that one it is saved
-  // again.
+  // again. Vulpen's library is none of the person's, so a drop of it numbers on too.
   std::string free_recipe(VP::FilePort &files, const VP::Node &node) const {
-    std::vector<std::string> taken;
-    for (const std::string &group : groups(files))
-      for (const Found &found : recipes_in(files, group))
-        taken.push_back(found.name);
-    const std::string base = node.name.substr(node.name.rfind('.') + 1);
     const std::string own = node.recipe.substr(0, node.recipe.find(fingerprint_mark));
+    std::vector<std::string> taken;
+    bool library = false;
+    for (const std::string &group : groups(files))
+      for (const Found &found : recipes_in(files, group)) {
+        taken.push_back(found.name);
+        library = library || (group == vulpen_group && found.name == own);
+      }
+    const std::string base = node.name.substr(node.name.rfind('.') + 1);
     for (std::size_t number = 1;; ++number) {
       std::string name = number == 1 ? base : std::format("{}{}", base, number);
-      if (name == own || std::ranges::find(taken, name) == taken.end())
+      if ((name == own && !library) || std::ranges::find(taken, name) == taken.end())
         return name;
     }
   }
@@ -657,7 +661,8 @@ class Library final : public VP::Operator {
   // then names the recipe and the fingerprint of what it holds, as a drop of it would,
   // so recipe sync brings its later changes to the other drops of it. A name another
   // recipe has is refused, unless the node is a drop of that one: it is saved again
-  // where it is, as a person makes a recipe they dropped their own.
+  // where it is, as a person makes a recipe they dropped their own. Vulpen's library is
+  // never the person's own, so only a line naming its group saves over it.
   void make(VP::Call &call) const {
     const std::string root(call.arguments()[0]);
     VP::FilePort &files = call.files();
@@ -735,7 +740,8 @@ class Library final : public VP::Operator {
           same.push_back(std::move(found));
     // A name a recipe has is the one in the group a line names, never the first group's
     // found, as when vulpen's library gains a part named like a person's own recipe; a
-    // line naming none takes the one group holding it, and of two neither (A02).
+    // line naming none takes the one group holding it, and of two neither (A02), and
+    // never vulpen's library, which only a line naming it saves over (V03).
     if (!same.empty()) {
       const bool named_group = in_kind || slash != rest.npos;
       const auto named = std::ranges::find(same, group, &Found::group);
@@ -769,6 +775,14 @@ class Library final : public VP::Operator {
                                              name,
                                              same[1].group,
                                              name));
+      if (!named_group && held.group == vulpen_group)
+        throw std::runtime_error(std::format(
+            "recipe {} is vulpen's library's: recipe make {} {}/{} saves the node "
+            "over it, and another name makes it a recipe of its own",
+            name,
+            node.name,
+            vulpen_group,
+            name));
       return std::move(held);
     }
     // A new recipe's folder is its own: one there already, holding no recipe, as a
