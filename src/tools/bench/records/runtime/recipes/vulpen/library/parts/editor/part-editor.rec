@@ -9,6 +9,7 @@ a file -> sent ["ide: panel show editor", "ide: param set editor file <here>/mai
 a file in Latin-1 -> throws runtime_error: "<here>/latin.txt is not text: no UTF-8 at offset 3; the editor in the window opens text files"
 a file in UTF-8 -> sent ["ide: panel show editor", "ide: param set editor file <here>/utf8.txt"]; started []; answered ["opened <here>/utf8.txt in the editor"]
 a file with a zero byte -> throws runtime_error: "<here>/zero.bin is not text: a zero byte at offset 2; the editor in the window opens text files"
+a file, the editor let go, as panel close force does -> sent ["ide: panel focus editor"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
 a folder -> sent ["cd <here>/sub"]; started []; answered ["opened <here>/sub in the graph"]
 a path that names nothing -> throws runtime_error: "<here>/Gone.h names nothing, as a typed path counts from the folder the prompt shows"
 a path that names nothing, its name held elsewhere -> throws runtime_error: "<here>/main/Twice.h names nothing, as a typed path counts from the folder the prompt shows; the view holds <here>/one/Twice.h"

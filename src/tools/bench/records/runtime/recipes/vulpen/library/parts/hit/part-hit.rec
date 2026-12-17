@@ -27,9 +27,9 @@ onto nothing -> sent []
 where d is drawn over c -> sent [], the next frame ["type open d"]
 
 ## Hit.cpp/Hit::drag_out
-a pressed -> sent ["peek a", "open a"]
+a pressed -> sent ["peek a"]
 a pressed and let go, then the pointer off the strip -> sent ["peek a", "open a"]
-a pressed and pulled off the strip 7 pixels -> sent ["peek a", "open a"]
+a pressed and pulled off the strip 7 pixels -> sent ["peek a"]
 a's close mark pressed and pulled off -> sent ["peek a", "close a"]
 b, with no grab, pressed and pulled off -> sent ["open b"]
 dragged onto b -> sent []

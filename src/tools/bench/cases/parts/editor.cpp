@@ -53,12 +53,14 @@ struct Framed {
     node.bind.node_name = "edit";
     node.bound();
   }
-  // open with these words, the views named running, and a graph's cd with them or not:
+  // open with these words, the views named running, each holding the editor and the
+  // viewer the params name unless they were let go, and a graph's cd with them or not:
   // what it sent, started and answered, or what it refused.
   std::string opened(std::vector<std::string> words,
                      const std::vector<std::string> &running,
                      Rows &rows,
-                     bool graph = false) {
+                     bool graph = false,
+                     bool let_go = false) {
     commands.listed =
         graph ? std::vector<std::string>{"cd [<folder>]"} : std::vector<std::string>{};
     commands.now = ""; // the start view current, the desk shown none's, as no view has desks
@@ -66,8 +68,6 @@ struct Framed {
     call.running = {0};
     call.words = std::move(words);
     call.addressed.file = place / "view.vlp";
-    for (const std::string &view : running)
-      call.views[view] = View{};
     const auto node_of = [&](std::string name, std::vector<std::string> held) {
       Node made;
       made.name = name;
@@ -75,6 +75,11 @@ struct Framed {
       made.files = std::move(held);
       return made;
     };
+    for (const std::string &view : running) {
+      View &made = call.views[view];
+      if (!let_go)
+        made.nodes = {node_of("editor", {}), node_of("viewer", {})};
+    }
     call.unfolded_view.nodes = {node_of("main", {"Main.cpp"}),
                                 node_of("one", {"Twice.h"}),
                                 node_of("two", {"Twice.h"})};
@@ -121,7 +126,8 @@ void cases(Bench &bench) {
 
   // With the ide running, its graph too: a folder to the graph, an image to the preview,
   // a file to the editor in the window, none the view's manifest there; a word the view
-  // holds once, a word it holds twice or not at all, and a path that names nothing.
+  // holds once, a word it holds twice or not at all, and a path that names nothing; and
+  // a file with the editor let go, which asks its panel back and waits for it.
   bench.check("Editor.cpp/Editor::command", [](Rows &rows) {
     Framed frame(rows, every());
     const auto open = [&](std::vector<std::string> words, std::string_view what) {
@@ -142,6 +148,10 @@ void cases(Bench &bench) {
     open({(frame.place / "zero.bin").string()}, "a file with a zero byte");
     open({(frame.place / "latin.txt").string()}, "a file in Latin-1");
     open({(frame.place / "utf8.txt").string()}, "a file in UTF-8");
+    rows.row(
+        "a file, the editor let go, as panel close force does -> " +
+        frame.opened(
+            {(frame.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, true));
   });
 
   // With nothing running: either to the program, none the view's folder; a program the

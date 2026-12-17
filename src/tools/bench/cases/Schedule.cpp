@@ -482,11 +482,12 @@ void cases(Bench &bench) {
       });
     });
   });
-  // A mistake is said once until the view changes (A02): the fail-loud view says its own
+  // A mistake is said once until its node changes (A02): the fail-loud view says its own
   // as it starts, nothing more while it is rebuilt as it was, as a build's swap and new
-  // window samples rebuild it, and all of them again once a line changes it. A row a
+  // window samples rebuild it, nor as a line changes another node, as each press in the
+  // ide changes its view, and a node's own again once a line changes that node. A row a
   // step: how many lines it said at warn and error, and the first.
-  bench.check("Schedule.cpp/a mistake said once until the view changes", [](Rows &rows) {
+  bench.check("Schedule.cpp/a mistake said once until its node changes", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     copy_built(rows.repo() / "src/tools/tests/mistakes", folder / "mistakes");
     on_window(rows, [&](Gpu &, const Window &window) {
@@ -520,6 +521,10 @@ void cases(Bench &bench) {
              [&] { session.views->refit(); });
         step("node set paint log=warn", [&] {
           session.commands.send_typed("node set paint log=warn",
+                                      (folder / "mistakes").string());
+        });
+        step("node set wrong log=info", [&] {
+          session.commands.send_typed("node set wrong log=info",
                                       (folder / "mistakes").string());
         });
         step("loaded again as it was, once more",
@@ -877,7 +882,7 @@ void cases(Bench &bench) {
                                "Schedule.cpp/a node whose module a build holds",
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
-                               "Schedule.cpp/a mistake said once until the view changes",
+                               "Schedule.cpp/a mistake said once until its node changes",
                                "Schedule.cpp/a cook's file and an end that throws",
                                "Schedule.cpp/the fail-loud view, more mistakes",
                                "Schedule.cpp/a draw counted on the GPU, its depth kept",
