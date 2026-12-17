@@ -1739,7 +1739,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Control with z takes the line's last edit back, and with shift too makes it again;
   // with no edit of the line left to take back, as after a line was sent, it runs undo,
-  // or redo, as typed, which takes back the last line a person ran. Any other event edits
+  // or redo, as typed, which takes back the last line a person ran; a find bar runs none,
+  // as it shows no rows for the line and its answer (F-274). Any other event edits
   // the line, and an edit that changed it is kept to take back, the characters typed
   // joining those typed just before them while the caret stayed where those left it and
   // no blank starts a word, so a word goes back at once. A line sent, or a search begun
@@ -1753,6 +1754,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         undo(_shift);
         return past_head();
       }
+      if (_finder)
+        return;
       const std::string line(_shift ? redo_line : undo_line);
       show_typed(line);
       show(run(frame, line), VP_VIEW::role("text"));
