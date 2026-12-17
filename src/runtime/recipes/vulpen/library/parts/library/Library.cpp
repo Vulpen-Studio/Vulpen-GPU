@@ -317,10 +317,22 @@ class Library final : public VP::Operator {
         taken.push_back(found.name);
         library = library || (group == vulpen_group && found.name == own);
       }
+    // What custom/ holds that is no recipe is a person's own, and contracts/ and shared/
+    // hold what recipes share, so the name numbers past them too, names compared but for
+    // case, as target_of compares them (F-198).
+    for (std::string entry : files.list((_recipes / custom_group).string())) {
+      if (entry.ends_with('/'))
+        entry.pop_back();
+      taken.push_back(std::move(entry));
+    }
+    for (const std::string_view kept : {VP::contracts_folder, VP::shared_folder})
+      taken.emplace_back(kept);
     const std::string base = node.name.substr(node.name.rfind('.') + 1);
     for (std::size_t number = 1;; ++number) {
       std::string name = number == 1 ? base : std::format("{}{}", base, number);
-      if ((name == own && !library) || std::ranges::find(taken, name) == taken.end())
+      if ((name == own && !library) ||
+          std::ranges::none_of(
+              taken, [&](const std::string &held) { return same_name(held, name); }))
         return name;
     }
   }
@@ -957,11 +969,23 @@ class Library final : public VP::Operator {
     // person's notes in custom/docs/, keeps its files (A02).
     std::filesystem::path folder =
         group == vulpen_group ? _library / kind / name : _recipes / group / name;
-    if (!files.list(folder.string()).empty())
+    // Read from the folder above, as a file of the name lists nothing (F-199); an empty
+    // folder of the name, as one a person made for it, is taken.
+    std::vector<std::string> beside;
+    bool empty_folder = false;
+    for (std::string entry : files.list(folder.parent_path().string())) {
+      if (entry == name + '/')
+        empty_folder = files.list(folder.string()).empty();
+      if (entry.ends_with('/'))
+        entry.pop_back();
+      beside.push_back(std::move(entry));
+    }
+    if (const std::optional<std::string> held = listed_as(beside, name);
+        held && !empty_folder)
       throw std::runtime_error(
-          std::format("{} is a folder already, holding no recipe, and a new recipe's "
+          std::format("{} is there already, holding no recipe, and a new recipe's "
                       "folder is its own: recipe make {} <name> names another",
-                      from_recipes(folder),
+                      from_recipes(folder.parent_path() / *held),
                       node.name));
     return {std::move(folder), group, name};
   }

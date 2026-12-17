@@ -314,6 +314,19 @@ void cases(Bench &bench) {
           "16 docs {} -> {}",
           word,
           frame.ran(made, {"docs", std::string(word)}, "recipes/custom", rows)));
+    // A name named over a person's folder or file is refused naming the way on; with no
+    // name, one numbers past them (F-198, F-199).
+    Files::save(frame.recipes / "custom" / "readme", "a person's file\n");
+    rows.row("17 docs custom/docs, a person's folder -> " +
+             frame.ran(made, {"docs", "custom/docs"}, "recipes/custom", rows));
+    rows.row("18 docs custom/readme, a person's file -> " +
+             frame.ran(made, {"docs", "custom/readme"}, "recipes/custom", rows));
+    Files::save(frame.recipes / "custom" / "Readme2" / "notes.md", "a person's notes\n");
+    apply(frame.project, "node add readme");
+    Files::save(frame.place / "projects" / "p" / "readme" / "one.txt", "one\n");
+    Manifest::refresh(frame.project);
+    rows.row("19 readme, no name, custom/readme a file and custom/Readme2 a folder -> " +
+             frame.ran(made, {"readme"}, "recipes/custom", rows));
   });
 
   // A recipe made again stays the kind it was made: a part made again as a component,
