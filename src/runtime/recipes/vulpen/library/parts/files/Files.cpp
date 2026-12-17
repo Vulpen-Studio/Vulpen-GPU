@@ -6,6 +6,7 @@
 #include "runtime/View.h"
 #include "Follow.h"
 #include "Ways.h"
+#include "shared/Paths.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -104,6 +105,36 @@ bool listed(VP::FilePort &files,
 
 bool there(VP::FilePort &files, const std::filesystem::path &path) {
   return listed(files, path, "") || listed(files, path, "/");
+}
+
+// The name its folder lists that is one with the path's where a system reads names but
+// for case, as listed; none where it lists none such. A name a line makes, or moves to,
+// is taken so on every system, as a project moves between them (F-234).
+std::optional<std::string> taken(VP::FilePort &files, const std::filesystem::path &path) {
+  return listed_as(files.list(path.parent_path().string()), path.filename().string());
+}
+
+// Refused where a path a line makes or moves to, or a folder on its way that the line
+// would make, is taken: by the name itself, or by one Windows and macOS read as one with
+// it, but for an entry of the line's own, as a rename's from.
+void check_free(VP::FilePort &files,
+                const std::filesystem::path &path,
+                const std::filesystem::path &own = {}) {
+  for (std::filesystem::path at = path; at.has_relative_path(); at = at.parent_path()) {
+    if (at != path && there(files, at))
+      return;
+    const std::optional<std::string> held = taken(files, at);
+    if (!held || (!own.empty() && at.parent_path() == own.parent_path() &&
+                  bare(*held).string() == own.filename().string()))
+      continue;
+    if (bare(*held).string() == at.filename().string())
+      throw std::runtime_error(std::format("{} is there already", shown(path)));
+    throw std::runtime_error(std::format("{} would be one with {} beside it on Windows "
+                                         "and macOS, which read names but for "
+                                         "case: name it otherwise",
+                                         shown(at),
+                                         *held));
+  }
 }
 
 // Each whole word `from` in the text, whether code or a comment's, becomes `to`.
@@ -533,7 +564,7 @@ class Files final : public VP::Operator {
     } else if (held->inside.empty()) {
       for (std::size_t number = 1; path.empty(); ++number)
         if (const std::string name = std::format("node{}", number);
-            !there(call.files(), folder / name) &&
+            !taken(call.files(), folder / name) &&
             std::ranges::find(held->view->nodes, name, &VP::Node::name) ==
                 held->view->nodes.end())
           path = (folder / name).string() + '/';
@@ -555,7 +586,7 @@ class Files final : public VP::Operator {
       if (std::filesystem::path to =
               from.parent_path() /
               std::format("{}{}{}", stem, number, from.extension().string());
-          !there(files, to))
+          !taken(files, to))
         return to;
   }
 
@@ -604,9 +635,11 @@ class Files final : public VP::Operator {
     for (const std::string_view word : call.arguments()) {
       const std::filesystem::path path = bare(word);
       const bool folder = folder_word(word);
-      if (there(call.files(), path) ||
-          std::ranges::find(made, path, &Made::first) != made.end())
-        throw std::runtime_error(std::format("{} is there already", shown(path)));
+      check_free(call.files(), path);
+      if (std::ranges::any_of(made, [&](const Made &each) {
+            return same_name(each.first.generic_string(), path.generic_string());
+          }))
+        throw std::runtime_error(std::format("{} is named twice", shown(path)));
       const std::optional<Held> held = held_by(call, path);
       Graphed *const graph = held ? &graphed(graphs, held->name) : nullptr;
       for (std::string &node : adopted(call, held, folder, std::nullopt))
@@ -663,8 +696,7 @@ class Files final : public VP::Operator {
             bool copy) const {
     if (!there(call.files(), from))
       throw std::runtime_error(std::format("{} is not there", shown(from)));
-    if (there(call.files(), to))
-      throw std::runtime_error(std::format("{} is there already", shown(to)));
+    check_free(call.files(), to, copy ? std::filesystem::path() : from);
     if (!copy) {
       const std::optional<Held> left = held_by(call, from);
       check_kept(call, left, from, true);
