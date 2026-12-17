@@ -117,6 +117,9 @@ private:
   // for one following every view current.
   std::optional<std::string> _project;
   const void *_read_view = nullptr;
+  // Its nodes' names and files, as its address may come back for an edited view after two
+  // edits between cooks (F-188).
+  VP::View _read_nodes;
   bool _stale = true;
   std::uint64_t _frames = 0; // since the last reading, or the reading under way took
   std::size_t _bytes = 0;    // the last reading read

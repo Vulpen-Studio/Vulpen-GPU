@@ -608,6 +608,15 @@ bool same(const VP::View &a, const VP::View &b) {
       });
 }
 
+// A view's nodes by what same() compares, their names and files, so a view read is kept
+// without its params and connections.
+VP::View names_and_files(const VP::View &view) {
+  VP::View kept;
+  for (const VP::Node &node : view.nodes)
+    kept.nodes.push_back({.name = node.name, .files = node.files});
+  return kept;
+}
+
 } // namespace
 
 // A rebuild binds the part again, as any edit of its view does, as a file opened in the
@@ -656,9 +665,11 @@ void Relations::cook(VP::Cook &frame) {
                 frame.commands().current(),
                 _shown));
   const VP::View *const view = _folder.empty() ? frame.unfolded(shown) : nullptr;
-  if (_stale || view != _read_view || shown != _shown) {
+  if (_stale || view != _read_view || (view && !same(*view, _read_nodes)) ||
+      shown != _shown) {
     _stale = false;
     _read_view = view;
+    _read_nodes = view ? names_and_files(*view) : VP::View();
     _shown = shown;
     start(frame.files(), view);
     // The top, as start finds it at once, so cd / goes there while the folder is read.
@@ -757,8 +768,10 @@ bool Relations::step(VP::FilePort &files, std::chrono::steady_clock::time_point 
 bool Relations::read_slice(VP::FilePort &files, Listed &listed) {
   const std::filesystem::path &file = _sources[_next];
   if (_sliced == 0) {
+    // At most a byte past largest, so a file of gigabytes costs a frame no more than one
+    // at the bound does (F-192).
     try {
-      _text = files.read(file.string());
+      _text = files.first_bytes(file.string(), largest + 1);
     } catch (const std::runtime_error &) {
       return true;
     }
