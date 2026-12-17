@@ -22,6 +22,8 @@ namespace VP {
 
 // What parts the words of a line, the \r a Windows file ends each line with too.
 inline constexpr std::string_view blanks = " \t\r";
+// What holds a word's blanks in it, as a path's: "C:/Users/First Last/p".
+inline constexpr char word_quote = '"';
 
 // The text without the blanks it starts and ends with.
 inline std::string_view trim(std::string_view text) {
@@ -39,15 +41,45 @@ inline std::string_view view_said(std::string_view view) {
 
 // A line's words, as the blanks part them; none for a blank line. The command port reads
 // a line and a usage by them, and the parts the lines they keep, guard and hand on, so a
-// tab parts words alike everywhere.
+// tab parts words alike everywhere. A word in quotes is one with its blanks, as a path
+// holding one: from a quote that starts a word to the next a blank or the line's end
+// follows, the quotes kept, as a part handing the line on keeps them, and unquoted takes
+// them off where a word names a path (F-237). A quote anywhere else is a letter as
+// any, and nothing escapes, so a Windows path's \ stays as typed.
 inline std::vector<std::string_view> words_in(std::string_view line) {
   std::vector<std::string_view> words;
   for (std::size_t at = line.find_first_not_of(blanks); at != std::string_view::npos;) {
-    const std::size_t end = std::min(line.find_first_of(blanks, at), line.size());
+    std::size_t end = std::min(line.find_first_of(blanks, at), line.size());
+    if (line[at] == word_quote)
+      for (std::size_t close = line.find(word_quote, at + 1);
+           close != std::string_view::npos;
+           close = line.find(word_quote, close + 1))
+        if (close + 1 == line.size() ||
+            blanks.find(line[close + 1]) != std::string_view::npos) {
+          end = close + 1;
+          break;
+        }
     words.push_back(line.substr(at, end - at));
     at = line.find_first_not_of(blanks, end);
   }
   return words;
+}
+
+// A word without the quotes around it, as a path in quotes holds them; any other as it
+// is.
+inline std::string_view unquoted(std::string_view word) {
+  return word.size() >= 2 && word.front() == word_quote && word.back() == word_quote
+             ? word.substr(1, word.size() - 2)
+             : word;
+}
+
+// A word as a line holds it: in quotes where it holds a blank, so words_in reads it as
+// one again, as a path a part sends or the log keeps; one in quotes already as it is.
+inline std::string quoted(std::string_view word) {
+  if (word.find_first_of(blanks) == std::string_view::npos ||
+      (word.size() >= 2 && word.front() == word_quote && word.back() == word_quote))
+    return std::string(word);
+  return std::string(1, word_quote).append(word).append(1, word_quote);
 }
 
 // The whole text as a number of the type; none where it holds anything more, a number

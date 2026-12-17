@@ -750,7 +750,7 @@ class Agent final : public VP::Operator {
           std::format("#{} holds no changes to show: none of its turns changed files "
                       "in a git repository, or each was taken back",
                       number));
-    call.commands().send(std::format("open {}", *file));
+    call.commands().send(std::format("open {}", VP::quoted(*file)));
     call.reply(
         std::format("opened what #{}'s newest turn that changed files changed", number));
   }
@@ -802,8 +802,8 @@ class Agent final : public VP::Operator {
     if (job == all.end())
       throw std::runtime_error(std::format("no job {}; `ai jobs` lists them", number));
     if (words.size() == 1) {
-      call.commands().send(
-          std::format("open {}", (folder / std::format("{}.log", number)).string()));
+      call.commands().send(std::format(
+          "open {}", VP::quoted((folder / std::format("{}.log", number)).string())));
       call.reply(std::format("opened job {}'s log", number));
       return;
     }

@@ -395,7 +395,7 @@ std::string left_out(VP::Cook &frame, std::string_view line) {
   const std::vector<std::string_view> words = VP::words_in(line);
   if (words.size() == 4 && words[0] == "view" && words[1] == "add")
     return frame.view(words[2]) ? std::format("{} is hosted already", words[2])
-           : !exists(frame.files(), std::string(words[3]))
+           : !exists(frame.files(), std::string(VP::unquoted(words[3])))
                ? std::format("{} is gone", words[3])
                : std::string();
   if (words.size() == 3 && words[0] == "view" && words[1] == "switch")

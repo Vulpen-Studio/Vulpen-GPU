@@ -575,7 +575,7 @@ class Files final : public VP::Operator {
           "{} is no node's folder, nor a view's top; new <path> makes one there",
           shown(folder)));
     }
-    call.reply(call.commands().send(std::format("new {}", path)));
+    call.reply(call.commands().send(std::format("new {}", VP::quoted(path))));
   }
 
   // A copy's path beside the file or folder, as Name2.cpp or spin2, Name3.cpp beside
@@ -709,8 +709,11 @@ class Files final : public VP::Operator {
     if (copy && held && listed(call.files(), from, "/") && drops(call.files(), from))
       if (const std::optional<std::string> name = node_of(held->inside);
           name && !name->empty())
-        return call.reply(call.commands().send(
-            std::format("{}: recipe drop {}/ {}", held->name, from.string(), *name)));
+        return call.reply(
+            call.commands().send(std::format("{}: recipe drop {} {}",
+                                             held->name,
+                                             VP::quoted(from.string() + '/'),
+                                             *name)));
     std::vector<Graphed> graphs;
     for (std::string &node : adopted(call, held, listed(call.files(), from, "/"), from))
       graphed(graphs, held->name).adds.push_back({std::move(node), {}});

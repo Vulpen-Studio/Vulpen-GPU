@@ -9,7 +9,7 @@
 6 new c/x.comp C/x.comp, one path named twice in two cases -> sent []; throws runtime_error: "<here>/projects/p/C/x.comp is named twice"; p's nodes [spin, glow, a]; projects/p/c holds no folder; projects/p/C holds no folder
 
 ## Files.cpp/Files::make_offered
-1 new at my p/spin, a node of a .vert -> sent ["new <here>/projects/my p/spin/spin.frag"]; answered ["set"]; p's nodes [spin]; projects/my p/spin holds [spin.vert=// spin\n]
+1 new at my p/spin, a node of a .vert -> sent ["new \"<here>/projects/my p/spin/spin.frag\""]; answered ["set"]; p's nodes [spin]; projects/my p/spin holds [spin.vert=// spin\n]
 
 ## Files.cpp/Files::remove
 1 remove assets, a link to outside -> sent []; answered ["removed <here>/projects/p/assets/, a link, what it leads to as it was, kept in <here>/projects/p/.vulpen/trash/<stamp>/assets"]; p's nodes [spin]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]

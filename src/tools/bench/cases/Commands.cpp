@@ -104,6 +104,12 @@ template <> struct Gen<domain::Line> {
             "file open /abs/x",
             "file open a b",
             "files copy a b/c",
+            "file open \"a b/c.txt\"",
+            "files copy \"my a\" \"d/my b\"",
+            "file open \"\"",
+            "echo \"a b\" c",
+            "echo say \"hi",
+            "echo a\"b c\"",
             "view save",
             "view save p/q",
             "view save p",
@@ -483,6 +489,18 @@ void cases(Bench &bench) {
       rows.row(std::format(
           "{} -> {}; then {}", each.said, ran, escaped(here(tree_of(folder), folder))));
     }
+    // A path holding a blank, typed in quotes, kept in quotes, so the log replays it as
+    // one word (F-237).
+    const std::filesystem::path folder = planted(rows, {});
+    const std::string ran = rows.quiet([&] {
+      Port port;
+      port.port.send_typed("files copy \"my a\" \"d/my b\"", folder.string());
+      return port.run([&] { return port.port.run("log save s.log", folder.string()); },
+                      folder);
+    });
+    rows.row(std::format("a path with a blank, in quotes -> {}; then {}",
+                         ran,
+                         escaped(here(tree_of(folder), folder))));
   });
 
   // What the log keeps: each line a group, a part's answer joining the line it answers

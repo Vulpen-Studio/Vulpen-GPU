@@ -422,7 +422,7 @@ std::string CommandLog::line(const Kept &kept, const std::filesystem::path &fold
     std::filesystem::path word(kept.words[index]);
     if (std::ranges::find(kept.files, index) != kept.files.end())
       word = word.lexically_normal().lexically_proximate(folder.lexically_normal());
-    text.append(index == 0 ? "" : " ").append(word.generic_string());
+    text.append(index == 0 ? "" : " ").append(VP::quoted(word.generic_string()));
   }
   return text + '\n';
 }
@@ -447,6 +447,14 @@ struct Commands::Spec {
   // path resolves, and the log names it from its own folder; a <path> or a <folder> so
   // too, as its command finds a name where it is. A folder is named by either separator
   // the system knows, as Windows takes \ beside /.
+  // Whether an argument may name a path, which a line puts in quotes where it holds a
+  // blank: a file, a project, a path, a folder, and a recipe, which a path names too.
+  bool takes_path(std::size_t argument) const {
+    const std::string_view kind = kind_of(argument);
+    return kind == "file" || kind == "project" || kind == "path" || kind == "folder" ||
+           kind == "recipe";
+  }
+
   bool names_file(std::size_t argument, std::string_view word) const {
     const std::string_view kind = kind_of(argument);
     return kind == "file" || ((kind == "project" || kind == "path" || kind == "folder") &&
@@ -635,6 +643,14 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
          spec->usage,
          spec->too_many(arguments),
          spec->too_few(arguments, least));
+  // A path in quotes, as one holding a blank, reaches its command without them; "" names
+  // none, never the folder the line counts from (F-237).
+  for (std::size_t index = unnamed ? 1 : 0; index < arguments.size(); ++index)
+    if (spec->takes_path(index)) {
+      arguments[index] = VP::unquoted(arguments[index]);
+      if (arguments[index].empty())
+        fail("{} does not fit the usage `{}`: \"\" names no path", typed, spec->usage);
+    }
   _log.write(Level::debug, Tag::run, std::format("command: {}", typed));
   std::filesystem::path from = paths_from(typed_at);
   const std::vector<std::string> paths = resolve(*spec, arguments, from);
