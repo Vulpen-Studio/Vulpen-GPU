@@ -624,8 +624,20 @@ class Library final : public VP::Operator {
       return call.reply(
           std::format("node {} is as recipe {}/{} is", root, found.group, found.name));
     check_outside(view, root, fresh, from);
+    const std::vector<VP::Connection> joined = joined_outside(view, root);
+    for (const VP::Connection &connection : joined)
+      if (std::ranges::none_of(fresh.connections, [&](const VP::Connection &own) {
+            return outer_name(root, own.name) == connection.name;
+          }))
+        throw std::runtime_error(std::format(
+            "{} reads connection {}, which recipe {} no longer holds; drop it beside {} "
+            "to take the new one",
+            connection.to.front().text(),
+            connection.name,
+            from,
+            root));
     const std::vector<std::string> lines =
-        edits(root, mine, fresh, from + fingerprint_mark + now);
+        edits(root, mine, fresh, from + fingerprint_mark + now, joined);
     const std::string gone = let_go(root, mine, fresh);
     rewrite(files, mine, fresh, folder, root, top_of(found.group));
     for (const std::string &line : lines)
@@ -642,11 +654,13 @@ class Library final : public VP::Operator {
 
   // The graph's side of a sync, as the edits a person would type: the copy's own
   // connections out, the nodes the library lost out, deepest first, the rest given the
-  // library's words, the new ones in, and the library's connections back.
+  // library's words, the new ones in, and the library's connections back, each with the
+  // readers outside the copy that were joined to it.
   static std::vector<std::string> edits(std::string_view root,
                                         const Copy &mine,
                                         const Copy &fresh,
-                                        std::string_view recipe) {
+                                        std::string_view recipe,
+                                        const std::vector<VP::Connection> &joined) {
     std::vector<std::string> lines;
     for (const VP::Connection &connection : mine.connections)
       lines.push_back(std::format("disconnect {}", outer_name(root, connection.name)));
@@ -668,8 +682,14 @@ class Library final : public VP::Operator {
                    before ? kept_params(inner.node, before->node) : inner.node.params,
                    before != nullptr)));
     }
-    for (const VP::Connection &connection : fresh.connections)
-      lines.push_back(connect_line(root, connection));
+    for (const VP::Connection &connection : fresh.connections) {
+      std::string line = connect_line(root, connection);
+      for (const VP::Connection &outside : joined)
+        if (outside.name == outer_name(root, connection.name))
+          for (const VP::Endpoint &to : outside.to)
+            line += ' ' + to.text();
+      lines.push_back(std::move(line));
+    }
     return lines;
   }
 

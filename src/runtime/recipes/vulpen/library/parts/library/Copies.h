@@ -139,7 +139,9 @@ std::string outer_name(std::string_view root, std::string_view inner) {
 }
 
 // What a graph holds of the node named root and the nodes inside it, each after the
-// node it is inside. A connection inside it keeps a name inside it, as a drop gives it.
+// node it is inside. A connection inside it keeps a name inside it, as a drop gives it,
+// and only its readers inside: one outside joined to it is the view's, as a reader of
+// the copy's output is, so the copy reads as it was (F-190).
 Copy copy_of(const VP::View &graph, std::string_view root) {
   Copy copy;
   for (const VP::Node &node : graph.nodes)
@@ -152,7 +154,10 @@ Copy copy_of(const VP::View &graph, std::string_view root) {
     return inner_name(root, end.node).has_value();
   };
   for (VP::Connection connection : graph.connections) {
-    if (!within(connection.from) || !std::ranges::all_of(connection.to, within))
+    if (!within(connection.from))
+      continue;
+    std::erase_if(connection.to, [&](const VP::Endpoint &to) { return !within(to); });
+    if (connection.to.empty())
       continue;
     if (std::optional<std::string> name = inner_name(root, connection.name))
       connection.name = std::move(*name);
@@ -162,6 +167,26 @@ Copy copy_of(const VP::View &graph, std::string_view root) {
     copy.connections.push_back(std::move(connection));
   }
   return copy;
+}
+
+// The readers outside the copy joined to a connection of its own, each connection by its
+// name in the view with those readers alone, which a sync joins again (F-190).
+std::vector<VP::Connection> joined_outside(const VP::View &graph, std::string_view root) {
+  std::vector<VP::Connection> joined;
+  for (const VP::Connection &connection : graph.connections) {
+    if (!inner_name(root, connection.from.node))
+      continue;
+    VP::Connection outside{.name = connection.name, .from = connection.from};
+    bool inside = false;
+    for (const VP::Endpoint &to : connection.to)
+      if (inner_name(root, to.node))
+        inside = true;
+      else
+        outside.to.push_back(to);
+    if (inside && !outside.to.empty())
+      joined.push_back(std::move(outside));
+  }
+  return joined;
 }
 
 // Each piece by its length and its bytes, so no two lists of pieces hash alike.
