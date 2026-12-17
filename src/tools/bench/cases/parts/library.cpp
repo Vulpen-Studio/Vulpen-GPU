@@ -340,9 +340,9 @@ void cases(Bench &bench) {
   });
 
   // What a drop or sync writes: the nodes' files, and each contract and shared file they
-  // include that the view lacks; one the view has stays (V03). But a fingerprint holds
-  // nodes' files alone, so a recipe's change of a contract never comes, and no answer
-  // says so (F-189). The fix moves these rows.
+  // include that the view lacks; one the view has stays (V03), and a drop, a sync and
+  // the load's check name each that differs from the recipe's, as a fingerprint holds
+  // nodes' files alone (F-189); all read before any is saved (F-187).
   bench.check("Library.cpp/Library::write", [](Rows &rows) {
     Framed frame(rows);
     const std::filesystem::path probe = plant_probe(frame.recipes);
@@ -360,12 +360,12 @@ void cases(Bench &bench) {
     Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// two\n");
     rows.row("3 sync probe, the recipe's shader changed since -> " +
              frame.ran(synced, {"probe"}, shown, rows));
+    rows.row("4 the load's check -> " + frame.cooked(rows));
+    rows.row("5 probe, no name, again -> " +
+             frame.ran(dropped, {"probe"}, "projects/p/probe2", rows));
     Files::save(probe / "probe.comp", "#include \"contracts/Gone.glsl\"\n// three\n");
-    rows.row("4 sync probe, the recipe's shader now including a contract nowhere -> " +
+    rows.row("6 sync probe, the recipe's shader now including a contract nowhere -> " +
              frame.ran(synced, {"probe"}, shown, rows));
-    Files::save(frame.place / "projects" / "p" / "probe" / "probe.comp", "// mine\n");
-    rows.row("5 the view's probe.comp changed, the load's check -> " +
-             frame.cooked(rows));
   });
 
   // A component is made of the recipes the nodes inside it were dropped from; but a drop

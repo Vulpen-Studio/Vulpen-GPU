@@ -151,6 +151,20 @@ class Library final : public VP::Operator {
                             found.name,
                             address,
                             root));
+    if (const std::string apart =
+            kept_apart(files,
+                       copy_in(files, view, view.file.parent_path(), root),
+                       view.file.parent_path(),
+                       top_of(found.group));
+        !apart.empty())
+      frame.log(VP::Level::info,
+                std::format("node {}{} includes {}, which the view keeps otherwise than "
+                            "recipe {}/{}",
+                            root,
+                            of_view(name),
+                            apart,
+                            found.group,
+                            found.name));
   }
 
   static std::string of_view(std::string_view name) {
@@ -432,6 +446,47 @@ class Library final : public VP::Operator {
       files.save(file.string(), text);
   }
 
+  // The contracts and shared code a copy includes that the view holds otherwise than the
+  // top they come from, named for an answer: a drop and a sync keep the view's (V03), so
+  // a recipe's change of them comes only by hand, and is said (F-189).
+  std::string kept_apart(VP::FilePort &files,
+                         const Copy &copy,
+                         const std::filesystem::path &view,
+                         const std::filesystem::path &top) const {
+    std::vector<std::filesystem::path> included;
+    for (const Inner &inner : copy.nodes)
+      for (const std::string &file : inner.node.files)
+        includes_of(files.read((inner.node.folder / file).string()), {}, included);
+    std::string named;
+    for (std::size_t next = 0; next < included.size(); ++next) {
+      const std::filesystem::path file = included[next];
+      if (const std::filesystem::path twin = twin_of(file);
+          !twin.empty() && std::ranges::find(included, twin) == included.end()) {
+        const std::filesystem::path from = included_from(files, top, twin);
+        if (holds(files, from.parent_path(), from.filename().string()))
+          included.push_back(twin);
+      }
+      const std::filesystem::path from = included_from(files, top, file);
+      if (!holds(files, from.parent_path(), from.filename().string()) ||
+          !holds(files, view / file.parent_path(), file.filename().string()))
+        continue;
+      const std::string theirs = files.read(from.string());
+      includes_of(theirs, file.parent_path(), included);
+      if (as_kept(files.read((view / file).string())) != as_kept(theirs))
+        named.append(named.empty() ? "" : ", ").append(file.generic_string());
+    }
+    return named;
+  }
+
+  // An answer's word for what kept_apart names.
+  static std::string apart_said(std::string_view named) {
+    return named.empty()
+               ? std::string()
+               : std::format("; the view keeps its own {}, which differ from the "
+                             "recipe's",
+                             named);
+  }
+
   // A contract's twin, the same contract in the other language, C++'s header for a GLSL
   // struct or the other way round (RV05); none for any other file.
   static std::filesystem::path twin_of(const std::filesystem::path &file) {
@@ -550,15 +605,17 @@ class Library final : public VP::Operator {
     check_new(call, view, name);
     const Source source = source_of(call, call.arguments()[0]);
     const std::vector<std::string> lines = adds(source.copy, name, source.recipe);
+    const std::string apart = kept_apart(files, source.copy, view, source.top);
     write(files, planned(files, source.copy, view, name, source.top));
     for (const std::string &line : lines)
       call.commands().send(line);
     call.reply(std::format(
-        "copied {} into {}, as node {}{}",
+        "copied {} into {}, as node {}{}{}",
         source.named,
         shown(view / VP::path_of(name)),
         name,
-        source.recipe.empty() ? "" : std::format(" of recipe {}", source.recipe)));
+        source.recipe.empty() ? "" : std::format(" of recipe {}", source.recipe),
+        apart_said(apart)));
   }
 
   // The files the copy holds that the recipe's version does not, gone, and the recipe's
@@ -620,9 +677,14 @@ class Library final : public VP::Operator {
     const Found found = find(files, from);
     const Copy fresh = recipe(files, found);
     const std::string now = fingerprint(files, fresh);
+    const std::filesystem::path top = top_of(found.group);
+    const std::string apart = kept_apart(files, fresh, folder, top);
     if (now == print)
-      return call.reply(
-          std::format("node {} is as recipe {}/{} is", root, found.group, found.name));
+      return call.reply(std::format("node {} is as recipe {}/{} is{}",
+                                    root,
+                                    found.group,
+                                    found.name,
+                                    apart_said(apart)));
     check_outside(view, root, fresh, from);
     const std::vector<VP::Connection> joined = joined_outside(view, root);
     for (const VP::Connection &connection : joined)
@@ -639,17 +701,18 @@ class Library final : public VP::Operator {
     const std::vector<std::string> lines =
         edits(root, mine, fresh, from + fingerprint_mark + now, joined);
     const std::string gone = let_go(root, mine, fresh);
-    rewrite(files, mine, fresh, folder, root, top_of(found.group));
+    rewrite(files, mine, fresh, folder, root, top);
     for (const std::string &line : lines)
       call.commands().send(line);
-    call.reply(std::format("synced node {} with recipe {}/{}: {} is now {}{}{}",
+    call.reply(std::format("synced node {} with recipe {}/{}: {} is now {}{}{}{}",
                            root,
                            found.group,
                            found.name,
                            print,
                            now,
                            gone.empty() ? "" : "; the recipe let go of ",
-                           gone));
+                           gone,
+                           apart_said(apart)));
   }
 
   // The graph's side of a sync, as the edits a person would type: the copy's own
