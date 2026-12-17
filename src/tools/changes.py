@@ -2,16 +2,16 @@
 """What changed in a git tree since its last commit, as one diff the editor shows; or
 what a git line said, as a shell in the folder would show it.
 
-  changes.py OUT DONE FOLDER [PATH...]
+  changes.py OUT DONE START FOLDER [PATH...]
   changes.py git OUT DONE FOLDER LINE
 
 What the changes part starts for each diff line. Writes OUT, then DONE, each whole
 through a file of another name renamed over it, so the part, which waits for DONE, never
 reads half of either. OUT begins with a row for each file changed, as path:row at its
-first change, from the tree's top, which the part lists in the terminal for a press to
-jump to; then git diff against HEAD, staged or not; then each file git does not track
-yet, as added whole. Only the PATHs given, when any. A FOLDER outside a repository, or a
-git that fails, writes OUT saying so.
+first change, from START, where vulpen started, as the terminal counts a path a press
+jumps to, which the part lists there; then git diff against HEAD, staged or not; then
+each file git does not track yet, as added whole. Only the PATHs given, when any. A
+FOLDER outside a repository, or a git that fails, writes OUT saying so.
 
 What the changes part starts for each git line: runs git in FOLDER with LINE's words,
 parted as a shell parts them, so quotes keep a commit message's words together; writes
@@ -72,26 +72,35 @@ def git(root: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
     return done.stdout
 
 
-def rows(diff: str) -> list[str]:
-    """Each file the diff changes, at its first change: a new file at row 1."""
+def named(path: str, start: str) -> str:
+    """A path from START, or whole where none leads there, as to another drive."""
+    try:
+        return Path(os.path.relpath(path, start)).as_posix()
+    except ValueError:
+        return Path(path).as_posix()
+
+
+def rows(diff: str, root: str, start: str) -> list[str]:
+    """Each file the diff changes, at its first change, from START: a new file at row 1."""
     found: list[str] = []
     name = None
     for line in diff.splitlines():
         if file := FILE.match(line):
             name = file.group(1)
         elif name and (hunk := HUNK.match(line)):
-            found.append(f"{name}:{max(int(hunk.group(1)), 1)}")
+            found.append(f"{named(os.path.join(root, name), start)}:{max(int(hunk.group(1)), 1)}")
             name = None
     return found
 
 
 def written(path: Path, text: str) -> None:
-    temporary = path.with_name(path.name + ".new")
+    # Named by this run, so one the part gave up on never writes into the next one's.
+    temporary = path.with_name(f"{path.name}.{os.getpid()}")
     temporary.write_text(text, encoding="utf-8")
     temporary.replace(path)
 
 
-def changes(folder: str, paths: list[str]) -> str:
+def changes(start: str, folder: str, paths: list[str]) -> str:
     root = git(folder, "rev-parse", "--show-toplevel").strip()
     diff = git(root, "diff", "HEAD", "--no-color", "--", *paths)
     untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *paths)
@@ -100,7 +109,7 @@ def changes(folder: str, paths: list[str]) -> str:
                     ok=(0, 1))
     if not diff:
         return "nothing changed since the last commit\n"
-    files = rows(diff)
+    files = rows(diff, root, start)
     head = f"{len(files)} file{'' if len(files) == 1 else 's'} changed since the last commit:"
     return "\n".join([head, *files, "", diff])
 
@@ -113,11 +122,11 @@ def main() -> None:
         written(Path(sys.argv[2]), said)
         written(Path(sys.argv[3]), f"{code}\n")
         return
-    if len(sys.argv) < 4:
+    if len(sys.argv) < 5:
         sys.exit(__doc__)
-    out, done, folder, paths = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
+    out, done, start, folder = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4]
     try:
-        text = changes(folder, paths)
+        text = changes(start, folder, sys.argv[5:])
     except (RuntimeError, OSError) as failed:
         text = f"diff: {failed}\n"
     written(out, text)

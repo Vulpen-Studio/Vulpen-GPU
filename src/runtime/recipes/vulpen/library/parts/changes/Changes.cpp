@@ -41,8 +41,10 @@ constexpr std::size_t git_rows =
 // editor; git: any git line, in the repository of the folder the prompt shows, as in a
 // shell there, so a person manages the repository from vulpen. git runs apart through
 // the process port, as view export's build does, so no frame waits on it and vulpen
-// gains no port for it (V05). Neither is kept in the session log's edits, as neither
-// changes the graph (V08): a replay never runs git again, and undo leaves what git did.
+// gains no port for it (V05), one diff and one git at a time, as each has one file of
+// what it said. diff names each file from where vulpen started, as the terminal counts a
+// path pressed. Neither is kept in the session log's edits, as neither changes the
+// graph (V08): a replay never runs git again, and undo leaves what git did.
 class Changes final : public VP::Operator {
   // A line's script running apart: the files it writes, how long it may take, and
   // whether it runs, the words it ran, since when, and when its mark was looked for.
@@ -84,29 +86,18 @@ class Changes final : public VP::Operator {
                       _name));
     const bool git = call.is(_git);
     Run &run = git ? _git_run : _diff_run;
-    if (git && run.waiting)
-      throw std::runtime_error(std::format(
-          "git {} still runs; what it says prints here once it ends", run.words));
+    if (run.waiting)
+      throw std::runtime_error(
+          git ? std::format("git {} still runs; what it says prints here once it ends",
+                            run.words)
+              : std::string("diff still runs; the files it changed list here once it "
+                            "ends"));
     if (std::error_code none; !std::filesystem::is_directory(_kept, none))
       call.files().make(_kept.string());
     else if (written(call.files(), run.done))
       call.files().remove(path(run.done));
-    std::vector<std::string> arguments{_script};
-    run.words.clear();
-    for (const std::string_view word : call.arguments())
-      run.words.append(run.words.empty() ? "" : " ").append(word);
-    if (git)
-      arguments.insert(
-          arguments.end(),
-          {"git", path(run.out), path(run.done), call.resolved("."), run.words});
-    else {
-      arguments.insert(arguments.end(),
-                       {path(run.out), path(run.done), call.resolved(".")});
-      for (const std::string_view file : call.arguments())
-        arguments.push_back(call.resolved(file));
-    }
     try {
-      call.processes().start(_program, arguments);
+      call.processes().start(_program, script_words(call, run, git));
     } catch (const std::runtime_error &failure) {
       throw std::runtime_error(std::format(
           "{}; `: param set {} program <name>` names another", failure.what(), _name));
@@ -116,6 +107,26 @@ class Changes final : public VP::Operator {
     call.reply(git ? std::format("started git {}; what it says prints here once it ends",
                                  run.words)
                    : "started git diff; the files it changed list here once it ends");
+  }
+
+  // The script's words for a line, as changes.py takes them, and the line's own words,
+  // which the run keeps: git's whole, to run in the prompt's folder; diff's the files it
+  // names, from that folder.
+  std::vector<std::string> script_words(VP::Call &call, Run &run, bool git) const {
+    run.words.clear();
+    for (const std::string_view word : call.arguments())
+      run.words.append(run.words.empty() ? "" : " ").append(word);
+    if (git)
+      return {
+          _script, "git", path(run.out), path(run.done), call.resolved("."), run.words};
+    std::vector<std::string> words{_script,
+                                   path(run.out),
+                                   path(run.done),
+                                   std::filesystem::current_path().string(),
+                                   call.resolved(".")};
+    for (const std::string_view file : call.arguments())
+      words.push_back(call.resolved(file));
+    return words;
   }
 
   void cook(VP::Cook &frame) override {

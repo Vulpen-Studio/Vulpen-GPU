@@ -35,8 +35,10 @@ constexpr std::size_t places_listed = 20;
 // search: where words stand in the files of the folder the prompt shows, as git grep
 // finds them, in the terminal and the editor, so a person finds code without leaving
 // vulpen. git runs apart through the process port, as diff's does, so no frame waits on
-// it and vulpen gains no port for it (V05). The list is read, never kept in the session
-// log's edits, as it changes nothing.
+// it and vulpen gains no port for it (V05), one search at a time, as one list holds what
+// it found. Each place is named from where vulpen started, as the terminal counts a path
+// pressed. The list is read, never kept in the session log's edits, as it changes
+// nothing.
 class Search final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::filesystem::path folder(node.folder());
@@ -53,6 +55,9 @@ class Search final : public VP::Operator {
   }
 
   void command(VP::Call &call) override {
+    if (_waiting)
+      throw std::runtime_error(
+          "a search still runs; the places it finds list here once it ends");
     if (std::error_code none; !std::filesystem::is_regular_file(_script, none))
       throw std::runtime_error(
           std::format("script {} names no file; `: param set {} script <path>` names one",
@@ -62,8 +67,11 @@ class Search final : public VP::Operator {
       call.files().make(_kept.string());
     else if (written(call.files()))
       call.files().remove(path(done_name));
-    std::vector<std::string> arguments{
-        _script, path(found_name), path(done_name), call.resolved(".")};
+    std::vector<std::string> arguments{_script,
+                                       path(found_name),
+                                       path(done_name),
+                                       std::filesystem::current_path().string(),
+                                       call.resolved(".")};
     for (const std::string_view word : call.arguments())
       arguments.emplace_back(word);
     try {
