@@ -10,8 +10,8 @@ given, joined by /: `changed PATH` for a file edited or staged since the last co
 changed by a commit no remote holds; `untracked PATH` for one git tracks not, ignored
 ones aside; and the same for each folder holding either, up to the repository's top,
 changed over untracked. A file gone has no row. A FOLDER in no repository adds none; a
-git that fails adds `error TEXT`. git takes no lock it may go without, so a git a person
-runs meanwhile never finds the index locked by this one.
+git that fails, or runs past a minute, adds `error TEXT`. git takes no lock it may go
+without, so a git a person runs meanwhile never finds the index locked by this one.
 """
 from __future__ import annotations
 
@@ -30,12 +30,20 @@ STATUS_WORD = 3  # a status row's path starts past its two letters and a blank
 # read of a reading takes, rather than ending with nothing written.
 REPLACE_TRIES = 50
 REPLACE_PAUSE = 0.02  # seconds
+# A git stopped past this, as one hung on a folder that stopped answering, so every reading
+# ends, written, and the part, which starts another when one never comes, never gathers
+# readings that run on (A03).
+GIT_SECONDS = 60
 
 
 def git(top: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
-    done = subprocess.run(["git", "--no-optional-locks", "-C", top, *words],
-                          capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+    try:
+        done = subprocess.run(["git", "--no-optional-locks", "-C", top, *words],
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=GIT_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"git {words[0]} ran past {GIT_SECONDS} s, so it was stopped") \
+            from None
     if done.returncode not in ok:
         raise RuntimeError(done.stderr.strip() or f"git {words[0]} ended with {done.returncode}")
     return done.stdout
@@ -44,7 +52,7 @@ def git(top: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
 def top_of(folder: str) -> str | None:
     """The top of the repository holding the folder, named from it; none outside one."""
     done = subprocess.run(["git", "-C", folder, "rev-parse", "--show-cdup"],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=GIT_SECONDS)
     return os.path.normpath(os.path.join(folder, done.stdout.strip())) \
         if done.returncode == 0 else None
 
@@ -118,7 +126,7 @@ def main() -> None:
     out, folders = Path(sys.argv[1]), sys.argv[2:]
     try:
         found = rows(folders)
-    except OSError as failed:  # as git missing from the PATH
+    except (OSError, subprocess.TimeoutExpired) as failed:  # as git missing from the PATH, or hung
         found = [f"error {failed}"]
     # Named by this run, so two vulpens of one tree never write one file at once.
     temporary = out.with_name(f"{out.name}.{os.getpid()}")

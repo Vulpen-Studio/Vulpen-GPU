@@ -29,8 +29,12 @@ constexpr std::string_view kept = ".vulpen/git-status";
 constexpr auto every = std::chrono::seconds(2);
 // A reading not written this long after is named in the log, as the script's own errors
 // go nowhere a person reads (A02); it is still taken if it comes, as git on a machine
-// busy compiling may take longer.
+// busy compiling may take longer. Twice that long after, it is given up, so a reading
+// that never comes, as a script that ended with nothing written, stops no mark for long:
+// the next starts as after one that ended. The script stops each git it runs past a
+// minute, so the readings left running stay few (A03).
 constexpr auto written_within = std::chrono::seconds(30);
+constexpr auto given_up_after = 2 * written_within;
 // Not git status, which the changes part's git runs as typed, git printing it.
 constexpr std::string_view usage = "git marks";
 // What a row of a reading starts with, as the script writes them.
@@ -43,8 +47,8 @@ constexpr std::string_view error_word = "error";
 // port, as diff runs it, so no frame waits on it and vulpen gains no port for it (V05).
 // The part sends git marks itself, every two seconds after a reading ends; a reading
 // that cannot start is named in the log once and stops them, until the line comes again
-// or the part binds anew, and one late is named once and waited for, the line starting
-// another meanwhile.
+// or the part binds anew, and one late is named once, until a reading comes, and waited
+// for a while, the line starting another meanwhile.
 class GitStatus final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::filesystem::path folder(node.folder());
@@ -69,7 +73,6 @@ class GitStatus final : public VP::Operator {
       call.reply("git reads already; what it says shows once it ends");
       return;
     }
-    _late = false;
     std::vector<std::string> arguments{_script, _written};
     hosted(call, "", arguments);
     start(call, arguments);
@@ -98,19 +101,19 @@ class GitStatus final : public VP::Operator {
         frame.log(VP::Level::info,
                   std::format("{}: the late reading came, so the marks go on", usage));
     }
-    if (_waiting && !_late && now - _asked >= written_within) {
-      _late = true;
-      frame.log(VP::Level::error,
-                std::format("{}: {} {} wrote nothing in {} s; its reading is taken if it "
-                            "comes, else run it by hand to see why, then `{}: {}` reads "
-                            "again",
-                            usage,
-                            _program,
-                            _script,
-                            written_within.count(),
-                            _view,
-                            usage));
-    }
+    if (_waiting && now - _asked >= given_up_after) {
+      _waiting = false;
+      _ended = now;
+    } else if (_waiting && now - _asked >= written_within && !std::exchange(_late, true))
+      frame.log(
+          VP::Level::error,
+          std::format("{}: {} {} wrote nothing in {} s; its reading is taken if it "
+                      "comes, and another starts in {} s; run it by hand to see why",
+                      usage,
+                      _program,
+                      _script,
+                      written_within.count(),
+                      (given_up_after - written_within + every).count()));
     if (!_waiting && !_stopped && now - _ended >= every)
       frame.commands().send(std::format("{}: {}", _view, usage));
   }
@@ -193,8 +196,9 @@ class GitStatus final : public VP::Operator {
   VP_VIEW::GitStatus *_status = nullptr;
   VP::Command _read;
   // The version of the reading's file taken last, none before the first; the errors it
-  // named; whether a reading goes on, since when, whether it is late, and when the last
-  // one ended; whether the readings stopped.
+  // named; whether a reading goes on, since when, whether one was late since a reading
+  // last came, and when the last one ended or was given up; whether the readings
+  // stopped.
   std::optional<std::uint64_t> _taken;
   std::string _errors;
   bool _waiting = false;
