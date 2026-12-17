@@ -27,7 +27,8 @@ enum Line : std::uint32_t { param_declared, connect_declared };
 // The part's own folder; a project whose node glow's compute shader holds its pass block
 // on one row, which the engine reads (Fields.h's live_fields), whose node wave's holds a
 // field on each brace row of a block over rows, a commented hint between, and whose node
-// tide's opens its block's { on the row after its layout.
+// tide's opens its block's { on the row after its layout; a draw node corner whose .vert
+// declares a struct and its buffer type itself, and whose .frag holds a block alike.
 std::filesystem::path tree(const Rows &rows) {
   return planted(
       rows,
@@ -42,7 +43,12 @@ std::filesystem::path tree(const Rows &rows) {
        "void main() {\n  float s = pass.speed;\n}\n",
        "projects/p/tide/tide.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
        "Pass\n{\n  float speed;\n} pass;\n\nvoid main() {\n  float s = "
-       "pass.speed;\n}\n"});
+       "pass.speed;\n}\n",
+       "projects/p/corner/corner.vert=#version 450\n\nstruct Corner {\n  vec4 at;\n};\n"
+       "VP_READS(Corners, Corner);\n\nlayout(set = 1, binding = 0) uniform Pass {\n  "
+       "float speed;\n} pass;\n\nvoid main() {\n}\n",
+       "projects/p/corner/corner.frag=#version 450\n\nlayout(set = 1, binding = 0) "
+       "uniform Pass {\n  float speed;\n} pass;\n\nvoid main() {\n}\n"});
 }
 
 struct Framed {
@@ -129,6 +135,20 @@ void cases(Bench &bench) {
              frame.ran(param_declared,
                        {frame.at("tide/tide.comp"), "float", "x"},
                        "projects/p/tide",
+                       rows));
+  });
+  // A field goes into each shader of its node that declares a block, as they share one,
+  // with what declares its type: but a type the shader declares itself, a struct and its
+  // buffer, has no row the other can take, so the other got the field and no type, the
+  // answer named both, and the build failed (F-233). Refused before a file is written,
+  // as a field copied over is.
+  bench.check("Declare.cpp/declaring", [](Rows &rows) {
+    Framed frame(rows);
+    rows.row("1 param declare corner.vert Corners corners, a type the .vert declares "
+             "itself -> " +
+             frame.ran(param_declared,
+                       {frame.at("corner/corner.vert"), "Corners", "corners"},
+                       "projects/p/corner",
                        rows));
   });
 }
