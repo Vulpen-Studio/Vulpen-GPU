@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -91,6 +92,29 @@ recipe(Listed &listed, const std::filesystem::path &folder, std::string_view nam
         !found.empty())
       return found;
   return {};
+}
+
+// Whether two names are one on Windows' and macOS' file systems, which read a name's
+// letters alike but for case: so a part asking whether a name is taken refuses one a
+// checkout there could not hold beside the other, on every system (F-234).
+inline bool same_name(std::string_view one, std::string_view other) {
+  const auto lower = [](char byte) {
+    return byte >= 'A' && byte <= 'Z' ? static_cast<char>(byte - 'A' + 'a') : byte;
+  };
+  return std::ranges::equal(
+      one, other, [&](char a, char b) { return lower(a) == lower(b); });
+}
+
+// The name a folder lists, as listed, a folder's with its / after it, that is one with
+// the name, by same_name; none where it lists none such.
+inline std::optional<std::string> listed_as(const std::vector<std::string> &names,
+                                            std::string_view name) {
+  for (const std::string &listed : names)
+    if (same_name(std::string_view(listed).substr(
+                      0, listed.size() - (listed.ends_with('/') ? 1 : 0)),
+                  name))
+      return listed;
+  return std::nullopt;
 }
 
 } // namespace

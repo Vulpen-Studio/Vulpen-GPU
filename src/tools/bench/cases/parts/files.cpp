@@ -288,11 +288,19 @@ void cases(Bench &bench) {
              frame.ran(made, {frame.at("kid/x.comp")}, {"projects/p/kid"}, rows));
     rows.row("4 new spin/Spin.comp beside spin/spin.comp -> " +
              frame.ran(made, {frame.at("spin/Spin.comp")}, {"projects/p/spin"}, rows));
+    rows.row("5 new Spin/x.comp beside spin/ -> " +
+             frame.ran(made, {frame.at("Spin/x.comp")}, {"projects/p/Spin"}, rows));
+    rows.row("6 new c/x.comp C/x.comp, one path named twice in two cases -> " +
+             frame.ran(made,
+                       {frame.at("c/x.comp"), frame.at("C/x.comp")},
+                       {"projects/p/c", "projects/p/C"},
+                       rows));
   });
 
   // A node's folder renamed renames the node; but onto the name of a node with no folder
   // it moves the folder and removes the node, then node add is refused, the node gone
-  // (F-241). The fix moves these rows.
+  // (F-241). A name another takes but for case is refused, a copy's too, but for a
+  // rename's own (F-234).
   bench.check("Files.cpp/Files::rename_node", [](Rows &rows) {
     Framed frame(rows);
     apply(frame.view, "p: node add ghost");
@@ -304,6 +312,16 @@ void cases(Bench &bench) {
              frame.ran(renamed,
                        {frame.at("twirl"), frame.at("ghost")},
                        {"projects/p/twirl", "projects/p/ghost"},
+                       rows));
+    rows.row("3 rename twirl/spin.comp twirl/Spin.comp, a rename by case alone -> " +
+             frame.ran(renamed,
+                       {frame.at("twirl/spin.comp"), frame.at("twirl/Spin.comp")},
+                       {"projects/p/twirl"},
+                       rows));
+    rows.row("4 copy twirl/Spin.comp twirl/SPIN.comp, one file on Windows and macOS -> " +
+             frame.ran(copied,
+                       {frame.at("twirl/Spin.comp"), frame.at("twirl/SPIN.comp")},
+                       {"projects/p/twirl"},
                        rows));
   });
 
