@@ -69,6 +69,9 @@ public:
   std::uint64_t version(File file) override {
     return _files.version(file);
   }
+  bool linked(std::string_view path) override {
+    return _files.linked(path);
+  }
 
 private:
   SandboxFiles _files;

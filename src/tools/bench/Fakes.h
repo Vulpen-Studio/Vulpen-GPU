@@ -1,5 +1,9 @@
 #pragma once
 
+// Longer than a file should be (CPP12): a fake of each port a part or the engine reaches,
+// side by side, as the cases build their worlds from all of them; each fake answers only
+// what a case set, and names what it was asked and could not answer.
+
 #include "baseclasses/Platform.h"
 #include "runtime/Commands.h"
 #include "runtime/Manifest.h"
@@ -551,6 +555,9 @@ public:
   std::uint64_t version(File file) override {
     node_file(file);
     return file.index < versions.size() ? versions[file.index] : 0;
+  }
+  bool linked(std::string_view path) override {
+    return Files::linked(path);
   }
 
 private:

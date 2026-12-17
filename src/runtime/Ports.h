@@ -158,6 +158,7 @@ private:
   void make(std::string_view folder) override;
   std::span<const Moved> moved() const override;
   std::uint64_t version(File file) override;
+  bool linked(std::string_view path) override;
   void save(const View &view, std::string_view file) override;
   void start(std::string_view program, std::span<const std::string> arguments) override;
   View manifest(std::string_view file) override;

@@ -172,6 +172,9 @@ private:
   std::uint64_t version(File file) override {
     return _files.version(file);
   }
+  bool linked(std::string_view path) override {
+    return _files.linked(path);
+  }
 
   // The change, kept with the folders above its paths as they are now; null while no
   // step records, and for a hidden file. A folder made and a copy's or rename's new

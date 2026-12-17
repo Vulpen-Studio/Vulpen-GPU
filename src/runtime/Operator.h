@@ -344,6 +344,11 @@ public:
   // a frame however large the file. A file touched on disk, its bytes the same, counts
   // too.
   virtual std::uint64_t version(File file) = 0;
+  // Whether a path is a link, as a person links a folder of assets into a project: list
+  // names a link to a folder as a folder, and remove, rename and copy take the link
+  // itself. A part walking folders steps over a link's inside, so nothing outside the
+  // folder it walks is changed through one (F-235). False for a path not there.
+  virtual bool linked(std::string_view path) = 0;
 
 protected:
   ~FilePort() = default;

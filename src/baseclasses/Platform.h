@@ -44,6 +44,10 @@ public:
   static void rename(const std::filesystem::path &from, const std::filesystem::path &to);
   // Makes a folder, and the folders it is in, where nothing is yet. Throws naming it.
   static void make(const std::filesystem::path &folder);
+  // Whether a path is a link, its own entry of another kind than what it leads to: a
+  // symbolic link, to a file or a folder or to nothing, or a Windows junction. False for
+  // a path not there.
+  static bool linked(const std::filesystem::path &path);
   // Where a program keeps a person's own files, in the system's folder for them: on
   // Linux $XDG_DATA_HOME, else ~/.local/share; on Windows %APPDATA%; then the program's
   // name. Throws naming what the system lacks (A02).
