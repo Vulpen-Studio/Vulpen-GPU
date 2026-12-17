@@ -53,14 +53,15 @@ struct Framed {
     node.bind.node_name = "edit";
     node.bound();
   }
-  // open with these words, the views named running, each holding the editor and the
-  // viewer the params name unless they were let go, and a graph's cd with them or not:
-  // what it sent, started and answered, or what it refused.
+  // open with these words, the views named running, each holding the nodes named, by
+  // the recipe each uses, as the editor and the viewer the params name unless they were
+  // let go, and a graph's cd with them or not: what it sent, started and answered, or
+  // what it refused.
   std::string opened(std::vector<std::string> words,
                      const std::vector<std::string> &running,
                      Rows &rows,
                      bool graph = false,
-                     bool let_go = false) {
+                     const Params &held = {{"editor", ""}, {"viewer", ""}}) {
     commands.listed =
         graph ? std::vector<std::string>{"cd [<folder>]"} : std::vector<std::string>{};
     commands.now = ""; // the start view current, the desk shown none's, as no view has desks
@@ -68,17 +69,17 @@ struct Framed {
     call.running = {0};
     call.words = std::move(words);
     call.addressed.file = place / "view.vlp";
-    const auto node_of = [&](std::string name, std::vector<std::string> held) {
+    const auto node_of = [&](std::string name, std::vector<std::string> owned) {
       Node made;
       made.name = name;
       made.folder = place / name;
-      made.files = std::move(held);
+      made.files = std::move(owned);
       return made;
     };
     for (const std::string &view : running) {
       View &made = call.views[view];
-      if (!let_go)
-        made.nodes = {node_of("editor", {}), node_of("viewer", {})};
+      for (const auto &[name, recipe] : held)
+        made.nodes.emplace_back(node_of(name, {})).recipe = recipe;
     }
     call.unfolded_view.nodes = {node_of("main", {"Main.cpp"}),
                                 node_of("one", {"Twice.h"}),
@@ -151,7 +152,56 @@ void cases(Bench &bench) {
     rows.row(
         "a file, the editor let go, as panel close force does -> " +
         frame.opened(
-            {(frame.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, true));
+            {(frame.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, {}));
+    // A node inside a group, which uses no recipe, is gone once the group alone stands,
+    // as a desk's preview-file once panel close output-panel let it go; one inside a
+    // node using a recipe is held, as the text inside a desk's editor.
+    Framed desk(rows,
+                {{"program", "code"},
+                 {"window", "ide:desk.editor.text"},
+                 {"images", "ide:desk.viewer"}});
+    const Params group{{"desk", ""}, {"desk.editor", "text-area"}};
+    rows.row(
+        "an image, its viewer gone from its group -> " +
+        desk.opened({(desk.place / "pic.PNG").string()}, {"ide"}, rows, true, group));
+    rows.row(
+        "a file, its editor inside a node using a recipe -> " +
+        desk.opened(
+            {(desk.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, group));
+  });
+
+  // Two files opened in one frame while the editor is let go: panel focus asks for it
+  // once, and each line waits for it, sent in the order its open came once it is back;
+  // and a line dropped, said, once its node stayed away past the frames it waits.
+  bench.check("Editor.cpp/Editor::cook", [](Rows &rows) {
+    Framed frame(rows, every());
+    for (const char *file : {"main/Main.cpp", "utf8.txt"})
+      rows.row(std::format(
+          "{}, the editor let go -> {}",
+          file,
+          frame.opened({(frame.place / file).string()}, {"ide"}, rows, true, {})));
+    FakeCook &cook = frame.node.cook;
+    cook.command_port = &frame.commands;
+    const auto cooked = [&](std::string_view what, std::size_t frames) {
+      frame.commands.sent.clear();
+      cook.said.clear();
+      for (std::size_t each = 0; each < frames; ++each)
+        frame.node.cooked();
+      rows.row(here(std::format("{} -> sent {}; said {}",
+                                what,
+                                show(frame.commands.sent, rows.names()),
+                                show(cook.said, rows.names())),
+                    frame.place));
+    };
+    cook.views["ide"] = {};
+    cooked("a frame, the editor still away", 1);
+    cook.views["ide"].nodes.emplace_back().name = "editor";
+    cooked("the editor back", 1);
+    cooked("a frame after", 1);
+    frame.opened({(frame.place / "utf8.txt").string()}, {"ide"}, rows, true, {});
+    cook.views["ide"] = {};
+    cooked("one more let go, the editor away past the frames it waits",
+           come_back_frames + 1);
   });
 
   // With nothing running: either to the program, none the view's folder; a program the

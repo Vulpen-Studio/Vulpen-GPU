@@ -215,7 +215,7 @@ class Editor final : public VP::Operator {
       call.reply(std::format("opened {} in the graph", named));
     } else if (images && !path.empty() && image(path)) {
       const auto previewer = of_desk_shown(call, *images, "preview", "output");
-      handed(call, previewer, previewer, "file", path);
+      handed(call, "output", previewer, previewer, "file", path);
       call.reply(std::format("opened {} as a preview", named));
     } else if (window) {
       const std::string file = path.empty() ? call.view().file.string() : path;
@@ -223,6 +223,7 @@ class Editor final : public VP::Operator {
       refuse_elsewhere(call, *window, file);
       const auto editor = of_desk_shown(call, *window, "editor", "editor");
       handed(call,
+             "editor",
              editor,
              {editor.first,
               chain_head(*call.view(editor.first), editor.second, editors_port)},
@@ -303,10 +304,11 @@ class Editor final : public VP::Operator {
   // node shown shows, so a line the docking part refuses changes nothing: the same node,
   // or the last of the chain of editors, wherever it is, which hands a file to the editor
   // holding it, else to the desk shown's. A node its desk let go, as panel close force
-  // lets an editor go, comes back as panel focus of its kind adds the kind back, at the
-  // docking's next cook, so its param waits for it there (cook) rather than being
-  // refused now.
+  // lets an editor go, comes back as panel focus of its kind, as open names it, adds the
+  // kind back, at the docking's next cook, so its param waits for it there (cook) rather
+  // than being refused now: each line that came for it, though focus asks for it once.
   void handed(VP::Call &call,
+              std::string_view kind,
               const std::pair<std::string, std::string> &shown,
               const std::pair<std::string, std::string> &node,
               std::string_view param,
@@ -318,44 +320,42 @@ class Editor final : public VP::Operator {
       call.commands().send(line);
       return;
     }
-    call.commands().send(
-        std::format("{}: panel focus {}", shown.first, kind_of(shown.second)));
-    _waiting = Waiting{.view = node.first, .node = node.second, .line = std::move(line)};
-  }
-
-  // The kind of panel that shows a node, as its button names it: the name of the content
-  // holding it past its desk's, as editor of ide.desks.cli.editor.text, or a panel's own,
-  // as editor of ide.desks.cli.editor-panel.
-  static std::string_view kind_of(std::string_view shown) {
-    constexpr std::string_view suffix = "-panel";
-    if (!shown.ends_with(suffix))
-      shown = shown.substr(0, shown.rfind('.'));
-    shown.remove_prefix(shown.rfind('.') + 1);
-    if (shown.ends_with(suffix))
-      shown.remove_suffix(suffix.size());
-    return shown;
+    if (std::ranges::none_of(_waiting, [&](const Waiting &each) {
+          return each.view == node.first && each.node == node.second;
+        }))
+      call.commands().send(std::format("{}: panel focus {}", shown.first, kind));
+    _waiting.push_back(
+        {.view = node.first, .node = node.second, .line = std::move(line)});
   }
 
   // Whether the view holds the node, as its own or inside the recipe a node of its own
-  // uses, as text inside ide.desks.cli.editor, whose name a desk's other nodes start.
+  // uses, as text inside ide.desks.cli.editor, whose name a desk's other nodes start; not
+  // inside a group, a node using none, as ide.desks.cli, which a preview-file gone
+  // leaves.
   static bool holds(const VP::View &view, std::string_view node) {
     const VP::Node *const holding = holding_node(view, node);
     return holding &&
-           (holding->name == node || holding->name == node.substr(0, node.rfind('.')));
+           (holding->name == node || (!holding->recipe.empty() &&
+                                      holding->name == node.substr(0, node.rfind('.'))));
   }
 
+  // Each line waiting goes, in the order its opens came, once its node is back, or is
+  // dropped, said, once the node stays away too long (a held state ends).
   void cook(VP::Cook &frame) override {
-    if (!_waiting)
-      return;
-    if (const VP::View *const view = frame.view(_waiting->view);
-        view && holds(*view, _waiting->node)) {
-      frame.commands().send(std::exchange(_waiting, std::nullopt)->line);
-    } else if (++_waiting->frames > come_back_frames) {
-      frame.log(VP::Level::warn,
-                std::format("{} did not come back, so `{}` was not sent; open again",
-                            _waiting->node,
-                            _waiting->line));
-      _waiting.reset();
+    for (auto each = _waiting.begin(); each != _waiting.end();) {
+      if (const VP::View *const view = frame.view(each->view);
+          view && holds(*view, each->node)) {
+        frame.commands().send(each->line);
+      } else if (++each->frames > come_back_frames) {
+        frame.log(VP::Level::warn,
+                  std::format("{} did not come back, so `{}` was not sent; open again",
+                              each->node,
+                              each->line));
+      } else {
+        ++each;
+        continue;
+      }
+      each = _waiting.erase(each);
     }
   }
 
@@ -381,7 +381,7 @@ class Editor final : public VP::Operator {
     std::string line;
     std::size_t frames = 0;
   };
-  std::optional<Waiting> _waiting; // a param line for a node a panel show brings back
+  std::vector<Waiting> _waiting; // param lines for nodes a panel focus brings back
 };
 
 } // namespace
