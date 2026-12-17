@@ -327,6 +327,22 @@ void cases(Bench &bench) {
     Manifest::refresh(frame.project);
     rows.row("19 readme, no name, custom/readme a file and custom/Readme2 a folder -> " +
              frame.ran(made, {"readme"}, "recipes/custom", rows));
+    // Two holders of a name are named by their folders, both where a line names a group
+    // holding neither, as the node may be a drop of either (F-203), and vulpen's library
+    // holding a name in both kinds by hand (F-201).
+    rows.row("20 zz-r other/zz-r, custom and mine holding zz-r -> " +
+             frame.ran(made, {"zz-r", "other/zz-r"}, "recipes/custom", rows));
+    const std::filesystem::path library = frame.recipes / "vulpen" / "library";
+    for (const std::string_view kind : {"parts", "components"})
+      Files::save(library / kind / "twin" / "view.vlp",
+                  "[manifest]\nversion = 1\n\n[node \"twin\"]\n");
+    apply(frame.project, "node set docs recipe=twin@00000000");
+    const std::vector<std::string_view> twins{"recipes/vulpen/library/parts/twin",
+                                              "recipes/vulpen/library/components/twin"};
+    rows.row("21 docs twin, vulpen's parts and components holding twin -> " +
+             frame.ran(made, {"docs", "twin"}, twins, rows));
+    rows.row("22 docs vulpen/twin, docs a part -> " +
+             frame.ran(made, {"docs", "vulpen/twin"}, twins, rows));
   });
 
   // A recipe made again stays the kind it was made: a part made again as a component,

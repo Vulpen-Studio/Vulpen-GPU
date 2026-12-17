@@ -924,8 +924,20 @@ class Library final : public VP::Operator {
     // never vulpen's library, which only a line naming it saves over (V03).
     if (!same.empty()) {
       const bool named_group = in_kind || slash != rest.npos;
-      const auto named = std::ranges::find(same, group, &Found::group);
+      // Vulpen's library by the kind first, as a copy by hand may hold a name in both
+      // (F-201); one of the other kind, which check_kind refuses, else.
+      auto named = std::ranges::find_if(same, [&](const Found &found) {
+        return found.group == group &&
+               (group != vulpen_group || found.folder.parent_path().filename() == kind);
+      });
+      if (named == same.end())
+        named = std::ranges::find(same, group, &Found::group);
       Found &held = named == same.end() ? same.front() : *named;
+      const std::string holders = same.size() > 1
+                                      ? std::format("{} and {}",
+                                                    from_recipes(same[0].folder),
+                                                    from_recipes(same[1].folder))
+                                      : from_recipes(held.folder);
       if (node.recipe.substr(0, node.recipe.find(fingerprint_mark)) != name)
         throw std::runtime_error(std::format(
             "recipe {} is there already: recipe drop {}/{} <name> uses it, and "
@@ -933,28 +945,29 @@ class Library final : public VP::Operator {
             from_recipes(held.folder),
             held.group,
             name));
+      // Both holders named where two hold it, as the node may be a drop of either
+      // (F-203), each by its folder, as two kinds of vulpen's library may (F-201).
       if (named_group && named == same.end())
         throw std::runtime_error(std::format(
-            "{} is {}, not {}'s, and a recipe's name is one: recipe make {} {}/{} "
-            "saves it there again, and recipe make {} <name> makes a recipe of its own",
+            "{} is {}, not {}'s, and a recipe's name is one: recipe make {} {} saves it "
+            "there again, and recipe make {} <name> makes a recipe of its own",
             name,
-            from_recipes(held.folder),
+            holders,
             group,
             node.name,
-            held.group,
-            name,
+            same.size() > 1 ? std::format("{} or {}",
+                                          from_recipes(same[0].folder),
+                                          from_recipes(same[1].folder))
+                            : std::format("{}/{}", held.group, name),
             node.name));
       if (!named_group && same.size() > 1)
-        throw std::runtime_error(std::format("{} is a recipe of {} and of {}: recipe "
-                                             "make {} {}/{} or {}/{} names one",
+        throw std::runtime_error(std::format("{} is a recipe of {}: recipe make {} {} or "
+                                             "{} names one",
                                              name,
-                                             same[0].group,
-                                             same[1].group,
+                                             holders,
                                              node.name,
-                                             same[0].group,
-                                             name,
-                                             same[1].group,
-                                             name));
+                                             from_recipes(same[0].folder),
+                                             from_recipes(same[1].folder)));
       if (!named_group && held.group == vulpen_group)
         throw std::runtime_error(std::format(
             "recipe {} is vulpen's library's: recipe make {} {}/{} saves the node "
@@ -1079,18 +1092,20 @@ class Library final : public VP::Operator {
       if (!held)
         brought.push_back(file);
     }
-    // Read from the folder rather than the old recipe, which a re-make mends where it no
-    // longer reads.
-    if (holds(files, target.folder, VP::manifest_file))
-      for (const std::string &file : files.list(target.folder.string()))
-        if (listed(file) && std::ranges::find(node.files, file) == node.files.end())
-          files.remove((target.folder / file).string());
+    // Saved before the files the node no longer holds go, so a save that fails leaves the
+    // old recipe's files there (F-200). Those read from the folder rather than the old
+    // recipe, which a re-make mends where it no longer reads.
+    const bool again = holds(files, target.folder, VP::manifest_file);
     for (const std::string &file : node.files)
       files.save((target.folder / file).string(),
                  files.read((node.folder / file).string()));
     for (const std::filesystem::path &file : brought)
       files.save((top == _library ? in_library(file) : top / file).string(),
                  files.read((view / file).string()));
+    if (again)
+      for (const std::string &file : files.list(target.folder.string()))
+        if (listed(file) && std::ranges::find(node.files, file) == node.files.end())
+          files.remove((target.folder / file).string());
     VP::Node own = node;
     own.name = target.name;
     own.recipe.clear();
