@@ -10,6 +10,7 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -91,21 +92,113 @@ struct Source : Code {
   }
 };
 
-// Its block, a live one first, as a start's commented out stays once a person wrote one
-// of their own; one not closed is none.
-void find_block(Source &source) {
-  for (const bool live : {true, false})
-    for (std::size_t at = 0; at < source.rows.size(); ++at) {
-      if (source.commented(at) == live || !opens_block(source.code(at)))
+// A live block's { row and its } row, the first } after its {, a row able to hold both,
+// as the engine and live_fields read a block; none for one not closed.
+std::optional<std::pair<std::size_t, std::size_t>> live_span(const Source &source,
+                                                             std::size_t at) {
+  std::optional<std::size_t> brace;
+  for (std::size_t row = at; row < source.rows.size(); ++row) {
+    if (source.commented(row))
+      continue;
+    const std::string_view text = source.rows[row];
+    std::string_view code = text.substr(0, text.find("//"));
+    if (!brace) {
+      const std::size_t open = code.find('{');
+      if (open == std::string_view::npos)
         continue;
-      for (std::size_t end = at + 1; end < source.rows.size(); ++end)
-        if (source.commented(end) != live && trim(source.code(end)).starts_with('}')) {
-          source.open = at;
-          source.close = end;
-          source.live = live;
-          return;
-        }
+      brace = row;
+      code.remove_prefix(open + 1);
     }
+    if (code.find('}') != std::string_view::npos)
+      return std::pair{*brace, row};
+  }
+  return std::nullopt;
+}
+
+// The fields a span of a row's code declares, each on a row of its own, as declare
+// writes one.
+Rows field_rows(std::string_view code) {
+  Rows rows;
+  for (const auto each : std::views::split(code, ';'))
+    if (const std::string_view field = trim(std::string_view(each.begin(), each.end()));
+        !field.empty())
+      rows.push_back(std::format("{}{};", field_indent, field));
+  return rows;
+}
+
+// A live block whose { row or } row holds a field, as one written on one row, its fields
+// moved to rows of their own between the two, so its rows read as the engine reads it
+// (F-230); the rows between, and a comment past a brace, stay as they were.
+void unfold(Source &source, std::size_t brace, std::size_t close) {
+  const std::string open_row = source.rows[brace];
+  const std::string close_row = source.rows[close];
+  const std::size_t open = open_row.find('{');
+  const std::size_t comment = open_row.find("//");
+  const std::size_t shut = close_row.find('}', brace == close ? open + 1 : 0);
+  const std::string_view after_open = std::string_view(open_row).substr(
+      open + 1, (brace == close ? shut : std::min(comment, open_row.size())) - open - 1);
+  Rows block;
+  if (Rows fields = field_rows(after_open); brace == close || !fields.empty()) {
+    block.push_back(open_row.substr(0, open + 1));
+    if (brace != close && comment != std::string::npos)
+      fields.back() += " " + open_row.substr(comment);
+    std::ranges::move(fields, std::back_inserter(block));
+  } else
+    block.push_back(open_row);
+  if (brace != close) {
+    block.insert(block.end(),
+                 source.rows.begin() + static_cast<std::ptrdiff_t>(brace) + 1,
+                 source.rows.begin() + static_cast<std::ptrdiff_t>(close));
+    std::ranges::move(field_rows(std::string_view(close_row).substr(0, shut)),
+                      std::back_inserter(block));
+  }
+  if (brace != close && trim(std::string_view(close_row).substr(0, shut)).empty())
+    block.push_back(close_row);
+  else
+    block.push_back(open_row.substr(0, open_row.find_first_not_of(" \t")) +
+                    close_row.substr(shut));
+  source.rows.erase(source.rows.begin() + static_cast<std::ptrdiff_t>(brace),
+                    source.rows.begin() + static_cast<std::ptrdiff_t>(close) + 1);
+  source.rows.insert(source.rows.begin() + static_cast<std::ptrdiff_t>(brace),
+                     block.begin(),
+                     block.end());
+}
+
+// Its block, a live one first, as a start's commented out stays once a person wrote one
+// of their own; one not closed is none. A live one is read from its { row, which may
+// follow its layout row, and one whose brace rows hold a field is unfolded first.
+void find_block(Source &source) {
+  for (std::size_t at = 0; at < source.rows.size(); ++at) {
+    if (source.commented(at) || !opens_block(source.code(at)))
+      continue;
+    std::optional<std::pair<std::size_t, std::size_t>> span = live_span(source, at);
+    if (!span)
+      break;
+    const auto [brace, close] = *span;
+    const std::string_view open_row = source.rows[brace];
+    const std::string_view open_code = open_row.substr(0, open_row.find("//"));
+    const std::string_view close_row = source.rows[close];
+    if (brace == close || !trim(open_code.substr(open_code.find('{') + 1)).empty() ||
+        !trim(close_row.substr(0, close_row.find('}'))).empty()) {
+      unfold(source, brace, close);
+      span = live_span(source, at);
+    }
+    source.open = span->first;
+    source.close = span->second;
+    source.live = true;
+    return;
+  }
+  for (std::size_t at = 0; at < source.rows.size(); ++at) {
+    if (!source.commented(at) || !opens_block(source.code(at)))
+      continue;
+    for (std::size_t end = at + 1; end < source.rows.size(); ++end)
+      if (source.commented(end) && trim(source.code(end)).starts_with('}')) {
+        source.open = at;
+        source.close = end;
+        source.live = false;
+        return;
+      }
+  }
 }
 
 Source read_source(VP::FilePort &files, const std::filesystem::path &file) {

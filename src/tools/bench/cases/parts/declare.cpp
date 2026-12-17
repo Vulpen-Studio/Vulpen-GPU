@@ -25,18 +25,23 @@ namespace {
 enum Line : std::uint32_t { param_declared, connect_declared };
 
 // The part's own folder; a project whose node glow's compute shader holds its pass block
-// on one row, which the engine reads (Fields.h's live_fields), and whose node wave's
-// holds a field on each brace row of a block over rows.
+// on one row, which the engine reads (Fields.h's live_fields), whose node wave's holds a
+// field on each brace row of a block over rows, a commented hint between, and whose node
+// tide's opens its block's { on the row after its layout.
 std::filesystem::path tree(const Rows &rows) {
   return planted(
       rows,
       {"recipes/vulpen/library/parts/declare/view.vlp=[manifest]\nversion = 1\n",
        "projects/p/view.vlp=[manifest]\nversion = 1\n\n[node \"glow\"]\ninvocations = "
-       "64\n\n[node \"wave\"]\ninvocations = 64\n",
+       "64\n\n[node \"wave\"]\ninvocations = 64\n\n[node \"tide\"]\ninvocations = 64\n",
        "projects/p/glow/glow.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
        "Pass { float speed; } pass;\n\nvoid main() {\n  float s = pass.speed;\n}\n",
        "projects/p/wave/wave.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
-       "Pass { float speed;\n  float size; } pass;\n\nvoid main() {\n  float s = "
+       "Pass { float speed; // per second\n//   float hint; // [1] from you\n  float "
+       "size; } pass;\n\n"
+       "void main() {\n  float s = pass.speed;\n}\n",
+       "projects/p/tide/tide.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
+       "Pass\n{\n  float speed;\n} pass;\n\nvoid main() {\n  float s = "
        "pass.speed;\n}\n"});
 }
 
@@ -114,6 +119,16 @@ void cases(Bench &bench) {
              frame.ran(param_declared,
                        {frame.at("wave/wave.comp"), "float", "size"},
                        "projects/p/wave",
+                       rows));
+    rows.row("3 param declare wave.comp float depth, the block unfolded -> " +
+             frame.ran(param_declared,
+                       {frame.at("wave/wave.comp"), "float", "depth"},
+                       "projects/p/wave",
+                       rows));
+    rows.row("4 param declare tide.comp float x, its { on the row after its layout -> " +
+             frame.ran(param_declared,
+                       {frame.at("tide/tide.comp"), "float", "x"},
+                       "projects/p/tide",
                        rows));
   });
 }
