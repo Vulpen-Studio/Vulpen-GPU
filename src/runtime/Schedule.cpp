@@ -305,10 +305,12 @@ void Schedule::say_messages(const Schedule *replaced) const {
   for (const Bound &bound : _bound) {
     const Bound *const was = before(*bound.node);
     const Level level = level_of(bound);
-    // Said only at the log level that holds for it then: a group's log word, which leaves
-    // the nodes it holds as they were, lets a warning out it held back.
+    // Said already where the level that holds for it is as it was, or let it through: a
+    // group's log word, which leaves the nodes it holds as they were, lets out a warning
+    // it held back, and says none it let through again.
     const auto said = [&](const std::string &message) {
-      return was && level_of(*was) == level && was->log == bound.log &&
+      return was && level_of(*was) == level &&
+             (was->log == bound.log || level <= was->log) &&
              std::ranges::find(says(*was), message) != says(*was).end();
     };
     const std::string named =
