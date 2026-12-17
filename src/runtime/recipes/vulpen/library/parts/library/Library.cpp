@@ -323,8 +323,16 @@ class Library final : public VP::Operator {
           "node {} is the project's top folder, which holds no recipe: name the drop "
           "otherwise",
           name));
+    if (name == VP::contracts_folder || name == VP::shared_folder)
+      throw std::runtime_error(
+          std::format("{}/ holds what the view's nodes share (RV05, RV09), so no node is "
+                      "named {}",
+                      name,
+                      name));
     if (std::ranges::find(graph.nodes, name, &VP::Node::name) != graph.nodes.end())
       throw std::runtime_error(std::format("the view has a node {} already", name));
+    if (std::ranges::find(graph.children, name, &VP::Child::name) != graph.children.end())
+      throw std::runtime_error(std::format("the view hosts a view {} already", name));
     const std::size_t dot = name.rfind('.');
     if (dot != std::string_view::npos &&
         std::ranges::find(graph.nodes, name.substr(0, dot), &VP::Node::name) ==
@@ -378,24 +386,29 @@ class Library final : public VP::Operator {
     return copy;
   }
 
+  // A file to save and its text.
+  using Saves = std::vector<std::pair<std::filesystem::path, std::string>>;
+
   // Each node's files into the folder its name names in the view, saved whole (RA04),
   // and each contract and shared file they include that the view lacks, from the top
   // they came from, vulpen's library, a group's or a view's, with what those include in
   // turn (RV05, RV09), and a contract's twin in the other language where the top holds
   // one, so the shaders of a node whose C++ reads Camera.h find Camera.glsl too. One the
-  // view has stays as it is.
-  void write(VP::FilePort &files,
-             const Copy &copy,
-             const std::filesystem::path &view,
-             std::string_view root,
-             const std::filesystem::path &top) const {
+  // view has stays as it is. All of it is read before any is saved, so a file that
+  // cannot be read leaves the view as it was (F-187).
+  Saves planned(VP::FilePort &files,
+                const Copy &copy,
+                const std::filesystem::path &view,
+                std::string_view root,
+                const std::filesystem::path &top) const {
+    Saves saves;
     std::vector<std::filesystem::path> included;
     for (const Inner &inner : copy.nodes)
       for (const std::string &file : inner.node.files) {
-        const std::string text = files.read((inner.node.folder / file).string());
+        std::string text = files.read((inner.node.folder / file).string());
         includes_of(text, {}, included);
-        files.save((view / VP::path_of(outer_name(root, inner.name)) / file).string(),
-                   text);
+        saves.emplace_back(view / VP::path_of(outer_name(root, inner.name)) / file,
+                           std::move(text));
       }
     for (std::size_t next = 0; next < included.size(); ++next) {
       const std::filesystem::path file = included[next];
@@ -407,10 +420,16 @@ class Library final : public VP::Operator {
       }
       if (holds(files, view / file.parent_path(), file.filename().string()))
         continue;
-      const std::string text = files.read(included_from(files, top, file).string());
+      std::string text = files.read(included_from(files, top, file).string());
       includes_of(text, file.parent_path(), included);
-      files.save((view / file).string(), text);
+      saves.emplace_back(view / file, std::move(text));
     }
+    return saves;
+  }
+
+  static void write(VP::FilePort &files, const Saves &saves) {
+    for (const auto &[file, text] : saves)
+      files.save(file.string(), text);
   }
 
   // A contract's twin, the same contract in the other language, C++'s header for a GLSL
@@ -531,7 +550,7 @@ class Library final : public VP::Operator {
     check_new(call, view, name);
     const Source source = source_of(call, call.arguments()[0]);
     const std::vector<std::string> lines = adds(source.copy, name, source.recipe);
-    write(files, source.copy, view, name, source.top);
+    write(files, planned(files, source.copy, view, name, source.top));
     for (const std::string &line : lines)
       call.commands().send(line);
     call.reply(std::format(
@@ -543,14 +562,15 @@ class Library final : public VP::Operator {
   }
 
   // The files the copy holds that the recipe's version does not, gone, and the recipe's
-  // written over the copy's, from the top its group keeps its contracts in. Deepest
-  // first, so a folder left empty goes too.
+  // written over the copy's, from the top its group keeps its contracts in, all read
+  // before a file goes. Deepest first, so a folder left empty goes too.
   void rewrite(VP::FilePort &files,
                const Copy &mine,
                const Copy &fresh,
                const std::filesystem::path &view,
                std::string_view root,
                const std::filesystem::path &top) const {
+    const Saves saves = planned(files, fresh, view, root, top);
     std::vector<const Inner *> old;
     for (const Inner &inner : mine.nodes)
       old.push_back(&inner);
@@ -561,7 +581,7 @@ class Library final : public VP::Operator {
         if (!now || std::ranges::find(now->node.files, file) == now->node.files.end())
           files.remove((inner->node.folder / file).string());
     }
-    write(files, fresh, view, root, top);
+    write(files, saves);
   }
 
   // The recipe a dropped node came from, and the fingerprint of what it copied.
