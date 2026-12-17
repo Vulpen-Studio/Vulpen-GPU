@@ -501,7 +501,8 @@ struct Commands::Spec {
   // What a refusal adds for the placeholders a line stops short of: which they are, and
   // the help line that says what goes there, as a placeholder names only the kind of
   // word, so <value> alone never says that a side goes there (RV10).
-  std::string too_few(std::span<const std::string_view> arguments, std::size_t least) const {
+  std::string too_few(std::span<const std::string_view> arguments,
+                      std::size_t least) const {
     if (arguments.size() >= least)
       return {};
     std::string missing;

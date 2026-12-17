@@ -340,8 +340,8 @@ class Editor final : public VP::Operator {
   // uses, as text inside ide.desks.cli.editor, whose name a desk's other nodes start.
   static bool holds(const VP::View &view, std::string_view node) {
     const VP::Node *const holding = holding_node(view, node);
-    return holding && (holding->name == node ||
-                       holding->name == node.substr(0, node.rfind('.')));
+    return holding &&
+           (holding->name == node || holding->name == node.substr(0, node.rfind('.')));
   }
 
   void cook(VP::Cook &frame) override {

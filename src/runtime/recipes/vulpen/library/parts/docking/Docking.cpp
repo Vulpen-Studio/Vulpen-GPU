@@ -1270,7 +1270,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       // names the docking's own view, as send does.
       if (left_out(kind))
         kinds.push_back(
-            {kind, {{.label = kind, .command = std::format("{}: {}", _view, adding(kind))}}});
+            {kind,
+             {{.label = kind, .command = std::format("{}: {}", _view, adding(kind))}}});
     std::ranges::stable_sort(kinds, {}, [&](const auto &group) {
       return std::ranges::find(_kinds, group.first) - _kinds.begin();
     });
@@ -3686,7 +3687,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           std::format("{} has changes: write saves them before it moves", file));
     const std::string text = add_editor(call, editor, panel, target, side);
     const std::filesystem::path path(file);
-    const std::vector<std::string> beside = call.files().list(path.parent_path().string());
+    const std::vector<std::string> beside =
+        call.files().list(path.parent_path().string());
     if (std::ranges::find(beside, path.filename().string()) == beside.end())
       return;
     send(call, std::format("param set {} file {}", text, file));

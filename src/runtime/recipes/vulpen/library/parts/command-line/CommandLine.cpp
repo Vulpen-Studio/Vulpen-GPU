@@ -4169,8 +4169,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       const std::string answer = frame.commands().send_typed(
           address(std::format("complete {}{}", untagged(before), words[at])), _folder);
       const std::vector<std::string_view> offered = lines_of(answer);
-      if (!offered.empty() &&
-          std::ranges::none_of(offered, [&](std::string_view word) {
+      if (!offered.empty() && std::ranges::none_of(offered, [&](std::string_view word) {
             return placeholder(word) || word == words[at] ||
                    (word.starts_with(words[at]) && word.size() == words[at].size() + 1 &&
                     (word.back() == '/' || word.back() == word_equals));

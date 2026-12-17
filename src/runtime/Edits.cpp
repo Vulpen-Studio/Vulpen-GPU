@@ -525,7 +525,8 @@ bool hosts_already(const View &view, Arguments arguments) {
   std::error_code unread;
   return held != view.children.end() &&
          std::filesystem::weakly_canonical(held->file, unread) ==
-             std::filesystem::weakly_canonical(std::filesystem::path(arguments[1]), unread);
+             std::filesystem::weakly_canonical(std::filesystem::path(arguments[1]),
+                                               unread);
 }
 
 // The file arrives absolute, as the command port resolves a <file>. The view hosted
