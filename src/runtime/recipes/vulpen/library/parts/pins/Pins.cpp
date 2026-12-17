@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,10 +37,11 @@ constexpr std::string_view menu_usage = "menu [<value>...]";
 // file-tabs and show while no pin does, by the Rect it hands the image showing the
 // file. A pin tab's press shows it, its close mark lets it go. As a pin is shown, the
 // switch its switch param names shows this half, as image-file shows it as a file opens;
-// as a file opens, that file shows. Pins of a panel of their own, as a pin's tab dragged
-// out makes them, name no switch; holding nothing, as a plus makes them, they show a tab
-// of their own. Showing neither a pin nor a file, a right press in its area opens the
-// lines that fill it.
+// as a file opens, that file shows, and while a pin shows, a press on a file's tab shows
+// the file again, as param unset of shown. Pins of a panel of their own, as a pin's tab
+// dragged out makes them, name no switch; holding nothing, as a plus makes them, they
+// show a tab of their own. Showing neither a pin nor a file, a right press in its area
+// opens the lines that fill it.
 class Pins final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _holds = node.sets(holds_param) ? split_names(node.param<std::string>(holds_param))
@@ -65,10 +67,7 @@ class Pins final : public VP::Operator {
   void cook(VP::Cook &frame) override {
     const std::string pinned = held(_shown) ? _shown : std::string();
     const std::size_t files = _file_tabs ? _file_tabs->size() : 0;
-    // A file opened shows: not a close of another, nor the files a restart brings back
-    // with a pin shown, there at its first frame.
-    if (const std::optional<std::size_t> had = std::exchange(_files, files);
-        had && files > *had && !pinned.empty())
+    if (opened() && !pinned.empty())
       frame.commands().send(
           std::format("{}: param unset {} {}", _view, _name, shown_param));
     else if (std::exchange(_changed, false) && !pinned.empty() && !_switch.empty())
@@ -95,6 +94,8 @@ class Pins final : public VP::Operator {
     if (_file_tabs)
       for (VP_VIEW::Item tab : *_file_tabs) {
         tab.current = tab.current && pinned.empty();
+        if (!pinned.empty() && tab.command.empty())
+          tab.command = std::format("{}: param unset {} {}", _view, _name, shown_param);
         _tabs->push_back(std::move(tab));
       }
     if (_holds.empty() && _tabs->empty() && _switch.empty())
@@ -134,6 +135,26 @@ class Pins final : public VP::Operator {
       }
   }
 
+  // Whether a file opened since the frame before, as a tab whose label that frame had
+  // not: a picture opened in another's place takes its tab, so the count of tabs alone
+  // would miss it. Not a close of another, nor the files a restart brings back with a pin
+  // shown, there at its first frame. The labels are kept anew only as they change, so a
+  // frame allocates nothing (CPP10).
+  bool opened() {
+    const std::span<const VP_VIEW::Item> tabs =
+        _file_tabs ? std::span<const VP_VIEW::Item>(*_file_tabs)
+                   : std::span<const VP_VIEW::Item>();
+    if (_labels && std::ranges::equal(tabs, *_labels, {}, &VP_VIEW::Item::label))
+      return false;
+    const bool came = _labels && std::ranges::any_of(tabs, [&](const VP_VIEW::Item &tab) {
+                        return std::ranges::find(*_labels, tab.label) == _labels->end();
+                      });
+    _labels.emplace();
+    for (const VP_VIEW::Item &tab : tabs)
+      _labels->push_back(tab.label);
+    return came;
+  }
+
   bool held(const std::string &image) const {
     return !image.empty() && std::ranges::find(_holds, image) != _holds.end();
   }
@@ -141,7 +162,8 @@ class Pins final : public VP::Operator {
   std::vector<std::string> _holds; // as its param names them
   std::string _shown;              // the pin shown, as its shown param names it
   bool _changed = false;           // the pin shown changed since the frame before
-  std::optional<std::size_t> _files; // the file tabs as the frame before had them
+  // The file tabs' labels as the frame before had them; none before the first frame.
+  std::optional<std::vector<std::string>> _labels;
   std::string _project;            // the view whose nodes' images it holds
   std::string _switch;
   std::string _kind; // of the panel its app shows it in, as its kind param names it

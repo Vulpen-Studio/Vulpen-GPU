@@ -6,9 +6,10 @@
 # it is, which it shows as a pin is shown, none for pins of a panel of their own, as a pin's
 # tab dragged out makes them. Its host may connect the tabs of a picture file
 # open to file-tabs, which come first and show while no pin does, the Rect file-area hands
-# on going to the image showing the file; a file opened shows over a pin. A pin tab's
-# press shows it, as param set of shown, and its close mark lets it go, as param set of
-# holds; graph pin adds one.
+# on going to the image showing the file; a file opened shows over a pin, and while a pin
+# shows, a press on a file's tab shows the file again, as param unset of shown. A pin
+# tab's press shows it, as param set of shown, and its close mark lets it go, as param
+# set of holds; graph pin adds one.
 # Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
 # which labels the tab of pins holding nothing and names the menus' section a right press
 # in them opens; unset, pins.
