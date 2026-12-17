@@ -725,8 +725,7 @@ class Library final : public VP::Operator {
           "which goes in custom/, or a group, a slash and such a name, as vulpen/<name> "
           "for vulpen's library",
           word));
-    if (group != vulpen_group &&
-        (name == VP::contracts_folder || name == VP::shared_folder))
+    if (name == VP::contracts_folder || name == VP::shared_folder)
       throw std::runtime_error(std::format(
           "{}/ is where {} keeps what its recipes share (RV05, RV09)", name, group));
     for (const std::string &other : groups(files))
@@ -740,9 +739,17 @@ class Library final : public VP::Operator {
                 name));
           return std::move(found);
         }
-    return {group == vulpen_group ? _library / kind / name : _recipes / group / name,
-            group,
-            name};
+    // A new recipe's folder is its own: one there already, holding no recipe, as a
+    // person's notes in custom/docs/, keeps its files (A02).
+    std::filesystem::path folder =
+        group == vulpen_group ? _library / kind / name : _recipes / group / name;
+    if (!files.list(folder.string()).empty())
+      throw std::runtime_error(
+          std::format("{} is a folder already, holding no recipe, and a new recipe's "
+                      "folder is its own: recipe make {} <name> names another",
+                      from_recipes(folder),
+                      node.name));
+    return {std::move(folder), group, name};
   }
 
   // Where a contract or shared code goes in vulpen's library, as a drop finds it (RV05,
@@ -754,7 +761,8 @@ class Library final : public VP::Operator {
   // The node's files, and the contracts and shared code they include that neither the
   // recipe's group nor vulpen's library holds, which go to the group's; one either holds
   // otherwise is refused, as their other recipes read it (V11). A recipe made again
-  // loses the files the node no longer holds.
+  // loses the files its node listed that the node no longer holds; what else its folder
+  // holds, as a hidden file or an editor's backup, which no node lists, stays.
   void make_part(VP::FilePort &files,
                  const Copy &copy,
                  const Found &target,
@@ -784,10 +792,12 @@ class Library final : public VP::Operator {
       if (!held)
         brought.push_back(file);
     }
-    for (const std::string &file : files.list(target.folder.string()))
-      if (!file.ends_with('/') && file != VP::manifest_file &&
-          std::ranges::find(node.files, file) == node.files.end())
-        files.remove((target.folder / file).string());
+    if (holds(files, target.folder, VP::manifest_file)) {
+      const Copy old = recipe(files, target);
+      for (const std::string &file : old.nodes.front().node.files)
+        if (std::ranges::find(node.files, file) == node.files.end())
+          files.remove((target.folder / file).string());
+    }
     for (const std::string &file : node.files)
       files.save((target.folder / file).string(),
                  files.read((node.folder / file).string()));
