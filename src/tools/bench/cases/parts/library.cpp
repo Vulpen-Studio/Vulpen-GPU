@@ -157,9 +157,11 @@ struct Framed {
     };
   }
   // A line of a command at the project: what it sent and answered, or what it refused;
-  // then what the folder shown, from the sandbox's top, holds after it.
-  std::string
-  ran(Line line, std::vector<std::string> words, std::string_view shown, Rows &rows) {
+  // then what each folder shown, from the sandbox's top, holds after it.
+  std::string ran(Line line,
+                  std::vector<std::string> words,
+                  std::vector<std::string_view> shown,
+                  Rows &rows) {
     FakeCall call;
     call.running = {static_cast<std::uint32_t>(line)};
     call.words = std::move(words);
@@ -183,12 +185,22 @@ struct Framed {
          !from_start.empty() && at != std::string::npos;
          at = said.find(from_start, at))
       said.replace(at, from_start.size(), "<here>");
-    return here(std::format("sent {}; {}; {} holds {}",
-                            show(commands.sent, rows.names()),
-                            said,
-                            shown,
-                            tree_of(place / shown)),
-                place);
+    said = std::format("sent {}; {}", show(commands.sent, rows.names()), said);
+    for (const std::string_view folder : shown)
+      said += std::format("; {} holds {}", folder, tree_of(place / folder));
+    return here(said, place);
+  }
+  std::string
+  ran(Line line, std::vector<std::string> words, std::string_view shown, Rows &rows) {
+    return ran(line, std::move(words), std::vector{shown}, rows);
+  }
+  // A frame of the part as a view loads: what its check of the project's drops logged.
+  std::string cooked(Rows &rows) {
+    node.cook.file_port = &files;
+    node.cook.views.insert_or_assign("", project);
+    node.cook.said.clear();
+    node.cooked();
+    return here(show(node.cook.said, rows.names()), place);
   }
 };
 
@@ -200,18 +212,19 @@ void cases(Bench &bench) {
   // auto-save; a recipe whose manifest no longer loads is written again (F-184).
   bench.check("Library.cpp/Library::make_part", [](Rows &rows) {
     Framed frame(rows);
-    rows.row("zz-r, no name -> " + frame.ran(made, {"zz-r"}, "recipes/custom", rows));
+    rows.row("1 zz-r, no name -> " + frame.ran(made, {"zz-r"}, "recipes/custom", rows));
     const std::filesystem::path made_at = frame.recipes / "custom" / "zz-r";
     Files::save(made_at / ".keep", "kept\n");
     Files::save(made_at / "one.txt~", "a backup\n");
     Files::save(made_at / "#one.txt#", "unsaved\n");
     Files::save(made_at / "stray.txt", "listed\n");
     Files::remove(frame.place / "projects" / "p" / "zz-r" / "two.txt");
-    rows.row("made again, two.txt gone from the node, beside it a hidden file, a backup, "
-             "an auto-save and stray.txt, which the node never held -> " +
-             frame.ran(made, {"zz-r"}, "recipes/custom", rows));
+    rows.row(
+        "2 made again, two.txt gone from the node, beside it a hidden file, a backup, "
+        "an auto-save and stray.txt, which the node never held -> " +
+        frame.ran(made, {"zz-r"}, "recipes/custom", rows));
     Files::save(made_at / "view.vlp", "[node \"other\"]\n");
-    rows.row("made again, its view.vlp naming another node -> " +
+    rows.row("3 made again, its view.vlp naming another node -> " +
              frame.ran(made, {"zz-r"}, "recipes/custom", rows));
   });
 
@@ -222,39 +235,39 @@ void cases(Bench &bench) {
   bench.check("Library.cpp/Library::target_of", [](Rows &rows) {
     Framed frame(rows);
     Files::save(frame.recipes / "custom" / "docs" / "notes.md", "a person's notes\n");
-    rows.row("docs, custom/docs a person's folder holding no recipe -> " +
+    rows.row("01 docs, custom/docs a person's folder holding no recipe -> " +
              frame.ran(made, {"docs"}, "recipes/custom", rows));
     for (const std::string_view word : {"vulpen/shared", "vulpen/library/parts/shared"})
-      rows.row(std::format("zz-r {} -> {}",
+      rows.row(std::format("02 zz-r {} -> {}",
                            word,
                            frame.ran(made,
                                      {"zz-r", std::string(word)},
                                      "recipes/vulpen/library/parts/shared",
                                      rows)));
-    rows.row("zz-r contracts -> " +
+    rows.row("03 zz-r contracts -> " +
              frame.ran(made, {"zz-r", "contracts"}, "recipes/custom", rows));
-    rows.row("zz-r mine/zz-r, a group not there yet -> " +
+    rows.row("04 zz-r mine/zz-r, a group not there yet -> " +
              frame.ran(made, {"zz-r", "mine/zz-r"}, "recipes/mine", rows));
-    rows.row("zz-r custom/zz-r, only mine holding zz-r -> " +
+    rows.row("05 zz-r custom/zz-r, only mine holding zz-r -> " +
              frame.ran(made, {"zz-r", "custom/zz-r"}, "recipes/custom", rows));
-    rows.row("zz-r, no name, only mine holding zz-r -> " +
+    rows.row("06 zz-r, no name, only mine holding zz-r -> " +
              frame.ran(made, {"zz-r"}, "recipes/mine", rows));
     Files::copy(frame.recipes / "mine" / "zz-r", frame.recipes / "custom" / "zz-r");
     Files::save(frame.recipes / "custom" / "zz-r" / "notes.md", "custom's own\n");
-    rows.row("zz-r mine/zz-r, custom holding zz-r too -> " +
+    rows.row("07 zz-r mine/zz-r, custom holding zz-r too -> " +
              frame.ran(made, {"zz-r", "mine/zz-r"}, "recipes/custom", rows));
-    rows.row("zz-r, no name, custom and mine holding zz-r -> " +
+    rows.row("08 zz-r, no name, custom and mine holding zz-r -> " +
              frame.ran(made, {"zz-r"}, "recipes/custom", rows));
-    rows.row("docs zz-r, docs no drop of zz-r -> " +
+    rows.row("09 docs zz-r, docs no drop of zz-r -> " +
              frame.ran(made, {"docs", "zz-r"}, "recipes/custom", rows));
     rows.row(
-        "notes notes, a changed drop of vulpen's notes -> " +
+        "10 notes notes, a changed drop of vulpen's notes -> " +
         frame.ran(made, {"notes", "notes"}, "recipes/vulpen/library/parts/notes", rows));
-    rows.row("notes, no name, that drop -> " +
+    rows.row("11 notes, no name, that drop -> " +
              frame.ran(made, {"notes"}, "recipes/custom", rows));
     apply(frame.project, "node set notes recipe=notes@00000000");
     rows.row(
-        "notes vulpen/notes, that drop again -> " +
+        "12 notes vulpen/notes, that drop again -> " +
         frame.ran(
             made, {"notes", "vulpen/notes"}, "recipes/vulpen/library/parts/notes", rows));
   });
@@ -264,19 +277,60 @@ void cases(Bench &bench) {
   // a contract nowhere to read, writes its files first (F-187).
   bench.check("Library.cpp/Library::drop", [](Rows &rows) {
     Framed frame(rows);
-    rows.row("notes, no name, the view holding a node notes -> " +
+    rows.row("1 notes, no name, the view holding a node notes -> " +
              frame.ran(dropped, {"notes"}, "projects/p", rows));
     for (const std::string_view name : {"shared", "contracts"})
       rows.row(std::format(
-          "notes {}, no such folder in the view -> {}",
+          "2 notes {}, no such folder in the view -> {}",
           name,
           frame.ran(dropped, {"notes", std::string(name)}, "projects/p", rows)));
     Files::save(frame.recipes / "custom" / "inc" / "view.vlp",
                 "[manifest]\nversion = 1\n\n[node \"inc\"]\n");
     Files::save(frame.recipes / "custom" / "inc" / "Inc.cpp",
                 "// once #include \"contracts/Gone.h\"\n");
-    rows.row("custom/inc, whose C++ names contracts/Gone.h in a comment -> " +
+    rows.row("3 custom/inc, whose C++ names contracts/Gone.h in a comment -> " +
              frame.ran(dropped, {"custom/inc"}, "projects/p", rows));
+  });
+
+  // A sync brings a drop up to its recipe while the copy is as it was, so the view's own
+  // change is never lost; but a count port is no part of a fingerprint, so a person's
+  // change of it reads as none and a sync puts the recipe's back (F-185), and contracts
+  // and shared code are no part of it either, so a recipe's change of them never comes,
+  // and no answer says so (F-189). The fixes move these rows.
+  bench.check("Library.cpp/Library::sync", [](Rows &rows) {
+    Framed frame(rows);
+    const std::filesystem::path library = frame.recipes / "vulpen" / "library";
+    const std::filesystem::path probe = library / "parts" / "probe";
+    Files::save(probe / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"probe\"]\ninvocations = rays\n");
+    Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// one\n");
+    Files::save(probe / "Probe.cpp",
+                "#include \"contracts/Sample.h\"\n#include \"shared/Thing.h\"\n");
+    Files::save(library / "contracts" / "Sample.h", "// sample one\n");
+    Files::save(library / "contracts" / "Sample.glsl", "// sample one\n");
+    const std::vector<std::string_view> shown{
+        "projects/p/probe", "projects/p/contracts", "projects/p/shared"};
+    rows.row("1 probe, counting its invocations by its port rays, its C++ and shader "
+             "including a contract and its C++ shared code -> " +
+             frame.ran(dropped, {"probe"}, shown, rows));
+    rows.row("2 sync probe, nothing changed -> " +
+             frame.ran(synced, {"probe"}, shown, rows));
+    apply(frame.project, "node set probe invocations=pixels");
+    rows.row("3 invocations=pixels set in the view, the load's check -> " +
+             frame.cooked(rows));
+    Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// two\n");
+    rows.row("4 sync probe, the recipe's shader changed since -> " +
+             frame.ran(synced, {"probe"}, shown, rows));
+    Files::save(library / "contracts" / "Sample.h", "// sample two\n");
+    Files::save(library / "contracts" / "Sample.glsl", "// sample two\n");
+    rows.row("5 sync probe, the library's contract Sample changed since -> " +
+             frame.ran(synced, {"probe"}, shown, rows));
+    Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// three\n");
+    rows.row("6 sync probe, the recipe's shader changed again -> " +
+             frame.ran(synced, {"probe"}, shown, rows));
+    Files::save(frame.place / "projects" / "p" / "probe" / "probe.comp", "// mine\n");
+    rows.row("7 the view's probe.comp changed, the load's check -> " +
+             frame.cooked(rows));
   });
 }
 
