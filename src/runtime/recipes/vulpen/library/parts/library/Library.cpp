@@ -531,17 +531,40 @@ class Library final : public VP::Operator {
     return in_library(file);
   }
 
-  // The edits that add a copy's nodes under root, its own node naming the recipe it came
-  // from, and join the connections between them.
-  static std::vector<std::string>
-  adds(const Copy &copy, std::string_view root, std::string_view recipe) {
+  // The recipe word a node of a copy is added or set with: the own node's, the recipe the
+  // copy came from; a use's inside it, the recipe it uses by its fingerprint as copied,
+  // so a drop of a component can be made a recipe again, and its uses checked and
+  // synced, from the view alone (F-186); none for another.
+  static std::string recipe_word(VP::FilePort &files,
+                                 const Copy &copy,
+                                 const Inner &inner,
+                                 std::string_view recipe) {
+    if (inner.name.empty())
+      return recipe.empty() ? std::string() : sendable("recipe", recipe);
+    const std::string_view used =
+        std::string_view(inner.node.recipe)
+            .substr(0, inner.node.recipe.find(fingerprint_mark));
+    if (used.empty())
+      return {};
+    return sendable("recipe",
+                    std::format("{}{}{}",
+                                used,
+                                fingerprint_mark,
+                                fingerprint(files, copy_inside(copy, inner.name))));
+  }
+
+  // The edits that add a copy's nodes under root, each with its recipe word, and join the
+  // connections between them.
+  static std::vector<std::string> adds(VP::FilePort &files,
+                                       const Copy &copy,
+                                       std::string_view root,
+                                       std::string_view recipe) {
     std::vector<std::string> lines;
     for (const Inner &inner : copy.nodes)
-      lines.push_back(std::format(
-          "node add {}{}{}",
-          outer_name(root, inner.name),
-          inner.name.empty() && !recipe.empty() ? sendable("recipe", recipe) : "",
-          words_of(inner.node, inner.node.params, false)));
+      lines.push_back(std::format("node add {}{}{}",
+                                  outer_name(root, inner.name),
+                                  recipe_word(files, copy, inner, recipe),
+                                  words_of(inner.node, inner.node.params, false)));
     for (const VP::Connection &connection : copy.connections)
       lines.push_back(connect_line(root, connection));
     return lines;
@@ -624,7 +647,7 @@ class Library final : public VP::Operator {
                                  : free_node(call, view, call.arguments()[0]);
     check_new(call, view, name);
     const Source source = source_of(call, call.arguments()[0]);
-    const std::vector<std::string> lines = adds(source.copy, name, source.recipe);
+    const std::vector<std::string> lines = adds(files, source.copy, name, source.recipe);
     const std::string apart = kept_apart(files, source.copy, view, source.top);
     write(files, planned(files, source.copy, view, name, source.top));
     for (const std::string &line : lines)
@@ -719,7 +742,7 @@ class Library final : public VP::Operator {
             from,
             root));
     const std::vector<std::string> lines =
-        edits(root, mine, fresh, from + fingerprint_mark + now, joined);
+        edits(files, root, mine, fresh, from + fingerprint_mark + now, joined);
     const std::string gone = let_go(root, mine, fresh);
     rewrite(files, mine, fresh, folder, root, top);
     for (const std::string &line : lines)
@@ -739,7 +762,8 @@ class Library final : public VP::Operator {
   // connections out, the nodes the library lost out, deepest first, the rest given the
   // library's words, the new ones in, and the library's connections back, each with the
   // readers outside the copy that were joined to it.
-  static std::vector<std::string> edits(std::string_view root,
+  static std::vector<std::string> edits(VP::FilePort &files,
+                                        std::string_view root,
                                         const Copy &mine,
                                         const Copy &fresh,
                                         std::string_view recipe,
@@ -760,7 +784,7 @@ class Library final : public VP::Operator {
           "node {} {}{}{}",
           before ? "set" : "add",
           outer_name(root, inner.name),
-          inner.name.empty() ? sendable("recipe", recipe) : "",
+          recipe_word(files, fresh, inner, recipe),
           words_of(inner.node,
                    before ? kept_params(inner.node, before->node) : inner.node.params,
                    before != nullptr)));

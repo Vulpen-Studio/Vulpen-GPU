@@ -170,6 +170,18 @@ Copy copy_of(const VP::View &graph, std::string_view root) {
   return copy;
 }
 
+// The copy of a node inside a copy, named inside that node, as a drop of the recipe it
+// uses copies it: so its fingerprint is that recipe's as the copy holds it.
+Copy copy_inside(const Copy &copy, std::string_view name) {
+  VP::View graph{.connections = copy.connections};
+  for (const Inner &inner : copy.nodes) {
+    VP::Node node = inner.node;
+    node.name = inner.name;
+    graph.nodes.push_back(std::move(node));
+  }
+  return copy_of(graph, name);
+}
+
 // The readers outside the copy joined to a connection of its own, each connection by its
 // name in the view with those readers alone, which a sync joins again (F-190).
 std::vector<VP::Connection> joined_outside(const VP::View &graph, std::string_view root) {
