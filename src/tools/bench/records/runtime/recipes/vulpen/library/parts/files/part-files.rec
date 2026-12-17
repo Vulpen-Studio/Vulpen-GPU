@@ -1,7 +1,20 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/files/Files.cpp and src/runtime/recipes/vulpen/library/parts/files/Follow.h and src/runtime/recipes/vulpen/library/parts/files/Ways.h, a call each (src/tools/bench/bench.py).
 
+## Files.cpp/Files::make
+1 new glow/glow.comp -> sent ["p: node add glow invocations=64"]; answered ["made <here>/projects/p/glow/glow.comp, added node glow invocations=64"]; p's nodes [spin, glow]; projects/p/glow holds [glow.comp=// Name of glow\n]
+2 new a/b.comp a/ -> sent []; throws runtime_error: "<here>/projects/p/a exists already"; p's nodes [spin, glow]; projects/p/a holds [b.comp=// Name of a\n]
+3 new kid/x.comp, p hosting a view kid from another folder -> sent ["p: node add kid invocations=64"]; throws runtime_error: "two nodes or views are named kid"; p's nodes [spin, glow]; projects/p/kid holds [x.comp=// Name of kid\n]
+4 new spin/Spin.comp beside spin/spin.comp -> sent ["p: node set spin invocations=64"]; answered ["made <here>/projects/p/spin/Spin.comp, gave node spin invocations=64"]; p's nodes [spin, glow]; projects/p/spin holds [Spin.comp=// Name of spin\n, spin.comp=// spin\n]
+
+## Files.cpp/Files::make_offered
+1 new at my p/spin, a node of a .vert -> sent ["new <here>/projects/my p/spin/spin.frag"]; answered ["set"]; p's nodes [spin]; projects/my p/spin holds [spin.vert=// spin\n]
+
 ## Files.cpp/Files::remove
-1 remove assets, a link to outside -> sent []; throws runtime_error: "<here>/projects/p/assets/ holds 2 files: remove force <here>/projects/p/assets/ moves them into the trash, where undo brings them back from"; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
-2 remove force assets -> sent []; answered ["removed <here>/projects/p/assets/ and 2 files, kept in <here>/projects/p/.vulpen/trash/<stamp>/assets"]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
-3 the frame after, the trash's remove of 20261101 past 30 days -> a frame; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds []
-4 remove force of assets in the trash -> sent []; answered ["deleted <here>/projects/p/.vulpen/trash/<stamp>/assets/ and 2 files"]; outside holds []; old holds []
+1 remove assets, a link to outside -> sent []; throws runtime_error: "<here>/projects/p/assets/ holds 2 files: remove force <here>/projects/p/assets/ moves them into the trash, where undo brings them back from"; p's nodes [spin]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
+2 remove force assets -> sent []; answered ["removed <here>/projects/p/assets/ and 2 files, kept in <here>/projects/p/.vulpen/trash/<stamp>/assets"]; p's nodes [spin]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
+3 the frame after, the trash's remove of 20261101 past 30 days -> a frame; p's nodes [spin]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds []
+4 remove force of assets in the trash -> sent []; answered ["deleted <here>/projects/p/.vulpen/trash/<stamp>/assets/ and 2 files"]; p's nodes [spin]; outside holds []; old holds []
+
+## Files.cpp/Files::rename_node
+1 rename spin twirl -> sent ["p: node remove keep spin", "p: node add twirl", "p: node move twirl ghost"]; answered ["renamed <here>/projects/p/spin/ to <here>/projects/p/twirl/, node spin to twirl"]; p's nodes [twirl, ghost]; projects/p/twirl holds [spin.comp=// spin\n]
+2 rename twirl ghost, ghost a node with no folder -> sent ["p: node remove keep twirl", "p: node add ghost"]; throws runtime_error: "two nodes or views are named ghost"; p's nodes [ghost]; projects/p/twirl holds no folder; projects/p/ghost holds [spin.comp=// spin\n]

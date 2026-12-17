@@ -1,5 +1,7 @@
 #include "files/Files.cpp"
 
+#include "runtime/Edits.h"
+#include "runtime/Text.h"
 #include "tools/bench/Bench.h"
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
@@ -8,6 +10,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -29,13 +33,24 @@ enum Line : std::uint32_t { made, renamed, copied, removed, forced };
 // The part's own folder, from which it counts the recipes; a project of one node; and
 // two folders outside it, canaries a remove inside the project must leave whole.
 std::filesystem::path tree(const Rows &rows) {
-  return planted(rows,
-                 {"recipes/vulpen/library/parts/files/view.vlp=[manifest]\nversion = 1\n",
-                  "projects/p/view.vlp=[manifest]\nversion = 1\n\n[node \"spin\"]\n",
-                  "projects/p/spin/spin.comp=// spin\n",
-                  "outside/canary.txt=keep me\n",
-                  "outside/deep/two.txt=keep me too\n",
-                  "old/canary.txt=old, and kept\n"});
+  return planted(
+      rows,
+      {"recipes/vulpen/library/parts/files/view.vlp=[manifest]\nversion = 1\n",
+       "projects/p/view.vlp=[manifest]\nversion = 1\n\n[node \"spin\"]\n",
+       "projects/p/spin/spin.comp=// spin\n",
+       "outside/canary.txt=keep me\n",
+       "outside/deep/two.txt=keep me too\n",
+       "old/canary.txt=old, and kept\n",
+       "projects/my p/view.vlp=[manifest]\nversion = 1\n\n[node \"spin\"]\n",
+       "projects/my p/spin/spin.vert=// spin\n",
+       "recipes/vulpen/library/parts/files/start/Name.vert.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.tesc.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.tese.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.geom.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.frag.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.comp.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.cpp.in=// Name of <node>\n",
+       "recipes/vulpen/library/parts/files/start/Name.h.in=// Name of <node>\n"});
 }
 
 // A remove's folder in a trash, by the time it went, as <stamp>, which each run moves.
@@ -53,6 +68,73 @@ std::string unstamped(std::string text) {
   return text;
 }
 
+// A line the part sends a view, as "p: node add spin", run on that view as the engine's
+// edits run it (Edits.cpp), so the next line reads the view it left: a node added or
+// set, word by word through Edits::word, removed with the nodes inside it and each end
+// there, or moved before another; a connection made or dropped. Refused, it throws, and
+// the command that sent it fails, as a refusal fails a command. Any other line, as new's
+// own, runs nothing here.
+void apply(View &view, std::string_view line) {
+  const std::string prefix = view.name + ": ";
+  if (!line.starts_with(prefix))
+    return;
+  line.remove_prefix(prefix.size());
+  const std::vector<std::string_view> word = VP::words_in(line);
+  const auto words = std::span(word);
+  const auto key_and_value = [](std::string_view given) {
+    const std::size_t equals = given.find('=');
+    if (equals == std::string_view::npos)
+      throw std::runtime_error(std::format("{} is not word=value", given));
+    return std::pair{given.substr(0, equals), given.substr(equals + 1)};
+  };
+  const auto inside = [&](std::string_view name, std::string_view node) {
+    return VP::within(name, node);
+  };
+  if (word.size() >= 3 && word[0] == "node" && word[1] == "add") {
+    Node node{.name = std::string(word[2])};
+    for (const std::string_view given : words.subspan(3)) {
+      const auto [key, value] = key_and_value(given);
+      Edits::word(node, key, value);
+    }
+    Edits::add(view, std::move(node));
+  } else if (word.size() >= 3 && word[0] == "node" && word[1] == "set") {
+    const auto node = std::ranges::find(view.nodes, word[2], &Node::name);
+    if (node == view.nodes.end())
+      throw std::runtime_error(std::format("no node is named {}", word[2]));
+    for (const std::string_view given : words.subspan(3))
+      if (const auto [key, value] = key_and_value(given); !value.empty())
+        Edits::word(*node, key, value);
+  } else if (word.size() == 4 && word[0] == "node" && word[1] == "remove") {
+    if (std::ranges::find(view.nodes, word[3], &Node::name) == view.nodes.end())
+      throw std::runtime_error(std::format("no node is named {}", word[3]));
+    for (Connection &each : view.connections)
+      std::erase_if(each.to,
+                    [&](const Endpoint &end) { return inside(end.node, word[3]); });
+    std::erase_if(view.connections, [&](const Connection &each) {
+      return inside(each.from.node, word[3]) || each.to.empty();
+    });
+    std::erase_if(view.nodes,
+                  [&](const Node &each) { return inside(each.name, word[3]); });
+  } else if (word.size() == 4 && word[0] == "node" && word[1] == "move") {
+    const auto moving = std::ranges::stable_partition(
+        view.nodes, [&](const Node &node) { return !inside(node.name, word[2]); });
+    std::vector<Node> moved(moving.begin(), moving.end());
+    view.nodes.erase(moving.begin(), moving.end());
+    view.nodes.insert(
+        std::ranges::find(view.nodes, word[3], &Node::name), moved.begin(), moved.end());
+  } else if (word.size() >= 4 && word[0] == "connect") {
+    Connection made{.name = std::string(word[1]), .from = Edits::endpoint(word[2])};
+    for (const std::string_view to : words.subspan(3))
+      made.to.push_back(Edits::endpoint(to));
+    Edits::connect(view, std::move(made));
+  } else if (word.size() == 2 && word[0] == "disconnect") {
+    std::erase_if(view.connections,
+                  [&](const Connection &each) { return each.name == word[1]; });
+  } else {
+    throw std::logic_error(std::format("files sends no line {}", line));
+  }
+}
+
 struct Framed {
   // The part, by its full name: in VP, Files is the platform's.
   Running<::Files> node;
@@ -60,21 +142,38 @@ struct Framed {
   SandboxFiles files;
   std::filesystem::path place;
   std::filesystem::path project;
-  // The project as vulpen hosts it, the view it started with.
+  // The view vulpen started with, an app's, hosting the project as view p, as the ide
+  // hosts a project; each line's edits applied to p, and after a command p written over
+  // its manifest and its nodes' files listed again, as a typed line's change is.
+  View start;
   View view;
+  // Where the lines are typed: the prompt's folder, the project's unless a check moves
+  // it.
+  std::filesystem::path typed_at;
 
-  explicit Framed(const Rows &rows)
-      : place(tree(rows)), project(place / "projects" / "p"),
+  explicit Framed(const Rows &rows, std::string_view folder = "p")
+      : place(tree(rows)), project(place / "projects" / folder),
         view(Manifest::load(project / "view.vlp")) {
     node.bind.folder_path =
         (place / "recipes" / "vulpen" / "library" / "parts" / "files").string();
     node.bound();
+    // The start files bind opened, which it names from the part's folder.
+    for (const std::string &file : node.bind.files)
+      files.node_files.push_back(
+          (std::filesystem::path(node.bind.folder_path) / file).string());
+    view.name = "p";
+    typed_at = project;
     Manifest::refresh(view);
-    commands.answer = "set";
+    start = View{.name = "", .file = place / "start" / "view.vlp"};
+    start.children.push_back(Child{.name = "p", .file = project / "view.vlp"});
+    commands.answers = [this](std::string_view line) {
+      apply(view, line);
+      return std::string("set");
+    };
   }
   // A line of a command, typed at the project's folder, its paths resolved as the engine
   // gives a command's <file> words: what it sent and answered, or what it refused; then
-  // what each folder shown, from the sandbox's top, holds after it.
+  // p's nodes, and what each folder shown, from the sandbox's top, holds after it.
   std::string ran(Line line,
                   std::vector<std::string> words,
                   std::vector<std::string_view> shown,
@@ -83,8 +182,9 @@ struct Framed {
     call.running = {static_cast<std::uint32_t>(line)};
     call.words = std::move(words);
     call.addressed = view;
-    call.views.insert_or_assign("", view);
-    call.from = project;
+    call.views.insert_or_assign("", start);
+    call.views.insert_or_assign("p", view);
+    call.from = typed_at;
     call.command_port = &commands;
     call.file_port = &files;
     commands.sent.clear();
@@ -95,6 +195,8 @@ struct Framed {
     } catch (...) {
       said = thrown();
     }
+    Manifest::save(view);
+    Manifest::refresh(view);
     return seen(std::format("sent {}; {}", show(commands.sent, rows.names()), said),
                 shown);
   }
@@ -104,9 +206,13 @@ struct Framed {
     node.cooked();
     return seen("a frame", shown);
   }
-  // What was said, then each folder shown; paths from the sandbox's top, and from where
-  // vulpen started, which the cwd context moves, read <here>.
+  // What was said, then p's nodes and each folder shown; paths from the sandbox's top,
+  // and from where vulpen started, which the cwd context moves, read <here>.
   std::string seen(std::string said, const std::vector<std::string_view> &shown) const {
+    std::string nodes;
+    for (const Node &each : view.nodes)
+      nodes.append(nodes.empty() ? "" : ", ").append(each.name);
+    said += std::format("; p's nodes [{}]", nodes);
     for (const std::string_view folder : shown)
       said += std::format("; {} holds {}", folder, tree_of(place / folder));
     const std::string from_start =
@@ -162,6 +268,53 @@ void cases(Bench &bench) {
         "4 remove force of assets in the trash -> " +
         frame.ran(
             forced, {(old.parent_path() / bare(kept) / "assets").string()}, shown, rows));
+  });
+
+  // New makes a file from its start and adds the node its folder is; but a line whose
+  // folder is named again is refused after the file's save made it (F-238), a folder
+  // named as a view the project hosts is written before node add is refused (F-236), and
+  // a name taken in another case, one file on Windows and macOS, is not refused, so
+  // there new writes over it (F-234). The fixes move these rows.
+  bench.check("Files.cpp/Files::make", [](Rows &rows) {
+    Framed frame(rows);
+    rows.row("1 new glow/glow.comp -> " +
+             frame.ran(made, {frame.at("glow/glow.comp")}, {"projects/p/glow"}, rows));
+    rows.row(
+        "2 new a/b.comp a/ -> " +
+        frame.ran(made, {frame.at("a/b.comp"), frame.at("a/")}, {"projects/p/a"}, rows));
+    frame.view.children.push_back(
+        Child{.name = "kid", .file = frame.place / "projects" / "kid" / "view.vlp"});
+    rows.row("3 new kid/x.comp, p hosting a view kid from another folder -> " +
+             frame.ran(made, {frame.at("kid/x.comp")}, {"projects/p/kid"}, rows));
+    rows.row("4 new spin/Spin.comp beside spin/spin.comp -> " +
+             frame.ran(made, {frame.at("spin/Spin.comp")}, {"projects/p/spin"}, rows));
+  });
+
+  // A node's folder renamed renames the node; but onto the name of a node with no folder
+  // it moves the folder and removes the node, then node add is refused, the node gone
+  // (F-241). The fix moves these rows.
+  bench.check("Files.cpp/Files::rename_node", [](Rows &rows) {
+    Framed frame(rows);
+    apply(frame.view, "p: node add ghost");
+    rows.row("1 rename spin twirl -> " + frame.ran(renamed,
+                                                   {frame.at("spin"), frame.at("twirl")},
+                                                   {"projects/p/twirl"},
+                                                   rows));
+    rows.row("2 rename twirl ghost, ghost a node with no folder -> " +
+             frame.ran(renamed,
+                       {frame.at("twirl"), frame.at("ghost")},
+                       {"projects/p/twirl", "projects/p/ghost"},
+                       rows));
+  });
+
+  // New with no path makes what the folder's menu offers by a line it sends, holding the
+  // folder's path whole; a blank in it splits the line's words (F-237). The fix moves
+  // this row.
+  bench.check("Files.cpp/Files::make_offered", [](Rows &rows) {
+    Framed frame(rows, "my p");
+    frame.typed_at = frame.project / "spin";
+    rows.row("1 new at my p/spin, a node of a .vert -> " +
+             frame.ran(made, {}, {"projects/my p/spin"}, rows));
   });
 }
 
