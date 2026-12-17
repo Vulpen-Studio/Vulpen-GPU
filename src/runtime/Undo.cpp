@@ -1100,18 +1100,21 @@ void Undo::bring_files_again(Step &step) {
 }
 
 // What a copy or a made folder left, deepest first, through the port, which takes a
-// folder its last file leaves.
+// folder its last file leaves. A link goes as itself, never what it leads to: a copy
+// brings a link as the link, and what it leads to, as a folder outside the project, is
+// none of the copy's.
 void Undo::remove_tree(const std::filesystem::path &path) {
   FilePort &files = *_recorded;
+  const bool linked = files.linked(path.string());
   // A copy of one file is a file, which no listing reads.
   std::error_code unread;
-  if (std::filesystem::is_directory(path, unread))
+  if (!linked && std::filesystem::is_directory(path, unread))
     for (std::string name : files.list(path.string())) {
       if (name.ends_with('/'))
         name.pop_back();
       remove_tree(path / name);
     }
-  if (there(path))
+  if (linked || there(path))
     files.remove(path.string());
 }
 

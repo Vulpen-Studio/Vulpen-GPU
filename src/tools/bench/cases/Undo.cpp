@@ -399,6 +399,21 @@ void cases(Bench &bench) {
       domain::Tree{},
       domain::InsidePath{},
       domain::InsidePath{});
+  // A copy brings a link as the link (F-235), so its undo takes the link alone: what it
+  // leads to, a folder outside the copy, stays whole. Before, undo walked into the link
+  // and deleted each file there, which no redo brings back.
+  bench.check("Undo.cpp/a copy of a folder holding a link", [](Rows &rows) {
+    rows.row(stepped(rows,
+                     {"kit/kit.comp=// kit", "outside/x=outside"},
+                     [](FilePort &files, const std::filesystem::path &folder) {
+                       std::error_code failed;
+                       std::filesystem::create_directory_symlink(
+                           "../outside", folder / "kit" / "assets", failed);
+                       if (failed)
+                         throw std::runtime_error("no link to a folder can be made here");
+                       files.copy((folder / "kit").string(), (folder / "kit2").string());
+                     }));
+  });
   bench.sweep(
       "Undo.cpp/a folder made",
       [](const Rows &rows, const std::vector<std::string> &tree, std::string_view made) {
