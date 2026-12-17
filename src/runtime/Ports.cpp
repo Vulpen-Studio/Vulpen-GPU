@@ -339,6 +339,10 @@ void Ports::make(std::string_view folder) {
   listing_changed(absolute(folder));
 }
 
+bool Ports::linked(std::string_view path) {
+  return Files::linked(absolute(path));
+}
+
 std::span<const Moved> Ports::moved() const {
   return _moved;
 }

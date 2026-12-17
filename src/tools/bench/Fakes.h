@@ -410,6 +410,9 @@ public:
     node_file(file);
     return file.index < versions.size() ? versions[file.index] : 0;
   }
+  bool linked(std::string_view path) override {
+    return Files::linked(path);
+  }
 
 private:
   const std::string &node_file(File file) const {

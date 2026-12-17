@@ -402,7 +402,7 @@ save a beside a.tmp/, a folder -> done; then [a.tmp/, a.tmp/keep=mine, a=2]
 ~([], "d/x", "x") -> "throws \"<here>/d/x: cannot be copied to <here>/x: No such file or directory\"; then []"
 
 ## Platform.cpp/Files::copy a link to the folder above
-copy fixtures/loop to <here>/copy -> throws "<root>/fixtures/loop: cannot be copied to <here>/copy: Too many levels of symbolic links"; then []
+copy fixtures/loop to <here>/copy -> done; then [copy/, copy/a=1, copy/up -> ..]
 
 ## Platform.cpp/Files::make
 (["a=1", "a.tmp=mine"], "") -> "throws \"<here>/ exists already\"; then [a.tmp=mine, a=1]"
