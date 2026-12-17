@@ -35,7 +35,8 @@ bool word_letter(char letter) {
 }
 
 // The sources below a folder, at any depth but the hidden folders', that may include a
-// header or a GLSL file: C++'s and the shaders'.
+// header or a GLSL file: C++'s and the shaders'; none through a link to a folder, whose
+// files are not the folder's to rewrite (F-235).
 void sources_below(VP::FilePort &files,
                    const std::filesystem::path &folder,
                    std::vector<std::filesystem::path> &found) {
@@ -52,7 +53,7 @@ void sources_below(VP::FilePort &files,
   for (const std::string &name : files.list(folder.string()))
     if (name.starts_with('.'))
       continue;
-    else if (name.ends_with('/'))
+    else if (name.ends_with('/') && !files.linked((folder / bare(name)).string()))
       sources_below(files, folder / bare(name), found);
     else if (std::ranges::find(sources,
                                std::filesystem::path(name).extension().string()) !=

@@ -599,6 +599,9 @@ public:
   std::string first_bytes(std::string_view file, std::size_t most) override {
     return read(file).substr(0, most);
   }
+  bool linked(std::string_view path) override {
+    return Files::linked(path);
+  }
 
 private:
   const std::string &node_file(File file) const {

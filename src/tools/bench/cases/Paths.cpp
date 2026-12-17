@@ -72,6 +72,9 @@ public:
   std::string first_bytes(std::string_view file, std::size_t most) override {
     return _files.first_bytes(file, most);
   }
+  bool linked(std::string_view path) override {
+    return _files.linked(path);
+  }
 
 private:
   SandboxFiles _files;

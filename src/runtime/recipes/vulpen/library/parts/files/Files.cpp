@@ -254,7 +254,8 @@ bool named(const VP::View &view, std::string_view node) {
 }
 
 // Each folder a folder holds, at any depth, as the path at holds it once brought there,
-// parents first.
+// parents first; a link to a folder, which a copy brings as the link, is one and holds
+// none (F-235).
 template <class Add>
 void each_below(VP::FilePort &files,
                 const std::filesystem::path &from,
@@ -263,7 +264,8 @@ void each_below(VP::FilePort &files,
   for (const std::string &name : files.list(from.string()))
     if (name.ends_with('/')) {
       add(at / bare(name));
-      each_below(files, from / bare(name), at / bare(name), add);
+      if (!files.linked((from / bare(name)).string()))
+        each_below(files, from / bare(name), at / bare(name), add);
     }
 }
 
@@ -934,7 +936,9 @@ class Files final : public VP::Operator {
     const std::optional<Kept> kept = trash_for(call, left, path);
     const bool folder = listed(files, path, "/");
     const std::optional<std::string> node = folder ? node_at(left) : std::nullopt;
-    const std::size_t held = folder ? count(files, path) : 0;
+    // A link holds nothing a remove takes: the link goes, what it leads to stays (F-235).
+    const bool link = files.linked(path.string());
+    const std::size_t held = folder && !link ? count(files, path) : 0;
     const std::string some = std::format("{} file{}", held, held == 1 ? "" : "s");
     if (held > 0 && !force)
       throw std::runtime_error(
@@ -955,10 +959,11 @@ class Files final : public VP::Operator {
     } else
       remove_all(files, path);
     keep(files, above);
-    call.reply(std::format("{} {}{}{}{}{}",
+    call.reply(std::format("{} {}{}{}{}{}{}",
                            kept ? "removed" : "deleted",
                            shown(path),
                            folder ? "/" : "",
+                           link ? ", a link, what it leads to as it was" : "",
                            held == 0 ? "" : " and " + some,
                            node ? std::format(", node {}", *node) : "",
                            saved) +
@@ -1018,17 +1023,23 @@ class Files final : public VP::Operator {
       files.make(folder->string());
   }
 
-  // The files a folder holds, and those the folders in it hold.
+  // The files a folder holds, and those the folders in it hold; a link, to a file or a
+  // folder, is one, as remove takes the link and leaves what it leads to (F-235).
   static std::size_t count(VP::FilePort &files, const std::filesystem::path &folder) {
     std::size_t held = 0;
     for (const std::string &name : files.list(folder.string()))
-      held += name.ends_with('/') ? count(files, folder / bare(name)) : 1;
+      held += name.ends_with('/') && !files.linked((folder / bare(name)).string())
+                  ? count(files, folder / bare(name))
+                  : 1;
     return held;
   }
 
   // Deepest first, as the port takes a folder its last file leaves empty, then the folder
-  // itself, unless that took it already.
+  // itself, unless that took it already. A link, a folder's too, goes as the link, so
+  // nothing it leads to, outside the folder, is ever deleted through it (F-235).
   static void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
+    if (files.linked(folder.string()))
+      return files.remove(folder.string());
     for (const std::string &name : files.list(folder.string()))
       if (name.ends_with('/'))
         remove_all(files, folder / bare(name));

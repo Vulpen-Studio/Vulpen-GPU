@@ -1208,7 +1208,9 @@ void Files::clear(const std::filesystem::path &folder) {
 }
 
 // A temp a killed run of the same process id left goes first, so it never blocks the
-// next. A copy inside what it copies would copy itself without end.
+// next. A copy inside what it copies would copy itself without end. A link inside is
+// copied as the link, never what it leads to, which may be a folder of gigabytes or one
+// the copy is inside of (F-235).
 void Files::copy(const std::filesystem::path &from, const std::filesystem::path &to) {
   std::error_code failed;
   if (std::filesystem::exists(to, failed))
@@ -1222,7 +1224,11 @@ void Files::copy(const std::filesystem::path &from, const std::filesystem::path 
   if (!failed && to.has_parent_path())
     std::filesystem::create_directories(to.parent_path(), failed);
   if (!failed)
-    std::filesystem::copy(from, temp, std::filesystem::copy_options::recursive, failed);
+    std::filesystem::copy(from,
+                          temp,
+                          std::filesystem::copy_options::recursive |
+                              std::filesystem::copy_options::copy_symlinks,
+                          failed);
   if (!failed)
     rename_over(temp, to, failed);
   if (failed) {
@@ -1242,6 +1248,13 @@ void Files::rename(const std::filesystem::path &from, const std::filesystem::pat
     std::filesystem::rename(from, to, failed);
   if (failed)
     fail("{}: cannot be renamed to {}: {}", from.string(), to.string(), failed.message());
+}
+
+bool Files::linked(const std::filesystem::path &path) {
+  std::error_code none;
+  const std::filesystem::file_status own = std::filesystem::symlink_status(path, none);
+  return std::filesystem::exists(own) &&
+         own.type() != std::filesystem::status(path, none).type();
 }
 
 // A folder there already is refused as a file there is, so a folder made is always a new

@@ -53,7 +53,9 @@ std::filesystem::path tree(const Rows &rows) {
        "recipes/vulpen/library/parts/files/start/Name.h.in=// Name of <node>\n"});
 }
 
-// A remove's folder in a trash, by the time it went, as <stamp>, which each run moves.
+// A remove's folder in a trash, by the time it went, with the number a second remove in
+// the same second takes, which a run may or may not meet, as <stamp>, which each run
+// moves.
 std::string unstamped(std::string text) {
   constexpr std::string_view shape = "00000000T000000Z";
   for (std::size_t at = 0; at + shape.size() <= text.size(); ++at) {
@@ -62,8 +64,15 @@ std::string unstamped(std::string text) {
       stamp = shape[in] == '0'
                   ? std::isdigit(static_cast<unsigned char>(text[at + in])) != 0
                   : text[at + in] == shape[in];
-    if (stamp)
-      text.replace(at, shape.size(), "<stamp>");
+    if (!stamp)
+      continue;
+    std::size_t end = at + shape.size();
+    if (end + 1 < text.size() && text[end] == '-' &&
+        std::isdigit(static_cast<unsigned char>(text[end + 1])) != 0)
+      for (++end;
+           end < text.size() && std::isdigit(static_cast<unsigned char>(text[end]));)
+        ++end;
+    text.replace(at, end - at, "<stamp>");
   }
   return text;
 }
@@ -239,11 +248,12 @@ bool linked(const std::filesystem::path &target, const std::filesystem::path &li
 } // namespace
 
 void cases(Bench &bench) {
-  // A folder in a project that is a link to a folder elsewhere lists as a folder, and
-  // remove walks it: remove force puts the link in the trash, and the frame that prunes
-  // the trash past 30 days deletes what the link reaches, outside the project, with no
-  // line and no undo; a remove in the trash deletes it at once (F-235). The fix moves
-  // these rows: the canaries outside stay whole.
+  // A folder in a project that is a link to a folder elsewhere lists as a folder; a
+  // remove takes the link and leaves what it leads to, as the frame that prunes the trash
+  // past 30 days and a remove in the trash do, and a copy brings the link, never what it
+  // leads to: the canaries outside stay whole. Before, each walked into the link, and the
+  // prune and the remove in the trash deleted what it reached, with no line and no undo
+  // (F-235).
   bench.check("Files.cpp/Files::remove", [](Rows &rows) {
     Framed frame(rows);
     const std::filesystem::path old =
@@ -257,7 +267,8 @@ void cases(Bench &bench) {
     const std::vector<std::string_view> shown{"outside", "old"};
     rows.row("1 remove assets, a link to outside -> " +
              frame.ran(removed, {frame.at("assets")}, shown, rows));
-    rows.row("2 remove force assets -> " +
+    linked(frame.place / "outside", frame.project / "assets");
+    rows.row("2 remove force assets, linked again -> " +
              frame.ran(forced, {frame.at("assets")}, shown, rows));
     rows.row("3 the frame after, the trash's remove of 20261101 past 30 days -> " +
              frame.cooked(shown));
@@ -268,6 +279,15 @@ void cases(Bench &bench) {
         "4 remove force of assets in the trash -> " +
         frame.ran(
             forced, {(old.parent_path() / bare(kept) / "assets").string()}, shown, rows));
+    const std::filesystem::path kit = frame.project / "kit";
+    Files::save(kit / "kit.comp", "// kit\n");
+    if (!linked(frame.place / "outside", kit / "assets"))
+      return rows.row("no link to a folder can be made here");
+    rows.row("5 copy kit kit2, kit holding a link to outside -> " +
+             frame.ran(copied,
+                       {frame.at("kit"), frame.at("kit2")},
+                       {"outside", "projects/p/kit2"},
+                       rows));
   });
 
   // New makes a file from its start and adds the node its folder is; but a line whose

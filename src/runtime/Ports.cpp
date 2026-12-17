@@ -416,6 +416,11 @@ void Ports::make(std::string_view folder) {
   listing_changed(absolute(folder));
 }
 
+// Kept apart, the player's copy where it has one, as read takes it.
+bool Ports::linked(std::string_view path) {
+  return Files::linked(readable(absolute(path)));
+}
+
 std::span<const Moved> Ports::moved() const {
   return _moved;
 }
