@@ -3690,8 +3690,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The file the editor shows goes into a new editor, in a panel of its own beside the
   // target; then it closes in the editor it left, so a file is open in one editor at a
   // time. A file with changes stays, as closing it would drop them; so does one not on
-  // disk, as a tab new's with no name yet, which the new editor could not read: it comes
-  // empty beside it.
+  // disk, as a tab new's with no name yet, which the new editor could not read: a tab of
+  // its own with no name yet opens there instead, as tab new opens one, once the new
+  // editor is bound, as it is none before.
   void move_file(VP::Call &call,
                  VP_VIEW::Editor &editor,
                  const std::string &panel,
@@ -3705,8 +3706,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::filesystem::path path(file);
     const std::vector<std::string> beside =
         call.files().list(path.parent_path().string());
-    if (std::ranges::find(beside, path.filename().string()) == beside.end())
+    if (std::ranges::find(beside, path.filename().string()) == beside.end()) {
+      _showing = {.line = std::format("{}: tab new {}", _view, text), .binds = _binds};
       return;
+    }
     send(call, std::format("param set {} file {}", text, file));
     send(call, std::format("close {}", file));
   }
@@ -4264,8 +4267,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::string _focus_seen; // the node in focus as the frame before found it
   bool _focus_known = false; // whether a focus was seen since this part bound
   const VP_VIEW::Typed *_typed = nullptr; // so too
-  // How often it was bound, and the line showing a conversation's tab moved, which waits
-  // for the bind after the move, as the bind counted then; none for none.
+  // How often it was bound, and the line showing a conversation's tab moved, or opening a
+  // tab in an editor a split added, which waits for the bind after the move, as the bind
+  // counted then; none for none.
   std::uint64_t _binds = 0;
   struct Showing {
     std::string line;
