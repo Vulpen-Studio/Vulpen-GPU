@@ -1070,7 +1070,6 @@ class Files final : public VP::Operator {
       throw std::runtime_error(std::format("{} is not there", shown(path)));
     const std::optional<Held> left = held_by(call, path);
     check_kept(call, left, path, false);
-    const std::optional<std::filesystem::path> above = node_folder_above(left, path);
     const std::optional<Kept> kept = trash_for(call, left, path);
     const bool folder = listed(files, path, "/");
     const std::optional<std::string> node = folder ? node_at(left) : std::nullopt;
@@ -1096,7 +1095,6 @@ class Files final : public VP::Operator {
       filled.push_back(kept->trash);
     } else
       remove_all(files, path);
-    keep(files, above);
     call.reply(std::format("{} {}{}{}{}{}{}",
                            kept ? "removed" : "deleted",
                            shown(path),
@@ -1141,24 +1139,6 @@ class Files final : public VP::Operator {
               path.lexically_relative(root);
           !there(call.files(), kept))
         return Kept{trash, kept};
-  }
-
-  // The folder a path is in when it is a node's, which stays while the node does (RV08),
-  // though the port takes a folder the last of what it held leaves empty, as remove
-  // ./file.txt of its last file took it, the node left with none. Asked before the
-  // remove's edit, which may replace the view held.
-  static std::optional<std::filesystem::path>
-  node_folder_above(const std::optional<Held> &left, const std::filesystem::path &path) {
-    if (!left || left->inside.empty() ||
-        !node_at(Held{left->name, left->view, left->inside.parent_path()}))
-      return std::nullopt;
-    return path.parent_path();
-  }
-
-  static void keep(VP::FilePort &files,
-                   const std::optional<std::filesystem::path> &folder) {
-    if (folder && !there(files, *folder))
-      files.make(folder->string());
   }
 
   // The files a folder holds, and those the folders in it hold; a link, to a file or a
