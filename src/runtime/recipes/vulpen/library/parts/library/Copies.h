@@ -197,12 +197,14 @@ std::string fingerprint(VP::FilePort &files, const Copy &copy) {
   for (const Inner *const inner : nodes) {
     const VP::Node &node = inner->node;
     // No instance_count hashes as 0, as it did while the word took only a number, so a
-    // drop made before keeps its fingerprint.
+    // drop made before keeps its fingerprint; a count port, a name, hashes where the
+    // count does, which is 0 beside one, so a drop counting by a number keeps its too.
     hash_in(hash,
             std::format("node {} {} {} {} {}",
                         inner->name,
                         node.operator_name,
-                        node.invocations,
+                        node.invocations_port.empty() ? std::to_string(node.invocations)
+                                                      : node.invocations_port,
                         node.vertex_count,
                         node.instance_count.empty() ? "0" : node.instance_count));
     // Hashed only when given, so a drop made before the word keeps its fingerprint.
