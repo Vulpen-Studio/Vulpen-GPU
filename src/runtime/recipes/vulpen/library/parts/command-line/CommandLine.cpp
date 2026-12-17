@@ -618,6 +618,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // it is or add to first, so what it talks to is asked only once they send it (A00).
     _starts = node.sets("starts") ? node.param<std::string>("starts") : std::string();
     _fix_word = node.sets("fixes") ? node.param<std::string>("fixes") : std::string();
+    // A line sent before shows its rest as a ghost only with ghost=yes, none unless set.
+    const std::string ghosts =
+        node.sets("ghost") ? node.param<std::string>("ghost") : "no";
+    check_word("ghost", ghosts, {"yes", "no"});
+    _ghosts = ghosts == "yes";
     // Only the one on the terminal registers help, complete and clear, as a command has
     // one owner; a terminal in a window sends them as it sends any line.
     if (!_window) {
@@ -4141,7 +4146,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     _ghost_for = _field.line;
     _ghost.clear();
-    if (!_window || _field.line.empty() || sticky_head(_field.line) > 0)
+    if (!_ghosts || !_window || _field.line.empty() || sticky_head(_field.line) > 0)
       return;
     std::size_t tried = 0;
     for (auto each = _history.rbegin(); each != _history.rend() && tried < ghost_tries;
@@ -4859,6 +4864,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // none.
   std::string _ghost_for;
   std::string _ghost;
+  bool _ghosts = false;             // the ghost param: yes shows one
   std::vector<std::string> _sticky; // the words that stay typed, from its sticky param
   std::string _starts;              // the word starting a conversation, its starts param
   std::string _fix_word;            // the word a problem offers, its fixes param
