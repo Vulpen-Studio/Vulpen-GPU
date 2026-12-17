@@ -307,6 +307,41 @@ void cases(Bench &bench) {
              frame.ran(made, {"zz-r", "Mine/zz-r3"}, "recipes/Mine", rows));
     rows.row("15 zz-r custom/ZZ-R, custom and mine holding zz-r -> " +
              frame.ran(made, {"zz-r", "custom/ZZ-R"}, "recipes/custom", rows));
+    // The library part's own name, which the engine reads in no group but vulpen's
+    // (F-197): taken there, so no group gets a recipe of it.
+    for (const std::string_view word : {"library", "custom/library", "mine/library"})
+      rows.row(std::format(
+          "16 docs {} -> {}",
+          word,
+          frame.ran(made, {"docs", std::string(word)}, "recipes/custom", rows)));
+  });
+
+  // A recipe made again stays the kind it was made: a part made again as a component,
+  // its files gone from the node and a use dropped inside it, and a component made again
+  // as a part, its uses gone and a file given it (F-196).
+  bench.check("Library.cpp/Library::make", [](Rows &rows) {
+    Framed frame(rows);
+    plant_pair(frame.recipes);
+    const std::filesystem::path project = frame.place / "projects" / "p";
+    rows.row("1 zz-r, no name -> " + frame.ran(made, {"zz-r"}, "recipes/custom", rows));
+    Files::remove(project / "zz-r" / "one.txt");
+    Files::remove(project / "zz-r" / "two.txt");
+    Manifest::refresh(frame.project);
+    rows.row("2 recipe drop notes zz-r.n -> " +
+             frame.ran(dropped, {"notes", "zz-r.n"}, "projects/p/zz-r", rows));
+    rows.row("3 zz-r made again, a component now -> " +
+             frame.ran(made, {"zz-r"}, "recipes/custom", rows));
+    rows.row("4 pair -> " + frame.ran(dropped, {"pair"}, "projects/p/pair", rows));
+    apply(frame.project, "node remove keep pair.a");
+    apply(frame.project, "node remove keep pair.b");
+    for (const std::string_view inner : {"a", "b"})
+      Files::remove(project / "pair" / inner / "notes.txt");
+    Files::save(project / "pair" / "own.txt", "its own\n");
+    Manifest::refresh(frame.project);
+    rows.row(
+        "5 pair vulpen/pair, its uses gone and a file given it -> " +
+        frame.ran(
+            made, {"pair", "vulpen/pair"}, "recipes/vulpen/library/components", rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves
@@ -403,6 +438,23 @@ void cases(Bench &bench) {
     Files::save(frame.place / "projects" / "p" / "pair" / "a" / "notes.txt", "mine\n");
     rows.row("3 pair.a's notes.txt changed in the view, the load's check -> " +
              frame.cooked(rows));
+    // A component made again using a drop of itself, or of one using it, would never
+    // load again, its old manifest gone (F-195).
+    Files::save(frame.place / "projects" / "p" / "pair" / "a" / "notes.txt",
+                "the library's\n");
+    const std::string dropped_c = frame.ran(dropped, {"pair2", "pair.c"}, shown, rows);
+    rows.row("4 recipe drop pair2 pair.c, then pair made again -> " + dropped_c + " -> " +
+             frame.ran(made, {"pair", "pair2"}, shown, rows));
+    Files::save(frame.recipes / "custom" / "outer" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"outer\"]\n\n[node "
+                "\"outer.in\"]\nrecipe = pair2\n");
+    apply(frame.project, "node remove keep pair.c");
+    for (const std::string_view inner : {"a", "b"})
+      Files::remove(frame.place / "projects" / "p" / "pair" / "c" / inner / "notes.txt");
+    Manifest::refresh(frame.project);
+    const std::string dropped_d = frame.ran(dropped, {"outer", "pair.d"}, shown, rows);
+    rows.row("5 recipe drop outer pair.d, outer using pair2, then pair made again -> " +
+             dropped_d + " -> " + frame.ran(made, {"pair", "pair2"}, shown, rows));
   });
 
   // A drop's own connections are what it copied; but one an outside reader joined is
