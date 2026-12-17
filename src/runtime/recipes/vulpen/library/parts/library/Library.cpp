@@ -792,12 +792,14 @@ class Library final : public VP::Operator {
       if (!held)
         brought.push_back(file);
     }
-    if (holds(files, target.folder, VP::manifest_file)) {
-      const Copy old = recipe(files, target);
-      for (const std::string &file : old.nodes.front().node.files)
-        if (std::ranges::find(node.files, file) == node.files.end())
+    // A node's files as its manifest lists them (Manifest.cpp's listed), read from the
+    // folder rather than the old recipe, which a re-make mends where it no longer reads.
+    if (holds(files, target.folder, VP::manifest_file))
+      for (const std::string &file : files.list(target.folder.string()))
+        if (!file.ends_with('/') && !file.starts_with('.') && !file.ends_with('~') &&
+            file != VP::manifest_file &&
+            std::ranges::find(node.files, file) == node.files.end())
           files.remove((target.folder / file).string());
-    }
     for (const std::string &file : node.files)
       files.save((target.folder / file).string(),
                  files.read((node.folder / file).string()));
