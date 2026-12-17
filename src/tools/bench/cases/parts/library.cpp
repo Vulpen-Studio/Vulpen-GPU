@@ -314,6 +314,10 @@ void cases(Bench &bench) {
                 "// once #include \"contracts/Gone.h\"\n");
     rows.row("3 custom/inc, whose C++ names contracts/Gone.h in a comment -> " +
              frame.ran(dropped, {"custom/inc"}, "projects/p", rows));
+    frame.project.children.push_back(
+        Child{.name = "kid", .file = frame.place / "projects" / "kid" / "view.vlp"});
+    rows.row("4 notes kid, the view hosting a view kid from another folder -> " +
+             frame.ran(dropped, {"notes", "kid"}, "projects/p", rows));
   });
 
   // A sync brings a drop up to its recipe while the copy is as it was, so the view's own
@@ -356,8 +360,11 @@ void cases(Bench &bench) {
     Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// two\n");
     rows.row("3 sync probe, the recipe's shader changed since -> " +
              frame.ran(synced, {"probe"}, shown, rows));
+    Files::save(probe / "probe.comp", "#include \"contracts/Gone.glsl\"\n// three\n");
+    rows.row("4 sync probe, the recipe's shader now including a contract nowhere -> " +
+             frame.ran(synced, {"probe"}, shown, rows));
     Files::save(frame.place / "projects" / "p" / "probe" / "probe.comp", "// mine\n");
-    rows.row("4 the view's probe.comp changed, the load's check -> " +
+    rows.row("5 the view's probe.comp changed, the load's check -> " +
              frame.cooked(rows));
   });
 
