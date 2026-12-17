@@ -847,7 +847,7 @@ class Agent final : public VP::Operator {
     call.files().save((_mailbox / to_agent / stop_name(chat->turn)).string(), "");
     for (const std::filesystem::path &file :
          typed_files(call.files(), _mailbox, chat->turn))
-      call.files().remove(file.string()); // what was typed meanwhile stops with it
+      remove_untaken(call.files(), file); // what was typed meanwhile stops with it
     chat->answering = false;
     chat->question.clear();
     waits(call.commands());
@@ -942,13 +942,17 @@ class Agent final : public VP::Operator {
 
   // The words after no go to Claude, as what to do instead; Claude Code's yes takes none.
   void answer(VP::Call &call, Chat &chat, std::span<const std::string_view> words) {
+    // The option as the bridge reads it, without the / act reads it alike after (F-332).
+    const std::string_view head = words.front();
+    const std::string_view option = head.substr(head.starts_with(own_mark) ? 1 : 0);
+    const std::string rest = VP::joined(words.subspan(1), " ");
     call.files().save((_mailbox / to_agent / (chat.question + ".answer")).string(),
-                      VP::joined(words, " "));
+                      std::format("{}{}{}", option, rest.empty() ? "" : " ", rest));
     receipt(call,
             chat,
             std::format("{}{} claude to {} in #{}",
                         step_mark,
-                        words.front() == "yes" ? "allowed" : "did not allow",
+                        option == "yes" ? "allowed" : "did not allow",
                         chat.asking,
                         chat.number));
     chat.question.clear();
@@ -1099,10 +1103,20 @@ class Agent final : public VP::Operator {
   // A stop its bridge never took, as ai stop sent after the end, goes with the turn
   // (A03); the port refuses to remove a file that is not there.
   void drop_stop(VP::FilePort &files, std::string_view turn) const {
-    const std::string name = stop_name(turn);
-    const std::vector<std::string> names = files.list((_mailbox / to_agent).string());
-    if (std::ranges::find(names, name) != names.end())
-      files.remove((_mailbox / to_agent / name).string());
+    remove_untaken(files, _mailbox / to_agent / stop_name(turn));
+  }
+
+  // A file of the mailbox the bridge may take meanwhile, as it takes what was typed while
+  // claude answers every fifth of a second: removed where it is still there, and one
+  // gone meanwhile, or never there, let be, so ai stop answers (F-334).
+  static void remove_untaken(VP::FilePort &files, const std::filesystem::path &file) {
+    try {
+      files.remove(file.string());
+    } catch (const std::runtime_error &) {
+      const std::vector<std::string> names = files.list(file.parent_path().string());
+      if (std::ranges::find(names, file.filename().string()) != names.end())
+        throw;
+    }
   }
 
   // What the saves line answers; none where no part answers it, as the cli alone seats
@@ -1194,10 +1208,13 @@ class Agent final : public VP::Operator {
   }
 
   // A stopped turn's lines never act. Claude changes no param of this node, as a mode
-  // that skips the person's questions, asks no ai of itself, and never ends the person's
-  // run or sources a file of lines unless they allowed it, as the bridge asks them first
-  // (A00). Its words part as the engine parts them, and type, which runs the rest of a
-  // line as typed, is looked past, so neither a tab nor type hides what a line does.
+  // that skips the person's questions, asks no ai of itself, presses no key as input
+  // does, which stands in for a window's keys and types into the person's terminal,
+  // whose enter runs the line as theirs, past this guard (F-333), and never ends the
+  // person's run or sources a file of lines unless they allowed it, as the bridge asks
+  // them first (A00). Its words part as the engine parts them, and type, which runs the
+  // rest of a line as typed, is looked past, so neither a tab nor type hides what a line
+  // does.
   std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (const Chat *const chat = _chats.of_turn(turn);
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
@@ -1207,9 +1224,11 @@ class Agent final : public VP::Operator {
       if (first && (word.ends_with(':') || word == "type"))
         continue;
       if (word == _name ||
-          (first && (word == "ai" || ((word == "quit" || word == "source") && !allowed))))
-        return std::format("claude runs no line on {}, no ai, and no quit or source the "
-                           "person did not allow",
+          (first && (word == "ai" || word == "input" ||
+                     ((word == "quit" || word == "source") && !allowed))))
+        return std::format("claude runs no line on {}, no ai, no input, which presses "
+                           "the person's keys, and no quit or source the person did not "
+                           "allow",
                            _name);
       first = false;
     }
