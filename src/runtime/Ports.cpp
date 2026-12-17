@@ -255,7 +255,9 @@ Ports::Open &Ports::opened(File file) {
 
 // A file that is gone reads as empty, and is read again once it is back. One that
 // changed but cannot be read keeps what it read last and is read again the next frame,
-// for unread_frames_most frames before its node hears why.
+// for unread_frames_most frames before its node hears why; one with no last reading, as
+// at its open, throws at once, so a node opening what it cannot read hears it as it
+// binds (A02).
 void Ports::refresh(Open &open) {
   std::error_code gone;
   const std::filesystem::path path = readable(open.path);
@@ -267,7 +269,7 @@ void Ports::refresh(Open &open) {
     try {
       text = read(path.string());
     } catch (const std::runtime_error &) {
-      if (++open.unread < unread_frames_most)
+      if (open.version > 0 && ++open.unread < unread_frames_most)
         return;
       open.unread = 0;
       throw;

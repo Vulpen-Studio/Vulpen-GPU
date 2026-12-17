@@ -355,7 +355,9 @@ void cases(Bench &bench) {
   });
 
   // A node's file: shared by every node that opens it, compared with the disk once a
-  // frame, empty while it is gone and read again once it is back.
+  // frame, empty while it is gone and read again once it is back; one that cannot be
+  // read throws at its open, and one read before keeps its text a while, as a program
+  // replacing it holds it a moment on Windows, then throws.
   bench.check("Ports.cpp/files the nodes open", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {"a=1"});
     const std::string said = rows.quiet([&] {
@@ -390,6 +392,23 @@ void cases(Bench &bench) {
       show_text("closed by both", second);
       const File none = rig.ports.open(folder / "nothing");
       show_text("a file that is not there", none);
+      text += std::format("a folder opened: {}\n",
+                          VP::bench::said([&] { rig.ports.open(folder); }));
+      Files::save(folder / "c", "5");
+      const File kept = rig.ports.open(folder / "c");
+      Files::remove(folder / "c");
+      Files::make(folder / "c");
+      std::size_t frames = 0;
+      std::string ran = "done";
+      std::string read;
+      for (; ran == "done" && frames < 100; ++frames) {
+        rig.ports.frame();
+        ran = VP::bench::said([&] { read = port.text(kept); });
+      }
+      text += std::format("c read, then a folder: reads {} for {} frames, then {}\n",
+                          escaped(read),
+                          frames - 1,
+                          ran);
       return text + "on disk: " + here(tree_of(folder), folder) + "\n";
     });
     for (const auto piece : std::views::split(said, '\n'))

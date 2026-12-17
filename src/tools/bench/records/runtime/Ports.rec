@@ -206,13 +206,15 @@ window title a  named window -> named the window a named window; no window is op
 
 ## Ports.cpp/files the nodes open
 a file that is not there: done, reads ""
+a folder opened: throws "<here>: cannot be read"
 back: done, reads "3"
+c read, then a folder: reads "5" for 59 frames, then throws "<here>/c: cannot be read"
 changed on disk, the same frame: done, reads "1"
 closed by both: throws "a file this node did not open when it last bound", reads ""
 closed by one node: done, reads "4"
 first read: done, reads "1"
 gone: done, reads ""
-on disk: [a=4]
+on disk: [a=4, c/]
 opened twice: the same file true
 saved through the port: done, reads "4"
 the next frame: done, reads "2"
