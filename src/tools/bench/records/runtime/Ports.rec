@@ -534,7 +534,7 @@ save over a file -> done; moved []; relisted false; then [mirror/, mirror/v/, mi
 ("input key down f13") -> "throws \"f13 is no key: a key is named by the character it print...]; pointer (0,0)" (320 characters, hash d9854fed15f550f6)
 ("input key down nokey") -> "throws \"nokey is no key: a key is named by the character it pri...]; pointer (0,0)" (322 characters, hash 047085aa71f8c08a)
 ("input key down space") -> "done; then [key down \"space\"]; pointer (0,0)"
-("input key down") -> "throws \"input key down does not fit the usage `input key down <...]; pointer (0,0)" (161 characters, hash 85cc991997134b43)
+("input key down") -> "throws \"input key down does not fit the usage `input key down <value>`: <value> is missing\"; then []; pointer (0,0)"
 ("input key up f12") -> "done; then [key up \"f12\"]; pointer (0,0)"
 ("input pointer 1 2") -> "done; then [pointer (1,2)]; pointer (1,2)"
 ("input pointer 1,5 2") -> "throws \"1,5 is not a finite number\"; then []; pointer (0,0)"

@@ -492,9 +492,9 @@ struct Commands::Spec {
                            : "");
   }
 
-  // What a refusal adds for the placeholders a line stops short of: which they are, and
-  // the help line that says what goes there, as a placeholder names only the kind of
-  // word, so <value> alone never says that a side goes there (RV10).
+  // What a refusal adds for the placeholders a line stops short of: which they are, as
+  // the usage it names says where each goes (RV10). It names no command to ask, as help
+  // is a part's, which a run may not hold (V05).
   std::string too_few(std::span<const std::string_view> arguments,
                       std::size_t least) const {
     if (arguments.size() >= least)
@@ -502,16 +502,8 @@ struct Commands::Spec {
     std::string missing;
     for (std::size_t at = arguments.size(); at < least; ++at)
       missing.append(missing.empty() ? "<" : " <").append(kind_of(at)).append(">");
-    std::string named;
-    for (const std::string_view word : words_in(usage)) {
-      if (word.starts_with('<') || word.starts_with('['))
-        break;
-      named.append(named.empty() ? "" : " ").append(word);
-    }
-    return std::format(": {} {} missing; `help {}` says what goes there",
-                       missing,
-                       least - arguments.size() == 1 ? "is" : "are",
-                       named);
+    return std::format(
+        ": {} {} missing", missing, least - arguments.size() == 1 ? "is" : "are");
   }
 };
 
