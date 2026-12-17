@@ -114,8 +114,8 @@ std::optional<std::pair<std::string, std::string>> running(VP::Call &call,
 
 // The kind of panel the editor open hands a file to sits in, as its app names it by the
 // kind param of the node named, or, where the desk named left that panel out, of the
-// node in its place in another desk; else the recipe's name given, as the part goes by
-// with none.
+// node in its place in another desk; else the kind given: the window_kind param's, for a
+// node gone, or the recipe's name, as the part goes by with none.
 std::string
 kind_named(const VP::View &view, std::string_view named, std::string_view own) {
   if (const std::string_view kind = held_param(view, named, kind_param); !kind.empty())
@@ -211,6 +211,10 @@ class Editor final : public VP::Operator {
     // the desk shown has none names; unset, that node's recipe's name.
     _images_kind = node.sets("images_kind") ? node.param<std::string>("images_kind")
                                             : std::string("image-file");
+    // The kind of panel the window param's node sits in where no node names it, as once
+    // panel close force let it go, which open brings back; unset, its recipe's name.
+    _window_kind = node.sets("window_kind") ? node.param<std::string>("window_kind")
+                                            : std::string("text");
     _name = node.name();
     _open = node.command("open [<path>]",
                          "opens a text file in the editor in a window while one runs, a "
@@ -243,7 +247,7 @@ class Editor final : public VP::Operator {
       readable(call, file);
       refuse_elsewhere(call, *window, file);
       const std::string kind =
-          kind_named(*call.view(window->first), window->second, "text");
+          kind_named(*call.view(window->first), window->second, _window_kind);
       const auto editor = of_desk_shown(call, *window, kind, kind);
       handed(call,
              kind,
@@ -397,6 +401,7 @@ class Editor final : public VP::Operator {
   std::string _window;
   std::string _images;
   std::string _images_kind;
+  std::string _window_kind;
   std::string _name;
   VP::Command _open;
   struct Waiting {

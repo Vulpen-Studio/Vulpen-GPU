@@ -119,7 +119,8 @@ Params every() {
   return {{"program", "code"},
           {"window", "ide:editor"},
           {"images", "ide:viewer"},
-          {"images_kind", "output"}};
+          {"images_kind", "output"},
+          {"window_kind", "editor"}};
 }
 
 } // namespace
@@ -159,10 +160,22 @@ void cases(Bench &bench) {
     open({(frame.place / "zero.bin").string()}, "a file with a zero byte");
     open({(frame.place / "latin.txt").string()}, "a file in Latin-1");
     open({(frame.place / "utf8.txt").string()}, "a file in UTF-8");
-    rows.row(
-        "a file, the ide naming no kind -> " +
-        frame.opened(
-            {(frame.place / "main" / "Main.cpp").string()}, {"ide"}, rows, true, {{"editor", ""}, {"viewer", ""}}, false));
+    rows.row("a file, the ide naming no kind, the part's window_kind naming it -> " +
+             frame.opened({(frame.place / "main" / "Main.cpp").string()},
+                          {"ide"},
+                          rows,
+                          true,
+                          {{"editor", ""}, {"viewer", ""}},
+                          false));
+    Framed bare(
+        rows, {{"program", "code"}, {"window", "ide:editor"}, {"images", "ide:viewer"}});
+    rows.row("a file, neither the ide nor the part naming a kind -> " +
+             bare.opened({(bare.place / "main" / "Main.cpp").string()},
+                         {"ide"},
+                         rows,
+                         true,
+                         {{"editor", ""}, {"viewer", ""}},
+                         false));
     rows.row(
         "a file, the editor let go, as panel close force does -> " +
         frame.opened(
