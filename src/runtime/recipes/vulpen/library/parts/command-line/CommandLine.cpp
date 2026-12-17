@@ -536,14 +536,35 @@ std::vector<std::string> names(std::string_view word,
   return names;
 }
 
-// The longest start the words share.
+// The start of the character a place is in, stepping back off the bytes that only
+// continue one, so an edit or a move never cuts a UTF-8 character in two (F-271); the
+// end for a place past it.
+std::size_t character_start(std::string_view text, std::size_t place) {
+  place = std::min(place, text.size());
+  while (place > 0 && place < text.size() && continues(text[place]))
+    --place;
+  return place;
+}
+
+// The place past the character at a place; the end for a place at or past it.
+std::size_t character_end(std::string_view text, std::size_t place) {
+  if (place >= text.size())
+    return text.size();
+  ++place;
+  while (place < text.size() && continues(text[place]))
+    ++place;
+  return place;
+}
+
+// The longest start the words share, ending where a character does: two names that
+// first differ inside a character share only the bytes before it (F-271).
 std::string_view shared_start(std::span<const std::string_view> words) {
   std::string_view shared = words.front();
   for (const std::string_view word : words.subspan(1)) {
     const auto differs = std::ranges::mismatch(shared, word).in1;
     shared = shared.substr(0, static_cast<std::size_t>(differs - shared.begin()));
   }
-  return shared;
+  return shared.substr(0, character_start(words.front(), shared.size()));
 }
 
 // Where a terminal's text goes in its area, in pixels: the columns of text, where text
@@ -1867,13 +1888,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                _field.caret == hang(_field.line)) // the head goes whole, as it shows
       drop_head();
     else if (key == "backspace" && _field.caret > 0) {
-      const std::size_t from =
-          _control ? word_before(_field.line, _field.caret) : _field.caret - 1;
+      const std::size_t from = _control ? word_before(_field.line, _field.caret)
+                                        : character_start(_field.line, _field.caret - 1);
       _field.line.erase(from, std::exchange(_field.caret, from) - from);
     } else if (key == "delete" && _field.caret < _field.line.size())
       _field.line.erase(_field.caret,
-                        _control ? word_after(_field.line, _field.caret) - _field.caret
-                                 : 1);
+                        (_control ? word_after(_field.line, _field.caret)
+                                  : character_end(_field.line, _field.caret)) -
+                            _field.caret);
     else if (const std::string_view rest = ghost(); key == "right" && !rest.empty()) {
       _field.line.append(rest);
       _field.caret = _field.line.size();
@@ -1921,11 +1943,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (key == "left")
       return _field.caret == 0 ? 0
              : _control        ? word_before(_field.line, _field.caret)
-                               : _field.caret - 1;
+                               : character_start(_field.line, _field.caret - 1);
     if (key == "right")
       return _field.caret == _field.line.size() ? _field.caret
              : _control                         ? word_after(_field.line, _field.caret)
-                                                : _field.caret + 1;
+                        : character_end(_field.line, _field.caret);
     if (key != "home" && key != "end")
       return std::nullopt;
     if (_control)
@@ -3963,13 +3985,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const Wrapped &each = _field.wrapped[row];
     // Within the line as it is: a line brought since the field last wrapped, in the frame
     // of a press, is wrapped only at the next lay_out.
-    std::size_t place =
+    return character_start(
+        _field.line,
         std::min({each.from + static_cast<std::size_t>(std::max(across, 0.0f)),
                   last_place(each),
-                  _field.line.size()});
-    while (place > 0 && continues(_field.line[place]))
-      --place;
-    return place;
+                  _field.line.size()}));
   }
 
   // Up and down move the caret a row of the field, to the column nearest the one it was
@@ -3983,7 +4003,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (up ? row == 0 : row + 1 >= _field.wrapped.size())
       return false;
     const Wrapped &to = _field.wrapped[up ? row - 1 : row + 1];
-    _field.caret = std::min(to.from + column, last_place(to));
+    _field.caret =
+        character_start(_field.line, std::min(to.from + column, last_place(to)));
     return true;
   }
 
