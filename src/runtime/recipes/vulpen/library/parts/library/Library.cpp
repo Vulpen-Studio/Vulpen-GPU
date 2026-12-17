@@ -830,6 +830,8 @@ class Library final : public VP::Operator {
                                   : free_recipe(files, *node);
     const Found target = target_of(files, named, part, *node);
     const bool again = holds(files, target.folder, VP::manifest_file);
+    if (again)
+      check_kind(files, target, part, root);
     // Read before the node set below, which replaces the view.
     const std::string made =
         std::format("{} recipe {} of node {}{}, which is a drop of it now",
@@ -962,6 +964,32 @@ class Library final : public VP::Operator {
                       from_recipes(folder),
                       node.name));
     return {std::move(folder), group, name};
+  }
+
+  // A recipe made again stays the kind it was made (RV06), as a part's folder holds files
+  // a component would keep as its own, and vulpen's library keeps each kind in a folder
+  // of its own (F-196). Its kind as its manifest is written, a part one node and a
+  // component its own and its uses'; one that no longer reads is mended whatever it was.
+  void check_kind(VP::FilePort &files,
+                  const Found &target,
+                  bool part,
+                  std::string_view root) const {
+    std::size_t nodes = 0;
+    try {
+      nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes.size();
+    } catch (const std::exception &) {
+      return;
+    }
+    if (nodes == 0 || (nodes == 1) == part)
+      return;
+    throw std::runtime_error(std::format(
+        "recipe {} is a {} and node {} a {} now, and a recipe stays the kind it was made "
+        "(RV06): recipe make {} <name> makes a recipe of its own",
+        from_recipes(target.folder),
+        part ? "component" : "part",
+        root,
+        part ? "part" : "component",
+        root));
   }
 
   // Where a contract or shared code goes in vulpen's library, as a drop finds it (RV05,
@@ -1102,6 +1130,14 @@ class Library final : public VP::Operator {
                   .nodes = {VP::Node{.name = std::string(name)}}};
     for (const VP::Node *const use : uses) {
       const std::string from = use->recipe.substr(0, use->recipe.find(fingerprint_mark));
+      if (const std::optional<std::string> through = reaching(files, from, name))
+        throw std::runtime_error(std::format(
+            "{} is a drop of {}{}, and a recipe that uses itself never loads (RV06): "
+            "recipe make {} <name> makes a recipe of its own",
+            use->name,
+            from,
+            through->empty() ? "" : std::format(", which uses {}", *through),
+            root));
       if (fingerprint(files,
                       copy_in(files, graph, graph.file.parent_path(), use->name)) !=
           use->recipe.substr(use->recipe.find(fingerprint_mark) + 1))
@@ -1128,6 +1164,23 @@ class Library final : public VP::Operator {
       made.connections.push_back(std::move(connection));
     }
     files.save(made, (folder / VP::manifest_file).string());
+  }
+
+  // Whether the recipe a use names is the one made, as empty, or uses it at any depth, as
+  // the made one's name, read as the engine unfolds each use, naming its recipe on the
+  // use's own node: saved so, the recipe made would use itself and never load (F-195).
+  std::optional<std::string>
+  reaching(VP::FilePort &files, std::string_view from, std::string_view made) const {
+    if (from == made)
+      return std::string();
+    const VP::View graph =
+        files.manifest((find(files, from).folder / VP::manifest_file).string());
+    if (std::ranges::any_of(graph.nodes, [&](const VP::Node &node) {
+          return std::string_view(node.recipe)
+                     .substr(0, node.recipe.find(fingerprint_mark)) == made;
+        }))
+      return std::string(made);
+    return std::nullopt;
   }
 
   // The params a use gives its recipe: each the view sets on the use, or on a node
