@@ -578,8 +578,13 @@ public:
     for (std::string &line : Manifest::save(moved))
       dropped.push_back(std::move(line));
   }
-  View manifest(std::string_view) override {
-    throw std::logic_error("the bench's files read no manifest");
+  // As Ports reads one: loaded, each node's files listed from its folder, and unfolded,
+  // a recipe's uses from the recipes' folder its path is in (Manifest::root).
+  View manifest(std::string_view file) override {
+    View view = Manifest::load(std::filesystem::path(file));
+    Manifest::refresh(view);
+    Recipes recipes;
+    return Manifest::flatten(view, recipes);
   }
   void make(std::string_view folder) override {
     Files::make(folder);
