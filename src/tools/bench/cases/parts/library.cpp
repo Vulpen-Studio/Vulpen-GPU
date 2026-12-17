@@ -132,6 +132,21 @@ void apply(View &view, std::string_view line) {
   }
 }
 
+// Vulpen's part probe, which counts its invocations by its port rays, its C++ and shader
+// including a contract of the library and its C++ the library's shared code; its folder.
+std::filesystem::path plant_probe(const std::filesystem::path &recipes) {
+  const std::filesystem::path library = recipes / "vulpen" / "library";
+  const std::filesystem::path probe = library / "parts" / "probe";
+  Files::save(probe / "view.vlp",
+              "[manifest]\nversion = 1\n\n[node \"probe\"]\ninvocations = rays\n");
+  Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// one\n");
+  Files::save(probe / "Probe.cpp",
+              "#include \"contracts/Sample.h\"\n#include \"shared/Thing.h\"\n");
+  Files::save(library / "contracts" / "Sample.h", "// sample one\n");
+  Files::save(library / "contracts" / "Sample.glsl", "// sample one\n");
+  return probe;
+}
+
 // Vulpen's component pair: two uses of notes, the one's port joined to the other's.
 void plant_pair(const std::filesystem::path &recipes) {
   Files::save(
@@ -303,42 +318,46 @@ void cases(Bench &bench) {
 
   // A sync brings a drop up to its recipe while the copy is as it was, so the view's own
   // change is never lost; but a count port is no part of a fingerprint, so a person's
-  // change of it reads as none and a sync puts the recipe's back (F-185), and contracts
-  // and shared code are no part of it either, so a recipe's change of them never comes,
-  // and no answer says so (F-189). The fixes move these rows.
+  // change of it reads as none, and a sync after the recipe changed puts the recipe's
+  // back (F-185). The fix moves these rows.
   bench.check("Library.cpp/Library::sync", [](Rows &rows) {
     Framed frame(rows);
-    const std::filesystem::path library = frame.recipes / "vulpen" / "library";
-    const std::filesystem::path probe = library / "parts" / "probe";
-    Files::save(probe / "view.vlp",
-                "[manifest]\nversion = 1\n\n[node \"probe\"]\ninvocations = rays\n");
-    Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// one\n");
-    Files::save(probe / "Probe.cpp",
-                "#include \"contracts/Sample.h\"\n#include \"shared/Thing.h\"\n");
-    Files::save(library / "contracts" / "Sample.h", "// sample one\n");
-    Files::save(library / "contracts" / "Sample.glsl", "// sample one\n");
-    const std::vector<std::string_view> shown{
-        "projects/p/probe", "projects/p/contracts", "projects/p/shared"};
-    rows.row("1 probe, counting its invocations by its port rays, its C++ and shader "
-             "including a contract and its C++ shared code -> " +
-             frame.ran(dropped, {"probe"}, shown, rows));
+    const std::filesystem::path probe = plant_probe(frame.recipes);
+    rows.row("1 probe, counting its invocations by its port rays -> " +
+             frame.ran(dropped, {"probe"}, "projects/p/probe", rows));
     rows.row("2 sync probe, nothing changed -> " +
-             frame.ran(synced, {"probe"}, shown, rows));
+             frame.ran(synced, {"probe"}, "projects/p/probe", rows));
     apply(frame.project, "node set probe invocations=pixels");
     rows.row("3 invocations=pixels set in the view, the load's check -> " +
              frame.cooked(rows));
     Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// two\n");
     rows.row("4 sync probe, the recipe's shader changed since -> " +
+             frame.ran(synced, {"probe"}, "projects/p/probe", rows));
+  });
+
+  // What a drop or sync writes: the nodes' files, and each contract and shared file they
+  // include that the view lacks; one the view has stays (V03). But a fingerprint holds
+  // nodes' files alone, so a recipe's change of a contract never comes, and no answer
+  // says so (F-189). The fix moves these rows.
+  bench.check("Library.cpp/Library::write", [](Rows &rows) {
+    Framed frame(rows);
+    const std::filesystem::path probe = plant_probe(frame.recipes);
+    const std::filesystem::path contracts =
+        frame.recipes / "vulpen" / "library" / "contracts";
+    const std::vector<std::string_view> shown{
+        "projects/p/probe", "projects/p/contracts", "projects/p/shared"};
+    rows.row(
+        "1 probe, its C++ and shader including a contract and its C++ shared code -> " +
+        frame.ran(dropped, {"probe"}, shown, rows));
+    Files::save(contracts / "Sample.h", "// sample two\n");
+    Files::save(contracts / "Sample.glsl", "// sample two\n");
+    rows.row("2 sync probe, the library's contract Sample changed since -> " +
              frame.ran(synced, {"probe"}, shown, rows));
-    Files::save(library / "contracts" / "Sample.h", "// sample two\n");
-    Files::save(library / "contracts" / "Sample.glsl", "// sample two\n");
-    rows.row("5 sync probe, the library's contract Sample changed since -> " +
-             frame.ran(synced, {"probe"}, shown, rows));
-    Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// three\n");
-    rows.row("6 sync probe, the recipe's shader changed again -> " +
+    Files::save(probe / "probe.comp", "#include \"contracts/Sample.glsl\"\n// two\n");
+    rows.row("3 sync probe, the recipe's shader changed since -> " +
              frame.ran(synced, {"probe"}, shown, rows));
     Files::save(frame.place / "projects" / "p" / "probe" / "probe.comp", "// mine\n");
-    rows.row("7 the view's probe.comp changed, the load's check -> " +
+    rows.row("4 the view's probe.comp changed, the load's check -> " +
              frame.cooked(rows));
   });
 
