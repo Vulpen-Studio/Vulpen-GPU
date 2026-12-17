@@ -728,17 +728,49 @@ class Library final : public VP::Operator {
     if (name == VP::contracts_folder || name == VP::shared_folder)
       throw std::runtime_error(std::format(
           "{}/ is where {} keeps what its recipes share (RV05, RV09)", name, group));
+    std::vector<Found> same;
     for (const std::string &other : groups(files))
       for (Found &found : recipes_in(files, other))
-        if (found.name == name) {
-          if (node.recipe.substr(0, node.recipe.find(fingerprint_mark)) != name)
-            throw std::runtime_error(std::format(
-                "recipe {} is there already: recipe drop {} <name> uses it, and a "
-                "drop of it is made a recipe again where it is",
-                from_recipes(found.folder),
-                name));
-          return std::move(found);
-        }
+        if (found.name == name)
+          same.push_back(std::move(found));
+    // A name a recipe has is the one in the group a line names, never the first group's
+    // found, as when vulpen's library gains a part named like a person's own recipe; a
+    // line naming none takes the one group holding it, and of two neither (A02).
+    if (!same.empty()) {
+      const bool named_group = in_kind || slash != rest.npos;
+      const auto named = std::ranges::find(same, group, &Found::group);
+      Found &held = named == same.end() ? same.front() : *named;
+      if (node.recipe.substr(0, node.recipe.find(fingerprint_mark)) != name)
+        throw std::runtime_error(std::format(
+            "recipe {} is there already: recipe drop {}/{} <name> uses it, and "
+            "a drop of it is made a recipe again where it is",
+            from_recipes(held.folder),
+            held.group,
+            name));
+      if (named_group && named == same.end())
+        throw std::runtime_error(std::format(
+            "{} is {}, not {}'s, and a recipe's name is one: recipe make {} {}/{} "
+            "saves it there again, and recipe make {} <name> makes a recipe of its own",
+            name,
+            from_recipes(held.folder),
+            group,
+            node.name,
+            held.group,
+            name,
+            node.name));
+      if (!named_group && same.size() > 1)
+        throw std::runtime_error(std::format("{} is a recipe of {} and of {}: recipe "
+                                             "make {} {}/{} or {}/{} names one",
+                                             name,
+                                             same[0].group,
+                                             same[1].group,
+                                             node.name,
+                                             same[0].group,
+                                             name,
+                                             same[1].group,
+                                             name));
+      return std::move(held);
+    }
     // A new recipe's folder is its own: one there already, holding no recipe, as a
     // person's notes in custom/docs/, keeps its files (A02).
     std::filesystem::path folder =
