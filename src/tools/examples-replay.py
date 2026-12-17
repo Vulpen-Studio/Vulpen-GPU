@@ -213,10 +213,15 @@ def drew(png: Path) -> bool:
 def stages_checked(example: Example, run: "Run", findings: list["Finding"],
                    shots: dict[str, Path]) -> None:
     """Once the build is idle and the last snapshot saved, every set as it binds: each
-    whole draw drew its picture, and every other set warns naming the files new writes to
-    make it whole, a lone .vert or .frag that too; nothing else, and none refused. Then
-    the project goes."""
+    whole draw drew its picture, and every other set warned, in the example, naming the
+    files new writes to make it whole, a lone .vert or .frag that too; nothing else as the
+    last line binds them all again, and none refused. Then the project goes."""
     said = run.send(settled("disconnect stage"))
+    # A warning is said once, as its node first binds, until that node changes (A02), so
+    # the sets' warnings are looked for in all the example said.
+    with run.said.open(errors="replace") as text:
+        text.seek(run.begun)
+        warned = bound(text.read().splitlines(), example.copy)
     wanted = ["node shot: picture samples no image"]
     for name in ("".join(letters) for count in range(1, len(STAGES) + 1)
                  for letters in itertools.combinations(STAGES, count)):
@@ -229,7 +234,7 @@ def stages_checked(example: Example, run: "Run", findings: list["Finding"],
     findings.extend(Finding(example.name, "a set of stages met what it should not", [met])
                     for met in problems if not any(want in met for want in wanted))
     findings.extend(Finding(example.name, "a set of stages did not warn so", [want])
-                    for want in wanted if not any(want in met for met in problems))
+                    for want in wanted if not any(want in met for met in warned))
     findings.extend(Finding(example.name, f"{name} drew no picture", [str(shot)])
                     for name, shot in shots.items() if not shot.exists() or not drew(shot))
     run.send(gone(example.copy))
@@ -1081,6 +1086,7 @@ class Run:
         self.barriers = 0
         self.building = False
         self.last = ""  # the line sent last, which a run that ends names
+        self.begun = 0  # where in said the example replayed now began
         self.problems: list[tuple[str, list[str]]] = []
         (scratch / "setup.txt").write_text(SETUP)
         env = {key: value for key, value in os.environ.items()
@@ -1361,6 +1367,7 @@ def main() -> None:
             for example in chosen:
                 at = example.name
                 print(f"{example.name}: {len(example.steps)} steps", flush=True)
+                run.begun = run.read
                 for step in example.steps:
                     sent += len(step.lines)
                     judge(example.name, step, run.send(step), findings)
