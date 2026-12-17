@@ -395,6 +395,22 @@ void cases(Bench &bench) {
     rows.row("2 docs.in joined to pair's own connection link, the load's check -> " +
              frame.cooked(rows));
     rows.row("3 sync pair -> " + frame.ran(synced, {"pair"}, "projects/p/pair", rows));
+    const std::filesystem::path pair =
+        frame.recipes / "vulpen" / "library" / "components" / "pair" / "view.vlp";
+    Files::save(
+        pair,
+        "[manifest]\nversion = 1\n\n[node \"pair\"]\n\n[node \"pair.a\"]\nrecipe = "
+        "notes\n\n[node \"pair.b\"]\nrecipe = notes\n\n[node \"pair.c\"]\nrecipe = "
+        "notes\n\n[connection \"link\"]\nfrom = pair.a.out\nto = pair.b.in\n");
+    rows.row("4 sync pair, the recipe given a node c since -> " +
+             frame.ran(synced, {"pair"}, "projects/p/pair", rows));
+    Files::save(
+        pair,
+        "[manifest]\nversion = 1\n\n[node \"pair\"]\n\n[node \"pair.a\"]\nrecipe = "
+        "notes\n\n[node \"pair.b\"]\nrecipe = notes\n\n[node \"pair.c\"]\nrecipe = "
+        "notes\n");
+    rows.row("5 sync pair, the recipe's connection link gone since -> " +
+             frame.ran(synced, {"pair"}, "projects/p/pair", rows));
   });
 }
 
