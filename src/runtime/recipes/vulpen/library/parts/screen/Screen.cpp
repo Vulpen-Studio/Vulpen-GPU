@@ -17,9 +17,11 @@ namespace {
 // giveth light unto all that are in the house." Matthew 5:15
 
 // Room for every terminal its area shows at once. Their text shares the window's cells,
-// and a 4K window holds 480 by 135 cells of 8 by 16 pixels, so its characters fit one
-// terminal's room. Their rows add up where they stand side by side, so the Rects and
-// Labels, under a dozen and half a dozen a row, get room for two tall windows' rows.
+// and a 4K window holds 480 by 120 cells of 8 by 18 pixels, the ide's font at its own
+// size, so its characters fit one terminal's room. Their rows add up where they stand
+// side by side, so the Rects and Labels, under a dozen and half a dozen a row, get room
+// for two tall windows' rows. A font zoomed out, or a larger window, holds more cells
+// than that, and what is past the room is cut (take).
 constexpr std::uint32_t rows_most = 2 * 254;
 constexpr std::uint32_t rect_room = 16 * rows_most;
 constexpr std::uint32_t label_room = 8 * rows_most;
@@ -38,8 +40,8 @@ struct Taken {
 // not empty, so a terminal keeps no GPU buffer and a tab behind another costs none
 // (C10). The project, not the place, says whose, as a desk without a terminal panel has
 // no room for one. The terminals cook before it, as the chain it reads comes from the
-// last of them. A terminal whose text its room cannot take shows none of it, said once
-// (A02).
+// last of them. What its room cannot take is cut, a terminal's last text first, said
+// once (A02).
 class Screen final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _project = node.param<std::string>("project");
@@ -59,7 +61,8 @@ class Screen final : public VP::Operator {
           shows(drawn.area) && terminal->project() == _project &&
           !take(drawn, rects, labels, characters, taken) && !std::exchange(_warned, true))
         frame.log(VP::Level::warn,
-                  std::format("{} draws more than the screen holds, so none of it shows",
+                  std::format("{} draws more than the screen holds, so the last of its "
+                              "text is cut",
                               terminal->name()));
     frame.write(_rects, taken.rects);
     frame.write(_labels, taken.labels);
@@ -72,33 +75,47 @@ class Screen final : public VP::Operator {
     return area.extent.x > 0 && area.extent.y > 0;
   }
 
-  // What a terminal drew, after what it took before: each Label's first and each
-  // Character's label counted on from there. Whether all of it fit.
+  // What a terminal drew, after what it took before, as much of it as the room left
+  // holds: its first Rects, its ground the first, and its Labels in turn with their
+  // Characters, a Label cut where the room ends, as Labels cuts a part's own text
+  // (shared/Labels.h). So a terminal past the room loses its last text, never its ground.
+  // Each Label's first and each Character's label counted on from what it took before.
+  // Whether all of it fit.
   static bool take(const VP_VIEW::Drawn &drawn,
                    std::span<VP_VIEW::Rect> rects,
                    std::span<VP_VIEW::Label> labels,
                    std::span<VP_VIEW::Character> characters,
                    Taken &taken) {
-    if (taken.rects + drawn.rects.size() > rects.size() ||
-        taken.labels + drawn.labels.size() > labels.size() ||
-        taken.characters + drawn.characters.size() > characters.size())
-      return false;
-    std::ranges::copy(drawn.rects,
+    const std::size_t rect_count =
+        std::min(drawn.rects.size(), rects.size() - taken.rects);
+    const std::size_t label_count =
+        std::min(drawn.labels.size(), labels.size() - taken.labels);
+    // A terminal writes each Label's Characters after the one's before, so the Labels
+    // taken own the Characters before the first one left out.
+    const std::size_t character_count =
+        std::min(label_count < drawn.labels.size() ? drawn.labels[label_count].first
+                                                   : drawn.characters.size(),
+                 characters.size() - taken.characters);
+    std::ranges::copy(drawn.rects.first(rect_count),
                       rects.begin() + static_cast<std::ptrdiff_t>(taken.rects));
-    for (std::size_t at = 0; at < drawn.labels.size(); ++at) {
+    for (std::size_t at = 0; at < label_count; ++at) {
       VP_VIEW::Label label = drawn.labels[at];
-      label.first += static_cast<std::uint32_t>(taken.characters);
+      const std::size_t first = std::min<std::size_t>(label.first, character_count);
+      label.count = static_cast<std::uint32_t>(
+          std::min<std::size_t>(label.count, character_count - first));
+      label.first = static_cast<std::uint32_t>(taken.characters + first);
       labels[taken.labels + at] = label;
     }
-    for (std::size_t at = 0; at < drawn.characters.size(); ++at) {
+    for (std::size_t at = 0; at < character_count; ++at) {
       VP_VIEW::Character character = drawn.characters[at];
       character.label += static_cast<std::uint32_t>(taken.labels);
       characters[taken.characters + at] = character;
     }
-    taken.rects += drawn.rects.size();
-    taken.labels += drawn.labels.size();
-    taken.characters += drawn.characters.size();
-    return true;
+    taken.rects += rect_count;
+    taken.labels += label_count;
+    taken.characters += character_count;
+    return rect_count == drawn.rects.size() && label_count == drawn.labels.size() &&
+           character_count == drawn.characters.size();
   }
 
   std::string _project; // the view its desk is for, as its terminals' project param
