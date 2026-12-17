@@ -760,6 +760,18 @@ class Files final : public VP::Operator {
       call.files().copy(from.string(), to.string());
     } else {
       const bool recipe = recipe_folder(call.files(), from);
+      if (const std::optional<std::filesystem::path> other =
+              recipe ? recipe_named(call.files(), to.filename().string(), from)
+                     : std::nullopt)
+        throw std::runtime_error(std::format(
+            "{} names recipe {} already{}, and a recipe is found by its name alone, so "
+            "the users of {} would run that one: name it otherwise",
+            to.filename().string(),
+            shown(*other),
+            other->filename() == to.filename()
+                ? ""
+                : ", but for case, as Windows and macOS read names",
+            from.filename().string()));
       std::vector<User> users =
           recipe ? users_of(call.files(), from.filename().string(), from)
                  : std::vector<User>();
@@ -793,6 +805,34 @@ class Files final : public VP::Operator {
                          parts[1] == "library" &&
                          (parts[2] == "parts" || parts[2] == "components");
     return (grouped || library) && listed(files, folder / VP::manifest_file, "");
+  }
+
+  // The folder of a recipe named so but the one at own, in vulpen's library's kinds or a
+  // group, names compared but for case, as Windows and macOS read them: the engine finds
+  // a recipe by its name alone, vulpen's library first (Manifest.cpp recipe_folder), so a
+  // second of a name is one its users never reach (F-197); none where none is.
+  std::optional<std::filesystem::path>
+  recipe_named(VP::FilePort &files,
+               std::string_view name,
+               const std::filesystem::path &own) const {
+    const std::filesystem::path library = _recipes / "vulpen" / "library";
+    std::vector<std::filesystem::path> tops{library / "parts", library / "components"};
+    for (const std::string &group : files.list(_recipes.string()))
+      if (group.ends_with('/') && group != "vulpen/" && !group.starts_with('.'))
+        tops.push_back(_recipes / group.substr(0, group.size() - 1));
+    for (const std::filesystem::path &top : tops) {
+      std::vector<std::string> folders;
+      for (std::string entry : files.list(top.string()))
+        if (entry.ends_with('/')) {
+          entry.pop_back();
+          folders.push_back(std::move(entry));
+        }
+      if (const std::optional<std::string> held = listed_as(folders, name))
+        if (const std::filesystem::path folder = top / *held;
+            folder != own && listed(files, folder / VP::manifest_file, ""))
+          return folder;
+    }
+    return std::nullopt;
   }
 
   // A manifest that uses a recipe, as written, by its file.
