@@ -250,6 +250,13 @@ void cases(Bench &bench) {
     Files::save(made_at / "view.vlp", "[node \"other\"]\n");
     rows.row("3 made again, its view.vlp naming another node -> " +
              frame.ran(made, {"zz-r"}, "recipes/custom", rows));
+    plant_probe(frame.recipes);
+    const std::filesystem::path project = frame.place / "projects" / "p";
+    Files::save(project / "contracts" / "sample.h", "// the view's sample\n");
+    Files::save(project / "zz-r" / "one.txt", "#include \"contracts/sample.h\"\n");
+    rows.row("4 made again, one.txt including contracts/sample.h, the library holding "
+             "contracts/Sample.h -> " +
+             frame.ran(made, {"zz-r"}, "recipes/custom", rows));
   });
 
   // Where a recipe made goes: never into a folder that holds files and no recipe, a
@@ -294,6 +301,12 @@ void cases(Bench &bench) {
         "12 notes vulpen/notes, that drop again -> " +
         frame.ran(
             made, {"notes", "vulpen/notes"}, "recipes/vulpen/library/parts/notes", rows));
+    rows.row("13 zz-r Contracts -> " +
+             frame.ran(made, {"zz-r", "Contracts"}, "recipes/custom", rows));
+    rows.row("14 zz-r Mine/zz-r3, mine holding recipes -> " +
+             frame.ran(made, {"zz-r", "Mine/zz-r3"}, "recipes/Mine", rows));
+    rows.row("15 zz-r custom/ZZ-R, custom and mine holding zz-r -> " +
+             frame.ran(made, {"zz-r", "custom/ZZ-R"}, "recipes/custom", rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves
@@ -318,6 +331,14 @@ void cases(Bench &bench) {
         Child{.name = "kid", .file = frame.place / "projects" / "kid" / "view.vlp"});
     rows.row("4 notes kid, the view hosting a view kid from another folder -> " +
              frame.ran(dropped, {"notes", "kid"}, "projects/p", rows));
+    rows.row("5 notes Shared -> " +
+             frame.ran(dropped, {"notes", "Shared"}, "projects/p", rows));
+    plant_probe(frame.recipes);
+    Files::save(frame.place / "projects" / "p" / "contracts" / "sample.glsl",
+                "// the view's sample\n");
+    rows.row("6 probe, its shader including contracts/Sample.glsl, the view holding "
+             "contracts/sample.glsl -> " +
+             frame.ran(dropped, {"probe"}, "projects/p/contracts", rows));
   });
 
   // A sync brings a drop up to its recipe while the copy is as it was, so the view's own

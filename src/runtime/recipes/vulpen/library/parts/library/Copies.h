@@ -6,6 +6,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Hash.h"
+#include "shared/Paths.h"
 
 #include <algorithm>
 #include <cstddef>

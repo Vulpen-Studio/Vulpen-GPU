@@ -300,7 +300,7 @@ class Library final : public VP::Operator {
     for (std::size_t number = 1;; ++number) {
       std::string name = number == 1 ? base : std::format("{}{}", base, number);
       if (std::ranges::find(graph.nodes, name, &VP::Node::name) == graph.nodes.end() &&
-          !holds(call.files(), view, name + '/'))
+          !listed_as(call.files().list(view.string()), name))
         return name;
     }
   }
@@ -337,12 +337,14 @@ class Library final : public VP::Operator {
           "node {} is the project's top folder, which holds no recipe: name the drop "
           "otherwise",
           name));
-    if (name == VP::contracts_folder || name == VP::shared_folder)
-      throw std::runtime_error(
-          std::format("{}/ holds what the view's nodes share (RV05, RV09), so no node is "
-                      "named {}",
-                      name,
-                      name));
+    // In any case, as Windows and macOS read a folder Shared/ as shared/ (F-194).
+    for (const std::string_view kept : {VP::contracts_folder, VP::shared_folder})
+      if (same_name(name, kept))
+        throw std::runtime_error(
+            std::format("{}/ holds what the view's nodes share (RV05, RV09), so no node "
+                        "is named {}",
+                        kept,
+                        name));
     if (std::ranges::find(graph.nodes, name, &VP::Node::name) != graph.nodes.end())
       throw std::runtime_error(std::format("the view has a node {} already", name));
     if (std::ranges::find(graph.children, name, &VP::Child::name) != graph.children.end())
@@ -354,9 +356,17 @@ class Library final : public VP::Operator {
       throw std::runtime_error(
           std::format("{} is inside {}, which is no node", name, name.substr(0, dot)));
     const std::filesystem::path folder = view / VP::path_of(name);
-    if (holds(call.files(), folder.parent_path(), folder.filename().string() + '/'))
-      throw std::runtime_error(std::format(
-          "{} is a folder already, and a new node's folder is its own", folder.string()));
+    // A folder or a file of the name but for case is one on Windows and macOS (F-194).
+    if (const std::optional<std::string> as = listed_as(
+            call.files().list(folder.parent_path().string()), folder.filename().string()))
+      throw std::runtime_error(
+          *as == folder.filename().string() + '/'
+              ? std::format("{} is a folder already, and a new node's folder is its own",
+                            folder.string())
+              : std::format("{} would be one with {} on Windows and macOS, which read "
+                            "names but for case, and a new node's folder is its own",
+                            folder.string(),
+                            (folder.parent_path() / *as).string()));
   }
 
   // A recipe as a drop copies it: its own node, named like its folder, and the nodes
@@ -432,8 +442,18 @@ class Library final : public VP::Operator {
         if (holds(files, from.parent_path(), from.filename().string()))
           included.push_back(twin);
       }
-      if (holds(files, view / file.parent_path(), file.filename().string()))
+      if (const std::optional<std::string> as =
+              listed_as(files.list((view / file.parent_path()).string()),
+                        file.filename().string())) {
+        // The view's own but for case, which Windows and macOS would save over (F-194).
+        if (*as != file.filename().string())
+          throw std::runtime_error(std::format(
+              "the recipe includes {}, which would be one with the view's {} on Windows "
+              "and macOS, which read names but for case: name one of them apart",
+              file.generic_string(),
+              (file.parent_path() / *as).generic_string()));
         continue;
+      }
       std::string text = files.read(included_from(files, top, file).string());
       includes_of(text, file.parent_path(), included);
       saves.emplace_back(view / file, std::move(text));
@@ -833,14 +853,33 @@ class Library final : public VP::Operator {
           "which goes in custom/, or a group, a slash and such a name, as vulpen/<name> "
           "for vulpen's library",
           word));
-    if (name == VP::contracts_folder || name == VP::shared_folder)
+    // Names compared but for case, as Windows and macOS read them, so a recipe made on
+    // Linux is one a checkout there holds (F-194).
+    for (const std::string_view kept : {VP::contracts_folder, VP::shared_folder})
+      if (same_name(name, kept))
+        throw std::runtime_error(std::format(
+            "{}/ is where {} keeps what its recipes share (RV05, RV09)", kept, group));
+    const std::vector<std::string> held_groups = groups(files);
+    if (const std::optional<std::string> as = listed_as(held_groups, group);
+        as && *as != group)
       throw std::runtime_error(std::format(
-          "{}/ is where {} keeps what its recipes share (RV05, RV09)", name, group));
+          "group {} would be one with group {} on Windows and macOS, which read names "
+          "but for case: name it as {}, or otherwise",
+          group,
+          *as,
+          *as));
     std::vector<Found> same;
-    for (const std::string &other : groups(files))
+    for (const std::string &other : held_groups)
       for (Found &found : recipes_in(files, other))
         if (found.name == name)
           same.push_back(std::move(found));
+        else if (same_name(found.name, name))
+          throw std::runtime_error(std::format(
+              "recipe {} would be one with recipe {}/{} on Windows and macOS, which read "
+              "names but for case: name it otherwise",
+              name,
+              found.group,
+              found.name));
     // A name a recipe has is the one in the group a line names, never the first group's
     // found, as when vulpen's library gains a part named like a person's own recipe; a
     // line naming none takes the one group holding it, and of two neither (A02), and
@@ -943,7 +982,17 @@ class Library final : public VP::Operator {
       bool held = false;
       for (const std::filesystem::path &there :
            {top == _library ? in_library(file) : top / file, in_library(file)})
-        if (holds(files, there.parent_path(), there.filename().string())) {
+        if (const std::optional<std::string> as = listed_as(
+                files.list(there.parent_path().string()), there.filename().string())) {
+          // One with a file the library holds but for case, which Windows and macOS
+          // would save over (F-194).
+          if (*as != there.filename().string())
+            throw std::runtime_error(std::format(
+                "{} would be one with {} on Windows and macOS, which read names but for "
+                "case: include it as {}, or name it apart",
+                shown(view / file),
+                shown(there.parent_path() / *as),
+                *as));
           if (files.read(there.string()) != files.read((view / file).string()))
             throw std::runtime_error(
                 std::format("{} differs from {}, which recipes include: name it apart",
