@@ -237,8 +237,8 @@ void each_below(VP::FilePort &files,
 }
 
 // The node a folder in a view is, which the nodes a line adds take unless a node or a
-// folder before it is that node already. A folder whose name no node's could be is
-// refused before anything is written (A02).
+// folder before it is that node already. A folder whose name no node's could be, or a
+// view the view hosts has, is refused before anything is written (A02, F-236).
 void add_folder(std::vector<std::string> &nodes,
                 const Held &held,
                 const std::filesystem::path &inside) {
@@ -248,6 +248,14 @@ void add_folder(std::vector<std::string> &nodes,
     throw std::runtime_error(std::format(
         "{}/ at the top of view {} would be a node named {}, which is the top "
         "folder's: name the folder otherwise",
+        inside.generic_string(),
+        view.name,
+        *node));
+  if (node &&
+      std::ranges::find(view.children, *node, &VP::Child::name) != view.children.end())
+    throw std::runtime_error(std::format(
+        "{}/ in view {} would be a node named {}, a view it hosts: name the folder "
+        "otherwise",
         inside.generic_string(),
         view.name,
         *node));
@@ -576,7 +584,9 @@ class Files final : public VP::Operator {
     for (const auto &[path, text] : to_make(call, graphs)) {
       if (text)
         call.files().save(path.string(), *text);
-      else
+      // None was there as the line began, so a folder there now is one a file of the
+      // line was saved into (F-238).
+      else if (!there(call.files(), path))
         call.files().make(path.string());
       names.append(names.empty() ? "" : ", ").append(shown(path)).append(text ? "" : "/");
     }
@@ -777,6 +787,16 @@ class Files final : public VP::Operator {
           node));
     if (VP::within(*name, node))
       throw std::runtime_error(std::format("{} would be inside {} itself", *name, node));
+    // Its folder is not there, or the move would be refused, but the node may be, as
+    // one made by a line before its folder; checked before the folder moves (F-241).
+    if (named(*held.view, *name) ||
+        std::ranges::find(held.view->children, *name, &VP::Child::name) !=
+            held.view->children.end())
+      throw std::runtime_error(std::format(
+          "view {} has a node or view {} already, with no folder of its own: the rename "
+          "takes another name",
+          held.view->name,
+          *name));
     std::vector<Graphed> graphs;
     Graphed &graph = graphed(graphs, held.name);
     for (std::string &way : adopted(call, into, false, std::nullopt))

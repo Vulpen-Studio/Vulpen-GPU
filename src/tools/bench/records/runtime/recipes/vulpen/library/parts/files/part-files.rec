@@ -2,9 +2,9 @@
 
 ## Files.cpp/Files::make
 1 new glow/glow.comp -> sent ["p: node add glow invocations=64"]; answered ["made <here>/projects/p/glow/glow.comp, added node glow invocations=64"]; p's nodes [spin, glow]; projects/p/glow holds [glow.comp=// Name of glow\n]
-2 new a/b.comp a/ -> sent []; throws runtime_error: "<here>/projects/p/a exists already"; p's nodes [spin, glow]; projects/p/a holds [b.comp=// Name of a\n]
-3 new kid/x.comp, p hosting a view kid from another folder -> sent ["p: node add kid invocations=64"]; throws runtime_error: "two nodes or views are named kid"; p's nodes [spin, glow]; projects/p/kid holds [x.comp=// Name of kid\n]
-4 new spin/Spin.comp beside spin/spin.comp -> sent ["p: node set spin invocations=64"]; answered ["made <here>/projects/p/spin/Spin.comp, gave node spin invocations=64"]; p's nodes [spin, glow]; projects/p/spin holds [Spin.comp=// Name of spin\n, spin.comp=// spin\n]
+2 new a/b.comp a/ -> sent ["p: node add a invocations=64"]; answered ["made <here>/projects/p/a/b.comp, <here>/projects/p/a/, added node a invocations=64"]; p's nodes [spin, glow, a]; projects/p/a holds [b.comp=// Name of a\n]
+3 new kid/x.comp, p hosting a view kid from another folder -> sent []; throws runtime_error: "kid/ in view p would be a node named kid, a view it hosts: name the folder otherwise"; p's nodes [spin, glow, a]; projects/p/kid holds no folder
+4 new spin/Spin.comp beside spin/spin.comp -> sent ["p: node set spin invocations=64"]; answered ["made <here>/projects/p/spin/Spin.comp, gave node spin invocations=64"]; p's nodes [spin, glow, a]; projects/p/spin holds [Spin.comp=// Name of spin\n, spin.comp=// spin\n]
 
 ## Files.cpp/Files::make_offered
 1 new at my p/spin, a node of a .vert -> sent ["new <here>/projects/my p/spin/spin.frag"]; answered ["set"]; p's nodes [spin]; projects/my p/spin holds [spin.vert=// spin\n]
@@ -17,4 +17,4 @@
 
 ## Files.cpp/Files::rename_node
 1 rename spin twirl -> sent ["p: node remove keep spin", "p: node add twirl", "p: node move twirl ghost"]; answered ["renamed <here>/projects/p/spin/ to <here>/projects/p/twirl/, node spin to twirl"]; p's nodes [twirl, ghost]; projects/p/twirl holds [spin.comp=// spin\n]
-2 rename twirl ghost, ghost a node with no folder -> sent ["p: node remove keep twirl", "p: node add ghost"]; throws runtime_error: "two nodes or views are named ghost"; p's nodes [ghost]; projects/p/twirl holds no folder; projects/p/ghost holds [spin.comp=// spin\n]
+2 rename twirl ghost, ghost a node with no folder -> sent []; throws runtime_error: "view p has a node or view ghost already, with no folder of its own: the rename takes another name"; p's nodes [twirl, ghost]; projects/p/twirl holds [spin.comp=// spin\n]; projects/p/ghost holds no folder
