@@ -37,14 +37,15 @@ constexpr auto held_for = std::chrono::days(30);
 // each view goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
 // changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
-// which go with it.
+// which go with it; and where it was last asked in, as <number>.where.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
 constexpr std::string_view diff_extension = ".diff";
 constexpr std::string_view settings_extension = ".settings";
-constexpr std::array<std::string_view, 4> held_extensions{
-    log_extension, diff_extension, ".turns", settings_extension};
+constexpr std::string_view where_extension = ".where";
+constexpr std::array<std::string_view, 5> held_extensions{
+    log_extension, diff_extension, ".turns", settings_extension, where_extension};
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
@@ -65,6 +66,13 @@ struct Conversation {
   std::int64_t used = 0;
   std::size_t turns = 0;
   std::string words;
+};
+
+// Where a conversation was last asked in by a person: the view its lines go to, empty
+// for the start view, and the folder their paths count from, where ai was typed.
+struct Where {
+  std::string view;
+  std::string folder;
 };
 
 // A whole word as a number; none for any other word.
@@ -395,6 +403,24 @@ public:
     for (const auto &[view, number] : currents)
       text.append(std::format("{}{}{}\n", number, view.empty() ? "" : " ", view));
     files.save(path(current_file), text);
+  }
+
+  // As a person asks in a conversation, where they asked, so a turn it takes in another
+  // run, as a job's end asks it, goes where they would have it (F-330).
+  void keep_where(VP::FilePort &files, std::size_t number, const Where &where) const {
+    files.save(path(std::format("{}{}", number, where_extension)),
+               std::format("{}\n{}\n", where.view, where.folder));
+  }
+
+  // Where a conversation was last asked in; the start view and where vulpen started
+  // before a person asked in it, as a run before this file kept none.
+  Where where(VP::FilePort &files, std::size_t number) const {
+    const std::string name = std::format("{}{}", number, where_extension);
+    std::vector<std::string> rows = there(files, name)
+                                        ? rows_of_text(files.read(path(name)))
+                                        : std::vector<std::string>{};
+    rows.resize(std::max<std::size_t>(rows.size(), 2));
+    return {.view = std::move(rows[0]), .folder = std::move(rows[1])};
   }
 
 private:

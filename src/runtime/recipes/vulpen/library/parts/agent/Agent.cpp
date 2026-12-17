@@ -358,7 +358,8 @@ class Agent final : public VP::Operator {
   // it: so a terminal made anew, or a desk it comes to, holds what it said. Where no
   // terminal in a window shows a desk a view, as on the CLI, every view's rows show in
   // one. A turn it answers still acts where it was asked. With no view, held where it
-  // is, as what was typed meanwhile is asked.
+  // is, as what was typed meanwhile is asked, or, held anew, where it was last asked in,
+  // as a run before kept it; held anew, its paths count from where they did then.
   Chat &go_on(VP::FilePort &files,
               VP::CommandPort &commands,
               std::size_t number,
@@ -369,7 +370,9 @@ class Agent final : public VP::Operator {
       chat = &_chats.hold(number);
       chat->session = std::move(session);
       chat->said.hold(true, _held.log(files, number));
-      chat->view = chat->shown_in = view.value_or(std::string());
+      Where where = _held.where(files, number);
+      chat->view = chat->shown_in = view ? *view : std::move(where.view);
+      chat->folder = std::move(where.folder);
     }
     if (!view)
       return *chat;
@@ -584,6 +587,9 @@ class Agent final : public VP::Operator {
     chat.asked =
         first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     remember(call.files(), chat, false);
+    if (!retyped)
+      _held.keep_where(
+          call.files(), chat.number, {.view = chat.view, .folder = chat.folder});
     begin(call.commands(), chat.number);
     waits(call.commands());
     if (!retyped)
@@ -1323,12 +1329,19 @@ class Agent final : public VP::Operator {
   // A job's end, as its runner tells it: the line in the conversation that started it,
   // and what the job was to ask then, asked there as what was typed meanwhile is: taken
   // in at the next step of a turn that answers, else asked as the conversation's next
-  // turn. Where this run holds no such conversation, the line prints in none.
+  // turn. One the person left, or one of a run before, is held again where it was last
+  // asked in, as the job told claude and the person it would be asked (F-330). Where no
+  // such conversation is held any more, as one removed, the line prints in none.
   void job_ended(VP::Cook &frame, std::string_view text) {
     const std::string_view rest = after_first(text);
     const std::string line(first_line(rest));
     const std::string words(after_first(rest));
-    Chat *const chat = _chats.find(number_of<std::size_t>(first_line(text)).value_or(0));
+    const std::size_t number = number_of<std::size_t>(first_line(text)).value_or(0);
+    Chat *chat = _chats.find(number);
+    if (const std::optional<Conversation> found =
+            chat || number == 0 ? std::nullopt : _held.find(frame.files(), number))
+      chat =
+          &go_on(frame.files(), frame.commands(), number, found->session, std::nullopt);
     (chat ? chat->said : _plain).say(line);
     if (!chat || words.empty())
       return;
