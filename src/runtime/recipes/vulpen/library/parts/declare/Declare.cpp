@@ -480,23 +480,32 @@ std::vector<Source> declaring(VP::FilePort &files,
                                          shown(target.file),
                                          field.name,
                                          had->type));
+  const auto taken_over =
+      [](const Source &from, std::string_view type, const Source &to) {
+        return std::runtime_error(std::format(
+            "{} declares {} in a way {} cannot take over: declare it in a contract "
+            "both include (RV05)",
+            shown(from.file),
+            type,
+            shown(to.file)));
+      };
   const std::vector<Declared> copied = mine.empty() ? theirs : std::vector<Declared>();
   declare(target, copied, field, !others.empty());
   for (const Declared &each : copied)
     if (!give_type(files, target, each.type, declaring(files, others.front(), each.type)))
-      throw std::runtime_error(std::format(
-          "{} declares {} in a way {} cannot take over: declare it in a contract both "
-          "include (RV05)",
-          shown(others.front().file),
-          each.type,
-          shown(target.file)));
-  give_type(files, target, field.type, given);
+      throw taken_over(others.front(), each.type, target);
+  if (!give_type(files, target, field.type, given))
+    throw std::runtime_error(
+        std::format("{} is no type {} may declare", field.type, shown(target.file)));
+  // A type the target declares itself, as a struct and its buffer, the others cannot
+  // take: refused, as a copied one is, before a file is written (F-233).
   for (Source &other : others) {
     declare(other, {}, field, true);
-    give_type(files,
-              other,
-              field.type,
-              given.empty() ? declaring(files, target, field.type) : given);
+    if (!give_type(files,
+                   other,
+                   field.type,
+                   given.empty() ? declaring(files, target, field.type) : given))
+      throw taken_over(target, field.type, other);
   }
   others.insert(others.begin(), std::move(target));
   return others;
