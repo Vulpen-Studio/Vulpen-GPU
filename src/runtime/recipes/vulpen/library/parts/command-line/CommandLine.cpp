@@ -2022,10 +2022,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return key == "control" || key == "shift" || key == "alt" || key == "super";
   }
 
-  // The printable characters go in at the caret; the font draws no other.
+  // The printable characters go in at the caret, and those past ASCII, as a path or a
+  // question holds them, so the line sends what was typed (F-270): the font draws each
+  // byte of one as ?, as it does in the rows, and the edits step over it whole. Control
+  // codes go in none.
   void type(std::string_view text) {
     for (const char typed : text)
-      if (typed >= VP_VIEW::first_printable && typed <= VP_VIEW::last_printable)
+      if ((typed >= VP_VIEW::first_printable && typed <= VP_VIEW::last_printable) ||
+          static_cast<unsigned char>(typed) >= past_ascii)
         _field.line.insert(_field.caret++, 1, typed);
   }
 

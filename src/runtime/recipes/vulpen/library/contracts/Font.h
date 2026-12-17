@@ -11,8 +11,9 @@ namespace VP_VIEW {
 // "I am Alpha and Omega, the beginning and the end, the first and the last."
 // Revelation 22:13
 
-// The characters a font bakes, printable ASCII from the space to the tilde, and so what a
-// part that takes typed text keeps, since no other shows.
+// The characters a font bakes, printable ASCII from the space to the tilde. The glyphs
+// part draws each byte past them as ?, so a part that takes typed text may keep a
+// character past ASCII, as a path holds one, and show it so (F-270).
 inline constexpr char first_printable = ' ';
 inline constexpr char last_printable = '~';
 
