@@ -1443,12 +1443,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // leaves either as it is.
   void select_run(const Grid &grid, std::uint32_t presses) {
     const Mark pressed = mark_at(grid, true);
-    const std::string &row = _rows.scrollback[pressed.row - _rows.dropped].text;
+    const Shown *kept = kept_row(pressed.row);
+    if (!kept)
+      return;
+    const std::string &row = kept->text;
     const auto [from, to] = presses == 2 ? word_at(row, pressed.column)
                                          : std::pair{std::size_t{0}, row.size()};
     _rows.anchor = {pressed.row, from};
     _rows.end = {pressed.row, to};
     _rows.selecting = false;
+  }
+
+  // A row by its count from the first ever kept; none where the scrollback dropped it or
+  // holds none yet, as at the end mark_at gives over a tab shown this frame before its
+  // rows were wrapped, which may be a row a clear dropped (F-305).
+  const Shown *kept_row(std::size_t row) const {
+    return row >= _rows.dropped && row - _rows.dropped < _rows.scrollback.size()
+               ? &_rows.scrollback[row - _rows.dropped]
+               : nullptr;
   }
 
   // The place nearest the pointer in the rows shown: the row it is on, or the nearest,
@@ -3187,7 +3199,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (const auto fix = fix_at(grid); fix && VP_VIEW::contains(fix->second, _pointer))
       return Pointed{fix->first, {0, 0, Points::fix}};
     const Mark at = mark_at(grid, true);
-    const Shown &row = _rows.scrollback[at.row - _rows.dropped];
+    const Shown *kept = kept_row(at.row);
+    if (!kept)
+      return std::nullopt;
+    const Shown &row = *kept;
     if (row.look == Look::typed || row.look == Look::ran || row.look == Look::speaker)
       return std::nullopt;
     References found;
@@ -3317,15 +3332,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // nearest it in its block when one is. Paths count from where vulpen started, as
   // answers and Claude name them, so each is named from the folder the prompt shows.
   void open_reference(VP::Cook &frame, const Pointed &pointed) {
-    if (pointed.row < _rows.dropped ||
-        pointed.row - _rows.dropped >= _rows.scrollback.size())
+    const Shown *kept = kept_row(pointed.row);
+    if (!kept)
       return;
     if (pointed.reference.kind == Points::fix)
       return bring_line(fix_line(pointed.row), Way::begin);
     const Reference &reference = pointed.reference;
-    std::string_view word =
-        std::string_view(_rows.scrollback[pointed.row - _rows.dropped].text)
-            .substr(reference.from, reference.to - reference.from);
+    std::string_view word = std::string_view(kept->text)
+                                .substr(reference.from, reference.to - reference.from);
     if (reference.kind == Points::id) {
       if (const auto found = _ids.find(word); found != _ids.end())
         bring_line(std::format("jump {}:{}",
