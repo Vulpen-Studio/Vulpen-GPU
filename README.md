@@ -1,5 +1,5 @@
 <p align="center"><i>"And God said, Let there be light: and there was light."</i> Genesis 1:3</p>
-<b><br />
+<br />
 <h1 align="center">Vulpen-GPU</h1>
 
 
@@ -20,7 +20,7 @@
 
 <p align="center">
   <b><br />Write C++ and GLSL side by side. Wire them as a graph. Change them while they run.</b><br />
-  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows. For game developers, graphics programmers, artists making live visuals, researchers running simulations and GPU compute, and students learning how the GPU works.
+  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows. For game developers, graphics programmers, artists making live visuals, researchers running simulations, and students learning how the GPU works.
 </p>
 
 <p align="center">
@@ -53,24 +53,24 @@
 </td>
 <td width="33%" valign="top">
 <img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" /><br />
-<b>Every action is a command.</b><br /> The ide's presses and drags included: anything it does can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
+<b>Every action is a command.</b><br /> Anything the ide does, its presses and drags included, can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
 </td>
 </tr>
 </table>
 
 ## Features
 
-- **Realtime.** Live code edits: save C++ or GLSL while the project runs, and it swaps in.
-- **Fractal development.** Vulpen is fractal and extends itself from itself at the lowest possible abstraction level.
-- **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels. Vulpen places every Vulkan barrier.
-- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe of your own, which `recipe drop` brings into any project.
+- **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
+- **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs. [More below](#fractal-development).
+- **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels.
+- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe you can drop into any project.
 - **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
 - **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
 - **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
-- **Exportable.** `view export` builds a program of its own for Linux or Windows, shipping none of the project's code. Android soon.
-- **Extensive logging.** Every run's log names the machine and its GPU driver. A failure leaves its last lines and a session to replay, a crash its stack.
+- **Exportable.** `view export` builds a project as a program of its own, for Linux or Windows; its players get none of its source code. Android soon.
+- **Extensive logging.** Every run's log names the machine and its GPU driver. A failed run leaves its last lines and a session to replay; a crash leaves its stack as well.
 - **Broad hardware support.** Vulkan 1.1 and up: x64 and ARM64 processors on Linux, x64 on Windows, NVIDIA and AMD graphics cards, and even the CPU alone, with no graphics card, through lavapipe.
-- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make it fast to build with coding agents, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
+- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
 
 ## Quick start
 
@@ -90,10 +90,10 @@ cd Vulpen
 .\run.ps1                # builds the debug preset and opens the ide
 ```
 
-In the ide's terminal, type `view load ray-cubes`, then double-click a file in the graph to open it. Save a C++ or GLSL file while it runs and the running project swaps the change in.
+In the ide's terminal, type `view load ray-cubes`, then double-click a file in the graph to open it. Save a C++ or GLSL file, and the running project swaps the change in.
 
-- <kbd>F1</kbd> gives the project the whole window. <kbd>F1</kbd> or <kbd>Shift</kbd>+<kbd>Esc</kbd> brings the ide back, as <kbd>Esc</kbd> alone goes to the project.
-- <kbd>F2</kbd> to <kbd>F5</kbd> send the keys to the terminal, the graph, the editor or the output panel.
+- <kbd>F1</kbd> gives the project the whole window. <kbd>F1</kbd> or <kbd>Shift</kbd>+<kbd>Esc</kbd> brings the ide back, since <kbd>Esc</kbd> alone goes to the project.
+- <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
 
 ### Your own node
 
@@ -112,7 +112,7 @@ Two rules carry all data:
 **Try more.** Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment one number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
 
 > [!NOTE]
-> Vulpen needs a GPU and driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
+> Vulpen needs a driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
 
 <a id="prerequisites"></a>
 <details>
@@ -120,7 +120,7 @@ Two rules carry all data:
 
 On every system: CMake 3.24 or newer, Python 3, and the Vulkan headers and loader with `glslangValidator` and `spirv-val`, as the [LunarG Vulkan SDK](https://vulkan.lunarg.com/) installs them.
 
-**Linux:** GCC 13 or newer, or Clang with a standard library that has `std::format`, the X11 and Wayland headers the bundled GLFW builds against, and PulseAudio's headers for sound, which PipeWire desktops play too; without those, Vulpen builds and runs silent. On Ubuntu 24.04 and Debian 13 or newer, the distribution's packages hold all of it:
+**Linux:** GCC 13 or newer, or Clang with a standard library that has `std::format`, and the X11 and Wayland headers the bundled GLFW builds against. PulseAudio's headers add sound, which PipeWire desktops play too; without them, Vulpen builds and runs silent. On Ubuntu 24.04 and Debian 13 or newer, the distribution's packages hold all of it:
 
 ```bash
 sudo apt install build-essential cmake python3 libvulkan-dev glslang-tools spirv-tools \
@@ -145,19 +145,20 @@ GLFW, GLM, stb, tinyobjloader, sokol_audio and the Vulkan Memory Allocator come 
 
 ## The language
 
-A project is a view: one manifest, `view.vlp`, and a folder for each node. A node is a C++ class, shaders, or both, and a connection carries a GPU buffer, an image or a C++ object from one node's port to the others.
+A project is a view: one manifest, `view.vlp`, and a folder for each node. A node is a C++ class, shaders, or both. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's.
 
 ![The manifest of the ray-cubes example beside the graph it makes](docs/images/manifest.png)
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
 - **Data stays on the GPU** from node to node, until C++ reads it back.
 - **Contracts, not copies.** What two nodes share is a contract in `contracts/`: a GLSL struct, or a C++ header both languages read.
-- **A small, closed manifest language.** A few words, each with a closed set of values; a bigger recipe of the library uses smaller ones and connects them, never copying their code.
+- **A small manifest language.** A few words, each with a closed set of values.
+- **Recipes grow by addition.** In the library, the smallest recipes are parts, and a bigger recipe uses smaller ones and connects them, never copying their code.
 
 <details>
 <summary><b>Learn it from the triangles</b></summary>
 
-Each project in [`projects/triangles/`](projects/triangles) draws the same turning triangle, each one idea further. Run one with `./run.sh --<name>`, or type `view load <name>` in the ide, and read its `view.vlp` first.
+The projects in [`projects/triangles/`](projects/triangles) draw the same turning triangle, each one idea further than the last. Run one with `./run.sh --<name>`, or type `view load <name>` in the ide, and read its `view.vlp` first.
 
 | Project | What it adds | Stands for |
 |---|---|---|
@@ -178,11 +179,11 @@ Each project in [`projects/triangles/`](projects/triangles) draws the same turni
 ![A dive through Vulpen in its own graph: the repository, src, the runtime, the recipes, the library, its parts, the graph part, and the ide inside its own graph](docs/images/dive.png)
 *Animated: the repository, `src/`, the runtime, the recipes, the library, its parts and the part that draws the graph, then the ide inside its own graph.*
 
-Vulpen allows for what we coin fractal development: develop your own project, but also Vulpen itself while it runs, using Vulpen. Vulpen is fractal and extends itself from itself at the lowest possible abstraction level, so one editor and one graph reach every layer of the run: your project's nodes swap in as you save them, the ide's own panels are recipes that swap in the same way, and even the engine's base classes in [`src/baseclasses/`](src/baseclasses) change from inside the run. `quit restart` builds Vulpen again, and the new Vulpen goes on in the same view from the same frame, replaying the edits not yet saved.
+We call it fractal development: in a running Vulpen you develop your own project, and Vulpen itself. Vulpen is fractal and extends itself from itself at the lowest possible abstraction level, so one editor and one graph reach every layer of the run: your project's nodes swap in as you save them, the ide's own panels are recipes that swap in the same way, and even the engine's base classes in [`src/baseclasses/`](src/baseclasses) change from inside the run. `quit restart` builds Vulpen again, and the new Vulpen goes on in the same view from the same frame, replaying the edits not yet saved.
 
 ## The ide
 
-`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel that a drag of its tab moves. Double-click a file in the tree or in the graph to open it, and change it while the project runs.
+`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel: drag its tab to move it. Double-click a file in the tree or in the graph to open it, and change it while the project runs.
 
 <details>
 <summary><b>Perform mode, the graph of a whole repository, and the ide inside its own graph</b></summary>
@@ -200,7 +201,7 @@ Vulpen allows for what we coin fractal development: develop your own project, bu
 
 ## The cli
 
-`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. With no window, `--size 1280x720` gives a run the frame size that a picture of it needs, as the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves one.
+`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. `--size 1280x720` gives a run with no window its frame size, for the pictures the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves.
 
 ![The terminal: help, then ls and info on a project](docs/images/cli.png)
 
@@ -211,7 +212,7 @@ Vulpen allows for what we coin fractal development: develop your own project, bu
 
 | Commands | What they do |
 | --- | --- |
-| `view new`, `view load`, `view save`, `view save as`, `view rename`, `view remove`, `view list`, `view export` | make, host, save, copy, rename, delete and export projects |
+| `view new`, `view load`, `view save`, `view save as`, `view rename`, `view remove`, `view list`, `view export` | make, load, save, copy, rename, delete, list and export projects |
 | `node add`, `node set`, `node move`, `connect`, `disconnect`, `param set`, `param unset` | change the graph, in the manifest's own words |
 | `new`, `copy`, `rename`, `remove`, `open` | make, copy, rename, delete and open a project's files; a folder in a view is a node |
 | `param declare`, `connect declare` | write the field a param or a connection fills into a shader, or a connection's input into a node's C++ |
@@ -223,15 +224,17 @@ Vulpen allows for what we coin fractal development: develop your own project, bu
 | `ai …` | ask [Claude Code](#claude-in-the-terminal) |
 | `quit`, `quit force`, `quit restart` | end the run, or build Vulpen again and go on where it was |
 
-The ide adds its panels' own, as `panel move` and `cd`.
+The ide adds its panels' commands, such as `panel move` and `cd`.
 
-Piped lines end the run when their input ends, unless `--frames` gives the run its length, after which the files stay as the session left them. An ending nobody answers (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it. vulpen exits with 0 when all went well, 1 when the run failed (a piped or `--source` line refused, a node in error or on old code, work set aside or lost), and 2 when it never started; its last line says why.
+- **When it ends.** A piped run ends when its input ends, unless `--frames` gives the run its length; a `--frames` run leaves the files as the session left them.
+- **Unsaved work.** A run that ends with nobody there to answer (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it.
+- **Exit codes.** `vulpen` exits with 0 when all went well, 1 when the run failed (a piped or `--source` line refused, a node in error or on old code, work set aside or lost), and 2 when it never started; its last line says why.
 
 </details>
 
 ## Claude in the terminal
 
-`ai` and your words, at either terminal, ask Claude Code on your own Claude login. It answers there, and can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
+Type `ai` and your words at either terminal, and Claude Code answers there, on your own Claude login. It can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
 
 ## Build and test
 
@@ -242,24 +245,24 @@ Piped lines end the run when their input ends, unless `--frames` gives the run i
 
 | Linux | Windows | What it does |
 | --- | --- | --- |
-| `./run.sh` | `.\run.ps1` | builds and runs the cli hosting the ide (`--ide`, the default) |
+| `./run.sh` | `.\run.ps1` | builds Vulpen and opens the ide (`--ide`, the default) |
 | `./run.sh --cli` | `.\run.ps1 --cli` | the command line alone, at the terminal |
 | `./run.sh --triangle` | `.\run.ps1 --triangle` | one project of [`projects/`](projects) alone, in its own window |
 | `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; `engine seed` sows them anew |
 | `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | mirror cubes ray traced in compute shaders, three bounces deep: the project in the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
-| `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, as one in a repository of its own: the build compiles it as one in `projects/` from then on. It holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
+| `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
 | `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, in place of `debug` |
-| `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, where `./run.sh` builds vulpen and the projects it opens |
-| `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, as lavapipe cannot run it), and on Linux `asan` and `tsan` |
+| `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, while `./run.sh` builds only `vulpen` and the projects it opens |
+| `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, since lavapipe cannot run it), and on Linux `asan` and `tsan` |
 | `python3 src/tools/check.py quick` | `python src\tools\check.py quick` | configure, build and test, as CI does on every push, and on Linux the names MSVC would refuse, about a minute; `install-hook` runs it before each `git push` |
 | `python3 src/tools/check.py full` | | quick, every example made again by typing, every command swept in each state, every engine function's rows against the [bench](src/tools/bench/bench.py)'s records, and the `asan` preset, side by side, about twenty minutes |
 | `python3 src/tools/check.py nightly` | | every preset, GPU-assisted validation, the soaks, the long fuzz, the whole command sweep, and every engine function's rows in each context and build, some hours |
-| `python3 src/tools/check.py release` | | before `main` moves to a commit, in a worktree of it: every engine function's verdict in the maintainers' review notes, which stops it while one waits, then nightly, the commit built as GitHub's source download, and main's own lines and projects run on main's build and this one, compared, some hours |
+| `python3 src/tools/check.py release` | | before `main` moves to a commit, in a worktree of it: the maintainers' verdict on every engine function, then nightly, the commit built as GitHub's source download, and main's own lines and projects run on main's build and this one, compared, some hours |
 
 `--log error|warn|info|debug` sets how much a run says; each run keeps its log in `docs/logs/`, the newest 20.
 
-The tests run headless on lavapipe, Mesa's Vulkan on the CPU, so a machine without a GPU runs them too and the `wave` golden reads the same everywhere. On Ubuntu and Debian, `sudo apt install mesa-vulkan-drivers` installs it, and CMake finds it as it configures; any other build of it is named with `cmake --preset debug -DVULPEN_TEST_DRIVER=<path>/lvp_icd.json`. Without lavapipe, they run on the machine's own GPU, and the golden compares within its tolerance rather than bit for bit.
+The tests run headless, and on lavapipe the `wave` golden reads the same on every machine. On Ubuntu and Debian, `sudo apt install mesa-vulkan-drivers` installs it, and CMake finds it as it configures; any other build of it is named with `cmake --preset debug -DVULPEN_TEST_DRIVER=<path>/lvp_icd.json`. Without lavapipe, they run on the machine's own GPU, and the golden compares within its tolerance rather than bit for bit.
 
 </details>
 
