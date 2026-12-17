@@ -1,0 +1,7 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/files/Files.cpp and src/runtime/recipes/vulpen/library/parts/files/Follow.h and src/runtime/recipes/vulpen/library/parts/files/Ways.h, a call each (src/tools/bench/bench.py).
+
+## Files.cpp/Files::remove
+1 remove assets, a link to outside -> sent []; throws runtime_error: "<here>/projects/p/assets/ holds 2 files: remove force <here>/projects/p/assets/ moves them into the trash, where undo brings them back from"; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
+2 remove force assets -> sent []; answered ["removed <here>/projects/p/assets/ and 2 files, kept in <here>/projects/p/.vulpen/trash/<stamp>/assets"]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
+3 the frame after, the trash's remove of 20261101 past 30 days -> a frame; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds []
+4 remove force of assets in the trash -> sent []; answered ["deleted <here>/projects/p/.vulpen/trash/<stamp>/assets/ and 2 files"]; outside holds []; old holds []
