@@ -132,6 +132,15 @@ void apply(View &view, std::string_view line) {
   }
 }
 
+// Vulpen's component pair: two uses of notes, the one's port joined to the other's.
+void plant_pair(const std::filesystem::path &recipes) {
+  Files::save(
+      recipes / "vulpen" / "library" / "components" / "pair" / "view.vlp",
+      "[manifest]\nversion = 1\n\n[node \"pair\"]\n\n[node \"pair.a\"]\nrecipe = "
+      "notes\n\n[node \"pair.b\"]\nrecipe = notes\n\n[connection \"link\"]\nfrom = "
+      "pair.a.out\nto = pair.b.in\n");
+}
+
 struct Framed {
   // The part, by its full name: in VP, Library is the platform's shared library.
   Running<::Library> node;
@@ -331,6 +340,35 @@ void cases(Bench &bench) {
     Files::save(frame.place / "projects" / "p" / "probe" / "probe.comp", "// mine\n");
     rows.row("7 the view's probe.comp changed, the load's check -> " +
              frame.cooked(rows));
+  });
+
+  // A component is made of the recipes the nodes inside it were dropped from; but a drop
+  // of one names no recipe on the nodes inside it, so a dropped component is never made
+  // again, and the load's warning for a changed one names that refused line (F-186). The
+  // fix moves these rows.
+  bench.check("Library.cpp/Library::make_component", [](Rows &rows) {
+    Framed frame(rows);
+    plant_pair(frame.recipes);
+    const std::vector<std::string_view> shown{"projects/p/pair", "recipes/custom"};
+    rows.row("1 pair, two uses of notes and a connection -> " +
+             frame.ran(dropped, {"pair"}, shown, rows));
+    rows.row("2 recipe make pair -> " + frame.ran(made, {"pair"}, shown, rows));
+    Files::save(frame.place / "projects" / "p" / "pair" / "a" / "notes.txt", "mine\n");
+    rows.row("3 pair.a's notes.txt changed in the view, the load's check -> " +
+             frame.cooked(rows));
+  });
+
+  // A drop's own connections are what it copied; but one an outside reader joined is
+  // taken out of the copy, so the load warns the drop changed and a sync refuses, though
+  // nothing inside it did (F-190). The fix moves these rows.
+  bench.check("Copies.h/copy_of", [](Rows &rows) {
+    Framed frame(rows);
+    plant_pair(frame.recipes);
+    rows.row("1 pair -> " + frame.ran(dropped, {"pair"}, "projects/p/pair", rows));
+    apply(frame.project, "connect pair.link pair.a.out docs.in");
+    rows.row("2 docs.in joined to pair's own connection link, the load's check -> " +
+             frame.cooked(rows));
+    rows.row("3 sync pair -> " + frame.ran(synced, {"pair"}, "projects/p/pair", rows));
   });
 }
 
