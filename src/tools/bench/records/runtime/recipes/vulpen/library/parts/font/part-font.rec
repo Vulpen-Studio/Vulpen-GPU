@@ -18,13 +18,17 @@ three bytes -> throws runtime_error: "face Broken.ttf is no font stb_truetype re
 [("face", "fonts/Mono.ttf"), ("height", "18")] -> throws runtime_error: "param face = fonts/Mono.ttf: a file of the node's folder, named without a folder"
 
 ## Font.cpp/Font::command
-zoom in -> "# How much larger than its height param the font draws the text,...\nzoom = 1.100\n" (207 characters, hash 9225e660cba8aec7)
-zoom in again -> "# How much larger than its height param the font draws the text,...\nzoom = 1.210\n" (207 characters, hash 0e0c76d41d0c5def)
-zoom in at 3.9 -> "# How much larger than its height param the font draws the text,...\nzoom = 4.000\n" (207 characters, hash 9525f14d6ac21b87)
+zoom in -> "# How much larger than its height param the font draws the text,...\nzoom = 1.100\n" (207 characters, hash 9225e660cba8aec7); answered "zoomed in to 1.100 times the font's height"
+zoom in again -> "# How much larger than its height param the font draws the text,...\nzoom = 1.210\n" (207 characters, hash 0e0c76d41d0c5def); answered "zoomed in to 1.210 times the font's height"
+zoom in at 3.9 -> "# How much larger than its height param the font draws the text,...\nzoom = 4.000\n" (207 characters, hash 9525f14d6ac21b87); answered "zoomed in to 4.000 times the font's height"
+zoom in at 4 -> "# How much larger than its height param the font draws the text,...\nzoom = 4.000\n" (207 characters, hash 9525f14d6ac21b87); answered "left the zoom at 4.000 times the font's height, the most it takes"
 zoom in, the .ini broken -> throws runtime_error: ".vulpen/font.ini:1: zoom = x is no zoom = z from 0.5 to 4"
-zoom out -> "# How much larger than its height param the font draws the text,...\nzoom = 1.100\n" (207 characters, hash 9225e660cba8aec7)
-zoom out at 0.52 -> "# How much larger than its height param the font draws the text,...\nzoom = 0.500\n" (207 characters, hash 23642fd8bc2cc18c)
-zoom reset -> "# How much larger than its height param the font draws the text,...\nzoom = 1.000\n" (207 characters, hash 84c0422b8675bb2c)
+zoom out -> "# How much larger than its height param the font draws the text,...\nzoom = 1.100\n" (207 characters, hash 9225e660cba8aec7); answered "zoomed out to 1.100 times the font's height"
+zoom out at 0.5 -> "# How much larger than its height param the font draws the text,...\nzoom = 0.500\n" (207 characters, hash 23642fd8bc2cc18c); answered "left the zoom at 0.500 times the font's height, the least it takes"
+zoom out at 0.52 -> "# How much larger than its height param the font draws the text,...\nzoom = 0.500\n" (207 characters, hash 23642fd8bc2cc18c); answered "zoomed out to 0.500 times the font's height"
+zoom reset -> "# How much larger than its height param the font draws the text,...\nzoom = 1.000\n" (207 characters, hash 84c0422b8675bb2c); answered "reset the zoom to 1.000 times the font's height"
+zoom reset at 0.5 -> "# How much larger than its height param the font draws the text,...\nzoom = 1.000\n" (207 characters, hash 84c0422b8675bb2c); answered "reset the zoom to 1.000 times the font's height"
+zoom reset at 1 -> "# How much larger than its height param the font draws the text,...\nzoom = 1.000\n" (207 characters, hash 84c0422b8675bb2c); answered "left the zoom at 1.000 times the font's height"
 
 ## Font.cpp/Font::cook
 bound again, a face of other bytes -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads ["image 0 128x108, 1 levels, 13824 bytes #1099b222"]; logged []

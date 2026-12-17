@@ -85,7 +85,7 @@ struct Framed {
                        show(node.cook.said, record.names()));
   }
   // A zoom command by its index as bind registered it: 0 in, 1 out, 2 reset; then the
-  // .ini it wrote.
+  // .ini it wrote, and what it answered.
   std::string zoomed(std::uint32_t command) {
     FakeCall call;
     call.running = {command};
@@ -95,7 +95,10 @@ struct Framed {
     } catch (...) {
       return thrown();
     }
-    return escaped(Files::text((place / ".vulpen" / "font.ini").string()));
+    std::string answered;
+    for (const std::string &reply : call.replies)
+      answered += std::format("; answered {}", escaped(reply));
+    return escaped(Files::text((place / ".vulpen" / "font.ini").string())) + answered;
   }
 };
 
@@ -236,8 +239,8 @@ void cases(Bench &bench) {
   });
 
   // zoom in, out and reset write the .ini whole, from what it holds now, a step of 1.1
-  // at most 4 and at least 0.5; an .ini that holds a mistake refuses them, naming its
-  // row.
+  // at most 4 and at least 0.5, and answer the zoom they leave, naming the bound that
+  // held it; an .ini that holds a mistake refuses them, naming its row.
   bench.check("Font.cpp/Font::command", [](Rows &record) {
     Framed frame(record, dropped());
     record.row("zoom in -> " + frame.zoomed(0));
@@ -246,8 +249,12 @@ void cases(Bench &bench) {
     record.row("zoom reset -> " + frame.zoomed(2));
     Framed most(record, dropped(), "zoom = 3.9\n");
     record.row("zoom in at 3.9 -> " + most.zoomed(0));
+    record.row("zoom in at 4 -> " + most.zoomed(0));
     Framed least(record, dropped(), "zoom = 0.52\n");
     record.row("zoom out at 0.52 -> " + least.zoomed(1));
+    record.row("zoom out at 0.5 -> " + least.zoomed(1));
+    record.row("zoom reset at 0.5 -> " + least.zoomed(2));
+    record.row("zoom reset at 1 -> " + least.zoomed(2));
     Framed broken(record, dropped(), "zoom = x\n");
     record.row("zoom in, the .ini broken -> " + broken.zoomed(0));
   });

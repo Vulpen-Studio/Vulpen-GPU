@@ -170,8 +170,10 @@ class Font final : public VP::Operator {
   }
 
   // From what the .ini holds now, so two zooms in a frame make two steps, written whole
-  // (RA04); the font draws it from its next frame. An .ini that holds a mistake refuses
-  // it, naming the line, so no zoom writes over what a person typed.
+  // (RA04); the font draws it from its next frame. It answers the zoom it leaves, naming
+  // the bound that held it (RV10), as a key's chord sends it once a press, no line a
+  // front end sends at a high rate. An .ini that holds a mistake refuses it, naming the
+  // line, so no zoom writes over what a person typed.
   void command(VP::Call &call) override {
     const float zoom = zoom_of(call.files().text(_kept));
     float to = 1.0f;
@@ -180,6 +182,19 @@ class Font final : public VP::Operator {
     else if (call.is(_zoom_out))
       to = std::max(zoom / zoom_step, zoom_least);
     call.files().save(_kept, std::format("{}zoom = {:.3f}\n", kept_header, to));
+    const std::string drawn = std::format("{:.3f} times the font's height", to);
+    if (drawn != std::format("{:.3f} times the font's height", zoom))
+      call.reply(std::format("{} {}",
+                             call.is(_zoom_in)    ? "zoomed in to"
+                             : call.is(_zoom_out) ? "zoomed out to"
+                                                  : "reset the zoom to",
+                             drawn));
+    else
+      call.reply(std::format("left the zoom at {}{}",
+                             drawn,
+                             to == zoom_most    ? ", the most it takes"
+                             : to == zoom_least ? ", the least it takes"
+                                                : ""));
   }
 
   // The height param, or with a frame_height param that height for a frame as tall as
