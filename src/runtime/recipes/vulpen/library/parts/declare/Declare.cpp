@@ -602,8 +602,7 @@ class Declare final : public VP::Operator {
     check_name(name);
     const std::vector<Source> written =
         declaring(files, file, {std::string(type), std::string(name)}, {});
-    for (const Source &source : written)
-      save(files, source);
+    save_all(files, written);
     call.reply(std::format("declared {} {} in {}", type, name, named(written, file)));
   }
 
@@ -617,8 +616,7 @@ class Declare final : public VP::Operator {
     const Binding binding = name.empty() ? field_binding(files, call.view(), file, type)
                                          : typed_binding(files, file, type, name);
     const std::vector<Code> written = declaring_cpp(files, file, binding);
-    for (const Code &code : written)
-      save(files, code);
+    save_all(files, written);
     call.reply(std::format("declared {} {} in {}, {}",
                            binding.said,
                            binding.name,
@@ -662,8 +660,7 @@ class Declare final : public VP::Operator {
                               const std::vector<Code> &written,
                               const std::string &line,
                               const std::string &declared) {
-    for (const Code &code : written)
-      save(call.files(), code);
+    save_all(call.files(), written);
     try {
       std::string answer = call.commands().send(line);
       while (answer.ends_with('\n'))

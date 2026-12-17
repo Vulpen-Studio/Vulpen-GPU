@@ -9,6 +9,7 @@
 #include "shared/Fields.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -119,6 +120,21 @@ void put_back(VP::FilePort &files, const Code &code) {
     files.save(code.file.string(), code.read);
 }
 
+// Each file a line wrote, or none: a save that fails, as a file held read-only or a full
+// disk, puts back those saved before it, so a node's shaders, or a .cpp and its header,
+// never part ways (F-231).
+template <class Codes> void save_all(VP::FilePort &files, const Codes &written) {
+  std::size_t saved = 0;
+  try {
+    for (; saved < written.size(); ++saved)
+      save(files, written[saved]);
+  } catch (const std::runtime_error &) {
+    for (std::size_t back = 0; back < saved; ++back)
+      put_back(files, written[back]);
+    throw;
+  }
+}
+
 // The node of the view whose folder holds the file (RV08), root at its top; refused for a
 // file no node of the view holds, which no connection of it reaches.
 std::string node_holding(const VP::View &view, const std::filesystem::path &file) {
@@ -134,27 +150,54 @@ std::string indent_of(std::string_view row) {
   return std::string(row.substr(0, std::min(row.find_first_not_of(" \t"), row.size())));
 }
 
+// Each character of a row's code a reader of braces and semicolons reads, by its place:
+// none inside a string or a character literal, as '{' or '"', nor inside a /* */ on the
+// row (F-232); and none past a //, which each reports as the comment's start, the end
+// for none. A comment over several rows is not read: class_in refuses a class it would
+// misread.
+template <class Each> std::size_t each_code(std::string_view row, Each each) {
+  const auto word = [](char letter) {
+    return std::isalnum(static_cast<unsigned char>(letter));
+  };
+  for (std::size_t at = 0; at < row.size(); ++at) {
+    const char here = row[at];
+    // A ' inside a number, as 1'000, parts its digits and starts no literal.
+    std::size_t token = at;
+    while (here == '\'' && token > 0 && (word(row[token - 1]) || row[token - 1] == '\''))
+      --token;
+    if (here == '\'' && token < at &&
+        std::isdigit(static_cast<unsigned char>(row[token])))
+      continue;
+    if (here == '"' || here == '\'') {
+      for (++at; at < row.size() && row[at] != here; ++at)
+        at += row[at] == '\\' ? 1 : 0;
+      continue;
+    }
+    if (here == '/' && at + 1 < row.size() && row[at + 1] == '/')
+      return at;
+    if (here == '/' && at + 1 < row.size() && row[at + 1] == '*') {
+      const std::size_t end = row.find("*/", at + 2);
+      at = end == std::string_view::npos ? row.size() : end + 1;
+      continue;
+    }
+    each(at, here);
+  }
+  return row.size();
+}
+
 // A row's code without the comment after it, as a // in a string is none; empty for a
 // row commented out.
 std::string_view code_of(std::string_view row) {
-  bool quoted = false;
-  for (std::size_t at = 0; at + 1 < row.size(); ++at)
-    if (row[at] == '"' && (at == 0 || row[at - 1] != '\\'))
-      quoted = !quoted;
-    else if (!quoted && row[at] == '/' && row[at + 1] == '/')
-      return trim(row.substr(0, at));
-  return trim(row);
+  return trim(row.substr(0, each_code(row, [](std::size_t, char) {})));
 }
 
-// The braces a row's code opens, less those it closes, those in a string left out.
+// The braces a row's code opens, less those it closes, those in a literal or a comment
+// left out.
 std::ptrdiff_t braces(std::string_view code) {
   std::ptrdiff_t depth = 0;
-  bool quoted = false;
-  for (std::size_t at = 0; at < code.size(); ++at)
-    if (code[at] == '"' && (at == 0 || code[at - 1] != '\\'))
-      quoted = !quoted;
-    else if (!quoted)
-      depth += code[at] == '{' ? 1 : code[at] == '}' ? -1 : 0;
+  each_code(code, [&](std::size_t, char here) {
+    depth += here == '{' ? 1 : here == '}' ? -1 : 0;
+  });
   return depth;
 }
 
@@ -169,19 +212,22 @@ std::optional<Body> body_from(const Rows &rows, std::size_t from) {
   std::optional<std::size_t> open;
   std::size_t depth = 0;
   for (std::size_t at = from; at < rows.size(); ++at) {
-    const std::string_view code = code_of(rows[at]);
-    bool quoted = false;
-    for (std::size_t each = 0; each < code.size(); ++each)
-      if (code[each] == '"' && (each == 0 || code[each - 1] != '\\'))
-        quoted = !quoted;
-      else if (quoted)
-        continue;
-      else if (code[each] == ';' && !open)
-        return std::nullopt;
-      else if (code[each] == '{' && ++depth == 1)
+    bool declared = false;
+    std::optional<Body> closed;
+    each_code(code_of(rows[at]), [&](std::size_t, char here) {
+      if (declared || closed)
+        return;
+      if (here == ';' && !open)
+        declared = true;
+      else if (here == '{' && ++depth == 1)
         open = open.value_or(at);
-      else if (code[each] == '}' && open && --depth == 0)
-        return Body{*open, at};
+      else if (here == '}' && open && --depth == 0)
+        closed = Body{*open, at};
+    });
+    if (declared)
+      return std::nullopt;
+    if (closed)
+      return closed;
   }
   return std::nullopt;
 }
@@ -318,12 +364,22 @@ struct Located {
   std::string node;
 };
 
-// The class whose rows hold it, from a row on.
+// The class whose rows hold it, from a row on; refused where it reads as closing on a row
+// that is not its own };, as a brace in a comment over several rows misleads the reading,
+// so no line writes past the class (F-232).
 std::optional<Body> class_in(const Code &code, std::string_view name) {
   for (std::size_t at = 0; at < code.rows.size(); ++at)
     if (opens_class(code_of(code.rows[at]), name))
-      if (const std::optional<Body> body = body_from(code.rows, at))
+      if (const std::optional<Body> body = body_from(code.rows, at)) {
+        if (!code_of(code.rows[body->close]).ends_with("};"))
+          throw std::runtime_error(std::format(
+              "{}:{}: class {} reads as closing here, not at its own }}; (a brace in a "
+              "comment over rows?): declare it by hand",
+              shown(code.file),
+              body->close + 1,
+              name));
         return body;
+      }
   return std::nullopt;
 }
 

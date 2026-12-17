@@ -151,6 +151,37 @@ void cases(Bench &bench) {
                        "projects/p/corner",
                        rows));
   });
+  // A C++ param goes into the class VP_OPERATOR names, read by its braces: but a brace in
+  // a character literal counted, so the class read as closing at the namespace's } and
+  // the member went after it, a global (F-232); a brace in a comment over rows, which no
+  // row's reading sees, is refused rather than misread.
+  bench.check("Class.h/class_in", [](Rows &rows) {
+    Framed frame(rows);
+    const std::string spin =
+        "#include \"runtime/Operator.h\"\n\nnamespace {\n\nclass Spin final : public "
+        "VP::Operator {\npublic:\n  void bind(VP::Bind &node) override {\n    _speed = "
+        "node.param<float>(\"speed\");\n  }\n  static bool opens(char c) { return c == "
+        "'{'; }\n  void cook(VP::Cook &) override {}\n\nprivate:\n  float "
+        "_speed{};\n};\n\n} // namespace\n\nVP_OPERATOR(Spin)\n";
+    Files::save(frame.project / "spin" / "spin.cpp", spin);
+    frame.view.nodes.push_back(Node{.name = "spin"});
+    Manifest::refresh(frame.view);
+    rows.row("1 param declare spin.cpp float phase, a '{' in the class -> " +
+             frame.ran(param_declared,
+                       {frame.at("spin/spin.cpp"), "float", "phase"},
+                       "projects/p/spin",
+                       rows));
+    std::string noted = spin;
+    noted.replace(noted.find("  static bool"),
+                  0,
+                  "  /* a note over two rows,\n     its brace { on the second */\n");
+    Files::save(frame.project / "spin" / "spin.cpp", noted);
+    rows.row("2 param declare spin.cpp float size, a { in a comment over rows -> " +
+             frame.ran(param_declared,
+                       {frame.at("spin/spin.cpp"), "float", "size"},
+                       "projects/p/spin",
+                       rows));
+  });
 }
 
 } // namespace VP::bench
