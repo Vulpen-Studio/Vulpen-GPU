@@ -1234,6 +1234,17 @@ void Files::copy(const std::filesystem::path &from, const std::filesystem::path 
   if (failed) {
     std::error_code gone; // the temp may never have been made
     std::filesystem::remove_all(temp, gone);
+#ifdef _WIN32
+    // A link copied as the link, which Windows lets a program make only in Developer Mode
+    // or as an administrator: the way on, rather than the system's words alone (A02).
+    if (failed.value() == ERROR_PRIVILEGE_NOT_HELD)
+      fail("{}: cannot be copied to {}: it holds a link, which Windows makes only in "
+           "Developer Mode or for an administrator: turn Developer Mode on in Settings, "
+           "or "
+           "copy what the link leads to apart",
+           from.string(),
+           to.string());
+#endif
     fail("{}: cannot be copied to {}: {}", from.string(), to.string(), failed.message());
   }
 }
