@@ -2,7 +2,8 @@
 # the command of the Item shown there, or on the Item's close mark, which marks places,
 # its close command; the pointer coming onto an Item not current sends its hover, and a
 # drag of an Item off them all its grab. A press runs its line through the terminal's
-# type; with typed=no it sends it as it is.
+# type; with typed=no it sends it as it is. With hold=yes, while its Rects show, presses
+# reach only the nodes inside the one it is in, as for a list dropped over panels.
 [manifest]
 version = 1
 
@@ -10,3 +11,4 @@ version = 1
 
 [node "hit"]
 param = typed=yes
+param = hold=no

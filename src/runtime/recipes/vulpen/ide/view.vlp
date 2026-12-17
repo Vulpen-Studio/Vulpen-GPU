@@ -205,8 +205,12 @@ recipe = tooltip
 param  = list.drop=below
 param  = list.hover=yes
 
-[node "ide.panel-list-hit"]
+# Its hit, in the room, holds the pointer while the list shows: a press then reaches only
+# the room, whose docking shuts the list at any press, and the hit, which runs the line
+# of the one pressed, never the graph, editor or tree under it.
+[node "ide.room.panel-list-hit"]
 recipe = hit
+param  = hold=yes
 
 # The menus' columns, listed after the desk and what its docking draws over its panels,
 # so they drop over all of it.
@@ -296,7 +300,7 @@ to   = ide.screen.area
 [connection "panel-list"]
 from = ide.room.docking.list
 to   = ide.panel-list.list.items
-to   = ide.panel-list-hit.items
+to   = ide.room.panel-list-hit.items
 
 [connection "panel-list-at"]
 from = ide.menubar.hit.sent-at
@@ -304,11 +308,11 @@ to   = ide.panel-list.list.place
 
 [connection "panel-list-shown"]
 from = ide.panel-list.list.shown
-to   = ide.panel-list-hit.rects
+to   = ide.room.panel-list-hit.rects
 
 [connection "panel-list-marks"]
 from = ide.panel-list.list.marks
-to   = ide.panel-list-hit.marks
+to   = ide.room.panel-list-hit.marks
 
 # Each column's words, and where the menus opened, which the first column drops below.
 [connection "menu-at"]

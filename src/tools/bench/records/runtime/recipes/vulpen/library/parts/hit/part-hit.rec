@@ -26,6 +26,10 @@ onto b, current -> sent []
 onto nothing -> sent []
 where d is drawn over c -> sent [], the next frame ["type open d"]
 
+## Hit.cpp/Hit::cook, holding the pointer
+hold no -> held 0 while its Rects show, 0 once they are gone
+hold yes -> held 1 while its Rects show, 0 once they are gone
+
 ## Hit.cpp/Hit::drag_out
 a pressed -> sent ["peek a"]
 a pressed and let go, then the pointer off the strip -> sent ["peek a", "open a"]

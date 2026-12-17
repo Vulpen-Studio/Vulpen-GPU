@@ -1528,8 +1528,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
             cell[_slid->along]);
         seat_all(frame.view(), cell);
       }
+    } else if (event.kind == VP::Event::Kind::button && event.down && !_list->empty()) {
+      // While the list shows, a press only shuts it, as a menu's does: a pick on it is
+      // its hit's, and presses no mark, seam or strip of a panel under it.
+      _list_pressed = true;
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
-      _list_pressed = _list_pressed || (event.down && !_list->empty());
       _pressing = event.down;
       const auto closing = std::ranges::find_if(_seated, [&](const Seated &seated) {
         return VP_VIEW::contains(close_of(seated, cell), _pointer);

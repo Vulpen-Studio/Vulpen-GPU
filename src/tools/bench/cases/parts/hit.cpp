@@ -136,6 +136,23 @@ void cases(Bench &bench) {
     step({left(true), left(false)}, "b pressed, current");
   });
 
+  // hold=yes, as a list dropped over panels: held at each cook its Rects show, not once
+  // they are gone; hold=no never.
+  bench.check("Hit.cpp/Hit::cook, holding the pointer", [](Rows &rows) {
+    for (const std::string_view hold : {"yes", "no"}) {
+      Framed frame({{"typed", "yes"}, {"hold", std::string(hold)}});
+      frame.node.cooked();
+      const std::size_t shown = frame.node.cook.held;
+      frame.node.port<VP_VIEW::Rects>("rects").clear();
+      frame.node.cooked();
+      rows.row(
+          std::format("hold {} -> held {} while its Rects show, {} once they are gone",
+                      hold,
+                      shown,
+                      frame.node.cook.held - shown));
+    }
+  });
+
   // The tabs changed while the button is down, as a press on a close mark closes its
   // tab the frame after: c's close mark pressed, the strip then without c, the pointer
   // dragged onto a and let go; c itself pressed, then the same; and both of d, the last

@@ -42,6 +42,9 @@ class Hit final : public VP::Operator {
     const std::string typed = node.param<std::string>("typed");
     check_word("typed", typed, {"yes", "no"});
     _typed = typed != "no";
+    const std::string hold = node.param<std::string>("hold");
+    check_word("hold", hold, {"yes", "no"});
+    _hold = hold == "yes";
     _items = &node.input<VP_VIEW::Items>("items");
     _rects = &node.input<VP_VIEW::Rects>("rects");
     _marks = &node.input<VP_VIEW::Rects>("marks");
@@ -51,6 +54,11 @@ class Hit final : public VP::Operator {
   // The lines the presses of the frame before held go first. Then the events, in the
   // order they came, so a press is tested where the pointer was then.
   void cook(VP::Cook &frame) override {
+    // With hold=yes, while its Rects show, presses and the wheel reach only the nodes
+    // inside the one it is in: a list dropped over panels then presses nothing under it,
+    // as a graph's right press opening its menu.
+    if (_hold && !_rects->empty())
+      frame.hold_pointer();
     if (!_held.empty())
       for (const std::string &line : std::exchange(_held, {}))
         send(frame, line);
@@ -181,6 +189,7 @@ class Hit final : public VP::Operator {
   const VP_VIEW::Rects *_marks = nullptr;
   VP_VIEW::Rect *_sent_at = nullptr;   // where the Item whose line it sent last shows
   bool _typed = true;                  // a press goes through the terminal's type
+  bool _hold = false;                  // it holds the pointer while its Rects show
   glm::vec2 _pointer{};                // as the events so far left it
   std::optional<std::size_t> _hovered; // the Item the pointer is on, as last seen
   std::string _moving;                 // the move of the Item pressed, until let go
