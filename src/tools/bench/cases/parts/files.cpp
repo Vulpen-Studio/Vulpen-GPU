@@ -382,6 +382,25 @@ void cases(Bench &bench) {
                         (library / "components" / "card").string()},
                        shown,
                        rows));
+    // A recipe is found by its name alone, vulpen's library's first: a name another
+    // recipe holds, as the library part's own, has its users run that one (F-197).
+    Files::remove(frame.place / "recipes" / "custom" / "broken" / "view.vlp");
+    rows.row("3 rename components/hand components/tip, tip a part of the library -> " +
+             frame.ran(renamed,
+                       {(library / "components" / "hand").string(),
+                        (library / "components" / "tip").string()},
+                       shown,
+                       rows));
+    Files::save(library / "parts" / "library" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"library\"]\n");
+    const std::filesystem::path custom = frame.place / "recipes" / "custom";
+    Files::save(custom / "mine" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"mine\"]\n");
+    rows.row("4 rename custom/mine custom/Library, vulpen's library part library -> " +
+             frame.ran(renamed,
+                       {(custom / "mine").string(), (custom / "Library").string()},
+                       {"recipes/custom"},
+                       rows));
   });
 
   // New with no path makes what the folder's menu offers by a line it sends, holding the
