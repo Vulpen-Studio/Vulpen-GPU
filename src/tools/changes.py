@@ -15,15 +15,18 @@ FOLDER outside a repository, or a git that fails, writes OUT saying so.
 
 What the changes part starts for each git line: runs git in FOLDER with LINE's words,
 parted as a shell parts them, so quotes keep a commit message's words together; writes
-what it printed, output and errors as they came, to OUT, then git's exit code to DONE.
+what it printed, output and errors as they came, up to PRINTED_MOST, to OUT, then git's
+exit code to DONE.
 """
 from __future__ import annotations
 
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 # A file's first change in a diff: the file, then its first hunk's start in the new text.
@@ -40,28 +43,70 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 GIT_ENVIRONMENT = {"GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true",
                    "GIT_SEQUENCE_EDITOR": "false", "GIT_PAGER": "cat", "PAGER": "cat"}
 GIT_SECONDS = 600
+# What of a git line's output OUT keeps, in characters, so a line as git log -p, which
+# prints tens of MB in a large repository, stays a file the part reads in a frame and the
+# editor opens at once (A03). Past it the rows are counted, not kept, and git runs to its
+# end: one stopped midway, as git add -v of many files, would leave its lock behind.
+PRINTED_MOST = 1 << 21
+
+
+def words_of(line: str) -> list[str]:
+    """A git line's words, parted as a shell parts them, quotes keeping words together.
+    On Windows a backslash parts a path, as Explorer shows one, so it escapes nothing."""
+    lexer = shlex.shlex(line, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    if os.name == "nt":
+        lexer.escape = ""
+    return list(lexer)
+
+
+def stop(process: subprocess.Popen, stopped: threading.Event) -> None:
+    """Ends a git line past its time, with what it started, as ssh for a push, which would
+    hold its output open: its session apart, where it has one."""
+    stopped.set()
+    try:
+        if os.name != "nt":
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.kill()
+    except ProcessLookupError:
+        pass  # it ended meanwhile
 
 
 def git_line(folder: str, line: str) -> tuple[str, int]:
-    """What git printed for the line's words, and how it ended."""
+    """What git printed for the line's words, up to PRINTED_MOST, and how it ended."""
     try:
-        words = shlex.split(line)
+        words = words_of(line)
     except ValueError as wrong:
         return f"git {line}: {wrong}\n", 2
     apart = {"start_new_session": True} if os.name != "nt" else {}
     try:
-        done = subprocess.run(["git", *words], cwd=folder, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              encoding="utf-8", errors="replace", timeout=GIT_SECONDS,
-                              env={**os.environ, **GIT_ENVIRONMENT}, **apart)
-    except subprocess.TimeoutExpired as stopped:
-        printed = stopped.output or ""
-        if isinstance(printed, bytes):
-            printed = printed.decode("utf-8", "replace")
-        return f"{printed}stopped after {GIT_SECONDS // 60} minutes\n", 124
+        process = subprocess.Popen(["git", *words], cwd=folder, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True, encoding="utf-8", errors="replace",
+                                   env={**os.environ, **GIT_ENVIRONMENT}, **apart)
     except OSError as failed:
         return f"git: {failed}\n", 127
-    return done.stdout, done.returncode
+    stopped = threading.Event()
+    timer = threading.Timer(GIT_SECONDS, stop, (process, stopped))
+    timer.start()
+    printed: list[str] = []
+    kept = dropped = 0
+    for row in process.stdout:
+        if kept + len(row) <= PRINTED_MOST:
+            printed.append(row)
+            kept += len(row)
+        else:
+            dropped += 1
+    code = process.wait()
+    timer.cancel()
+    if dropped:
+        printed.append(f"and {dropped} rows more, past {PRINTED_MOST >> 20} MB, left out "
+                       "here: run it in a shell to read them all\n")
+    if stopped.is_set():
+        return f"{''.join(printed)}stopped after {GIT_SECONDS // 60} minutes\n", 124
+    return "".join(printed), code
 
 
 def git(root: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:

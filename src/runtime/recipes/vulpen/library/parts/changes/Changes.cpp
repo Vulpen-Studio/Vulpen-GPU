@@ -72,10 +72,10 @@ class Changes final : public VP::Operator {
     _git = node.command(
         "git <value>...",
         "runs git in the repository of the folder the prompt shows, as in a shell there, "
-        "quotes keeping words together, and prints what it said once it ends, the whole "
-        "in the editor past 60 rows; undo leaves what it changed. An editor it would "
-        "open takes the message git proposes, so commit needs -m; it asks no password, "
-        "so a push needs git's own credentials set up");
+        "quotes keeping words together, and prints what it said once it ends, past 60 "
+        "rows its first 2 MB in the editor; undo leaves what it changed. An editor it "
+        "would open takes the message git proposes, so commit needs -m; it asks no "
+        "password, so a push needs git's own credentials set up");
   }
 
   void command(VP::Call &call) override {
