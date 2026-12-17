@@ -388,20 +388,23 @@ struct Piece {
 // A row as pieces as wide as the columns, the newest last, its words kept whole. The
 // pieces after its first hang under its words, past a line's prompt or a step's dot, or
 // under an answer's last column, while that leaves them half the columns, so a wrapped
-// line still reads as one, and columns as columns. A step wider than the columns is cut
-// to one piece, its end left to the cut mark, and so is a row of what it printed.
+// line still reads as one, and columns as columns. A row's own indent holds while it
+// leaves half the columns too, as a further line of a line typed under a prompt wider
+// than a narrow terminal would leave a column (F-301). A step wider than the columns is
+// cut to one piece, its end left to the cut mark, and so is a row of what it printed.
 void wrap_row(const Shown &row,
               std::size_t kept,
               std::size_t columns,
               std::deque<Piece> &pieces) {
   const std::string_view text = row.text;
-  if (const std::size_t room = columns > row.indent ? columns - row.indent : 1;
+  const std::size_t own = row.indent < columns / 2 ? row.indent : 0;
+  if (const std::size_t room = columns > own ? columns - own : 1;
       (row.look == Look::step || row.look == Look::result) && text.size() > room &&
       room > row.lead + step_cut.size())
-    return pieces.push_back({kept, {0, room - step_cut.size(), true}, row.indent, true});
-  const std::size_t words = row.indent + std::max(row.lead, row.hang);
-  const std::size_t hang = words < columns / 2 ? words : row.indent;
-  for (std::size_t from = 0, indent = row.indent;; indent = hang) {
+    return pieces.push_back({kept, {0, room - step_cut.size(), true}, own, true});
+  const std::size_t words = own + std::max(row.lead, row.hang);
+  const std::size_t hang = words < columns / 2 ? words : own;
+  for (std::size_t from = 0, indent = own;; indent = hang) {
     const std::size_t room = columns > indent ? columns - indent : 1;
     if (text.size() - from <= room)
       return pieces.push_back({kept, {from, text.size(), true}, indent});
@@ -443,10 +446,15 @@ struct Rows {
   std::vector<std::chrono::steady_clock::time_point> waited_from;
   std::vector<std::string> waited_used;
   std::uint64_t waited_since = 0;
-  // The line typed or run last whose answer is not known yet, by its row counted from
-  // the first ever kept, and the frame it came in, as a refusal comes in the log the
-  // frame after.
-  std::optional<std::size_t> pending;
+  // The lines typed or run whose answers are not known yet, by their rows counted from
+  // the first ever kept, in the order they ran, and the frame they came in, as their
+  // refusals come in the log the frame after, one each, in that order. answered: one
+  // whose command answered as it was sent, which a refused line never does, so it worked.
+  struct Pending {
+    std::size_t row = 0;
+    bool answered = false;
+  };
+  std::deque<Pending> pending;
   std::uint64_t pending_frame = 0;
   std::size_t dropped = 0; // rows the scrollback dropped from its front, or clear took
   // Its rows as the area shows them, wrapped to the columns they were wrapped to last.

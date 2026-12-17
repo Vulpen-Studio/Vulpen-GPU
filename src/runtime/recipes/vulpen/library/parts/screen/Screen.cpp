@@ -19,12 +19,12 @@ namespace {
 // Room for every terminal its area shows at once. Their text shares the window's cells,
 // and a 4K window holds 480 by 120 cells of 8 by 18 pixels, the ide's font at its own
 // size, so its characters fit one terminal's room. Their rows add up where they stand
-// side by side, so the Rects and Labels, under a dozen and half a dozen a row, get room
-// for two tall windows' rows. A font zoomed out, or a larger window, holds more cells
-// than that, and what is past the room is cut (take).
+// side by side, so the Rects, under a dozen a row, and the Labels, a run of color each,
+// 16 at most, and a mark, get room for two tall windows' rows. A font zoomed out, or a
+// larger window, holds more cells than that, and what is past the room is cut (take).
 constexpr std::uint32_t rows_most = 2 * 254;
 constexpr std::uint32_t rect_room = 16 * rows_most;
-constexpr std::uint32_t label_room = 8 * rows_most;
+constexpr std::uint32_t label_room = 17 * rows_most;
 constexpr std::uint32_t character_room = 65536;
 
 // How many of each it took so far in a frame.

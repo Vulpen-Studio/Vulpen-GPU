@@ -192,6 +192,11 @@ constexpr std::string_view separators =
 // In a window: what it keeps, and how it lays out, in pixels.
 constexpr std::size_t scrollback_rows = 1000; // the oldest go first (A03)
 constexpr std::size_t history_lines = 100;
+// The most a line typed holds, which a paste past it is refused at, so the line, its
+// undo steps and the history keep to a bound (A03).
+constexpr std::size_t line_most = std::size_t{1} << 20;
+// The bytes the undo steps and the history keep at most each, their oldest going past.
+constexpr std::size_t kept_bytes = std::size_t{16} << 20;
 // The newest lines a ghost is looked for among, each asking complete a word at a time,
 // so a letter typed asks little however long the history.
 constexpr std::size_t ghost_tries = 8;
@@ -205,9 +210,9 @@ constexpr std::string_view redo_line = "redo";
 constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
 constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
-// A row's runs of color, a Label each, a step's cut mark, the prompt's and each field
-// row's two, a problem's fix label, the time beside the dots, and the status.
-constexpr std::uint32_t label_room = 6 * rows_most + 11;
+// A row's runs of color, a Label each, and a step's cut mark or a problem's fix label;
+// the prompt's and each field row's two, the time beside the dots, and the status.
+constexpr std::uint32_t label_room = (runs_most + 1) * rows_most + 11;
 // The ground, the head row's ground, the rule above the field, the caret, the three bars'
 // thumbs, the place pressed in the rows, the line under the reference pointed at, a row
 // shown's band, its inset ground, its selection, its step's dot or item's bullet and the
@@ -845,26 +850,47 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       on_terminal(frame);
   }
 
-  // The log keeps to the view lines go to and the views it hosts, so with views running
-  // side by side, the terminal vulpen was started from and the rows here show the one
-  // worked on, and every view's problems; told only when they change, so a frame
-  // allocates nothing for them.
+  // The log keeps to the view lines go to and the views it hosts at any depth, so with
+  // views running side by side, the terminal vulpen was started from and the rows here
+  // show the one worked on, and every view's problems; told only when they change,
+  // compared in place, so a frame allocates nothing for them.
   void keep_log(VP::Cook &frame) {
-    const VP::View *const followed = _view.empty() ? nullptr : frame.view(_view);
-    const std::span<const VP::Child> inside =
-        followed ? std::span(followed->children) : std::span<const VP::Child>();
-    const std::size_t count = _view.empty() ? 0 : 1 + inside.size();
-    bool same = _kept.size() == count && (count == 0 || _kept.front() == _view);
-    for (std::size_t at = 0; same && at < inside.size(); ++at)
-      same = _kept[at + 1] == inside[at].name;
-    if (same)
+    std::size_t at = 0;
+    bool changed = false;
+    if (!_view.empty()) {
+      keep_name(_view, at, changed);
+      keep_hosted(frame, _view, at, changed);
+    }
+    if (at != _kept.size()) {
+      _kept.resize(at);
+      changed = true;
+    }
+    if (changed)
+      frame.commands().keep_log_to(_kept);
+  }
+
+  // Those a view hosts, then those each of them hosts, each once, as hosted() walks them.
+  void
+  keep_hosted(VP::Cook &frame, std::string_view host, std::size_t &at, bool &changed) {
+    if (const VP::View *const view = frame.view(host))
+      for (const VP::Child &child : view->children)
+        if (std::find(_kept.begin(),
+                      _kept.begin() + static_cast<std::ptrdiff_t>(at),
+                      child.name) == _kept.begin() + static_cast<std::ptrdiff_t>(at)) {
+          keep_name(child.name, at, changed);
+          keep_hosted(frame, child.name, at, changed);
+        }
+  }
+
+  void keep_name(std::string_view name, std::size_t &at, bool &changed) {
+    if (at < _kept.size() && _kept[at] == name) {
+      ++at;
       return;
-    _kept.clear();
-    if (!_view.empty())
-      _kept.push_back(_view);
-    for (const VP::Child &child : inside)
-      _kept.push_back(child.name);
-    frame.commands().keep_log_to(_kept);
+    }
+    _kept.resize(at);
+    _kept.emplace_back(name);
+    ++at;
+    changed = true;
   }
 
   // Lines go to the command port's current view, which view switch moves, so both
@@ -951,7 +977,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     // A line typed in a conversation's tab the frame before waits for its answer there,
     // and one typed in another terminal there.
-    Tab *const answered = _rows.pending ? &_kept_tabs.shown() : nullptr;
+    Tab *const answered = _rows.pending.empty() ? nullptr : &_kept_tabs.shown();
     const bool elsewhere =
         _terminals &&
         std::ranges::any_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
@@ -969,10 +995,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (std::exchange(_unheld, false) && view && param_held(*view, on_param) == "chats")
       own_tab_back(frame);
     unseen_refusal(frame);
-    // No refusal in the log of the frame after it: the line worked.
+    // No refusal left in the log of the frame after them: the lines worked.
     each_tab([&](Tab &) {
-      if (_rows.pending && _rows.pending_frame != _frame)
-        settle(worked_role);
+      if (_rows.pending_frame != _frame)
+        while (!_rows.pending.empty())
+          settle(worked_role);
     });
     take(frame);
     point(frame);
@@ -1271,11 +1298,28 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The conversation a begun line is of, by a sticky word's #tag, as ai #3; 0 for none.
   std::size_t chat_begun(std::string_view line) const {
-    const std::vector<std::string_view> words = VP::words_in(line);
-    if (words.size() < 2 || std::ranges::find(_sticky, words[0]) == _sticky.end() ||
-        !words[1].starts_with(conversation_mark))
+    const auto [first, second] = first_two(line);
+    if (second.empty() || std::ranges::find(_sticky, first) == _sticky.end() ||
+        !second.starts_with(conversation_mark))
       return 0;
-    return number_in(words[1].substr(1));
+    return number_in(second.substr(1));
+  }
+
+  // A line's first two words, as words_in finds them while the first is a sticky word
+  // and the second a #tag, which hold no quotes; found by scanning, as the layout asks
+  // each frame, so it allocates nothing (F-273).
+  static std::pair<std::string_view, std::string_view> first_two(std::string_view line) {
+    const auto word = [&](std::size_t from) {
+      const std::size_t at =
+          std::min(line.find_first_not_of(VP::blanks, from), line.size());
+      return line.substr(at,
+                         std::min(line.find_first_of(VP::blanks, at), line.size()) - at);
+    };
+    const std::string_view first = word(0);
+    if (first.empty())
+      return {};
+    return {first,
+            word(static_cast<std::size_t>(first.data() - line.data()) + first.size())};
   }
 
   // The conversations a terminal holds a tab of, as its chats param names them in the
@@ -1558,6 +1602,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                 : std::string();
         !refusal.empty()) {
       frame.log(VP::Level::error, refusal);
+      settle_sent_none();
       return {};
     }
     std::string answer = piped ? frame.commands().send_piped(address(line), _folder)
@@ -1646,11 +1691,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The prompt as the field shows it: past the most a share of the columns leaves, only
   // its folder's end, after a cut mark, or its > alone, so a narrow terminal, as a split,
-  // keeps room to type in.
-  std::string shown_prompt() const {
-    const std::string whole = prompt();
+  // keeps room to type in. Kept while its folder, the search and the columns stay, as the
+  // layout asks each frame, so it allocates nothing then (F-273).
+  std::string_view shown_prompt() const {
     const auto most =
         static_cast<std::size_t>(std::max(grid_columns() / prompt_share, 0));
+    if (!_shown_prompt.known || _shown_prompt.most != most ||
+        _shown_prompt.finding != _field.finding || _shown_prompt.folder != _folder)
+      _shown_prompt = {.known = true,
+                       .folder = _folder,
+                       .finding = _field.finding,
+                       .most = most,
+                       .text = prompt_within(most)};
+    return _shown_prompt.text;
+  }
+
+  std::string prompt_within(std::size_t most) const {
+    const std::string whole = prompt();
     if (_field.finding || whole.size() <= most)
       return whole;
     const std::size_t marks = step_cut.size() + prompt_end.size();
@@ -1779,7 +1836,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         return;
       const std::string line(_shift ? redo_line : undo_line);
       show_typed(line);
-      show(run(frame, line), VP_VIEW::role("text"));
+      const std::string answer = run(frame, line);
+      if (!answer.empty())
+        answered_last();
+      show(answer, VP_VIEW::role("text"));
       return;
     }
     Line before{_field.line, _field.caret};
@@ -1807,8 +1867,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The line as it was before an edit, for control with z to bring back.
   void undoable(Line before) {
     _field.undone.push_back(std::move(before));
-    if (_field.undone.size() > undo_room)
+    std::size_t bytes = 0;
+    for (const Line &each : _field.undone)
+      bytes += each.text.size();
+    while (_field.undone.size() > undo_room ||
+           (_field.undone.size() > 1 && bytes > kept_bytes)) {
+      bytes -= _field.undone.front().text.size();
       _field.undone.erase(_field.undone.begin());
+    }
     _field.redone.clear();
   }
 
@@ -2026,28 +2092,36 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // question holds them, so the line sends what was typed (F-270): the font draws each
   // byte of one as ?, as it does in the rows, and the edits step over it whole. Control
   // codes go in none.
-  void type(std::string_view text) {
+  // breaks: a paste's, its line breaks kept and a tab as a blank. In one insert, so a
+  // paste before text moves it once.
+  void type(std::string_view text, bool breaks = false) {
+    std::string kept;
+    kept.reserve(text.size());
     for (const char typed : text)
-      if ((typed >= VP_VIEW::first_printable && typed <= VP_VIEW::last_printable) ||
-          static_cast<unsigned char>(typed) >= past_ascii)
-        _field.line.insert(_field.caret++, 1, typed);
+      if (breaks && (typed == '\n' || typed == '\t'))
+        kept += typed == '\n' ? '\n' : ' ';
+      else if ((typed >= VP_VIEW::first_printable && typed <= VP_VIEW::last_printable) ||
+               static_cast<unsigned char>(typed) >= past_ascii)
+        kept += typed;
+    _field.line.insert(_field.caret, kept);
+    _field.caret += kept.size();
   }
 
   // A paste goes in at the caret, its line breaks too, as the field takes several lines,
   // for enter to send, a tab as a blank; at the terminal, as a shell takes a paste, each
   // break sends the line typed so far; a search takes its first line alone, as it sends
-  // nothing.
+  // nothing. One that would make the line longer than it holds is refused (F-275).
   void paste(VP::Cook &frame, std::string_view text) {
+    if (_field.line.size() + text.size() > line_most)
+      return show(std::format("a paste of {} bytes makes the line longer than the {} it "
+                              "holds: paste less, or save it to a file and name the file",
+                              text.size(),
+                              line_most),
+                  refused_role);
     if (_field.finding || _finder)
       return type(text.substr(0, text.find('\n')));
-    if (_window) {
-      for (const char each : text)
-        if (each == '\n' || each == '\t')
-          _field.line.insert(_field.caret++, 1, each == '\n' ? '\n' : ' ');
-        else
-          type(std::string_view(&each, 1));
-      return;
-    }
+    if (_window)
+      return type(text, true);
     for (std::size_t end = text.find('\n'); end != std::string_view::npos;
          end = text.find('\n')) {
       type(text.substr(0, end));
@@ -2084,8 +2158,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (_history.empty() || _history.back() != line)
       _history.push_back(line);
-    if (_history.size() > history_lines)
+    std::size_t bytes = 0;
+    for (const std::string &each : _history)
+      bytes += each.size();
+    while (_history.size() > history_lines ||
+           (_history.size() > 1 && bytes > kept_bytes)) {
+      bytes -= _history.front().size();
       _history.erase(_history.begin());
+    }
     _recalled = _history.size();
     std::string ran;
     for (const std::string &typed : filled(frame, line)) {
@@ -2093,6 +2173,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show_typed(ran);
       const std::size_t brought = _brought.size();
       const std::string answer = run(frame, ran);
+      if (!answer.empty())
+        answered_last();
       talk_on_here(frame, ran, brought);
       if (_unseen && !answer.empty())
         frame.log(VP::Level::info, answer);
@@ -2311,12 +2393,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // A line's sticky head, as sticky_head, whatever the field shown holds.
   std::size_t line_head(std::string_view line) const {
-    const std::vector<std::string_view> words = VP::words_in(line);
-    if (_finder || words.empty() ||
-        std::ranges::find(_sticky, words.front()) == _sticky.end())
+    const std::string_view first = first_two(line).first;
+    if (_finder || first.empty() || std::ranges::find(_sticky, first) == _sticky.end())
       return 0;
-    const std::size_t end = static_cast<std::size_t>(words.front().data() - line.data()) +
-                            words.front().size();
+    const std::size_t end =
+        static_cast<std::size_t>(first.data() - line.data()) + first.size();
     if (!line.substr(end).starts_with(tag_start))
       return end;
     return std::min(line.find_first_of(" \n", end + tag_start.size()), line.size());
@@ -2731,8 +2812,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // as part of who speaks, so rows of conversations answering at once show apart, each
   // under its own name.
   void show_logged(const VP::Logged &line) {
-    if (line.level == VP::Level::error)
-      settle(refused_role);
+    if (line.refusal)
+      settle_refused();
     const std::string_view text = line.text;
     const std::size_t named = text.find(node_end);
     const std::size_t node = output_mark.size() + 1;
@@ -2962,13 +3043,44 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
            (waiting_dots.size() + 1);
   }
 
-  // The line waiting for its answer: its > in the role of how it went, a refusal's red
-  // or the green of one that worked, while its row is kept.
+  // The first line waiting for its answer: its > in the role of how it went, a refusal's
+  // red or the green of one that worked, while its row is kept.
   void settle(std::uint32_t role) {
-    if (_rows.pending && *_rows.pending >= _rows.dropped &&
-        *_rows.pending - _rows.dropped < _rows.scrollback.size())
-      _rows.scrollback[*_rows.pending - _rows.dropped].mark = role;
-    _rows.pending.reset();
+    settle_at(role, false);
+  }
+
+  // A refusal in the log: a line logs one, so the refusals of a frame's lines settle
+  // those of them no answer came for, in the order they ran, those answered as they
+  // were sent having worked (F-300).
+  void settle_refused() {
+    while (!_rows.pending.empty() && _rows.pending.front().answered)
+      settle(worked_role);
+    settle(refused_role);
+  }
+
+  // The line this frame kept last answered as it was sent, so it worked.
+  void answered_last() {
+    if (_rows.pending_frame == _frame && !_rows.pending.empty())
+      _rows.pending.back().answered = true;
+  }
+
+  // The line this frame kept last, refused here before it was sent, so no refusal of its
+  // own comes in the log to settle it.
+  void settle_sent_none() {
+    if (_rows.pending_frame == _frame)
+      settle_at(refused_role, true);
+  }
+
+  void settle_at(std::uint32_t role, bool last) {
+    if (_rows.pending.empty())
+      return;
+    const std::size_t row = last ? _rows.pending.back().row : _rows.pending.front().row;
+    if (last)
+      _rows.pending.pop_back();
+    else
+      _rows.pending.pop_front();
+    if (row >= _rows.dropped && row - _rows.dropped < _rows.scrollback.size())
+      _rows.scrollback[row - _rows.dropped].mark = role;
   }
 
   // A row, wrapped to the columns, the oldest dropped past the scrollback's room with
@@ -2995,8 +3107,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _rows.block = row.block;
     if ((row.look == Look::typed || row.look == Look::ran) && row.lead > 0 &&
         row.text.size() > row.lead) {
-      settle(worked_role);
-      _rows.pending = _rows.dropped + _rows.scrollback.size();
+      if (_rows.pending_frame != _frame)
+        while (!_rows.pending.empty())
+          settle(worked_role);
+      _rows.pending.push_back({.row = _rows.dropped + _rows.scrollback.size()});
       _rows.pending_frame = _frame;
       _answered_in = _frame + 1;
     }
@@ -3191,12 +3305,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     Labels text{
         _canvas.labels(), _canvas.characters(), static_cast<float>(_font->font.cell.x)};
+    // The field first, so the line typed has its Labels whatever the rows take (F-302).
+    const std::optional<VP_VIEW::Rect> caret = lay_out_field(text, rects, count, grid);
     lay_out_rows(text, rects, count);
     // The caret shows only in focus, so it marks where typing goes.
     const bool typed = !_typed->to(_name).empty();
-    if (const std::optional<VP_VIEW::Rect> caret =
-            lay_out_field(text, rects, count, grid);
-        caret && focused() && _blink.shows(frame.index(), caret->offset, typed))
+    if (caret && focused() && _blink.shows(frame.index(), caret->offset, typed))
       rects[count++] = *caret;
     const VP_VIEW::Rect region = rows_area(grid);
     if (const std::optional<VP_VIEW::Rect> thumb =
@@ -3489,6 +3603,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // head of the block the top row is in pins over that row, while it is out of sight.
   // What a conversation is for shows while nothing is typed.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
+    _runs_laid.row =
+        nullptr; // a row's text or mark may have changed since the frame before
     if (welcomed() && typed_words())
       return;
     const Grid grid = this->grid();
@@ -3735,8 +3851,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                    glm::ivec2 at,
                    glm::ivec2 cell,
                    std::size_t most = std::string_view::npos) const {
-    Tints runs;
-    const std::size_t made = runs_of(row, _ids, runs);
+    // A row's pieces are laid out one after the other, so its runs are worked out once
+    // for them all, not once a piece (F-303).
+    if (_runs_laid.row != &row) {
+      _runs_laid.row = &row;
+      _runs_laid.made = runs_of(row, _ids, _runs_laid.runs);
+    }
+    const Tints &runs = _runs_laid.runs;
+    const std::size_t made = _runs_laid.made;
     const std::size_t first = piece.bytes.from;
     const std::size_t past =
         std::min(shown_end(piece),
@@ -4023,7 +4145,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                              std::uint32_t &count,
                                              const Grid &grid) {
     const glm::ivec2 cell(_font->font.cell);
-    const std::string start = shown_prompt();
+    const std::string_view start = shown_prompt();
     const std::size_t head = hang(_field.line);
     const bool headed = head_row() > 0;
     // Its folder alone on the head row, or the top's mark for none.
@@ -4939,6 +5061,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::size_t _sent = 0;
   Caret _blink; // the caret's mark, as it blinks
   std::vector<std::string> _history;
+  // What the layout keeps between its calls in a frame and the next: the prompt shown,
+  // and the runs of the row laid out last, so neither is worked out again each time.
+  mutable struct {
+    bool known = false;
+    std::string folder;
+    bool finding = false;
+    std::size_t most = 0;
+    std::string text;
+  } _shown_prompt;
+  mutable struct {
+    const Shown *row = nullptr;
+    std::size_t made = 0;
+    Tints runs{};
+  } _runs_laid;
   std::size_t _recalled = 0;        // the line recalled; past the history for a new one
   // The line typed as mark_unknown last checked it, and the bytes of its first word while
   // no command starts with it, empty for none.
