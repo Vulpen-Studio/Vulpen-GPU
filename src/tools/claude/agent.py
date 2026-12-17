@@ -137,6 +137,10 @@ INHERITED = ("CLAUDE_EFFORT",)
 # level it goes too, or ai effort would set what nothing reads (A02); left to Claude
 # Code, it stays, as the person's own choice.
 EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
+# Set for Claude Code, so each Bash step starts in the turn's folder, where the terminal
+# counts the steps' paths from: else a step's `cd` holds for the next, whose own `cd`
+# then fails, and a path one step names means another place in the next.
+BASH_FROM_TOP = "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR"
 # Claude Code's program when set, before any found; set empty, none, as the tests set it,
 # so no run of theirs, as one in a window fetching the plan's use, asks the person's login.
 PROGRAM_SET = "VULPEN_CLAUDE"
@@ -1649,6 +1653,7 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
     if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
         environment.pop(EFFORT_FIRST, None)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
+    environment[BASH_FROM_TOP] = "1"
     before = snapshot(work_folder(fields)) if tracks(fields) else None
     if before:
         began_owning(box, turn, fields.get("chat", ""), before[0])
