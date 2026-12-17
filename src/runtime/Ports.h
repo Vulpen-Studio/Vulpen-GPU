@@ -163,6 +163,7 @@ private:
   std::uint64_t version(File file) override;
   std::string first_bytes(std::string_view file, std::size_t most) override;
   bool linked(std::string_view path) override;
+  View as_written(std::string_view file) override;
   void save(const View &view, std::string_view file) override;
   void start(std::string_view program, std::span<const std::string> arguments) override;
   View manifest(std::string_view file) override;

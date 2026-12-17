@@ -137,6 +137,44 @@ void check_free(VP::FilePort &files,
   }
 }
 
+// A manifest's text with each node a recipe's rename renames, `old` or inside it, named
+// anew where the text names it, its [node] header and its connections' from and to,
+// every other byte as it was: a save of the view would drop the comments over a renamed
+// node, as a library component's verse, since a save keeps a comment by the name it sits
+// under (F-239).
+std::string renamed_nodes(std::string_view text,
+                          std::string_view old_name,
+                          std::string_view new_name) {
+  std::string out;
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = std::min(text.find('\n', at), text.size());
+    std::string line(text.substr(at, end - at));
+    const std::size_t indent = line.find_first_not_of(VP::blanks);
+    const std::string_view code = indent == std::string::npos
+                                      ? std::string_view()
+                                      : std::string_view(line).substr(indent);
+    std::size_t name = std::string::npos; // where a node's name starts in the line
+    if (code.starts_with("[node \""))
+      name = indent + 7;
+    else if (code.starts_with("from") || code.starts_with("to")) {
+      const std::size_t word = code.starts_with("from") ? 4 : 2;
+      const std::size_t equals = code.find_first_not_of(VP::blanks, word);
+      if (equals != std::string_view::npos && code[equals] == '=')
+        name = line.find_first_not_of(VP::blanks, indent + equals + 1);
+    }
+    if (name != std::string::npos && name < line.size() &&
+        VP::within(
+            std::string_view(line).substr(name, line.find_first_of("\".", name) - name),
+            old_name))
+      line.replace(name, old_name.size(), new_name);
+    out.append(line);
+    if (end < text.size())
+      out.push_back('\n');
+    at = end + 1;
+  }
+  return out;
+}
+
 // Each whole word `from` in the text, whether code or a comment's, becomes `to`.
 std::string replaced(std::string text, std::string_view from, std::string_view to) {
   for (std::size_t at = text.find(from); at != std::string::npos;
@@ -721,6 +759,10 @@ class Files final : public VP::Operator {
     if (copy) {
       call.files().copy(from.string(), to.string());
     } else {
+      const bool recipe = recipe_folder(call.files(), from);
+      std::vector<User> users =
+          recipe ? users_of(call.files(), from.filename().string(), from)
+                 : std::vector<User>();
       call.files().rename(from.string(), to.string());
       if (follow_class(call.files(), from, to))
         also = std::format(
@@ -730,7 +772,8 @@ class Files final : public VP::Operator {
                 follow_includes(call.files(), left->view->file.parent_path(), from, to))
           also += std::format(
               ", and the includes of {} file{}", sources, sources == 1 ? "" : "s");
-      also += follow_recipe(call, from, to);
+      if (recipe)
+        also += follow_recipe(call, from, to, users);
     }
     call.reply(std::format("{} {} to {}{}{}",
                            copy ? "copied" : "renamed",
@@ -740,37 +783,85 @@ class Files final : public VP::Operator {
                            also));
   }
 
-  // A recipe's folder renamed renames the recipe (RV06): its own manifest names its node,
-  // and the nodes inside it, anew, as a node's folder is its name (RV08), and the drops
-  // of it in the views hosted name it anew, recipe=<name>@<fingerprint>, so recipe sync
-  // still finds it; a view not hosted is its own (V03) and names it as it did.
-  std::string follow_recipe(VP::Call &call,
-                            const std::filesystem::path &from,
-                            const std::filesystem::path &to) const {
-    const std::filesystem::path inside = from.lexically_relative(_recipes);
+  // Whether a folder is a recipe's, which a rename renames: a group's, or a part's or a
+  // component's of vulpen's library, holding its manifest.
+  bool recipe_folder(VP::FilePort &files, const std::filesystem::path &folder) const {
+    const std::filesystem::path inside = folder.lexically_relative(_recipes);
     const std::vector<std::filesystem::path> parts(inside.begin(), inside.end());
     const bool grouped = parts.size() == 2 && parts[0] != "vulpen";
     const bool library = parts.size() == 4 && parts[0] == "vulpen" &&
                          parts[1] == "library" &&
                          (parts[2] == "parts" || parts[2] == "components");
+    return (grouped || library) && listed(files, folder / VP::manifest_file, "");
+  }
+
+  // A manifest that uses a recipe, as written, by its file.
+  struct User {
+    std::filesystem::path file;
+    VP::View view;
+  };
+
+  // The manifests under the recipes' folder that use the recipe named, the apps', the
+  // library's and each group's, but its own, as written: read before its folder moves,
+  // so one that does not load refuses the line before anything changes (A02, RA04). A
+  // hidden folder and a link are passed, as the walkers pass them (F-235).
+  std::vector<User> users_of(VP::FilePort &files,
+                             const std::string &name,
+                             const std::filesystem::path &own) const {
+    std::vector<User> users;
+    std::vector<std::filesystem::path> folders{_recipes};
+    while (!folders.empty()) {
+      const std::filesystem::path folder = std::move(folders.back());
+      folders.pop_back();
+      for (const std::string &entry : files.list(folder.string())) {
+        const std::filesystem::path path = folder / bare(entry);
+        if (entry.starts_with('.'))
+          continue;
+        if (entry.ends_with('/')) {
+          if (path != own && !files.linked(path.string()))
+            folders.push_back(path);
+        } else if (entry == VP::manifest_file &&
+                   files.read(path.string()).find(name) != std::string::npos) {
+          VP::View view = files.as_written(path.string());
+          if (std::ranges::any_of(view.nodes, [&](const VP::Node &node) {
+                return node.recipe.substr(0, node.recipe.find('@')) == name;
+              }))
+            users.push_back({path, std::move(view)});
+        }
+      }
+    }
+    std::ranges::sort(users, {}, &User::file);
+    return users;
+  }
+
+  // A recipe's folder renamed renames the recipe (RV06): its own manifest names its node,
+  // and the nodes inside it, anew, as a node's folder is its name (RV08), in its text,
+  // so its uses stay uses, unfolded by none, and its comments stay (F-239); each recipe
+  // using it names it anew, read and saved as written, and is named in the answer, so
+  // the apps and components using it still load (F-240); and the drops of it in the
+  // views hosted name it anew, recipe=<name>@<fingerprint>, so recipe sync still finds
+  // it; a view not hosted is its own (V03) and names it as it did.
+  std::string follow_recipe(VP::Call &call,
+                            const std::filesystem::path &from,
+                            const std::filesystem::path &to,
+                            std::vector<User> &users) const {
     const std::filesystem::path written = to / VP::manifest_file;
-    if ((!grouped && !library) || !listed(call.files(), written, ""))
-      return {};
     const std::string old_name = from.filename().string();
     const std::string new_name = to.filename().string();
-    const auto rename = [&](std::string &name) {
-      if (VP::within(name, old_name))
-        name = new_name + name.substr(old_name.size());
-    };
-    VP::View view = call.files().manifest(written.string());
-    for (VP::Node &node : view.nodes)
-      rename(node.name);
-    for (VP::Connection &connection : view.connections) {
-      rename(connection.from.node);
-      for (VP::Endpoint &end : connection.to)
-        rename(end.node);
+    call.files().save(
+        written.string(),
+        renamed_nodes(call.files().read(written.string()), old_name, new_name));
+    std::string using_it;
+    for (User &user : users) {
+      for (VP::Node &node : user.view.nodes)
+        if (const std::size_t mark = node.recipe.find('@');
+            node.recipe.substr(0, mark) == old_name)
+          node.recipe =
+              new_name + (mark == std::string::npos ? "" : node.recipe.substr(mark));
+      call.files().save(user.view, user.file.string());
+      using_it.append(using_it.empty() ? "" : ", ")
+          .append(user.file.parent_path().filename().string());
     }
-    call.files().save(view, written.string());
     // Each line first: a line sent replaces the view it changes, which the loop reads.
     std::vector<std::string> lines;
     for (const Hosted &hosted : hosted_views(call))
@@ -784,9 +875,13 @@ class Files final : public VP::Operator {
                                       node.recipe.substr(mark)));
     for (const std::string &line : lines)
       call.commands().send(line);
-    return std::format(", and recipe {} to {}{}",
+    return std::format(", and recipe {} to {}{}{}",
                        old_name,
                        new_name,
+                       users.empty() ? ""
+                                     : std::format(", in the recipe{} using it, {}",
+                                                   users.size() == 1 ? "" : "s",
+                                                   using_it),
                        lines.empty() ? ""
                                      : std::format(", the recipe word of {} drop{}",
                                                    lines.size(),

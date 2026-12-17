@@ -75,6 +75,9 @@ public:
   bool linked(std::string_view path) override {
     return _files.linked(path);
   }
+  View as_written(std::string_view file) override {
+    return _files.as_written(file);
+  }
 
 private:
   SandboxFiles _files;

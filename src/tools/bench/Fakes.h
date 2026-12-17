@@ -581,10 +581,8 @@ public:
   // As Ports reads one: loaded, each node's files listed from its folder, and unfolded,
   // a recipe's uses from the recipes' folder its path is in (Manifest::root).
   View manifest(std::string_view file) override {
-    View view = Manifest::load(std::filesystem::path(file));
-    Manifest::refresh(view);
     Recipes recipes;
-    return Manifest::flatten(view, recipes);
+    return Manifest::flatten(as_written(file), recipes);
   }
   void make(std::string_view folder) override {
     Files::make(folder);
@@ -601,6 +599,11 @@ public:
   }
   bool linked(std::string_view path) override {
     return Files::linked(path);
+  }
+  View as_written(std::string_view file) override {
+    View view = Manifest::load(std::filesystem::path(file));
+    Manifest::refresh(view);
+    return view;
   }
 
 private:

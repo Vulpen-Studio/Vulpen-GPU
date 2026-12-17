@@ -451,9 +451,13 @@ void Ports::start(std::string_view program, std::span<const std::string> argumen
 
 // As a view loads it, so a recipe read here is what a drop copies.
 View Ports::manifest(std::string_view file) {
+  return Manifest::flatten(as_written(file), _recipes);
+}
+
+View Ports::as_written(std::string_view file) {
   View view = Manifest::load(absolute(file));
   Manifest::refresh(view);
-  return Manifest::flatten(view, _recipes);
+  return view;
 }
 
 namespace {

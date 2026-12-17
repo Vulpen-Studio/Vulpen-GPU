@@ -345,6 +345,45 @@ void cases(Bench &bench) {
                        rows));
   });
 
+  // A recipe's folder renamed renames the recipe: its manifest's nodes renamed in its
+  // text, its uses kept uses and its comments kept (F-239), and each recipe using it, a
+  // component's and an app's,
+  // naming it anew, named in the answer (F-240); a manifest using it that does not load
+  // refuses the line before anything moves.
+  bench.check("Files.cpp/Files::follow_recipe", [](Rows &rows) {
+    Framed frame(rows);
+    const std::filesystem::path library = frame.place / "recipes" / "vulpen" / "library";
+    Files::save(library / "parts" / "tip" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"tip\"]\n");
+    Files::save(
+        library / "components" / "card" / "view.vlp",
+        "# a card, a tip on it\n[manifest]\nversion = 1\n\n# a verse\n[node \"card\"]\n\n"
+        "[node \"card.tip\"] # its tip\nrecipe = tip\n\n[node \"card.face\"]\n\n"
+        "[connection \"shown\"]\nfrom = card.face.picture\nto   = card.tip.under\n");
+    Files::save(library / "components" / "deck" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"deck\"]\n\n[node \"deck.card\"]\n"
+                "recipe = card\n");
+    Files::save(frame.place / "recipes" / "vulpen" / "app" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"card\"]\nrecipe = card\n");
+    const std::vector<std::string_view> shown{"recipes/vulpen/library/components",
+                                              "recipes/vulpen/app"};
+    rows.row("1 rename components/card components/hand, deck and the app using it -> " +
+             frame.ran(renamed,
+                       {(library / "components" / "card").string(),
+                        (library / "components" / "hand").string()},
+                       shown,
+                       rows));
+    Files::save(frame.place / "recipes" / "custom" / "broken" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"broken\"]\nrecipe = hand\n\nnope\n");
+    rows.row("2 rename components/hand components/card, custom/broken using it and not "
+             "loading -> " +
+             frame.ran(renamed,
+                       {(library / "components" / "hand").string(),
+                        (library / "components" / "card").string()},
+                       shown,
+                       rows));
+  });
+
   // New with no path makes what the folder's menu offers by a line it sends, holding the
   // folder's path whole; a blank in it splits the line's words (F-237). The fix moves
   // this row.

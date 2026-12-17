@@ -359,6 +359,11 @@ public:
   // itself. A part walking folders steps over a link's inside, so nothing outside the
   // folder it walks is changed through one (F-235). False for a path not there.
   virtual bool linked(std::string_view path) = 0;
+  // A manifest's graph as written, as save writes it back: a node using a recipe one node
+  // naming it, its params its own, nothing unfolded, as a part changing a recipe's
+  // manifest, or the recipes naming it, reads and saves them (F-239). Throws as manifest
+  // does.
+  virtual View as_written(std::string_view file) = 0;
 
 protected:
   ~FilePort() = default;

@@ -338,6 +338,9 @@ private:
   bool linked(std::string_view path) override {
     return _files.linked(path);
   }
+  View as_written(std::string_view file) override {
+    return _files.as_written(file);
+  }
 
   // The change, kept with the folders above its paths as they are now; null while no
   // step records, and for one of hidden files alone, as the parts keep in .vulpen/; a
