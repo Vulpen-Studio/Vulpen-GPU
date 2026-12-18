@@ -760,30 +760,8 @@ class Files final : public VP::Operator {
       call.files().copy(from.string(), to.string());
     } else {
       const bool recipe = recipe_folder(call.files(), from);
-      // A group keeps what its recipes share beside them, so those names are no
-      // recipe's, as recipe make refuses them (RV05, RV09).
-      for (const std::string_view kept : shared_folders)
-        if (recipe && same_name(to.filename().string(), kept))
-          throw std::runtime_error(std::format(
-              "{}/ is where a group keeps what its recipes share, so no recipe's name "
-              "(RV05, RV09): name it otherwise",
-              kept));
-      if (const std::optional<std::filesystem::path> other =
-              recipe ? recipe_named(call.files(), to.filename().string(), from)
-                     : std::nullopt) {
-        const bool holds = listed(call.files(), *other / VP::manifest_file, "");
-        throw std::runtime_error(std::format(
-            "{} names {} {} already{}, and a recipe is found by its name alone, so "
-            "the users of {} would {}: name it otherwise",
-            to.filename().string(),
-            holds ? "recipe" : "library folder",
-            shown(*other),
-            other->filename() == to.filename()
-                ? ""
-                : ", but for case, as Windows and macOS read names",
-            from.filename().string(),
-            holds ? "run that one" : "load that folder, which holds no recipe"));
-      }
+      if (recipe)
+        check_recipe_name(call.files(), from, to);
       std::vector<User> users =
           recipe ? users_of(call.files(), from.filename().string(), from)
                  : std::vector<User>();
@@ -805,6 +783,38 @@ class Files final : public VP::Operator {
                            shown(to),
                            edit(call, graphs),
                            also));
+  }
+
+  // A recipe renamed keeps a name its users reach: none a group keeps what its recipes
+  // share under, contracts and shared, as recipe make refuses them (RV05, RV09), and none
+  // another recipe or a library folder holds, as the engine finds a recipe by its name
+  // alone (F-197, F-362); each but for case, as Windows and macOS read names.
+  void check_recipe_name(VP::FilePort &files,
+                         const std::filesystem::path &from,
+                         const std::filesystem::path &to) const {
+    const std::string name = to.filename().string();
+    for (const std::string_view kept : shared_folders)
+      if (same_name(name, kept))
+        throw std::runtime_error(std::format(
+            "{}/{} is where a group keeps what its recipes share, so no recipe's name "
+            "(RV05, RV09): name it otherwise",
+            kept,
+            kept == name ? "" : std::format(", as Windows and macOS read {},", name)));
+    const std::optional<std::filesystem::path> other = recipe_named(files, name, from);
+    if (!other)
+      return;
+    const bool holds = listed(files, *other / VP::manifest_file, "");
+    throw std::runtime_error(std::format(
+        "{} names {} {} already{}, and a recipe is found by its name alone, so the users "
+        "of {} would {}: name it otherwise",
+        name,
+        holds ? "recipe" : "library folder",
+        shown(*other),
+        other->filename() == to.filename()
+            ? ""
+            : ", but for case, as Windows and macOS read names",
+        from.filename().string(),
+        holds ? "run that one" : "load that folder, which holds no recipe"));
   }
 
   // Whether a folder is a recipe's, which a rename renames: a group's, or a part's or a

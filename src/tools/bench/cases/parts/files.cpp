@@ -401,15 +401,16 @@ void cases(Bench &bench) {
                        {(custom / "mine").string(), (custom / "Library").string()},
                        {"recipes/custom"},
                        rows));
-    // The engine takes any folder of the library's kinds first, manifest or none, as
-    // parts/shared: its users would load a folder holding no recipe (F-362); and a group
-    // keeps what its recipes share in contracts/ and shared/, no recipe's names.
+    // A group keeps what its recipes share in contracts/ and shared/, no recipe's names;
+    // and the engine takes any folder of the library's kinds first, manifest or none: its
+    // users would load a folder holding no recipe (F-362).
     Files::save(library / "parts" / "shared" / "Halves.h", "#pragma once\n");
-    rows.row("5 rename custom/mine custom/shared, a library folder with no manifest -> " +
-             frame.ran(renamed,
-                       {(custom / "mine").string(), (custom / "shared").string()},
-                       {"recipes/custom"},
-                       rows));
+    rows.row(
+        "5 rename custom/mine custom/shared, the name a group's shared code has -> " +
+        frame.ran(renamed,
+                  {(custom / "mine").string(), (custom / "shared").string()},
+                  {"recipes/custom"},
+                  rows));
     Files::save(library / "parts" / "kit" / "Kit.h", "#pragma once\n");
     rows.row("6 rename custom/mine custom/Kit, library folder kit with no manifest -> " +
              frame.ran(renamed,
