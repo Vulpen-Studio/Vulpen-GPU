@@ -372,19 +372,46 @@ void cases(Bench &bench) {
         frame.ran(
             made, {"pair", "vulpen/pair"}, "recipes/vulpen/library/components", rows));
     // A part of vulpen's library may hold nodes, as files and stand-ins do: its folder
-    // says its kind, not their count, and make, saving a part's own node alone, refuses
-    // it rather than write a component's manifest beside its files (F-364).
+    // says its kind, not their count, its manifest read or not, and make, saving a part's
+    // own node alone, refuses it rather than write a component's manifest beside its
+    // files, here a copy shaped as one, its own node no files and its nodes drops
+    // (F-364).
     const std::filesystem::path stand =
         frame.recipes / "vulpen" / "library" / "parts" / "stand";
-    Files::save(stand / "view.vlp",
-                "[manifest]\nversion = 1\n\n[node \"stand\"]\n\n[node \"stand.a\"]\n\n"
-                "[node \"stand.b\"]\n");
-    Files::save(stand / "stand.txt", "its own\n");
+    const std::string held =
+        "[manifest]\nversion = 1\n\n[node \"stand\"]\n\n[node \"stand.a\"]\nrecipe = "
+        "notes\n\n[node \"stand.b\"]\nrecipe = notes\n";
+    Files::save(stand / "view.vlp", held);
+    Files::save(stand / "a" / "stand.txt", "its own\n");
+    const std::string_view parts = "recipes/vulpen/library/parts/stand";
     rows.row("6 stand -> " + frame.ran(dropped, {"stand"}, "projects/p/stand", rows));
-    rows.row(
-        "7 stand vulpen/stand, a part of vulpen's holding nodes -> " +
-        frame.ran(
-            made, {"stand", "vulpen/stand"}, "recipes/vulpen/library/parts/stand", rows));
+    rows.row("7 stand vulpen/stand, a part of vulpen's holding nodes -> " +
+             frame.ran(made, {"stand", "vulpen/stand"}, parts, rows));
+    Files::save(stand / "view.vlp", "[manifest\n");
+    rows.row("8 stand vulpen/stand, its manifest not reading -> " +
+             frame.ran(made, {"stand", "vulpen/stand"}, parts, rows));
+    Files::remove(stand / "view.vlp");
+    rows.row("9 stand vulpen/stand, its manifest gone -> " +
+             frame.ran(made, {"stand", "vulpen/stand"}, parts, rows));
+    Files::save(stand / "view.vlp", held);
+    apply(frame.project, "node remove keep stand.a");
+    apply(frame.project, "node remove keep stand.b");
+    Manifest::refresh(frame.project);
+    rows.row("10 stand vulpen/stand, its own node alone -> " +
+             frame.ran(made, {"stand", "vulpen/stand"}, parts, rows));
+    // A group's part may hold nodes too, one naming no recipe, as RV06 lets a part: its
+    // manifest says so, not the count of them.
+    const std::filesystem::path glow = frame.recipes / "custom" / "glowkit";
+    Files::save(glow / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"glowkit\"]\n\n[node "
+                "\"glowkit.blur\"]\n");
+    Files::save(glow / "blur" / "blur.txt", "a blur\n");
+    rows.row("11 custom/glowkit g -> " +
+             frame.ran(dropped, {"custom/glowkit", "g"}, "projects/p/g", rows));
+    apply(frame.project, "node remove keep g.blur");
+    Manifest::refresh(frame.project);
+    rows.row("12 g glowkit, g.blur gone -> " +
+             frame.ran(made, {"g", "glowkit"}, "recipes/custom/glowkit", rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves

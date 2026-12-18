@@ -847,8 +847,7 @@ class Library final : public VP::Operator {
                                   : free_recipe(files, *node);
     const Found target = target_of(files, named, part, *node);
     const bool again = holds(files, target.folder, VP::manifest_file);
-    if (again)
-      check_kind(files, target, part, root);
+    check_kind(files, target, part, root);
     // Read before the node set below, which replaces the view.
     const std::string made =
         std::format("{} recipe {} of node {}{}, which is a drop of it now",
@@ -1009,33 +1008,39 @@ class Library final : public VP::Operator {
   }
 
   // A recipe made again stays the kind it was made (RV06), as a part's folder holds files
-  // a component would keep as its own, and vulpen's library keeps each kind in a folder
-  // of its own (F-196), which says its kind there: a part of it may hold nodes, as files
-  // and stand-ins do, which a count of them takes for a component (F-364), and which
-  // make, saving a part's own node alone, would cut down. Elsewhere its kind as its
-  // manifest is written, a part one node and a component its own and its uses'; one that
-  // no longer reads is mended whatever it was.
+  // a component would keep as its own. Vulpen's library keeps each kind in a folder of
+  // its own (F-196), which says its kind there, its manifest written or not; elsewhere
+  // its manifest says it: a part is its own node alone or holds a node that names no
+  // recipe, as files and stand-ins do, which a count of them takes for a component
+  // (F-364), and a component's every inner node is a use. Make saves a part's own node
+  // alone, so it refuses a part holding nodes, which that would cut down. Outside the
+  // library, one that no longer reads is mended whatever it was.
   void check_kind(VP::FilePort &files,
                   const Found &target,
                   bool part,
                   std::string_view root) const {
-    std::size_t nodes = 0;
+    std::vector<VP::Node> nodes;
     try {
-      nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes.size();
+      nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes;
     } catch (const std::exception &) {
-      return;
     }
     const std::filesystem::path kind = target.folder.parent_path();
-    if (kind == _library / parts && nodes > 1)
+    bool was_part = part;
+    if (kind == _library / parts || kind == _library / components)
+      was_part = kind == _library / parts;
+    else if (!nodes.empty())
+      was_part = nodes.size() == 1 ||
+                 std::any_of(nodes.begin() + 1, nodes.end(), [](const VP::Node &inner) {
+                   return inner.recipe.empty();
+                 });
+    if (was_part && nodes.size() > 1)
       throw std::runtime_error(std::format(
           "recipe {} is a part holding nodes, which recipe make saves only as a part of "
           "one node: edit its files where they are, and recipe make {} <name> makes a "
           "recipe of its own",
           from_recipes(target.folder),
           root));
-    const bool was_part =
-        kind == _library / parts || (kind != _library / components && nodes == 1);
-    if (nodes == 0 || was_part == part)
+    if (was_part == part)
       return;
     throw std::runtime_error(std::format(
         "recipe {} is a {} and node {} a {} now, and a recipe stays the kind it was made "
