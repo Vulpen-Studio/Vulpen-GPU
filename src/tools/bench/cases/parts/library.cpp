@@ -412,6 +412,19 @@ void cases(Bench &bench) {
     Manifest::refresh(frame.project);
     rows.row("12 g glowkit, g.blur gone -> " +
              frame.ran(made, {"g", "glowkit"}, "recipes/custom/glowkit", rows));
+    // Make cannot count the nodes of a library part whose manifest does not read, which
+    // a save of one node would cut down; and a recipe's own node is the one named as it,
+    // wherever its manifest lists it, as the engine finds it.
+    Files::save(stand / "view.vlp", "[manifest\n");
+    rows.row("13 stand vulpen/stand, its own node alone, its manifest not reading -> " +
+             frame.ran(made, {"stand", "vulpen/stand"}, shown_stand, rows));
+    Files::save(frame.recipes / "custom" / "glow" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"glow.a\"]\nrecipe = notes\n\n[node "
+                "\"glow\"]\n");
+    rows.row("14 custom/glow gl, glow's own node listed last -> " +
+             frame.ran(dropped, {"custom/glow", "gl"}, "projects/p/gl", rows));
+    rows.row("15 gl glow -> " +
+             frame.ran(made, {"gl", "glow"}, "recipes/custom/glow", rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves

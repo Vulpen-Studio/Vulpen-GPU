@@ -1007,33 +1007,53 @@ class Library final : public VP::Operator {
     return {std::move(folder), group, name};
   }
 
-  // A recipe made again stays the kind it was made (RV06), as a part's folder holds files
-  // a component would keep as its own. Vulpen's library keeps each kind in a folder of
-  // its own (F-196), which says its kind there, its manifest written or not; elsewhere
-  // its manifest says it: a part is its own node alone or holds a node that names no
-  // recipe, as files and stand-ins do, which a count of them takes for a component
-  // (F-364), and a component's every inner node is a use. Make saves a part's own node
-  // alone, so it refuses a part holding nodes, which that would cut down. Outside the
-  // library, one that no longer reads is mended whatever it was.
-  void check_kind(VP::FilePort &files,
-                  const Found &target,
-                  bool part,
-                  std::string_view root) const {
+  // What a recipe made again was made as, a part or not (RV06), and the count of the
+  // nodes its manifest holds. Vulpen's library keeps each kind in a folder of its own
+  // (F-196), which says it there, its manifest read or not; but one there that does not
+  // read is refused, as make could not count the nodes a part's save would cut down
+  // (A02). Elsewhere the manifest says it: a part is its own node alone or holds a node
+  // naming no recipe, as files and stand-ins do, which a count takes for a component
+  // (F-364), and a component's every inner node is a use. Its own node is the one named
+  // as the recipe, wherever the manifest lists it, as the engine finds it. Outside the
+  // library, one that no longer reads is mended as whatever it is now.
+  std::pair<bool, std::size_t> made_as(VP::FilePort &files,
+                                       const Found &target,
+                                       bool part,
+                                       std::string_view root) const {
+    const std::filesystem::path kind = target.folder.parent_path();
+    const bool library = kind == _library / parts || kind == _library / components;
     std::vector<VP::Node> nodes;
     try {
       nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes;
     } catch (const std::exception &) {
+      if (library && holds(files, target.folder, VP::manifest_file))
+        throw std::runtime_error(std::format(
+            "the manifest of recipe {} does not read, so recipe make cannot count the "
+            "nodes a save would cut down: mend it where it is, or recipe make {} <name> "
+            "makes a recipe of its own",
+            from_recipes(target.folder),
+            root));
     }
-    const std::filesystem::path kind = target.folder.parent_path();
     bool was_part = part;
-    if (kind == _library / parts || kind == _library / components)
+    if (library)
       was_part = kind == _library / parts;
     else if (!nodes.empty())
-      was_part = nodes.size() == 1 ||
-                 std::any_of(nodes.begin() + 1, nodes.end(), [](const VP::Node &inner) {
-                   return inner.recipe.empty();
-                 });
-    if (was_part && nodes.size() > 1)
+      was_part =
+          nodes.size() == 1 || std::ranges::any_of(nodes, [&](const VP::Node &node) {
+            return node.name != target.name && node.recipe.empty();
+          });
+    return {was_part, nodes.size()};
+  }
+
+  // A recipe made again stays the kind it was made (RV06), as a part's folder holds files
+  // a component would keep as its own; and make, saving a part's own node alone, refuses
+  // a part holding nodes, which that would cut down.
+  void check_kind(VP::FilePort &files,
+                  const Found &target,
+                  bool part,
+                  std::string_view root) const {
+    const auto [was_part, nodes] = made_as(files, target, part, root);
+    if (was_part && nodes > 1)
       throw std::runtime_error(std::format(
           "recipe {} is a part holding nodes, which recipe make saves only as a part of "
           "one node: edit its files where they are, and recipe make {} <name> makes a "
