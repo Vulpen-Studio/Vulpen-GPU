@@ -839,6 +839,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void cook(VP::Cook &frame) override {
     ++_cooks;
     const glm::uvec2 cell = _font->font.cell;
+    if (_area->extent.x > 0 && _area->extent.y > 0)
+      _room = *_area;
     if (const Laid laid{_area->offset, _area->extent, cell}; _laid_out != laid) {
       _laid_out = laid;
       seat_all(frame.view(), cell);
@@ -2334,15 +2336,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // seam moved no further than that needs, as fit_seams says (F-366): after a show, a
   // restore or a move gave a half room again, or a panel beside a target took part of
   // its place, seams inside kept their place in the room, past the half's edge maybe.
-  // In the room this docking last seated, so before a first frame none moves; a script
-  // of panel lines fits by its run's room, while log save keeps the lines fit sent, so
-  // a replay sets the same ratios (V08).
+  // In the last room with size this docking seated, so a desk behind another, handed no
+  // room this frame, fits as it shows again, and before a first frame none moves; a
+  // script of panel lines fits by its run's room, while log save keeps the lines fit
+  // sent, so a replay sets the same ratios (V08). The one place that says which docks a
+  // fit may move: every dock of the room.
   void fit(VP::Call &call) {
     const VP::View &view = *call.view(_view);
     const std::string root = outermost_of(view).split;
     std::vector<std::pair<std::string, float>> fitted;
-    if (!root.empty() && _area->extent.x > 0 && _area->extent.y > 0)
-      fit_seams(view, root, *_area, *_area, _font->font.cell, cut_written, fitted);
+    if (!root.empty() && _room.extent.x > 0 && _room.extent.y > 0)
+      fit_seams(view, root, _room, _room, _font->font.cell, cut_written, fitted);
     for (const auto &[split, ratio] : fitted)
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
@@ -4568,6 +4572,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::string _parent; // the node it sits in, inside which it names what it adds
   std::string _view;   // the one it runs in, whose docks it edits
   const VP_VIEW::Rect *_area = nullptr;
+  VP_VIEW::Rect _room{}; // the last area with size, which fit fits in
   const VP_VIEW::Metrics *_font = nullptr;
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels; // the marks', and a tip's
