@@ -64,7 +64,14 @@ move, hides both, so their dock hides too, shows the graph's again, which the ou
 panel must not follow, moves the output panel right of the terminal, and drags the
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
 over, and must rebuild with no line refused but one typed then: the output panel into the
-graph's, which must be refused naming both kinds, as a panel holds one kind. No node of
+graph's, which must be refused naming both kinds, as a panel holds one kind. Three more
+edit the docks and read the desk they leave, laid out as the splits lay it, each dock's
+ratio a share of the desk's room: one maximizes the editor, shows the terminal, sets its
+seam near the menubar as a drag lets go of it, and gives the editor's room back, so the
+panels the maximize hid must each show at least a cell; one moves the terminal left of
+the desk, and one gives the editor the room by its seams, as a maximize leaves it with no
+ratio kept, and maximizes it to give the room back, so after either each panel must keep
+a sixteenth of the room each way, not a cell. No node of
 any run may stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
@@ -179,6 +186,14 @@ SEAM = re.compile(r"^node add ide\.desks\.\{desk\}\.dock .*\bsplit\.ratio=(\S+)"
 # panel move refuses, naming both.
 INTO = "ide: panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel middle"
 KINDS = "ide.desks.cli.output-panel holds output and ide.desks.cli.graph-panel holds graph"
+# A dock as the desk keeps it, its axis and ratio, and what a half of a dock's split seats,
+# a dock's split or a panel's bar.
+DOCK = re.compile(r"^node add ide\.desks\.\{desk\}\.([\w-]+) recipe=dock "
+                  r"param=split\.axis=([xy]) param=split\.ratio=(\S+)", re.M)
+HALF = re.compile(r"^connect \S+ ide\.desks\.\{desk\}\.([\w-]+)\.split\.(first|second) "
+                  r"(.+)$", re.M)
+SEAT = re.compile(r"^ide\.desks\.\{desk\}\.([\w-]+)\.(?:split|bar)\.area$")
+SEAM_WIDE = 4  # a dock's seam, in pixels
 
 
 def editor_left(width: int) -> int:
@@ -186,6 +201,50 @@ def editor_left(width: int) -> int:
     leaves, as every dock of a desk counts its ratio in the desk's room, rounded half away
     from zero as the dock's halves round, then that seam of 4 pixels."""
     return int((width - 4) * 0.125 + 0.5) + 4
+
+
+def seam_at(whole: tuple[int, int], ratio: float) -> int:
+    """Where a seam starts at a ratio of a whole's offset and extent along an axis, as
+    the split part puts it: a ratio of 0 or 1 cuts no seam."""
+    cut = 0 < ratio < 1
+    room = whole[1] - (min(SEAM_WIDE, whole[1]) if cut else 0)
+    share = min(max(ratio, 0.0), 1.0)
+    return whole[0] + (room if share >= 1 else int(room * share + 0.5))
+
+
+def sizes(laid: str, width: int, height: int) -> dict[str, list[int]]:
+    """Each panel's width and height as the desk's lines lay it out in a window that
+    size, by its node, as tree-panel: every dock's seam at its ratio of the room below the
+    menubar, its halves kept to its own area, as the split part lays them out."""
+    docks = {name: (0 if axis == "x" else 1, float(ratio))
+             for name, axis, ratio in DOCK.findall(laid)}
+    seats = {(dock, half): [found.group(1) for end in ends.split()
+                            if (found := SEAT.match(end))]
+             for dock, half, ends in HALF.findall(laid)}
+    room = ([0, MENUBAR], [width, height - MENUBAR])
+    found = {}
+
+    def lay(node: str, offset: list[int], extent: list[int]) -> None:
+        if node not in docks:
+            found[node] = extent
+            return
+        along, ratio = docks[node]
+        seam = min(SEAM_WIDE, extent[along]) if 0 < ratio < 1 else 0
+        left = extent[along] - seam
+        at = seam_at((room[0][along], room[1][along]), ratio) - offset[along]
+        first = min(max(at, 0), left) if left >= 0 else at
+        for half, start, length in (("first", 0, first), ("second", first + seam,
+                                                          left - first)):
+            part_offset, part_extent = list(offset), list(extent)
+            part_offset[along] += start
+            part_extent[along] = length
+            for seat in seats.get((node, half), []):
+                lay(seat, part_offset, part_extent)
+
+    inner = {seat for held in seats.values() for seat in held}
+    for outermost in (name for name in docks if name not in inner):
+        lay(outermost, *room)
+    return found
 
 
 def clicks(x: int, y: int) -> list[str]:
@@ -324,6 +383,22 @@ def docked(width: int, height: int) -> list[str]:
         f"input pointer {editor - 10} {MENUBAR + row // 2}",
         "input button up left",  # the terminal beside the editor, at its right
     ]
+
+
+# The editor maximized, the terminal shown again, its seam set near the menubar as a drag
+# lets go of it, then the room given back: a second maximize gives the editor the
+# terminal's room too, a third gives every panel its room back.
+FITTED = [f"ide: panel maximize {DESK}.editor-panel",
+          f"ide: panel show {DESK}.terminal-panel",
+          f"ide: param set {DESK}.dock.split ratio 0.041",
+          *[f"ide: panel maximize {DESK}.editor-panel"] * 2]
+LEFT = [f"ide: panel move {DESK}.terminal-panel {DESK}.dock left"]  # beside the desk
+# The editor given the room by its seams, as a maximize leaves it with no ratio kept, as
+# after a restart, then the room given back by a maximize.
+GIVEN = [f"ide: param set {DESK}.left.split ratio 0",
+         f"ide: param set {DESK}.top.split ratio 1",
+         f"ide: param set {DESK}.dock.split ratio 1",
+         f"ide: panel maximize {DESK}.editor-panel"]
 
 
 def graph(wave: Path, width: int, height: int) -> list[str]:
@@ -597,6 +672,24 @@ def test() -> None:
         if len(refused) != 1 or KINDS not in refused[0]:
             sys.exit(f"ide: expected the panels to move with no line refused but {INTO}, "
                      f"naming {KINDS!r}, got:\n{moved}")
+        # Each panel a cell after the room is given back with a seam set near its edge,
+        # and a sixteenth of the room each way after the others, read from the desk kept.
+        share = (width // 16, (height - MENUBAR) // 16)
+        for name, lines, least in (("fitted", FITTED, (CELL_WIDE, CELL)),
+                                   ("terminal left", LEFT, share),
+                                   ("given back", GIVEN, share)):
+            # Not drive's own name.txt, which holds the lines that build the desk.
+            script = folder / f"{name.replace(' ', '-')}-lines.txt"
+            script.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            said = drive(folder, name, [], typed=f"source {script}\n")
+            laid = DESKS[0].read_text(encoding="utf-8") if DESKS[0].exists() else ""
+            shown = sizes(laid, width, height)
+            small = [panel for panel, (wide, high) in shown.items()
+                     if wide < least[0] or high < least[1]]
+            if len(shown) != 5 or small:
+                sys.exit(f"ide: expected the {name} run to leave each panel {least[0]} by "
+                         f"{least[1]} or more, got {shown} from the desk\n{laid}\nand:\n"
+                         f"{said}")
         performed = drive(folder, "performed view", PERFORM)
         if "{!!!}" in performed:
             sys.exit(f"ide: expected the chord to give the triangle the window, got:\n"
