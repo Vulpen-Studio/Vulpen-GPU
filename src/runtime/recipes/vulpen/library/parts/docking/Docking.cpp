@@ -2616,10 +2616,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // a panel it gave room is the panel's below it, and those a push moved, and below a
   // seam the line moved, along its axis, where the room it changed leaves a panel under
   // a cell; never another panel's, so a ratio typed or a resize elsewhere stays (F-366).
-  // Each panel given room again first gets back the place it had as it hid, latest hid
-  // first, so where two places overlap, the one that hid first, whose room a divider
+  // Before it, each panel given room again gets back the place it had as it hid, latest
+  // hid first, so where two places overlap, the one that hid first, whose room a divider
   // took meanwhile, gets it back; the panels in the way keep their size and the one whose
-  // divider took the room gives it, as push_room says (F-366).
+  // divider took the room gives it, as push_room says, so the push alone moves another
+  // panel's divider: the one that took the room, and those in the way (F-366).
   std::vector<std::pair<std::string, float>> fitted(const VP::View &written,
                                                     const Fitting &fitting) const {
     std::vector<std::pair<std::string, float>> ratios;
@@ -3049,9 +3050,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // open's naming where a file goes, finds it in the view as it runs too: a node inside
   // a component, or one handing a port to a node a panel holds. A panel of a kind its
   // desk left out, inside its node, comes back from the desk's lines, as its panels param
-  // naming the kind again adds it back, and shows. Then each panel shows at least a cell
-  // where the room allows, the seams a hidden half kept moved as little as that needs;
-  // a seam seated in the room a maximize held keeps its share of the room it gives back.
+  // naming the kind again adds it back, and shows. Then a panel given room again gets
+  // back the place it had as it hid: a divider dragged into it meanwhile gives it back,
+  // the panels in the way keeping their size, as push_room says; each panel shows at
+  // least a cell where the room allows, the seams moved as little as that needs; a seam
+  // seated in the room a maximize held keeps its share of the room it gives back.
   void show(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     const std::vector<std::string> hid = hidden_in(view, outermost_of(view).split);
