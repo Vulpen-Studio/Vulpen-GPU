@@ -1005,8 +1005,11 @@ class Library final : public VP::Operator {
 
   // A recipe made again stays the kind it was made (RV06), as a part's folder holds files
   // a component would keep as its own, and vulpen's library keeps each kind in a folder
-  // of its own (F-196). Its kind as its manifest is written, a part one node and a
-  // component its own and its uses'; one that no longer reads is mended whatever it was.
+  // of its own (F-196), which says its kind there: a part of it may hold nodes, as files
+  // and stand-ins do, which a count of them takes for a component (F-364), and which
+  // make, saving a part's own node alone, would cut down. Elsewhere its kind as its
+  // manifest is written, a part one node and a component its own and its uses'; one that
+  // no longer reads is mended whatever it was.
   void check_kind(VP::FilePort &files,
                   const Found &target,
                   bool part,
@@ -1017,13 +1020,23 @@ class Library final : public VP::Operator {
     } catch (const std::exception &) {
       return;
     }
-    if (nodes == 0 || (nodes == 1) == part)
+    const std::filesystem::path kind = target.folder.parent_path();
+    if (kind == _library / parts && nodes > 1)
+      throw std::runtime_error(std::format(
+          "recipe {} is a part holding nodes, which recipe make saves only as a part of "
+          "one node: edit its files where they are, and recipe make {} <name> makes a "
+          "recipe of its own",
+          from_recipes(target.folder),
+          root));
+    const bool was_part =
+        kind == _library / parts || (kind != _library / components && nodes == 1);
+    if (nodes == 0 || was_part == part)
       return;
     throw std::runtime_error(std::format(
         "recipe {} is a {} and node {} a {} now, and a recipe stays the kind it was made "
         "(RV06): recipe make {} <name> makes a recipe of its own",
         from_recipes(target.folder),
-        part ? "component" : "part",
+        was_part ? "part" : "component",
         root,
         part ? "part" : "component",
         root));

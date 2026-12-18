@@ -371,6 +371,20 @@ void cases(Bench &bench) {
         "5 pair vulpen/pair, its uses gone and a file given it -> " +
         frame.ran(
             made, {"pair", "vulpen/pair"}, "recipes/vulpen/library/components", rows));
+    // A part of vulpen's library may hold nodes, as files and stand-ins do: its folder
+    // says its kind, not their count, and make, saving a part's own node alone, refuses
+    // it rather than write a component's manifest beside its files (F-364).
+    const std::filesystem::path stand =
+        frame.recipes / "vulpen" / "library" / "parts" / "stand";
+    Files::save(stand / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"stand\"]\n\n[node \"stand.a\"]\n\n"
+                "[node \"stand.b\"]\n");
+    Files::save(stand / "stand.txt", "its own\n");
+    rows.row("6 stand -> " + frame.ran(dropped, {"stand"}, "projects/p/stand", rows));
+    rows.row(
+        "7 stand vulpen/stand, a part of vulpen's holding nodes -> " +
+        frame.ran(
+            made, {"stand", "vulpen/stand"}, "recipes/vulpen/library/parts/stand", rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves
