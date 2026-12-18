@@ -174,6 +174,15 @@ panels(const View &view, Names &names, const VP_VIEW::Rect &room = desk_room) {
   return text;
 }
 
+// A split's ratio set in a view, as the docking part's param set line sets it.
+void write_ratio(View &view, std::string_view split, float ratio) {
+  for (Node &each : view.nodes)
+    if (each.name == split)
+      for (Param &param : each.params)
+        if (param.key == "ratio")
+          param.value = std::format("{:.3f}", ratio);
+}
+
 // The view with the ratios given set, as the docking part's param set lines set them.
 View with(View view, const std::vector<std::pair<std::string, float>> &ratios) {
   for (const auto &[split, ratio] : ratios)
@@ -574,6 +583,125 @@ void cases(Bench &bench) {
         desk_room,
         "the dock dragged up, the editor shown: the dock moves, the side fits below it",
         editor_way);
+  });
+
+  // A panel shown again gets back the place it had, each seam beyond it that lay inside
+  // that place, dragged there while it hid, moving out as far as its own seam, so the
+  // panels between keep their size and the one beyond gives the room back: the desk
+  // before the show, then as the show's lines left it, the place wanted.
+  bench.check("Halves.h/push_room", [](Rows &rows) {
+    const auto push = [&](const View &before,
+                          const View &shown,
+                          std::string_view panel,
+                          std::array<std::pair<float, float>, 2> wanted,
+                          std::string_view what,
+                          const VP_VIEW::Rect &room = desk_room) {
+      Spots spots;
+      spots_in(before, desk_root, whole_place, cut_of, spots);
+      View view = shown;
+      std::vector<std::pair<std::string, float>> pushed;
+      push_room(view,
+                std::format("ide.desks.cli.{}-panel.bar", panel),
+                wanted,
+                spots,
+                room,
+                desk_cell,
+                cut_of,
+                write_ratio,
+                pushed);
+      // Then the fit the docking part sends after it: the panel's way and each seam
+      // pushed, and below each seam that moved.
+      const std::string bar = std::format("ide.desks.cli.{}-panel.bar", panel);
+      std::vector<std::string> reach;
+      for (const auto &[split, half] : way_to(view, bar))
+        reach.push_back(split);
+      for (const auto &[split, ratio] : pushed)
+        reach.push_back(split);
+      const std::vector<std::string> moved = moved_since(view, desk_root, spots, cut_of);
+      std::vector<std::pair<std::string, float>> fitted;
+      fit_seams(view,
+                std::string(desk_root),
+                room,
+                room,
+                desk_cell,
+                cut_of,
+                reach,
+                moved,
+                fitted);
+      const auto listed = [](const std::vector<std::pair<std::string, float>> &ratios) {
+        std::string text;
+        for (const auto &[split, ratio] : ratios)
+          text.append(text.empty() ? "" : ", ")
+              .append(std::format("{} {}", split, ratio));
+        return text;
+      };
+      rows.row(std::format("{}: pushed [{}], fitted [{}] {}",
+                           what,
+                           listed(pushed),
+                           listed(fitted),
+                           panels(with(view, fitted), rows.names(), room)));
+    };
+    const std::pair<float, float> all{0.0f, 1.0f};
+    push(desk(1.0f, 0.5f, 0.125f, 0.9f),
+         desk(0.65f, 0.5f, 0.125f, 0.9f),
+         "terminal",
+         {all, {0.65f, 1.0f}},
+         "the terminal hid, the graph's seam dragged to 0.9: the output keeps its size, "
+         "the graph gives");
+    push(desk(0.2f, 0.5f, 0.125f, 0.0f),
+         desk(0.2f, 0.5f, 0.125f, 0.325f),
+         "graph",
+         {{{0.5f, 1.0f}, {0.0f, 0.325f}}},
+         "the graph hid, the dock dragged up to 0.2: the output keeps its size, the "
+         "terminal gives");
+    push(desk(0.65f, 1.0f, 0.704f, 0.0f),
+         desk(0.65f, 0.5f, 0.704f, 1.0f),
+         "graph",
+         {{{0.5f, 1.0f}, {0.0f, 0.325f}}},
+         "graph and output hid, the tree's seam dragged to 0.704: the editor keeps its "
+         "size, the tree gives");
+    const auto copied = [](float left, float copy) {
+      return docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                    {"top", "x", 0.5f, {"left.split", "side.split"}},
+                    {"left", "x", left, {"tree-panel.bar", "pair.split"}},
+                    {"pair", "x", copy, {"editor-panel.bar", "copy-panel.bar"}},
+                    {"side", "y", 0.325f, {"graph-panel.bar", "output-panel.bar"}}});
+    };
+    push(copied(0.0f, 0.05f),
+         copied(0.125f, 0.05f),
+         "tree",
+         {{{0.0f, 0.125f}, {0.0f, 0.65f}}},
+         "the tree hid, the editor's seam with its copy dragged to 0.05: the editor "
+         "keeps its size, the copy gives");
+    push(desk(0.65f, 0.049f, 0.0f),
+         desk(0.65f, 0.049f, 0.125f),
+         "tree",
+         {{{0.0f, 0.125f}, {0.0f, 0.65f}}},
+         "the tree hid, the side's seam dragged to 0.049: the editor keeps its size, the "
+         "side gives");
+    push(desk(1.0f, 0.5f, 0.125f, 0.6f),
+         desk(0.65f, 0.5f, 0.125f, 0.6f),
+         "terminal",
+         {all, {0.65f, 1.0f}},
+         "the graph's seam dragged to 0.6, outside the terminal's place: it stays");
+    const auto stacked = [](float side, float notes) {
+      return docks({{"dock", "y", 0.2f, {"top.split", "terminal-panel.bar"}},
+                    {"top", "x", 0.5f, {"left.split", "side.split"}},
+                    {"left", "x", 0.125f, {"tree-panel.bar", "editor-panel.bar"}},
+                    {"side", "y", side, {"graph-panel.bar", "rest.split"}},
+                    {"rest", "y", notes, {"output-panel.bar", "notes-panel.bar"}}});
+    };
+    push(stacked(0.0f, 0.1f),
+         stacked(0.325f, 0.1f),
+         "graph",
+         {{{0.5f, 1.0f}, {0.0f, 0.325f}}},
+         "two panels in the way, a seam between them: both keep their size");
+    push(desk(1.0f, 0.5f, 0.125f, 0.9f),
+         desk(0.65f, 0.5f, 0.125f, 0.9f),
+         "terminal",
+         {all, {0.65f, 1.0f}},
+         "the room too small: the graph goes to a cell first, then the output",
+         {.offset = {0, 24}, .extent = {1280, 60}});
   });
 
   bench.sweep("Halves.h/ratio_at", ratio_at, domain::Type{}, domain::Axis{});

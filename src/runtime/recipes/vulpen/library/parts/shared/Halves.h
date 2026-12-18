@@ -421,6 +421,277 @@ inline void fit_seams(const VP::View &view,
   }
 }
 
+// What writes a split's ratio into a view, as the part handing it writes views.
+using CutWriter = void (*)(VP::View &, std::string_view, float);
+
+// Where each split's seam lies along its axis, as a share of the whole, kept to the
+// place its dock has: as a line found the docks before it moved one, so a push after it
+// knows where they were (F-366). Every half walked, a hidden one too, its seams at its
+// edge; a split counting in no whole at its share of its place. Depth bounds a view
+// whose connections would cycle.
+struct Spot {
+  std::string split;
+  float at = 0.0f;
+  bool cuts = false; // a seam, its ratio between 0 and 1
+};
+using Spots = std::vector<Spot>;
+
+inline void spots_in(const VP::View &view,
+                     std::string_view node,
+                     std::array<std::pair<float, float>, 2> place,
+                     CutReader read,
+                     Spots &spots,
+                     std::size_t depth = 0) {
+  const std::optional<Cut> cut = read(view, node);
+  if (!cut || depth > view.connections.size())
+    return;
+  const auto [low, high] = place[cut->along];
+  const float at = connected(view, node, whole_port)
+                       ? std::clamp(cut->ratio, low, std::max(low, high))
+                       : low + std::clamp(cut->ratio, 0.0f, 1.0f) * (high - low);
+  spots.push_back({.split = std::string(node),
+                   .at = at,
+                   .cuts = cut->ratio > 0.0f && cut->ratio < 1.0f});
+  for (std::size_t half = 0; half < half_ports.size(); ++half)
+    if (const VP::Connection *const seats = connection_from(view, node, half_ports[half]))
+      for (const VP::Endpoint &to : seats->to)
+        if (to.port == area_port) {
+          std::array<std::pair<float, float>, 2> inside = place;
+          (half == 0 ? inside[cut->along].second : inside[cut->along].first) = at;
+          spots_in(view, to.node, inside, read, spots, depth + 1);
+        }
+}
+
+// Along x and y, the whole a desk's docks count in, from end to end.
+constexpr std::array<std::pair<float, float>, 2> whole_place{
+    {{0.0f, 1.0f}, {0.0f, 1.0f}}};
+
+inline const Spot *spot_of(const Spots &spots, std::string_view split) {
+  const auto found = std::ranges::find(spots, split, &Spot::split);
+  return found == spots.end() ? nullptr : &*found;
+}
+
+// The splits whose seam lies elsewhere than before, as a line or a push moved it, or the
+// place its dock has: those fit_seams fits below (F-366).
+inline std::vector<std::string> moved_since(const VP::View &view,
+                                            std::string_view root,
+                                            const Spots &before,
+                                            CutReader read) {
+  Spots now;
+  spots_in(view, root, whole_place, read, now);
+  std::vector<std::string> moved;
+  for (const Spot &spot : now)
+    if (const Spot *const was = spot_of(before, spot.split);
+        was && std::abs(was->at - spot.at) >= 0.5f / ratio_steps)
+      moved.push_back(spot.split);
+  return moved;
+}
+
+// The splits from the outermost down to a node, each with the half seating the next,
+// read up through the area connections; depth bounds a view whose connections would
+// cycle.
+inline std::vector<std::pair<std::string, std::size_t>> way_to(const VP::View &view,
+                                                               std::string_view node) {
+  std::vector<std::pair<std::string, std::size_t>> way;
+  for (std::string at(node); way.size() <= view.connections.size();) {
+    const VP::Connection *const into = connection_into(view, at, area_port);
+    const auto half =
+        into ? std::ranges::find(half_ports, into->from.port) : half_ports.end();
+    if (half == half_ports.end())
+      break;
+    way.emplace(way.begin(),
+                into->from.node,
+                static_cast<std::size_t>(half - half_ports.begin()));
+    at = into->from.node;
+  }
+  return way;
+}
+
+// The Rect a node lays out in: its splits from the outermost down, each laid out as
+// halves lays it, in the room for those counting in it.
+inline VP_VIEW::Rect area_of(const VP::View &view,
+                             std::string_view node,
+                             const VP_VIEW::Rect &room,
+                             CutReader read) {
+  VP_VIEW::Rect area = room;
+  for (const auto &[split, half] : way_to(view, node))
+    if (const std::optional<Cut> cut = read(view, split)) {
+      const Halves cut_in = halves(
+          area, connected(view, split, whole_port) ? room : area, cut->along, cut->ratio);
+      area = half == 0 ? cut_in.first : cut_in.second;
+    }
+  return area;
+}
+
+// The splits a node holds that cut a seam along an axis, counting in the whole, through
+// the halves that show, as nearest_in walks them.
+inline void seams_along(const VP::View &view,
+                        std::string_view node,
+                        glm::length_t along,
+                        CutReader read,
+                        std::vector<std::string> &seams,
+                        std::size_t depth = 0) {
+  const std::optional<Cut> cut = read(view, node);
+  if (!cut || depth > view.connections.size())
+    return;
+  if (cut->along == along && cut->ratio > 0.0f && cut->ratio < 1.0f &&
+      connected(view, node, whole_port))
+    seams.emplace_back(node);
+  for (std::size_t half = 0; half < half_ports.size(); ++half)
+    if (const VP::Connection *const seats = connection_from(view, node, half_ports[half]);
+        seats && (half == 0 ? cut->ratio > 0.0f : cut->ratio < 1.0f))
+      for (const VP::Endpoint &to : seats->to)
+        if (to.port == area_port)
+          seams_along(view, to.node, along, read, seams, depth + 1);
+}
+
+// A seam moved toward a ratio, outward on a side, 1 its high one, as a drag toward it
+// would move it: kept_beside's bound, the steps a ratio keeps, never back. Written into
+// the view, so the next push reads it, and listed where it moved.
+inline void push_seam(VP::View &view,
+                      const std::string &split,
+                      float to,
+                      std::size_t side,
+                      const VP_VIEW::Rect &room,
+                      glm::uvec2 cell,
+                      CutReader read,
+                      CutWriter write,
+                      std::vector<std::pair<std::string, float>> &pushed) {
+  const std::optional<Cut> cut = read(view, split);
+  if (!cut || (side == 1 ? to <= cut->ratio : to >= cut->ratio))
+    return;
+  const float step = 1.0f / ratio_steps;
+  const float kept = kept_beside(view,
+                                 split,
+                                 area_of(view, split, room, read),
+                                 room,
+                                 *cut,
+                                 to,
+                                 cell[cut->along],
+                                 read);
+  const float ratio =
+      std::clamp(std::round(kept * ratio_steps) / ratio_steps, step, 1.0f - step);
+  if (side == 1 ? ratio <= cut->ratio : ratio >= cut->ratio)
+    return;
+  write(view, split, ratio);
+  pushed.emplace_back(split, ratio);
+}
+
+// The seams bounding a panel on one side along an axis, 1 its high one, each counting in
+// the whole and cutting a seam, from the panel's own out.
+inline std::vector<std::string> bounds_of(const VP::View &view,
+                                          std::string_view bar,
+                                          glm::length_t along,
+                                          std::size_t side,
+                                          CutReader read) {
+  std::vector<std::string> bounds;
+  const auto way = way_to(view, bar);
+  for (auto step = way.rbegin(); step != way.rend(); ++step)
+    if (const std::optional<Cut> cut = read(view, step->first);
+        cut && cut->along == along && step->second == 1 - side && cut->ratio > 0.0f &&
+        cut->ratio < 1.0f && connected(view, step->first, whole_port))
+      bounds.push_back(step->first);
+  return bounds;
+}
+
+// The seams past a panel's own on a side that lay inside the room it gets back, before
+// the line, up to the edge it moves to: each bound past its own, and each seam along the
+// axis the bounds' other halves hold. Where each lay, from where the panel's own lay
+// out, the farthest first.
+inline std::vector<std::pair<float, std::string>>
+inside_room(const VP::View &view,
+            std::span<const std::string> bounds,
+            glm::length_t along,
+            std::size_t side,
+            std::pair<float, float> was_edge,
+            const Spots &before,
+            CutReader read) {
+  const auto [was, edge] = was_edge;
+  std::vector<std::pair<float, std::string>> inside;
+  for (std::size_t at = 0; at < bounds.size(); ++at) {
+    std::vector<std::string> seams;
+    if (at > 0)
+      seams.push_back(bounds[at]);
+    if (const VP::Connection *const seats =
+            connection_from(view, bounds[at], half_ports[side]))
+      for (const VP::Endpoint &to : seats->to)
+        if (to.port == area_port)
+          seams_along(view, to.node, along, read, seams);
+    for (std::string &seam : seams)
+      if (const Spot *const lay = spot_of(before, seam);
+          lay && (side == 1 ? lay->at < edge : lay->at > edge))
+        inside.emplace_back(side == 1 ? std::max(lay->at, was) : std::min(lay->at, was),
+                            std::move(seam));
+  }
+  std::ranges::sort(inside, [&](const auto &one, const auto &other) {
+    return side == 1 ? one.first > other.first : one.first < other.first;
+  });
+  return inside;
+}
+
+// On one side of a panel along an axis, 1 its high one, the seam bounding it moves out
+// to the edge given; first each seam past it that lay inside the room the panel gets
+// back, as one dragged into it while the panel hid, moves out as far as that bound did,
+// so the panels between keep their size, in the way, and the one past that seam, which
+// took the room, gives it back (F-366, the lead's pick). The farthest first, each as far
+// as a drag would go: where the room is too small, the panel that took it keeps a cell,
+// then each in the way, and the panel gets what is left. A seam past it that lay
+// outside that room stays, as one neither taking it nor in the way.
+inline void push_side(VP::View &view,
+                      std::string_view bar,
+                      std::pair<glm::length_t, std::size_t> along_side,
+                      float edge,
+                      const Spots &before,
+                      const VP_VIEW::Rect &room,
+                      glm::uvec2 cell,
+                      std::pair<CutReader, CutWriter> read_write,
+                      std::vector<std::pair<std::string, float>> &pushed) {
+  const auto [along, side] = along_side;
+  const auto [read, write] = read_write;
+  const std::vector<std::string> bounds = bounds_of(view, bar, along, side, read);
+  if (bounds.empty())
+    return;
+  const Spot *const own = spot_of(before, bounds.front());
+  const float was = own ? own->at : edge;
+  // A bound that cut no seam before, as its half hid, cuts one now, as wide as the
+  // panels in the way would lose: they move that much further.
+  const std::int64_t wide = room.extent[along];
+  const float seam =
+      own && !own->cuts && wide > seam_width
+          ? static_cast<float>(seam_width) / static_cast<float>(wide - seam_width)
+          : 0.0f;
+  const float shift = edge - was + (side == 1 ? seam : -seam);
+  if (side == 1 ? edge > was : edge < was)
+    for (const auto &[lay, taken] :
+         inside_room(view, bounds, along, side, {was, edge}, before, read))
+      push_seam(view, taken, lay + shift, side, room, cell, read, write, pushed);
+  push_seam(view, bounds.front(), edge, side, room, cell, read, write, pushed);
+}
+
+// A panel given room again gets back the place it had, wanted along x and y as shares
+// of the whole: on each side, push_side (F-366). In view, a copy.
+inline void push_room(VP::View &view,
+                      std::string_view bar,
+                      const std::array<std::pair<float, float>, 2> &wanted,
+                      const Spots &before,
+                      const VP_VIEW::Rect &room,
+                      glm::uvec2 cell,
+                      CutReader read,
+                      CutWriter write,
+                      std::vector<std::pair<std::string, float>> &pushed) {
+  for (glm::length_t along = 0; along < 2; ++along)
+    for (std::size_t side = 0; side < 2; ++side)
+      push_side(view,
+                bar,
+                {along, side},
+                side == 0 ? wanted[along].first : wanted[along].second,
+                before,
+                room,
+                cell,
+                {read, write},
+                pushed);
+}
+
 // How long a bar of rows text cells, each cell long, is in an area whole long; none for
 // no rows. Counted in 64 bits, as a bar's size param past 2^32 pixels of cells would
 // wrap to a short bar.
