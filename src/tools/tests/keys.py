@@ -4,9 +4,9 @@
 A person types at the terminal the CLI runs at, which takes each key as it comes:
 Tab completes hel to help, up recalls the line sent before, left moves the caret, so
 lp, then he before it, sends help, and control+d on an empty line ends the run, which
-must exit 0. The CLI runs in a pseudo-terminal under a shell, which then prints the
+must exit 0 (RCLI00). The CLI runs in a pseudo-terminal under a shell, which then prints the
 terminal's modes: it must have it back as it was, echoing and taking lines, as a run
-that leaves it taking keys leaves a shell no one can type at (A03).
+that leaves it taking keys leaves a shell no one can type at (A03, RCLI01).
 
 Usage: python3 src/tools/tests/keys.py VULPEN
 """

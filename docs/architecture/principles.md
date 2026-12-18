@@ -6,6 +6,8 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 
 **Only the Vulpen section is project-specific.** Its IDs all start with `V`. Delete it and the rest holds for any C++, Vulkan and GLSL project; general entries never refer to a `V` ID.
 
+**An app keeps a page of its own.** An app built on the project may keep principles and requirements of its own in its folder. That page ranks below this page and the requirements: it only adds a must for its app, never loosens or repeats one here, and each requirement on it names the check that holds it. It cites only these pages and the app pages it links to, those of the apps it is built on, which rank above it. Nothing here cites it, and no code does but the tests that check it.
+
 ## Vulpen
 
 ### Core

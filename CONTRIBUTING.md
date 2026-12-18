@@ -27,7 +27,7 @@ python3 src/tools/check.py quick   # configure, build, test, and the names MSVC 
 
 ## How designs are decided
 
-[Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design, and on a conflict the lower ID wins. A pull request names the IDs it serves, and says so if it goes against one. The ones a first change meets most:
+[Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design, and on a conflict the lower ID wins. A pull request names the IDs it serves, and says so if it goes against one. The cli and the ide each add a page of their own beside their `view.vlp`, ranked below these. The ones a first change meets most:
 
 - **Features are recipes (V05).** The engine offers general ports. A feature is a part or a component in [`src/runtime/recipes/vulpen/library/`](src/runtime/recipes/vulpen/library), never engine code.
 - **Every action is a command (V06)**, which declares its usage, help and completion in one place (RV04).
