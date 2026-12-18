@@ -451,12 +451,14 @@ top from 0.5 to 0.99, to the room's edge -> 0.99: tree (0,24)+(160,450), editor 
 top to 0.01 in a whole a seam wide -> 0.01
 
 ## Halves.h/nearest_in
+dock, a y seam inside the side, which counts in no whole: first 0.5, second none
 dock, as laid, through top along x: first 0.325, second none
 dock, the side counting in no whole: first none, second none
 dock, the side hidden: first none, second none
 dock, two y seams in its first half: first 0.325, second none
 left, panels alone: first none, second none
 left, the editor's seam in its second half: first none, second 0.313
+left, two x seams in its second half: first none, second 0.313
 top, as laid: first 0.125, second none
 top, the tree hidden: first none, second none
 top, two x seams in its first half: first 0.313, second none

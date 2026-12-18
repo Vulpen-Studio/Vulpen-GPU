@@ -190,9 +190,10 @@ inline std::optional<Cut> cut_of(const VP::View &view, std::string_view node) {
 // The seam along the axis nearest a split's own inside one half, as a ratio of the
 // whole every split there shares: the largest in the first half, the least in the
 // second; none for none. It looks through each split the half seats, of either axis,
-// and the halves of it that show, as one at 0 or 1 hides the other's with all it holds,
-// but a split counting in no whole, whose ratio is no share of it. Connections form no
-// cycle; depth bounds a view that would.
+// and the halves of it that show, as one at 0 or 1 hides the other's with all it holds;
+// a split counting in no whole gives no seam, its ratio no share of it, but the splits
+// inside it still do, as fit_seams walks them (F-366). Connections form no cycle; depth
+// bounds a view that would.
 inline void nearest_in(const VP::View &view,
                        std::string_view split,
                        std::size_t half,
@@ -206,11 +207,11 @@ inline void nearest_in(const VP::View &view,
     return;
   for (const VP::Endpoint &to : seats->to) {
     const std::optional<Cut> cut =
-        to.port == area_port && connected(view, to.node, whole_port) ? read(view, to.node)
-                                                                     : std::nullopt;
+        to.port == area_port ? read(view, to.node) : std::nullopt;
     if (!cut)
       continue;
-    if (cut->along == along && cut->ratio > 0.0f && cut->ratio < 1.0f)
+    if (cut->along == along && cut->ratio > 0.0f && cut->ratio < 1.0f &&
+        connected(view, to.node, whole_port))
       nearest = !nearest         ? cut->ratio
                 : from_half == 0 ? std::max(*nearest, cut->ratio)
                                  : std::min(*nearest, cut->ratio);

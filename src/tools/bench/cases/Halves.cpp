@@ -292,8 +292,9 @@ void cases(Bench &bench) {
   });
 
   // The seam nearest a split's own inside each half, along its axis: through a split of
-  // the other axis, the largest of two in a first half, the least in a second, none in a
-  // half a ratio of 0 or 1 hides, nor from a split counting in no whole.
+  // the other axis, the largest of two in a first half, the least of two in a second,
+  // none in a half a ratio of 0 or 1 hides, nor from a split counting in no whole, though
+  // from the splits inside it.
   bench.check("Halves.h/nearest_in", [](Rows &rows) {
     const auto nearest = [&](const View &view,
                              std::string_view split,
@@ -330,6 +331,25 @@ void cases(Bench &bench) {
             "dock",
             1,
             "the side counting in no whole");
+    nearest(docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                   {"top", "x", 0.5f, {"left.split", "side.split"}},
+                   {"left", "x", 0.125f, {"tree-panel.bar", "editor-panel.bar"}},
+                   {"side", "y", 0.325f, {"graph-panel.bar", "lower.split"}},
+                   {"lower", "y", 0.5f, {"output-panel.bar", "notes-panel.bar"}}},
+                  {"side"}),
+            "dock",
+            1,
+            "a y seam inside the side, which counts in no whole");
+    // The editor beside the output at 0.313, and beside the notes at 0.4 inside it.
+    nearest(docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                   {"top", "x", 0.5f, {"left.split", "side.split"}},
+                   {"left", "x", 0.125f, {"tree-panel.bar", "pair.split"}},
+                   {"pair", "x", 0.313f, {"output-panel.bar", "inner.split"}},
+                   {"inner", "x", 0.4f, {"editor-panel.bar", "notes-panel.bar"}},
+                   {"side", "y", 0.325f, {"graph-panel.bar", "files-panel.bar"}}}),
+            "left",
+            0,
+            "two x seams in its second half");
   });
 
   // Each seam dragged from its ratio toward another, kept so the panels beside it keep a
