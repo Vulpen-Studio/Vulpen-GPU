@@ -285,37 +285,6 @@ std::optional<Cut> cut_written(const VP::View &view, std::string_view node) {
              .ratio = ratio.empty() ? even : number<float>(ratio)};
 }
 
-// Where a seat lies along an axis in the whole its docks count in, as ratios of it:
-// from the nearest seam of a dock above it before it to the nearest after, else the
-// whole's ends. Ratios alone, so a line reads it before any frame laid the docks out.
-std::pair<float, float>
-place_in_whole(const VP::View &view, std::string_view seat, glm::length_t along) {
-  std::pair<float, float> place{0.0f, 1.0f};
-  for (std::optional<Seating> seating = seating_of(view, seat); seating;
-       seating = seating_of(view, seating->split))
-    if (const std::optional<Cut> cut = cut_written(view, seating->split);
-        cut && cut->along == along) {
-      if (seating->half == 0)
-        place.second = std::min(place.second, cut->ratio);
-      else
-        place.first = std::max(place.first, cut->ratio);
-    }
-  return place;
-}
-
-// A share of a seat's place along an axis as a ratio of that whole, in the steps param
-// set keeps, so a dock a move puts there divides that place as the share asks.
-float in_whole(const VP::View &view,
-               std::string_view seat,
-               glm::length_t along,
-               float share) {
-  const auto [low, high] = place_in_whole(view, seat, along);
-  const float step = 1.0f / ratio_steps;
-  return std::clamp(std::round((low + share * (high - low)) * ratio_steps) / ratio_steps,
-                    step,
-                    1.0f - step);
-}
-
 // Each seam along the axis of the splits a seat holds, counting in the whole, its ratio
 // moved from the place the seat had along it to the place it has, in proportion, in the
 // steps param set keeps; a hidden half's too, so it shows so again. Depth bounds a view
@@ -2362,8 +2331,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // After a move seated a panel beside a target, the target's seams along the axis, as
-  // shares of the room, move from the place the target had to the one it has now, so
-  // what it holds keeps its shares of it, as before a desk counted in a whole (F-366).
+  // shares of the room, move from the place the target had to the one it has now, each
+  // once every panel shows, so what it holds keeps its shares of it, as before a desk
+  // counted in a whole (F-366).
   void rescale_beside(VP::Call &call,
                       const std::string &panel,
                       glm::length_t along,
@@ -2378,8 +2348,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (other && was.second > was.first)
       for (const VP::Endpoint &to : other->to)
         if (to.port == area_port)
-          rescaled(
-              view, to.node, along, was, place_in_whole(view, to.node, along), moved);
+          rescaled(view, to.node, along, was, shown_place(view, to.node, along), moved);
     for (const auto &[split, ratio] : moved)
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
@@ -3157,8 +3126,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // takes the target's place, its halves the two, so every dock stays listed before the
   // panels whose ground it draws first, and a connection is named for what it seats, as
   // the manifest's own are. Beside the dock seating it, the panel goes beside what that
-  // dock seats beside it, in the share beside a dock. What the target holds keeps its
-  // shares of the place left it, and each panel a cell.
+  // dock seats beside it, in the share beside a dock. The share is of the place the
+  // target has once every panel shows, so a seam seated while a maximize holds the room
+  // or a neighbour hides lands where it means once they show (F-366). What the target
+  // holds keeps its shares of the place left it, and each panel a cell.
   void move_beside(VP::Call &call,
                    const std::string &panel,
                    const std::string &target,
@@ -3179,7 +3150,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         split == seat_of(view, target) ? seated_by(rest->to.front().node) : target;
     const std::string seat = seat_of(view, beside);
     const bool across = side == "left" || side == "right";
-    const std::pair<float, float> was = place_in_whole(view, seat, across ? 0 : 1);
+    const std::pair<float, float> was = shown_place(view, seat, across ? 0 : 1);
     // Copied first: each edit replaces the view these point into.
     const VP::Connection into_panel = *into, into_target = *feeding(view, seat),
                          into_rest = *rest, into_split = *above;
@@ -3194,13 +3165,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     seat_halves(call, split, panel, beside, side);
     send(call, std::format("param set {} axis {}", split, across ? "x" : "y"));
-    // In a whole, the share of the place the dock now has, read as the lines left it.
+    // In a whole, the share of the place the dock now has once every panel shows, read
+    // as the lines left it.
     const VP::View &moved = *call.view(_view);
     send(call,
          std::format("param set {} ratio {:.3f}",
                      split,
                      connected(moved, split, whole_port)
-                         ? in_whole(moved, split, across ? 0 : 1, ratio)
+                         ? in_shown(moved, split, across ? 0 : 1, ratio)
                          : ratio));
     keep_outermost(call, outermost);
     rescale_beside(call, panel, across ? 0 : 1, was);
@@ -3490,7 +3462,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!(ratio > 0.0f && ratio < 1.0f))
       ratio = kept_ratio(view, end.node);
     // In a whole the ratio is of it; a move's share is of the place the dock has.
-    if (const auto [low, high] = place_in_whole(view, end.node, across ? 0 : 1);
+    if (const auto [low, high] = shown_place(view, end.node, across ? 0 : 1);
         connected(view, end.node, whole_port) && high > low)
       ratio = std::clamp(
           (ratio - low) / (high - low), 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
@@ -3640,8 +3612,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // as the docking does. It is named for the kind it holds, numbered while a panel has
   // that name, as ide.output2-panel, not for the node its content is, as ide.output-bar,
   // so its button reads as the manifest's panels' do and panel focus finds it by its
-  // kind. What the target holds keeps its shares of the place left it, and each panel a
-  // cell.
+  // kind. Its share is of the target's place once every panel shows, as a move's is, and
+  // what the target holds keeps its shares of the place left it, and each panel a cell.
   void seat_new(VP::Call &call,
                 const Content &content,
                 const std::string &source,
@@ -3680,7 +3652,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     const std::string seat = seat_of(view, target);
     const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
-    const std::pair<float, float> was = place_in_whole(view, seat, along);
+    const std::pair<float, float> was = shown_place(view, seat, along);
     const VP::Connection seats = *feeding(view, seat);
     // The new dock counts in the whole the dock it goes into counts in, the outermost
     // for a target it seats, as a desk's docks do.
@@ -3688,7 +3660,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::Connection *const whole =
         connection_into(view, above ? above->split : outermost.split, whole_port);
     const float share = ratio_for(view, target, side);
-    const float ratio = whole ? in_whole(view, seat, along, share) : share;
+    const float ratio = whole ? in_shown(view, seat, along, share) : share;
     const std::optional<VP::Connection> wholes =
         whole ? std::optional(VP::Connection{.name = whole->name, .from = whole->from})
               : std::nullopt;
