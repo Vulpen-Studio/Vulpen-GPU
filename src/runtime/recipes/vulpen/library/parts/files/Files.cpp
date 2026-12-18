@@ -760,20 +760,30 @@ class Files final : public VP::Operator {
       call.files().copy(from.string(), to.string());
     } else {
       const bool recipe = recipe_folder(call.files(), from);
+      // A group keeps what its recipes share beside them, so those names are no
+      // recipe's, as recipe make refuses them (RV05, RV09).
+      for (const std::string_view kept : shared_folders)
+        if (recipe && same_name(to.filename().string(), kept))
+          throw std::runtime_error(std::format(
+              "{}/ is where a group keeps what its recipes share, so no recipe's name "
+              "(RV05, RV09): name it otherwise",
+              kept));
       if (const std::optional<std::filesystem::path> other =
               recipe ? recipe_named(call.files(), to.filename().string(), from)
-                     : std::nullopt)
+                     : std::nullopt) {
+        const bool holds = listed(call.files(), *other / VP::manifest_file, "");
         throw std::runtime_error(std::format(
             "{} names {} {} already{}, and a recipe is found by its name alone, so "
-            "the users of {} would run that one: name it otherwise",
+            "the users of {} would {}: name it otherwise",
             to.filename().string(),
-            listed(call.files(), *other / VP::manifest_file, "") ? "recipe"
-                                                                 : "library folder",
+            holds ? "recipe" : "library folder",
             shown(*other),
             other->filename() == to.filename()
                 ? ""
                 : ", but for case, as Windows and macOS read names",
-            from.filename().string()));
+            from.filename().string(),
+            holds ? "run that one" : "load that folder, which holds no recipe"));
+      }
       std::vector<User> users =
           recipe ? users_of(call.files(), from.filename().string(), from)
                  : std::vector<User>();
