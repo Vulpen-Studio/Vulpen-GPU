@@ -286,4 +286,4 @@ Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any projec
 
 </details>
 
-<sub>Every release build takes most of these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`, and the two rules are drawn.</sub>
+<sub>Every release build retakes most of these pictures with [`update-readme-images.py`](src/tools/update-readme-images.py), which replays the commands that make them with no window open.</sub>
