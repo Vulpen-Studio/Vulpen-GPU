@@ -2263,12 +2263,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
 
-  // Whether its docks count in a whole, as a desk's: its outermost dock's split takes
-  // one, which every dock a move adds takes too.
-  bool counts_whole(const VP::View &view) const {
-    return connected(view, outermost_of(view).split, whole_port);
-  }
-
   // What brings a node a panel holds to the front: each stack it is in showing the half
   // holding it; read before a line changes the view.
   static std::vector<std::string> fronts(const VP::View &view, const Holder &holder) {
@@ -3073,8 +3067,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     send(call,
          std::format("param set {} ratio {}",
                      split,
-                     counts_whole(moved) ? in_whole(moved, split, across ? 0 : 1, ratio)
-                                         : ratio));
+                     connected(moved, split, whole_port)
+                         ? in_whole(moved, split, across ? 0 : 1, ratio)
+                         : ratio));
     keep_outermost(call, outermost);
   }
 
@@ -3362,7 +3357,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       ratio = kept_ratio(view, end.node);
     // In a whole the ratio is of it; a move's share is of the place the dock has.
     if (const auto [low, high] = place_in_whole(view, end.node, across ? 0 : 1);
-        counts_whole(view) && high > low)
+        connected(view, end.node, whole_port) && high > low)
       ratio = std::clamp(
           (ratio - low) / (high - low), 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
     lines.push_back(
@@ -3550,12 +3545,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     const std::string seat = seat_of(view, target);
     const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
-    const float share = ratio_for(view, target, side);
-    const float ratio = counts_whole(view) ? in_whole(view, seat, along, share) : share;
     const VP::Connection seats = *feeding(view, seat);
-    // The new dock counts in the whole the others count in, as a desk's docks do.
+    // The new dock counts in the whole the dock it goes into counts in, the outermost
+    // for a target it seats, as a desk's docks do.
+    const std::optional<Seating> above = seating_of(view, seat);
     const VP::Connection *const whole =
-        connection_into(view, outermost.split, whole_port);
+        connection_into(view, above ? above->split : outermost.split, whole_port);
+    const float share = ratio_for(view, target, side);
+    const float ratio = whole ? in_whole(view, seat, along, share) : share;
     const std::optional<VP::Connection> wholes =
         whole ? std::optional(VP::Connection{.name = whole->name, .from = whole->from})
               : std::nullopt;
