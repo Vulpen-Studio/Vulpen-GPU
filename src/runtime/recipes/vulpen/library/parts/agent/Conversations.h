@@ -175,9 +175,12 @@ std::string ago(std::int64_t moment) {
 
 // The card's rows of the conversations held, the current one marked: the newest a row
 // each, their columns as wide whatever they hold and their first words last, so as the
-// terminal narrows only they wrap, under themselves; the rest by their numbers.
+// terminal narrows only they wrap, under themselves; the rest by their numbers. The file
+// counts the turns that ended, so a turn that answers now counts too, said so, as the
+// card's state rows above say claude answers in it.
 std::vector<std::string> rows_of(std::span<const Conversation> held,
-                                 std::size_t current) {
+                                 std::size_t current,
+                                 std::span<const std::size_t> answering) {
   std::vector<std::string> rows;
   const std::size_t listed = std::min(held.size(), listed_most);
   for (const Conversation &each : held.first(listed)) {
@@ -185,14 +188,17 @@ std::vector<std::string> rows_of(std::span<const Conversation> held,
     std::size_t shown = std::min(each.words.size(), words_shown);
     while (shown > 0 && shown < each.words.size() && continues(each.words[shown]))
       --shown;
-    rows.push_back(
-        std::format("{} #{:<3} {:<12}{:<9}{}{}",
-                    each.number == current ? '*' : ' ',
-                    each.number,
-                    ago(each.used),
-                    std::format("{} turn{}", each.turns, each.turns == 1 ? "" : "s"),
-                    std::string_view(each.words).substr(0, shown),
-                    shown < each.words.size() ? "..." : ""));
+    const bool answers = std::ranges::find(answering, each.number) != answering.end();
+    const std::size_t turns = each.turns + (answers ? 1 : 0);
+    rows.push_back(std::format(
+        "{} #{:<3} {:<12}{:<9}{}{}",
+        each.number == current ? '*' : ' ',
+        each.number,
+        ago(each.used),
+        std::format(
+            "{} turn{}{}", turns, turns == 1 ? "" : "s", answers ? ", answering " : ""),
+        std::string_view(each.words).substr(0, shown),
+        shown < each.words.size() ? "..." : ""));
   }
   std::string older;
   for (const Conversation &each : held.subspan(listed))

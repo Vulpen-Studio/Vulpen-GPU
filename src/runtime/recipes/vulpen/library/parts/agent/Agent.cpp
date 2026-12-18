@@ -288,7 +288,12 @@ class Agent final : public VP::Operator {
                              "outside vulpen.",
                              chat->session,
                              number));
-    const std::vector<std::string> rows = rows_of(_held.held(call.files()), number);
+    std::vector<std::size_t> answering;
+    for (const Chat *const chat : _chats.all())
+      if (chat->answering)
+        answering.push_back(chat->number);
+    const std::vector<std::string> rows =
+        rows_of(_held.held(call.files()), number, answering);
     if (!rows.empty())
       call.reply("");
     for (const std::string &row : rows)
