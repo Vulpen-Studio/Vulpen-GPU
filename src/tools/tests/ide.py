@@ -422,6 +422,15 @@ GIVEN = [f"ide: param set {DESK}.left.split ratio 0",
 PAST = [f"ide: panel hide {DESK}.terminal-panel",
         f"ide: param set {DESK}.side.split ratio 0.9",
         f"ide: panel show {DESK}.terminal-panel"]
+# The graph shown again, then the terminal shown past twice, the graph's seam set lower
+# the second time: each show, though its fit waits for the first frame with room, gives
+# back the room the seam took since the terminal last hid, so the output keeps its size.
+TWICE = [f"ide: panel hide {DESK}.graph-panel",
+         f"ide: panel show {DESK}.graph-panel",
+         *PAST,
+         f"ide: panel hide {DESK}.terminal-panel",
+         f"ide: param set {DESK}.side.split ratio 0.8",
+         f"ide: panel show {DESK}.terminal-panel"]
 # The graph maximized, its tab dropped on its own right edge, the room given back: the
 # graph and its copy each half the graph's column.
 SPLIT = [f"ide: panel maximize {DESK}.graph-panel",
@@ -460,6 +469,7 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           # The output hidden again, the dock where the graph's show pushed it.
           ("column undone", [*COLUMN, UNDONE], None, {"dock": 0.325, "side": 1}),
           ("shown past", PAST, 5, {"dock": 0.65}),
+          ("shown past twice", TWICE, 5, {"dock": 0.65, "side": 0.444}),
           ("split maximized", SPLIT, 6, {**LAID, "dock2": 0.75}),
           ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
           ("kept rescaled", KEPT, 5, {}),

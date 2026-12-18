@@ -926,7 +926,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           return !seating_of(*written, bar) || hidden(*written, bar);
         };
         std::erase_if(due.panels, gone);
-        std::erase_if(due.revealed, gone);
+        std::erase_if(due.revealed, [&](const Revealed &one) { return gone(one.panel); });
         if (!due.panels.empty())
           for (const auto &[split, ratio] : fitted(*written, due))
             frame.commands().send(
@@ -2506,11 +2506,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       1.0f - step);
   }
 
+  // A panel a line gave room again, and where each seam lay before that line, so a push
+  // knows which a divider dragged while the panel hid took into its room.
+  struct Revealed {
+    std::string panel;
+    Spots before;
+  };
   // The panels a fit is for, those a line showed or moved and those it gave room again,
-  // and of them the latter; and where each seam lay before the line, so a push knows
-  // which a divider dragged meanwhile took into a panel's room.
+  // and of them the latter; and where each seam lay before the first line, so the fit
+  // knows every seam the lines moved.
   struct Fitting {
-    std::vector<std::string> panels, revealed;
+    std::vector<std::string> panels;
+    std::vector<Revealed> revealed;
     Spots before;
   };
   // Where a hidden panel lay once every panel showed, along x and y, as ratios of the
@@ -2529,20 +2536,25 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // room this frame, fits as it shows again; a docking that never had room, before a
   // first frame or a desk added behind another, fits at the first frame it has some, by
   // lines of that frame. A script of panel lines fits by its run's room, while log save
-  // keeps the lines fit sent, so a replay sets the same ratios (V08). Each panel waits
-  // once, with where each seam lay before the first line that asked; at that frame
-  // only those still seated and shown are fitted. The frame's lines join the undo step
-  // of the last typed line, if it ran within the few frames before, as any part's
-  // answer does, else none: a part's line cannot name the step it answers, so an undo
-  // of a show typed before a desk's first room may leave its fit's lines (F-366).
+  // keeps the lines fit sent, so a replay sets the same ratios (V08).
   void fit(VP::Call &call,
            std::vector<std::string> panels,
            std::span<const std::string> hid,
            Spots before = {}) {
     const VP::View &view = *call.view(_view);
-    std::vector<std::string> revealed = revealed_in(view, hid);
-    panels.insert(panels.end(), revealed.begin(), revealed.end());
+    std::vector<Revealed> revealed;
+    for (std::string &panel : revealed_in(view, hid)) {
+      panels.push_back(panel);
+      revealed.push_back({.panel = std::move(panel), .before = before});
+    }
     if (_room.extent.x == 0 || _room.extent.y == 0) {
+      // Each panel waits once. A push reads the seams as they lay before the last line
+      // that gave its panel room, as a line hiding it between kept its place anew; the
+      // fit, as they lay before the first line that asked. At that frame only the panels
+      // still seated and shown are fitted, and its lines join the undo step of the last
+      // typed line, if it ran within the few frames before, as any part's answer does,
+      // else none: a part's line cannot name the step it answers, so an undo of a show
+      // typed before a desk's first room may leave its fit's lines (F-366).
       const auto add_once = [](std::vector<std::string> &to,
                                std::span<const std::string> names) {
         for (const std::string &name : names)
@@ -2550,7 +2562,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
             to.push_back(name);
       };
       add_once(_due.panels, panels);
-      add_once(_due.revealed, revealed);
+      for (Revealed &one : revealed)
+        if (const auto same =
+                std::ranges::find(_due.revealed, one.panel, &Revealed::panel);
+            same != _due.revealed.end())
+          same->before = std::move(one.before);
+        else
+          _due.revealed.push_back(std::move(one));
       for (Spot &spot : before)
         if (!spot_of(_due.before, spot.split))
           _due.before.push_back(std::move(spot));
@@ -2607,13 +2625,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::vector<std::pair<std::string, float>> ratios;
     std::optional<VP::View> pushed; // a copy, each push read by the next and the fit
     for (auto old = _old_places.rbegin(); old != _old_places.rend(); ++old)
-      if (std::ranges::find(fitting.revealed, old->panel) != fitting.revealed.end()) {
+      if (const auto one =
+              std::ranges::find(fitting.revealed, old->panel, &Revealed::panel);
+          one != fitting.revealed.end()) {
         VP::View &view = pushed ? *pushed : pushed.emplace(written);
         const std::string bar = old->panel + std::string(bar_node);
         push_room(view,
                   bar,
                   {wanted_span(view, bar, *old, 0), wanted_span(view, bar, *old, 1)},
-                  fitting.before,
+                  one->before,
                   _room,
                   _font->font.cell,
                   cut_written,
