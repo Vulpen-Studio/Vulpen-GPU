@@ -3159,9 +3159,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // desk left out, inside its node, comes back from the desk's lines, as its panels param
   // naming the kind again adds it back, and shows. Then a panel given room again gets
   // back the place it had as it hid: a divider dragged into it meanwhile gives it back,
-  // the panels in the way keeping their size, as push_room says; each panel shows at
-  // least a cell where the room allows, the seams moved as little as that needs; a seam
-  // seated in the room a maximize held keeps its share of the room it gives back.
+  // the panels in the way keeping their size, as push_room says; where the show fits, as
+  // below, each panel the fit reaches shows at least a cell where the room allows, the
+  // seams moved as little as that needs; a seam seated in the room a maximize held keeps
+  // its share of the room it gives back.
   void show(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     const std::vector<std::string> hid = hidden_in(view, outermost_of(view).split);
