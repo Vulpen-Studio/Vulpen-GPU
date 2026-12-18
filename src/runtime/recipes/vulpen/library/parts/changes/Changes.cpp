@@ -174,7 +174,7 @@ class Changes final : public VP::Operator {
     }
     std::cout.flush();
     if (text.find('\n') + 1 < text.size())
-      frame.commands().send(std::format("open {}", path(diff_name)));
+      frame.commands().send(std::format("open {}", VP::quoted(path(diff_name))));
   }
 
   // What git said, a row each line, the first git_rows of it past them and the whole in
@@ -199,7 +199,7 @@ class Changes final : public VP::Operator {
       frame.log(VP::Level::warn,
                 std::format("git {} ended with {}", _git_run.words, code));
     if (rows > git_rows)
-      frame.commands().send(std::format("open {}", path(git_name)));
+      frame.commands().send(std::format("open {}", VP::quoted(path(git_name))));
   }
 
   bool written(VP::FilePort &files, std::string_view done) const {

@@ -504,7 +504,8 @@ namespace {
 void Text::bind(VP::Bind &node) {
   std::string file;
   if (node.sets(file_param))
-    file = (std::filesystem::path(node.folder()) / node.param<std::string>(file_param))
+    file = (std::filesystem::path(node.folder()) /
+            VP::unquoted(node.param<std::string>(file_param)))
                .string();
   if (std::exchange(_file, file) != file)
     _opening = !file.empty();
@@ -517,7 +518,8 @@ void Text::bind(VP::Bind &node) {
   _files_named.clear();
   _reopening.clear();
   if (node.sets(files_param))
-    for (const std::string &name : split_names(node.param<std::string>(files_param))) {
+    for (const std::string &name :
+         split_names(VP::unquoted(node.param<std::string>(files_param)))) {
       std::string path = (std::filesystem::path(node.folder()) / name).string();
       if (!holds(path) && std::ranges::find(_dropped, path) == _dropped.end())
         _reopening.push_back({.path = path, .watched = node.file(path)});
@@ -1389,7 +1391,7 @@ void Text::jump(VP::Call &call, VP_VIEW::Editor &editor) {
     const std::filesystem::path named(path);
     const std::vector<std::string> &beside = listed.names(named.parent_path().string());
     if (std::ranges::find(beside, named.filename().string() + '/') != beside.end())
-      call.commands().send(std::format("open {}/", path));
+      call.commands().send(std::format("open {}", VP::quoted(path + '/')));
     else
       show_source(call, editor, {.file = std::move(path)});
     return;
@@ -1500,7 +1502,7 @@ void Text::show_source(VP::Call &call, VP_VIEW::Editor &editor, const Source &so
   // The file param names it, as open does, so the log keeps what shows, and open names
   // the file it named before as a change.
   call.commands().send(
-      std::format("{}: param set {} file {}", _view, _name, source.file));
+      std::format("{}: param set {} file {}", _view, _name, VP::quoted(source.file)));
   if (showing.name() != _typed->focus)
     call.commands().send(std::format("{}: focus {}", _view, showing.name()));
   call.reply(std::format("{}:{}", from_start(source.file), source.row + 1));
@@ -1723,7 +1725,8 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   keep_save(path);
   if (document.path == _file) {
     _file = path;
-    call.commands().send(std::format("{}: param set {} file {}", _view, _name, path));
+    call.commands().send(
+        std::format("{}: param set {} file {}", _view, _name, VP::quoted(path)));
   }
   document.path = std::string(path);
   document.unnamed = false;
@@ -1842,7 +1845,7 @@ void Text::unname(VP::CommandPort &commands) {
 // The file its param names as the lines so far left the view, from its folder, as its
 // bind reads it; empty for none.
 std::string Text::named(const VP::View &own) const {
-  const std::string_view value = held_param(own, _name, file_param);
+  const std::string_view value = VP::unquoted(held_param(own, _name, file_param));
   return value.empty() ? std::string() : (_library / value).string();
 }
 
@@ -1914,13 +1917,14 @@ void Text::name_files(VP::Cook &frame) {
   _files_named.clear();
   for (const std::string &path : paths)
     _files_named.push_back(path);
-  frame.commands().send(_files_named.empty()
-                            ? std::format("{}: param unset {} {}", _view, _name, files_param)
-                            : std::format("{}: param set {} {} {}",
-                                          _view,
-                                          _name,
-                                          files_param,
-                                          joined_names(_files_named)));
+  frame.commands().send(
+      _files_named.empty()
+          ? std::format("{}: param unset {} {}", _view, _name, files_param)
+          : std::format("{}: param set {} {} {}",
+                        _view,
+                        _name,
+                        files_param,
+                        VP::quoted(joined_names(_files_named))));
 }
 
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes
@@ -1950,7 +1954,8 @@ void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
               : (std::filesystem::path(moved.to) / inside).lexically_normal().string();
       if (document.path == _file) {
         _file = to;
-        commands.send(std::format("{}: param set {} file {}", _view, _name, to));
+        commands.send(
+            std::format("{}: param set {} file {}", _view, _name, VP::quoted(to)));
       }
       document.path = to;
       document.syntax = syntax_of(to);
@@ -2056,9 +2061,11 @@ void Text::name_tabs() {
     // and one with no name yet as tab show does.
     const std::string shows =
         _documents[at].unnamed ? std::format("tab show {}", _documents[at].path)
-        : _documents[at].gone
-            ? std::format("{}: param set {} file {}", _view, _name, _documents[at].path)
-            : std::format("open {}", _documents[at].path);
+        : _documents[at].gone  ? std::format("{}: param set {} file {}",
+                                            _view,
+                                            _name,
+                                            VP::quoted(_documents[at].path))
+                               : std::format("open {}", VP::quoted(_documents[at].path));
     _tabs->push_back({.label = label_of(_documents[at]),
                       .command = shows,
                       .current = at == _shown,

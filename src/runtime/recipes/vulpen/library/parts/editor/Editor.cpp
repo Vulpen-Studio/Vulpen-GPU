@@ -236,7 +236,7 @@ class Editor final : public VP::Operator {
         shown(path.empty() ? call.view().file : std::filesystem::path(path));
     if (!path.empty() && folder(call.files(), path) &&
         registered("cd", call.commands().usages())) {
-      call.commands().send(std::format("cd {}", path));
+      call.commands().send(std::format("cd {}", VP::quoted(path)));
       call.reply(std::format("opened {} by cd", named));
     } else if (images && !path.empty() && image(path)) {
       const auto previewer = of_desk_shown(call, *images, "preview", _images_kind);
@@ -340,8 +340,8 @@ class Editor final : public VP::Operator {
               const std::pair<std::string, std::string> &node,
               std::string_view param,
               const std::string &path) {
-    std::string line =
-        std::format("{}: param set {} {} {}", node.first, node.second, param, path);
+    std::string line = std::format(
+        "{}: param set {} {} {}", node.first, node.second, param, VP::quoted(path));
     if (holds(*call.view(node.first), node.second)) {
       call.commands().send(std::format("{}: panel show {}", shown.first, shown.second));
       call.commands().send(line);

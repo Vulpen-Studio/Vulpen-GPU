@@ -118,7 +118,7 @@ class Search final : public VP::Operator {
     }
     std::cout.flush();
     if (rows > places_listed + 1)
-      frame.commands().send(std::format("open {}", path(found_name)));
+      frame.commands().send(std::format("open {}", VP::quoted(path(found_name))));
   }
 
   bool written(VP::FilePort &files) const {

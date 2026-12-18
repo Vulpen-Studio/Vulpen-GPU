@@ -58,6 +58,8 @@ constexpr std::size_t row_room = 4096;
 // Pixels the rows keep from the area's edges, so the text does not touch them.
 constexpr std::int32_t edge_room = 4;
 constexpr std::string_view root_param = "root";
+// The open folders, joined by commas, in quotes where one holds a blank, so param set
+// reads the value as one word, and the part reads it back without them (F-237).
 constexpr std::string_view open_param = "open";
 // Its kind while its kind param names none, its recipe's name, which a line the desk
 // shown holds no tree for names.
@@ -103,8 +105,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const std::string name = node.name();
     const VP::View &view = node.view();
     _root = rooted(node);
-    _open = node.sets(open_param) ? split_names(node.param<std::string>(open_param))
-                                  : std::vector<std::string>();
+    _open = node.sets(open_param)
+                ? split_names(VP::unquoted(node.param<std::string>(open_param)))
+                : std::vector<std::string>();
     std::ranges::sort(_open);
     _name = name;
     _view = node.view_name();
@@ -254,8 +257,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
         folders.insert(std::ranges::upper_bound(folders, folder), folder);
     }
     if (folders != open) {
-      commands.send(std::format(
-          "{}: param set {} {} {}", _view, _name, open_param, joined_names(folders)));
+      const std::string named = VP::quoted(joined_names(folders));
+      commands.send(
+          std::format("{}: param set {} {} {}", _view, _name, open_param, named));
       _asked_open = folders;
     }
     // Each showed as it was sent, so a move that takes one before the next check, as
@@ -547,7 +551,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
       hand_on(frame,
               std::format("remove {}{}",
                           row.folder ? "force " : "",
-                          whole_of(row).generic_string()));
+                          VP::quoted(whole_of(row).generic_string())));
   }
 
   // The row of the folder holding a row: the nearest above it a level up.
@@ -706,7 +710,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   // Open, whose owner hands the file to the editor holding it, or to the preview of an
   // image, so a file shows in one tab (V06).
   std::string opened(const Entry &row) const {
-    return std::format("open {}", whole_of(row).generic_string());
+    return std::format("open {}", VP::quoted(whole_of(row).generic_string()));
   }
 
   // The line that opens a folder shut, or shuts one open with every folder in it, so the
@@ -722,13 +726,10 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     if (!open)
       folders.insert(std::ranges::upper_bound(folders, row.path), row.path);
     _asked_open = folders;
+    const std::string named = VP::quoted(joined_names(folders));
     return folders.empty()
                ? std::format("{}: param unset {} {}", _view, _name, open_param)
-               : std::format("{}: param set {} {} {}",
-                             _view,
-                             _name,
-                             open_param,
-                             joined_names(folders));
+               : std::format("{}: param set {} {} {}", _view, _name, open_param, named);
   }
 
   std::filesystem::path _root;
@@ -761,7 +762,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   // so a listing allocates less.
   std::vector<Entry> _rows;
   std::vector<Entry> _drawn; // those in view as it handed them on, which a press lands on
-  std::size_t _widest = 0; // cells
+  std::size_t _widest = 0;   // cells
   std::vector<std::string> _listed_open;
   std::optional<std::uint64_t> _listed_at;
   // The open folders a reveal's param set line asks for, sorted, till a bind; none for

@@ -1314,7 +1314,7 @@ void Graph::name_tab(VP::Cook &frame) {
   const std::filesystem::path prompt =
       typed_at.empty() ? std::filesystem::current_path() : typed_at;
   const auto cd = [&](const std::filesystem::path &folder) {
-    return std::format("cd {}", typed_path(folder, prompt));
+    return std::format("cd {}", VP::quoted(typed_path(folder, prompt)));
   };
   const VP::View *const top = frame.view("");
   const std::string_view copy = copy_number(_name);
@@ -2027,7 +2027,7 @@ bool Graph::open(VP::Cook &frame, std::size_t at) {
                                                       : std::filesystem::path());
   if (opened.empty() || (row != title_row && !on_text(at, rows_in(_boxes, at)[row].text)))
     return false;
-  frame.commands().send(std::format("open {}", opened.generic_string()));
+  frame.commands().send(std::format("open {}", VP::quoted(opened.generic_string())));
   return true;
 }
 
