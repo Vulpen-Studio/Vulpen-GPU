@@ -143,9 +143,10 @@ def panels(verb: str, *names: str, desk: str = DESK) -> list[str]:
     return [f"ide: panel {verb} {desk}.{name}-panel" for name in names]
 
 
-def park(width: int) -> list[str]:
-    """The pointer at the menubar's empty end, so no tooltip shows for what it was over."""
-    return [f"input pointer {width - 4} 2"]
+def park(_width: int) -> list[str]:
+    """The pointer off the window, so no tooltip shows for what it was over: a window 1200
+    wide has a project's tab at its menubar's end, which showed its line there."""
+    return ["input pointer -5 -5"]
 
 
 def scroll(x: int, y: int, rows: int, width: int) -> list[str]:
@@ -238,7 +239,7 @@ def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
     scenes = {"terminal-0": [*panels("maximize", "editor", desk=RAYS),
                              *panels("maximize", "terminal", desk=RAYS),
                              f"ide: focus {RAYS}.terminal.command-line", *CLEAR,
-                             f": param set cli.snapshot wait {TYPING_WAIT}"]}
+                             f": param set cli.snapshot wait {TYPING_WAIT}", *park(0)]}
     delays = [CLEARED_MS]
     for line in lines:
         for stroke in strokes(line):
