@@ -1722,7 +1722,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A press on a bar only scrolls, and one on the rule above the field holds it; else a
-  // press on the field puts the caret, and one on the rows starts a selection there.
+  // press on the field puts the caret, and one on the rows starts a selection there. A
+  // press that gives the terminal the focus opens no path under it, as it was meant to
+  // focus; the next press there does.
   void pressed(VP::Cook &frame, std::uint32_t presses, const Grid &grid, bool inside) {
     const VP_VIEW::Rect rows = rows_area(grid);
     if (inside && grid.room &&
@@ -1746,8 +1748,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (_rows.selecting && presses > 1)
       select_run(grid, presses);
-    _pressed_on = _rows.selecting && presses == 1 && !_shift_held ? reference_at(grid)
-                                                                  : std::nullopt;
+    _pressed_on = _rows.selecting && presses == 1 && !_shift_held && focused()
+                      ? reference_at(grid)
+                      : std::nullopt;
     if (inside && !focused())
       frame.commands().send(std::format("focus {}", _name));
   }
