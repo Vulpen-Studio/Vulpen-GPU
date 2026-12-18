@@ -77,17 +77,23 @@ ratio_at(const VP_VIEW::Rect &area, glm::length_t along, float ratio, float at) 
 }
 
 // The ratio a drag gives a split whole long along its axis, each half keeping at least
-// a cell of text, cell long, so a drag never hides a half, as a panel's close mark does,
-// and its seam stays to drag back; the ratio as it is where two cells do not fit. The
-// split part keeps its ratio so, and the docking part the panels it seats as it goes,
-// alike, so what a drag shows is what its let-go sets.
+// a cell of text, cell long, of the room its seam leaves, as halves divides it, so a
+// drag never hides a half, as a panel's close mark does, and its seam stays to drag
+// back; where two cells do not fit, the least share that keeps the seam. The split part
+// keeps its ratio so, and the docking part the panels it seats as it goes, alike, so
+// what a drag shows is what its let-go sets.
 inline float kept_open(float ratio, std::uint32_t whole, std::uint32_t cell) {
-  if (whole == 0)
+  const auto length = static_cast<std::int64_t>(whole);
+  const std::int64_t room = length - std::min<std::int64_t>(seam_width, length);
+  if (room <= 0)
     return ratio;
-  const float least =
-      std::ceil(static_cast<float>(cell) / static_cast<float>(whole) * ratio_steps) /
-      ratio_steps;
-  return least >= 0.5f ? ratio : std::clamp(ratio, least, 1.0f - least);
+  const float step = 1.0f / ratio_steps;
+  const float least = std::max(
+      step,
+      std::ceil(static_cast<float>(cell) / static_cast<float>(room) * ratio_steps) /
+          ratio_steps);
+  return least > 0.5f ? std::clamp(ratio, step, 1.0f - step)
+                      : std::clamp(ratio, least, 1.0f - least);
 }
 
 // How long a bar of rows text cells, each cell long, is in an area whole long; none for
