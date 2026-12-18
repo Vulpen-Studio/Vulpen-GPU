@@ -1,7 +1,9 @@
 # The split part: one node whose operator is Split; it divides the Rect its area gives in
 # two along its axis, x side by side or y stacked, the first taking its ratio, with a seam
 # between them that a drag moves, for a rects node to draw. Given a font's metrics at its
-# font input, a drag leaves each half at least a cell of text.
+# font input, a drag leaves each half at least a cell of text. Given a Rect at its whole
+# input, as a desk's room, its ratio counts in that whole, so a drag moves its seam alone
+# and stops a cell short of the nearest seam on either side.
 [manifest]
 version = 1
 

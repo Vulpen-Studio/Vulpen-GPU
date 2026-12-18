@@ -29,7 +29,9 @@ constexpr std::string_view font_port = "font";
 // as `ide: undo` in the ide, takes the drag back as one step. Given a font's metrics, a
 // drag leaves each half at least a cell of its text, as the docking part's panels keep
 // while it seats them, so the seam stays to drag back. A tree of splits, each dividing a
-// Rect another gave, lays out a dock.
+// Rect another gave, lays out a dock. Given a whole, as a desk's room, its ratio is of
+// the whole, so every seam of the tree is a share of one Rect and a drag moves its own
+// alone; the drag then stops a cell short of the nearest seam inside either half (F-366).
 class Split final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string axis = node.param<std::string>("axis");
@@ -41,19 +43,22 @@ class Split final : public VP::Operator {
           std::format("param ratio = {}: a share from 0 to 1", _ratio));
     _name = node.name();
     _view = node.view_name();
-    _area = &node.input<VP_VIEW::Rect>("area");
-    _first = &node.output<VP_VIEW::Rect>("first");
-    _second = &node.output<VP_VIEW::Rect>("second");
+    _area = &node.input<VP_VIEW::Rect>(area_port);
+    _first = &node.output<VP_VIEW::Rect>(half_ports[0]);
+    _second = &node.output<VP_VIEW::Rect>(half_ports[1]);
     _rects = node.upload<VP_VIEW::Rect>("rects", backing);
     _font = connected(node.view(), _name, font_port)
                 ? &node.input<VP_VIEW::Metrics>(font_port)
                 : nullptr;
+    _whole = connected(node.view(), _name, whole_port)
+                 ? &node.input<VP_VIEW::Rect>(whole_port)
+                 : nullptr;
   }
 
   void cook(VP::Cook &frame) override {
     for (const VP::Event &event : frame.input().events())
       follow(frame, event);
-    const Halves split = halves(*_area, _along, _ratio);
+    const Halves split = halves(*_area, whole(), _along, _ratio);
     *_first = split.first;
     *_second = split.second;
     const VP_VIEW::Rect &seam = split.seam;
@@ -72,16 +77,28 @@ class Split final : public VP::Operator {
     if (event.kind == VP::Event::Kind::pointer) {
       _pointer = event.at;
       if (_dragging)
-        _ratio = ratio_at(*_area, _along, _ratio, _pointer[_along]);
-      if (_dragging && _font)
-        _ratio = kept_open(_ratio, _area->extent[_along], _font->font.cell[_along]);
+        _ratio = kept(frame.view(), ratio_at(whole(), _along, _ratio, _pointer[_along]));
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
-      if (event.down && VP_VIEW::contains(halves(*_area, _along, _ratio).seam, _pointer))
+      if (event.down &&
+          VP_VIEW::contains(halves(*_area, whole(), _along, _ratio).seam, _pointer))
         _dragging = true;
       else if (!event.down && std::exchange(_dragging, false))
         frame.commands().send_typed(
             std::format("{}: param set {} ratio {:.3f}", _view, _name, _ratio), {});
     }
+  }
+
+  // Its whole's room, the nearest seams inside its halves bounding the panels beside
+  // its own; else its own halves, given a font, as before a desk counted in a whole.
+  float kept(const VP::View &view, float ratio) const {
+    const std::uint32_t cell = _font ? _font->font.cell[_along] : 0;
+    if (_whole)
+      return kept_beside(view, _name, *_area, *_whole, _along, ratio, cell, cut_of);
+    return _font ? kept_open(ratio, _area->extent[_along], cell) : ratio;
+  }
+
+  const VP_VIEW::Rect &whole() const {
+    return _whole ? *_whole : *_area;
   }
 
   glm::length_t _along = 0; // 0 for x, 1 for y
@@ -90,6 +107,7 @@ class Split final : public VP::Operator {
   std::string _view; // the one it runs in, where its ratio is set
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr; // none unless a connection gives it
+  const VP_VIEW::Rect *_whole = nullptr;   // so too
   VP_VIEW::Rect *_first = nullptr;
   VP_VIEW::Rect *_second = nullptr;
   VP::Upload<VP_VIEW::Rect> _rects;

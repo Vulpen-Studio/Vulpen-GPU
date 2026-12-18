@@ -3,6 +3,7 @@
 #include "tools/bench/Bench.h"
 #include "tools/bench/Contracts.h"
 #include "tools/bench/Fakes.h"
+#include "tools/bench/Worlds.h"
 
 #include <format>
 #include <span>
@@ -15,7 +16,8 @@
 // first taking its ratio of what the seam leaves. A press on the seam grabs it, both
 // Rects follow the pointer, and letting go sends param set, so a replay puts the seam
 // back. Its rects upload draws the ground and the seam, lit while grabbed or under the
-// pointer.
+// pointer. In a desk it counts its ratio in the desk's room, its whole, so a drag moves
+// its seam alone and stops a cell short of the nearest seam inside either half (F-366).
 
 namespace VP::bench {
 
@@ -69,6 +71,30 @@ struct Framed {
     return {first, first + node.cook.used[0]};
   }
 };
+
+// A desk's top split as docks.log seats it, each recipe unfolded as the view runs it:
+// the tree beside the editor in its first half, a split along x, and the graph over the
+// output in its second, along y; the room comes to its whole, a font to its font.
+View desk_top() {
+  using worlds::connection;
+  using worlds::node;
+  View made{.name = "ide"};
+  made.nodes = {node("top.split", {{"axis", "x"}, {"ratio", "0.5"}}),
+                node("left.split", {{"axis", "x"}, {"ratio", "0.125"}}),
+                node("side.split", {{"axis", "y"}, {"ratio", "0.325"}})};
+  made.connections = {
+      connection("left", "top.split.first", {"left.split.area"}),
+      connection("side", "top.split.second", {"side.split.area"}),
+      connection("tree", "left.split.first", {"tree-panel.bar.area"}),
+      connection("editor", "left.split.second", {"editor-panel.bar.area"}),
+      connection("graph", "side.split.first", {"graph-panel.bar.area"}),
+      connection("output", "side.split.second", {"output-panel.bar.area"}),
+      connection("whole",
+                 "whole.first",
+                 {"top.split.whole", "left.split.whole", "side.split.whole"}),
+      connection("metrics", "font.metrics", {"top.split.font"})};
+  return made;
+}
 
 // The two Rects after a frame with no events.
 std::pair<VP_VIEW::Rect, VP_VIEW::Rect>
@@ -131,6 +157,43 @@ void cases(Bench &bench) {
     step({pointer({80, 25})}, "the pointer moved after");
     step({pointer({90, 25}), left(true), pointer({10, 25})},
          "pressed off the seam and moved");
+  });
+
+  // A desk's top split in a room of 1280 by 696 below a menubar, a cell 8 by 16: its
+  // seam dragged far left stops a cell past the tree's seam, which stays at 160, and
+  // far right a cell short of the room's edge; letting go sends the ratio once.
+  bench.check("Split.cpp/Split::follow", [](Rows &rows) {
+    Framed frame({{"axis", "x"}, {"ratio", "0.5"}});
+    frame.node.bind.node_name = "top.split";
+    frame.node.bind.in_view = desk_top();
+    frame.node.bound();
+    const VP_VIEW::Rect room{.offset = {0, 24}, .extent = {1280, 696}};
+    frame.node.port<VP_VIEW::Rect>("whole") = room;
+    frame.node.port<VP_VIEW::Rect>("area") = halves(room, 1, 0.65f).first;
+    frame.node.port<VP_VIEW::Metrics>("font").font.cell = {8, 16};
+    const auto step = [&](std::vector<Event> events, std::string_view what) {
+      frame.input.given = std::move(events);
+      frame.commands.sent.clear();
+      frame.node.cooked();
+      rows.row(std::format("{} -> first {}, second {}, sent {}",
+                           what,
+                           show(frame.node.port<VP_VIEW::Rect>("first"), rows.names()),
+                           show(frame.node.port<VP_VIEW::Rect>("second"), rows.names()),
+                           show(frame.commands.sent, rows.names())));
+    };
+    const auto pointer = [](glm::vec2 at) {
+      return Event{.kind = Event::Kind::pointer, .at = at};
+    };
+    const auto left = [](bool down) {
+      return Event{.kind = Event::Kind::button, .down = down, .name = "left"};
+    };
+    step({}, "no events");
+    step({pointer({640, 200}), left(true), pointer({20, 200})},
+         "pressed and dragged to x 20");
+    step({left(false)}, "let go");
+    step({pointer({174, 200}), left(true), pointer({1275, 200})},
+         "pressed again and dragged to x 1275");
+    step({left(false)}, "let go");
   });
 }
 
