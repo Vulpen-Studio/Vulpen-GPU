@@ -2175,9 +2175,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // Every dock above the panel gives its half all of its room, each ratio kept as hide
   // keeps it, so panel show of another gives its room back; a panel given all of it
   // already gets back the ratios its maximize changed, or after a restart, which forgets
-  // them, every dock above it its ratio from before it hid a half, or halved. A panel of
-  // a kind its desk let go, as panel close lets it go, comes back as show brings it, and
-  // a maximize once it shows gives it the room, as focus does the keys.
+  // them, every dock above it its ratio from before it hid a half, or halved, each panel
+  // then kept a cell as a show keeps it. A panel of a kind its desk let go, as panel
+  // close lets it go, comes back as show brings it, and a maximize once it shows gives
+  // it the room, as focus does the keys.
   void maximize(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     still_maximized(view);
@@ -2213,6 +2214,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          kept_ratio(*call.view(_view), seating.split)));
       }
       _maximized = {};
+      fit(call);
       return call.reply(
           std::format("gave the other panels back the room {} took", panel));
     }
@@ -2232,47 +2234,33 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The ratio a dock had before it gave a half none, as a hide or a maximize keeps it,
-  // else halving its place: what a show or a second maximize gives back, in the view as
-  // the lines so far left it. In a whole, as a desk's docks count in, it is kept as a
-  // drag of the seam would be (F-366): a seam inside a half may have moved meanwhile.
+  // else halving, of its place in a whole, as a desk's docks count in: what a show or a
+  // second maximize gives back, in the view as the lines so far left it. fit then keeps
+  // each panel a cell, as a seam inside a half may have moved meanwhile (F-366).
   float kept_ratio(const VP::View &view, std::string_view split) const {
     const auto kept = _ratios.find(split);
-    const bool had = kept != _ratios.end() && kept->second > 0.0f && kept->second < 1.0f;
-    if (!counts_whole(view))
-      return had ? kept->second : even;
-    const glm::length_t along = cut_written(view, split)->along;
-    return kept_back(
-        view, split, along, had ? kept->second : in_whole(view, split, along, even));
+    if (kept != _ratios.end() && kept->second > 0.0f && kept->second < 1.0f)
+      return kept->second;
+    if (!connected(view, split, whole_port))
+      return even;
+    return in_whole(view, split, cut_written(view, split)->along, even);
   }
 
-  // A ratio a dock of a whole gets back, moved from the edge its hidden half left it at
-  // as a drag would move it, so the panels that showed keep a cell, the nearest seams
-  // inside its halves, read as a line sees them, bounding them, and the place its docks
-  // above leave it, in the room this docking last seated; as given before a first frame
-  // seated one.
-  float kept_back(const VP::View &view,
-                  std::string_view split,
-                  glm::length_t along,
-                  float ratio) const {
-    const VP_VIEW::Rect &whole = *_area;
-    const auto [low, high] = place_in_whole(view, split, along);
-    const std::int64_t start =
-        low > 0.0f ? seam_at(whole, along, low) + seam_width : whole.offset[along];
-    const std::int64_t end =
-        high < 1.0f ? seam_at(whole, along, high)
-                    : std::int64_t{whole.offset[along]} + whole.extent[along];
-    VP_VIEW::Rect area = whole;
-    area.offset[along] = static_cast<std::int32_t>(start);
-    area.extent[along] =
-        static_cast<std::uint32_t>(std::max<std::int64_t>(end - start, 0));
-    return kept_beside(view,
-                       split,
-                       area,
-                       whole,
-                       {.along = along, .ratio = cut_written(view, split)->ratio},
-                       ratio,
-                       _font->font.cell[along],
-                       cut_written);
+  // Every panel of its docks shows at least a cell of text where the room allows, each
+  // seam moved no further than that needs, as fit_seams says (F-366): after a show, a
+  // restore or a move gave a half room again, or a panel beside a target took part of
+  // its place, seams inside kept their place in the room, past the half's edge maybe.
+  // In the room this docking last seated, so before a first frame none moves; a script
+  // of panel lines fits by its run's room, while log save keeps the lines fit sent, so
+  // a replay sets the same ratios (V08).
+  void fit(VP::Call &call) {
+    const VP::View &view = *call.view(_view);
+    const std::string root = outermost_of(view).split;
+    std::vector<std::pair<std::string, float>> fitted;
+    if (!root.empty() && _area->extent.x > 0 && _area->extent.y > 0)
+      fit_seams(view, root, *_area, *_area, _font->font.cell, cut_written, fitted);
+    for (const auto &[split, ratio] : fitted)
+      send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
 
   // Whether its docks count in a whole, as a desk's: its outermost dock's split takes
@@ -2547,7 +2535,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A panel given all the room, as a maximize or hiding each other panel gives it, hides
   // as the x on its tab asks: the docks above it give the others back the room they had,
-  // as a second maximize does, and the one seating it gives its other half all of its.
+  // as a second maximize does, and the one seating it gives its other half all of its;
+  // each panel then keeps a cell as a show keeps it.
   void give_back_hiding(VP::Call &call, std::span<const Seating> way) {
     send(call, std::format("param set {} ratio {}", way.front().split, way.front().half));
     for (const Seating &seating : way.subspan(1))
@@ -2556,6 +2545,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                        seating.split,
                        kept_ratio(*call.view(_view), seating.split)));
     _maximized = {};
+    fit(call);
   }
 
   // Every dock above the panel gives its half room again: at the ratio it had before it
@@ -2566,9 +2556,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // open's naming where a file goes, finds it in the view as it runs too: a node inside
   // a component, or one handing a port to a node a panel holds. A panel of a kind its
   // desk left out, inside its node, comes back from the desk's lines, as its panels param
-  // naming the kind again adds it back, and shows.
+  // naming the kind again adds it back, and shows. Then each panel shows at least a cell
+  // where the room allows, the seams a hidden half kept moved as little as that needs.
   void show(VP::Call &call, const std::string &panel) override {
     show_panel(call, panel);
+    fit(call);
     still_maximized(*call.view(_view));
   }
 
