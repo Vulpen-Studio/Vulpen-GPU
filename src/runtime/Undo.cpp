@@ -1316,8 +1316,10 @@ void Undo::remove_tree(const std::filesystem::path &path) {
 // named only in what the step changed, as the ide holds every desk's layout, which lines
 // in other desks change too; another app's view only in what it hosts. To check, each
 // is built and none taken, so one that would not unfold, as an app's view brought back
-// item by item never was, refuses before anything changes (A02).
+// item by item never was, refuses before anything changes (A02): each from what the
+// record before it of the same view left, as the views are replaced in turn.
 void Undo::restore_views(const Step &step, bool again, bool check) {
+  std::map<std::string, View, std::less<>> checked;
   for (std::size_t at = 0; at <= step.answers; ++at)
     for (const bool project : {false, true})
       for (const Step::Viewed &viewed : step.views) {
@@ -1326,7 +1328,8 @@ void Undo::restore_views(const Step &step, bool again, bool check) {
             viewed.project != project || !found || (again && !viewed.after))
           continue;
         const View &to = again ? *viewed.after : viewed.before;
-        View back = *found;
+        const auto left = checked.find(viewed.name);
+        View back = left != checked.end() ? left->second : *found;
         if (!viewed.whole)
           back.children = to.children;
         else if (viewed.project || !viewed.after)
@@ -1350,6 +1353,7 @@ void Undo::restore_views(const Step &step, bool again, bool check) {
                view_named(viewed.name),
                failure.what());
         }
+        checked.insert_or_assign(viewed.name, std::move(back));
       }
 }
 

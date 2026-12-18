@@ -919,6 +919,46 @@ void cases(Bench &bench) {
     }
   });
 
+  // A line and a part's answer to it, each changing the ide: undo takes back the answer
+  // and then the line, redo the other way, and the check before either builds each from
+  // what the one before it left, as the views are replaced in turn, so a connection the
+  // answer made to a node the line added goes before the node and comes after it again.
+  bench.check("Undo.cpp/a line and its answer, checked in turn", [](Rows &rows) {
+    rows.row(rows.quiet([&] {
+      Log log{Level::error, "bench"};
+      SandboxFiles files;
+      NoProcesses processes;
+      AppViews views{files};
+      Commands port{log, files, processes};
+      Undo undo{files, views, port};
+      views.undo = &undo;
+      port.look_in(views);
+      Editing editing{views};
+      port.add("edit <view> <value>...", "edits a view", editing, Primitive::edit);
+      std::string shown;
+      const auto show = [&](std::string_view what) {
+        shown +=
+            std::format("{}{} -> {}", shown.empty() ? "" : " / ", what, views.shown());
+      };
+      undo.begin("ide: add d3", "ide");
+      port.send("edit ide add d3");
+      undo.end(Groups{.first = 0, .last = 0});
+      const std::array answer{std::string("edit ide connect c3 d3 d1.tabs")};
+      port.send_answering({.group = 0}, answer);
+      show("a line and its answer");
+      for (const bool again : {false, true}) {
+        ReplyCall call;
+        try {
+          undo.take_back(call, "ide", again);
+          show(call.replies.front());
+        } catch (const std::exception &failure) {
+          show(std::format("refused: {}", escaped(failure.what())));
+        }
+      }
+      return shown;
+    }));
+  });
+
   // A line no step keeps that the log keeps, as a part's own, changed what a step before
   // it changed: undo and redo leave that as the line left it, as a replay of the log
   // would (V08). One before the step, an undo's answer, which no log keeps, and undo's
