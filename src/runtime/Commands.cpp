@@ -52,6 +52,11 @@ void put_back(ViewLookup &views, const Log &log, const Unkept &unkept) {
 // The frames after a person's line in which the parts' lines answer it: the panes part
 // answers at its next cook, the docking part at the one after.
 constexpr std::uint64_t answer_frames = 3;
+// The frames a run starts in: a line run in them, before the first frame ended, as a
+// script's piped to --cli or --source, opens no frames its parts' lines answer, as those
+// answer the start, each view cooking a first time, and an undo of the line would take
+// them back too, which a later line may rely on (V08).
+constexpr std::uint64_t start_frames = 1;
 // The node words' kind, which a line starting with a word=value is refused naming.
 constexpr std::string_view word_value{"word=value"};
 // What an argument is, as the placeholder in a usage names it, and where completing it
@@ -956,9 +961,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
     std::optional<Groups> spanned;
     if (_session.size() > from) {
       spanned = Groups{.first = first, .last = _session.group()};
-      _answered = spanned->last;
-      _answered_frame = _frames;
-      _answers_undo = false;
+      opens_answers(spanned->last, false);
     }
     _views->end_step(spanned);
   };
@@ -996,9 +999,18 @@ void Commands::take_back(std::size_t group,
                          bool taken,
                          std::span<const std::string> apart) {
   _session.take_back(group, taken, apart);
+  opens_answers(std::nullopt, true);
+}
+
+// The frames after the line running now, whose parts' lines answer it: none in the frames
+// a run starts in, where they answer the start.
+void Commands::opens_answers(std::optional<std::size_t> group, bool undo) {
   _answered.reset();
+  if (_frames <= start_frames)
+    return;
+  _answered = group;
   _answered_frame = _frames;
-  _answers_undo = true;
+  _answers_undo = undo;
 }
 
 void Commands::write_since(std::size_t from) {

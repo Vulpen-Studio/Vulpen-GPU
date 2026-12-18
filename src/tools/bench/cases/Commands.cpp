@@ -286,7 +286,9 @@ struct Port {
   Handler nests;
   Handler of_game;
 
-  Port() {
+  // begun: past the frames a run starts in, as a person typing in a window is; a line
+  // run in them opens no frames a part's line answers.
+  explicit Port(bool begun = true) {
     named.named = true;
     nests.nests = true;
     of_game.said = "ran for game";
@@ -303,6 +305,10 @@ struct Port {
     // Two projects' nodes', as the binder registers a node's (by_node).
     port.add("shared <value>", "of two views", plain, Primitive::edit, "", true);
     port.add("shared <value>", "of two views", of_game, Primitive::edit, "game", true);
+    if (begun) {
+      port.frame();
+      port.frame();
+    }
   }
 
   // What the line answered, or the refusal, what each handler was handed, what the views
@@ -594,6 +600,21 @@ void cases(Bench &bench) {
             std::format("a part's line the frame after: {}; asked {}\n",
                         escaped((port.port.session().*reach(CommandLogText{}))(folder)),
                         joined(port.views.asked));
+      }
+      {
+        // A script's line, piped or --source, run before the first frame ended: the
+        // parts' lines then answer the start, so undo leaves them (V08).
+        Port port(false);
+        port.port.send_typed("node add a lamp", folder.string());
+        port.port.frame();
+        port.views.asked.clear();
+        port.port.send("node set a x=1");
+        port.port.take_back(0, true);
+        text += std::format(
+            "a line run before the first frame ended, a part's line the frame after, "
+            "the first group taken back: {}; asked {}\n",
+            escaped((port.port.session().*reach(CommandLogText{}))(folder)),
+            joined(port.views.asked));
       }
       {
         Port port;

@@ -611,8 +611,8 @@ CELLED = {"opened away": "editor-panel"}
 SHOWN = PAST
 UNDID = [*SHOWN, f"ide: panel hide {DESK}.tree-panel", UNDONE]
 # The triangle's desk in front as the lines come, its view loaded and its desk added in
-# the script, so the cli's never had room: the same lines, typed some frames apart, past
-# the parts' answers to the start, which would join the step of a line typed with them;
+# the script, so the cli's never had room: the same lines, typed some frames apart, or at
+# once, in the first frame, whose parts' lines answer the start and join no step (V08);
 # the show's fit waits until lines go to the start view, whose desk comes to the front,
 # then the show is undone, which takes back its fit with it, and the docks are as the
 # lines before it left them (F366R3-D4).
@@ -1007,14 +1007,16 @@ def test() -> None:
         before, _ = lived(folder, "behind unshown", behind, [], [*SHOWN[:2], SWITCHED])
         for name, setup, lines, later in (("undid", [], UNDID, []),
                                           ("behind", behind, [],
-                                           [*SHOWN, SWITCHED, UNDONE])):
+                                           [*SHOWN, SWITCHED, UNDONE]),
+                                          ("behind at once", behind, SHOWN,
+                                           [SWITCHED, UNDONE])):
             laid, saved = lived(folder, name, setup, lines, later)
             again = replayed(name, saved)
             if not alike(laid, again):
                 sys.exit(f"ide: expected a replay of the {name} run's log to leave the docks "
                          f"as the run did, {laid}, got {again} from the log\n"
                          f"{saved.read_text(encoding='utf-8')}")
-            if name == "behind" and not alike(laid, before):
+            if name.startswith("behind") and not alike(laid, before):
                 sys.exit(f"ide: expected undo of the show to take back its fit, the docks "
                          f"as the lines before it left them, {before}, got {laid}")
         for name, lines in AS_TYPED.items():

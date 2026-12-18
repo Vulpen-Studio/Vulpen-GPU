@@ -347,6 +347,7 @@ private:
   std::string answer(std::string_view line, std::string_view folder, bool typed);
   void quit(bool force);
   void write_since(std::size_t from);
+  void opens_answers(std::optional<std::size_t> group, bool undo);
   const Spec *match(std::span<const std::string_view> words,
                     std::string_view address) const;
   std::string view_named(std::vector<std::string_view> &words) const;

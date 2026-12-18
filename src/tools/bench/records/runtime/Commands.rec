@@ -12,6 +12,7 @@ the first group taken back: "node set a y=2\nview save\n"
 views changed since 0: [""]
 
 ## Commands.cpp/CommandLog, what a part's line joins
+a line run before the first frame ended, a part's line the frame after, the first group taken back: "node set a x=1\n"; asked 
 a line typed that changed nothing four frames after the last change, then two parts' lines, the second group taken back: "node add a lamp\nnode set a y=2\n"
 a part's line the frame after: "node add a lamp\nnode set a x=1\n"; asked join step 0, end step, nothing kept
 two parts' lines in one frame, four after the last typed, the second group taken back: "node add a lamp\nnode set a y=2\n"
