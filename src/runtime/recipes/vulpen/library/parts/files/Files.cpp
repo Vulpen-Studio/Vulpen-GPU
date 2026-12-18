@@ -764,9 +764,11 @@ class Files final : public VP::Operator {
               recipe ? recipe_named(call.files(), to.filename().string(), from)
                      : std::nullopt)
         throw std::runtime_error(std::format(
-            "{} names recipe {} already{}, and a recipe is found by its name alone, so "
+            "{} names {} {} already{}, and a recipe is found by its name alone, so "
             "the users of {} would run that one: name it otherwise",
             to.filename().string(),
+            listed(call.files(), *other / VP::manifest_file, "") ? "recipe"
+                                                                 : "library folder",
             shown(*other),
             other->filename() == to.filename()
                 ? ""
@@ -810,7 +812,9 @@ class Files final : public VP::Operator {
   // The folder of a recipe named so but the one at own, in vulpen's library's kinds or a
   // group, names compared but for case, as Windows and macOS read them: the engine finds
   // a recipe by its name alone, vulpen's library first (Manifest.cpp recipe_folder), so a
-  // second of a name is one its users never reach (F-197); none where none is.
+  // second of a name is one its users never reach (F-197); none where none is. The engine
+  // takes any folder of the library's kinds, manifest or none, as parts/shared, so such a
+  // folder is taken too (F-362); a group's counts only with its manifest, as there.
   std::optional<std::filesystem::path>
   recipe_named(VP::FilePort &files,
                std::string_view name,
@@ -829,7 +833,8 @@ class Files final : public VP::Operator {
         }
       if (const std::optional<std::string> held = listed_as(folders, name))
         if (const std::filesystem::path folder = top / *held;
-            folder != own && listed(files, folder / VP::manifest_file, ""))
+            folder != own && (top.parent_path() == library ||
+                              listed(files, folder / VP::manifest_file, "")))
           return folder;
     }
     return std::nullopt;

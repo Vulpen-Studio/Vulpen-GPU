@@ -401,6 +401,14 @@ void cases(Bench &bench) {
                        {(custom / "mine").string(), (custom / "Library").string()},
                        {"recipes/custom"},
                        rows));
+    // The engine takes any folder of the library's kinds first, manifest or none, as
+    // parts/shared: its users would load shared code as their recipe (F-362).
+    Files::save(library / "parts" / "shared" / "Halves.h", "#pragma once\n");
+    rows.row("5 rename custom/mine custom/shared, a library folder with no manifest -> " +
+             frame.ran(renamed,
+                       {(custom / "mine").string(), (custom / "shared").string()},
+                       {"recipes/custom"},
+                       rows));
   });
 
   // New with no path makes what the folder's menu offers by a line it sends, holding the
