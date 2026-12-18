@@ -73,14 +73,15 @@ struct Framed {
 };
 
 // A desk's top split as docks.log seats it, each recipe unfolded as the view runs it:
-// the tree beside the editor in its first half, a split along x, and the graph over the
-// output in its second, along y; the room comes to its whole, a font to its font.
-View desk_top() {
+// the tree beside the editor in its first half, a split along x at the ratio given, and
+// the graph over the output in its second, along y; the room comes to its whole, a font
+// to its font.
+View desk_top(const std::string &tree) {
   using worlds::connection;
   using worlds::node;
   View made{.name = "ide"};
   made.nodes = {node("top.split", {{"axis", "x"}, {"ratio", "0.5"}}),
-                node("left.split", {{"axis", "x"}, {"ratio", "0.125"}}),
+                node("left.split", {{"axis", "x"}, {"ratio", tree}}),
                 node("side.split", {{"axis", "y"}, {"ratio", "0.325"}})};
   made.connections = {
       connection("left", "top.split.first", {"left.split.area"}),
@@ -94,6 +95,40 @@ View desk_top() {
                  {"top.split.whole", "left.split.whole", "side.split.whole"}),
       connection("metrics", "font.metrics", {"top.split.font"})};
   return made;
+}
+
+Event pointer_at(glm::vec2 at) {
+  return Event{.kind = Event::Kind::pointer, .at = at};
+}
+
+Event left_button(bool down) {
+  return Event{.kind = Event::Kind::button, .down = down, .name = "left"};
+}
+
+// A desk's top split at 0.5 in a room of 1280 by 696 below a menubar, a cell 8 by 16,
+// the tree's seam at the ratio given: after each step's events, its two Rects and what
+// it sent.
+void desk_steps(Rows &rows,
+                const std::string &tree,
+                const std::vector<std::pair<std::vector<Event>, std::string>> &steps) {
+  Framed frame({{"axis", "x"}, {"ratio", "0.5"}});
+  frame.node.bind.node_name = "top.split";
+  frame.node.bind.in_view = desk_top(tree);
+  frame.node.bound();
+  const VP_VIEW::Rect room{.offset = {0, 24}, .extent = {1280, 696}};
+  frame.node.port<VP_VIEW::Rect>("whole") = room;
+  frame.node.port<VP_VIEW::Rect>("area") = halves(room, 1, 0.65f).first;
+  frame.node.port<VP_VIEW::Metrics>("font").font.cell = {8, 16};
+  for (const auto &[events, what] : steps) {
+    frame.input.given = events;
+    frame.commands.sent.clear();
+    frame.node.cooked();
+    rows.row(std::format("{} -> first {}, second {}, sent {}",
+                         what,
+                         show(frame.node.port<VP_VIEW::Rect>("first"), rows.names()),
+                         show(frame.node.port<VP_VIEW::Rect>("second"), rows.names()),
+                         show(frame.commands.sent, rows.names())));
+  }
 }
 
 // The two Rects after a frame with no events.
@@ -163,37 +198,31 @@ void cases(Bench &bench) {
   // seam dragged far left stops a cell past the tree's seam, which stays at 160, and
   // far right a cell short of the room's edge; letting go sends the ratio once.
   bench.check("Split.cpp/Split::follow", [](Rows &rows) {
-    Framed frame({{"axis", "x"}, {"ratio", "0.5"}});
-    frame.node.bind.node_name = "top.split";
-    frame.node.bind.in_view = desk_top();
-    frame.node.bound();
-    const VP_VIEW::Rect room{.offset = {0, 24}, .extent = {1280, 696}};
-    frame.node.port<VP_VIEW::Rect>("whole") = room;
-    frame.node.port<VP_VIEW::Rect>("area") = halves(room, 1, 0.65f).first;
-    frame.node.port<VP_VIEW::Metrics>("font").font.cell = {8, 16};
-    const auto step = [&](std::vector<Event> events, std::string_view what) {
-      frame.input.given = std::move(events);
-      frame.commands.sent.clear();
-      frame.node.cooked();
-      rows.row(std::format("{} -> first {}, second {}, sent {}",
-                           what,
-                           show(frame.node.port<VP_VIEW::Rect>("first"), rows.names()),
-                           show(frame.node.port<VP_VIEW::Rect>("second"), rows.names()),
-                           show(frame.commands.sent, rows.names())));
-    };
-    const auto pointer = [](glm::vec2 at) {
-      return Event{.kind = Event::Kind::pointer, .at = at};
-    };
-    const auto left = [](bool down) {
-      return Event{.kind = Event::Kind::button, .down = down, .name = "left"};
-    };
-    step({}, "no events");
-    step({pointer({640, 200}), left(true), pointer({20, 200})},
-         "pressed and dragged to x 20");
-    step({left(false)}, "let go");
-    step({pointer({174, 200}), left(true), pointer({1275, 200})},
-         "pressed again and dragged to x 1275");
-    step({left(false)}, "let go");
+    desk_steps(rows,
+               "0.125",
+               {{{}, "no events"},
+                {{pointer_at({640, 200}), left_button(true), pointer_at({20, 200})},
+                 "pressed and dragged to x 20"},
+                {{left_button(false)}, "let go"},
+                {{pointer_at({174, 200}), left_button(true), pointer_at({1275, 200})},
+                 "pressed again and dragged to x 1275"},
+                {{left_button(false)}, "let go"}});
+  });
+
+  // The tree's seam past the top's, at 0.6, as a typed ratio leaves it, the editor
+  // showing none: a drag away leaves the seam where it is, one toward room moves it, and
+  // one back stops it a cell past the tree's seam, from the ratio the drag gave it
+  // (F-366).
+  bench.check("Split.cpp/Split::follow", [](Rows &rows) {
+    desk_steps(
+        rows,
+        "0.6",
+        {{{}, "the tree's seam past it, no events"},
+         {{pointer_at({640, 200}), left_button(true), pointer_at({300, 200})},
+          "the tree's seam past it, pressed and dragged away to x 300"},
+         {{pointer_at({900, 200})}, "the tree's seam past it, dragged to x 900"},
+         {{pointer_at({600, 200})}, "the tree's seam past it, dragged back to x 600"},
+         {{left_button(false)}, "the tree's seam past it, let go"}});
   });
 }
 

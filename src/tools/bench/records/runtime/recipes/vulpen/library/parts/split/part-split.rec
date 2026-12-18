@@ -202,3 +202,8 @@ pressed off the seam and moved -> first (0,0)+(23,50), second (27,0)+(73,50), re
 pressed there -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam accent, sent []
 the pointer moved after -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam border, sent []
 the pointer over the seam -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam accent, sent []
+the tree's seam past it, dragged back to x 600 -> first (0,24)+(778,450), second (782,24)+(498,450), sent []
+the tree's seam past it, dragged to x 900 -> first (0,24)+(898,450), second (902,24)+(378,450), sent []
+the tree's seam past it, let go -> first (0,24)+(778,450), second (782,24)+(498,450), sent [": param set top.split ratio 0.610 (typed at .)"]
+the tree's seam past it, no events -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
+the tree's seam past it, pressed and dragged away to x 300 -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
