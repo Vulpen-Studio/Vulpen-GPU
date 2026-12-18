@@ -292,26 +292,36 @@ struct Rescale {
   glm::length_t along = 0;
   std::pair<float, float> was, now;
   std::vector<std::pair<std::string, float>> lines, kept;
+  std::vector<std::string> panels; // each the seat holds, whose kept place moves too
 
   // A ratio in the place it had moved to the same share of the place it has, in the
   // steps param set keeps.
+  float moved(float ratio) const {
+    return std::round((now.first + (ratio - was.first) * (now.second - now.first) /
+                                       (was.second - was.first)) *
+                      ratio_steps) /
+           ratio_steps;
+  }
+
+  // As moved, never 0 or 1, which would hide a half.
   float scaled(float ratio) const {
-    const float moved = now.first + (ratio - was.first) * (now.second - now.first) /
-                                        (was.second - was.first);
     const float step = 1.0f / ratio_steps;
-    return std::clamp(std::round(moved * ratio_steps) / ratio_steps, step, 1.0f - step);
+    return std::clamp(moved(ratio), step, 1.0f - step);
   }
 };
 
 // Each seam along the axis of the splits a seat holds, counting in the whole, moved in
 // proportion; a dock giving a half none keeps its ratio, and the one it kept, by its
 // split in kept, moves so, so its half shows in proportion again (F-366). A hidden half's
-// splits too. Depth bounds a view whose connections would cycle.
+// splits too, and each panel listed, as the place a hide kept for it moves so too.
+// Depth bounds a view whose connections would cycle.
 void rescaled(const VP::View &view,
               std::string_view seat,
               const std::map<std::string, float, std::less<>> &kept,
               Rescale &rescale,
               std::size_t depth = 0) {
+  if (seat.ends_with(bar_node))
+    rescale.panels.emplace_back(seat.substr(0, seat.size() - bar_node.size()));
   const std::optional<Cut> cut = cut_written(view, seat);
   if (!cut || depth > view.connections.size())
     return;
@@ -399,6 +409,28 @@ std::vector<std::string> ways_of(const VP::View &view,
       if (std::ranges::find(splits, seating->split) == splits.end())
         splits.push_back(seating->split);
   return splits;
+}
+
+// A dock's split's ratio set in a view, as param set sets it, in the node holding the
+// split's params, so what reads that view next finds it.
+void set_ratio(VP::View &view, std::string_view split, float ratio) {
+  VP::Node *holding = nullptr;
+  for (VP::Node &node : view.nodes)
+    if (VP::within(split, node.name) &&
+        (!holding || node.name.size() > holding->name.size()))
+      holding = &node;
+  if (!holding)
+    return;
+  const std::string key =
+      holding->name.size() == split.size()
+          ? std::string("ratio")
+          : std::format("{}.ratio", split.substr(holding->name.size() + 1));
+  const std::string value = std::format("{:.3f}", ratio);
+  if (const auto found = std::ranges::find(holding->params, key, &VP::Param::key);
+      found != holding->params.end())
+    found->value = value;
+  else
+    holding->params.push_back({.key = key, .value = value});
 }
 
 // What a panel holds: what its bar's rest feeds and what feeds its tabs.
@@ -885,7 +917,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (_area->extent.x > 0 && _area->extent.y > 0) {
       _room = *_area;
       // As the lines so far left the view, which the frame may run only after.
-      if (const VP::View *written = frame.view(_view); written && !_due.empty())
+      if (const VP::View *written = frame.view(_view); written && !_due.panels.empty())
         for (const auto &[split, ratio] : fitted(*written, std::exchange(_due, {})))
           frame.commands().send(
               std::format("{}: param set {} ratio {:.3f}", _view, split, ratio));
@@ -2316,6 +2348,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     if (_maximized.panel != panel)
       _maximized = {.panel = panel};
+    std::vector<std::string> others;
+    panels_in(view, outermost_of(view).split, others);
+    std::erase(others, panel);
+    keep_places(view, others);
     for (const Seating &seating : way) {
       if (all(seating))
         continue;
@@ -2382,6 +2418,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       1.0f - step);
   }
 
+  // The panels a fit is for, those a line showed or moved and those it gave room again,
+  // and of them the latter.
+  struct Fitting {
+    std::vector<std::string> panels, revealed;
+  };
+  // Where a hidden panel lay once every panel showed, along x and y, as ratios of the
+  // desk's whole, so a show gives it its room back (F-366).
+  struct OldPlace {
+    std::string panel;
+    std::array<std::pair<float, float>, 2> spans;
+  };
+
   // The panels a line showed or moved, and those it gave room again, which hid before
   // it, as hid names them, each show at least a cell of text where the room allows,
   // each seam moved no further than that needs, as fit_seams says (F-366): after a show,
@@ -2395,15 +2443,19 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void
   fit(VP::Call &call, std::vector<std::string> panels, std::span<const std::string> hid) {
     const VP::View &view = *call.view(_view);
+    std::vector<std::string> revealed;
     for (const std::string &panel : hid)
       if (seating_of(view, panel + std::string(bar_node)) &&
           !hidden(view, panel + std::string(bar_node)))
-        panels.push_back(panel);
+        revealed.push_back(panel);
+    panels.insert(panels.end(), revealed.begin(), revealed.end());
     if (_room.extent.x == 0 || _room.extent.y == 0) {
-      _due.insert(_due.end(), panels.begin(), panels.end());
+      _due.panels.insert(_due.panels.end(), panels.begin(), panels.end());
+      _due.revealed.insert(_due.revealed.end(), revealed.begin(), revealed.end());
       return;
     }
-    for (const auto &[split, ratio] : fitted(view, panels))
+    for (const auto &[split, ratio] :
+         fitted(view, {.panels = std::move(panels), .revealed = std::move(revealed)}))
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
 
@@ -2412,9 +2464,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // the desk down to each, which every dock in a half a show gave room again is too, as
   // a panel it gave room is the panel's below it; never another panel's, so a ratio typed
   // or a resize elsewhere stays (F-366).
-  std::vector<std::pair<std::string, float>>
-  fitted(const VP::View &view, std::span<const std::string> panels) const {
+  // Each panel given room again first gets back the place it had as it hid, latest hid
+  // first, so where two places overlap, the one that hid first, whose room a divider
+  // took meanwhile, gets it back (F-366).
+  std::vector<std::pair<std::string, float>> fitted(const VP::View &written,
+                                                    const Fitting &fitting) const {
     std::vector<std::pair<std::string, float>> ratios;
+    std::optional<VP::View> pushed; // a copy, each push read by the next and the fit
+    for (auto old = _old_places.rbegin(); old != _old_places.rend(); ++old)
+      if (std::ranges::find(fitting.revealed, old->panel) != fitting.revealed.end())
+        push_out(pushed ? *pushed : pushed.emplace(written), *old, ratios);
+    const VP::View &view = pushed ? *pushed : written;
     if (const std::string root = outermost_of(view).split; !root.empty())
       fit_seams(view,
                 root,
@@ -2422,15 +2482,95 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                 _room,
                 _font->font.cell,
                 cut_written,
-                ways_of(view, panels),
+                ways_of(view, fitting.panels),
                 ratios);
     return ratios;
+  }
+
+  // A panel given room again gets back the place it had as it hid: each divider on its
+  // way that now sits inside that place moves out to its edge, as far as the panel's old
+  // length needs and no further than a drag would take it, the panels beyond each
+  // keeping a cell, never crossing a seam inside their half (F-366). In view, a copy, so
+  // the next push and the fit read where it went.
+  void push_out(VP::View &view,
+                const OldPlace &old,
+                std::vector<std::pair<std::string, float>> &ratios) const {
+    const std::string bar = old.panel + std::string(bar_node);
+    const std::array<std::pair<float, float>, 2> wanted{wanted_span(view, bar, old, 0),
+                                                        wanted_span(view, bar, old, 1)};
+    std::vector<Seating> way; // from the desk down to the panel
+    for (std::optional<Seating> seating = seating_of(view, bar); seating;
+         seating = seating_of(view, seating->split))
+      way.insert(way.begin(), *seating);
+    VP_VIEW::Rect area = _room;
+    for (const Seating &seating : way) {
+      const Cut cut = *cut_written(view, seating.split);
+      const bool counts = connected(view, seating.split, whole_port);
+      float ratio = cut.ratio;
+      const auto [low, high] = wanted[cut.along];
+      const float to = seating.half == 0 ? std::max(ratio, high) : std::min(ratio, low);
+      if (const float pushed = counts && ratio > 0.0f && ratio < 1.0f && to != ratio
+                                   ? kept_beside(view,
+                                                 seating.split,
+                                                 area,
+                                                 _room,
+                                                 cut,
+                                                 to,
+                                                 _font->font.cell[cut.along],
+                                                 cut_written)
+                                   : ratio;
+          pushed != ratio) {
+        ratio = pushed;
+        set_ratio(view, seating.split, ratio);
+        ratios.emplace_back(seating.split, ratio);
+      }
+      const Halves cut_in = halves(area, counts ? _room : area, cut.along, ratio);
+      area = seating.half == 0 ? cut_in.first : cut_in.second;
+    }
+  }
+
+  // Where a panel given room again should reach along an axis, as ratios of the whole:
+  // its place once every panel shows, grown toward the place it had as it hid only as far
+  // as that place's length needs, its end first.
+  std::pair<float, float> wanted_span(const VP::View &view,
+                                      std::string_view bar,
+                                      const OldPlace &old,
+                                      glm::length_t along) const {
+    const auto [low, high] = shown_place(view, bar, along);
+    const auto [was_low, was_high] = old.spans[along];
+    const float length = was_high - was_low;
+    if (high - low >= length - 0.5f / ratio_steps) // within the half step ratios round to
+      return {low, high};
+    const float end = std::max(high, std::min(was_high, low + length));
+    return {std::min(low, std::max(was_low, end - length)), end};
+  }
+
+  // Where each panel named that shows lies once every panel shows, kept as a line hides
+  // it, so a show gives it that room back; a panel the view no longer seats goes, so the
+  // list stays as long as the desk (F-366).
+  void keep_places(const VP::View &view, std::span<const std::string> panels) {
+    const auto shows = [&](std::string_view panel) {
+      const std::string bar = std::string(panel) + std::string(bar_node);
+      return seating_of(view, bar) && !hidden(view, bar);
+    };
+    std::erase_if(_old_places, [&](const OldPlace &old) {
+      return !seating_of(view, old.panel + std::string(bar_node)) ||
+             (std::ranges::find(panels, old.panel) != panels.end() && shows(old.panel));
+    });
+    for (const std::string &panel : panels)
+      if (shows(panel)) {
+        const std::string bar = panel + std::string(bar_node);
+        _old_places.push_back(
+            {.panel = panel,
+             .spans = {shown_place(view, bar, 0), shown_place(view, bar, 1)}});
+      }
   }
 
   // After a move seated a panel beside a target, the target's seams along the axis, as
   // shares of the room, move from the place the target had to the one it has now, each
   // once every panel shows, so what it holds keeps its shares of it, as before a desk
-  // counted in a whole (F-366); a hidden dock's kept ratio too, which a show gives back.
+  // counted in a whole (F-366); a hidden dock's kept ratio too, and a hidden panel's
+  // kept place, which a show gives back.
   void rescale_beside(VP::Call &call,
                       const std::string &panel,
                       glm::length_t along,
@@ -2450,6 +2590,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         }
     for (const auto &[split, ratio] : rescale.kept)
       _ratios[split] = ratio;
+    for (OldPlace &old : _old_places)
+      if (std::ranges::find(rescale.panels, old.panel) != rescale.panels.end())
+        old.spans[along] = {rescale.moved(old.spans[along].first),
+                            rescale.moved(old.spans[along].second)};
     for (const auto &[split, ratio] : rescale.lines)
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
@@ -2706,6 +2850,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       way.push_back(*seating);
     if (way.empty())
       throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
+    keep_places(view, std::span(&panel, 1));
     for (const Seating &seating : way) {
       if (seating.gives_none(seating.half))
         return;
@@ -4661,8 +4806,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::string _parent; // the node it sits in, inside which it names what it adds
   std::string _view;   // the one it runs in, whose docks it edits
   const VP_VIEW::Rect *_area = nullptr;
-  VP_VIEW::Rect _room{};         // the last area with size, which fit fits in
-  std::vector<std::string> _due; // the panels of fits asked while no room had size
+  VP_VIEW::Rect _room{}; // the last area with size, which fit fits in
+  Fitting _due;          // a fit asked while no room had size, waiting for one
+  // Where each hidden panel lay once every panel showed, in the order they hid.
+  std::vector<OldPlace> _old_places;
   const VP_VIEW::Metrics *_font = nullptr;
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels; // the marks', and a tip's
