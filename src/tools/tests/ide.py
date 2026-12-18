@@ -620,8 +620,10 @@ SWITCHED = "view switch"
 # Lines given as a script, before the desk's first room, must leave the docks as the same
 # lines typed with room do, each a frame or more apart (V08): the terminal shown past, then
 # the graph maximized and given back, whose restore gives the terminal room again, reading
-# where the show left the graph's seam (F366R6-F1).
-AS_TYPED = {"restored after a show": [*PAST, *[f"ide: panel maximize {DESK}.graph-panel"] * 2]}
+# where the show left the graph's seam (F366R6-F1); the desk's outermost dock swapped by a
+# move while a show's fit waits, whose seams the fit then reads by their new names.
+AS_TYPED = {"restored after a show": [*PAST, *[f"ide: panel maximize {DESK}.graph-panel"] * 2],
+            "outermost moved": OUTERMOST}
 LATER = 4  # frames at least before each later line, so a fit that waited came
 FRAME_S = 60  # seconds a frame may take, a log save showing it ran
 # The replay's docks may land a thousandth apart from the run's, as each ratio is sent

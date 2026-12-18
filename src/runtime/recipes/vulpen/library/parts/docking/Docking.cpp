@@ -3857,6 +3857,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       split = swapped(split);
     for (HeldDock &dock : _maximized.seated)
       dock.split = swapped(dock.split);
+    // And so does a fit waiting for a room: where each seam lay, which the pushes moved,
+    // and what they owe.
+    for (Spot &spot : _due.before)
+      spot.split = swapped(spot.split);
+    for (std::string &split : _due.moved)
+      split = swapped(split);
+    for (Owed &owed : _due.owed)
+      owed.split = swapped(owed.split);
   }
 
   // A split's halves seat the panel and the target, the panel at the side given, each by
