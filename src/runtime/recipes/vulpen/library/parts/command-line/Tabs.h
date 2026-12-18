@@ -101,6 +101,7 @@ struct Tab {
   bool unseen = false; // rows came to it while another tab showed
   bool done = false;   // its conversation's turn was done while another tab showed
   bool unread = true;  // its words not yet read back from its file (Drafts::read)
+  std::size_t waited = 0; // frames let go, as no terminal held its conversation yet
 };
 
 // A terminal's tabs: its own first, then a conversation's each, as its chats param lists
@@ -221,6 +222,11 @@ public:
   // The tabs let go since asked last, for the chain's last to hand on.
   std::list<Tab> let_go() {
     return std::exchange(_parked, {});
+  }
+
+  // Tabs let go that no terminal took yet, to hand on again at the next frame.
+  void park(std::list<Tab> &&tabs) {
+    _parked.splice(_parked.end(), tabs);
   }
 
   // The conversations whose tab went with its words kept in a file since asked last.

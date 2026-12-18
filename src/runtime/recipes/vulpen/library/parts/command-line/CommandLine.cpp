@@ -87,6 +87,10 @@ constexpr std::string_view waiting_dots = "...";
 // How a node's step starts once its turn ended, as done at, is shared/Printed.h's
 // ended_words, so it shows as the turn's state, as the dots did.
 constexpr std::uint64_t dot_frames = 18; // 0.3 s each at the run's default 60 a second
+// How many frames a tab let go waits for a terminal holding its conversation: a terminal
+// a panel's split makes on a project's desk joins the chain a frame after the tab left
+// the old one, and a tab none takes in that time goes, as a closed tab does (A03).
+constexpr std::size_t parked_frames = 8;
 // After a mark of type wait, what its turn wrote so far, after Printed.h's used_mark, as
 // #3=2.1k, which shows after the time as 2.1k tokens, so a long turn shows how much it is
 // doing, not only how long.
@@ -1487,15 +1491,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The chain's last hands each tab a terminal let go at its last bind to the terminal
   // holding its conversation now, as a tab dragged to a panel of its own leaves one
-  // terminal for another, so its rows and its line go with it; one none holds goes, as
-  // a tab closed does (A03).
+  // terminal for another, so its rows and its line go with it; one none holds waits for
+  // the terminal that will, a few frames at most, then goes, as a tab closed does (A03).
   void hand_parked() {
     for (VP_VIEW::Terminal *const each : *_terminals)
-      if (auto *const from = dynamic_cast<CommandLine *>(each); from)
-        for (Tab &parked : from->_kept_tabs.let_go())
-          for (VP_VIEW::Terminal *const other : *_terminals)
-            if (auto *const to = dynamic_cast<CommandLine *>(other); to && to->took(parked))
-              break;
+      if (auto *const from = dynamic_cast<CommandLine *>(each); from) {
+        std::list<Tab> parked = from->_kept_tabs.let_go();
+        for (auto tab = parked.begin(); tab != parked.end();) {
+          tab = std::ranges::any_of(*_terminals,
+                                    [&](VP_VIEW::Terminal *const other) {
+                                      auto *const to = dynamic_cast<CommandLine *>(other);
+                                      return to && to->took(*tab);
+                                    }) ||
+                        ++tab->waited > parked_frames
+                    ? parked.erase(tab)
+                    : std::next(tab);
+        }
+        from->_kept_tabs.park(std::move(parked));
+      }
   }
 
   // Whether it holds a parked tab's conversation, whose tab takes the parked one's rows
