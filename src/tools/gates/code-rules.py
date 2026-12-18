@@ -24,6 +24,11 @@
 - RC05: a comment cites principles and requirements, never a plan's row or step, which
   points at nothing once the plan is done. Each ID in parentheses in a comment of the
   C++, the shaders or the node template is one principles.md or requirements.md defines.
+  An app's own page, a principles.md beside its view.vlp, ranks below both, so only
+  the tests and the bench under src/tools/ cite its IDs, which the engine and the
+  library never lean on. The page defines no ID the two pages do, cites only theirs and
+  those of the app pages it links to, the apps it is built on, and no two pages link
+  each other round, so each ranks below the pages it builds on.
 - RC08: no comment there runs past 15 lines, so a class's comment stays what the class is
   for, and what the code does is said where it does it, rather than growing a clause
   with each feature (C07).
@@ -82,6 +87,10 @@ CONDITIONAL = re.compile(r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|else|elif|elifdef|el
 SHARED_CODE = "shared"
 UNNAMED_NAMESPACE = re.compile(r"\bnamespace\s*\{")
 DOCS = ROOT / "docs" / "architecture"
+APP_PAGE = "principles.md"  # an app's own, beside its view.vlp
+TESTS = SOURCE / "tools"  # the tests and the bench, which alone cite an app's page
+LINKED = re.compile(r"\]\(([^)#\s]*principles\.md)\)")
+UNCITED = re.compile(r"`[^`\n]*`|<!--.*?-->", re.DOTALL)  # a name in code, the verse
 # RC05 and RC08 read the comments of these; the other rules hold for C++ alone.
 COMMENTED = ("*.h", "*.cpp", "*.in", "*.glsl", "*.comp", "*.vert", "*.frag")
 LONGEST_COMMENT = 15  # lines a comment may run (RC08)
@@ -194,16 +203,61 @@ def split_classes(files: list[Path]) -> list[str]:
     return found
 
 
-def citations(name: str, text: str, ids: set[str]) -> list[str]:
+def citations(name: str, text: str, ids: set[str], apps: set[str]) -> list[str]:
+    """ids are what the file may cite; apps the app pages' it may not."""
     found = []
     for comment in LITERALS.finditer(text):
         if not comment.group(0).startswith(("//", "/*")):
             continue
         for cited in CITED.finditer(comment.group(0)):
             line = text.count("\n", 0, comment.start() + cited.start()) + 1
-            found += [f"{name}:{line}: {tag} is no principle or requirement, which are all "
+            found += [f"{name}:{line}: {tag} is an app's, which only the tests and the "
+                      "bench cite, as the engine and the library rank above every app "
+                      "(RC05)"
+                      if tag in apps else
+                      f"{name}:{line}: {tag} is no principle or requirement, which are all "
                       "a comment cites (RC05)"
                       for tag in ID.findall(cited.group(1)) if tag not in ids]
+    return found
+
+
+def app_pages(folder: Path) -> dict[Path, str]:
+    """Each app's own page under the folder, with its text."""
+    return {page.resolve(): page.read_text(encoding="utf-8")
+            for page in folder.rglob(APP_PAGE)
+            if (page.parent / "view.vlp").is_file() and ".vulpen" not in page.parts}
+
+
+def links(page: Path, pages: dict[Path, str]) -> set[Path]:
+    return {target for link in LINKED.findall(pages[page])
+            if (target := (page.parent / link).resolve()) in pages}
+
+
+def above(page: Path, pages: dict[Path, str]) -> set[Path]:
+    """The app pages this one ranks below: those it links to, and theirs."""
+    found, todo = set(), [page]
+    while todo:
+        for target in links(todo.pop(), pages) - found:
+            found.add(target)
+            todo.append(target)
+    return found
+
+
+def app_rules(ids: set[str], pages: dict[Path, str]) -> list[str]:
+    found = []
+    for page, text in pages.items():
+        name, own = name_of(page), set(DEFINED.findall(text))
+        ranks_below = above(page, pages)
+        if page in ranks_below:
+            found.append(f"{name}: links round to itself, so it ranks below none of the "
+                         "pages it builds on (RC05)")
+        found += [f"{name}: {tag} is the principles' or the requirements' too (RC05)"
+                  for tag in sorted(own & ids)]
+        cites = ids | own | {tag for other in ranks_below
+                             for tag in DEFINED.findall(pages[other])}
+        found += [f"{name}: {tag} is defined on no page it ranks below: it cites only "
+                  "principles.md, requirements.md and the app pages it links to (RC05)"
+                  for tag in sorted(set(ID.findall(UNCITED.sub("", text))) - cites)]
     return found
 
 
@@ -279,10 +333,14 @@ def main() -> None:
               else SOURCE)
     files = sorted(file for suffix in COMMENTED for file in folder.rglob(suffix)
                    if VENDORED not in file.parents and ".vulpen" not in file.parts)
-    found = []
+    pages = app_pages(folder)
+    apps = {tag for text in pages.values() for tag in DEFINED.findall(text)}
+    found = app_rules(ids, pages)
     for file in files:
         text = file.read_text(encoding="utf-8")
-        found += citations(name_of(file), text, ids)
+        tests = TESTS in file.parents
+        found += citations(name_of(file), text, ids | apps if tests else ids,
+                           set() if tests else apps)
         found += long_comments(name_of(file), text)
         found += long_file(name_of(file), text)
         if file.suffix in (".h", ".cpp"):
