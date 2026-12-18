@@ -725,6 +725,15 @@ bool there(const std::filesystem::path &path) {
   return std::filesystem::exists(path, unread);
 }
 
+// Whether a copy's source is there as the copy reads it: a link as itself, and through
+// the folders the copy makes for its new path first, which may not be there yet.
+bool copied_there(const std::filesystem::path &path) {
+  std::error_code unread;
+  return std::filesystem::exists(std::filesystem::symlink_status(path, unread)) ||
+         std::filesystem::exists(
+             std::filesystem::symlink_status(path.lexically_normal(), unread));
+}
+
 // How a refusal names the view whose name is empty.
 constexpr std::string_view start_view = "the view vulpen started with";
 
@@ -1085,24 +1094,32 @@ void Undo::files_first(Step &step, bool again) {
 // undo takes them back last first and redo makes them again first first: a file saved
 // and then renamed in one line is looked for under its new name.
 void Undo::check(const Step &step, bool again) {
-  check_renames(step, again);
+  check_paths(step, again);
   for (std::size_t index = 0; index < step.changes.size(); ++index)
     check_kept(step, again ? index : step.changes.size() - 1 - index, again);
 }
 
 // A rename goes back only while its new path is there and its old one free again, as
-// now_at finds them.
-void Undo::check_renames(const Step &step, bool again) {
+// now_at finds them; and redo makes a copy or a folder again only while its path is free
+// and a copy's source is there, so a redo refused leaves nothing made (A02).
+void Undo::check_paths(const Step &step, bool again) {
+  using ChangeKind = Step::Change::Kind;
   for (std::size_t index = 0; index < step.changes.size(); ++index) {
     const Step::Change &change = step.changes[index];
-    if (change.kind != Step::Change::Kind::rename)
+    const bool made = change.kind == ChangeKind::copy || change.kind == ChangeKind::make;
+    if (change.kind != ChangeKind::rename && !(again && made))
       continue;
+    // What it needs and where it goes: a folder made needs nothing and goes to its path.
+    const bool folder = change.kind == ChangeKind::make;
     const std::optional<std::filesystem::path> from =
-        now_at(step, index, again ? change.path : change.to, again);
+        folder ? std::nullopt
+               : now_at(step, index, again ? change.path : change.to, again);
     const std::optional<std::filesystem::path> to =
-        now_at(step, index, again ? change.to : change.path, again);
+        now_at(step, index, folder || !again ? change.path : change.to, again);
     const bool taken = to && there(*to);
-    if (taken || (from && !there(*from)))
+    const bool gone =
+        from && !(change.kind == ChangeKind::copy ? copied_there(*from) : there(*from));
+    if (taken || gone)
       fail("{} {} since the line {}, which {} would {}; nothing changed",
            taken ? to->string() : from->string(),
            taken ? "is there again" : "is gone",

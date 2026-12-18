@@ -93,7 +93,7 @@ private:
   changed_both(const Step &one, const Step &other, const std::string &view);
   static std::optional<std::string> relies(const Step &later, const Step &earlier);
   void check(const Step &step, bool again);
-  static void check_renames(const Step &step, bool again);
+  static void check_paths(const Step &step, bool again);
   void check_kept(const Step &step, std::size_t index, bool again);
   static std::optional<std::filesystem::path>
   now_at(const Step &step, std::size_t index, std::filesystem::path path, bool again);

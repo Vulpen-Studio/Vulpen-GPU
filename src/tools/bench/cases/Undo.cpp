@@ -56,11 +56,12 @@ struct Session {
   Commands port{log, files, processes};
   Undo undo{files, views, port};
 
-  // The step's change, then something else between it and the undo; what each of the
-  // three left.
+  // The step's change, then something else between it and the undo, and maybe between
+  // the undo and the redo; what each of the three left.
   std::string run(const std::filesystem::path &folder,
                   const Change &change,
-                  const std::function<void()> &between = {}) {
+                  const std::function<void()> &between = {},
+                  const std::function<void()> &undone = {}) {
     undo.begin("the line", "");
     std::string said;
     try {
@@ -74,6 +75,8 @@ struct Session {
     if (between)
       between();
     for (const bool again : {false, true}) {
+      if (again && undone)
+        undone();
       ReplyCall call;
       said += again ? "; redo " : "; undo ";
       said += after(folder, [&] { undo.take_back(call, "", again); });
@@ -597,6 +600,49 @@ void cases(Bench &bench) {
           stepped(rows, each.tree, each.change, [&](const std::filesystem::path &folder) {
             Files::save(folder / since, "mine");
           })));
+    }
+  });
+
+  // Another program puts something where a redo would make a folder or a copy again, or
+  // takes a copy's source, after the undo: the redo refuses before it makes anything, so
+  // the step stays whole to redo once the person cleared the way.
+  bench.check("Undo.cpp/a redo whose path was taken since", [](Rows &rows) {
+    struct Case {
+      std::string_view said;
+      std::vector<std::string> tree;
+      Change change;
+      std::function<void(const std::filesystem::path &)> undone;
+    };
+    const std::vector<Case> cases{
+        {"d and e made, then e saved after the undo",
+         {},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.make((folder / "d").string());
+           files.make((folder / "e").string());
+         },
+         [](const std::filesystem::path &folder) { Files::save(folder / "e", "mine"); }},
+        {"d made and a copied to b, then b saved after the undo",
+         {"a=1"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.make((folder / "d").string());
+           files.copy((folder / "a").string(), (folder / "b").string());
+         },
+         [](const std::filesystem::path &folder) { Files::save(folder / "b", "mine"); }},
+        // x keeps the folder, which Files::remove deletes once it holds nothing.
+        {"d made and a copied to b, then a removed after the undo",
+         {"a=1", "x=0"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.make((folder / "d").string());
+           files.copy((folder / "a").string(), (folder / "b").string());
+         },
+         [](const std::filesystem::path &folder) { Files::remove(folder / "a"); }},
+    };
+    for (const Case &each : cases) {
+      const std::filesystem::path folder = planted(rows, each.tree);
+      rows.row(std::format("{} -> {}", each.said, rows.quiet([&] {
+        Session session;
+        return session.run(folder, each.change, {}, [&] { each.undone(folder); });
+      })));
     }
   });
 
