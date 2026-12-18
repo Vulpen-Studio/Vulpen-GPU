@@ -427,12 +427,13 @@ using CutWriter = void (*)(VP::View &, std::string_view, float);
 // Where each split's seam lies along its axis, as a share of the whole, kept to the
 // place its dock has: as a line found the docks before it moved one, so a push after it
 // knows where they were (F-366). Every half walked, a hidden one too, its seams at its
-// edge; a split counting in no whole at its share of its place. Depth bounds a view
-// whose connections would cycle.
+// edge, as none that shows; a split counting in no whole at its share of its place.
+// Depth bounds a view whose connections would cycle.
 struct Spot {
   std::string split;
   float at = 0.0f;
-  bool cuts = false; // a seam, its ratio between 0 and 1
+  bool cuts = false;  // a seam, its ratio between 0 and 1
+  bool shown = false; // in a half every dock above gives room
 };
 using Spots = std::vector<Spot>;
 
@@ -441,6 +442,7 @@ inline void spots_in(const VP::View &view,
                      std::array<std::pair<float, float>, 2> place,
                      CutReader read,
                      Spots &spots,
+                     bool shown = true,
                      std::size_t depth = 0) {
   const std::optional<Cut> cut = read(view, node);
   if (!cut || depth > view.connections.size())
@@ -451,14 +453,21 @@ inline void spots_in(const VP::View &view,
                        : low + std::clamp(cut->ratio, 0.0f, 1.0f) * (high - low);
   spots.push_back({.split = std::string(node),
                    .at = at,
-                   .cuts = cut->ratio > 0.0f && cut->ratio < 1.0f});
+                   .cuts = cut->ratio > 0.0f && cut->ratio < 1.0f,
+                   .shown = shown});
   for (std::size_t half = 0; half < half_ports.size(); ++half)
     if (const VP::Connection *const seats = connection_from(view, node, half_ports[half]))
       for (const VP::Endpoint &to : seats->to)
         if (to.port == area_port) {
           std::array<std::pair<float, float>, 2> inside = place;
           (half == 0 ? inside[cut->along].second : inside[cut->along].first) = at;
-          spots_in(view, to.node, inside, read, spots, depth + 1);
+          spots_in(view,
+                   to.node,
+                   inside,
+                   read,
+                   spots,
+                   shown && (half == 0 ? cut->ratio > 0.0f : cut->ratio < 1.0f),
+                   depth + 1);
         }
 }
 
@@ -595,9 +604,9 @@ inline std::vector<std::string> bounds_of(const VP::View &view,
 }
 
 // The seams past a panel's own on a side that lay inside the room it gets back, before
-// the line, up to the edge it moves to: each bound past its own, and each seam along the
-// axis the bounds' other halves hold. Where each lay, from where the panel's own lay
-// out, the farthest first.
+// the line, up to the edge it moves to, each cutting a seam that showed, as one a person
+// dragged there: each bound past its own, and each seam along the axis the bounds' other
+// halves hold. Where each lay, from where the panel's own lay out, the farthest first.
 inline std::vector<std::pair<float, std::string>>
 inside_room(const VP::View &view,
             std::span<const std::string> bounds,
@@ -619,7 +628,7 @@ inside_room(const VP::View &view,
           seams_along(view, to.node, along, read, seams);
     for (std::string &seam : seams)
       if (const Spot *const lay = spot_of(before, seam);
-          lay && (side == 1 ? lay->at < edge : lay->at > edge))
+          lay && lay->cuts && lay->shown && (side == 1 ? lay->at < edge : lay->at > edge))
         inside.emplace_back(side == 1 ? std::max(lay->at, was) : std::min(lay->at, was),
                             std::move(seam));
   }

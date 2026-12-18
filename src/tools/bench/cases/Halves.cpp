@@ -696,6 +696,12 @@ void cases(Bench &bench) {
          "graph",
          {{{0.5f, 1.0f}, {0.0f, 0.325f}}},
          "two panels in the way, a seam between them: both keep their size");
+    push(desk(1.0f, 1.0f, 0.0f, 0.325f),
+         desk(0.041f, 0.5f, 0.125f, 0.325f),
+         "terminal",
+         {all, {0.041f, 1.0f}},
+         "a maximize given back, the graph's seam in the column it hid: it took no room, "
+         "so it stays");
     push(desk(1.0f, 0.5f, 0.125f, 0.9f),
          desk(0.65f, 0.5f, 0.125f, 0.9f),
          "terminal",
