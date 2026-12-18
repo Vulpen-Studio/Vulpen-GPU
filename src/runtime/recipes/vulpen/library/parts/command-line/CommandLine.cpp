@@ -3444,8 +3444,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // their pieces, in the dots' place while they wait, which the frame's end puts back
   // after it. A blank row first or after a blank row is none, but a band's blank row,
   // which pads it, first too, and the blank rows parting two owners' blocks. What a
-  // conversation is for goes as any other row comes.
+  // conversation is for goes as any other row comes. A curled quote shows plain.
   void keep(Shown row) {
+    row.text = straightened(std::move(row.text));
     if (!row.welcome && welcomed())
       clear();
     if (row.text.empty() && row.block == Block::none &&

@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Only CommandLine.cpp includes this header, so what it holds stays in the unnamed
@@ -191,6 +192,26 @@ bool path_byte(char byte) {
   const auto code = static_cast<unsigned char>(byte);
   return std::isalnum(code) != 0 || byte == '_' || byte == '.' || byte == '/' ||
          byte == '-' || byte == '~' || byte == ':';
+}
+
+// The curled quotes a compiler's messages hold, as GCC's under a UTF-8 locale, each as
+// the plain one the font has a glyph for. The font bakes printable ASCII alone and draws
+// each byte past it as ?, so a curled quote, three bytes, read as ???, in every error of
+// a build that broke; a font that bakes them makes this needless.
+constexpr std::array<std::pair<std::string_view, char>, 4> curled_quotes{{
+    {"\xe2\x80\x98", '\''},
+    {"\xe2\x80\x99", '\''},
+    {"\xe2\x80\x9c", '"'},
+    {"\xe2\x80\x9d", '"'},
+}};
+
+// The text with each curled quote plain, as a row shows it.
+std::string straightened(std::string text) {
+  for (const auto &[curled, plain] : curled_quotes)
+    for (std::size_t at = text.find(curled); at != std::string::npos;
+         at = text.find(curled, at + 1))
+      text.replace(at, curled.size(), 1, plain);
+  return text;
 }
 
 // Whether a word names a file as a path does: a name with an extension after a folder,
