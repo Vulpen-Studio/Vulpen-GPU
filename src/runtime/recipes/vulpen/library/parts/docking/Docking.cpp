@@ -936,10 +936,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       // As the lines so far left the view, which the frame may run only after: of the
       // panels a fit waited for, those a later line hid again or took away are left out,
       // so no seam moves for them, and the rest answer the last line that asked, at once
-      // (fit, F-366).
-      if (const VP::View *written = frame.view(_view); written && !_due.panels.empty()) {
-        Fitting due = std::exchange(_due, {});
-        const VP::Asked asked = std::exchange(_due_asked, {});
+      // (fit, F-366). Whatever waited is taken here, so none of it meets a later fit.
+      Fitting due = std::exchange(_due, {});
+      const VP::Asked asked = std::exchange(_due_asked, {});
+      if (const VP::View *written = frame.view(_view); written && !due.panels.empty()) {
         const auto gone = [&](const std::string &panel) {
           const std::string bar = panel + std::string(bar_node);
           return !seating_of(*written, bar) || hidden(*written, bar);
@@ -2665,6 +2665,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       revealed.push_back({.panel = std::move(panel), .before = before});
     }
     if (_room.extent.x == 0 || _room.extent.y == 0) {
+      // A line that showed, moved and revealed no panel waits for nothing, so it records
+      // nothing: where its seams lay is no later line's before (F-366).
+      if (panels.empty())
+        return;
       // Each panel given room again gets its place back at once, by the line's own
       // lines, as shares of the room, so a later line reads the seams as typed lines
       // would; the share of the room a seam takes is owed until a room has size, and so
