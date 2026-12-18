@@ -2,7 +2,7 @@
 
 ## Inspect.cpp/Inspect::bind
 no params 01: command ls: lists the view as folders: each node with its files, and each view it hosts; or where the graph in a window is, the folder it shows or the inside of the node it shows
-no params 02: command info [<node>]: shows a node's words, its folder and the files it holds with their lines, or a hosted view's words, and the connections it writes and reads; or by its path a file's node and lines, or a folder's node and what it holds; with none, each the graph has selected under its header
+no params 02: command info [<node>]: shows a node's words, its folder and the files it holds with their lines, or a hosted view's words, and the connections it writes and reads; or by its name a connection's ends, where no node has that name; or by its path a file's node and lines, or a folder's node and what it holds; with none, each the graph has selected under its header
 no params 03: command probe stats [<node>]: prints what each node costs a frame on the CPU and the GPU, in milliseconds smoothed over about a second, as a tree, a node holding others counting theirs, each bar to the costliest beside it; with a node, that node's
 
 ## Inspect.cpp/Inspect::here
@@ -81,14 +81,20 @@ a, a node 03: "holds A.comp, 5 lines"
 a, a node 04: "holds notes.md, 3 lines"
 a, a node 05: "holds picture.png, 0 lines"
 a, a node 06: "writes out as out"
+a, a node and a connection both 01: "param  = speed=2"
+a, a node and a connection both 02: "folder = <here>/proj/a/"
+a, a node and a connection both 03: "holds A.comp, 5 lines"
+a, a node and a connection both 04: "holds notes.md, 3 lines"
+a, a node and a connection both 05: "holds picture.png, 0 lines"
+a, a node and a connection both 06: "writes out as out"
 a.b, a node inside a 01: "folder = <here>/proj/a/b/"
 a.b, a node inside a 02: "holds B.cpp, 2 lines"
 a.b, a node inside a 03: "reads in from a.out"
-a.typo, a holding no recipe 01: throws runtime_error: "no node, view, file or folder is named a.typo"
+a.typo, a holding no recipe 01: throws runtime_error: "no node, view, connection, file or folder is named a.typo"
 c, a node that uses a recipe 01: "recipe = parts/bar"
 c, a node that uses a recipe 02: "param  = x.color=red"
 c, a node that uses a recipe 03: "folder = <here>/library/bar/"
-c.typo, no node of the recipe c uses 01: throws runtime_error: "no node, view, file or folder is named c.typo"
+c.typo, no node of the recipe c uses 01: throws runtime_error: "no node, view, connection, file or folder is named c.typo"
 c.x, a node inside the recipe c uses 01: "inside recipe parts/bar, which node c uses as it is"
 c.x, a node inside the recipe c uses 02: "param = color=red"
 d, dropped from a recipe 01: "recipe = bar@0a1b2c3d"
@@ -97,11 +103,13 @@ d, dropped from a recipe 03: "holds D.frag, 1 lines"
 d, dropped from a recipe 04: "reads under from inner:"
 d.used.y, inside the recipe d.used uses, d using none 01: "inside recipe parts/join, which node d.used uses as it is"
 d.used.y, inside the recipe d.used uses, d using none 02: "param = k=v"
-gone 01: throws runtime_error: "no node, view, file or folder is named gone"
+gone 01: throws runtime_error: "no node, view, connection, file or folder is named gone"
 inner, a view it hosts 01: "file = <here>/proj/inner/view.vlp"
 inner, a view it hosts 02: "writes its window as window"
 inner, beside another view writing a window 01: "file = <here>/proj/inner/view.vlp"
 inner, beside another view writing a window 02: "writes its window as window"
+out, a connection by its name 01: "from = a.out"
+out, a connection by its name 02: "to   = a.b.in"
 picture.png by its path, no text 01: "path = <here>/proj/a/picture.png"
 picture.png by its path, no text 02: "node = a"
 picture.png by its path, no text 03: "bytes = 4"
@@ -133,8 +141,10 @@ proj/stray by its path, a folder no node names 02: "holds S.comp"
 proj/stray by its path, a folder no node names 03: "lines = 1: 1 code, 0 comment, 0 blank in its 1 file"
 root, the top 01: "folder = <here>/proj/"
 root, the top 02: "holds Top.comp, 2 lines"
-the root of the file system 01: throws runtime_error: "no node, view, file or folder is named /"
-zz, which only the view as it runs holds 01: throws runtime_error: "no node, view, file or folder is named zz"
+the root of the file system 01: throws runtime_error: "no node, view, connection, file or folder is named /"
+window, a connection from the view inner 01: "from = inner:"
+window, a connection from the view inner 02: "to   = d.under"
+zz, which only the view as it runs holds 01: throws runtime_error: "no node, view, connection, file or folder is named zz"
 
 ## Inspect.cpp/Inspect::info_selected
 a file not there 01: sent ["selected"]

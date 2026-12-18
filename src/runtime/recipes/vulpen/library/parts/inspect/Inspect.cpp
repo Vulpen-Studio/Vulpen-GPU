@@ -180,9 +180,10 @@ class Inspect final : public VP::Operator {
     _info = node.command("info [<node>]",
                          "shows a node's words, its folder and the files it holds with "
                          "their lines, or a hosted view's words, and the connections it "
-                         "writes and reads; or by its path a file's node and lines, or a "
-                         "folder's node and what it holds; with none, each the graph has "
-                         "selected under its header");
+                         "writes and reads; or by its name a connection's ends, where no "
+                         "node has that name; or by its path a file's node and lines, or "
+                         "a folder's node and what it holds; with none, each the graph "
+                         "has selected under its header");
     _stats = node.command("probe stats [<node>]",
                           "prints what each node costs a frame on the CPU and the GPU, "
                           "in milliseconds smoothed over about a second, as a tree, a "
@@ -376,9 +377,13 @@ class Inspect final : public VP::Operator {
     }
     const auto node = std::ranges::find(view.nodes, name, &VP::Node::name);
     if (node == view.nodes.end()) {
+      if (const auto joins =
+              std::ranges::find(view.connections, name, &VP::Connection::name);
+          joins != view.connections.end())
+        return info_connection(call, *joins);
       if (!inside(call, view, name) && !info_path(call, view, call.resolved(name), false))
         throw std::runtime_error(
-            std::format("no node, view, file or folder is named {}", name));
+            std::format("no node, view, connection, file or folder is named {}", name));
       return;
     }
     // Its folder as the view runs, which a recipe a node uses unfolds into the library's.
@@ -399,6 +404,15 @@ class Inspect final : public VP::Operator {
         if (end.node == name)
           call.reply(std::format("reads {} from {}", end.port, connection.from.text()));
     }
+  }
+
+  // A connection in the manifest's words, as its section holds them: what it joins, the
+  // port it comes from and each it goes to.
+  static void info_connection(VP::Call &call, const VP::Connection &connection) {
+    Rows words{{"from", connection.from.text()}};
+    for (const VP::Endpoint &end : connection.to)
+      words.emplace_back("to", end.text());
+    reply_words(call, words);
   }
 
   // A node's folder as the view the line addresses runs it; none for a node it lacks.

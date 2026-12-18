@@ -319,7 +319,8 @@ void cases(Bench &bench) {
 
   // A node in the manifest's words, its folder, the files it holds with their lines, and
   // its connections; a view it hosts; a node inside a recipe a node uses, by the params
-  // the user sets on it; a file or a folder by its path; refused for none of them.
+  // the user sets on it; a connection by its name; a file or a folder by its path;
+  // refused for none of them.
   bench.check("Inspect.cpp/Inspect::info", [](Rows &rows) {
     Framed frame(rows);
     const auto informed = [&](std::string_view what, std::string name) {
@@ -344,6 +345,13 @@ void cases(Bench &bench) {
     informed("proj by its path, the top's folder", frame.proj.string());
     informed("gone", "gone");
     informed("the root of the file system", "/");
+    informed("out, a connection by its name", "out");
+    informed("window, a connection from the view inner", "window");
+    // A connection named as a node is: the node's words, as the node wins.
+    Framed clash(rows);
+    clash.view.connections.push_back(
+        {.name = "a", .from = {"a.b", "out"}, .to = {{"d", "in"}}});
+    clash.ran(rows, "a, a node and a connection both", info_line, {"a"});
     // A view hosted beside another that writes its window too: its own connection alone.
     Framed beside(rows);
     beside.view.children.push_back(
