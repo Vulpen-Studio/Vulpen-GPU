@@ -76,6 +76,20 @@ ratio_at(const VP_VIEW::Rect &area, glm::length_t along, float ratio, float at) 
   return std::round(share * ratio_steps) / ratio_steps;
 }
 
+// The ratio a drag gives a split whole long along its axis, each half keeping at least
+// a cell of text, cell long, so a drag never hides a half, as a panel's close mark does,
+// and its seam stays to drag back; the ratio as it is where two cells do not fit. The
+// split part keeps its ratio so, and the docking part the panels it seats as it goes,
+// alike, so what a drag shows is what its let-go sets.
+inline float kept_open(float ratio, std::uint32_t whole, std::uint32_t cell) {
+  if (whole == 0)
+    return ratio;
+  const float least =
+      std::ceil(static_cast<float>(cell) / static_cast<float>(whole) * ratio_steps) /
+      ratio_steps;
+  return least >= 0.5f ? ratio : std::clamp(ratio, least, 1.0f - least);
+}
+
 // How long a bar of rows text cells, each cell long, is in an area whole long; none for
 // no rows. Counted in 64 bits, as a bar's size param past 2^32 pixels of cells would
 // wrap to a short bar.

@@ -1,6 +1,8 @@
+#include "contracts/Font.h"
 #include "contracts/Palette.h"
 #include "contracts/Rect.h"
 #include "runtime/Operator.h"
+#include "shared/Connections.h"
 #include "shared/Halves.h"
 #include "shared/Params.h"
 
@@ -9,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -17,13 +20,16 @@ namespace {
 // another, as a shepherd divideth his sheep from the goats:" Matthew 25:32
 
 constexpr std::uint32_t backing = 2; // the ground under both Rects, then the seam
+constexpr std::string_view font_port = "font";
 
 // Divides the Rect its area gives in two along its axis, the first taking its ratio of
 // the room the seam between them leaves. A press on the seam grabs it, both Rects follow
 // the pointer, and letting go sends param set, so the log keeps one line a drag and a
 // replay puts the seam back (V08). It sends it as a person's line, so undo in its view,
-// as `ide: undo` in the ide, takes the drag back as one step. A tree of splits, each
-// dividing a Rect another gave, lays out a dock.
+// as `ide: undo` in the ide, takes the drag back as one step. Given a font's metrics, a
+// drag leaves each half at least a cell of its text, as the docking part's panels keep
+// while it seats them, so the seam stays to drag back. A tree of splits, each dividing a
+// Rect another gave, lays out a dock.
 class Split final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string axis = node.param<std::string>("axis");
@@ -39,6 +45,9 @@ class Split final : public VP::Operator {
     _first = &node.output<VP_VIEW::Rect>("first");
     _second = &node.output<VP_VIEW::Rect>("second");
     _rects = node.upload<VP_VIEW::Rect>("rects", backing);
+    _font = connected(node.view(), _name, font_port)
+                ? &node.input<VP_VIEW::Metrics>(font_port)
+                : nullptr;
   }
 
   void cook(VP::Cook &frame) override {
@@ -64,6 +73,8 @@ class Split final : public VP::Operator {
       _pointer = event.at;
       if (_dragging)
         _ratio = ratio_at(*_area, _along, _ratio, _pointer[_along]);
+      if (_dragging && _font)
+        _ratio = kept_open(_ratio, _area->extent[_along], _font->font.cell[_along]);
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
       if (event.down && VP_VIEW::contains(halves(*_area, _along, _ratio).seam, _pointer))
         _dragging = true;
@@ -78,6 +89,7 @@ class Split final : public VP::Operator {
   std::string _name;
   std::string _view; // the one it runs in, where its ratio is set
   const VP_VIEW::Rect *_area = nullptr;
+  const VP_VIEW::Metrics *_font = nullptr; // none unless a connection gives it
   VP_VIEW::Rect *_first = nullptr;
   VP_VIEW::Rect *_second = nullptr;
   VP::Upload<VP_VIEW::Rect> _rects;

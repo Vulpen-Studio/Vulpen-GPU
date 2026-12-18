@@ -33,4 +33,5 @@ connect typed ide.keys.typed ide.desks.{desk}.docking.typed
 connect palette ide.palette.palette ide.desks.{desk}.dock.rects.palette ide.desks.{desk}.top.rects.palette ide.desks.{desk}.side.rects.palette ide.desks.{desk}.left.rects.palette ide.desks.{desk}.docking-rects.palette ide.desks.{desk}.docking-glyphs.palette
 connect font ide.font.font ide.desks.{desk}.docking-glyphs.font
 connect atlas ide.font.atlas ide.desks.{desk}.docking-glyphs.atlas
-connect metrics ide.font.metrics ide.desks.{desk}.docking.font
+# The font's metrics: the docking's cell, and each split's, whose drag leaves a cell.
+connect metrics ide.font.metrics ide.desks.{desk}.docking.font ide.desks.{desk}.dock.split.font ide.desks.{desk}.top.split.font ide.desks.{desk}.left.split.font ide.desks.{desk}.side.split.font

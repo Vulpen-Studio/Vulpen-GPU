@@ -27,7 +27,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -53,6 +52,8 @@ namespace {
 constexpr std::string_view split_node = ".split";
 constexpr std::string_view bar_node = ".bar";
 constexpr std::string_view area_port = "area";
+// Where a panel's strip, and a dock's split, take the font's metrics.
+constexpr std::string_view font_port = "font";
 // What lists the panels of a kind the desk shown holds several of, as the menubar's
 // button for them sends it.
 constexpr std::string_view list_usage = "panel list";
@@ -212,17 +213,6 @@ struct Seam {
   glm::length_t along = 0;
   float ratio = 0.0f;
 };
-
-// The ratio a drag gives a seam, each half keeping at least a cell of text along it, so
-// a drag never hides a panel, as its close mark does, and its seam stays to drag back:
-// a desk beside another dragged shut had no way back, as its project tab shows it but
-// gives it no room.
-float kept_open(const Seam &seam, float ratio, std::uint32_t cell) {
-  const auto whole = static_cast<float>(seam.area.extent[seam.along]);
-  const float least =
-      std::ceil(static_cast<float>(cell) / whole * ratio_steps) / ratio_steps;
-  return least >= 0.5f ? ratio : std::clamp(ratio, least, 1.0f - least);
-}
 
 // The dock's split seating a node, by the node its area endpoint names, as ide.top.split
 // or ide.editor-panel.bar: which half, and the dock's ratio, which a dock that gives none
@@ -611,7 +601,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       ? split_names(node.param<std::string>(panels_param))
                       : _kinds);
     _area = &node.input<VP_VIEW::Rect>("area");
-    _font = &node.input<VP_VIEW::Metrics>("font");
+    _font = &node.input<VP_VIEW::Metrics>(font_port);
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
     _labels = node.upload<VP_VIEW::Label>("labels", mark_room + 1);
     _characters = node.upload<VP_VIEW::Character>("characters", mark_room + tip_room);
@@ -1522,9 +1512,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _dragging =
           _dragging || (!_grabbed.empty() && glm::distance(_pointer, _from) > drag_from);
       if (_slid && _slid->held) {
+        // As the split keeps it, so a desk beside another dragged shut keeps its way
+        // back, which its project tab shows but gives no room.
         _slid->ratio = kept_open(
-            *_slid,
             ratio_at(_slid->area, _slid->along, _slid->ratio, _pointer[_slid->along]),
+            _slid->area.extent[_slid->along],
             cell[_slid->along]);
         seat_all(frame.view(), cell);
       }
@@ -3402,9 +3394,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // before what draws over the panels, the dock before the target, so its ground draws
   // first; the panel takes what the one the content left takes, its theme, its font and
   // its atlas, but its room and its tabs, and the dock the theme that panel's ground
-  // took. It is named for the kind it holds, numbered while a panel has that name, as
-  // ide.output2-panel, not for the node its content is, as ide.output-bar, so its
-  // button reads as the manifest's panels' do and panel focus finds it by its kind.
+  // took and the metrics its strip took, so a drag of its seam keeps each half a cell
+  // as the docking does. It is named for the kind it holds, numbered while a panel has
+  // that name, as ide.output2-panel, not for the node its content is, as ide.output-bar,
+  // so its button reads as the manifest's panels' do and panel focus finds it by its
+  // kind.
   void seat_new(VP::Call &call,
                 const Content &content,
                 const std::string &source,
@@ -3435,6 +3429,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         more.to.push_back({panel + to.node.substr(source.size()), to.port});
         if (to.node == own + "rects")
           more.to.push_back({dock + ".rects", to.port});
+        if (to.node == source + std::string(bar_node) && to.port == font_port)
+          more.to.push_back({dock + std::string(split_node), to.port});
       }
       if (more.to.size() != connection.to.size())
         grown.push_back(std::move(more));
