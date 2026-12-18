@@ -11,6 +11,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -331,19 +332,39 @@ std::string desk_node(const Find &view_of,
   return desks ? found : std::string(named);
 }
 
+// A comma inside a name, as a folder named a,b holds, goes as \, in a param that joins
+// names by commas, so it reads back as one name. Only the comma: a backslash stays as it
+// is, as Windows' paths hold them, so a name ending in one reads apart wrong when another
+// follows it.
+constexpr std::string_view comma_in_name = "\\,";
+
 // The names a param joins by commas, in order, none empty.
 inline std::vector<std::string> split_names(std::string_view joined) {
   std::vector<std::string> names;
-  for (const auto word : std::views::split(joined, ','))
-    if (!std::ranges::empty(word))
-      names.emplace_back(word.begin(), word.end());
+  std::string name;
+  for (std::size_t at = 0; at <= joined.size(); ++at)
+    if (at == joined.size() || joined[at] == ',') {
+      if (!name.empty())
+        names.push_back(std::exchange(name, {}));
+    } else if (joined.substr(at).starts_with(comma_in_name)) {
+      name += ',';
+      ++at;
+    } else
+      name += joined[at];
   return names;
 }
 
 inline std::string joined_names(const std::vector<std::string> &names) {
   std::string text;
-  for (const std::string &name : names)
-    text += (text.empty() ? "" : ",") + name;
+  for (const std::string &name : names) {
+    if (!text.empty())
+      text += ',';
+    for (const char each : name)
+      if (each == ',')
+        text += comma_in_name;
+      else
+        text += each;
+  }
   return text;
 }
 

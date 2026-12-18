@@ -363,22 +363,30 @@ void cases(Bench &bench) {
 
   bench.sweep("Presented.h/split_names", split_names, domain::Word{});
   bench.check("Presented.h/split_names", [](Rows &rows) {
-    for (const std::string_view joined : {"a,b", "a,,b", ",a,", "", ",", "a b,c", "a"})
+    for (const std::string_view joined : {"a,b",
+                                          "a,,b",
+                                          ",a,",
+                                          "",
+                                          ",",
+                                          "a b,c",
+                                          "a",
+                                          "a\\,b,c",
+                                          "C:\\x\\y,z",
+                                          "a\\\\,b"})
       rows.row(std::format(
           "{} -> {}", escaped(joined), show(split_names(joined), rows.names())));
   });
   bench.sweep("Presented.h/joined_names", joined_names);
-  bench.holds(
-      "Presented.h/joined_names",
-      "split, the names joined are the names, while none is empty or holds a comma",
-      [](const std::vector<std::string> &names) {
-        return std::ranges::any_of(names,
-                                   [](const std::string &name) {
-                                     return name.empty() ||
-                                            name.find(',') != std::string::npos;
-                                   }) ||
-               split_names(joined_names(names)) == names;
-      });
+  bench.holds("Presented.h/joined_names",
+              "split, the names joined are the names, while none is empty or ends in a "
+              "backslash",
+              [](const std::vector<std::string> &names) {
+                return std::ranges::any_of(names,
+                                           [](const std::string &name) {
+                                             return name.empty() || name.ends_with('\\');
+                                           }) ||
+                       split_names(joined_names(names)) == names;
+              });
 
   // A copy's number, from the node holding the part's own: none for the first, nor for
   // a project's name ending in digits, nor for a part's own name doing so.
