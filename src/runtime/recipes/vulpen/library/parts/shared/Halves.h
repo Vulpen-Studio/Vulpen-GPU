@@ -316,8 +316,10 @@ inline glm::uvec2 needs_of(const VP::View &view,
 }
 
 // A split's ratio in a whole, moved the least way that leaves its halves, in its area,
-// the room each needs, before and after; where both do not fit, the room is shared as
-// they need it. As given where the whole has no room past a seam.
+// the room each needs, before and after; where the room holds both but no thousandth
+// lands between them, shared as they need it. As given where the room does not hold
+// both, so a fit never re-shares a seam it cannot open, which a window grown back would
+// keep (F-366), and where the whole has no room past a seam.
 inline float fit_ratio(const VP_VIEW::Rect &area,
                        const VP_VIEW::Rect &whole,
                        Cut cut,
@@ -332,8 +334,10 @@ inline float fit_ratio(const VP_VIEW::Rect &area,
   const auto [least, most] = ratios_between(whole, along, {low, high}, before, after);
   if (least <= most)
     return std::clamp(cut.ratio, least, most);
-  const std::int64_t space = std::max<std::int64_t>(high - low - seam, 0);
+  const std::int64_t space = high - low - seam;
   const std::int64_t needs = std::int64_t{before} + after;
+  if (space < needs)
+    return cut.ratio;
   const std::int64_t first = needs == 0 ? space / 2 : space * before / needs;
   return std::clamp(std::round(steps_at(whole, along, low + first)) / ratio_steps,
                     1.0f / ratio_steps,

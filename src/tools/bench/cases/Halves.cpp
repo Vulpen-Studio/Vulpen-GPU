@@ -503,9 +503,14 @@ void cases(Bench &bench) {
               {"side"}),
         desk_room,
         "the side counting in no whole keeps its ratio");
+    // The dock fits the side's two cells to the pixel, where no thousandth lands a cell
+    // from both of its edges.
+    fit(desk(0.05f),
+        {.offset = {0, 24}, .extent = {1280, 690}},
+        "the side's room holding its cells to the pixel, shared");
     fit(desk(),
         {.offset = {0, 24}, .extent = {30, 40}},
-        "a room too small for every cell, shared as they need it");
+        "a room too small for every cell, each seam left as it is");
     fit(busy(), {.offset = {0, 24}, .extent = {4, 4}}, "a room a seam wide: none moves");
   });
 
