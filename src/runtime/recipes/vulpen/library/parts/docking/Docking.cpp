@@ -596,7 +596,9 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 }
 
 // The share of its room a panel moved beside takes, as a line's last word gives it: more
-// than 0 and less than 1, and only beside, as a move into a middle makes no dock.
+// than 0 and less than 1, and only beside, as a move into a middle makes no dock. Kept
+// within the thousandths param set writes, so a share under one never hides a half, as
+// 0.0004 written 0.000 would (F-366).
 float share_of(std::string_view word, std::string_view side) {
   float share = 0.0f;
   const auto [end, error] =
@@ -611,7 +613,7 @@ float share_of(std::string_view word, std::string_view side) {
         std::format("a share {} goes beside, left, right, top or bottom: a move into the "
                     "middle makes no dock to share",
                     word));
-  return share;
+  return std::clamp(share, 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
 }
 
 // A kind of panel and the buttons of those of it, as the menubar shows them.
