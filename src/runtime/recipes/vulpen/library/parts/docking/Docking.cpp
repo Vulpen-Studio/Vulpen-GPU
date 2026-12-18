@@ -2551,10 +2551,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       // Each panel waits once. A push reads the seams as they lay before the last line
       // that gave its panel room, as a line hiding it between kept its place anew; the
       // fit, as they lay before the first line that asked. At that frame only the panels
-      // still seated and shown are fitted, and its lines join the undo step of the last
-      // typed line, if it ran within the few frames before, as any part's answer does,
-      // else none: a part's line cannot name the step it answers, so an undo of a show
-      // typed before a desk's first room may leave its fit's lines (F-366).
+      // still seated and shown are fitted. A part's line cannot name the line it answers,
+      // so the fit's lines answer the last typed line, as any part's do: within the few
+      // frames after it they join its undo step, so an undo of a show typed before a
+      // desk's first room may leave them; within the few after an undo or a redo, no log
+      // keeps them, so a replay of such a script lands elsewhere; past those frames they
+      // join no step (F-366).
       const auto add_once = [](std::vector<std::string> &to,
                                std::span<const std::string> names) {
         for (const std::string &name : names)
