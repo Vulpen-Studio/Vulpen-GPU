@@ -112,9 +112,15 @@ bool there(VP::FilePort &files, const std::filesystem::path &path) {
 }
 
 // A path from where vulpen started, as the prompt names a folder, so an answer names a
-// file as a person types it, and no home folder shows.
+// file as a person types it, and no home folder shows; one in that folder itself as
+// ./README.md, so the terminal links it, as it links a path with a folder, and a press
+// on it opens it.
 std::string from_start(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  const std::filesystem::path near =
+      path.lexically_proximate(std::filesystem::current_path());
+  return near.has_parent_path() || near.is_absolute() || near.empty()
+             ? near.generic_string()
+             : "./" + near.generic_string();
 }
 
 // Its folder and name, which tell apart the many view.vlp of a project, or for a file
