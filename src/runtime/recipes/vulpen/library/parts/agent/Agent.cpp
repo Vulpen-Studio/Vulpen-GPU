@@ -1317,7 +1317,21 @@ class Agent final : public VP::Operator {
     remember(frame.files(), *chat, true);
     waits(frame.commands());
     chat->said.print({}); // the band's last row, as its first is
+    point_to(frame.commands(), *chat);
     ask_typed(frame, *chat);
+  }
+
+  // Where terminals in a window show each desk its view's rows, and the person is on
+  // another desk than the one showing the conversation, as a turn that loads a project
+  // takes them there, a row says where the answer is, as go_to's refusal does: a row in
+  // no conversation shows in each terminal's own tab, the desk shown's too.
+  void point_to(VP::CommandPort &commands, const Chat &chat) {
+    if (chat.shown_in == commands.current() || !takes(commands, begin_usage))
+      return;
+    _plain.print(std::format("claude answered in #{}; `view switch{}{}` goes there",
+                             chat.number,
+                             chat.shown_in.empty() ? "" : " ",
+                             chat.shown_in));
   }
 
   // The row of a turn's end: its state, the clock it ended at and, done, its seconds, as
