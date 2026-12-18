@@ -1626,9 +1626,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // An undo, a show of another panel, a drag of a seam or a merge of the panel gives
   // some room back without a second maximize, and once no dock gives the panel all, or
-  // the panel is gone, the maximize has ended. Until then a dock given back, or no
-  // longer on the panel's way, leaves its lists, and so does one seated in the room and
-  // gone since.
+  // the panel is gone, the maximize has ended. Until then its lists stay whole, a dock
+  // given back too, so an undo of a show, giving it all again, finds it held as before
+  // (F-366); a dock no longer on the panel's way, or seated in the room and gone since,
+  // leaves them.
   void still_maximized(const VP::View &view) {
     if (!maximize_holds(view)) {
       _maximized = {};
@@ -1641,8 +1642,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          seating = seating_of(view, seating->split))
       way.push_back(*seating);
     const auto off = [&](const std::string &split) {
-      const auto seating = std::ranges::find(way, split, &Seating::split);
-      return seating == way.end() || !seating->gives_none(1 - seating->half);
+      return std::ranges::find(way, split, &Seating::split) == way.end();
     };
     std::erase_if(_maximized.splits, off);
     std::erase_if(_maximized.hid, off);
