@@ -3,8 +3,8 @@
 days.csv: views, visitors, clones and cloners a day; a day fetched again takes the newer
 counts, as the newest day is counted only in part. referrers.csv: where visitors came from
 over the 14 days before each run. totals.csv: stars, forks, watchers and release downloads
-at each run. stargazers.csv: when each star was given, written whole at each run, so a
-star taken back leaves it; times only, as the branch is public. Run by
+at each run. stars.csv: the stars given each day, as GitHub's star history counts them;
+since July 2026 only a repository's admins may list who starred, and when. Run by
 .github/workflows/traffic.yml with the folder to write in.
 """
 import csv
@@ -19,24 +19,27 @@ REPOSITORY = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ["TRAFFIC_TOKEN"]
 
 
-def get(path, accept="application/vnd.github+json"):
+def get(path):
     request = urllib.request.Request(
         f"https://api.github.com/repos/{REPOSITORY}{path}",
         headers={"Authorization": f"Bearer {TOKEN}",
-                 "Accept": accept,
+                 "Accept": "application/vnd.github+json",
                  "User-Agent": "traffic"})
     with urllib.request.urlopen(request) as response:
         return json.load(response)
 
 
-def stars():
-    """When each star was given, oldest first; only this media type gives the time."""
-    times, page = [], 1
-    while batch := get(f"/stargazers?per_page=100&page={page}",
-                       "application/vnd.github.star+json"):
-        times += [each["starred_at"] for each in batch]
+def stars(today):
+    """Stars given each day up to today. The history comes a page of weeks at a time,
+    newest first, back to the repository's first week; a week starts on Sunday, 00:00 UTC."""
+    days, page = [], 1
+    while weeks := get(f"/stargazers/history?per_page=30&page={page}"):
+        for week in weeks:
+            start = datetime.datetime.fromtimestamp(week["week"], datetime.timezone.utc)
+            days += [{"date": (start + datetime.timedelta(days=offset)).date().isoformat(),
+                      "stars": count} for offset, count in enumerate(week["days"])]
         page += 1
-    return sorted(times)
+    return [day for day in days if day["date"] <= today]
 
 
 def merge(file, fields, rows, key):
@@ -80,10 +83,7 @@ def main(folder):
     merge(folder / "totals.csv", ["date", "stars", "forks", "watchers", "downloads"], totals,
           lambda row: row["date"])
 
-    with (folder / "stargazers.csv").open("w", newline="") as text:
-        writer = csv.writer(text)
-        writer.writerow(["starred_at"])
-        writer.writerows([time] for time in stars())
+    merge(folder / "stars.csv", ["date", "stars"], stars(today), lambda row: row["date"])
 
 
 if __name__ == "__main__":
