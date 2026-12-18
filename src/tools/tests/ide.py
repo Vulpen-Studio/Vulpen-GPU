@@ -100,10 +100,19 @@ tree, the output's seam halving the editor's place; one sets the terminal small,
 it, moves the graph below the desk and shows the terminal again, as small as it was;
 one types the tree's seam tiny and shows the editor, the seam staying as typed; and one
 types it against the editor and opens a file in the editor, which shows the editor by
-naming its node, so the editor gets a cell. One more moves the
-triangle's desk left of the cli's by a share under a thousandth, and the log it saves
-must seat the room's new dock at a thousandth, as 0 would hide the desk. No
-node of any run may stop, as one whose menu.ini or keymap is not as its top says would.
+naming its node, so the editor gets a cell. Three more type dock lines, each a step of
+its own, while the desk has never had room, and save the log once the fit that waited for
+room came, a frame being one log save typed after the one before wrote its file: one, in
+the first frame, hides the terminal, sets the graph's seam low, shows the terminal, hides
+the tree and undoes that, so the fit comes in the frames after an undo; one, with the
+triangle's desk in front, types the first three some frames apart, then sends lines to
+the start view, whose desk comes to the front, so the fit comes, and undoes the show,
+which must take back its fit, the docks as the third, the same run without the show,
+leaves them. A replay of the first two's logs must lay the docks out as the runs did
+(V08). One more moves the triangle's desk left of the cli's by a share under a
+thousandth, and the log it saves must seat the room's new dock at a thousandth, as 0
+would hide the desk. No node of any run may stop, as one whose menu.ini or keymap is not
+as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
 starts from the desk's files of panels. Each run's script first sends window pointer
@@ -123,6 +132,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from harness import display, problems, run
@@ -594,6 +604,24 @@ DOCKED = [("restored", RESTORED, 5, LAID),
 BELOW = {"shown past": ("output-panel", 0.9), "shown past twice": ("output-panel", 0.8)}
 BELOW_NEAR = 2
 CELLED = {"opened away": "editor-panel"}
+# Lines typed before the desk's first room, each a step of its own: the terminal hidden,
+# the graph's seam set low and the terminal shown, whose fit waits for room; then the tree
+# hidden and that undone, so the fit comes in the frames after an undo, as the answer to
+# the show all the same, which the log keeps (F366R5-D3).
+SHOWN = PAST
+UNDID = [*SHOWN, f"ide: panel hide {DESK}.tree-panel", UNDONE]
+# The triangle's desk in front as the lines come, its view loaded and its desk added in
+# the script, so the cli's never had room: the same lines, typed some frames apart, past
+# the parts' answers to the start, which would join the step of a line typed with them;
+# the show's fit waits until lines go to the start view, whose desk comes to the front,
+# then the show is undone, which takes back its fit with it, and the docks are as the
+# lines before it left them (F366R3-D4).
+SWITCHED = "view switch"
+LATER = 4  # frames at least before each later line, so a fit that waited came
+FRAME_S = 60  # seconds a frame may take, a log save showing it ran
+# The replay's docks may land a thousandth apart from the run's, as each ratio is sent
+# to a thousandth.
+NEAR = 0.0005
 # The triangle's desk moved left of the cli's in the room with a share under a
 # thousandth: the room's new dock keeps a thousandth, as 0.000 would hide that desk.
 SHARED = "ide: panel move ide.desks.triangle ide.desks.cli left 0.0004"
@@ -790,6 +818,71 @@ def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
     return output
 
 
+def docks() -> dict[str, float]:
+    """The ratio each dock of the start view's desk keeps, as its desk.log keeps it."""
+    laid = DESKS[0].read_text(encoding="utf-8") if DESKS[0].exists() else ""
+    return {dock: float(ratio) for dock, _, ratio in DOCK.findall(laid)}
+
+
+def frames(going: Run, folder: Path, count: int) -> None:
+    """count frames at least: a log save each, typed once the one before wrote its
+    file, as standard input brings a frame what came since the last."""
+    sync = folder / "frame.log"
+    for _ in range(count):
+        going.type(f"log save {sync}")
+        end = time.monotonic() + FRAME_S
+        while not sync.exists():
+            if going.process.poll() is not None or time.monotonic() > end:
+                going.process.kill()
+                going.process.wait()
+                sys.exit("ide: expected a frame to save the log, got:\n"
+                         + "\n".join(going.problems))
+            time.sleep(0.01)
+        sync.unlink()
+
+
+def lived(folder: Path, name: str, setup: list[str], lines: list[str],
+          later: list[str]) -> tuple[dict[str, float], Path]:
+    """The docks a run leaves and the log it saved: setup in its script, lines typed at
+    once, so in the first frame, before the desk has room, then each of later some frames
+    after the one before, and the log saved some frames after the last."""
+    script = folder / f"{name.replace(' ', '-')}.txt"
+    script.write_text("\n".join([IGNORED, *desk(), *setup]) + "\n", encoding="utf-8")
+    for path in DESKS:
+        path.unlink(missing_ok=True)
+    going = Run(sys.argv[1], [CLI, IDE, "--fps", 0, "--log", "info", "--source", script],
+                headless=False, typed=True)
+    for line in lines:
+        going.type(line)
+    saved = folder / f"{name.replace(' ', '-')}.log"
+    for line in [*later, f"log save {saved}"]:
+        frames(going, folder, LATER)
+        going.type(line)
+    frames(going, folder, 1)
+    going.stop()
+    if going.problems or not saved.exists():
+        sys.exit(f"ide: expected the {name} run to save its log with no line refused, got:"
+                 f"\n" + "\n".join(going.problems))
+    return docks(), saved
+
+
+def replayed(name: str, saved: Path) -> dict[str, float]:
+    """The docks a run of the log saved leaves, from the desk's files of panels too."""
+    for path in DESKS:
+        path.unlink(missing_ok=True)
+    code, output = run(sys.argv[1], [CLI, IDE, "--frames", FRAMES, "--fps", 0, "--log",
+                                     "info", "--source", saved], headless=False)
+    if code != 0 or problems(output) or STOPPED.search(output):
+        sys.exit(f"ide: expected the {name} log to replay, every node running, got exit "
+                 f"{code}:\n{output}")
+    return docks()
+
+
+def alike(one: dict[str, float], other: dict[str, float]) -> bool:
+    return one.keys() == other.keys() and all(abs(one[dock] - other[dock]) <= NEAR
+                                              for dock in one)
+
+
 def main() -> None:
     if not display():
         print("skipped: no display to open a window on")
@@ -905,6 +998,20 @@ def test() -> None:
             if name in CELLED and shown.get(CELLED[name], [0, 0])[0] < CELL_WIDE:
                 sys.exit(f"ide: expected the {name} run to leave {CELLED[name]} a cell "
                          f"wide, got {shown} from the desk\n{laid}\nand:\n{said}")
+        behind = [f"view load {TRIANGLE}", *desk(TRIANGLE.name)]
+        before, _ = lived(folder, "behind unshown", behind, [], [*SHOWN[:2], SWITCHED])
+        for name, setup, lines, later in (("undid", [], UNDID, []),
+                                          ("behind", behind, [],
+                                           [*SHOWN, SWITCHED, UNDONE])):
+            laid, saved = lived(folder, name, setup, lines, later)
+            again = replayed(name, saved)
+            if not alike(laid, again):
+                sys.exit(f"ide: expected a replay of the {name} run's log to leave the docks "
+                         f"as the run did, {laid}, got {again} from the log\n"
+                         f"{saved.read_text(encoding='utf-8')}")
+            if name == "behind" and not alike(laid, before):
+                sys.exit(f"ide: expected undo of the show to take back its fit, the docks "
+                         f"as the lines before it left them, {before}, got {laid}")
         saved = folder / "shared.log"
         script = folder / "shared-lines.txt"
         script.write_text(f"{SHARED}\nlog save {saved}\n", encoding="utf-8")

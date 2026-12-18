@@ -931,19 +931,24 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _room = *_area;
       // As the lines so far left the view, which the frame may run only after: of the
       // panels a fit waited for, those a later line hid again or took away are left out,
-      // so no seam moves for them (F-366).
+      // so no seam moves for them, and the rest answer the last line that asked, at once
+      // (fit, F-366).
       if (const VP::View *written = frame.view(_view); written && !_due.panels.empty()) {
         Fitting due = std::exchange(_due, {});
+        const VP::Asked asked = std::exchange(_due_asked, {});
         const auto gone = [&](const std::string &panel) {
           const std::string bar = panel + std::string(bar_node);
           return !seating_of(*written, bar) || hidden(*written, bar);
         };
         std::erase_if(due.panels, gone);
         std::erase_if(due.revealed, [&](const Revealed &one) { return gone(one.panel); });
+        std::vector<std::string> lines;
         if (!due.panels.empty())
           for (const auto &[split, ratio] : fitted(*written, due))
-            frame.commands().send(
+            lines.push_back(
                 std::format("{}: param set {} ratio {:.3f}", _view, split, ratio));
+        if (!lines.empty())
+          frame.commands().send_answering(asked, lines);
       }
     }
     if (const Laid laid{_area->offset, _area->extent, cell}; _laid_out != laid) {
@@ -2653,8 +2658,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // In the last room with size this docking seated, so a desk behind another, handed no
   // room this frame, fits as it shows again; a docking that never had room, before a
   // first frame or a desk added behind another, fits at the first frame it has some, by
-  // lines of that frame. A script of panel lines fits by its run's room, while log save
-  // keeps the lines fit sent, so a replay sets the same ratios (V08).
+  // lines answering the last line that asked. A script of panel lines fits by its run's
+  // room, while log save keeps the lines fit sent, so a replay sets the same ratios
+  // (V08).
   void fit(VP::Call &call,
            std::vector<std::string> panels,
            std::span<const std::string> hid,
@@ -2672,12 +2678,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       // no waiting push moved yet, so where a maximize and its restore, or another
       // panel's show, come between a show and that frame, a script ends apart from the
       // same lines typed with room: a panel in the way may keep a cell, not its size.
-      // At that frame only the panels still seated and shown are fitted. A part's line
-      // cannot name the line it answers, so the fit's lines answer the last typed line,
-      // as any part's do: within the few frames after it they join its undo step, so an
-      // undo of a show typed before a desk's first room may leave them; within the few
-      // after an undo or a redo, no log keeps them, so a replay of such a script lands
-      // elsewhere; past those frames they join no step (F-366).
+      // At that frame only the panels still seated and shown are fitted, and the fit's
+      // lines answer the last line that asked (Call::asked), however many frames and
+      // lines came between: its undo step takes them while no step done since changed a
+      // view, so an undo of a show takes back its fit; the log keeps them where they run,
+      // so a replay sets the same ratios, and none where it kept that line nowhere, as an
+      // undo's answer or a replay's (F-366).
       const auto add_once = [](std::vector<std::string> &to,
                                std::span<const std::string> names) {
         for (const std::string &name : names)
@@ -2695,6 +2701,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       for (Spot &spot : before)
         if (!spot_of(_due.before, spot.split))
           _due.before.push_back(std::move(spot));
+      _due_asked = call.asked();
       return;
     }
     for (const auto &[split, ratio] : fitted(view,
@@ -5154,6 +5161,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   const VP_VIEW::Rect *_area = nullptr;
   VP_VIEW::Rect _room{}; // the last area with size, which fit fits in
   Fitting _due;          // a fit asked while no room had size, waiting for one
+  VP::Asked _due_asked;  // the last line that asked for it, which its lines answer
   // Where each hidden panel lay once every panel showed, in the order they hid.
   std::vector<OldPlace> _old_places;
   const VP_VIEW::Metrics *_font = nullptr;
