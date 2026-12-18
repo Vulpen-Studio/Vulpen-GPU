@@ -2576,6 +2576,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       }
   }
 
+  // A panel closed, moved, or new under a name one had, gets no place a hide kept for
+  // what was there, so a show gives it the room it has, as at its close, not an older
+  // one (F-366).
+  void forget_place(std::string_view panel) {
+    std::erase_if(_old_places, [&](const OldPlace &old) { return old.panel == panel; });
+  }
+
   // After a move seated a panel beside a target, the target's seams along the axis, as
   // shares of the room, move from the place the target had to the one it has now, each
   // once every panel shows, so what it holds keeps its shares of it, as before a desk
@@ -2647,8 +2654,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // the panel adds the kinds back. An editor's changes would go unasked, so they refuse
   // it, but forced (A02).
   void close_panel(VP::Call &call, const std::string &panel, bool force) {
-    if (close_copy(call, panel))
+    if (close_copy(call, panel)) {
+      forget_place(panel);
       return call.reply(std::format("closed {}, a copy alone: its kind stays", panel));
+    }
     const std::vector<std::string> going = kinds_closing(call, panel);
     std::string listed;
     for (const std::string &kind : _kinds)
@@ -2667,6 +2676,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
               "drops them",
               panel,
               editor->unsaved()));
+    for (const Seated &seated : _seated)
+      if (std::ranges::any_of(going, [&](const std::string &kind) {
+            return has_kind(seated.kind, kind);
+          }))
+        forget_place(seated.panel);
     remove_copies(call, going);
     remove_rooms(call, going);
     send(call, std::format("param set {} {} {}", _name, panels_param, listed));
@@ -3414,6 +3428,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                    std::string_view side) {
     const VP::View &view = *call.view(_view);
     const Outermost outermost = outermost_of(view);
+    forget_place(panel);
     const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
     const std::string split = into->from.node;
     const std::string_view other =
@@ -3910,6 +3925,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
             "{}.{}", parent, kinds.empty() ? content_name(content) : kinds.front()),
         panel_suffix);
     const std::string dock = free_node(view, std::format("{}.{}", parent, dock_recipe));
+    forget_place(panel);
     const std::string own = source + ".";
     std::vector<VP::Connection> grown;
     for (const VP::Connection &connection : view.connections) {
