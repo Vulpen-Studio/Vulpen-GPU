@@ -347,6 +347,33 @@ void rescaled(const VP::View &view,
           rescaled(view, to.node, along, was, now, moved, depth + 1);
 }
 
+// Whether a dock above a seat gives its half none, as a hide or a maximize does.
+bool hidden(const VP::View &view, std::string_view seat) {
+  for (std::optional<Seating> seating = seating_of(view, seat); seating;
+       seating = seating_of(view, seating->split))
+    if (seating->gives_none(seating->half))
+      return true;
+  return false;
+}
+
+// The first panel a seat holds, its first halves first, whose show shows the seat;
+// none for a seat holding none.
+std::string
+first_panel(const VP::View &view, std::string_view seat, std::size_t depth = 0) {
+  if (seat.ends_with(bar_node))
+    return std::string(seat.substr(0, seat.size() - bar_node.size()));
+  for (const std::string_view half : half_ports)
+    if (const VP::Connection *const seats = connection_from(view, seat, half);
+        seats && depth <= view.connections.size())
+      for (const VP::Endpoint &to : seats->to)
+        if (std::string panel = to.port == area_port
+                                    ? first_panel(view, to.node, depth + 1)
+                                    : std::string();
+            !panel.empty())
+          return panel;
+  return {};
+}
+
 // What a panel holds: what its bar's rest feeds and what feeds its tabs.
 std::optional<Content> content_of(const VP::View &view, std::string_view panel) {
   const std::string bar = std::string(panel) + std::string(bar_node);
@@ -2757,6 +2784,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       "dock, not {}; ls lists the nodes",
                       panel,
                       target));
+    // Beside a hidden panel, or a dock a hide gives none, the seam would take a share of
+    // no room, and that half get none as it shows (F-366).
+    if (const std::string seat = seat_of(view, target);
+        side != middle && hidden(view, seat))
+      throw std::runtime_error(
+          std::format("{} is hidden, so {} gets no room beside it: panel show {} first",
+                      target,
+                      panel,
+                      first_panel(view, seat)));
     if (side != middle || panel == target || empty)
       return;
     if (dock)
