@@ -1703,7 +1703,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The dock seating a panel a move or a split seated, in the room a maximize holds or
   // not, a share of that room or of the whole, so that maximize's end moves it or leaves
   // it: read once keep_outermost named the docks as they stay, as that may swap the one
-  // seating the panel with the outermost (F-366).
+  // seating the panel with the outermost (F-366). A move reuses the panel's own dock,
+  // which then is no dock the maximize gave all, whatever it was before.
   void hold_seated(const VP::View &view,
                    const std::string &panel,
                    glm::length_t along,
@@ -1713,6 +1714,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!seating)
       return;
     const std::string &split = seating->split;
+    std::erase(_maximized.splits, split);
+    std::erase(_maximized.hid, split);
     std::erase_if(_maximized.seated,
                   [&](const HeldDock &dock) { return dock.split == split; });
     if (held)
