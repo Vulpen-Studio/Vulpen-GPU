@@ -2,7 +2,7 @@
 
 Every engine file in `src/` and what it includes: the one page that shows the structure (A00). [`src/tools/gates/include-map.py`](../../src/tools/gates/include-map.py) fails the build when this page and the code disagree, or when the includes form a cycle (RA00). So a new engine file or include edge lands only once a person has written it here, and the page cannot go stale.
 
-The includes form a flow (A06): `Runtime.cpp` at the top includes the most, `Platform.h` and `Log.h` at the bottom are included the most, and no file in between does both. Each header includes less than its `.cpp` (CPP13).
+The includes form a flow (A06): `Runtime.cpp` at the top includes the most, `Platform.h` and `Log.h` at the bottom are included the most, and no file in between does both: the gate fails a file that four or more engine files include while it includes four or more of them. Each header includes less than its `.cpp` (CPP13), and the gate fails one whose row lists more than its `.cpp`'s.
 
 Paths are from `src/`. The standard library is left out, since every file may use it; other libraries appear as `<name>`.
 

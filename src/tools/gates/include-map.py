@@ -8,6 +8,10 @@ The map is the one page a person reads to steer the engine's structure: a new en
 file or include edge lands only once someone writes it there, and the graph stays
 acyclic, so code never includes from code that builds on it.
 
+The engine's includes must also keep the shape the page claims. No file in between is a
+hub, included by HUB or more engine files while it includes HUB or more itself (A06), and
+no header includes more than its .cpp (CPP13), each counted as the rows list them.
+
 Node code, any file of the recipes (src/runtime/recipes/: vulpen's library and each other
 group, as custom/) or of a view, under a folder that holds a view.vlp, as each project in
 projects/ is, is not engine and has no row: a new node's file builds with no edit to the
@@ -30,6 +34,7 @@ Usage: python3 src/tools/gates/include-map.py [BUILD_DIR] [--view FOLDER]
 import os
 import re
 import sys
+from collections import Counter
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -54,6 +59,8 @@ HEADER_SUFFIXES = {".glsl", ".h"}
 # Each table on the page, by the first cell of its header.
 ENGINE_TABLE = "File"
 NODE_TABLE = "Node code may include"
+# A file this wide both ways turns the flow into a web (A06); the page names the number.
+HUB = 4
 
 
 def key_of(file: Path) -> str:
@@ -174,9 +181,14 @@ def row(file: str, names: set[str]) -> str:
     return f"| `{file}` | " + (" ".join(f"`{name}`" for name in sorted(names)) or "—") + " |"
 
 
+def engine_of(code: dict[str, set[str]]) -> dict[str, set[str]]:
+    """The files the page's rows are for: neither node code nor the bench."""
+    return {file: names for file, names in code.items()
+            if not node_root(path_of(file)) and not bench(path_of(file))}
+
+
 def differences(code: dict[str, set[str]], page: dict[str, set[str]]) -> list[str]:
-    engine = {file: names for file, names in code.items()
-              if not node_root(path_of(file)) and not bench(path_of(file))}
+    engine = engine_of(code)
     problems = [f"{file}: new file; once approved, add the row\n      {row(file, engine[file])}"
                 for file in sorted(engine.keys() - page.keys())]
     problems += [f"{file}: node code has no row in the map" if file in code
@@ -187,6 +199,31 @@ def differences(code: dict[str, set[str]], page: dict[str, set[str]]) -> list[st
                      for name in sorted(engine[file] - page[file])]
         problems += [f"{file} -> {name}: in the map, but not included"
                      for name in sorted(page[file] - engine[file])]
+    return problems
+
+
+def hubs(engine: dict[str, set[str]]) -> list[str]:
+    """Engine files both widely included and widely including (A06). Only edges between
+    engine files count: a library includes nothing of ours, so it is no hub's way out."""
+    inside = {file: names & engine.keys() for file, names in engine.items()}
+    into = Counter(name for names in inside.values() for name in names)
+    return [f"{file}: {into[file]} engine files include it and it includes {len(names)}, "
+            "a hub (A06); move an include into its .cpp (CPP13), or split it into a part "
+            "many include and a part that includes many"
+            for file, names in sorted(inside.items())
+            if into[file] >= HUB and len(names) >= HUB]
+
+
+def heavy_headers(engine: dict[str, set[str]]) -> list[str]:
+    """Headers whose row lists more than their .cpp's (CPP13): a header's include costs
+    every file that includes it, a .cpp's only the .cpp."""
+    problems = []
+    for file, names in sorted(engine.items()):
+        source = file.removesuffix(".h") + ".cpp"
+        if file.endswith(".h") and source in engine and len(names) > len(engine[source]):
+            problems.append(f"{file}: includes {len(names)}, more than {source}'s "
+                            f"{len(engine[source])} (CPP13); declare what it only borrows, "
+                            "and leave the include to the .cpp")
     return problems
 
 
@@ -252,7 +289,8 @@ def main() -> None:
     page = tables()
     mapping = mapped(page, problems)
     if not view:  # the map's rows are the engine's, which no view holds
-        problems += differences(code, mapping)
+        engine = engine_of(code)
+        problems += differences(code, mapping) + hubs(engine) + heavy_headers(engine)
     problems += node_rule(code, reachable(page))
     if loop := cycle(code):
         problems.append("include cycle: " + " -> ".join(loop))
