@@ -2298,16 +2298,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The focus went to another node: the sticky word the own tab kept for a conversation,
-  // as ai while it talks in #3, goes, as escape takes it, so a line typed once the person
-  // comes back runs as typed, not as words to claude (V06). A conversation's tab keeps
-  // its ai, which is what the tab is for.
+  // as ai while it talks in #3, goes while nothing is typed after it, so a line typed
+  // once the person comes back runs as typed, not as words to claude (V06). Words typed
+  // after it are a question begun, which stays one, as escape alone would make them a
+  // command. A conversation's tab keeps its ai, which is what the tab is for.
   void left() {
     if (_chats_alone)
       return;
     in_tab(_kept_tabs.own(), [&] {
-      if ((_kept_tabs.own().chat != 0 || chat_begun(_field.line) > 0) &&
-          sticky_head(_field.line) > 0)
-        drop_head();
+      if (_kept_tabs.own().chat != 0 || chat_begun(_field.line) > 0)
+        drop_lone_head();
     });
   }
 
