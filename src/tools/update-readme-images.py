@@ -336,14 +336,16 @@ def beside(moved: str, target: str, side: str, share: float) -> str:
 
 
 # Drawn with no GPU: the terminal answering gpu, as the build takes it on lavapipe, beside
-# ray-cubes, the output panel alone first, so the move's share is of a room known. The
-# wheel over the output panel zooms the render until it covers the pane, with interact
-# off a few frames first, so the wheel reaches the picture. Its picture moves when the
-# pinned driver's version does, as the answer names it.
+# ray-cubes, the terminal alone first and the output panel moved to its right. A move's
+# share is of the target's place once every panel shows, and the terminal's spans the
+# window, so half of it is half the strip. The wheel over the output panel zooms the
+# render until it covers the pane, with interact off a few frames first, so the wheel
+# reaches the picture. Its picture moves when the pinned driver's version does, as the
+# answer names it.
 NO_GPU = {"strip-no-gpu": [
     *CLEAR, "view load ray-cubes", *HELD,
-    *panels("hide", "tree", "editor", "graph", "terminal", desk=RAYS),
-    beside("terminal", "output", "left", 0.5), f"ide: focus {RAYS}.terminal.command-line",
+    *panels("hide", "tree", "editor", "graph", "output", desk=RAYS),
+    beside("output", "terminal", "right", 0.5), f"ide: focus {RAYS}.terminal.command-line",
     *typed("gpu"), *zoom(7), "ide: param unset ide.panes interact", *pause(5),
     *scroll(1801, 173, 16, 2400), "ide: param set ide.panes interact yes", *REST,
     "ide: focus"]}
