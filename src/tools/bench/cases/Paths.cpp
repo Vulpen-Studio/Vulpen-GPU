@@ -4,6 +4,7 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <map>
@@ -249,10 +250,26 @@ void cases(Bench &bench) {
         {"\xc1\x81", "a"},
         {"\xf8\x90\x80\x80", "\xf0\x90\x80\x80"},
         {"\xb5", "\xce\xbc"},
+        {"\xc6\xa0n", "\xc6\xa1n"},
+        {"\xc6\xafu", "\xc6\xb0u"},
+        {"\xc6\x8f", "\xc9\x99"},
+        {"\xc7\x84", "\xc7\x86"},
     };
     for (const auto &[one, other] : pairs)
       rows.row(std::format(
           "{} {} -> {}", escaped(one), escaped(other), same_name(one, other)));
+    // The whole table, each letter that folds by its fold, so a change to any run moves
+    // this row.
+    std::string table;
+    std::size_t count = 0;
+    for (char32_t letter = 0; letter < 0x110000; ++letter)
+      if (const char32_t fold = folded(letter); fold != letter) {
+        table += std::format("{:x}>{:x} ",
+                             static_cast<std::uint32_t>(letter),
+                             static_cast<std::uint32_t>(fold));
+        ++count;
+      }
+    rows.row(std::format("every fold: {} letters -> {}", count, table));
   });
 }
 
