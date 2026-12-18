@@ -643,9 +643,11 @@ inside_room(const VP::View &view,
 // back, as one dragged into it while the panel hid, moves out as far as that bound did,
 // so the panels between keep their size, in the way, and the one past that seam, which
 // took the room, gives it back (F-366, the lead's pick). The farthest first, each as far
-// as a drag would go: where the room is too small, the panel that took it keeps a cell,
-// then each in the way, and the panel gets what is left. A seam past it that lay
-// outside that room stays, as one neither taking it nor in the way.
+// as a drag would go, so where the room is too small the panel that took it keeps a
+// cell. A seam in the way lies past the panel's own once the line set that back, so its
+// drag may stop short of a cell from it: the fit after the push gives each panel in the
+// way its cell. A seam past it that lay outside that room stays, as one neither taking
+// it nor in the way.
 inline void push_side(VP::View &view,
                       std::string_view bar,
                       std::pair<glm::length_t, std::size_t> along_side,

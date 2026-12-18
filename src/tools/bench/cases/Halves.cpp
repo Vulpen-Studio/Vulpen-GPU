@@ -719,8 +719,15 @@ void cases(Bench &bench) {
          desk(0.65f, 0.5f, 0.125f, 0.9f),
          "terminal",
          {all, {0.65f, 1.0f}},
-         "the room too small: the graph goes to a cell first, then the output",
+         "the room too small: the push stops where a drag would, the fit then gives the "
+         "graph and the output a cell each",
          {.offset = {0, 24}, .extent = {1280, 60}});
+    push(desk(1.0f, 0.5f, 0.125f, 0.7f),
+         desk(0.3f, 0.5f, 0.125f, 0.7f),
+         "terminal",
+         {all, {0.3f, 1.0f}},
+         "the terminal's place reaching past the graph's seam: the graph, which took it, "
+         "keeps a cell, the output in the way gives the rest");
   });
 
   bench.sweep("Halves.h/ratio_at", ratio_at, domain::Type{}, domain::Axis{});
