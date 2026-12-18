@@ -1631,6 +1631,67 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _maximized.splits = std::move(still);
   }
 
+  // Whether the maximize that holds gave its panel's half all of a dock's split.
+  bool held_split(std::string_view split) const {
+    return std::ranges::find(_maximized.splits, split) != _maximized.splits.end();
+  }
+
+  // Whether a seat is in the room a maximize holds, still_maximized read first: each
+  // dock it gave its panel's half all of lies above the seat and gives its side all.
+  bool held_room(const VP::View &view, std::string_view seat) const {
+    std::size_t above = 0;
+    for (std::optional<Seating> seating = seating_of(view, seat); seating;
+         seating = seating_of(view, seating->split))
+      if (held_split(seating->split)) {
+        if (!seating->gives_none(1 - seating->half))
+          return false;
+        ++above;
+      }
+    return above > 0 && above == _maximized.splits.size();
+  }
+
+  // The room a maximize holds, as a line finds it before it changes the view: the seat
+  // the maximize's lowest dock gives all, a panel's bar or a dock seated in it while the
+  // maximize held, and its place along x and y as it is now.
+  struct HeldRoom {
+    std::string seat;
+    std::array<std::pair<float, float>, 2> was;
+  };
+  std::optional<HeldRoom> held_room_of(const VP::View &view) const {
+    std::string node = _maximized.panel + std::string(bar_node);
+    for (std::optional<Seating> seating = seating_of(view, node);
+         seating && !_maximized.splits.empty();
+         node = seating->split, seating = seating_of(view, node))
+      if (held_split(seating->split))
+        return HeldRoom{
+            .seat = node,
+            .was = {shown_place(view, node, 0, true), shown_place(view, node, 1, true)}};
+    return std::nullopt;
+  }
+
+  // After a line gave a maximize's room back, all of it or by some docks, each seam
+  // seated in the room while it held moves to the same share of the place the room has
+  // now, so a split made there keeps its halves' shares (F-366). In before, where the
+  // line read each seam, such a seam lay where it moves to, so no push takes it for a
+  // divider dragged into a panel's room.
+  void rescale_room(VP::Call &call, const std::optional<HeldRoom> &room, Spots &before) {
+    if (!room)
+      return;
+    const VP::View &view = *call.view(_view);
+    std::vector<std::pair<std::string, float>> lines;
+    for (const glm::length_t along : {0, 1})
+      if (const std::pair<float, float> now = shown_place(view, room->seat, along, true);
+          now != room->was[along])
+        std::ranges::move(rescale_seat(view, room->seat, along, room->was[along], now),
+                          std::back_inserter(lines));
+    for (const auto &[split, ratio] : lines) {
+      if (const auto spot = std::ranges::find(before, split, &Spot::split);
+          spot != before.end())
+        spot->at = ratio;
+      send(call, std::format("param set {} ratio {:.3f}", split, ratio));
+    }
+  }
+
   // The buttons of the docking a kind's line goes to, as the last hands them on.
   void hand_buttons() {
     const VP_VIEW::Items &shown = docking_for({}).buttons();
@@ -2312,11 +2373,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // Every dock above the panel gives its half all of its room, each ratio kept as hide
   // keeps it, so panel show of another gives its room back; a panel given all of it
-  // already gets back the ratios its maximize changed, or after a restart, which forgets
-  // them, every dock above it its ratio from before it hid a half, or halved, each panel
-  // then kept a cell as a show keeps it. A panel of a kind its desk let go, as panel
-  // close lets it go, comes back as show brings it, and a maximize once it shows gives
-  // it the room, as focus does the keys.
+  // already, or seated in the room a maximize holds, gets back the ratios that maximize
+  // changed, a seam seated in the room moving to its share of the room's place once
+  // every panel shows (F-366), or after a restart, which forgets them, every dock above
+  // it its ratio from before it hid a half, or halved, each panel then kept a cell as a
+  // show keeps it. A panel of a kind its desk let go, as panel close lets it go, comes
+  // back as show brings it, and a maximize once it shows gives it the room, as focus
+  // does the keys.
   void maximize(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     still_maximized(view);
@@ -2340,19 +2403,25 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const auto all = [](const Seating &seating) {
       return seating.gives_none(1 - seating.half);
     };
-    if (std::ranges::all_of(way, all)) {
+    // A panel in the room a maximize holds, which still has all the desk, but for the
+    // docks seated in it while it held.
+    const auto lowest = std::ranges::find_if(
+        way, [&](const Seating &seating) { return held_split(seating.split); });
+    const bool held = held_room(view, panel + std::string(bar_node)) &&
+                      std::all_of(lowest, way.end(), all);
+    if (held || std::ranges::all_of(way, all)) {
       const std::vector<std::string> hid = hidden_in(view, outermost_of(view).split);
       Spots before = spots_of(view);
+      const std::optional<HeldRoom> room = held ? held_room_of(view) : std::nullopt;
       for (const Seating &seating : way) {
-        if (_maximized.panel == panel &&
-            std::ranges::find(_maximized.splits, seating.split) ==
-                _maximized.splits.end())
+        if (held && !held_split(seating.split))
           continue;
         send(call,
              std::format("param set {} ratio {}",
                          seating.split,
                          kept_ratio(*call.view(_view), seating.split)));
       }
+      rescale_room(call, room, before);
       _maximized = {};
       fit(call, {panel}, hid, std::move(before));
       return call.reply(
@@ -2396,14 +2465,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // once every panel shows: from the nearest seam of a dock above it before it to the
   // nearest after, else the whole's ends, each dock that gives a half none, as a hide or
   // a maximize leaves it, at the ratio a show gives it back. Ratios alone, as the lines
-  // so far left them, so a line reads it before any frame laid the docks out.
-  std::pair<float, float>
-  shown_place(const VP::View &view, std::string_view seat, glm::length_t along) const {
+  // so far left them, so a line reads it before any frame laid the docks out. Held: a
+  // seat in the room a maximize holds, read as it is now, each dock the maximize gave
+  // the room all of bounding nothing (F-366).
+  std::pair<float, float> shown_place(const VP::View &view,
+                                      std::string_view seat,
+                                      glm::length_t along,
+                                      bool held = false) const {
     std::pair<float, float> place{0.0f, 1.0f};
     for (std::optional<Seating> seating = seating_of(view, seat); seating;
          seating = seating_of(view, seating->split))
       if (const std::optional<Cut> cut = cut_written(view, seating->split);
-          cut && cut->along == along) {
+          cut && cut->along == along &&
+          !(held && seating->gives_none(1 - seating->half) &&
+            held_split(seating->split))) {
         const float ratio = cut->ratio > 0.0f && cut->ratio < 1.0f
                                 ? cut->ratio
                                 : kept_ratio(view, seating->split);
@@ -2417,12 +2492,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A share of a seat's place once every panel shows, along an axis, as a ratio of the
   // whole, in the steps param set keeps, so a dock put there divides that place as the
-  // share asks.
+  // share asks; held, of its place in the room a maximize holds, as shown_place says.
   float in_shown(const VP::View &view,
                  std::string_view seat,
                  glm::length_t along,
-                 float share) const {
-    const auto [low, high] = shown_place(view, seat, along);
+                 float share,
+                 bool held = false) const {
+    const auto [low, high] = shown_place(view, seat, along, held);
     const float step = 1.0f / ratio_steps;
     return std::clamp(std::round((low + share * (high - low)) * ratio_steps) /
                           ratio_steps,
@@ -2610,33 +2686,49 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // After a move seated a panel beside a target, the target's seams along the axis, as
   // shares of the room, move from the place the target had to the one it has now, each
   // once every panel shows, so what it holds keeps its shares of it, as before a desk
-  // counted in a whole (F-366); a hidden dock's kept ratio too, and a hidden panel's
-  // kept place, which a show gives back.
+  // counted in a whole (F-366); held, each in the room a maximize holds, as it is now.
   void rescale_beside(VP::Call &call,
                       const std::string &panel,
                       glm::length_t along,
-                      std::pair<float, float> was) {
+                      std::pair<float, float> was,
+                      bool held = false) {
     const VP::View &view = *call.view(_view);
     const std::optional<Seating> seating =
         seating_of(view, panel + std::string(bar_node));
     const VP::Connection *const other =
         seating ? connection_from(view, seating->split, half_ports[1 - seating->half])
                 : nullptr;
-    Rescale rescale{.along = along, .was = was};
-    if (other && was.second > was.first)
+    std::vector<std::pair<std::string, float>> lines;
+    if (other)
       for (const VP::Endpoint &to : other->to)
-        if (to.port == area_port) {
-          rescale.now = shown_place(view, to.node, along);
-          rescaled(view, to.node, _ratios, rescale);
-        }
+        if (to.port == area_port)
+          std::ranges::move(
+              rescale_seat(
+                  view, to.node, along, was, shown_place(view, to.node, along, held)),
+              std::back_inserter(lines));
+    for (const auto &[split, ratio] : lines)
+      send(call, std::format("param set {} ratio {:.3f}", split, ratio));
+  }
+
+  // The seams along an axis a seat holds, counting in the whole, moved in proportion from
+  // the place the seat had to the one it has: the ratios to set; a hidden dock's kept
+  // ratio and a hidden panel's kept place move so here, as a show gives them back.
+  std::vector<std::pair<std::string, float>> rescale_seat(const VP::View &view,
+                                                          std::string_view seat,
+                                                          glm::length_t along,
+                                                          std::pair<float, float> was,
+                                                          std::pair<float, float> now) {
+    if (was.second <= was.first)
+      return {};
+    Rescale rescale{.along = along, .was = was, .now = now};
+    rescaled(view, seat, _ratios, rescale);
     for (const auto &[split, ratio] : rescale.kept)
       _ratios[split] = ratio;
     for (OldPlace &old : _old_places)
       if (std::ranges::find(rescale.panels, old.panel) != rescale.panels.end())
         old.spans[along] = {rescale.moved(old.spans[along].first),
                             rescale.moved(old.spans[along].second)};
-    for (const auto &[split, ratio] : rescale.lines)
-      send(call, std::format("param set {} ratio {:.3f}", split, ratio));
+    return std::move(rescale.lines);
   }
 
   // What brings a node a panel holds to the front: each stack it is in showing the half
@@ -2938,12 +3030,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // a component, or one handing a port to a node a panel holds. A panel of a kind its
   // desk left out, inside its node, comes back from the desk's lines, as its panels param
   // naming the kind again adds it back, and shows. Then each panel shows at least a cell
-  // where the room allows, the seams a hidden half kept moved as little as that needs.
+  // where the room allows, the seams a hidden half kept moved as little as that needs;
+  // a seam seated in the room a maximize held keeps its share of the room it gives back.
   void show(VP::Call &call, const std::string &panel) override {
     const VP::View &view = *call.view(_view);
     const std::vector<std::string> hid = hidden_in(view, outermost_of(view).split);
     Spots before = spots_of(view);
+    still_maximized(view);
+    const std::optional<HeldRoom> room = held_room_of(view);
     const std::string shown = show_panel(call, panel);
+    rescale_room(call, room, before);
     // A show that gave no panel room again, of a panel with its cell, as each file the
     // editor opens sends, moves nothing, so a ratio typed small stays (F-366); one
     // naming a node a panel holds fits that panel (F-366).
@@ -3443,9 +3539,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // panels whose ground it draws first, and a connection is named for what it seats, as
   // the manifest's own are. Beside the dock seating it, the panel goes beside what that
   // dock seats beside it, in the share beside a dock. The share is of the place the
-  // target has once every panel shows, so a seam seated while a maximize holds the room
-  // or a neighbour hides lands where it means once they show (F-366). What the target
-  // holds keeps its shares of the place left it, and each panel a cell.
+  // target has once every panel shows, so a seam seated while a neighbour hides lands
+  // where it means once it shows; in the room a maximize holds, of the place the target
+  // has now, so each half gets its share there, and the maximize's restore moves the
+  // seam to the same share of the place that room has once every panel shows (F-366).
+  // What the target holds keeps its shares of the place left it, and each panel a cell.
   void move_beside(VP::Call &call,
                    const std::string &panel,
                    const std::string &target,
@@ -3453,6 +3551,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::View &view = *call.view(_view);
     const Outermost outermost = outermost_of(view);
     forget_place(panel);
+    still_maximized(view);
     const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
     const std::string split = into->from.node;
     const std::string_view other =
@@ -3467,7 +3566,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         split == seat_of(view, target) ? seated_by(rest->to.front().node) : target;
     const std::string seat = seat_of(view, beside);
     const bool across = side == "left" || side == "right";
-    const std::pair<float, float> was = shown_place(view, seat, across ? 0 : 1);
+    const bool held = held_room(view, seat);
+    const std::pair<float, float> was = shown_place(view, seat, across ? 0 : 1, held);
     // Copied first: each edit replaces the view these point into.
     const VP::Connection into_panel = *into, into_target = *feeding(view, seat),
                          into_rest = *rest, into_split = *above;
@@ -3489,10 +3589,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          std::format("param set {} ratio {:.3f}",
                      split,
                      connected(moved, split, whole_port)
-                         ? in_shown(moved, split, across ? 0 : 1, ratio)
+                         ? in_shown(moved, split, across ? 0 : 1, ratio, held)
                          : ratio));
     keep_outermost(call, outermost);
-    rescale_beside(call, panel, across ? 0 : 1, was);
+    rescale_beside(call, panel, across ? 0 : 1, was, held);
     fit(call, {panel}, {});
   }
 
@@ -3929,8 +4029,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // as the docking does. It is named for the kind it holds, numbered while a panel has
   // that name, as ide.output2-panel, not for the node its content is, as ide.output-bar,
   // so its button reads as the manifest's panels' do and panel focus finds it by its
-  // kind. Its share is of the target's place once every panel shows, as a move's is, and
-  // what the target holds keeps its shares of the place left it, and each panel a cell.
+  // kind. Its share is of the target's place once every panel shows, or as it is now in
+  // the room a maximize holds, as a move's is, and what the target holds keeps its
+  // shares of the place left it, and each panel a cell.
   void seat_new(VP::Call &call,
                 const Content &content,
                 const std::string &source,
@@ -3970,7 +4071,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     const std::string seat = seat_of(view, target);
     const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
-    const std::pair<float, float> was = shown_place(view, seat, along);
+    still_maximized(view);
+    const bool held = held_room(view, seat);
+    const std::pair<float, float> was = shown_place(view, seat, along, held);
     const VP::Connection seats = *feeding(view, seat);
     // The new dock counts in the whole the dock it goes into counts in, the outermost
     // for a target it seats, as a desk's docks do.
@@ -3978,7 +4081,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::Connection *const whole =
         connection_into(view, above ? above->split : outermost.split, whole_port);
     const float share = ratio_for(view, target, side);
-    const float ratio = whole ? in_shown(view, seat, along, share) : share;
+    const float ratio = whole ? in_shown(view, seat, along, share, held) : share;
     const std::optional<VP::Connection> wholes =
         whole ? std::optional(VP::Connection{.name = whole->name, .from = whole->from})
               : std::nullopt;
@@ -4019,7 +4122,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
              .to = {{panel + std::string(tabs_node), std::string(items_port)},
                     {panel + std::string(hit_node), std::string(items_port)}}});
     keep_outermost(call, outermost);
-    rescale_beside(call, panel, along, was);
+    rescale_beside(call, panel, along, was, held);
     fit(call, {panel}, {});
   }
 
