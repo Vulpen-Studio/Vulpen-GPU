@@ -33,7 +33,7 @@ class Bar final : public VP::Operator {
     const std::string seam = node.param<std::string>("seam");
     check_word("seam", seam, {"yes", "no"});
     _seam = seam == "yes" ? static_cast<std::uint32_t>(seam_width) : 0;
-    _area = &node.input<VP_VIEW::Rect>("area");
+    _area = &node.input<VP_VIEW::Rect>(area_port);
     _font = &node.input<VP_VIEW::Metrics>("font");
     _strip = &node.output<VP_VIEW::Rect>("strip");
     _rest = &node.output<VP_VIEW::Rect>("rest");
