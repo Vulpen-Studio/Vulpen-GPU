@@ -47,11 +47,10 @@ namespace {
 // land whither they went." John 6:21
 
 // The inner nodes of the dock and panel components that take the Rect they lay out at
-// their area: a dock's split, which divides it, and a panel's bar, which cuts the panel's
-// tab strip off its top.
+// their area (Halves.h): a dock's split, which divides it, and a panel's bar, which cuts
+// the panel's tab strip off its top.
 constexpr std::string_view split_node = ".split";
 constexpr std::string_view bar_node = ".bar";
-constexpr std::string_view area_port = "area";
 // Where a panel's strip, and a dock's split, take the font's metrics.
 constexpr std::string_view font_port = "font";
 // What lists the panels of a kind the desk shown holds several of, as the menubar's
@@ -60,8 +59,6 @@ constexpr std::string_view list_usage = "panel list";
 constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
 constexpr std::uint64_t shut_cooks =
     4; // after a press shut a list, its button's line came
-// The Rects a dock's split hands its two halves, in the order the ratio counts them.
-constexpr std::array<std::string_view, 2> half_ports{"first", "second"};
 constexpr std::array<std::string_view, 4> sides{"left", "right", "top", "bottom"};
 // Into a panel, which then holds both under one strip of their tabs.
 constexpr std::string_view middle = "middle";
