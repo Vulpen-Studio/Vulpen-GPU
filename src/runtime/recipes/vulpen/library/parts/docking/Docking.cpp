@@ -3570,7 +3570,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                    std::string_view side) {
     const VP::View &view = *call.view(_view);
     const Outermost outermost = outermost_of(view);
-    forget_place(panel);
     still_maximized(view);
     const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
     const std::string split = into->from.node;
@@ -3581,6 +3580,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!rest || !above)
       throw std::runtime_error(
           std::format("{} seats {} alone, or has no Rect", split, panel));
+    forget_place(panel);
     const float ratio = ratio_for(view, target, side);
     const std::string beside =
         split == seat_of(view, target) ? seated_by(rest->to.front().node) : target;
