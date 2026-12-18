@@ -306,6 +306,9 @@ public:
                              std::span<const std::string> lines) override;
   // The line running, as its command asks to be answered later (Call::asked).
   Asked asked();
+  // Whether the log keeps what the line running changes: not an undo's answer's, nor a
+  // replay's.
+  bool keeping() const;
   // The first piped line refused, which ends the run with 1; none while none was.
   const std::optional<std::string> &refused_piped() const;
   // A group undo took back, or redo brought back (CommandLog::take_back).

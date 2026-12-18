@@ -1097,7 +1097,7 @@ void Views::replace(std::string_view name, View view) {
     fail("no view is named {}", name);
   const std::vector<std::string> notes = Manifest::refresh(view);
   auto flat = flat_of(view, _recipes);
-  _steps->note(found->name, project(found->current()), found->current());
+  _steps->note(found->name, project(found->current()), found->current(), view);
   if (!_port.replaying())
     follow(found->name, view);
   found->edited_flat = std::move(flat);

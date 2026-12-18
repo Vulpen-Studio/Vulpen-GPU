@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <ranges>
@@ -134,22 +135,41 @@ std::vector<std::string> changed_items(const View &was, const View &is) {
   return items;
 }
 
+// A node but for its params, and where it was typed, which a typed line empties.
+Node rest_of(Node node) {
+  node.params.clear();
+  node.where.clear();
+  return node;
+}
+
+// What a later line changed, as bring_back passes it over (Undo::stamp): `node N`,
+// `param N K`, `connection C` or `hosts`.
+using Later = std::function<bool(std::string_view item)>;
+
+std::string item_of(const Node &node) {
+  return "node " + node.name;
+}
+
+std::string item_of(const Connection &connection) {
+  return "connection " + connection.name;
+}
+
 // The node as now has it, but as was has it where the step changed it: each param it
-// set or took, or all of it when the step changed more than its params.
-Node merged(Node now, const Node &was, const Node &is) {
-  const auto rest = [](Node node) {
-    node.params.clear();
-    node.where.clear(); // which a typed line empties
-    return node;
-  };
-  if (rest(was) != rest(is))
+// set or took, or all of it when the step changed more than its params; a param a later
+// line changed stays as it left it.
+Node merged(Node now, const Node &was, const Node &is, const Later &later) {
+  if (rest_of(was) != rest_of(is))
     return was;
+  const auto changed_since = [&](std::string_view key) {
+    return later(std::format("param {} {}", now.name, key));
+  };
   for (const Param &param : is.params)
-    if (!was.param(param.key))
+    if (!was.param(param.key) && !changed_since(param.key))
       std::erase_if(now.params, [&](const Param &its) { return its.key == param.key; });
   for (std::size_t index = 0; index < was.params.size(); ++index) {
     const Param &param = was.params[index];
-    if (const Param *const then = is.param(param.key); then && then->value == param.value)
+    if (const Param *const then = is.param(param.key);
+        (then && then->value == param.value) || changed_since(param.key))
       continue;
     if (const auto at = std::ranges::find(now.params, param.key, &Param::key);
         at != now.params.end())
@@ -163,7 +183,8 @@ Node merged(Node now, const Node &was, const Node &is) {
 }
 
 // A connection comes back whole.
-Connection merged(const Connection &, const Connection &was, const Connection &) {
+Connection
+merged(const Connection &, const Connection &was, const Connection &, const Later &) {
   return was;
 }
 
@@ -185,20 +206,24 @@ auto back_at(std::vector<Item> &now,
 // What the step changed of the list, from is back to was, made on now: what it added
 // goes, what it removed or moved goes back where was has it, and what it changed comes
 // back as merged makes it. What a later line took stays gone, and the rest stays as later
-// lines left it.
+// lines left it, as does what a later line no step keeps changed, which the log keeps
+// (V08).
 template <class Item>
 void put_back(std::vector<Item> &now,
               const std::vector<Item> &was,
-              const std::vector<Item> &is) {
+              const std::vector<Item> &is,
+              const Later &later) {
   const std::vector<std::string> moved = moved_in(was, is);
   std::erase_if(now, [&](const Item &item) {
-    return named(is, item.name) && !named(was, item.name);
+    return named(is, item.name) && !named(was, item.name) && !later(item_of(item));
   });
   for (const Item &item : was) {
+    if (later(item_of(item)))
+      continue;
     const Item *const then = named(is, item.name);
     auto at = std::ranges::find(now, item.name, &Item::name);
     if (at != now.end() && then && !(*then == item))
-      *at = merged(*at, item, *then);
+      *at = merged(*at, item, *then, later);
     if (then && (at == now.end() || std::ranges::find(moved, item.name) == moved.end()))
       continue;
     Item back = item;
@@ -213,11 +238,38 @@ void put_back(std::vector<Item> &now,
 // What a step changed of an app's view, from is back to was, made on the view as later
 // lines left it: as the ide holds every desk's layout, a step in one desk takes back
 // nothing of another's, nor what lines moved only where a person looks.
-void bring_back(View &now, const View &was, const View &is) {
-  put_back(now.nodes, was.nodes, is.nodes);
-  put_back(now.connections, was.connections, is.connections);
-  if (was.children != is.children)
+void bring_back(View &now, const View &was, const View &is, const Later &later) {
+  put_back(now.nodes, was.nodes, is.nodes, later);
+  put_back(now.connections, was.connections, is.connections, later);
+  if (was.children != is.children && !later("hosts"))
     now.children = was.children;
+}
+
+// What a line changed of an app's view, as bring_back passes it over: each node it
+// added, took, moved or changed more than in its params, each param of a node it changed
+// otherwise, each connection, and the views it hosts.
+std::vector<std::string> items_changed(const View &was, const View &is) {
+  std::vector<std::string> items;
+  const std::vector<std::string> moved = moved_in(was.nodes, is.nodes);
+  for (const std::string &name : changed_in(was.nodes, is.nodes)) {
+    const Node *const then = named(was.nodes, name);
+    const Node *const now = named(is.nodes, name);
+    if (!then || !now || std::ranges::find(moved, name) != moved.end() ||
+        rest_of(*then) != rest_of(*now)) {
+      items.push_back("node " + name);
+      continue;
+    }
+    for (const Node *const node : {then, now})
+      for (const Param &param : node->params)
+        if (const Param *const other = (node == then ? now : then)->param(param.key);
+            !other || other->value != param.value)
+          items.push_back(std::format("param {} {}", name, param.key));
+  }
+  for (const std::string &name : changed_in(was.connections, is.connections))
+    items.push_back("connection " + name);
+  if (was.children != is.children)
+    items.emplace_back("hosts");
+  return items;
 }
 
 } // namespace
@@ -235,8 +287,10 @@ struct Undo::Step {
     // Of an app's view the line named: each node and connection it changed, and the
     // views it hosts, by which two steps share the view (changed_both).
     std::vector<std::string> changed;
-    std::size_t answer =
-        0; // which of the parts' answers to the line changed it; 0 the line
+    // Which of the parts' answers to the line changed it, 0 for the line itself, and when
+    // that ran, as Undo::stamp counts.
+    std::size_t answer = 0;
+    std::uint64_t moment = 0;
   };
   // A save, with the text it found, none for no file, and the text it wrote; a remove of
   // a file with its text, or of an empty folder with none; a copy or a rename to another
@@ -267,6 +321,7 @@ struct Undo::Step {
   // (send_answering), which undo hides with the line's; and how many answers it took.
   std::vector<std::size_t> answered;
   std::size_t answers = 0;
+  std::uint64_t moment = 0;         // when its line began, as Undo::stamp counts
   std::vector<std::string> hosted;  // the views hosted as the line began
   std::vector<std::string> left;    // and as it ended
   // Each of those views' folders, whose files one the line hosted or let go relies on.
@@ -422,10 +477,16 @@ void Undo::begin(std::string_view line, std::string_view view) {
                                       .named = std::string(view),
                                       .hosted = _views.names(),
                                       .went = std::string(_port.current())});
+  _step->moment = ++_moment;
   add_homes(_step->homes, _step->hosted, _views);
 }
 
+// What the line changed stays, as the log keeps it, so a step before it passes it over.
 void Undo::drop() {
+  if (_step && _port.keeping())
+    for (const Step::Viewed &viewed : _step->views)
+      if (const View *const found = _views.find(viewed.name))
+        stamp(viewed.name, viewed.project, viewed.before, *found);
   _step.reset();
 }
 
@@ -453,14 +514,49 @@ void Undo::join(std::size_t group) {
                                       .named = owner->named,
                                       .hosted = _views.names(),
                                       .went = std::string(_port.current())});
+  _step->moment = ++_moment;
 }
 
-void Undo::note(std::string_view name, bool project, const View &before) {
-  if (_step && std::ranges::none_of(_step->views, [&](const Step::Viewed &viewed) {
-        return viewed.name == name;
-      }))
+void Undo::note(std::string_view name,
+                bool project,
+                const View &before,
+                const View &after) {
+  if (!_step) {
+    if (!_restoring && _port.keeping())
+      stamp(name, project, before, after);
+    return;
+  }
+  if (std::ranges::none_of(
+          _step->views, [&](const Step::Viewed &viewed) { return viewed.name == name; }))
     _step->views.push_back(
         {.name = std::string(name), .project = project, .before = before});
+}
+
+// Each item of an app's view a line no step keeps changed, by when: a step that ran
+// before it leaves the item as that line left it, at undo and at redo alike, as the log
+// keeps that line (V08). A project comes back whole, as the step left it.
+void Undo::stamp(std::string_view view, bool project, const View &was, const View &is) {
+  if (project)
+    return;
+  const std::uint64_t now = ++_moment;
+  for (const std::string &item : items_changed(was, is))
+    _later.insert_or_assign(std::format("{}\n{}", view, item), now);
+}
+
+bool Undo::stamped(std::string_view view,
+                   std::string_view item,
+                   std::uint64_t moment) const {
+  const auto found = _later.find(std::format("{}\n{}", view, item));
+  return found != _later.end() && found->second > moment;
+}
+
+// A stamp before every step kept tells none of them anything (A03).
+void Undo::forget_stamps() {
+  std::uint64_t first = _moment;
+  for (const std::vector<Step> *const steps : {&_done, &_undone})
+    for (const Step &step : *steps)
+      first = std::min(first, step.moment);
+  std::erase_if(_later, [&](const auto &each) { return each.second <= first; });
 }
 
 namespace {
@@ -492,6 +588,7 @@ void Undo::end(std::optional<Groups> groups) {
                 [&](const Step::Viewed &viewed) { return !viewed.whole && !hosting; });
   for (Step::Viewed &viewed : step->views)
     if (const View *const found = _views.find(viewed.name)) {
+      viewed.moment = step->moment;
       viewed.after = *found;
       if (!viewed.project && viewed.whole)
         viewed.changed = changed_items(viewed.before, *viewed.after);
@@ -523,6 +620,7 @@ void Undo::end(std::optional<Groups> groups) {
       _undone.erase(std::ranges::max_element(_undone, {}, &Step::order));
     else
       _done.erase(std::ranges::min_element(_done, {}, &Step::order));
+  forget_stamps();
 }
 
 // An answer's record joins the step it answers, which keeps its line, its view and its
@@ -910,7 +1008,15 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   files_first(*at, again);
   Step step = std::move(*at);
   from.erase(at);
-  restore_views(step, again, false);
+  // What undo puts back is no later line's change.
+  _restoring = true;
+  try {
+    restore_views(step, again, false);
+  } catch (...) {
+    _restoring = false;
+    throw;
+  }
+  _restoring = false;
   // Once the views are back, as a save point comes back to a project the step closed.
   if (again)
     std::ranges::for_each(step.joined, [](const auto &change) { change(true); });
@@ -1205,7 +1311,12 @@ void Undo::restore_views(const Step &step, bool again, bool check) {
         else if (viewed.project || !viewed.after)
           back = to;
         else
-          bring_back(back, to, again ? viewed.before : *viewed.after);
+          bring_back(back,
+                     to,
+                     again ? viewed.before : *viewed.after,
+                     [&](std::string_view item) {
+                       return stamped(viewed.name, item, viewed.moment);
+                     });
         if (!check) {
           _views.replace(viewed.name, std::move(back));
           continue;

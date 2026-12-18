@@ -233,7 +233,7 @@ public:
   void put_back(std::string_view) override {}
   void replace(std::string_view name, View view) override {
     View &now = _views.at(std::string(name));
-    undo->note(name, name == "wave" || name == "tri", now);
+    undo->note(name, name == "wave" || name == "tri", now, view);
     now = std::move(view);
   }
   // As the manifest refuses them: a connection to no node, a node inside none.
@@ -915,6 +915,68 @@ void cases(Bench &bench) {
         for (const bool again : {false, false, true, true})
           take_back(again);
         return shown;
+      })));
+    }
+  });
+
+  // A line no step keeps that the log keeps, as a part's own, changed what a step before
+  // it changed: undo and redo leave that as the line left it, as a replay of the log
+  // would (V08). One before the step, an undo's answer, which no log keeps, and undo's
+  // own changes leave nothing so, and a project comes back whole, as its step left it.
+  bench.check("Undo.cpp/a later line no step keeps", [](Rows &rows) {
+    for (const auto &[said, view, lines] :
+         std::vector<std::tuple<std::string_view,
+                                std::string_view,
+                                std::vector<std::string_view>>>{
+             {"a param", "ide", {"step d1.split", "line d1.split", "undo", "redo"}},
+             {"a param, before the step",
+              "ide",
+              {"step d2.split", "line d1.split", "step d1.split", "undo", "redo"}},
+             {"an undo's answer",
+              "ide",
+              {"step d1.split", "undo", "answer d1.split", "redo", "undo"}},
+             {"a project's", "wave", {"step a", "line a", "undo", "redo"}}}) {
+      rows.row(std::format("{} -> {}", said, rows.quiet([&] {
+        Log log{Level::error, "bench"};
+        SandboxFiles files;
+        NoProcesses processes;
+        AppViews views{files};
+        Commands port{log, files, processes};
+        Undo undo{files, views, port};
+        views.undo = &undo;
+        port.look_in(views);
+        Editing editing{views};
+        port.add("edit <view> <value>...", "edits a view", editing, Primitive::edit);
+        std::size_t value = 0;
+        std::size_t group = 0; // each line's own, as no person's line came before
+        std::string shown;
+        for (const std::string_view line : lines) {
+          const std::string_view node = line.substr(line.find(' ') + 1);
+          const std::string edit = std::format(
+              "edit {} set {} {}=0.{}", view, node, node == "a" ? "x" : "ratio", ++value);
+          ReplyCall call;
+          if (line.starts_with("step")) {
+            undo.begin(edit, view);
+            port.send(edit);
+            undo.end(Groups{.first = group, .last = group});
+            ++group;
+          } else if (line.starts_with("line")) {
+            port.send(edit);
+            ++group;
+          } else if (line.starts_with("answer")) {
+            port.send_answering({.group = 0, .kept = false}, std::array{edit});
+            ++group;
+          } else {
+            undo.take_back(call, view, line == "redo");
+          }
+          shown += std::format("{}{} -> {}",
+                               shown.empty() ? "" : " / ",
+                               line.starts_with("undo") || line.starts_with("redo")
+                                   ? std::string(line)
+                                   : edit.substr(5),
+                               views.shown());
+        }
+        return std::format("{}; log {}", shown, escaped(port.session_lines({})));
       })));
     }
   });

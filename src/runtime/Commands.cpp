@@ -890,7 +890,11 @@ std::string Commands::send_answering(const Asked &asked,
 
 // No log keeps an undo's answer or a replay's line, so none keeps what answers it.
 Asked Commands::asked() {
-  return {.group = _session.claim(), .kept = !_discarding && !_replaying};
+  return {.group = _session.claim(), .kept = keeping()};
+}
+
+bool Commands::keeping() const {
+  return !_discarding && !_replaying;
 }
 
 const std::optional<std::string> &Commands::refused_piped() const {

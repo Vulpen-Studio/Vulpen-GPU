@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -55,10 +56,11 @@ public:
   // is recorded as from just before it, and end gives that to the step owning the group,
   // so it comes and goes with the step, and what ran between with no step stays.
   void join(std::size_t group);
-  // A view the line runs changes, as it was before its first change, and whether it is a
-  // project, as a step keeps an app's view whole only when the line named it, and else
-  // only what it hosts, while the line changed what is hosted.
-  void note(std::string_view name, bool project, const View &before);
+  // A view the line runs changes, as it was before its first change and as the change
+  // leaves it, and whether it is a project, as a step keeps an app's view whole only when
+  // the line named it, and else only what it hosts, while the line changed what is
+  // hosted. Changed by a line no step keeps, what it changed is stamped (stamp).
+  void note(std::string_view name, bool project, const View &before, const View &after);
   // A change of the line running that neither its views nor its files hold, as a
   // project's save point moving, which its owner makes again through the function: false
   // takes it back at undo, true makes it again at redo. None while no line runs.
@@ -78,6 +80,9 @@ private:
   class Recorded;
 
   static bool owns(const Step &step, std::size_t group);
+  void stamp(std::string_view view, bool project, const View &was, const View &is);
+  bool stamped(std::string_view view, std::string_view item, std::uint64_t moment) const;
+  void forget_stamps();
   void adopt(Step answer, std::optional<Groups> groups, std::uint64_t order);
   void drop_undone(const Step &step);
   [[noreturn]] void nothing(std::string_view view, bool again) const;
@@ -113,6 +118,11 @@ private:
   std::vector<Step> _done;             // the steps undo takes back, the newest last
   std::vector<Step> _undone;           // those it took back, which redo runs again
   std::uint64_t _steps = 0;            // the steps done so far, which orders them
+  // Each line's record and each stamp, counted, and when a line no step keeps last
+  // changed each item of an app's view, by `<view>\n<item>` (stamp).
+  std::uint64_t _moment = 0;
+  std::map<std::string, std::uint64_t, std::less<>> _later;
+  bool _restoring = false; // undo or redo puts views back, which is no later line
 };
 
 } // namespace VP
