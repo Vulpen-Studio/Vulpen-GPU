@@ -1185,7 +1185,8 @@ class Library final : public VP::Operator {
   // A use of each recipe a node inside was dropped from, with the params the view gives
   // it and the nodes inside it that differ from the recipe's, by their paths in it, and
   // the connections between them but those inside one use, which its recipe brings,
-  // named bare, as the library's are and a use names them (F-363).
+  // named bare where a reading takes them so, as the library's are and a use names them
+  // (F-363).
   void make_component(VP::FilePort &files,
                       const VP::View &graph,
                       const Copy &copy,
@@ -1240,6 +1241,11 @@ class Library final : public VP::Operator {
             return VP::within(outer_name(root, connection.name), use->name);
           }))
         continue;
+      // A name the recipe's reading would take for its own, empty as the node's or
+      // with the recipe's name in front, keeps that name in front, which a reading
+      // strips again; any other is written bare.
+      if (connection.name.empty() || VP::within(connection.name, name))
+        connection.name = outer_name(name, connection.name);
       connection.from.node = outer_name(name, connection.from.node);
       for (VP::Endpoint &to : connection.to)
         to.node = outer_name(name, to.node);

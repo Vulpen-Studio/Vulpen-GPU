@@ -549,6 +549,23 @@ void cases(Bench &bench) {
     rows.row("6 pair2 naming pair2.link, recipe drop outer pair.e -> " +
              frame.ran(dropped, {"outer", "pair.e"}, "projects/p/pair/e", rows) +
              " -> the load's check -> " + frame.cooked(rows));
+    // A connection named as the node it is in, as connect names one after its writer's
+    // port, or as the recipe made of it, which a reading would strip, keeps the recipe's
+    // name in front, so the recipe loads and prints as the node it was made of.
+    const std::vector<std::string_view> made_shown{"recipes/custom/link",
+                                                   "recipes/custom/twin"};
+    const std::string dropped_link =
+        frame.ran(dropped, {"pair", "link"}, made_shown, rows);
+    const std::string made_link = frame.ran(made, {"link", "link"}, made_shown, rows);
+    rows.row("7 pair dropped as link, recipe make link link -> " + dropped_link + " -> " +
+             made_link + " -> the load's check -> " + frame.cooked(rows));
+    frame.ran(dropped, {"pair", "twin"}, made_shown, rows);
+    apply(frame.project, "disconnect twin.link");
+    apply(frame.project, "connect twin twin.a.out twin.b.in");
+    const std::string made_twin = frame.ran(made, {"twin", "twin"}, made_shown, rows);
+    rows.row(
+        "8 pair dropped as twin, its connection named twin, recipe make twin twin -> " +
+        made_twin + " -> the load's check -> " + frame.cooked(rows));
   });
 
   // A copy of a view's node by its folder keeps each use's recorded print inside it, as
