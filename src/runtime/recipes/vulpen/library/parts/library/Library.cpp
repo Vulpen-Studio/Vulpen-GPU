@@ -546,7 +546,10 @@ class Library final : public VP::Operator {
   // The recipe word a node of a copy is added or set with: the own node's, the recipe the
   // copy came from; a use's inside it, the recipe it uses by its fingerprint as copied,
   // so a drop of a component can be made a recipe again, and its uses checked and
-  // synced, from the view alone (F-186); none for another.
+  // synced, from the view alone (F-186); none for another. A use that records its print
+  // already, as a view's node copied by its folder holds, keeps it, as the own node keeps
+  // its recipe's: a print of its files as they are now would hide a change made inside
+  // it since its drop, which a sync would then overwrite (F-365).
   static std::string recipe_word(VP::FilePort &files,
                                  const Copy &copy,
                                  const Inner &inner,
@@ -558,6 +561,8 @@ class Library final : public VP::Operator {
             .substr(0, inner.node.recipe.find(fingerprint_mark));
     if (used.empty())
       return {};
+    if (used.size() < inner.node.recipe.size())
+      return sendable("recipe", inner.node.recipe);
     return sendable("recipe",
                     std::format("{}{}{}",
                                 used,

@@ -500,6 +500,23 @@ void cases(Bench &bench) {
              dropped_d + " -> " + frame.ran(made, {"pair", "pair2"}, shown, rows));
   });
 
+  // A copy of a view's node by its folder keeps each use's recorded print inside it, as
+  // its own node keeps its recipe's: a change made inside a use since its drop reads as
+  // one in the copy too, and its sync is refused rather than overwrite it (F-365).
+  bench.check("Library.cpp/Library::recipe_word", [](Rows &rows) {
+    Framed frame(rows);
+    plant_pair(frame.recipes);
+    const std::filesystem::path pair = frame.place / "projects" / "p" / "pair";
+    const std::vector<std::string_view> shown{"projects/p/pair2"};
+    rows.row("1 pair -> " + frame.ran(dropped, {"pair"}, "projects/p/pair", rows));
+    Files::save(pair / "a" / "notes.txt", "mine\n");
+    Manifest::refresh(frame.project);
+    rows.row("2 pair.a's notes.txt changed, then recipe drop <pair's folder> pair2 -> " +
+             frame.ran(dropped, {pair.string() + "/", "pair2"}, shown, rows));
+    rows.row("3 the load's check -> " + frame.cooked(rows));
+    rows.row("4 sync pair2.a -> " + frame.ran(synced, {"pair2.a"}, shown, rows));
+  });
+
   // A drop's own connections are what it copied; but one an outside reader joined is
   // taken out of the copy, so the load warns the drop changed and a sync refuses, though
   // nothing inside it did (F-190). The fix moves these rows.
