@@ -94,15 +94,62 @@ recipe(Listed &listed, const std::filesystem::path &folder, std::string_view nam
   return {};
 }
 
+// A letter of a name in its small case, as NTFS and APFS fold names, for the alphabets
+// of Latin, Greek and Cyrillic, whose capitals sit at fixed steps from their small
+// letters; any other is itself. The Turkish dotted and dotless i fold apart, as there.
+inline char32_t folded(char32_t letter) {
+  const auto between = [&](char32_t first, char32_t last) {
+    return letter >= first && letter <= last;
+  };
+  if (between(U'A', U'Z') || (between(0xC0, 0xDE) && letter != 0xD7) ||
+      (between(0x391, 0x3AB) && letter != 0x3A2) || between(0x410, 0x42F))
+    return letter + 0x20;
+  if (between(0x400, 0x40F))
+    return letter + 0x50;
+  if (letter == 0x386 || letter == 0x38C) // Greek capitals with an accent: Ά, Ό
+    return letter == 0x386 ? 0x3AC : 0x3CC;
+  if (between(0x388, 0x38A) || between(0x38E, 0x38F)) // Έ Ή Ί, Ύ Ώ
+    return letter + (letter < 0x38E ? 0x25 : 0x3F);
+  if ((between(0x100, 0x12F) || between(0x132, 0x137) || between(0x14A, 0x177)) &&
+      letter % 2 == 0)
+    return letter + 1;
+  if ((between(0x139, 0x148) || between(0x179, 0x17E)) && letter % 2 == 1)
+    return letter + 1;
+  if (letter == 0x178)
+    return 0xFF;
+  return letter == 0x3C2 ? 0x3C3 : letter; // a word's last sigma, ς, is σ
+}
+
+// The letter UTF-8 holds at at, past which at moves; a byte that starts none is itself,
+// so a name in no encoding is read byte by byte.
+inline char32_t letter_at(std::string_view name, std::size_t &at) {
+  const auto lead = static_cast<unsigned char>(name[at++]);
+  const std::size_t more = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0;
+  if (more == 0 || at + more > name.size())
+    return lead;
+  char32_t letter = lead & (0x3F >> more);
+  for (std::size_t next = 0; next < more; ++next) {
+    const auto byte = static_cast<unsigned char>(name[at + next]);
+    if ((byte & 0xC0) != 0x80)
+      return lead;
+    letter = (letter << 6) | (byte & 0x3F);
+  }
+  at += more;
+  return letter;
+}
+
 // Whether two names are one on Windows' and macOS' file systems, which read a name's
 // letters alike but for case: so a part asking whether a name is taken refuses one a
-// checkout there could not hold beside the other, on every system (F-234).
+// checkout there could not hold beside the other, on every system (F-234), Über beside
+// über too (F-360). macOS also reads a letter written whole or as its base and accent as
+// one, which this does not tell.
 inline bool same_name(std::string_view one, std::string_view other) {
-  const auto lower = [](char byte) {
-    return byte >= 'A' && byte <= 'Z' ? static_cast<char>(byte - 'A' + 'a') : byte;
-  };
-  return std::ranges::equal(
-      one, other, [&](char a, char b) { return lower(a) == lower(b); });
+  std::size_t at_one = 0;
+  std::size_t at_other = 0;
+  while (at_one < one.size() && at_other < other.size())
+    if (folded(letter_at(one, at_one)) != folded(letter_at(other, at_other)))
+      return false;
+  return at_one == one.size() && at_other == other.size();
 }
 
 // The name a folder lists, as listed, a folder's with its / after it, that is one with

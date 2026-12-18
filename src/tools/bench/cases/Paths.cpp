@@ -199,6 +199,43 @@ void cases(Bench &bench) {
                       escaped(name),
                       escaped(here(recipe(listed, root / "projects/a", name), root))));
   });
+
+  // Names one on Windows' and macOS' file systems, which fold every letter with a case:
+  // Über beside über too, not A-Z alone (F-360). The Turkish i, ß and a letter written as
+  // its base and accent stay apart, as noted.
+  bench.check("Paths.h/same_name", [](Rows &rows) {
+    const std::vector<std::pair<std::string_view, std::string_view>> pairs{
+        {"foo.cpp", "FOO.CPP"},
+        {"\xc3\xbc"
+         "ber.frag",
+         "\xc3\x9c"
+         "ber.frag"},
+        {"\xc3\x89t\xc3\xa9", "\xc3\xa9t\xc3\xa9"},
+        {"\xc5\xb8", "\xc3\xbf"},
+        {"\xc5\x81\xc3\xb3"
+         "d\xc5\xba",
+         "\xc5\x82\xc3\xb3"
+         "d\xc5\xba"},
+        {"\xce\xa3\xce\xbf\xcf\x86\xce\xaf\xce\xb1",
+         "\xcf\x83\xce\xbf\xcf\x86\xce\xaf\xce\xb1"},
+        {"\xcf\x82", "\xce\xa3"},
+        {"\xce\x86\xce\x8f", "\xce\xac\xcf\x8e"},
+        {"\xd0\x9c\xd0\xbe\xd1\x81\xd0\xba\xd0\xb2\xd0\xb0",
+         "\xd0\xbc\xd0\xbe\xd1\x81\xd0\xba\xd0\xb2\xd0\xb0"},
+        {"\xd0\x81\xd0\xb6", "\xd1\x91\xd0\xb6"},
+        {"\xc4\xb0", "i"},
+        {"\xc3\x9f", "ss"},
+        {"\xc3\xa9", "e\xcc\x81"},
+        {"\xc3\xa9", "\xc3\xa8"},
+        {"foo", "foobar"},
+        {"\xff", "\xff"},
+        {"a\xc3", "A\xc3"},
+        {"", ""},
+    };
+    for (const auto &[one, other] : pairs)
+      rows.row(std::format(
+          "{} {} -> {}", escaped(one), escaped(other), same_name(one, other)));
+  });
 }
 
 } // namespace VP::bench
