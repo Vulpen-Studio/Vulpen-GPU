@@ -1645,6 +1645,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       return seating == way.end() || !seating->gives_none(1 - seating->half);
     };
     std::erase_if(_maximized.splits, off);
+    std::erase_if(_maximized.hid, off);
     std::erase_if(_maximized.seated,
                   [&](const HeldDock &dock) { return !seating_of(view, dock.split); });
   }
@@ -1658,6 +1659,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   bool seated_held(std::string_view split) const {
     return std::ranges::find(_maximized.seated, split, &HeldDock::split) !=
            _maximized.seated.end();
+  }
+
+  // Whether a dock above a seat bounds nothing in the room a maximize holds: one the
+  // maximize gave its panel's half all of, or one that gave it all before, giving the
+  // seat's side all now (F-366).
+  bool held_by(const Seating &seating) const {
+    return seating.gives_none(1 - seating.half) &&
+           (held_split(seating.split) ||
+            std::ranges::find(_maximized.hid, seating.split) != _maximized.hid.end());
   }
 
   // Whether a seat is in the room a maximize holds, still_maximized read first: the
@@ -2481,8 +2491,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::erase(others, panel);
     keep_places(view, others);
     for (const Seating &seating : way) {
-      if (all(seating))
+      if (all(seating)) {
+        if (!held_split(seating.split) && !seated_held(seating.split) &&
+            std::ranges::find(_maximized.hid, seating.split) == _maximized.hid.end())
+          _maximized.hid.push_back(seating.split);
         continue;
+      }
       if (!seating.gives_none(seating.half))
         _ratios[seating.split] = seating.ratio;
       if (!held_split(seating.split))
@@ -2516,7 +2530,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // a maximize leaves it, at the ratio a show gives it back. Ratios alone, as the lines
   // so far left them, so a line reads it before any frame laid the docks out. Held: a
   // seat in the room a maximize holds, read as it is now, each dock the maximize gave
-  // the room all of bounding nothing (F-366).
+  // the room all of, or that gave it all before, bounding nothing (F-366).
   std::pair<float, float> shown_place(const VP::View &view,
                                       std::string_view seat,
                                       glm::length_t along,
@@ -2525,9 +2539,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     for (std::optional<Seating> seating = seating_of(view, seat); seating;
          seating = seating_of(view, seating->split))
       if (const std::optional<Cut> cut = cut_written(view, seating->split);
-          cut && cut->along == along &&
-          !(held && seating->gives_none(1 - seating->half) &&
-            held_split(seating->split))) {
+          cut && cut->along == along && !(held && held_by(*seating))) {
         const float ratio = cut->ratio > 0.0f && cut->ratio < 1.0f
                                 ? cut->ratio
                                 : kept_ratio(view, seating->split);
@@ -5041,12 +5053,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::map<std::string, bool, std::less<>> _terminals_seen; // whether it held a chat
   bool _swept = false; // the decks, since the last rebuild
   // A dock's ratio before it hid a half, by its split, so showing it gives it back; and
-  // the panel maximized last, with the splits its maximize gave the panel's half all of
-  // and each dock seated in its room while it held, with its axis, a share of that room
-  // until the maximize ends. Part memory, as the places are: an undo of the restore, a
-  // restart, a replay of a log, a live swap or another panel's maximize forgets it, and
-  // those docks then stay shares of the room the maximize held, so the next restore
-  // leaves a half small (F-366).
+  // the panel maximized last, with the splits its maximize gave the panel's half all of,
+  // those on its way that gave it all before, and each dock seated in its room while it
+  // held, with its axis, a share of that room until the maximize ends. Part memory, as
+  // the places are: an undo of the restore, a restart, a replay of a log, a live swap
+  // or another panel's maximize forgets it, and those docks then stay shares of the room
+  // the maximize held, so the next restore leaves a half small (F-366).
   std::map<std::string, float, std::less<>> _ratios;
   struct HeldDock {
     std::string split;
@@ -5054,7 +5066,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   };
   struct Maximized {
     std::string panel;
-    std::vector<std::string> splits;
+    std::vector<std::string> splits, hid;
     std::vector<HeldDock> seated;
   };
   Maximized _maximized;
