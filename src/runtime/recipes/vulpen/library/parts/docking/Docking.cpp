@@ -1700,9 +1700,19 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return false;
   }
 
-  // A dock a move or a split seated, in the room a maximize holds or not, a share of that
-  // room or of the whole, so that maximize's end moves it or leaves it.
-  void hold_seated(const std::string &split, glm::length_t along, bool held) {
+  // The dock seating a panel a move or a split seated, in the room a maximize holds or
+  // not, a share of that room or of the whole, so that maximize's end moves it or leaves
+  // it: read once keep_outermost named the docks as they stay, as that may swap the one
+  // seating the panel with the outermost (F-366).
+  void hold_seated(const VP::View &view,
+                   const std::string &panel,
+                   glm::length_t along,
+                   bool held) {
+    const std::optional<Seating> seating =
+        seating_of(view, panel + std::string(bar_node));
+    if (!seating)
+      return;
+    const std::string &split = seating->split;
     std::erase_if(_maximized.seated,
                   [&](const HeldDock &dock) { return dock.split == split; });
     if (held)
@@ -3707,7 +3717,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          : ratio));
     keep_outermost(call, outermost);
     rescale_beside(call, panel, across ? 0 : 1, was, held);
-    hold_seated(split, across ? 0 : 1, held);
+    hold_seated(*call.view(_view), panel, across ? 0 : 1, held);
     fit(call, {panel}, {});
   }
 
@@ -3786,6 +3796,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _ratios[now] = kept.mapped();
     if (!other.empty())
       _ratios[was.split] = other.mapped();
+    // The maximize's record names docks so too, each by the place it holds (F-366).
+    for (std::string &split : _maximized.splits)
+      split = swapped(split);
+    for (std::string &split : _maximized.hid)
+      split = swapped(split);
+    for (HeldDock &dock : _maximized.seated)
+      dock.split = swapped(dock.split);
   }
 
   // A split's halves seat the panel and the target, the panel at the side given, each by
@@ -4238,7 +4255,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                     {panel + std::string(hit_node), std::string(items_port)}}});
     keep_outermost(call, outermost);
     rescale_beside(call, panel, along, was, held);
-    hold_seated(dock + std::string(split_node), along, held);
+    hold_seated(*call.view(_view), panel, along, held);
     fit(call, {panel}, {});
   }
 
