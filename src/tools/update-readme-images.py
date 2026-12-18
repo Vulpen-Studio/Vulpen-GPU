@@ -281,6 +281,24 @@ DETAILS = {
                          "ide: zoom reset", *zoom(5), "ide: focus"],
     "graph-ide": [*zoom_out(3), *INSIDE_IDE, *pause(5), "ide: focus"],
 }
+# The ide at work, a run of its own: the graph wide over the rest, the tree thin beside it,
+# two boxes showing previews the terminal asked for; under them the terminal, a panel of
+# conversations and the project. The plus of the terminal's panel starts a conversation,
+# whose tab then splits off into a panel of its own; a tab split off shows no welcome, so
+# that panel's plus starts a second, which does. The editor stays hidden, for the room.
+IDE_AT_WORK = {
+    "ide": [*CLEAR, *typed("view load ray-cubes"), *HELD,
+            *panels("hide", "editor", desk=RAYS),
+            f"ide: panel move {RAYS}.output-panel {RAYS}.terminal-panel right 0.34",
+            f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("info rays"),
+            *typed("graph preview tone.picture"),
+            *typed("graph preview rays/Rays.comp 1-8"),
+            f"ide: panel move {RAYS}.terminal-panel {RAYS}.terminal-panel middle", *pause(3),
+            f"ide: panel move {RAYS}.terminal-panel {RAYS}.terminal-panel right 0.5",
+            f"ide: panel move {RAYS}.terminal2-panel {RAYS}.terminal2-panel middle",
+            *pause(3), *ratio("top", 0.14, RAYS), *ratio("dock", 0.45, RAYS), *zoom(2),
+            "ide: focus"],
+}
 
 
 def level(folder: str, steps: int) -> list[str]:
@@ -345,7 +363,7 @@ CLOSING = {"strip-closing": ["view load life", "param set engine generations 20"
                              "param set camera target 0,-1,0", "ide: mode perform",
                              "ide: focus"]}
 README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"),
-                           Run(DETAILS), Run(DIVE, size=WIDE),
+                           Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
                            Run(NO_GPU, size="2400x300"), Run(GRAPHS, size="340x300"),
                            Run(CLOSING, size="2400x200")),
                   {"tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
@@ -383,9 +401,11 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
     (into / "setup.txt").write_text(SETUP, encoding="utf-8")
     said = into / "said.txt"
     # No display, so a scene that would open a window fails loud instead of covering the
-    # person's screen.
+    # person's screen. No Claude Code either, as the tests set it: the ai part fetches the
+    # plan's use for a terminal shown, which would put the person's in a picture, and when
+    # it comes depends on the clock.
     env = {key: value for key, value in os.environ.items()
-           if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
+           if key not in ("DISPLAY", "WAYLAND_DISPLAY")} | {"VULPEN_CLAUDE": ""}
     files = (into / f"{count}" for count in itertools.count())
     with said.open("w") as out:
         vulpen = subprocess.Popen([binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--size",

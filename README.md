@@ -180,6 +180,9 @@ We call it fractal development: in a running Vulpen you develop your own project
 
 `./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel: drag its tab to move it. Double-click a file in the tree or in the graph to open it, and change it while the project runs.
 
+![The ide: the file tree beside the graph of ray-cubes, two of its boxes showing previews; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
+*The graph shows a node's image, or rows of a file, in its box, as `graph preview` asks. Beside the terminal, `ai` holds conversations with Claude Code on your own login.*
+
 <details>
 <summary><b>Perform mode, the graph of a whole repository, and the ide inside its own graph</b></summary>
 
