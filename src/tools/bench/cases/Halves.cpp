@@ -709,6 +709,22 @@ void cases(Bench &bench) {
          {{{0.5f, 1.0f}, {0.325f, 0.65f}}},
          "the output hid, the notes' seam above it dragged to 0.5, the output's own seam "
          "ending at the dock's: the notes keep their size, the graph gives");
+    // A bound on the panel's high side, nested: its place starts at a parent's seam,
+    // where the panel hid, not at the room's end, so the push adds no seam's share.
+    const auto beside_editor = [](float pair, float rest) {
+      return docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                    {"top", "x", 0.5f, {"left.split", "side.split"}},
+                    {"left", "x", 0.125f, {"tree-panel.bar", "pair.split"}},
+                    {"pair", "x", pair, {"editor-panel.bar", "rest.split"}},
+                    {"rest", "x", rest, {"copy-panel.bar", "notes-panel.bar"}},
+                    {"side", "y", 0.325f, {"graph-panel.bar", "output-panel.bar"}}});
+    };
+    push(beside_editor(0.0f, 0.2f),
+         beside_editor(0.3f, 0.2f),
+         "editor",
+         {{{0.125f, 0.3f}, {0.0f, 0.65f}}},
+         "the editor hid, the copy's seam dragged to 0.2, the editor's own seam starting "
+         "at the tree's: the copy keeps its size, the notes give");
     push(desk(1.0f, 1.0f, 0.0f, 0.325f),
          desk(0.041f, 0.5f, 0.125f, 0.325f),
          "terminal",
