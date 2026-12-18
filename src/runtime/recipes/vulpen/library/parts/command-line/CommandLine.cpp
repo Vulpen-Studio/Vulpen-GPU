@@ -1266,6 +1266,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       drift();
     if (!focused())
       _control = false;
+    if (std::exchange(_had_focus, focused()) && !focused())
+      left();
     if (grid().room)
       for (const VP::Event &event : _typed->to(_name))
         edit(frame, event);
@@ -2293,6 +2295,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       drop_head();
     else if (_window)
       frame.commands().send("focus");
+  }
+
+  // The focus went to another node: the sticky word the own tab kept for a conversation,
+  // as ai while it talks in #3, goes, as escape takes it, so a line typed once the person
+  // comes back runs as typed, not as words to claude (V06). A conversation's tab keeps
+  // its ai, which is what the tab is for.
+  void left() {
+    if (_chats_alone)
+      return;
+    in_tab(_kept_tabs.own(), [&] {
+      if ((_kept_tabs.own().chat != 0 || chat_begun(_field.line) > 0) &&
+          sticky_head(_field.line) > 0)
+        drop_head();
+    });
   }
 
   // A line that holds only a sticky word, as ai a tab talking in a conversation kept,
@@ -5474,6 +5490,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::optional<std::uint64_t> _pressed;
   bool _refused = false;
   bool _control = false; // held, so c copies the selection and v pastes
+  bool _had_focus = false; // the frame before, so it sees the focus leave
   // Shift held, as the window says whatever part has the focus: the wheel scrolls across,
   // and a press stretches a selection.
   bool _shift_held = false;
