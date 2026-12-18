@@ -7,9 +7,11 @@ takes none. Each run is the cli hosting the ide with no window (V07), at a windo
 in a theme of its own, from a copy of the repository, so no person's .vulpen/ arrangement
 shows and nothing the run saves reaches the tree. Each scene is lines a person could type
 (V06), sent on standard input; then the snapshot part saves the ide's window as a PNG. An
-animation joins pictures a run took into one animated PNG. A picture is written only when
-its bytes changed. The build runs it on the driver its tests take, where it names one, so
-every machine takes the same bytes; run by hand, it takes the caller's (VK_DRIVER_FILES).
+animation joins pictures a run took into one animated PNG, and a row sets pictures side by
+side in one PNG. A picture is written only when its bytes changed. The build runs it on
+the driver its tests take, where it names one, so every machine takes the same bytes; run
+by hand, it takes the caller's (VK_DRIVER_FILES). A row's bytes follow zlib's too, which
+compresses it: a machine whose zlib packs otherwise, as zlib-ng does, writes them anew.
 
 With --hero-avif, run by hand, it records the hero's animation instead: the hero scene
 with the cubes turning, frame by frame, encoded by ffmpeg into docs/images/hero.avif.
@@ -70,12 +72,22 @@ class Animation:
 
 
 @dataclass(frozen=True)
+class Row:
+    """Pictures of one height, side by side in one PNG, left to right, each cut by as many
+    rows at its top and its bottom; they show there alone, as no file of their own."""
+    frames: tuple[str, ...]
+    top: int = 0
+    bottom: int = 0
+
+
+@dataclass(frozen=True)
 class Pictures:
-    """What a README shows: the runs that take its pictures, the animations joined from
-    them, and the folder both are written into."""
+    """What a README shows: the runs that take its pictures, the animations and rows joined
+    from them, and the folder all are written into."""
     folder: Path
     runs: tuple[Run, ...]
     animations: dict[str, Animation] = field(default_factory=dict)
+    rows: dict[str, Row] = field(default_factory=dict)
 
 
 def typed(line: str) -> list[str]:
@@ -293,10 +305,52 @@ DIVE = {
     "level-6": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/parts/graph/", 1)],
     "level-7": [*INSIDE_IDE, *pause(5), "ide: focus"],
 }
+# The strips between the README's sections, each as wide as the hero, so a page shows them
+# at its scale. Each ends with the pointer at rest where no tooltip shows: the menubar's
+# empty middle.
+REST = ["input pointer 1200 2"]
+
+
+def beside(moved: str, target: str, side: str, share: float) -> str:
+    """A ray-cubes panel moved beside another, taking that share of its room."""
+    return f"ide: panel move {RAYS}.{moved}-panel {RAYS}.{target}-panel {side} {share}"
+
+
+# Drawn with no GPU: the terminal answering gpu, as the build takes it on lavapipe, beside
+# ray-cubes, the output panel alone first, so the move's share is of a room known. The
+# wheel over the output panel zooms the render until it covers the pane, with interact
+# off a few frames first, so the wheel reaches the picture. Its picture moves when the
+# pinned driver's version does, as the answer names it.
+NO_GPU = {"strip-no-gpu": [
+    *CLEAR, "view load ray-cubes", *HELD,
+    *panels("hide", "tree", "editor", "graph", "terminal", desk=RAYS),
+    beside("terminal", "output", "left", 0.5), f"ide: focus {RAYS}.terminal.command-line",
+    *typed("gpu"), *zoom(7), "ide: param unset ide.panes interact", *pause(5),
+    *scroll(1801, 173, 16, 2400), "ide: param set ide.panes interact yes", *REST,
+    "ide: focus"]}
+# The triangles' graphs, in the order the README's table gives them, each at home in a
+# window a seventh of the strip, its view closed before the next loads, so the menubar
+# names only the cli and the one shown. The row cuts the menubar above the graph's tab
+# and the graph's bar below it, which crowd a window this narrow.
+TRIANGLES = ("triangle-shaders", "triangle-wire", "triangle-compute", "triangle",
+             "triangle-points", "triangle-files", "triangle-twin")
+GRAPHS = {f"triangles-{name}": [*(["view close"] if at else []), f"view load {name}",
+                                *panels("maximize", "graph", desk=f"ide.desks.{name}"),
+                                *pause(3), *REST, "ide: focus"]
+          for at, name in enumerate(TRIANGLES)}
+# The closing band: life's sphere far off through a long lens, aimed at its top, so the
+# cells rise across the band as a horizon, held after a set count of generations.
+CLOSING = {"strip-closing": ["view load life", "param set engine generations 20",
+                             "param set camera lens 150", "param set camera eye 0,0,-6",
+                             "param set camera target 0,-1,0", "ide: mode perform",
+                             "ide: focus"]}
 README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"),
-                           Run(DETAILS), Run(DIVE, size=WIDE)),
+                           Run(DETAILS), Run(DIVE, size=WIDE),
+                           Run(NO_GPU, size="2400x300"), Run(GRAPHS, size="340x300"),
+                           Run(CLOSING, size="2400x200")),
                   {"tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
-                   "dive": Animation(tuple(DIVE), 2200)})
+                   "dive": Animation(tuple(DIVE), 2200)},
+                  {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28)})
 
 
 def copy_tree(into: Path) -> None:
@@ -511,6 +565,31 @@ def animated(pictures: list[bytes], delay_ms: int | tuple[int, ...]) -> bytes:
     return b"".join(out)
 
 
+# A row is compressed, as a strip stored whole would weigh megabytes, at a level fixed
+# here, so its bytes follow from the pictures and zlib alone.
+ROW_LEVEL = 9
+
+
+def joined(pictures: list[bytes], top: int = 0, bottom: int = 0) -> bytes:
+    """The pictures side by side as one PNG, each row of pixels theirs end to end, but the
+    top and bottom rows cut, unfiltered and compressed at ROW_LEVEL."""
+    read = [chunks(picture) for picture in pictures]
+    heads = [struct.unpack(">IIBBBBB", found[0][1]) for found in read]
+    if len({head[1:] for head in heads}) != 1:
+        sys.exit("a row's pictures differ in height or format")
+    _, height, depth, color, _, _, interlace = heads[0]
+    if depth != 8 or color not in (2, 6) or interlace:
+        sys.exit("a row's pictures are RGB or RGBA, 8 bits a channel, not interlaced")
+    size = 3 if color == 2 else 4
+    rows = [unfiltered(found, head[0], size)[top:height - bottom]
+            for found, head in zip(read, heads)]
+    data = b"".join(b"\0" + b"".join(parts) for parts in zip(*rows))
+    header = struct.pack(">IIBBBBB", sum(head[0] for head in heads), height - top - bottom,
+                         depth, color, 0, 0, 0)
+    return b"".join([PNG, chunk(b"IHDR", header),
+                     chunk(b"IDAT", zlib.compress(data, ROW_LEVEL)), chunk(b"IEND", b"")])
+
+
 def write(binary: Path, pictures: Pictures) -> None:
     taken: dict[str, bytes] = {}
     with tempfile.TemporaryDirectory(prefix="vulpen-images-") as folder:
@@ -522,7 +601,10 @@ def write(binary: Path, pictures: Pictures) -> None:
     for name, animation in pictures.animations.items():
         taken[name] = animated([taken[frame] for frame in animation.frames],
                                animation.delay_ms)
-    frames = {frame for animation in pictures.animations.values() for frame in animation.frames}
+    for name, row in pictures.rows.items():
+        taken[name] = joined([taken[frame] for frame in row.frames], row.top, row.bottom)
+    frames = {frame for joint in (*pictures.animations.values(), *pictures.rows.values())
+              for frame in joint.frames}
     pictures.folder.mkdir(parents=True, exist_ok=True)
     for name, data in taken.items():
         if name not in frames:  # a frame shows in its animation alone

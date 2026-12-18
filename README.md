@@ -41,22 +41,15 @@
 
 ## What you get
 
-<table>
-<tr>
-<td width="33%" valign="top">
-<img src="docs/images/tile-graph.png" alt="The graph inside the first bounce of the ray-cubes example: trace, shadow, shade and reflect, and the wires between them" /><br />
-<b>Programs are graphs.</b><br /> A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
-</td>
-<td width="33%" valign="top">
-<img src="docs/images/tile-code.png" alt="Rays.comp, the compute shader that casts a ray a pixel in the ray-cubes example, its pass block's connections from the camera and to the first bounce" /><br />
-<b>C++ and GLSL meet by name.</b><br /> A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
-</td>
-<td width="33%" valign="top">
-<img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" /><br />
-<b>Every action is a command.</b><br /> Anything the ide does, its presses and drags included, can be typed, scripted with <code>--source</code>, or replayed from a log, with no window at all.
-</td>
-</tr>
-</table>
+<p align="center">
+  <img src="docs/images/tile-graph.png" alt="The graph inside the first bounce of the ray-cubes example: trace, shadow, shade and reflect, and the wires between them" width="32%" />
+  <img src="docs/images/tile-code.png" alt="Rays.comp, the compute shader that casts a ray a pixel in the ray-cubes example, its pass block's connections from the camera and to the first bounce" width="32%" />
+  <img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" width="32%" />
+</p>
+
+- **Programs are graphs.** A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
+- **C++ and GLSL meet by name.** A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
+- **Every action is a command.** Anything the ide does, its presses and drags included, can be typed, scripted with `--source`, or replayed from a log, with no window at all.
 
 ## Features
 
@@ -97,6 +90,8 @@ In the ide's terminal, type `view load ray-cubes`, then double-click a file in t
 
 ### Your own node
 
+<img src="docs/images/strip-triangles.png" alt="The graphs of the seven triangle projects in projects/triangles, each one idea further than the last" width="100%" />
+
 Now make your own, in the same terminal:
 
 1. **Start a project.** `view new hello` makes the project `hello` in `projects/`, and the lines you type go to it from now on.
@@ -108,6 +103,8 @@ Two rules carry all data:
 
 - **Inside a node, files join by name.** `node.value<float>("phase")` in `Sway.cpp` fills `float phase;` in `Sway.vert`.
 - **Between nodes, a wire joins them.** `connect wave.results echo.values` hands node `wave`'s results to node `echo`, and `view save` writes it into the manifest.
+
+<img src="docs/images/strip-two-rules.svg" alt="Inside a node, phase in Sway.cpp fills phase in Sway.vert by name; between nodes, a wire hands wave's results to echo's values" width="100%" />
 
 **Try more.** Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment one number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
 
@@ -238,6 +235,8 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 
 `python3 src/tools/check.py quick`, or `python src\tools\check.py quick` on Windows, configures, builds and tests in about a minute, as CI does on every push. The tests run on lavapipe, Mesa's Vulkan on the CPU, so they need no GPU.
 
+<img src="docs/images/strip-no-gpu.png" alt="The terminal answering gpu with lavapipe's device, llvmpipe on the CPU, beside ray-cubes as it draws there" width="100%" />
+
 <details>
 <summary><b>Every way to run, build and check</b></summary>
 
@@ -272,6 +271,8 @@ The tests run headless, and on lavapipe the `wave` golden reads the same on ever
 
 Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
 
+<img src="docs/images/strip-closing.png" alt="Game of Life's cells round a sphere, rising like a horizon" width="100%" />
+
 ## License
 
 *"Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."* Matthew 5:16
@@ -285,4 +286,4 @@ Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any projec
 
 </details>
 
-<sub>Every release build takes these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`.</sub>
+<sub>Every release build takes most of these pictures anew: [`src/tools/update-readme-images.py`](src/tools/update-readme-images.py) replays the commands that make each, and the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves the ide's window, with no window open. The hero's animation comes from the same tool, run by hand with `--hero-avif`, and the two rules are drawn.</sub>

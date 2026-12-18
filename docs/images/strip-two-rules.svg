@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="2400" height="300" viewBox="0 0 2400 300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace">
+<rect width="2400" height="300" fill="#191919"/>
+<g stroke="#242424" stroke-width="2"><line x1="1240" y1="0" x2="1240" y2="300"/><line x1="1300" y1="0" x2="1300" y2="300"/><line x1="1360" y1="0" x2="1360" y2="300"/><line x1="1420" y1="0" x2="1420" y2="300"/><line x1="1480" y1="0" x2="1480" y2="300"/><line x1="1540" y1="0" x2="1540" y2="300"/><line x1="1600" y1="0" x2="1600" y2="300"/><line x1="1660" y1="0" x2="1660" y2="300"/><line x1="1720" y1="0" x2="1720" y2="300"/><line x1="1780" y1="0" x2="1780" y2="300"/><line x1="1840" y1="0" x2="1840" y2="300"/><line x1="1900" y1="0" x2="1900" y2="300"/><line x1="1960" y1="0" x2="1960" y2="300"/><line x1="2020" y1="0" x2="2020" y2="300"/><line x1="2080" y1="0" x2="2080" y2="300"/><line x1="2140" y1="0" x2="2140" y2="300"/><line x1="2200" y1="0" x2="2200" y2="300"/><line x1="2260" y1="0" x2="2260" y2="300"/><line x1="2320" y1="0" x2="2320" y2="300"/><line x1="2380" y1="0" x2="2380" y2="300"/><line x1="1200" y1="30" x2="2400" y2="30"/><line x1="1200" y1="90" x2="2400" y2="90"/><line x1="1200" y1="150" x2="2400" y2="150"/><line x1="1200" y1="210" x2="2400" y2="210"/><line x1="1200" y1="270" x2="2400" y2="270"/></g>
+<line x1="1200" y1="24" x2="1200" y2="276" stroke="#595959" stroke-width="2"/>
+<text x="70" y="36" fill="#898d93" font-size="24" font-weight="normal" text-anchor="start">inside a node, by name</text>
+<text x="1240" y="36" fill="#898d93" font-size="24" font-weight="normal" text-anchor="start">between nodes, by wire</text>
+<rect x="70" y="60" width="680" height="200" rx="6" fill="#242424" stroke="#595959" stroke-width="2"/>
+<rect x="70" y="60" width="169" height="48" rx="6" fill="#191919"/>
+<text x="90" y="93" fill="#bc95ed" font-size="26" font-weight="normal" text-anchor="start">Sway.cpp</text>
+<text x="94" y="152" font-size="26" textLength="435.2" lengthAdjust="spacingAndGlyphs"><tspan fill="#bc95ed">void </tspan><tspan fill="#d6d9dc">bind(VP::Bind &amp;node) {</tspan></text>
+<text x="94" y="192" font-size="26" textLength="612.6" lengthAdjust="spacingAndGlyphs"><tspan fill="#d6d9dc">  _phase = node.value&lt;</tspan><tspan fill="#6ccbd3">float</tspan><tspan fill="#d6d9dc">&gt;(</tspan><tspan fill="#aad37c">"phase"</tspan><tspan fill="#d6d9dc">);</tspan></text>
+<text x="94" y="232" font-size="26" textLength="16.1" lengthAdjust="spacingAndGlyphs"><tspan fill="#d6d9dc">}</tspan></text>
+<rect x="574" y="168" width="89" height="36" rx="4" fill="none" stroke="#b3d3ff" stroke-width="3"/>
+<rect x="870" y="60" width="320" height="200" rx="6" fill="#242424" stroke="#595959" stroke-width="2"/>
+<rect x="870" y="60" width="185" height="48" rx="6" fill="#191919"/>
+<text x="890" y="93" fill="#61ceb3" font-size="26" font-weight="normal" text-anchor="start">Sway.vert</text>
+<text x="894" y="152" font-size="26" textLength="225.7" lengthAdjust="spacingAndGlyphs"><tspan fill="#bc95ed">uniform </tspan><tspan fill="#d6d9dc">Pass {</tspan></text>
+<text x="894" y="192" font-size="26" textLength="225.7" lengthAdjust="spacingAndGlyphs"><tspan fill="#6ccbd3">  float </tspan><tspan fill="#d6d9dc">phase</tspan><tspan fill="#d6d9dc">;</tspan></text>
+<text x="894" y="232" font-size="26" textLength="112.8" lengthAdjust="spacingAndGlyphs"><tspan fill="#d6d9dc">} pass;</tspan></text>
+<rect x="1019" y="168" width="89" height="36" rx="4" fill="none" stroke="#b3d3ff" stroke-width="3"/>
+<path d="M 618 204 C 618 290, 1063 290, 1063 204" fill="none" stroke="#b3d3ff" stroke-width="3" stroke-dasharray="8 6"/>
+<rect x="1420" y="50" width="300" height="182" fill="#242424" stroke="#7cb3f3" stroke-width="2"/>
+<rect x="1421" y="51" width="298" height="46" fill="#7cb3f3" fill-opacity="0.45"/>
+<text x="1436" y="83" fill="#b3d3ff" font-size="26" font-weight="normal" text-anchor="start">wave</text>
+<text x="1696" y="126" fill="#c4c7cb" font-size="26" font-weight="normal" text-anchor="end">results</text>
+<rect x="1713" y="110" width="14" height="14" fill="#7cb3f3"/>
+<text x="1436" y="166" fill="#bc95ed" font-size="26" font-weight="normal" text-anchor="start">Wave.cpp</text>
+<text x="1436" y="206" fill="#59aace" font-size="26" font-weight="normal" text-anchor="start">Wave.comp</text>
+<rect x="1980" y="50" width="300" height="182" fill="#242424" stroke="#7cb3f3" stroke-width="2"/>
+<rect x="1981" y="51" width="298" height="46" fill="#7cb3f3" fill-opacity="0.45"/>
+<text x="1996" y="83" fill="#b3d3ff" font-size="26" font-weight="normal" text-anchor="start">echo</text>
+<text x="2004" y="126" fill="#c4c7cb" font-size="26" font-weight="normal" text-anchor="start">values</text>
+<rect x="1973" y="110" width="14" height="14" fill="#7cb3f3"/>
+<text x="1996" y="166" fill="#bc95ed" font-size="26" font-weight="normal" text-anchor="start">Echo.cpp</text>
+<text x="1996" y="206" fill="#59aace" font-size="26" font-weight="normal" text-anchor="start">Echo.comp</text>
+<path d="M 1720 117 H 1850 V 117 H 1980" fill="none" stroke="#7cb3f3" stroke-width="4"/>
+<text x="1850" y="272" fill="#d6d9dc" font-size="24" font-weight="normal" text-anchor="middle">connect wave.results echo.values</text>
+</svg>
