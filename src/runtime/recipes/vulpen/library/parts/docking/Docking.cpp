@@ -202,13 +202,16 @@ struct Divider {
   std::uint32_t size = 0;
 };
 
-// A dock's split as the docks lay it out: where its area is, its axis and its ratio, and
-// so its seam, which a drag moves.
+// A dock's split as the docks lay it out: where its area is, the whole its ratio counts
+// in, a desk's room, or its area, its axis and its ratio, and so its seam, which a drag
+// moves.
 struct Seam {
   std::string split;
   VP_VIEW::Rect area;
+  VP_VIEW::Rect whole;
   glm::length_t along = 0;
   float ratio = 0.0f;
+  bool counts_whole = false; // its whole connected
 };
 
 // The dock's split seating a node, by the node its area endpoint names, as ide.top.split
@@ -270,6 +273,47 @@ std::optional<Seating> seating_of(const VP::View &view, std::string_view seated)
     if (const std::string_view ratio = param_value(*node, "split.ratio"); !ratio.empty())
       seating.ratio = number<float>(ratio);
   return seating;
+}
+
+// A dock's split as the view the lines so far left holds it, as written, its dock's
+// split.axis and split.ratio, or as it runs, its own; none for a node no dock's split.
+std::optional<Cut> cut_written(const VP::View &view, std::string_view node) {
+  if (!node.ends_with(split_node))
+    return std::nullopt;
+  const std::string_view ratio = held_param(view, node, "ratio");
+  return Cut{.along = held_param(view, node, "axis") == "y" ? 1 : 0,
+             .ratio = ratio.empty() ? even : number<float>(ratio)};
+}
+
+// Where a seat lies along an axis in the whole its docks count in, as ratios of it:
+// from the nearest seam of a dock above it before it to the nearest after, else the
+// whole's ends. Ratios alone, so a line reads it before any frame laid the docks out.
+std::pair<float, float>
+place_in_whole(const VP::View &view, std::string_view seat, glm::length_t along) {
+  std::pair<float, float> place{0.0f, 1.0f};
+  for (std::optional<Seating> seating = seating_of(view, seat); seating;
+       seating = seating_of(view, seating->split))
+    if (const std::optional<Cut> cut = cut_written(view, seating->split);
+        cut && cut->along == along) {
+      if (seating->half == 0)
+        place.second = std::min(place.second, cut->ratio);
+      else
+        place.first = std::max(place.first, cut->ratio);
+    }
+  return place;
+}
+
+// A share of a seat's place along an axis as a ratio of that whole, in the steps param
+// set keeps, so a dock a move puts there divides that place as the share asks.
+float in_whole(const VP::View &view,
+               std::string_view seat,
+               glm::length_t along,
+               float share) {
+  const auto [low, high] = place_in_whole(view, seat, along);
+  const float step = 1.0f / ratio_steps;
+  return std::clamp(std::round((low + share * (high - low)) * ratio_steps) / ratio_steps,
+                    step,
+                    1.0f - step);
 }
 
 // What a panel holds: what its bar's rest feeds and what feeds its tabs.
@@ -1468,8 +1512,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       const float ratio = _slid && _slid->split == end.node
                               ? _slid->ratio
                               : number<float>(param_value(*node, "ratio"));
-      _seams.push_back({.split = end.node, .area = area, .along = along, .ratio = ratio});
-      const Halves split = halves(area, along, ratio);
+      // The whole a desk's docks count in is its room, which its own area is too.
+      const bool counts = connected(view, end.node, whole_port);
+      _seams.push_back({.split = end.node,
+                        .area = area,
+                        .whole = counts ? *_area : area,
+                        .along = along,
+                        .ratio = ratio,
+                        .counts_whole = counts});
+      const Halves split = halves(area, _seams.back().whole, along, ratio);
       for (const VP::Connection &connection : view.connections)
         if (connection.from.node == end.node && connection.from.port != "rects")
           for (const VP::Endpoint &to : connection.to)
@@ -1510,11 +1561,22 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           _dragging || (!_grabbed.empty() && glm::distance(_pointer, _from) > drag_from);
       if (_slid && _slid->held) {
         // As the split keeps it, so a desk beside another dragged shut keeps its way
-        // back, which its project tab shows but gives no room.
-        _slid->ratio = kept_open(
-            ratio_at(_slid->area, _slid->along, _slid->ratio, _pointer[_slid->along]),
-            _slid->area.extent[_slid->along],
-            cell[_slid->along]);
+        // back, which its project tab shows but gives no room, and a desk's seam stops
+        // a cell short of the next, as the split reads the view.
+        const Slid &slid = *_slid;
+        const float at =
+            ratio_at(slid.whole, slid.along, slid.ratio, _pointer[slid.along]);
+        _slid->ratio =
+            slid.counts_whole
+                ? kept_beside(frame.view(),
+                              slid.split,
+                              slid.area,
+                              slid.whole,
+                              slid.along,
+                              at,
+                              cell[slid.along],
+                              cut_of)
+                : kept_open(at, slid.area.extent[slid.along], cell[slid.along]);
         seat_all(frame.view(), cell);
       }
     } else if (event.kind == VP::Event::Kind::button && event.down && !_list->empty()) {
@@ -1530,8 +1592,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return VP_VIEW::contains(plus_of(seated, cell), _pointer);
       });
       const auto seam = std::ranges::find_if(_seams, [&](const Seam &each) {
-        return VP_VIEW::contains(halves(each.area, each.along, each.ratio).seam,
-                                 _pointer);
+        return VP_VIEW::contains(
+            halves(each.area, each.whole, each.along, each.ratio).seam, _pointer);
       });
       if (event.down && _divider && VP_VIEW::contains(_divider->seam, _pointer)) {
         _dividing = true;
@@ -2146,8 +2208,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                 _maximized.splits.end())
           continue;
         send(call,
-             std::format(
-                 "param set {} ratio {}", seating.split, kept_ratio(seating.split)));
+             std::format("param set {} ratio {}",
+                         seating.split,
+                         kept_ratio(*call.view(_view), seating.split)));
       }
       _maximized = {};
       return call.reply(
@@ -2169,12 +2232,46 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The ratio a dock had before it gave a half none, as a hide or a maximize keeps it,
-  // else halving: what a show or a second maximize gives back.
-  float kept_ratio(std::string_view split) const {
+  // else halving its place: what a show or a second maximize gives back, in the view as
+  // the lines so far left it. In a whole, as a desk's docks count in, it is kept as a
+  // drag of the seam would be (F-366): a seam inside a half may have moved meanwhile.
+  float kept_ratio(const VP::View &view, std::string_view split) const {
     const auto kept = _ratios.find(split);
-    return kept != _ratios.end() && kept->second > 0.0f && kept->second < 1.0f
-               ? kept->second
-               : even;
+    const bool had = kept != _ratios.end() && kept->second > 0.0f && kept->second < 1.0f;
+    if (!counts_whole(view))
+      return had ? kept->second : even;
+    const glm::length_t along = cut_written(view, split)->along;
+    return kept_back(
+        view, split, along, had ? kept->second : in_whole(view, split, along, even));
+  }
+
+  // A ratio a dock of a whole gets back, kept so the panels beside its seam each keep a
+  // cell, the nearest seams inside its halves, read as a line sees them, bounding them,
+  // and the place its docks above leave it, in the room this docking last seated; as
+  // given before a first frame seated one.
+  float kept_back(const VP::View &view,
+                  std::string_view split,
+                  glm::length_t along,
+                  float ratio) const {
+    const VP_VIEW::Rect &whole = *_area;
+    const auto [low, high] = place_in_whole(view, split, along);
+    const std::int64_t start =
+        low > 0.0f ? seam_at(whole, along, low) + seam_width : whole.offset[along];
+    const std::int64_t end =
+        high < 1.0f ? seam_at(whole, along, high)
+                    : std::int64_t{whole.offset[along]} + whole.extent[along];
+    VP_VIEW::Rect area = whole;
+    area.offset[along] = static_cast<std::int32_t>(start);
+    area.extent[along] =
+        static_cast<std::uint32_t>(std::max<std::int64_t>(end - start, 0));
+    return kept_beside(
+        view, split, area, whole, along, ratio, _font->font.cell[along], cut_written);
+  }
+
+  // Whether its docks count in a whole, as a desk's: its outermost dock's split takes
+  // one, which every dock a move adds takes too.
+  bool counts_whole(const VP::View &view) const {
+    return connected(view, outermost_of(view).split, whole_port);
   }
 
   // What brings a node a panel holds to the front: each stack it is in showing the half
@@ -2447,9 +2544,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void give_back_hiding(VP::Call &call, std::span<const Seating> way) {
     send(call, std::format("param set {} ratio {}", way.front().split, way.front().half));
     for (const Seating &seating : way.subspan(1))
-      send(
-          call,
-          std::format("param set {} ratio {}", seating.split, kept_ratio(seating.split)));
+      send(call,
+           std::format("param set {} ratio {}",
+                       seating.split,
+                       kept_ratio(*call.view(_view), seating.split)));
     _maximized = {};
   }
 
@@ -2496,8 +2594,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       const bool above = std::any_of(seating + 1, way.end(), [](const Seating &up) {
         return up.gives_none(up.half);
       });
-      const float ratio =
-          above ? (seating->half == 0 ? 1.0f : 0.0f) : kept_ratio(seating->split);
+      const float ratio = above ? (seating->half == 0 ? 1.0f : 0.0f)
+                                : kept_ratio(*call.view(_view), seating->split);
       send(call, std::format("param set {} ratio {}", seating->split, ratio));
     }
   }
@@ -2971,7 +3069,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     seat_halves(call, split, panel, beside, side);
     const bool across = side == "left" || side == "right";
     send(call, std::format("param set {} axis {}", split, across ? "x" : "y"));
-    send(call, std::format("param set {} ratio {}", split, ratio));
+    // In a whole, the share of the place the dock now has, read as the lines left it.
+    const VP::View &moved = *call.view(_view);
+    send(call,
+         std::format("param set {} ratio {}",
+                     split,
+                     counts_whole(moved) ? in_whole(moved, split, across ? 0 : 1, ratio)
+                                         : ratio));
     keep_outermost(call, outermost);
   }
 
@@ -3256,7 +3360,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // A half hidden or maximized gives a share of 0 or 1, which no move takes: the line
     // gives the share a show gives back.
     if (!(ratio > 0.0f && ratio < 1.0f))
-      ratio = kept_ratio(end.node);
+      ratio = kept_ratio(view, end.node);
+    // In a whole the ratio is of it; a move's share is of the place the dock has.
+    if (const auto [low, high] = place_in_whole(view, end.node, across ? 0 : 1);
+        counts_whole(view) && high > low)
+      ratio = std::clamp(
+          (ratio - low) / (high - low), 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
     lines.push_back(
         std::format("{}{} {} {} {}",
                     placing,
@@ -3441,8 +3550,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         grown.push_back(std::move(more));
     }
     const std::string seat = seat_of(view, target);
-    const float ratio = ratio_for(view, target, side);
+    const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
+    const float share = ratio_for(view, target, side);
+    const float ratio = counts_whole(view) ? in_whole(view, seat, along, share) : share;
     const VP::Connection seats = *feeding(view, seat);
+    // The new dock counts in the whole the others count in, as a desk's docks do.
+    const VP::Connection *const whole =
+        connection_into(view, outermost.split, whole_port);
+    const std::optional<VP::Connection> wholes =
+        whole ? std::optional(VP::Connection{.name = whole->name, .from = whole->from})
+              : std::nullopt;
     // From a panel with no strip, as the desks', into one with none.
     send(call,
          std::format("node add {} recipe={}{}",
@@ -3454,9 +3571,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          std::format("node add {} recipe={} param=split.axis={} param=split.ratio={}",
                      dock,
                      dock_recipe,
-                     side == "left" || side == "right" ? "x" : "y",
+                     along == 0 ? "x" : "y",
                      ratio));
     send(call, std::format("node move {} {}", dock, target));
+    if (wholes)
+      connect(call,
+              {.name = wholes->name,
+               .from = wholes->from,
+               .to = {{dock + std::string(split_node), std::string(whole_port)}}});
     for (const VP::Connection &connection : grown) {
       send(call, std::format("disconnect {}", connection.name));
       connect(call, connection);
