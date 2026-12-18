@@ -138,29 +138,32 @@ View busy() {
 void lay(const View &view,
          const std::string &node,
          const VP_VIEW::Rect &area,
+         const VP_VIEW::Rect &room,
          std::vector<std::pair<std::string, VP_VIEW::Rect>> &laid) {
   laid.emplace_back(node, area);
   const std::optional<Cut> cut = cut_of(view, node);
   if (!cut)
     return;
   const ::Halves cut_in = halves(
-      area, connected(view, node, whole_port) ? desk_room : area, cut->along, cut->ratio);
+      area, connected(view, node, whole_port) ? room : area, cut->along, cut->ratio);
   for (std::size_t half = 0; half < half_ports.size(); ++half)
     if (const Connection *const seats = connection_from(view, node, half_ports[half]))
       for (const Endpoint &to : seats->to)
-        lay(view, to.node, half == 0 ? cut_in.first : cut_in.second, laid);
+        lay(view, to.node, half == 0 ? cut_in.first : cut_in.second, room, laid);
 }
 
-std::vector<std::pair<std::string, VP_VIEW::Rect>> laid_out(const View &view) {
+std::vector<std::pair<std::string, VP_VIEW::Rect>>
+laid_out(const View &view, const VP_VIEW::Rect &room = desk_room) {
   std::vector<std::pair<std::string, VP_VIEW::Rect>> laid;
-  lay(view, std::string(desk_root), desk_room, laid);
+  lay(view, std::string(desk_root), room, room, laid);
   return laid;
 }
 
 // Each panel's Rect in a desk, as its splits lay it out in the room, by its kind.
-std::string panels(const View &view, Names &names) {
+std::string
+panels(const View &view, Names &names, const VP_VIEW::Rect &room = desk_room) {
   std::string text;
-  for (const auto &[node, rect] : laid_out(view))
+  for (const auto &[node, rect] : laid_out(view, room))
     if (node.ends_with("-panel.bar")) {
       const std::string_view kind = std::string_view(node).substr(
           std::string_view("ide.desks.cli.").size(),
@@ -468,37 +471,41 @@ void cases(Bench &bench) {
 
   // The ratios a show, a restore or a move leaves a desk, each panel a cell where the
   // room allows, each seam moved no further than that needs; every split moving, but
-  // where a row names those a shown panel's way passes.
+  // where a row names those a shown panel's way passes, and below a seam that moved,
+  // as a row names those its line moved, the splits along its axis too.
   bench.check("Halves.h/fit_seams", [](Rows &rows) {
-    const auto fit =
-        [&](const View &view,
-            const VP_VIEW::Rect &room,
-            std::string_view what,
-            std::vector<std::string> moving = {}) {
-          if (moving.empty())
-            for (const Node &each : view.nodes)
-              if (each.name.ends_with(".split"))
-                moving.push_back(each.name);
-          std::vector<std::pair<std::string, float>> fitted;
-          fit_seams(view,
-                    std::string(desk_root),
-                    room,
-                    room,
-                    desk_cell,
-                    cut_of,
-                    moving,
-                    fitted);
-          std::string moved;
-          for (const auto &[split, ratio] : fitted)
-            moved.append(moved.empty() ? "" : ", ")
-                .append(std::format("{} {}", split, ratio));
-          rows.row(std::format("{}: [{}] {}",
-                               what,
-                               moved,
-                               room.extent == desk_room.extent
-                                   ? panels(with(view, fitted), rows.names())
-                                   : std::string()));
-        };
+    const auto fit = [&](const View &view,
+                         const VP_VIEW::Rect &room,
+                         std::string_view what,
+                         std::optional<std::vector<std::string>> reach = std::nullopt,
+                         std::vector<std::string> moved = {}) {
+      std::vector<std::string> moving;
+      for (const Node &each : view.nodes)
+        if (each.name.ends_with(".split"))
+          moving.push_back(each.name);
+      const auto named = [](std::vector<std::string> splits) {
+        for (std::string &split : splits)
+          split = std::format("ide.desks.cli.{}.split", split);
+        return splits;
+      };
+      const std::vector<std::string> reached = reach ? named(*reach) : moving;
+      const std::vector<std::string> line = named(moved);
+      std::vector<std::pair<std::string, float>> fitted;
+      fit_seams(view,
+                std::string(desk_root),
+                room,
+                room,
+                desk_cell,
+                cut_of,
+                reached,
+                line,
+                fitted);
+      std::string text;
+      for (const auto &[split, ratio] : fitted)
+        text.append(text.empty() ? "" : ", ").append(std::format("{} {}", split, ratio));
+      rows.row(std::format(
+          "{}: [{}] {}", what, text, panels(with(view, fitted), rows.names(), room)));
+    };
     fit(desk(), desk_room, "as laid");
     fit(desk(0.05f), desk_room, "the dock dragged up while the side hid, the side shown");
     fit(desk(0.65f, 0.5f, 0.6f), desk_room, "the tree's seam past the editor's");
@@ -519,33 +526,53 @@ void cases(Bench &bench) {
         desk_room,
         "the side counting in no whole keeps its ratio");
     // The dock fits the side's two cells to the pixel, where no thousandth lands a cell
-    // from both of its edges.
+    // from both of its edges: graph and output 16 each.
     fit(desk(0.05f),
         {.offset = {0, 24}, .extent = {1280, 690}},
         "the side's room holding its cells to the pixel, shared");
+    // Along x in the whole room, the tree and the editor in the last 20 pixels: their
+    // two cells and the seam, to the pixel, shared.
+    fit(docks({{"dock", "x", 0.984f, {"terminal-panel.bar", "left.split"}},
+               {"left", "x", 0.99f, {"tree-panel.bar", "editor-panel.bar"}}}),
+        desk_room,
+        "two cells to the pixel along x, shared");
     fit(desk(),
         {.offset = {0, 24}, .extent = {30, 40}},
         "a room too small for every cell, each seam left as it is");
     fit(busy(), {.offset = {0, 24}, .extent = {4, 4}}, "a room a seam wide: none moves");
-    // Only the shown panel's own dividers, from the desk down to it: the graph's moves
-    // none of the tree's, the editor's none of the side's, a ratio typed there staying.
-    const std::vector<std::string> graph_way{"ide.desks.cli.dock.split",
-                                             "ide.desks.cli.top.split",
-                                             "ide.desks.cli.side.split"};
-    const std::vector<std::string> editor_way{"ide.desks.cli.dock.split",
-                                              "ide.desks.cli.top.split",
-                                              "ide.desks.cli.left.split"};
     fit(desk(0.65f, 0.5f, 0.6f),
         desk_room,
-        "the graph shown: the tree's seam past the editor's stays",
-        graph_way);
+        "a hide giving room back reveals none, an empty reach: none moves",
+        std::vector<std::string>{});
+    // Only the shown panel's own dividers, from the desk down to it, and those below a
+    // seam its line or the fit moved, along that seam's axis.
+    const std::vector<std::string> graph_way{"dock", "top", "side"};
+    const std::vector<std::string> editor_way{"dock", "top", "left"};
+    fit(desk(0.65f, 0.5f, 0.6f),
+        desk_room,
+        "the graph shown, its line giving the top its ratio back: the tree's seam past "
+        "the editor's fits below it, the editor a cell",
+        graph_way,
+        {"top"});
+    fit(desk(0.65f, 0.5f, 0.125f, 0.829f),
+        desk_room,
+        "the terminal shown, its line giving the dock its ratio back: the graph's seam "
+        "past it fits below it, the output a cell",
+        std::vector<std::string>{"dock"},
+        {"dock"});
+    fit(desk(0.65f, 0.5f, 0.125f, 0.001f),
+        desk_room,
+        "the terminal shown, the graph's ratio typed tiny: it stays, as the room left "
+        "the graph is as it was",
+        std::vector<std::string>{"dock"},
+        {"dock"});
     fit(desk(0.65f, 0.5f, 0.125f, 0.95f),
         desk_room,
-        "the editor shown: the graph's seam past the dock's stays",
+        "the editor shown, no line moving the dock: the graph's seam past it stays",
         editor_way);
     fit(desk(0.05f),
         desk_room,
-        "the dock dragged up, the editor shown: the dock moves, the side not",
+        "the dock dragged up, the editor shown: the dock moves, the side fits below it",
         editor_way);
   });
 

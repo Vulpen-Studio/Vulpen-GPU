@@ -332,6 +332,11 @@ inline float fit_ratio(const VP_VIEW::Rect &area,
     return cut.ratio;
   const std::int64_t low = area.offset[along];
   const std::int64_t high = low + area.extent[along];
+  // A ratio whose halves have what they need already stays, though a thousandth
+  // either way would land them alike.
+  if (const std::int64_t at = seam_at(whole, along, cut.ratio);
+      at - low >= before && high - at - seam >= after)
+    return cut.ratio;
   const auto [least, most] = ratios_between(whole, along, {low, high}, before, after);
   if (least <= most)
     return std::clamp(cut.ratio, least, most);
@@ -345,13 +350,21 @@ inline float fit_ratio(const VP_VIEW::Rect &area,
                     1.0f - 1.0f / ratio_steps);
 }
 
+// Along x and y, whether the low and the high end of an area moved: the seam bounding
+// it there moved, as a line or a fit moved it.
+using Ends = std::array<std::array<bool, 2>, 2>;
+
 // The ratios that let every panel under a split, in its area, show at least a cell of
 // text where the room allows, each seam moved no further than that needs, as the
 // docking part sends them after a show, a restore or a move gave a half room again or
 // took some (F-366): top-down, each split counting in the whole keeps its halves what
 // needs_of says they need, then its halves' splits fit in what it leaves them. Only
-// halves that show; only the splits reach names move, the others keep their ratio, as
-// those counting in no whole do. Depth bounds a view whose connections would cycle.
+// halves that show. The splits reach names fit so; below a seam that moved, as moved
+// names those a line moved and as this fit moves one, a split along the same axis fits
+// too, as its room changed at that end: the half there gets what it needs, the other
+// keeps at most what it has, so a ratio typed there stays (F-366). The others keep
+// their ratio, as those counting in no whole do. Depth bounds a view whose connections
+// would cycle.
 inline void fit_seams(const VP::View &view,
                       std::string_view split,
                       const VP_VIEW::Rect &area,
@@ -359,23 +372,36 @@ inline void fit_seams(const VP::View &view,
                       glm::uvec2 cell,
                       CutReader read,
                       std::span<const std::string> reach,
+                      std::span<const std::string> moved,
                       std::vector<std::pair<std::string, float>> &fitted,
+                      Ends ends = {},
                       std::size_t depth = 0) {
   const std::optional<Cut> cut = read(view, split);
   if (!cut || depth > view.connections.size())
     return;
+  const glm::length_t along = cut->along;
   const bool counts = connected(view, split, whole_port);
+  const bool reached = std::ranges::find(reach, split) != reach.end();
   float ratio = cut->ratio;
   if (counts && ratio > 0.0f && ratio < 1.0f &&
-      std::ranges::find(reach, split) != reach.end()) {
-    const std::array<glm::uvec2, 2> need{needs_in(view, split, 0, cell, read),
-                                         needs_in(view, split, 1, cell, read)};
-    ratio = fit_ratio(area, room, *cut, need[0][cut->along], need[1][cut->along]);
+      (reached || ends[along][0] || ends[along][1])) {
+    std::array<glm::uvec2, 2> need{needs_in(view, split, 0, cell, read),
+                                   needs_in(view, split, 1, cell, read)};
+    const Halves now = halves(area, room, along, ratio);
+    for (std::size_t half = 0; half < need.size() && !reached; ++half)
+      if (!ends[along][half])
+        need[half][along] = std::min(need[half][along],
+                                     (half == 0 ? now.first : now.second).extent[along]);
+    ratio = fit_ratio(area, room, *cut, need[0][along], need[1][along]);
     if (ratio != cut->ratio)
       fitted.emplace_back(split, ratio);
   }
-  const Halves cut_in = halves(area, counts ? room : area, cut->along, ratio);
-  for (std::size_t half = 0; half < half_ports.size(); ++half)
+  const bool seam_moved =
+      ratio != cut->ratio || std::ranges::find(moved, split) != moved.end();
+  const Halves cut_in = halves(area, counts ? room : area, along, ratio);
+  for (std::size_t half = 0; half < half_ports.size(); ++half) {
+    Ends below = ends;
+    below[along][1 - half] = seam_moved; // the end the seam bounds
     if (const VP::Connection *const seats =
             connection_from(view, split, half_ports[half]);
         seats && (half == 0 ? ratio > 0.0f : ratio < 1.0f))
@@ -388,8 +414,11 @@ inline void fit_seams(const VP::View &view,
                     cell,
                     read,
                     reach,
+                    moved,
                     fitted,
+                    below,
                     depth + 1);
+  }
 }
 
 // How long a bar of rows text cells, each cell long, is in an area whole long; none for

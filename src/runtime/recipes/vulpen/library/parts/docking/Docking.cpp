@@ -2483,6 +2483,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                 _font->font.cell,
                 cut_written,
                 ways_of(view, fitting.panels),
+                {},
                 ratios);
     return ratios;
   }
