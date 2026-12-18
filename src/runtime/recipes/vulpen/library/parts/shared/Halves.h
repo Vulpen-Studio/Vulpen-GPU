@@ -662,11 +662,14 @@ inline void push_side(VP::View &view,
     return;
   const Spot *const own = spot_of(before, bounds.front());
   const float was = own ? own->at : edge;
-  // A bound that cut no seam before, as its half hid, cuts one now, as wide as the
-  // panels in the way would lose: they move that much further.
+  // A bound that cut no seam before, as its half hid, at the room's end, cuts one now,
+  // as wide as the panels in the way, which ran to that end with none, would lose: they
+  // move that much further. One whose area ends at a seam above it lay on that seam,
+  // which the far half ended at already, so they move as far as the bound alone.
   const std::int64_t wide = room.extent[along];
+  const bool at_end = side == 1 ? was <= 0.0f : was >= 1.0f;
   const float seam =
-      own && !own->cuts && wide > seam_width
+      own && !own->cuts && at_end && wide > seam_width
           ? static_cast<float>(seam_width) / static_cast<float>(wide - seam_width)
           : 0.0f;
   const float shift = edge - was + (side == 1 ? seam : -seam);

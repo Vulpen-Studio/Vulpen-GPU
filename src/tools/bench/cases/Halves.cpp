@@ -696,6 +696,19 @@ void cases(Bench &bench) {
          "graph",
          {{{0.5f, 1.0f}, {0.0f, 0.325f}}},
          "two panels in the way, a seam between them: both keep their size");
+    const auto nested = [](float side, float notes) {
+      return docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                    {"top", "x", 0.5f, {"left.split", "side.split"}},
+                    {"left", "x", 0.125f, {"tree-panel.bar", "editor-panel.bar"}},
+                    {"side", "y", side, {"pair.split", "output-panel.bar"}},
+                    {"pair", "y", notes, {"graph-panel.bar", "notes-panel.bar"}}});
+    };
+    push(nested(1.0f, 0.5f),
+         nested(0.325f, 0.5f),
+         "output",
+         {{{0.5f, 1.0f}, {0.325f, 0.65f}}},
+         "the output hid, the notes' seam above it dragged to 0.5, the output's own seam "
+         "ending at the dock's: the notes keep their size, the graph gives");
     push(desk(1.0f, 1.0f, 0.0f, 0.325f),
          desk(0.041f, 0.5f, 0.125f, 0.325f),
          "terminal",
