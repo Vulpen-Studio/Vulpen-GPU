@@ -32,3 +32,7 @@
 2 rename twirl ghost, ghost a node with no folder -> sent []; throws runtime_error: "view p has a node or view ghost already, with no folder of its own: the rename takes another name"; p's nodes [twirl, ghost]; projects/p/twirl holds [spin.comp=// spin\n]; projects/p/ghost holds no folder
 3 rename twirl/spin.comp twirl/Spin.comp, a rename by case alone -> sent []; answered ["renamed <here>/projects/p/twirl/spin.comp to <here>/projects/p/twirl/Spin.comp"]; p's nodes [twirl, ghost]; projects/p/twirl holds [Spin.comp=// spin\n]
 4 copy twirl/Spin.comp twirl/SPIN.comp, one file on Windows and macOS -> sent []; throws runtime_error: "<here>/projects/p/twirl/SPIN.comp would be one with Spin.comp beside it on Windows and macOS, which read names but for case: name it otherwise"; p's nodes [twirl, ghost]; projects/p/twirl holds [Spin.comp=// spin\n]
+
+## Ways.h/joined
+a dispatch's ways, Linux line endings -> "layout(set = 1, binding = 0) uniform Pass {\n//   float speed;   // [1] from you\n  float phase;      // [2] from the C++\n} pass;\nvoid main() {}\n"
+a dispatch's ways, Windows line endings -> "layout(set = 1, binding = 0) uniform Pass {\r\n//   float speed;   // [1] from you\r\n  float phase;      // [2] from the C++\r\n} pass;\r\nvoid main() {}\r\n"

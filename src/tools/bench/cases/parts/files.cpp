@@ -433,6 +433,26 @@ void cases(Bench &bench) {
     rows.row("1 new at my p/spin, a node of a .vert -> " +
              frame.ran(made, {}, {"projects/my p/spin"}, rows));
   });
+
+  // A start joined by its ways: each way's rows uncommented, and the rows that open and
+  // close their block around them, as a shader's uniform block; a start written with
+  // Windows line endings, each row's code ending in \r, as one with Linux's.
+  bench.check("Ways.h/joined", [](Rows &rows) {
+    const std::string start = "// layout(set = 1, binding = 0) uniform Pass {\n"
+                              "//   float speed;   // [1] from you\n"
+                              "//   float phase;   // [2] from the C++\n"
+                              "// } pass;\n"
+                              "void main() {}\n";
+    for (const bool windows : {false, true}) {
+      std::string text;
+      for (const char each : start)
+        text.append(windows && each == '\n' ? "\r" : "").push_back(each);
+      // Ways.h's, which VP's joined of names would hide.
+      rows.row(std::format("a dispatch's ways, {} line endings -> {}",
+                           windows ? "Windows" : "Linux",
+                           escaped(::joined(text, ::dispatch_ways))));
+    }
+  });
 }
 
 } // namespace VP::bench

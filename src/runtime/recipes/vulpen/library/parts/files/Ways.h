@@ -62,13 +62,16 @@ std::optional<WayRow> way_row(std::string_view row) {
 }
 
 // A row commented out, with no number, whose code opens a block, or closes one, as a
-// pass block's first and last rows.
+// pass block's first and last rows. A start written with Windows line endings keeps a
+// \r after each row's code, which ends it no less.
 bool block_row(std::string_view row, bool opens) {
   const std::size_t mark = row.find_first_not_of(' ');
   if (mark == std::string_view::npos || !row.substr(mark).starts_with(comment_mark) ||
       way_row(row))
     return false;
-  const std::string_view code = row.substr(mark + comment_mark.size());
+  std::string_view code = row.substr(mark + comment_mark.size());
+  if (code.ends_with('\r'))
+    code.remove_suffix(1);
   return opens ? code.ends_with('{') : code.starts_with('}');
 }
 
