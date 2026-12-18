@@ -321,6 +321,9 @@ struct Undo::Step {
   // (send_answering), which undo hides with the line's; and how many answers it took.
   std::vector<std::size_t> answered;
   std::size_t answers = 0;
+  // The apps' views it changed but did not name, of which it brings back only what they
+  // host: the rest its groups kept of them stays in the log (CommandLog::take_back).
+  std::vector<std::string> apart;
   std::uint64_t moment = 0;         // when its line began, as Undo::stamp counts
   std::vector<std::string> hosted;  // the views hosted as the line began
   std::vector<std::string> left;    // and as it ended
@@ -550,6 +553,20 @@ bool Undo::stamped(std::string_view view,
   return found != _later.end() && found->second > moment;
 }
 
+// Each app's view the line changed but did not name, of which the step brings back only
+// what it hosts: the rest stays, in the view and in the log, as a later line's would, so
+// a step before it passes it over (stamp).
+void Undo::keep_apart(Step &step) {
+  for (const Step::Viewed &viewed : step.views)
+    if (!viewed.whole)
+      if (const View *const found = _views.find(viewed.name)) {
+        step.apart.push_back(viewed.name);
+        View was = viewed.before;
+        was.children = found->children;
+        stamp(viewed.name, false, was, *found);
+      }
+}
+
 // A stamp before every step kept tells none of them anything (A03).
 void Undo::forget_stamps() {
   std::uint64_t first = _moment;
@@ -584,6 +601,7 @@ void Undo::end(std::optional<Groups> groups) {
   const bool hosting = _views.names() != step->hosted;
   for (Step::Viewed &viewed : step->views)
     viewed.whole = viewed.project || viewed.name == step->named;
+  keep_apart(*step);
   std::erase_if(step->views,
                 [&](const Step::Viewed &viewed) { return !viewed.whole && !hosting; });
   for (Step::Viewed &viewed : step->views)
@@ -639,6 +657,9 @@ void Undo::adopt(Step answer, std::optional<Groups> groups, std::uint64_t order)
   }
   if (groups && !owns(*owner, groups->first))
     owner->answered.push_back(groups->first);
+  for (std::string &name : answer.apart)
+    if (std::ranges::find(owner->apart, name) == owner->apart.end())
+      owner->apart.push_back(std::move(name));
   std::ranges::move(answer.changes, std::back_inserter(owner->changes));
   std::ranges::move(answer.joined, std::back_inserter(owner->joined));
   for (Step::Folder &folder : answer.folders)
@@ -1035,9 +1056,9 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
     _port.switch_to(to);
   if (step.groups)
     for (std::size_t group = step.groups->first; group <= step.groups->last; ++group)
-      _port.take_back(group, !again);
+      _port.take_back(group, !again, step.apart);
   for (const std::size_t group : step.answered)
-    _port.take_back(group, !again);
+    _port.take_back(group, !again, step.apart);
   call.reply(std::format("{} {}", again ? "redid" : "undid", step.line));
   (again ? _done : _undone).push_back(std::move(step));
 }

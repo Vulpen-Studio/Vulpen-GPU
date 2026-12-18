@@ -6,6 +6,7 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <array>
 #include <format>
 #include <functional>
 #include <memory>
@@ -255,6 +256,8 @@ public:
       call.keep_name(0, "chosen");
     if (asks)
       asked = call.asked();
+    if (closes)
+      closes->game_hosted = false;
     if (nests && !call.arguments().empty()) {
       std::string line;
       for (const std::string_view word : call.arguments())
@@ -267,6 +270,7 @@ public:
   bool nests = false;
   bool asks = false;          // keeps the line it runs for, as a part answering it does
   std::optional<Asked> asked; // what the last line it ran asked
+  Views *closes = nullptr;    // lets go of game, as view close does
   std::string said = "ran";
 };
 
@@ -510,8 +514,9 @@ void cases(Bench &bench) {
   });
 
   // What the log keeps: each line a group, a part's answer joining the line it answers
-  // within three frames, an undo taking a group back and a redo bringing it again; a
-  // save's line left out of what a replay after a mark runs.
+  // within three frames, an undo taking a group back and a redo bringing it again, but
+  // for what it kept of a view its step leaves apart, unless that hosted a view or let
+  // one go; a save's line left out of what a replay after a mark runs.
   bench.check("Commands.cpp/CommandLog", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::string said = rows.quiet([&] {
@@ -544,6 +549,23 @@ void cases(Bench &bench) {
       text += std::format(
           "views changed since 0: {}\n",
           show((port.port.session().*reach(CommandLogViewsSince{}))(0), names));
+      Port apart;
+      Handler closing;
+      closing.closes = &apart.views;
+      apart.port.add("close <value>", "lets go of a view", closing, Primitive::edit);
+      apart.port.send_typed("node set a x=1", folder.string());
+      apart.port.frame();
+      apart.port.send("game: node set b y=2");
+      apart.port.send("close game");
+      const std::array start{std::string()};
+      for (const bool taken : {true, false}) {
+        apart.port.take_back(0, taken, start);
+        text += std::format(
+            "{}, the start view apart: {}\n",
+            taken ? "a group of three lines, one of them letting go of game, taken back"
+                  : "and brought back",
+            escaped((apart.port.session().*reach(CommandLogText{}))(folder)));
+      }
       return text;
     });
     for (const std::string_view line :

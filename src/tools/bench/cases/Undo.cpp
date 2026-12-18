@@ -981,6 +981,60 @@ void cases(Bench &bench) {
     }
   });
 
+  // A line to a project that changed the ide too, as the docking's answer to it may, is
+  // the project's step, which brings back only the project: what it changed of the ide
+  // stays, and so do its lines in the log, kept under the view each addresses, as a
+  // replay of the log would leave it (V08). A step of the ide's before it passes it
+  // over, as it would a later line's.
+  bench.check("Undo.cpp/a project's step that changed the ide", [](Rows &rows) {
+    for (const auto &[said, lines] :
+         std::vector<std::pair<std::string_view, std::vector<std::string_view>>>{
+             {"the ide's lines", {"wave", "undo wave", "redo wave"}},
+             {"after a step of the ide's",
+              {"ide", "wave", "undo wave", "undo ide", "redo ide"}}}) {
+      rows.row(std::format("{} -> {}", said, rows.quiet([&] {
+        Log log{Level::error, "bench"};
+        SandboxFiles files;
+        NoProcesses processes;
+        AppViews views{files};
+        Commands port{log, files, processes};
+        Undo undo{files, views, port};
+        views.undo = &undo;
+        port.look_in(views);
+        Editing editing{views};
+        port.add("edit <view> <value>...", "edits a view", editing, Primitive::edit);
+        std::size_t value = 0;
+        std::size_t group = 0; // each line's own, as no person's line came before
+        std::string shown;
+        for (const std::string_view line : lines) {
+          ReplyCall call;
+          std::string did(line);
+          if (line == "wave" || line == "ide") {
+            std::vector<std::string> edits;
+            if (line == "wave")
+              edits.push_back(std::format("wave: edit wave set a x=0.{}", ++value));
+            edits.push_back(
+                std::format("ide: edit ide set d1.split ratio=0.{}", ++value));
+            undo.begin(edits.front(), line);
+            for (const std::string &edit : edits)
+              port.send(edit);
+            undo.end(Groups{.first = group, .last = group + edits.size() - 1});
+            group += edits.size();
+            did = joined(edits);
+          } else {
+            undo.take_back(call, line.substr(5), line.starts_with("redo"));
+          }
+          shown += std::format("{}{} -> {}; log {}",
+                               shown.empty() ? "" : " / ",
+                               did,
+                               views.shown(),
+                               escaped(port.session_lines({})));
+        }
+        return shown;
+      })));
+    }
+  });
+
   // A line to the ide that hosts a view in a project, as a script it runs may, is that
   // project's step and keeps the ide whole, so steps of two projects bring the ide back
   // item by item. Undo of the earlier waits on a later one that connected to a node it

@@ -142,11 +142,12 @@ private:
   // though the line keeps none, so a part answering it later finds it (Call::asked).
   std::size_t claim();
   // files: which of the words are files, as absolute paths; view: the name of the view
-  // the primitive changed.
+  // the primitive changed; hosts: whether it hosted a view or let one go.
   void keep(std::vector<std::string> words,
             std::vector<std::size_t> files,
             std::string_view view,
-            Primitive primitive);
+            Primitive primitive,
+            bool hosts);
   // Every primitive kept, a line each, in order: what source replays. A file is named
   // from the folder the log is saved in, where source resolves it, so a log moves with
   // the files it names (V08).
@@ -155,8 +156,10 @@ private:
   // left empty for the next line, as the last line of a file source ran may.
   std::size_t group() const;
   // A group undo took back, or redo brought back: what the log hands on passes over a
-  // group taken back, as if its line never ran.
-  void take_back(std::size_t group, bool taken);
+  // group taken back, as if its line never ran, but for what it kept of a view apart, one
+  // its step leaves as it is, which stays as the view does; what hosted a view there or
+  // let one go is taken back, as the step brings back what that view hosts.
+  void take_back(std::size_t group, bool taken, std::span<const std::string> apart);
   // The views the primitives kept since the first so many changed, each once.
   std::vector<std::string> views_since(std::size_t from) const;
 
@@ -165,12 +168,13 @@ private:
     std::vector<std::size_t> files;
     std::string view;
     Primitive primitive = Primitive::edit;
+    bool hosts = false; // it hosted a view or let one go
+    bool taken = false; // undo took it back
   };
 
   static std::string line(const Kept &kept, const std::filesystem::path &folder);
 
   std::vector<std::vector<Kept>> _groups;
-  std::vector<bool> _taken;           // by _groups: undo took it back
   std::optional<std::size_t> _joined; // the group a part's answer joins, while it runs
   std::optional<std::size_t> _claimed; // the last group a line claimed, never reused
   std::size_t _size = 0;
@@ -311,8 +315,9 @@ public:
   bool keeping() const;
   // The first piped line refused, which ends the run with 1; none while none was.
   const std::optional<std::string> &refused_piped() const;
-  // A group undo took back, or redo brought back (CommandLog::take_back).
-  void take_back(std::size_t group, bool taken);
+  // A group undo took back, or redo brought back, but for what it kept of the views
+  // apart (CommandLog::take_back).
+  void take_back(std::size_t group, bool taken, std::span<const std::string> apart = {});
   // Lines go to the view, as view switch moves them, and undo puts them back.
   void switch_to(std::string_view name);
 

@@ -1,10 +1,12 @@
 # The rows of src/runtime/Commands.h and src/runtime/Commands.cpp, a call each (src/tools/bench/bench.py).
 
 ## Commands.cpp/CommandLog
+a group of three lines, one of them letting go of game, taken back, the start view apart: "node set a x=1\n"
 a line typed: "node add a lamp\n"
 a part's answer a frame after: "node add a lamp\nnode set a x=1\n"
 a part's line four frames after: "node add a lamp\nnode set a x=1\nnode set a y=2\n"
 after the first kept, for the start view: "node set a x=1\nnode set a y=2\n"
+and brought back, the start view apart: "node set a x=1\ngame: node set b y=2\nclose game\n"
 and brought back: "node add a lamp\nnode set a x=1\nnode set a y=2\nview save\n"
 the first group taken back: "node set a y=2\nview save\n"
 views changed since 0: [""]

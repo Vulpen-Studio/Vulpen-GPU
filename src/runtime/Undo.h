@@ -80,6 +80,7 @@ private:
   class Recorded;
 
   static bool owns(const Step &step, std::size_t group);
+  void keep_apart(Step &step);
   void stamp(std::string_view view, bool project, const View &was, const View &is);
   bool stamped(std::string_view view, std::string_view item, std::uint64_t moment) const;
   void forget_stamps();

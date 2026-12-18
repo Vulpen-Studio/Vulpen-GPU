@@ -360,10 +360,8 @@ private:
 
 std::size_t CommandLog::open() {
   _joined.reset();
-  if (_groups.empty() || !_groups.back().empty() || _claimed == _groups.size() - 1) {
+  if (_groups.empty() || !_groups.back().empty() || _claimed == _groups.size() - 1)
     _groups.emplace_back();
-    _taken.push_back(false);
-  }
   return _groups.size() - 1;
 }
 
@@ -379,18 +377,18 @@ std::size_t CommandLog::claim() {
 void CommandLog::keep(std::vector<std::string> words,
                       std::vector<std::size_t> files,
                       std::string_view view,
-                      Primitive primitive) {
+                      Primitive primitive,
+                      bool hosts) {
   _groups[_joined.value_or(_groups.size() - 1)].push_back(
-      {std::move(words), std::move(files), std::string(view), primitive});
+      {std::move(words), std::move(files), std::string(view), primitive, hosts});
   ++_size;
 }
 
 std::string CommandLog::text(const std::filesystem::path &folder) const {
   std::string text;
-  for (std::size_t group = 0; group < _groups.size(); ++group)
-    for (const Kept &kept : _groups[group])
-      if (!_taken[group])
-        text += line(kept, folder);
+  for (const Kept &kept : _groups | std::views::join)
+    if (!kept.taken)
+      text += line(kept, folder);
   return text;
 }
 
@@ -403,8 +401,12 @@ std::size_t CommandLog::group() const {
   return _joined.value_or(_groups.size() - (left_empty ? 2 : 1));
 }
 
-void CommandLog::take_back(std::size_t group, bool taken) {
-  _taken[group] = taken;
+void CommandLog::take_back(std::size_t group,
+                           bool taken,
+                           std::span<const std::string> apart) {
+  for (Kept &kept : _groups[group])
+    if (kept.hosts || std::ranges::find(apart, kept.view) == apart.end())
+      kept.taken = taken;
 }
 
 std::vector<std::string> CommandLog::views_since(std::size_t from) const {
@@ -423,14 +425,13 @@ std::string CommandLog::after(std::span<const Mark> marks,
                               const std::filesystem::path &folder) const {
   std::string text;
   std::size_t index = 0;
-  for (std::size_t group = 0; group < _groups.size(); ++group)
-    for (const Kept &kept : _groups[group]) {
-      const auto mark = std::ranges::find(marks, kept.view, &Mark::view);
-      if (mark != marks.end() && index >= mark->kept &&
-          kept.primitive != Primitive::save && !_taken[group])
-        text += line(kept, folder);
-      ++index;
-    }
+  for (const Kept &kept : _groups | std::views::join) {
+    const auto mark = std::ranges::find(marks, kept.view, &Mark::view);
+    if (mark != marks.end() && index >= mark->kept && kept.primitive != Primitive::save &&
+        !kept.taken)
+      text += line(kept, folder);
+    ++index;
+  }
   return text;
 }
 
@@ -696,6 +697,9 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
            spec->command,
            arguments,
            std::move(from));
+  const bool keeps = primitive != Primitive::no && !_replaying && !_discarding;
+  const std::vector<std::string> hosted =
+      keeps && _views ? _views->names() : std::vector<std::string>();
   spec->handler->command(call);
   if (call.stepless() && _depth == 1)
     _stepless = true;
@@ -706,8 +710,12 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
     for (std::size_t &file : files)
       file += file >= at ? 1 : 0;
   }
-  if (primitive != Primitive::no && !_replaying && !_discarding)
-    _session.keep(std::move(kept), std::move(files), _changed, primitive);
+  if (keeps)
+    _session.keep(std::move(kept),
+                  std::move(files),
+                  _changed,
+                  primitive,
+                  _views && _views->names() != hosted);
   return std::move(call).answer();
 }
 
@@ -984,8 +992,10 @@ std::size_t Commands::done() const {
 // A line taken back hides the answers that joined it, and a redo brings them back, so
 // the log replays to what runs (V08); the parts' answers to the undo or the redo itself
 // are kept nowhere.
-void Commands::take_back(std::size_t group, bool taken) {
-  _session.take_back(group, taken);
+void Commands::take_back(std::size_t group,
+                         bool taken,
+                         std::span<const std::string> apart) {
+  _session.take_back(group, taken, apart);
   _answered.reset();
   _answered_frame = _frames;
   _answers_undo = true;
