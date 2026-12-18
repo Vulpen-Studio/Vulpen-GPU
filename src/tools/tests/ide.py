@@ -64,7 +64,7 @@ move, hides both, so their dock hides too, shows the graph's again, which the ou
 panel must not follow, moves the output panel right of the terminal, and drags the
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
 over, and must rebuild with no line refused but one typed then: the output panel into the
-graph's, which must be refused naming both kinds, as a panel holds one kind. Seventeen
+graph's, which must be refused naming both kinds, as a panel holds one kind. Twenty-three
 more edit the docks and read the desk they leave, laid out as the splits lay it, each dock's
 ratio a share of the desk's room; where every panel shows, each must keep a sixteenth of
 the room each way, not a cell, and some must leave given ratios: one maximizes the
@@ -85,7 +85,16 @@ holds; one shows the terminal before the graph is maximized again and given back
 one hides the graph and its copy, the last ending the maximize, then shows the copy,
 each pair halving the column so too; two hide a panel, maximize another and give the
 room back, then show the first, once along x and once along y, so the desk is as its
-files lay it out; one
+files lay it out; one hides the terminal, maximizes the graph and splits it below, the
+copy's seam halving the room the maximize holds; one shows the tree while the split
+graph holds the room, undoes that and shows it again, the copy's seam halving the column
+again; one drops the terminal's tab beside the maximized graph, its dock, the desk's
+outermost, swapping names with the one that took that seat, and shows the rest, the two
+halving the column; one drops the tree's tab beside the maximized editor once the tree
+shows, and one drops the graph's tab below its copy after a second maximize, each giving
+the room back, the two halving their place; one drops the maximized graph into its copy,
+the maximize going to the copy below, which took its place, and shows the rest, the
+copies halving the column; one
 sets the tree's seam, hides the tree, moves the output right of the editor and shows the
 tree, the output's seam halving the editor's place; one sets the terminal small, hides
 it, moves the graph below the desk and shows the terminal again, as small as it was;
@@ -463,6 +472,41 @@ AGAIN = [*SPLIT[:2], f"ide: panel show {DESK}.terminal-panel",
 # copy shown: its seam halves the graph's column.
 HIDING = [*SPLIT[:2], f"ide: panel hide {DESK}.graph-panel",
           f"ide: panel hide {DESK}.graph2-panel", f"ide: panel show {DESK}.graph2-panel"]
+# The terminal hidden, the graph maximized and split below: the copy's seam halves the
+# room the maximize holds, not the graph's place with the terminal shown.
+HID = [f"ide: panel hide {DESK}.terminal-panel", SPLIT[0],
+       f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel bottom"]
+# The graph maximized and split, the tree shown, the show undone and the tree shown again:
+# the maximize, whole again by the undo, moves the copy's seam as the first show did.
+REDONE = [*SPLIT[:2], f"ide: panel show {DESK}.tree-panel", "ide: undo",
+          f"ide: panel show {DESK}.tree-panel"]
+# The graph maximized, the terminal shown, its tab dropped on the graph's right edge, the
+# tree and the output shown: the terminal's dock, the desk's outermost, swaps names with
+# the one that took that seat, and the seam between the graph and the terminal still
+# halves their column.
+OUTERMOST = [SPLIT[0], f"ide: panel show {DESK}.terminal-panel",
+             f"ide: panel move {DESK}.terminal-panel {DESK}.graph-panel right",
+             f"ide: panel show {DESK}.tree-panel", f"ide: panel show {DESK}.output-panel"]
+# The editor maximized, the tree shown, its tab dropped on the editor's right edge, the
+# room given back: the tree's dock, which the maximize listed, now seats both, half each.
+REUSED = [f"ide: panel maximize {DESK}.editor-panel", f"ide: panel show {DESK}.tree-panel",
+          f"ide: panel move {DESK}.tree-panel {DESK}.editor-panel right",
+          f"ide: panel maximize {DESK}.editor-panel"]
+# The graph maximized and split, the terminal shown, the copy's seam dragged, the graph
+# maximized again, its copy shown, the graph's tab dropped below the copy, the room given
+# back: the copy's dock, listed by the second maximize, halves the graph's column.
+RELISTED = [*SPLIT[:2], f"ide: panel show {DESK}.terminal-panel",
+            f"ide: param set {DESK}.dock2.split ratio 0.3",
+            f"ide: panel maximize {DESK}.graph-panel", f"ide: panel show {DESK}.graph2-panel",
+            f"ide: panel move {DESK}.graph-panel {DESK}.graph2-panel bottom",
+            f"ide: panel maximize {DESK}.graph-panel"]
+# The graph maximized, split right and below, its tab dropped into the copy at its
+# right, the tree, the output and the terminal shown: the maximize goes to the copy below,
+# which took the graph's place, and the seam between the copies halves their column.
+LEFT_HELD = [*SPLIT[:2], f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel bottom",
+             f"ide: panel move {DESK}.graph-panel {DESK}.graph2-panel middle",
+             *(f"ide: panel show {DESK}.{kind}-panel"
+               for kind in ("tree", "output", "terminal"))]
 # The tree's seam set, the tree hidden, the output moved right of the editor, the tree
 # shown: the output's seam halves the editor's place as it is with the tree shown.
 BESIDE = [f"ide: param set {DESK}.left.split ratio 0.3",
@@ -491,9 +535,10 @@ UNDONE = "ide: undo"
 # Each run of dock edits: its name, its lines, how many panels it must leave each a
 # sixteenth of the room each way (none: some stay hidden), and the ratios its docks must
 # keep. Its lines come in the first frame, before the docking has room, so each fit waits
-# for the first frame with some; a run ending with undo types its lines on standard input
+# for the first frame with some; a run with undo types its lines on standard input
 # itself, each a step of its own, as a script's lines are one step of the view it runs
-# in, so undo takes back the last, and the fit must leave out the panel it hid again.
+# in, so undo takes back the line before it, and the fit must leave out the panel it hid
+# again.
 DOCKED = [("restored", RESTORED, 5, LAID),
           ("column", COLUMN, 5, LAID),
           ("terminal left", LEFT, 5, {}),
@@ -509,6 +554,13 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("unheld y", UNHELD_Y, 5, LAID),
           ("split again", AGAIN, 6, {**LAID, "dock2": 0.75}),
           ("split hiding", HIDING, 6, {**LAID, "dock2": 0.75}),
+          ("split hid", HID, None, {"dock2": 0.5}),
+          ("split redone", REDONE, None, {"top": 0.5, "dock2": 0.75}),
+          # The two docks swapped: top now seats the graph and the terminal.
+          ("outermost moved", OUTERMOST, 5, {"top": 0.75, "dock": 0.5, "side": 0.325}),
+          ("dock reused", REUSED, 5, {**LAID, "left": 0.25}),
+          ("dock relisted", RELISTED, 6, {**LAID, "dock2": 0.163}),
+          ("maximized left", LEFT_HELD, 6, {**LAID, "dock2": 0.75}),
           ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
           ("kept rescaled", KEPT, 5, {}),
           ("typed away", TYPED, None, {"left": 0.001}),
