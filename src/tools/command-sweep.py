@@ -1613,6 +1613,16 @@ SEEN = [
          ["view save as bf-ide"], ("ide",), refused="app"),
     Seen("view load cli, the view vulpen started with", State("ide"), ["view load cli"],
          ("ide",), refused="cli"),
+    # A panel moved beside what has no room to give it: a hidden panel, a dock of none.
+    Seen("a panel moved beside a hidden one", State("ide"),
+         ["panel hide ide.desks.cli.tree-panel",
+          "panel move ide.desks.cli.output-panel ide.desks.cli.tree-panel left"],
+         ("ide",), refused="is hidden"),
+    Seen("a panel moved beside a dock its panels closed", State("ide"),
+         ["panel close ide.desks.cli.tree-panel",
+          "panel close force ide.desks.cli.editor-panel",
+          "panel move ide.desks.cli.terminal-panel ide.desks.cli.left right"],
+         ("ide",), refused="holds no panel"),
 ]
 
 
