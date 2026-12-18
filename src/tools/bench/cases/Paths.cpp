@@ -258,6 +258,7 @@ void cases(Bench &bench) {
         {"\xc6\xafu", "\xc6\xb0u"},
         {"\xc6\x8f", "\xc9\x99"},
         {"\xc7\x84", "\xc7\x86"},
+        {"\xe1\xba\x9e", "\xc3\x9f"},
     };
     for (const auto &[one, other] : pairs)
       rows.row(std::format(

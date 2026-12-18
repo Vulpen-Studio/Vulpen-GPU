@@ -106,12 +106,13 @@ struct CaseRun {
 
 // Every letter Unicode 15.0.0's simple case folding (CaseFolding.txt, its C and S
 // rows) folds to another in the blocks of Latin, Greek, Cyrillic, Armenian, Latin
-// Extended Additional and fullwidth Latin, 628 letters, as NTFS and APFS fold names
+// Extended Additional and fullwidth Latin, 629 letters, as NTFS and APFS fold names
 // (F-360), written out from Python's str.casefold over those blocks, each run as long
-// as it goes. Latin Extended-C and -D, Greek Extended, Cyrillic Extended-B, Georgian,
-// Cherokee and the scripts past them stay apart, as do the Turkish dotted i and ß, which
-// fold to two letters.
-inline constexpr std::array<CaseRun, 100> case_runs{{
+// as it goes, and the one S row there, capital sharp s to ß, which casefold's full
+// folding writes as ss. Latin Extended-C and -D, Greek Extended, Cyrillic Extended-B,
+// Georgian, Cherokee and the scripts past them stay apart, as do the Turkish dotted i
+// and ß itself, which fold to two letters.
+inline constexpr std::array<CaseRun, 101> case_runs{{
     // Latin, Latin-1 and Latin Extended-A and -B
     {0x41, 0x5A, 0x20, false},
     {0xB5, 0xB5, 0x307, false},
@@ -215,6 +216,7 @@ inline constexpr std::array<CaseRun, 100> case_runs{{
     // Latin Extended Additional, Vietnamese's
     {0x1E00, 0x1E94, 0x1, true},
     {0x1E9B, 0x1E9B, -0x3A, false},
+    {0x1E9E, 0x1E9E, -0x1DBF, false},
     {0x1EA0, 0x1EFE, 0x1, true},
     // fullwidth Latin
     {0xFF21, 0xFF3A, 0x20, false},
