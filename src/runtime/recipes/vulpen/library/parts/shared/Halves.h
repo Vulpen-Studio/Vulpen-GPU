@@ -638,6 +638,18 @@ inside_room(const VP::View &view,
   return inside;
 }
 
+// A seam a push moved in a room with no size, inside the room a panel got back past a
+// bound that cut no seam before, at the room's end: once a room has size, it moves on to
+// the ratio it was pushed toward and the share of that room the bound's new seam takes,
+// as push_side moves it with a room, unless a line moved it since (settle, F-366).
+struct Owed {
+  std::string split;
+  glm::length_t along = 0;
+  std::size_t side = 0;
+  float to = 0.0f;   // the ratio it was pushed toward, without the seam's share
+  float left = 0.0f; // where the push left it
+};
+
 // On one side of a panel along an axis, 1 its high one, the seam bounding it moves out
 // to the edge given; first each seam past it that lay inside the room the panel gets
 // back, as one dragged into it while the panel hid, moves out as far as that bound did,
@@ -647,7 +659,7 @@ inside_room(const VP::View &view,
 // cell. A seam in the way lies past the panel's own once the line set that back, so its
 // drag may stop short of a cell from it: the fit after the push gives each panel in the
 // way its cell. A seam past it that lay outside that room stays, as one neither taking
-// it nor in the way.
+// it nor in the way. Given owed, the room has no size: the seam's share is owed (Owed).
 inline void push_side(VP::View &view,
                       std::string_view bar,
                       std::pair<glm::length_t, std::size_t> along_side,
@@ -656,7 +668,8 @@ inline void push_side(VP::View &view,
                       const VP_VIEW::Rect &room,
                       glm::uvec2 cell,
                       std::pair<CutReader, CutWriter> read_write,
-                      std::vector<std::pair<std::string, float>> &pushed) {
+                      std::vector<std::pair<std::string, float>> &pushed,
+                      std::vector<Owed> *owed = nullptr) {
   const auto [along, side] = along_side;
   const auto [read, write] = read_write;
   const std::vector<std::string> bounds = bounds_of(view, bar, along, side, read);
@@ -670,15 +683,19 @@ inline void push_side(VP::View &view,
   // which the far half ended at already, so they move as far as the bound alone.
   const std::int64_t wide = room.extent[along];
   const bool at_end = side == 1 ? was <= 0.0f : was >= 1.0f;
+  const bool owes = own && !own->cuts && at_end;
   const float seam =
-      own && !own->cuts && at_end && wide > seam_width
+      owes && !owed && wide > seam_width
           ? static_cast<float>(seam_width) / static_cast<float>(wide - seam_width)
           : 0.0f;
   const float shift = edge - was + (side == 1 ? seam : -seam);
   if (side == 1 ? edge > was : edge < was)
     for (const auto &[lay, taken] :
-         inside_room(view, bounds, along, side, {was, edge}, before, read))
+         inside_room(view, bounds, along, side, {was, edge}, before, read)) {
       push_seam(view, taken, lay + shift, side, room, cell, read, write, pushed);
+      if (const std::optional<Cut> cut = read(view, taken); owes && owed && cut)
+        owed->push_back({taken, along, side, lay + shift, cut->ratio});
+    }
   push_seam(view, bounds.front(), edge, side, room, cell, read, write, pushed);
 }
 
@@ -692,7 +709,8 @@ inline void push_room(VP::View &view,
                       glm::uvec2 cell,
                       CutReader read,
                       CutWriter write,
-                      std::vector<std::pair<std::string, float>> &pushed) {
+                      std::vector<std::pair<std::string, float>> &pushed,
+                      std::vector<Owed> *owed = nullptr) {
   for (glm::length_t along = 0; along < 2; ++along)
     for (std::size_t side = 0; side < 2; ++side)
       push_side(view,
@@ -703,7 +721,38 @@ inline void push_room(VP::View &view,
                 room,
                 cell,
                 {read, write},
-                pushed);
+                pushed,
+                owed);
+}
+
+// What pushes in a room with no size owed, in the room that has some (Owed): each seam a
+// line left where the push did moves on, in order, as a drag would (push_seam).
+inline void settle(VP::View &view,
+                   std::span<const Owed> owed,
+                   const VP_VIEW::Rect &room,
+                   glm::uvec2 cell,
+                   CutReader read,
+                   CutWriter write,
+                   std::vector<std::pair<std::string, float>> &pushed) {
+  for (const Owed &one : owed) {
+    const std::int64_t wide = room.extent[one.along];
+    const std::optional<Cut> cut = read(view, one.split);
+    // As the lines kept it, to the step a ratio keeps.
+    if (!cut || std::abs(cut->ratio - one.left) > 0.5f / ratio_steps ||
+        wide <= seam_width)
+      continue;
+    const float seam =
+        static_cast<float>(seam_width) / static_cast<float>(wide - seam_width);
+    push_seam(view,
+              one.split,
+              one.to + (one.side == 1 ? seam : -seam),
+              one.side,
+              room,
+              cell,
+              read,
+              write,
+              pushed);
+  }
 }
 
 // How long a bar of rows text cells, each cell long, is in an area whole long; none for

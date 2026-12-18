@@ -418,6 +418,10 @@ std::vector<std::string> ways_of(const VP::View &view,
   return splits;
 }
 
+// A room for a line that runs before any frame handed one, so large that a seam takes
+// no share of it a ratio keeps, where pushes move seams as shares alone (fit).
+const VP_VIEW::Rect shares_room{.offset = {0, 0}, .extent = {1u << 20, 1u << 20}};
+
 // A dock's split's ratio set in a view, as param set sets it, in the node holding the
 // split's params, so what reads that view next finds it.
 void set_ratio(VP::View &view, std::string_view split, float ratio) {
@@ -941,7 +945,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           return !seating_of(*written, bar) || hidden(*written, bar);
         };
         std::erase_if(due.panels, gone);
-        std::erase_if(due.revealed, [&](const Revealed &one) { return gone(one.panel); });
         std::vector<std::string> lines;
         if (!due.panels.empty())
           for (const auto &[split, ratio] : fitted(*written, due))
@@ -2624,11 +2627,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   };
   // The panels a fit is for, those a line showed or moved and those it gave room again,
   // and of them the latter; and where each seam lay before the first line, so the fit
-  // knows every seam the lines moved.
+  // knows every seam the lines moved. Waiting for a room with size, the seams the lines'
+  // pushes moved, which the fit may move too, and what those pushes owe (Owed).
   struct Fitting {
     std::vector<std::string> panels;
     std::vector<Revealed> revealed;
     Spots before;
+    std::vector<std::string> moved;
+    std::vector<Owed> owed;
   };
   // Where a hidden panel lay once every panel showed, along x and y, as ratios of the
   // desk's whole, so a show gives it its room back (F-366).
@@ -2659,32 +2665,31 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       revealed.push_back({.panel = std::move(panel), .before = before});
     }
     if (_room.extent.x == 0 || _room.extent.y == 0) {
-      // Each panel waits once. A push reads the seams as they lay before the last line
-      // that gave its panel room, as a line hiding it between kept its place anew; the
-      // fit, as they lay before the first line that asked. A line between reads seams
-      // no waiting push moved yet, so where a maximize and its restore, or another
-      // panel's show, come between a show and that frame, a script ends apart from the
-      // same lines typed with room: a panel in the way may keep a cell, not its size.
-      // At that frame only the panels still seated and shown are fitted, and the fit's
-      // lines answer the last line that asked (Call::asked), however many frames and
-      // lines came between: its undo step takes them while no step done since changed a
-      // view, so an undo of a show takes back its fit; the log keeps them where they run,
-      // so a replay sets the same ratios, and none where it kept that line nowhere, as an
-      // undo's answer or a replay's (F-366).
+      // Each panel given room again gets its place back at once, by the line's own
+      // lines, as shares of the room, so a later line reads the seams as typed lines
+      // would; the share of the room a seam takes is owed until a room has size, and so
+      // is the fit, which reads the seams as they lay before the first line that asked:
+      // a panel in the way keeps a cell only once there is a room. At that frame only
+      // the panels still seated and shown are fitted, and the fit's lines answer the
+      // last line that asked (Call::asked), however many frames and lines came between:
+      // its undo step takes them while no step done since changed a view, so an undo of
+      // a show takes back its fit; the log keeps them where they run, so a replay sets
+      // the same ratios, and none where it kept that line nowhere, as an undo's answer
+      // or a replay's (F-366).
       const auto add_once = [](std::vector<std::string> &to,
                                std::span<const std::string> names) {
         for (const std::string &name : names)
           if (std::ranges::find(to, name) == to.end())
             to.push_back(name);
       };
+      VP::View pushed = view;
+      std::vector<std::pair<std::string, float>> ratios;
+      push_places(pushed, revealed, shares_room, {0, 0}, ratios, &_due.owed);
+      for (const auto &[split, ratio] : ratios) {
+        send(call, std::format("param set {} ratio {:.3f}", split, ratio));
+        add_once(_due.moved, std::span(&split, 1));
+      }
       add_once(_due.panels, panels);
-      for (Revealed &one : revealed)
-        if (const auto same =
-                std::ranges::find(_due.revealed, one.panel, &Revealed::panel);
-            same != _due.revealed.end())
-          same->before = std::move(one.before);
-        else
-          _due.revealed.push_back(std::move(one));
       for (Spot &spot : before)
         if (!spot_of(_due.before, spot.split))
           _due.before.push_back(std::move(spot));
@@ -2738,31 +2743,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // took meanwhile, gets it back; the panels in the way keep their size and the one whose
   // divider took the room gives it, as push_room says, so the push alone moves another
   // panel's divider: the one that took the room, and those in the way (F-366).
+  // The lines' pushes waiting for a room with size are done but for the share of it a
+  // seam takes, which they owe (settle).
   std::vector<std::pair<std::string, float>> fitted(const VP::View &written,
                                                     const Fitting &fitting) const {
     std::vector<std::pair<std::string, float>> ratios;
-    std::optional<VP::View> pushed; // a copy, each push read by the next and the fit
-    for (auto old = _old_places.rbegin(); old != _old_places.rend(); ++old)
-      if (const auto one =
-              std::ranges::find(fitting.revealed, old->panel, &Revealed::panel);
-          one != fitting.revealed.end()) {
-        VP::View &view = pushed ? *pushed : pushed.emplace(written);
-        const std::string bar = old->panel + std::string(bar_node);
-        push_room(view,
-                  bar,
-                  {wanted_span(view, bar, *old, 0), wanted_span(view, bar, *old, 1)},
-                  one->before,
-                  _room,
-                  _font->font.cell,
-                  cut_written,
-                  set_ratio,
-                  ratios);
-      }
-    const VP::View &view = pushed ? *pushed : written;
+    VP::View pushed = written; // each push read by the next and the fit
+    push_places(pushed, fitting.revealed, _room, _font->font.cell, ratios);
+    settle(pushed, fitting.owed, _room, _font->font.cell, cut_written, set_ratio, ratios);
+    const VP::View &view = pushed;
     const std::string root = outermost_of(view).split;
     if (root.empty())
       return ratios;
     std::vector<std::string> reach = ways_of(view, fitting.panels);
+    std::ranges::copy(fitting.moved, std::back_inserter(reach));
     for (const auto &[split, ratio] : ratios)
       reach.push_back(split);
     fit_seams(view,
@@ -2775,6 +2769,33 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
               moved_since(view, root, fitting.before, cut_written),
               ratios);
     return ratios;
+  }
+
+  // Each panel given room again gets back the place it had as it hid, latest hid first,
+  // so where two places overlap, the one that hid first gets it back (fitted): pushed in
+  // view, a copy, in the room given, and listed; given owed, a room with no size, whose
+  // seams' shares the pushes owe (push_room).
+  void push_places(VP::View &view,
+                   std::span<const Revealed> revealed,
+                   const VP_VIEW::Rect &room,
+                   glm::uvec2 cell,
+                   std::vector<std::pair<std::string, float>> &ratios,
+                   std::vector<Owed> *owed = nullptr) const {
+    for (auto old = _old_places.rbegin(); old != _old_places.rend(); ++old)
+      if (const auto one = std::ranges::find(revealed, old->panel, &Revealed::panel);
+          one != revealed.end()) {
+        const std::string bar = old->panel + std::string(bar_node);
+        push_room(view,
+                  bar,
+                  {wanted_span(view, bar, *old, 0), wanted_span(view, bar, *old, 1)},
+                  one->before,
+                  room,
+                  cell,
+                  cut_written,
+                  set_ratio,
+                  ratios,
+                  owed);
+      }
   }
 
   // Where a panel given room again should reach along an axis, as ratios of the whole:

@@ -617,6 +617,11 @@ UNDID = [*SHOWN, f"ide: panel hide {DESK}.tree-panel", UNDONE]
 # then the show is undone, which takes back its fit with it, and the docks are as the
 # lines before it left them (F366R3-D4).
 SWITCHED = "view switch"
+# Lines given as a script, before the desk's first room, must leave the docks as the same
+# lines typed with room do, each a frame or more apart (V08): the terminal shown past, then
+# the graph maximized and given back, whose restore gives the terminal room again, reading
+# where the show left the graph's seam (F366R6-F1).
+AS_TYPED = {"restored after a show": [*PAST, *[f"ide: panel maximize {DESK}.graph-panel"] * 2]}
 LATER = 4  # frames at least before each later line, so a fit that waited came
 FRAME_S = 60  # seconds a frame may take, a log save showing it ran
 # The replay's docks may land a thousandth apart from the run's, as each ratio is sent
@@ -1012,6 +1017,13 @@ def test() -> None:
             if name == "behind" and not alike(laid, before):
                 sys.exit(f"ide: expected undo of the show to take back its fit, the docks "
                          f"as the lines before it left them, {before}, got {laid}")
+        for name, lines in AS_TYPED.items():
+            scripted, _ = lived(folder, f"{name} scripted", [], lines, [])
+            typed_in, _ = lived(folder, f"{name} typed", [], [], lines)
+            if not alike(scripted, typed_in):
+                sys.exit(f"ide: expected the lines of the {name} run, given before the "
+                         f"desk's first room, to leave the docks as typed with room, "
+                         f"{typed_in}, got {scripted}")
         saved = folder / "shared.log"
         script = folder / "shared-lines.txt"
         script.write_text(f"{SHARED}\nlog save {saved}\n", encoding="utf-8")
