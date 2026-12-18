@@ -428,6 +428,38 @@ void cases(Bench &bench) {
         [](const std::filesystem::path &folder) {
           Files::save(folder / "outside" / "y", "theirs");
         }));
+    // A link to a file, and one leading nowhere, copied: undo takes the link alone.
+    // A file another program puts in the copied link's place since, by a save that
+    // renames over it, is a person's, and refuses the undo; a link inside a copied
+    // folder whose file is written since is still the copy's (F-361).
+    const auto linking =
+        [](std::string target, std::string link, std::string from, std::string to) {
+          return [=](FilePort &files, const std::filesystem::path &folder) {
+            std::error_code failed;
+            std::filesystem::create_symlink(target, folder / link, failed);
+            if (failed)
+              throw std::runtime_error("no link can be made here");
+            files.copy((folder / from).string(), (folder / to).string());
+          };
+        };
+    rows.row("a link to a file copied -> " +
+             stepped(rows, {"note=mine"}, linking("note", "link", "link", "link2")));
+    rows.row("a link to nothing copied -> " +
+             stepped(rows, {"a=1"}, linking("gone", "link", "link", "link2")));
+    rows.row("a link to a file copied, then a file saved by rename in its place -> " +
+             stepped(rows,
+                     {"note=mine"},
+                     linking("note", "link", "link", "link2"),
+                     [](const std::filesystem::path &folder) {
+                       Files::save(folder / "link2", "my text");
+                     }));
+    rows.row("kit holding a link to a file copied, then the file written -> " +
+             stepped(rows,
+                     {"kit/", "note=mine"},
+                     linking("../note", "kit/link", "kit", "kit2"),
+                     [](const std::filesystem::path &folder) {
+                       Files::save(folder / "note", "theirs");
+                     }));
   });
   bench.sweep(
       "Undo.cpp/a folder made",

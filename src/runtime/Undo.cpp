@@ -29,8 +29,9 @@ constexpr std::size_t undo_room = 100;
 
 namespace {
 
-// What a copy brought: each path with when it was written, none for a folder, so undo
-// tells the copy's own files from one saved into it since.
+// What a copy brought: each path with when it was written, none for a folder or a link,
+// so undo tells the copy's own files from one saved into it since. A link's time is what
+// it leads to's, which another program may write, while undo removes the link alone.
 using Brought =
     std::map<std::filesystem::path, std::optional<std::filesystem::file_time_type>>;
 
@@ -43,7 +44,7 @@ Brought brought_by(const std::filesystem::path &copy, bool linked) {
   std::error_code unread;
   const auto add = [&](const std::filesystem::directory_entry &entry) {
     brought.emplace(entry.path(),
-                    entry.is_directory(unread)
+                    entry.is_symlink(unread) || entry.is_directory(unread)
                         ? std::nullopt
                         : std::optional(entry.last_write_time(unread)));
   };
@@ -632,17 +633,17 @@ std::optional<std::filesystem::path> moved(const std::filesystem::path &path,
 }
 
 // The file, or the first path in the folder, that own refuses; a hidden one is a
-// part's, as no step changes the parts' files. A link is the link alone, as brought_by
-// records it.
+// part's, as no step changes the parts' files. A link refuses nothing, as undo removes
+// it alone (remove_tree): one put where a copy was is no file of a person's.
 template <class Own>
 std::optional<std::filesystem::path>
 first_not(const std::filesystem::path &root, bool linked, const Own &own) {
-  std::error_code unread;
-  if (const std::filesystem::directory_entry file(root, unread);
-      (linked || file.is_regular_file(unread)) && !own(file))
-    return root;
   if (linked)
     return std::nullopt;
+  std::error_code unread;
+  if (const std::filesystem::directory_entry file(root, unread);
+      file.is_regular_file(unread) && !own(file))
+    return root;
   for (auto entry = std::filesystem::recursive_directory_iterator(root, unread);
        entry != std::filesystem::recursive_directory_iterator();
        entry.increment(unread))
@@ -1038,9 +1039,12 @@ bool Undo::made_by(const Step &step,
   using ChangeKind = Step::Change::Kind;
   const Step::Change &change = step.changes[made];
   std::error_code unread;
+  // One brought with no time, a folder or a link, is the copy's only while it is one
+  // still: a file put in its place, as a save by rename over a link does, is a person's.
   const auto brought = change.brought.find(entry.path());
   if (brought != change.brought.end() &&
-      (!brought->second || brought->second == entry.last_write_time(unread)))
+      (brought->second ? brought->second == entry.last_write_time(unread)
+                       : entry.is_symlink(unread) || entry.is_directory(unread)))
     return true;
   return std::ranges::any_of(step.changes | std::views::drop(made + 1),
                              [&](const Step::Change &later) {
