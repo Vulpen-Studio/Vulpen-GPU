@@ -1954,6 +1954,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // keys go.
   void focus(VP::Call &call, std::string_view word) override {
     const VP::View &view = *call.view(_view);
+    // A kind, as F2's panel focus terminal, goes round a terminal's tabs; a panel or a
+    // node named, as a press on a terminal's own tab names its command line, shows it.
+    const bool by_kind = std::ranges::any_of(
+        _seated, [&](const Seated &seated) { return seated.kind == word; });
     const std::optional<Holder> holder =
         std::ranges::any_of(_seated,
                             [&](const Seated &seated) {
@@ -1989,7 +1993,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       throw std::runtime_error(std::format(
           "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
     const std::optional<std::size_t> now = focused(view);
-    if (now && std::ranges::find(kind, *now) != kind.end() &&
+    if (by_kind && now && std::ranges::find(kind, *now) != kind.end() &&
         kind_of(_seated[*now].panel) == kind_of_chain(_terminals))
       if (const std::string line = next_tab(view, _seated[*now].panel); !line.empty()) {
         call.commands().send(line);
@@ -2020,17 +2024,21 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The line showing the tab after the one a panel's terminal shows, in its strip's
   // order, its own first unless it holds conversations alone, so panel focus terminal,
   // as its key, goes round each terminal and every conversation it holds before the next
-  // terminal; none past its last tab.
+  // terminal; none past its last tab. The conversation its own tab talks in, as ai typed
+  // there began, is that tab, not one more after it.
   std::string next_tab(const VP::View &view, std::string_view panel) const {
     const std::optional<Content> held = content_of(view, panel);
     const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
     if (!terminal)
       return {};
     std::vector<std::size_t> tabs;
-    if (!holds_chats_alone(view, *terminal))
+    const bool alone = holds_chats_alone(view, *terminal);
+    if (!alone)
       tabs.push_back(0);
+    const std::string_view own = alone ? std::string_view() : terminal->own_in(view);
     for (const std::string &chat : chats_held(view, *terminal))
-      tabs.push_back(number<std::size_t>(chat));
+      if (chat != own)
+        tabs.push_back(number<std::size_t>(chat));
     const auto shown = std::ranges::find(tabs, terminal->shown());
     if (shown == tabs.end() || shown + 1 == tabs.end())
       return {};
