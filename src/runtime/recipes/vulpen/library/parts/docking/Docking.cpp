@@ -3842,6 +3842,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           std::format("{} seats {} alone, or has no Rect", split, panel));
     const VP::Connection seats = *above;
     const VP::Endpoint kept = rest->to.front();
+    // A maximized panel leaving hands the maximize to the first panel taking its place,
+    // as the docks it listed are on that one's way, so its end still moves the docks
+    // seated in its room (F-366).
+    if (panel == _maximized.panel)
+      _maximized.panel = first_panel(view, kept.node);
     send(call, std::format("node remove keep {}", parent_of(split)));
     if (named(*call.view(_view), seats.name))
       send(call, std::format("disconnect {}", seats.name));
