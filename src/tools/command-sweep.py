@@ -135,7 +135,7 @@ NOTHING = re.compile(r"no node|no view is named|is no node|unknown|holds no|no c
 
 # Lines that may work and answer nothing (RV10): those a front end sends at a high rate,
 # and those that hand on a line of their own, which answers itself.
-SILENT = ("input ", "log save", "focus", "panel move", "type ")
+SILENT = ("input ", "focus", "panel move", "type ")
 # A warning a line asked for: the GPU the next launch takes, or keeps where no GPU of the
 # other kind meets the floor, as where lavapipe is the only one, a stuck button's answer,
 # which warns rather than refuses; and git's own verdict on words it does not take, as

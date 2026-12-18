@@ -321,7 +321,10 @@ struct Port {
                   const std::filesystem::path &logged_from = {}) {
     std::string said;
     try {
-      said = "answers " + escaped(slashed(line()));
+      // An answer names a file from the working folder, as a person's terminal is.
+      said =
+          "answers " + here(escaped(slashed(line())),
+                            folder.lexically_proximate(std::filesystem::current_path()));
     } catch (const std::exception &failure) {
       said = "throws " + escaped(slashed(failure.what()));
     }

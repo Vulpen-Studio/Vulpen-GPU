@@ -1197,7 +1197,10 @@ void Commands::command(Call &call) {
            file);
     Files::save(file,
                 _session.text(std::filesystem::path(file).parent_path()) + switch_back());
-    _log.write(Level::info, Tag::run, std::format("log save: {}", file));
+    call.reply(std::format("saved the session to {}",
+                           std::filesystem::path(file)
+                               .lexically_proximate(std::filesystem::current_path())
+                               .generic_string()));
   }
 }
 

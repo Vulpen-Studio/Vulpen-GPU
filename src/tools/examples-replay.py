@@ -1292,7 +1292,8 @@ def last_said(said: Path) -> list[str]:
     """What vulpen said last, but the frames' barriers and the memory it made, as a run
     that ends or hangs says why there."""
     lines = [line.rstrip() for line in said.read_text(errors="replace").splitlines()
-             if "log save" not in line and "{mem}" not in line]
+             if "log save" not in line and "saved the session to" not in line
+             and "{mem}" not in line]
     return lines[-TAIL_LINES:]
 
 
