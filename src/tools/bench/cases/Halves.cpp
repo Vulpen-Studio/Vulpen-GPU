@@ -406,6 +406,67 @@ void cases(Bench &bench) {
                                      cut_of)));
   });
 
+  // The room a desk's nodes need for each panel to show a cell: a split's halves along
+  // its axis with its seam, the larger across it, a hidden half none.
+  bench.check("Halves.h/needs_of", [](Rows &rows) {
+    for (const auto &[view, what] :
+         std::vector<std::pair<View, std::string>>{{desk(), "as laid"},
+                                                   {desk(0.65f, 1.0f), "the side hidden"},
+                                                   {busy(), "busy"}})
+      for (const char *split : {"dock", "top", "left"})
+        rows.row(std::format("{}, {}: {}",
+                             what,
+                             split,
+                             show(needs_of(view,
+                                           std::format("ide.desks.cli.{}.split", split),
+                                           desk_cell,
+                                           cut_of),
+                                  rows.names())));
+  });
+
+  // The ratios a show, a restore or a move leaves a desk, each panel a cell where the
+  // room allows, each seam moved no further than that needs.
+  bench.check("Halves.h/fit_seams", [](Rows &rows) {
+    const auto fit =
+        [&](const View &view, const VP_VIEW::Rect &room, std::string_view what) {
+          std::vector<std::pair<std::string, float>> fitted;
+          fit_seams(view, std::string(desk_root), room, room, desk_cell, cut_of, fitted);
+          std::string moved;
+          for (const auto &[split, ratio] : fitted)
+            moved.append(moved.empty() ? "" : ", ")
+                .append(std::format("{} {}", split, ratio));
+          rows.row(std::format("{}: [{}] {}",
+                               what,
+                               moved,
+                               room.extent == desk_room.extent
+                                   ? panels(with(view, fitted), rows.names())
+                                   : std::string()));
+        };
+    fit(desk(), desk_room, "as laid");
+    fit(desk(0.05f), desk_room, "the dock dragged up while the side hid, the side shown");
+    fit(desk(0.65f, 0.5f, 0.6f), desk_room, "the tree's seam past the editor's");
+    fit(desk(0.65f, 0.5f, 0.125f, 0.95f), desk_room, "the graph's seam past the dock's");
+    fit(desk(0.05f, 1.0f), desk_room, "the side hidden, so no need of its own");
+    fit(busy(), desk_room, "busy, as laid");
+    fit(docks({{"dock", "x", 0.25f, {"terminal-panel.bar", "top.split"}},
+               {"top", "x", 0.5f, {"left.split", "side.split"}},
+               {"left", "x", 0.125f, {"tree-panel.bar", "editor-panel.bar"}},
+               {"side", "y", 0.325f, {"graph-panel.bar", "output-panel.bar"}}}),
+        desk_room,
+        "the terminal moved left of the desk, the others not scaled");
+    fit(docks({{"dock", "y", 0.05f, {"top.split", "terminal-panel.bar"}},
+               {"top", "x", 0.5f, {"left.split", "side.split"}},
+               {"left", "x", 0.125f, {"tree-panel.bar", "editor-panel.bar"}},
+               {"side", "y", 0.325f, {"graph-panel.bar", "output-panel.bar"}}},
+              {"side"}),
+        desk_room,
+        "the side counting in no whole keeps its ratio");
+    fit(desk(),
+        {.offset = {0, 24}, .extent = {30, 40}},
+        "a room too small for every cell, shared as they need it");
+    fit(busy(), {.offset = {0, 24}, .extent = {4, 4}}, "a room a seam wide: none moves");
+  });
+
   bench.sweep("Halves.h/ratio_at", ratio_at, domain::Type{}, domain::Axis{});
   // A drag holds a seam, so the ratio it starts from is between 0 and 1, and the
   // pointer is somewhere; a seam's middle never reaches the area's ends, so a drag

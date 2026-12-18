@@ -210,6 +210,18 @@ ide.desks.cli.tree-panel.bar -> none
 list -> none
 odd -> x at 0
 
+## Halves.h/fit_seams
+a room a seam wide: none moves: [] 
+a room too small for every cell, shared as they need it: [ide.desks.cli.dock.split 0.667, ide.desks.cli.top.split 0.692, ide.desks.cli.left.split 0.269, ide.desks.cli.side.split 0.278] 
+as laid: [] tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
+busy, as laid: [] tree (0,24)+(160,138), files (0,166)+(160,308), output (164,24)+(235,450), editor (403,24)+(235,450), graph (642,24)+(638,225), notes (642,253)+(638,221), terminal (0,478)+(1280,242)
+the dock dragged up while the side hid, the side shown: [ide.desks.cli.dock.split 0.053, ide.desks.cli.side.split 0.024] tree (0,24)+(160,37), editor (164,24)+(474,37), graph (642,24)+(638,17), output (642,45)+(638,16), terminal (0,65)+(1280,655)
+the graph's seam past the dock's: [ide.desks.cli.side.split 0.621] tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,430), output (642,458)+(638,16), terminal (0,478)+(1280,242)
+the side counting in no whole keeps its ratio: [ide.desks.cli.dock.split 0.053] tree (0,24)+(160,37), editor (164,24)+(474,37), graph (642,24)+(638,11), output (642,39)+(638,22), terminal (0,65)+(1280,655)
+the side hidden, so no need of its own: [] tree (0,24)+(160,35), editor (164,24)+(1116,35), graph (1280,24)+(0,31), output (1280,59)+(0,0), terminal (0,63)+(1280,657)
+the terminal moved left of the desk, the others not scaled: [ide.desks.cli.left.split 0.26] terminal (0,24)+(319,696), tree (323,24)+(9,696), editor (336,24)+(302,696), graph (642,24)+(638,225), output (642,253)+(638,467)
+the tree's seam past the editor's: [ide.desks.cli.left.split 0.49] tree (0,24)+(625,450), editor (629,24)+(9,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
+
 ## Halves.h/halves
 ((-50,-50)+(100,100), 0, -0) -> (-50,-50)+(0,100) | (-50,-50)+(0,100) | (-50,-50)+(100,100)
 ((-50,-50)+(100,100), 0, -1) -> (-50,-50)+(0,100) | (-50,-50)+(0,100) | (-50,-50)+(100,100)
@@ -448,6 +460,17 @@ left, the editor's seam in its second half: first none, second 0.313
 top, as laid: first 0.125, second none
 top, the tree hidden: first none, second none
 top, two x seams in its first half: first 0.313, second none
+
+## Halves.h/needs_of
+as laid, dock: (32,56)
+as laid, left: (20,16)
+as laid, top: (32,36)
+busy, dock: (44,56)
+busy, left: (32,36)
+busy, top: (44,36)
+the side hidden, dock: (20,36)
+the side hidden, left: (20,16)
+the side hidden, top: (20,16)
 
 ## Halves.h/part_of
 ((-50,-50)+(100,100), 0, -1, 1) -> (-51,-50)+(1,100)

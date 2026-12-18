@@ -12,8 +12,10 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -257,6 +259,126 @@ inline float kept_beside(const VP::View &view,
   const float kept =
       std::clamp(to, std::min(least, cut.ratio), std::max(most, cut.ratio));
   return std::clamp(kept, 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
+}
+
+// The least room a node a split's half seats needs along x and y for every panel it holds
+// to show a cell of text, cell: a panel's a cell; a split's, along its axis, its halves
+// that show and the seam between them, and across it, the larger; nothing for a half
+// seating none.
+inline glm::uvec2 needs_of(const VP::View &view,
+                           std::string_view node,
+                           glm::uvec2 cell,
+                           CutReader read,
+                           std::size_t depth = 0);
+
+// What the nodes a split's half seats need, as needs_of says, the larger of each, as
+// they share its Rect; none past a depth no view's connections reach without a cycle.
+inline glm::uvec2 needs_in(const VP::View &view,
+                           std::string_view split,
+                           std::size_t half,
+                           glm::uvec2 cell,
+                           CutReader read,
+                           std::size_t depth = 0) {
+  glm::uvec2 least{0, 0};
+  if (const VP::Connection *const seats = connection_from(view, split, half_ports[half]);
+      seats && depth <= view.connections.size())
+    for (const VP::Endpoint &to : seats->to)
+      if (to.port == area_port) {
+        const glm::uvec2 each = needs_of(view, to.node, cell, read, depth + 1);
+        least = {std::max(least.x, each.x), std::max(least.y, each.y)};
+      }
+  return least;
+}
+
+inline glm::uvec2 needs_of(const VP::View &view,
+                           std::string_view node,
+                           glm::uvec2 cell,
+                           CutReader read,
+                           std::size_t depth) {
+  const std::optional<Cut> cut = read(view, node);
+  if (!cut)
+    return cell;
+  glm::uvec2 least{0, 0};
+  const std::array<bool, 2> shows{cut->ratio > 0.0f, cut->ratio < 1.0f};
+  for (std::size_t half = 0; half < half_ports.size(); ++half) {
+    if (!shows[half])
+      continue;
+    const glm::uvec2 each = needs_in(view, node, half, cell, read, depth);
+    least[cut->along] += each[cut->along];
+    least[1 - cut->along] = std::max(least[1 - cut->along], each[1 - cut->along]);
+  }
+  if (shows[0] && shows[1])
+    least[cut->along] += static_cast<std::uint32_t>(seam_width);
+  return least;
+}
+
+// A split's ratio in a whole, moved the least way that leaves its halves, in its area,
+// the room each needs, before and after; where both do not fit, the room is shared as
+// they need it. As given where the whole has no room past a seam.
+inline float fit_ratio(const VP_VIEW::Rect &area,
+                       const VP_VIEW::Rect &whole,
+                       Cut cut,
+                       std::uint32_t before,
+                       std::uint32_t after) {
+  const glm::length_t along = cut.along;
+  const std::int64_t seam = std::min<std::int64_t>(seam_width, whole.extent[along]);
+  if (std::int64_t{whole.extent[along]} - seam <= 0)
+    return cut.ratio;
+  const std::int64_t low = area.offset[along];
+  const std::int64_t high = low + area.extent[along];
+  const auto [least, most] = ratios_between(whole, along, {low, high}, before, after);
+  if (least <= most)
+    return std::clamp(cut.ratio, least, most);
+  const std::int64_t space = std::max<std::int64_t>(high - low - seam, 0);
+  const std::int64_t needs = std::int64_t{before} + after;
+  const std::int64_t first = needs == 0 ? space / 2 : space * before / needs;
+  return std::clamp(std::round(steps_at(whole, along, low + first)) / ratio_steps,
+                    1.0f / ratio_steps,
+                    1.0f - 1.0f / ratio_steps);
+}
+
+// The ratios that let every panel under a split, in its area, show at least a cell of
+// text where the room allows, each seam moved no further than that needs, as the
+// docking part sends them after a show, a restore or a move gave a half room again or
+// took some (F-366): top-down, each split counting in the whole keeps its halves what
+// needs_of says they need, then its halves' splits fit in what it leaves them. Only
+// halves that show, and splits counting in no whole keep their ratio. Depth bounds a
+// view whose connections would cycle.
+inline void fit_seams(const VP::View &view,
+                      std::string_view split,
+                      const VP_VIEW::Rect &area,
+                      const VP_VIEW::Rect &room,
+                      glm::uvec2 cell,
+                      CutReader read,
+                      std::vector<std::pair<std::string, float>> &fitted,
+                      std::size_t depth = 0) {
+  const std::optional<Cut> cut = read(view, split);
+  if (!cut || depth > view.connections.size())
+    return;
+  const bool counts = connected(view, split, whole_port);
+  float ratio = cut->ratio;
+  if (counts && ratio > 0.0f && ratio < 1.0f) {
+    const std::array<glm::uvec2, 2> need{needs_in(view, split, 0, cell, read),
+                                         needs_in(view, split, 1, cell, read)};
+    ratio = fit_ratio(area, room, *cut, need[0][cut->along], need[1][cut->along]);
+    if (ratio != cut->ratio)
+      fitted.emplace_back(split, ratio);
+  }
+  const Halves cut_in = halves(area, counts ? room : area, cut->along, ratio);
+  for (std::size_t half = 0; half < half_ports.size(); ++half)
+    if (const VP::Connection *const seats =
+            connection_from(view, split, half_ports[half]);
+        seats && (half == 0 ? ratio > 0.0f : ratio < 1.0f))
+      for (const VP::Endpoint &to : seats->to)
+        if (to.port == area_port)
+          fit_seams(view,
+                    to.node,
+                    half == 0 ? cut_in.first : cut_in.second,
+                    room,
+                    cell,
+                    read,
+                    fitted,
+                    depth + 1);
 }
 
 // How long a bar of rows text cells, each cell long, is in an area whole long; none for
