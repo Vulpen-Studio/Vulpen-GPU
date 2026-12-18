@@ -247,6 +247,13 @@ private:
   std::string send_piped(std::string_view line, std::string_view folder) override {
     return _port.run(line, folder);
   }
+  // A command's own lines are part of its line already.
+  std::string send_answering(const Asked &, std::span<const std::string> lines) override {
+    std::string answered;
+    for (const std::string &line : lines)
+      answered += _port.run(line);
+    return answered;
+  }
 
   Commands &_port;
 };
@@ -263,7 +270,7 @@ public:
       Command command,
       std::span<const std::string_view> arguments,
       std::filesystem::path from)
-      : _port(port), _views(views), _address(address), _files(files),
+      : _owner(port), _port(port), _views(views), _address(address), _files(files),
         _processes(processes), _command(command), _arguments(arguments),
         _from(std::move(from)) {}
   // Every line the command answered.
@@ -326,12 +333,16 @@ private:
   void no_step() override {
     _no_step = true;
   }
+  Asked asked() override {
+    return _owner.asked();
+  }
   static const View &found(const View *view) {
     if (!view)
       throw std::runtime_error("no view to read yet");
     return *view;
   }
 
+  Commands &_owner;
   Nested _port;
   ViewLookup *const _views;
   const std::string_view _address;
@@ -349,7 +360,7 @@ private:
 
 std::size_t CommandLog::open() {
   _joined.reset();
-  if (_groups.empty() || !_groups.back().empty()) {
+  if (_groups.empty() || !_groups.back().empty() || _claimed == _groups.size() - 1) {
     _groups.emplace_back();
     _taken.push_back(false);
   }
@@ -358,6 +369,11 @@ std::size_t CommandLog::open() {
 
 void CommandLog::join(std::size_t group) {
   _joined = group;
+}
+
+std::size_t CommandLog::claim() {
+  _claimed = _joined.value_or(_groups.size() - 1);
+  return *_claimed;
 }
 
 void CommandLog::keep(std::vector<std::string> words,
@@ -842,6 +858,30 @@ std::string Commands::send_piped(std::string_view line, std::string_view folder)
   if (_refused && !_refused_piped)
     _refused_piped = std::string(line);
   return answered;
+}
+
+// A group of their own where they run, so the log replays them after every line that ran
+// before them, as they did, whatever the frames or the lines between (V08).
+std::string Commands::send_answering(const Asked &asked,
+                                     std::span<const std::string> lines) {
+  _session.open();
+  const Restore discarding(_discarding, _discarding || !asked.kept);
+  std::string answered;
+  try {
+    for (const std::string &line : lines) {
+      _joining = true; // run opens none: each line keeps to the answer's group
+      answered += run(line);
+    }
+  } catch (const std::runtime_error &failure) {
+    _joining = false;
+    _log.refused(failure.what());
+  }
+  return answered;
+}
+
+// No log keeps an undo's answer or a replay's line, so none keeps what answers it.
+Asked Commands::asked() {
+  return {.group = _session.claim(), .kept = !_discarding && !_replaying};
 }
 
 const std::optional<std::string> &Commands::refused_piped() const {

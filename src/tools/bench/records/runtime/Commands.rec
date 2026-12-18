@@ -763,6 +763,14 @@ quit force over them, played alone -> answers ""; handed nothing; asked nothing;
 ~(path "d e/./b", path ".c/a/a") -> path "<cwd>/d e/b/.c/a/a"
 ~(path "d e/.c", path "") -> path "<cwd>/d e/.c/"
 
+## Commands.cpp/send_answering
+after a line typed since that kept edits: asked group 0, answered "ran\nran\n"; log "node add a lamp\nnode add b lamp\nnode set a x=1\nnode set a y=2\n"; asked 
+after a line typed since, which undo took back: asked group 0, answered "ran\n"; log "node add a lamp\nnode set a x=1\n"; asked 
+answering a line that kept nothing, a line typed since, its group taken back: asked group 0, answered "ran\n"; log "node add b lamp\nnode set b x=1\n"; asked 
+answering an undo's answer: asked group 1 kept nowhere, answered "ran\n"; log ""; asked 
+five frames after the line it answers: asked group 0, answered "ran\n"; log "node add a lamp\nnode set a x=1\n"; asked 
+its second line refused: asked group 0, answered "ran\n"; log "node add a lamp\nnode set a x=1\n"; asked 
+
 ## Commands.cpp/view switch
 game closed; current ""
 shared x -> answers "ran\n"; handed ["x"]; asked nothing; log "shared x\n"; current ""

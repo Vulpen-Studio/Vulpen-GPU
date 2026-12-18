@@ -137,6 +137,9 @@ private:
   // A line a part sends in answer to a group's line joins that group in place of one of
   // its own, until the next open, so what hides the line hides its answers too.
   void join(std::size_t group);
+  // The group the line running keeps its primitives in, which open hands no later line,
+  // though the line keeps none, so a part answering it later finds it (Call::asked).
+  std::size_t claim();
   // files: which of the words are files, as absolute paths; view: the name of the view
   // the primitive changed.
   void keep(std::vector<std::string> words,
@@ -168,6 +171,7 @@ private:
   std::vector<std::vector<Kept>> _groups;
   std::vector<bool> _taken;           // by _groups: undo took it back
   std::optional<std::size_t> _joined; // the group a part's answer joins, while it runs
+  std::optional<std::size_t> _claimed; // the last group a line claimed, never reused
   std::size_t _size = 0;
 };
 
@@ -297,6 +301,10 @@ public:
   std::string_view addressed() const;
   std::size_t done() const override;
   std::string send_piped(std::string_view line, std::string_view folder) override;
+  std::string send_answering(const Asked &asked,
+                             std::span<const std::string> lines) override;
+  // The line running, as its command asks to be answered later (Call::asked).
+  Asked asked();
   // The first piped line refused, which ends the run with 1; none while none was.
   const std::optional<std::string> &refused_piped() const;
   // A group undo took back, or redo brought back (CommandLog::take_back).

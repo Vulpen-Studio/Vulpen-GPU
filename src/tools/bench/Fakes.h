@@ -246,6 +246,14 @@ public:
   std::string send_piped(std::string_view line, std::string_view folder) override {
     return send(std::format("{} (piped at {})", line, folder.empty() ? "." : folder));
   }
+  std::string send_answering(const Asked &asked,
+                             std::span<const std::string> lines) override {
+    std::string answered;
+    for (const std::string &line : lines)
+      answered += send(std::format(
+          "{} (answering {}{})", line, asked.group, asked.kept ? "" : ", kept nowhere"));
+    return answered;
+  }
 };
 
 // The input port, as a case sets it: the frame's events; nothing else is answered.
@@ -650,6 +658,7 @@ public:
   FilePort *file_port = nullptr;
   ProcessPort *process_port = nullptr;
   std::filesystem::path from; // where the line was typed; none set, a path as typed
+  Asked running_for;          // what asked() hands, as the line's group
 
   bool is(Command command) const override {
     return command.index == running.index;
@@ -700,6 +709,9 @@ public:
   }
   void no_step() override {
     kept.emplace_back("no step");
+  }
+  Asked asked() override {
+    return running_for;
   }
 
 private:
@@ -816,6 +828,9 @@ public:
   }
   void keep_name(std::size_t, std::string_view) override {}
   void no_step() override {}
+  Asked asked() override {
+    return {};
+  }
 };
 
 // A part's operator as its node runs it: bound by the fake bind with the params given,

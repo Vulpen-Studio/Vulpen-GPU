@@ -205,6 +205,14 @@ struct Usage {
   std::string_view help;
 };
 
+// The line a command runs for, as a part that answers it frames later names it: the group
+// of the session log its edits joined. Sent back with the part's lines (send_answering),
+// it names the line they answer, not whichever line came last (V08).
+struct Asked {
+  std::size_t group = 0;
+  bool kept = true; // false for a line no log keeps, as an undo's answer or a replay's
+};
+
 // Where every change goes, as text. A node sends commands as a person types them, so no
 // node has a private way in (V06).
 class CommandPort {
@@ -244,6 +252,12 @@ public:
   // with 1 too, as a script's mistake must not end as success, and the run's last line
   // names the first (A02). A person's own refusals end the run with nothing.
   virtual std::string send_piped(std::string_view line, std::string_view folder) = 0;
+  // As send, for lines answering a line that ran frames before, by what its command
+  // asked: a group of the log of their own, where they run, whatever ran between, so a
+  // replay runs them where they ran (V08); where no log kept that line, none keeps them.
+  // They run in order, the first refused ending them, naming its cause.
+  virtual std::string send_answering(const Asked &asked,
+                                     std::span<const std::string> lines) = 0;
 
 protected:
   ~CommandPort() = default;
@@ -788,6 +802,9 @@ public:
   // in answer join none, so undo never takes back what moving around left. Only the
   // line a person ran counts, not one a line it runs sends.
   virtual void no_step() = 0;
+  // The line running, as a part names it to answer it in a later frame (send_answering).
+  // Asking keeps the line's group of the log for the answer, though the line keeps none.
+  virtual Asked asked() = 0;
 
 protected:
   ~Call() = default;

@@ -253,6 +253,8 @@ public:
       throw std::runtime_error("refused by its handler");
     if (named && !call.arguments().empty() && call.arguments().front().empty())
       call.keep_name(0, "chosen");
+    if (asks)
+      asked = call.asked();
     if (nests && !call.arguments().empty()) {
       std::string line;
       for (const std::string_view word : call.arguments())
@@ -263,6 +265,8 @@ public:
   }
   bool named = false;
   bool nests = false;
+  bool asks = false;          // keeps the line it runs for, as a part answering it does
+  std::optional<Asked> asked; // what the last line it ran asked
   std::string said = "ran";
 };
 
@@ -602,6 +606,92 @@ void cases(Bench &bench) {
     for (const auto piece : std::views::split(said, '\n'))
       if (const std::string_view line(piece.begin(), piece.end()); !line.empty())
         rows.row(here(std::string(line), folder));
+  });
+
+  // A part's lines answering a line by what its command asked: a group of their own
+  // where they run, kept after every line that ran before them, which the step of the
+  // line they answer is asked to take, however many frames or lines came between, an
+  // undo too; kept nowhere where that line was not; the first refused ending them. A
+  // line that kept nothing keeps its group for its answer.
+  bench.check("Commands.cpp/send_answering", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    struct Case {
+      std::string_view said;
+      std::function<void(Port &)> before; // the lines and frames before the answer
+      std::vector<std::string> answer;
+      std::optional<std::size_t> hidden; // a group taken back after it, as an undo does
+    };
+    const auto typed = [&](Port &port, std::string_view line) {
+      port.port.send_typed(line, folder.string());
+    };
+    const auto frames = [](Port &port, int count) {
+      for (int frame = 0; frame < count; ++frame)
+        port.port.frame();
+    };
+    const std::vector<Case> cases{
+        {"five frames after the line it answers",
+         [&](Port &port) {
+           typed(port, "ask node add a lamp");
+           frames(port, 5);
+         },
+         {"node set a x=1"}},
+        {"after a line typed since, which undo took back",
+         [&](Port &port) {
+           typed(port, "ask node add a lamp");
+           port.port.frame();
+           typed(port, "node add b lamp");
+           port.port.take_back(1, true);
+         },
+         {"node set a x=1"}},
+        {"after a line typed since that kept edits",
+         [&](Port &port) {
+           typed(port, "ask node add a lamp");
+           frames(port, 5);
+           typed(port, "node add b lamp");
+         },
+         {"node set a x=1", "node set a y=2"}},
+        {"answering an undo's answer",
+         [&](Port &port) {
+           typed(port, "node add b lamp");
+           port.port.take_back(0, true);
+           port.port.frame();
+           port.port.send("ask node add a lamp");
+         },
+         {"node set a x=1"}},
+        {"answering a line that kept nothing, a line typed since, its group taken back",
+         [&](Port &port) {
+           typed(port, "ask echo hi");
+           typed(port, "node add b lamp");
+         },
+         {"node set b x=1"},
+         0},
+        {"its second line refused",
+         [&](Port &port) { typed(port, "ask node add a lamp"); },
+         {"node set a x=1", "echo refuse", "node set a y=2"}},
+    };
+    for (const Case &each : cases)
+      rows.row(here(rows.quiet([&] {
+        Port port;
+        Handler asking;
+        asking.asks = true;
+        asking.nests = true;
+        port.port.add("ask <value>...", "asks to be answered", asking);
+        each.before(port);
+        port.views.asked.clear();
+        const std::string answered =
+            port.port.send_answering(asking.asked.value(), each.answer);
+        if (each.hidden)
+          port.port.take_back(*each.hidden, true);
+        return std::format(
+            "{}: asked group {}{}, answered {}; log {}; asked {}",
+            each.said,
+            asking.asked->group,
+            asking.asked->kept ? "" : " kept nowhere",
+            escaped(answered),
+            escaped((port.port.session().*reach(CommandLogText{}))(folder)),
+            joined(port.views.asked));
+      }),
+                    folder));
   });
 
   // A line typed that runs lines opening groups of their own, as source runs a file's,
