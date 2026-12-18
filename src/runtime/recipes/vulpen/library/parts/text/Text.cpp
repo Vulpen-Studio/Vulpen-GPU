@@ -842,8 +842,12 @@ void Text::edit(VP::InputPort &input, const VP::Event &event, const Grid &grid) 
   const std::size_t rows = document.lines.size();
   if (event.kind == VP::Event::Kind::text) {
     Change change = before_edit(document);
+    // Letters past ASCII go in too, so a file saves what was typed (F-276), as the
+    // terminal keeps them (F-270): the font draws each byte of one as ?, and the caret
+    // steps over it whole (before, after). Control codes go in none.
     for (const char typed : event.name)
-      if (typed >= VP_VIEW::first_printable && typed <= VP_VIEW::last_printable)
+      if ((typed >= VP_VIEW::first_printable && typed <= VP_VIEW::last_printable) ||
+          static_cast<unsigned char>(typed) >= past_ascii)
         insert(document, std::string_view(&typed, 1));
     keep(document, std::move(change), rows, event.name);
   } else if (_control && event.name == undo_key) {
