@@ -6,6 +6,7 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <array>
 #include <format>
 #include <functional>
 #include <map>
@@ -255,7 +256,10 @@ public:
   }
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view, std::string_view) override {}
-  void end_step(std::optional<Groups>) override {}
+  // As the views end a step: a part's answer's, as the rows' own steps end by hand.
+  void end_step(std::optional<Groups> groups) override {
+    undo->end(groups);
+  }
   void drop_step() override {}
   void join_step(std::size_t group) override {
     undo->join(group);
@@ -286,6 +290,22 @@ private:
   FilePort &_files;
   std::map<std::string, View, std::less<>> _views;
   std::vector<Connection> _made; // the ide's as it starts
+};
+
+// `edit <view> <edit>...` as AppViews::edit does it, a primitive the log keeps, as a
+// part's line that changes a view is.
+class Editing final : public CommandHandler {
+public:
+  explicit Editing(AppViews &views) : _views(views) {}
+  void command(Call &call) override {
+    std::string edit;
+    for (const std::string_view word : call.arguments().subspan(1))
+      edit.append(edit.empty() ? "" : " ").append(word);
+    _views.edit(call.arguments().front(), edit);
+  }
+
+private:
+  AppViews &_views;
 };
 
 // Each line as `<current>> <line>`, run while lines go to the view current names: `look
@@ -833,6 +853,67 @@ void cases(Bench &bench) {
             shown += std::format(" / refused: {}", escaped(failure.what()));
           }
         }
+        return shown;
+      })));
+    }
+  });
+
+  // A part's answer by the group of the line it answers, after a line with no step, as a
+  // switch's: the step takes what the answer changed and none of what that line changed,
+  // so undo leaves that as the log keeps it, takes back the answer and then the line, and
+  // hides the answer's group with the line's; redo the other way. A step done since that
+  // changed a view leaves the answer to no step, and so does a line undo took back first.
+  bench.check("Undo.cpp/Undo::join, an answer later", [](Rows &rows) {
+    for (const auto &[said, stepped, undone] :
+         std::vector<std::tuple<std::string_view, bool, bool>>{
+             {"after a line with no step", false, false},
+             {"after a step that changed a view", true, false},
+             {"to a line undo took back", false, true}}) {
+      rows.row(std::format("{} -> {}", said, rows.quiet([&] {
+        Log log{Level::error, "bench"};
+        SandboxFiles files;
+        NoProcesses processes;
+        AppViews views{files};
+        Commands port{log, files, processes};
+        Undo undo{files, views, port};
+        views.undo = &undo;
+        port.look_in(views);
+        Editing editing{views};
+        port.add("edit <view> <value>...", "edits a view", editing, Primitive::edit);
+        const auto step = [&](std::string_view edit, std::size_t group) {
+          undo.begin(std::format("ide: {}", edit), "ide");
+          port.send(std::format("edit ide {}", edit));
+          undo.end(Groups{.first = group, .last = group});
+        };
+        std::string shown;
+        const auto show = [&](std::string_view what) {
+          shown += std::format("{}{} -> {}; log {}",
+                               shown.empty() ? "" : " / ",
+                               what,
+                               views.shown(),
+                               escaped(port.session_lines({})));
+        };
+        const auto take_back = [&](bool again) {
+          ReplyCall call;
+          try {
+            undo.take_back(call, "ide", again);
+            show(call.replies.front());
+          } catch (const std::exception &failure) {
+            show(std::format("refused: {}", escaped(failure.what())));
+          }
+        };
+        step("set d1.split ratio=0.3", 0);
+        if (stepped)
+          step("set d2.split ratio=0.9", 1);
+        else
+          port.send("edit ide set d2.split ratio=0.9");
+        if (undone)
+          take_back(false);
+        const std::array answer{std::string("edit ide set d1.tabs shown=2")};
+        port.send_answering({.group = 0}, answer);
+        show("answered");
+        for (const bool again : {false, false, true, true})
+          take_back(again);
         return shown;
       })));
     }

@@ -71,9 +71,10 @@ public:
   virtual void end_step(std::optional<Groups> groups) = 0;
   // Ends the line's step keeping nothing, as a switch or a focus is no step.
   virtual void drop_step() = 0;
-  // Opens again the step a person's line left in the group of the session log, for a
-  // part's line answering it, which end_step closes: what that line changes is part of
-  // the step, as the log keeps the line in its group. None owning the group, nothing.
+  // Around a part's line answering a person's, which end_step closes with the groups the
+  // answer kept of its own, none for none: what it changes, from just before it, becomes
+  // part of the step owning the group, as the log hides its group with that step's. None
+  // owning the group, or a step done since that changed a view, nothing.
   virtual void join_step(std::size_t group) = 0;
   // The file port the lines reach files through, which keeps each change of a step.
   virtual FilePort &files() = 0;

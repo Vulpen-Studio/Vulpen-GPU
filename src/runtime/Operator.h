@@ -207,7 +207,8 @@ struct Usage {
 
 // The line a command runs for, as a part that answers it frames later names it: the group
 // of the session log its edits joined. Sent back with the part's lines (send_answering),
-// it names the line they answer, not whichever line came last (V08).
+// it makes them part of that line, in its undo step, not of whichever line came last
+// (V08).
 struct Asked {
   std::size_t group = 0;
   bool kept = true; // false for a line no log keeps, as an undo's answer or a replay's
@@ -254,8 +255,10 @@ public:
   virtual std::string send_piped(std::string_view line, std::string_view folder) = 0;
   // As send, for lines answering a line that ran frames before, by what its command
   // asked: a group of the log of their own, where they run, whatever ran between, so a
-  // replay runs them where they ran (V08); where no log kept that line, none keeps them.
-  // They run in order, the first refused ending them, naming its cause.
+  // replay runs them where they ran (V08), which that line's undo step takes while no
+  // step done since changed a view, so undo takes back both and none of the lines
+  // between; where no log kept that line, none keeps them. They run in order, the first
+  // refused ending them, naming its cause.
   virtual std::string send_answering(const Asked &asked,
                                      std::span<const std::string> lines) = 0;
 

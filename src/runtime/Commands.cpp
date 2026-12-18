@@ -861,10 +861,16 @@ std::string Commands::send_piped(std::string_view line, std::string_view folder)
 }
 
 // A group of their own where they run, so the log replays them after every line that ran
-// before them, as they did, whatever the frames or the lines between (V08).
+// before them, as they did, whatever the frames or the lines between (V08). The step of
+// the line they answer takes that group too, as undo of the line would otherwise leave
+// what it asked for.
 std::string Commands::send_answering(const Asked &asked,
                                      std::span<const std::string> lines) {
-  _session.open();
+  const std::size_t from = _session.size();
+  const std::size_t group = _session.open();
+  const bool steps = asked.kept && _views;
+  if (steps)
+    _views->join_step(asked.group);
   const Restore discarding(_discarding, _discarding || !asked.kept);
   std::string answered;
   try {
@@ -876,6 +882,9 @@ std::string Commands::send_answering(const Asked &asked,
     _joining = false;
     _log.refused(failure.what());
   }
+  if (steps)
+    _views->end_step(_session.size() > from ? std::optional(Groups{group, group})
+                                            : std::nullopt);
   return answered;
 }
 

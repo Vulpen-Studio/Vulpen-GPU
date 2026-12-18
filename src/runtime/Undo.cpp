@@ -235,6 +235,8 @@ struct Undo::Step {
     // Of an app's view the line named: each node and connection it changed, and the
     // views it hosts, by which two steps share the view (changed_both).
     std::vector<std::string> changed;
+    std::size_t answer =
+        0; // which of the parts' answers to the line changed it; 0 the line
   };
   // A save, with the text it found, none for no file, and the text it wrote; a remove of
   // a file with its text, or of an empty folder with none; a copy or a rename to another
@@ -261,6 +263,10 @@ struct Undo::Step {
   std::string view;
   std::uint64_t order = 0;          // its place among the steps, as first done
   std::optional<Groups> groups;     // of the session log, which its primitives joined
+  // The groups of the log the parts' answers to it kept, each its own, where it ran
+  // (send_answering), which undo hides with the line's; and how many answers it took.
+  std::vector<std::size_t> answered;
+  std::size_t answers = 0;
   std::vector<std::string> hosted;  // the views hosted as the line began
   std::vector<std::string> left;    // and as it ended
   // Each of those views' folders, whose files one the line hosted or let go relies on.
@@ -423,21 +429,30 @@ void Undo::drop() {
   _step.reset();
 }
 
-// A step done later that changed a view would have its change taken as the joined
-// one's: none can be, as a person's line that changes a view opens a group of its own,
-// which ends the window a part's line joins in, but none is taken apart if one were.
+// Whether the group of the session log is the step's: its line's or an answer's.
+bool Undo::owns(const Step &step, std::size_t group) {
+  return (step.groups && step.groups->first <= group && group <= step.groups->last) ||
+         std::ranges::find(step.answered, group) != step.answered.end();
+}
+
+// A record of its own, as the answer may come after lines that kept no step, as a
+// switch's, which the log keeps apart, so the step must not take what they changed. A
+// step done since that changed a view would be taken back before an answer that ran after
+// it, over what the answer left: then no step takes the answer, and the log keeps it
+// alone.
 void Undo::join(std::size_t group) {
-  const auto owner = std::ranges::find_if(_done, [&](const Step &step) {
-    return step.groups && step.groups->first <= group && group <= step.groups->last;
-  });
+  const auto owner =
+      std::ranges::find_if(_done, [&](const Step &step) { return owns(step, group); });
   if (owner == _done.end() ||
       std::any_of(std::next(owner), _done.end(), [](const Step &later) {
         return !later.views.empty();
       }))
     return;
-  _joined = static_cast<std::size_t>(owner - _done.begin());
-  _step = std::make_unique<Step>(std::move(*owner));
-  _done.erase(owner);
+  _joined = owner->order;
+  _step = std::make_unique<Step>(Step{.line = owner->line,
+                                      .named = owner->named,
+                                      .hosted = _views.names(),
+                                      .went = std::string(_port.current())});
 }
 
 void Undo::note(std::string_view name, bool project, const View &before) {
@@ -467,7 +482,7 @@ bool same_hosts(const View &one, const View &other) {
 // that changed nothing.
 void Undo::end(std::optional<Groups> groups) {
   std::unique_ptr<Step> step = std::move(_step);
-  const std::optional<std::size_t> joined = std::exchange(_joined, std::nullopt);
+  const std::optional<std::uint64_t> joined = std::exchange(_joined, std::nullopt);
   if (!step)
     return;
   const bool hosting = _views.names() != step->hosted;
@@ -483,10 +498,8 @@ void Undo::end(std::optional<Groups> groups) {
     }
   step->left = _views.names();
   add_homes(step->homes, step->left, _views);
-  // A step a part's line joined keeps its groups, its view and its place.
   if (joined) {
-    drop_undone(*step);
-    _done.insert(_done.begin() + static_cast<std::ptrdiff_t>(*joined), std::move(*step));
+    adopt(std::move(*step), groups, *joined);
     return;
   }
   step->groups = groups;
@@ -510,6 +523,37 @@ void Undo::end(std::optional<Groups> groups) {
       _undone.erase(std::ranges::max_element(_undone, {}, &Step::order));
     else
       _done.erase(std::ranges::min_element(_done, {}, &Step::order));
+}
+
+// An answer's record joins the step it answers, which keeps its line, its view and its
+// place: what the answer changed of each view, as its latest answer, which undo takes
+// back before the others and the line's own; its group of the log, which undo hides with
+// the line's; and its files and owners' changes after the line's, as they came after
+// them.
+void Undo::adopt(Step answer, std::optional<Groups> groups, std::uint64_t order) {
+  const auto owner = std::ranges::find(_done, order, &Step::order);
+  if (owner == _done.end())
+    return;
+  const std::size_t index = ++owner->answers;
+  for (Step::Viewed &viewed : answer.views) {
+    viewed.answer = index;
+    owner->views.push_back(std::move(viewed));
+  }
+  if (groups && !owns(*owner, groups->first))
+    owner->answered.push_back(groups->first);
+  std::ranges::move(answer.changes, std::back_inserter(owner->changes));
+  std::ranges::move(answer.joined, std::back_inserter(owner->joined));
+  for (Step::Folder &folder : answer.folders)
+    if (std::ranges::none_of(owner->folders, [&](const Step::Folder &kept) {
+          return kept.path == folder.path;
+        }))
+      owner->folders.push_back(std::move(folder));
+  if (owner->too_large.empty())
+    owner->too_large = answer.too_large;
+  owner->left = std::move(answer.left);
+  for (auto &[name, home] : answer.homes)
+    owner->homes.try_emplace(name, std::move(home));
+  drop_undone(*owner);
 }
 
 // A new step leaves its view nothing to redo, nor another view a step taken back that
@@ -776,15 +820,22 @@ std::optional<std::string> Undo::shared(const Step &one, const Step &other) {
 std::optional<std::string>
 Undo::changed_both(const Step &one, const Step &other, const std::string &view) {
   const std::string whole = view_named(view);
-  const auto in_place = [&](const Step &step) -> const std::vector<std::string> * {
-    const auto viewed = std::ranges::find(step.views, view, &Step::Viewed::name);
-    return viewed != step.views.end() && !viewed->project && viewed->whole &&
-                   viewed->after
-               ? &viewed->changed
-               : nullptr;
+  // Of the line's own change and its answers' alike.
+  const auto in_place = [&](const Step &step) {
+    std::optional<std::vector<std::string>> changed;
+    for (const Step::Viewed &viewed : step.views) {
+      if (viewed.name != view)
+        continue;
+      if (viewed.project || !viewed.whole || !viewed.after)
+        return std::optional<std::vector<std::string>>();
+      if (!changed)
+        changed.emplace();
+      changed->insert(changed->end(), viewed.changed.begin(), viewed.changed.end());
+    }
+    return changed;
   };
-  const std::vector<std::string> *const mine = in_place(one);
-  const std::vector<std::string> *const theirs = in_place(other);
+  const std::optional<std::vector<std::string>> mine = in_place(one);
+  const std::optional<std::vector<std::string>> theirs = in_place(other);
   if (!mine || !theirs)
     return whole;
   for (const std::string &item : *mine)
@@ -835,12 +886,10 @@ std::optional<std::string> Undo::relies(const Step &later, const Step &earlier) 
 // written, as a typed line's are. What would lose a change made since is refused before
 // anything changes.
 void Undo::take_back(Call &call, std::string_view view, bool again) {
-  // Undo and redo are no steps of their own. One a part sent within the frames its lines
-  // join a person's step in, as the graph's key does, opened that step again: it goes
-  // back in its place first, as it was, to be the one taken back.
-  if (const std::optional<std::size_t> joined = std::exchange(_joined, std::nullopt);
-      joined && _step)
-    _done.insert(_done.begin() + static_cast<std::ptrdiff_t>(*joined), std::move(*_step));
+  // Undo and redo are no steps of their own, nor answers to one, as an undo a part sends
+  // within the frames its lines join a person's step in, as the graph's key does: what an
+  // answer recorded before it is the step's no more.
+  _joined.reset();
   _step.reset();
   std::vector<Step> &from = again ? _undone : _done;
   const auto last = std::ranges::find_if(
@@ -881,6 +930,8 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   if (step.groups)
     for (std::size_t group = step.groups->first; group <= step.groups->last; ++group)
       _port.take_back(group, !again);
+  for (const std::size_t group : step.answered)
+    _port.take_back(group, !again);
   call.reply(std::format("{} {}", again ? "redid" : "undid", step.line));
   (again ? _done : _undone).push_back(std::move(step));
 }
@@ -1131,39 +1182,43 @@ void Undo::remove_tree(const std::filesystem::path &path) {
     files.remove(path.string());
 }
 
-// The apps first, as they host the projects, so a view the line closed is hosted again
-// before its own state comes back. A project comes back whole; an app's view the line
+// The parts' answers first, the latest first, then the line's own change, and redo the
+// other way, as each was recorded from just before it. Within each, the apps first, as
+// they host the projects, so a view the line closed is hosted again before its own state
+// comes back. A project comes back whole; an app's view the line
 // named only in what the step changed, as the ide holds every desk's layout, which lines
 // in other desks change too; another app's view only in what it hosts. To check, each
 // is built and none taken, so one that would not unfold, as an app's view brought back
 // item by item never was, refuses before anything changes (A02).
 void Undo::restore_views(const Step &step, bool again, bool check) {
-  for (const bool project : {false, true})
-    for (const Step::Viewed &viewed : step.views) {
-      const View *const found = _views.find(viewed.name);
-      if (viewed.project != project || !found || (again && !viewed.after))
-        continue;
-      const View &to = again ? *viewed.after : viewed.before;
-      View back = *found;
-      if (!viewed.whole)
-        back.children = to.children;
-      else if (viewed.project || !viewed.after)
-        back = to;
-      else
-        bring_back(back, to, again ? viewed.before : *viewed.after);
-      if (!check) {
-        _views.replace(viewed.name, std::move(back));
-        continue;
+  for (std::size_t at = 0; at <= step.answers; ++at)
+    for (const bool project : {false, true})
+      for (const Step::Viewed &viewed : step.views) {
+        const View *const found = _views.find(viewed.name);
+        if (viewed.answer != (again ? at : step.answers - at) ||
+            viewed.project != project || !found || (again && !viewed.after))
+          continue;
+        const View &to = again ? *viewed.after : viewed.before;
+        View back = *found;
+        if (!viewed.whole)
+          back.children = to.children;
+        else if (viewed.project || !viewed.after)
+          back = to;
+        else
+          bring_back(back, to, again ? viewed.before : *viewed.after);
+        if (!check) {
+          _views.replace(viewed.name, std::move(back));
+          continue;
+        }
+        try {
+          _views.unfolds(back);
+        } catch (const std::exception &failure) {
+          fail("{} would leave {} unable to run: {}; nothing changed",
+               again ? "redo" : "undo",
+               view_named(viewed.name),
+               failure.what());
+        }
       }
-      try {
-        _views.unfolds(back);
-      } catch (const std::exception &failure) {
-        fail("{} would leave {} unable to run: {}; nothing changed",
-             again ? "redo" : "undo",
-             view_named(viewed.name),
-             failure.what());
-      }
-    }
 }
 
 // A manifest a view hosted now holds, which stays hosted on the side undo or redo goes

@@ -50,9 +50,10 @@ public:
   void end(std::optional<Groups> groups);
   // The line keeps no step, as a switch or a focus.
   void drop();
-  // A part's line answering a person's, which joined its group of the session log: the
-  // step owning the group is open again until end, which keeps its place among the
-  // steps, so what the line changes comes and goes with the step.
+  // A part's line answering a person's, in the few frames after it or by naming its group
+  // of the session log (send_answering), however long after: until end, what it changes
+  // is recorded as from just before it, and end gives that to the step owning the group,
+  // so it comes and goes with the step, and what ran between with no step stays.
   void join(std::size_t group);
   // A view the line runs changes, as it was before its first change, and whether it is a
   // project, as a step keeps an app's view whole only when the line named it, and else
@@ -76,6 +77,8 @@ private:
   struct Step;
   class Recorded;
 
+  static bool owns(const Step &step, std::size_t group);
+  void adopt(Step answer, std::optional<Groups> groups, std::uint64_t order);
   void drop_undone(const Step &step);
   [[noreturn]] void nothing(std::string_view view, bool again) const;
   void check_others(const Step &step, bool again) const;
@@ -106,7 +109,7 @@ private:
   Commands &_port;
   std::unique_ptr<Recorded> _recorded; // over the command port's files
   std::unique_ptr<Step> _step;         // the line a person runs now; null for none
-  std::optional<std::size_t> _joined;  // where in _done the step join opened stood
+  std::optional<std::uint64_t> _joined; // the order of the step the answer running joins
   std::vector<Step> _done;             // the steps undo takes back, the newest last
   std::vector<Step> _undone;           // those it took back, which redo runs again
   std::uint64_t _steps = 0;            // the steps done so far, which orders them
