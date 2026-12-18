@@ -1258,7 +1258,9 @@ def tab(copy: Copy, states: list[State]) -> None:
                     # that command, and the next word met what it changed.
                     values = [word for word in offered
                               if (*usage.words, *arguments[:at], word) not in commands]
-                    for word in values[:3]:
+                    # A cd that ran moves the folder the next word is read from, and each
+                    # word offered names a folder of the one it was offered in: one.
+                    for word in values[:1 if usage.words == ["cd"] else 3]:
                         given = [*arguments[:at], word, *arguments[at + 1:]]
                         tried = " ".join([*usage.words, *given])
                         said = try_line(copy, vulpen, state, usage, f"tab:{word}",
