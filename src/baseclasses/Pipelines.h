@@ -2,16 +2,18 @@
 
 #include "baseclasses/Owned.h"
 #include "baseclasses/Resources.h"
-#include "baseclasses/Shader.h"
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <utility>
 #include <vector>
 
 namespace VP {
+
+class Shader;
 
 // "Who being the brightness of his glory, and the express image of his person, and
 // upholding all things by the word of his power, when he had by himself purged our sins,
@@ -33,6 +35,7 @@ public:
   Pipelines(VkDevice device, const Resources &resources);
   Pipelines(const Pipelines &) = delete;
   Pipelines &operator=(const Pipelines &) = delete;
+  ~Pipelines();
 
   VkPipelineLayout layout() const;
   // Set 0, which every pass binds.
@@ -67,13 +70,10 @@ private:
   friend class Sampled;
   friend class Drawn;
 
-  // The one frame block, laid out as the first shader that declares it says (RA03).
-  struct Frame {
-    Buffer buffer;
-    std::vector<Field> fields;
-    std::uint32_t stride = 0; // bytes from a block to the next
-    std::uint32_t slots = 1;  // blocks the buffer holds
-  };
+  // The one frame block, laid out as the first shader that declares it says (RA03). Its
+  // fields are a shader's, so it is whole only in the .cpp, and this header needs no
+  // Shader.h (CPP13).
+  struct Frame;
 
   // Throws naming the mismatch when the shader's block is not the one the engine writes,
   // so its node is refused (A02).
@@ -110,7 +110,7 @@ private:
   // alone.
   Owned<VkPipelineCache, vkDestroyPipelineCache, VkDevice> _cache;
   mutable std::vector<Pool> _pools;
-  mutable std::optional<Frame> _frame;
+  mutable std::unique_ptr<Frame> _frame;
   struct Made {
     VkFormat format = VK_FORMAT_UNDEFINED;
     Depth depth = Depth::none;

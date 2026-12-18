@@ -4,6 +4,7 @@
 #include "baseclasses/Owned.h"
 #include "baseclasses/Pipelines.h"
 #include "baseclasses/Resources.h"
+#include "baseclasses/Shader.h"
 #include "baseclasses/Swapchain.h"
 
 #include <algorithm>

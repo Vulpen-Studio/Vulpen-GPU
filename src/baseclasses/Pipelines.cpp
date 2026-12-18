@@ -2,6 +2,7 @@
 
 #include "baseclasses/Fail.h"
 #include "baseclasses/Mechanics.h"
+#include "baseclasses/Shader.h"
 
 #include <algorithm>
 #include <cstring>
@@ -131,6 +132,13 @@ VkDescriptorPool image_pool(VkDevice device) {
 
 } // namespace
 
+struct Pipelines::Frame {
+  Buffer buffer;
+  std::vector<Field> fields;
+  std::uint32_t stride = 0; // bytes from a block to the next
+  std::uint32_t slots = 1;  // blocks the buffer holds
+};
+
 Pipelines::Pipelines(VkDevice device, const Resources &resources)
     : _device(device), _resources(resources) {
   // Set 0's layout holds the samplers, as Vulkan's handles side by side.
@@ -185,6 +193,9 @@ Pipelines::Pipelines(VkDevice device, const Resources &resources)
         "vkCreatePipelineCache");
   _cache = {_device, made_cache};
 }
+
+// Here, where Frame is whole, as deleting it takes.
+Pipelines::~Pipelines() = default;
 
 VkPipelineLayout Pipelines::layout() const {
   return _layout;
@@ -286,7 +297,8 @@ void Pipelines::take_frame(const Shader &shader) const {
       _resources.buffer(stride, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Memory::upload);
   std::ranges::fill(buffer.bytes(), std::byte{});
   buffer.flush();
-  _frame.emplace(Frame{.buffer = std::move(buffer), .fields = fields, .stride = stride});
+  _frame = std::make_unique<Frame>(
+      Frame{.buffer = std::move(buffer), .fields = fields, .stride = stride});
 }
 
 // Counted, not left to the pool: past maxSets one driver fails and another does not

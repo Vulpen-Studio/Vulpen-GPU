@@ -1,6 +1,7 @@
 #pragma once
 
 #include "baseclasses/Pipelines.h"
+#include "baseclasses/Shader.h"
 #include "runtime/Operator.h"
 #include "runtime/Text.h"
 #include "runtime/View.h"

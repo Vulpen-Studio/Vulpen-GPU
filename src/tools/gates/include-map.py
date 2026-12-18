@@ -10,7 +10,7 @@ acyclic, so code never includes from code that builds on it.
 
 The engine's includes must also keep the shape the page claims. No file in between is a
 hub, included by HUB or more engine files while it includes HUB or more itself (A06), and
-no header includes more than its .cpp (CPP13), each counted as the rows list them.
+each header includes fewer engine files than its .cpp (CPP13).
 
 Node code, any file of the recipes (src/runtime/recipes/: vulpen's library and each other
 group, as custom/) or of a view, under a folder that holds a view.vlp, as each project in
@@ -202,10 +202,14 @@ def differences(code: dict[str, set[str]], page: dict[str, set[str]]) -> list[st
     return problems
 
 
-def hubs(engine: dict[str, set[str]]) -> list[str]:
-    """Engine files both widely included and widely including (A06). Only edges between
-    engine files count: a library includes nothing of ours, so it is no hub's way out."""
-    inside = {file: names & engine.keys() for file, names in engine.items()}
+def between(engine: dict[str, set[str]]) -> dict[str, set[str]]:
+    """The engine's includes of its own files. A library includes nothing of ours, so it is
+    no hub's way out, and a header that declares a library's types cannot borrow them."""
+    return {file: names & engine.keys() for file, names in engine.items()}
+
+
+def hubs(inside: dict[str, set[str]]) -> list[str]:
+    """Engine files both widely included and widely including (A06)."""
     into = Counter(name for names in inside.values() for name in names)
     return [f"{file}: {into[file]} engine files include it and it includes {len(names)}, "
             "a hub (A06); move an include into its .cpp (CPP13), or split it into a part "
@@ -214,16 +218,16 @@ def hubs(engine: dict[str, set[str]]) -> list[str]:
             if into[file] >= HUB and len(names) >= HUB]
 
 
-def heavy_headers(engine: dict[str, set[str]]) -> list[str]:
-    """Headers whose row lists more than their .cpp's (CPP13): a header's include costs
-    every file that includes it, a .cpp's only the .cpp."""
+def heavy_headers(inside: dict[str, set[str]]) -> list[str]:
+    """Headers that include as many engine files as their .cpp or more (CPP13): a header's
+    include costs every file that includes it, a .cpp's only the .cpp."""
     problems = []
-    for file, names in sorted(engine.items()):
+    for file, names in sorted(inside.items()):
         source = file.removesuffix(".h") + ".cpp"
-        if file.endswith(".h") and source in engine and len(names) > len(engine[source]):
-            problems.append(f"{file}: includes {len(names)}, more than {source}'s "
-                            f"{len(engine[source])} (CPP13); declare what it only borrows, "
-                            "and leave the include to the .cpp")
+        if file.endswith(".h") and source in inside and len(names) >= len(inside[source]):
+            problems.append(f"{file}: includes as many engine files as {source} or more, "
+                            f"{len(names)} to {len(inside[source])} (CPP13); declare what it "
+                            "only borrows, and leave the include to the .cpp")
     return problems
 
 
@@ -289,8 +293,8 @@ def main() -> None:
     page = tables()
     mapping = mapped(page, problems)
     if not view:  # the map's rows are the engine's, which no view holds
-        engine = engine_of(code)
-        problems += differences(code, mapping) + hubs(engine) + heavy_headers(engine)
+        inside = between(engine_of(code))
+        problems += differences(code, mapping) + hubs(inside) + heavy_headers(inside)
     problems += node_rule(code, reachable(page))
     if loop := cycle(code):
         problems.append("include cycle: " + " -> ".join(loop))

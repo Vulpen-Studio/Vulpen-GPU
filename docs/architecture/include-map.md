@@ -2,13 +2,13 @@
 
 Every engine file in `src/` and what it includes: the one page that shows the structure (A00). [`src/tools/gates/include-map.py`](../../src/tools/gates/include-map.py) fails the build when this page and the code disagree, or when the includes form a cycle (RA00). So a new engine file or include edge lands only once a person has written it here, and the page cannot go stale.
 
-The includes form a flow (A06): `Runtime.cpp` at the top includes the most, `Platform.h` and `Log.h` at the bottom are included the most, and no file in between does both: the gate fails a file that four or more engine files include while it includes four or more of them. Each header includes less than its `.cpp` (CPP13), and the gate fails one whose row lists more than its `.cpp`'s.
+The includes form a flow (A06): `Runtime.cpp` at the top includes the most, `Platform.h` and `Log.h` at the bottom are included the most, and no file in between does both: the gate fails a file that four or more engine files include while it includes four or more of them. Each header includes fewer engine files than its `.cpp` (CPP13), and the gate fails one that does not. Libraries do not count, since a header that declares a library's types must include it.
 
 Paths are from `src/`. The standard library is left out, since every file may use it; other libraries appear as `<name>`.
 
 | File | Includes |
 | --- | --- |
-| `baseclasses/Engine.cpp` | `baseclasses/Engine.h` `baseclasses/Mechanics.h` `baseclasses/Owned.h` `baseclasses/Pipelines.h` `baseclasses/Resources.h` `baseclasses/Swapchain.h` |
+| `baseclasses/Engine.cpp` | `baseclasses/Engine.h` `baseclasses/Mechanics.h` `baseclasses/Owned.h` `baseclasses/Pipelines.h` `baseclasses/Resources.h` `baseclasses/Shader.h` `baseclasses/Swapchain.h` |
 | `baseclasses/Engine.h` | `<vulkan/vulkan.h>` `baseclasses/Passes.h` |
 | `baseclasses/Fail.h` | — |
 | `baseclasses/GpuLayout.glsl` | — |
@@ -19,8 +19,8 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `baseclasses/Owned.h` | — |
 | `baseclasses/Passes.cpp` | `baseclasses/Passes.h` |
 | `baseclasses/Passes.h` | `<vulkan/vulkan.h>` |
-| `baseclasses/Pipelines.cpp` | `baseclasses/Fail.h` `baseclasses/Mechanics.h` `baseclasses/Pipelines.h` |
-| `baseclasses/Pipelines.h` | `baseclasses/Owned.h` `baseclasses/Resources.h` `baseclasses/Shader.h` |
+| `baseclasses/Pipelines.cpp` | `baseclasses/Fail.h` `baseclasses/Mechanics.h` `baseclasses/Pipelines.h` `baseclasses/Shader.h` |
+| `baseclasses/Pipelines.h` | `baseclasses/Owned.h` `baseclasses/Resources.h` |
 | `baseclasses/Platform.cpp` | `<GLFW/glfw3.h>` `<cxxabi.h>` `<dlfcn.h>` `<execinfo.h>` `<fcntl.h>` `<poll.h>` `<signal.h>` `<sokol_audio.h>` `<sys/file.h>` `<sys/ioctl.h>` `<termios.h>` `<time.h>` `<unistd.h>` `<windows.h>` `baseclasses/Fail.h` `baseclasses/Platform.h` |
 | `baseclasses/Platform.h` | `<vulkan/vulkan.h>` |
 | `baseclasses/Resources.cpp` | `<vk_mem_alloc.h>` `baseclasses/Fail.h` `baseclasses/Mechanics.h` `baseclasses/Resources.h` |
@@ -34,7 +34,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `baseclasses/examples/triangle/main.cpp` | `baseclasses/Engine.h` `baseclasses/Log.h` `baseclasses/Passes.h` `baseclasses/Pipelines.h` `baseclasses/Platform.h` `baseclasses/Shader.h` `commit.h` |
 | `main.cpp` | `commit.h` `runtime/Runtime.h` |
 | `runtime/Binder.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Bound.h` `runtime/Commands.h` `runtime/Modules.h` `runtime/Ports.h` `runtime/Schedule.h` |
-| `runtime/Bound.h` | `baseclasses/Pipelines.h` `runtime/Operator.h` `runtime/Text.h` `runtime/View.h` |
+| `runtime/Bound.h` | `baseclasses/Pipelines.h` `baseclasses/Shader.h` `runtime/Operator.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Checks.cpp` | `baseclasses/Fail.h` `runtime/Bound.h` `runtime/Schedule.h` `runtime/Text.h` |
 | `runtime/Commands.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Text.h` |
 | `runtime/Commands.h` | `runtime/Operator.h` |
