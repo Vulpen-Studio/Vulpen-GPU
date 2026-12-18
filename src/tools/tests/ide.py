@@ -64,15 +64,26 @@ move, hides both, so their dock hides too, shows the graph's again, which the ou
 panel must not follow, moves the output panel right of the terminal, and drags the
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
 over, and must rebuild with no line refused but one typed then: the output panel into the
-graph's, which must be refused naming both kinds, as a panel holds one kind. Four more
+graph's, which must be refused naming both kinds, as a panel holds one kind. Ten more
 edit the docks and read the desk they leave, laid out as the splits lay it, each dock's
-ratio a share of the desk's room, and each panel must keep a sixteenth of the room each
-way, not a cell: one maximizes the editor, shows the terminal, sets its seam near the
-menubar as a drag lets go of it, and gives the editor's room back, and one hides the
-graph and the output, sets that seam so, and shows both again, so each panel hidden
-comes back as large as it was, the seam pushed back; one moves the terminal left of the
-desk; and one gives the editor the room by its seams, as a maximize leaves it with no
-ratio kept, and maximizes it to give the room back, each dock halving its place. No
+ratio a share of the desk's room; where every panel shows, each must keep a sixteenth of
+the room each way, not a cell, and some must leave given ratios: one maximizes the
+editor, shows the terminal, sets its seam near the menubar as a drag lets go of it, and
+gives the editor's room back, and one hides the graph and the output, sets that seam so,
+and shows both again, so each panel hidden comes back as large as it was, the desk as its
+files lay it; the second again with undo after it, so the output hides again and the
+dock stays where the graph's show pushed it, the fit that waited for room leaving out the
+output; one moves the terminal left of the desk; one gives the editor the room by its
+seams, as a maximize leaves it with no ratio kept, and maximizes it to give the room back,
+each dock halving its place; one hides the terminal, sets the graph's seam low and shows
+the terminal, so the output keeps its size; one maximizes the graph, drops its tab on its
+own right edge and gives the room back, the graph and its copy each half its column; one
+sets the tree's seam, hides the tree, moves the output right of the editor and shows the
+tree, the output's seam halving the editor's place; one sets the terminal small, hides
+it, moves the graph below the desk and shows the terminal again, as small as it was; and
+one types the tree's seam tiny and shows the editor, the seam staying as typed. One more moves the
+triangle's desk left of the cli's by a share under a thousandth, and the log it saves
+must seat the room's new dock at a thousandth, as 0 would hide the desk. No
 node of any run may stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
@@ -406,6 +417,58 @@ GIVEN = [f"ide: param set {DESK}.left.split ratio 0",
          f"ide: param set {DESK}.top.split ratio 1",
          f"ide: param set {DESK}.dock.split ratio 1",
          f"ide: panel maximize {DESK}.editor-panel"]
+# The terminal hidden, the graph's seam set low as a drag lets go of it, the terminal
+# shown: the seam that took the terminal's room gives it back, the output keeps its size.
+PAST = [f"ide: panel hide {DESK}.terminal-panel",
+        f"ide: param set {DESK}.side.split ratio 0.9",
+        f"ide: panel show {DESK}.terminal-panel"]
+# The graph maximized, its tab dropped on its own right edge, the room given back: the
+# graph and its copy each half the graph's column.
+SPLIT = [f"ide: panel maximize {DESK}.graph-panel",
+         f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel right",
+         f"ide: panel maximize {DESK}.graph-panel"]
+# The tree's seam set, the tree hidden, the output moved right of the editor, the tree
+# shown: the output's seam halves the editor's place as it is with the tree shown.
+BESIDE = [f"ide: param set {DESK}.left.split ratio 0.3",
+          f"ide: panel hide {DESK}.tree-panel",
+          f"ide: panel move {DESK}.output-panel {DESK}.editor-panel right",
+          f"ide: panel show {DESK}.tree-panel"]
+# The terminal set small and hidden, the graph moved below the desk, the terminal shown:
+# the ratio its dock kept moved with the desk's seams, so it comes back as small, not
+# smaller.
+KEPT = [f"ide: param set {DESK}.dock.split ratio 0.85",
+        f"ide: panel hide {DESK}.terminal-panel",
+        f"ide: panel move {DESK}.graph-panel {DESK}.dock bottom",
+        f"ide: panel show {DESK}.terminal-panel"]
+# The tree's seam typed tiny, then the editor shown, as a file opened shows it: the seam
+# off the editor's way stays as typed.
+TYPED = [f"ide: param set {DESK}.left.split ratio 0.001",
+         f"ide: panel show {DESK}.editor-panel"]
+# The desk as its files lay it out, as the restored and column runs must leave it.
+LAID = {"dock": 0.65, "side": 0.325, "top": 0.5, "left": 0.125}
+UNDONE = "ide: undo"
+# Each run of dock edits: its name, its lines, how many panels it must leave each a
+# sixteenth of the room each way (none: some stay hidden), and the ratios its docks must
+# keep. Its lines come in the first frame, before the docking has room, so each fit waits
+# for the first frame with some; a run ending with undo types its lines on standard input
+# itself, each a step of its own, as a script's lines are one step of the view it runs
+# in, so undo takes back the last, and the fit must leave out the panel it hid again.
+DOCKED = [("restored", RESTORED, 5, LAID),
+          ("column", COLUMN, 5, LAID),
+          ("terminal left", LEFT, 5, {}),
+          ("given back", GIVEN, 5, {}),
+          # The output hidden again, the dock where the graph's show pushed it.
+          ("column undone", [*COLUMN, UNDONE], None, {"dock": 0.325, "side": 1}),
+          ("shown past", PAST, 5, {"dock": 0.65}),
+          ("split maximized", SPLIT, 6, {**LAID, "dock2": 0.75}),
+          ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
+          ("kept rescaled", KEPT, 5, {}),
+          ("typed away", TYPED, None, {"left": 0.001})]
+# The triangle's desk moved left of the cli's in the room with a share under a
+# thousandth: the room's new dock keeps a thousandth, as 0.000 would hide that desk.
+SHARED = "ide: panel move ide.desks.triangle ide.desks.cli left 0.0004"
+ROOM_DOCK = re.compile(r"^ide: node add ide\.room\.dock\d* recipe=dock "
+                       r".*\bsplit\.ratio=(\S+)$", re.M)
 
 
 def graph(wave: Path, width: int, height: int) -> list[str]:
@@ -679,22 +742,38 @@ def test() -> None:
         if len(refused) != 1 or KINDS not in refused[0]:
             sys.exit(f"ide: expected the panels to move with no line refused but {INTO}, "
                      f"naming {KINDS!r}, got:\n{moved}")
-        # Each panel a sixteenth of the room each way, read from the desk kept.
+        # Each panel a sixteenth of the room each way, read from the desk kept, and the
+        # ratios its docks keep, to the thousandth param set writes.
         least = (width // 16, (height - MENUBAR) // 16)
-        for name, lines in (("restored", RESTORED), ("column", COLUMN),
-                            ("terminal left", LEFT), ("given back", GIVEN)):
+        for name, lines, count, ratios in DOCKED:
             # Not drive's own name.txt, which holds the lines that build the desk.
             script = folder / f"{name.replace(' ', '-')}-lines.txt"
             script.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            said = drive(folder, name, [], typed=f"source {script}\n")
+            given = "".join(f"{line}\n" for line in lines) if UNDONE in lines else \
+                f"source {script}\n"
+            said = drive(folder, name, [], typed=given)
             laid = DESKS[0].read_text(encoding="utf-8") if DESKS[0].exists() else ""
             shown = sizes(laid, width, height)
             small = [panel for panel, (wide, high) in shown.items()
                      if wide < least[0] or high < least[1]]
-            if len(shown) != 5 or small:
-                sys.exit(f"ide: expected the {name} run to leave each panel {least[0]} by "
-                         f"{least[1]} or more, got {shown} from the desk\n{laid}\nand:\n"
-                         f"{said}")
+            if count is not None and (len(shown) != count or small):
+                sys.exit(f"ide: expected the {name} run to leave {count} panels, each "
+                         f"{least[0]} by {least[1]} or more, got {shown} from the desk\n"
+                         f"{laid}\nand:\n{said}")
+            kept = {dock: float(ratio) for dock, _, ratio in DOCK.findall(laid)}
+            if any(abs(kept.get(dock, -1) - ratio) > 0.0005
+                   for dock, ratio in ratios.items()):
+                sys.exit(f"ide: expected the {name} run to leave the docks at {ratios}, "
+                         f"got {kept} from the desk\n{laid}\nand:\n{said}")
+        saved = folder / "shared.log"
+        script = folder / "shared-lines.txt"
+        script.write_text(f"{SHARED}\nlog save {saved}\n", encoding="utf-8")
+        said = drive(folder, "shared", [f"view load {TRIANGLE}", *desk(TRIANGLE.name)],
+                     typed=f"source {script}\n")
+        logged = saved.read_text(encoding="utf-8") if saved.exists() else ""
+        if [float(ratio) for ratio in ROOM_DOCK.findall(logged)] != [0.001]:
+            sys.exit(f"ide: expected {SHARED} to seat the room's new dock at 0.001, "
+                     f"got the log\n{logged}\nand:\n{said}")
         performed = drive(folder, "performed view", PERFORM)
         if "{!!!}" in performed:
             sys.exit(f"ide: expected the chord to give the triangle the window, got:\n"
