@@ -2292,16 +2292,56 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The ratio a dock had before it gave a half none, as a hide or a maximize keeps it,
-  // else halving, of its place in a whole, as a desk's docks count in: what a show or a
+  // else halving, of its place in a whole, as a desk's docks count in, once every dock
+  // above it shows, so docks given back in any order, after a restart, which forgets
+  // the ratios, halve each its own place, not one place twice (F-366): what a show or a
   // second maximize gives back, in the view as the lines so far left it. fit then keeps
-  // each panel a cell, as a seam inside a half may have moved meanwhile (F-366).
+  // each panel a cell, as a seam inside a half may have moved meanwhile.
   float kept_ratio(const VP::View &view, std::string_view split) const {
     const auto kept = _ratios.find(split);
     if (kept != _ratios.end() && kept->second > 0.0f && kept->second < 1.0f)
       return kept->second;
     if (!connected(view, split, whole_port))
       return even;
-    return in_whole(view, split, cut_written(view, split)->along, even);
+    return in_shown(view, split, cut_written(view, split)->along, even);
+  }
+
+  // Where a seat lies along an axis in the whole its docks count in, as ratios of it,
+  // once every panel shows: from the nearest seam of a dock above it before it to the
+  // nearest after, else the whole's ends, each dock that gives a half none, as a hide or
+  // a maximize leaves it, at the ratio a show gives it back. Ratios alone, as the lines
+  // so far left them, so a line reads it before any frame laid the docks out.
+  std::pair<float, float>
+  shown_place(const VP::View &view, std::string_view seat, glm::length_t along) const {
+    std::pair<float, float> place{0.0f, 1.0f};
+    for (std::optional<Seating> seating = seating_of(view, seat); seating;
+         seating = seating_of(view, seating->split))
+      if (const std::optional<Cut> cut = cut_written(view, seating->split);
+          cut && cut->along == along) {
+        const float ratio = cut->ratio > 0.0f && cut->ratio < 1.0f
+                                ? cut->ratio
+                                : kept_ratio(view, seating->split);
+        if (seating->half == 0)
+          place.second = std::min(place.second, ratio);
+        else
+          place.first = std::max(place.first, ratio);
+      }
+    return place;
+  }
+
+  // A share of a seat's place once every panel shows, along an axis, as a ratio of the
+  // whole, in the steps param set keeps, so a dock put there divides that place as the
+  // share asks.
+  float in_shown(const VP::View &view,
+                 std::string_view seat,
+                 glm::length_t along,
+                 float share) const {
+    const auto [low, high] = shown_place(view, seat, along);
+    const float step = 1.0f / ratio_steps;
+    return std::clamp(std::round((low + share * (high - low)) * ratio_steps) /
+                          ratio_steps,
+                      step,
+                      1.0f - step);
   }
 
   // Every panel of its docks shows at least a cell of text where the room allows, each
