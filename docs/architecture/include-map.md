@@ -69,7 +69,10 @@ A file of the recipes (`src/runtime/recipes/`: vulpen's library and each other g
 | --- | --- |
 | `runtime/Operator.h` | a node's behaviour and the general ports |
 | `runtime/View.h` | the graph, for a part that reads it |
-| `baseclasses/*.h` `runtime/*.h` | the engine by hand, within the runtime boundary |
+| `runtime/Text.h` | the words of a line, for shared code that reads lines as the command port does |
+| `baseclasses/Shader.h` | a shader's stages and reflected fields, for shared code that reads them |
+| `baseclasses/Engine.h` | the engine by hand, for a part that asks the GPU itself |
+| `baseclasses/Resources.h` | a buffer or an image a node makes through the engine by hand, and then owns |
 | `baseclasses/GpuLayout.glsl` | the GPU layout every shader declares (RV02) |
 | `<glm/*>` | GLSL's vectors and matrices in C++, name for name |
 | `<stb_truetype.h>` | the glyph atlas the `font` part bakes |

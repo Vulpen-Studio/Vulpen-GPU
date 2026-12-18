@@ -11,7 +11,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 ### Core
 
 - **V00** Vulpen's core language is the nodes and their connections, expressed in the manifest (`.vlp` file).
-- **V01** Vulpen is fractal and extends itself from itself at the lowest possible abstraction level.
+- **V01** Vulpen is fractal and extends itself from itself at the lowest possible abstraction level. Its own apps are views built from the parts and ports a person's view gets: nothing they use is closed to a person's.
 - **V02** Vulpen uses recipes to allow instant deployment of combinations of premade nodes, which can be used and modified as if they were made by hand.
 - **V03** A view is a project, not a window: one manifest and a folder per node, holding its own copy of every recipe dropped into it. It loads, runs and moves as a whole, and a later edit of a library recipe reaches it only when the view asks for it. A copy records the recipe and the fingerprint of what it copied (`recipe = name@print`), and a copy whose files no longer match it is named as its view loads: one changed on purpose becomes the view's own recipe, never a library copy that differs unseen. A view names the views it hosts, so views are fractal too (V01).
 - **V04** The manifest language stays small and closed: a few words, each with a closed set of values. A new word needs a job no existing word can do.
@@ -35,20 +35,21 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 ## Architecture
 
 - **A00 Human agency.** A person oversees and steers the code: the modules, and which includes which, fit on one page; every change is small enough to read before it lands; tools and agents propose while a human decides, above all on structure (a new module or include edge). Code grown faster than it is read ends up steered by nobody.
-- **A01 One owner.** Every resource has exactly one owner; everyone else borrows.
+- **A01 One owner.** Every resource has exactly one owner; everyone else borrows. A thread is no second owner: what a module does on another thread reaches the rest only as a result it hands over.
 - **A02 Fail early and loud.** A mistake surfaces at load or build, naming its cause: an unknown key, a setting nothing reads, a declared contract nothing fulfils. Nothing parses and is then ignored.
 - **A03 Runs for years.** Memory stays bounded and nothing leaks, and a long soak run proves both, so the code can grow into a safety-critical system.
 - **A04 The bootstrap stays tiny.** `main()` is at most 30 lines and only wires modules together; all behaviour lives in the modules, where tests and other programs can reach it.
 - **A05 Fit the architecture in place.** New or important code is shaped to attach at the seams that already exist and to use the modules, ports and types already there, never to grow a parallel path beside them. When it cannot fit, the architecture changes first, as its own step (A00), and the code then lands on it. Code that fits reads like the rest, and the one-page map stays true.
 - **A06 Includes flow.** The include graph is layered, so a change flows one way through it. No file is both included by many files and includes many itself: that hub turns a flow into a web. Wide fan-out belongs at the top, and wide fan-in at the bottom.
+- **A07 What comes from elsewhere is a program.** A project, a script and an agent's line run with the person's rights. One runs only when the person named it, and the program says what it will build or start where a person would not expect it.
 
 ## Coding
 
 - **C00** Build minimalistic: features are only added if used.
-- **C01** Deterministic: the same input gives the same output.
+- **C01** Deterministic: the same input gives the same output. Time and randomness are inputs too: what a replay compares takes its time from the frame count and its seeds from settings, never from the wall clock or a random device.
 - **C02** A single source of truth for all data structures, constants and paths. A constant both a shader and the CPU use is defined once, in a file both include.
 - **C03** Optimize for runtime performance; measure before and after.
-- **C04** Minimize LOC (lines of code) for every implementation.
+- **C04** Minimize LOC (lines of code): of the implementations that meet the other principles, the shortest.
 - **C05** Build modular: a module is self-contained, so it can be replaced or moved whole.
 - **C06** Reuse existing code before extending existing code to fit more use cases, before writing new code.
 - **C07** Comments describe only the why (why here, why this order, why at all), not what happens below. If the syntax explains it, leave them out. Write them in short sentences, one idea each. A class comment says what the class is for in a few lines; what the code does is said once, where it does it.
