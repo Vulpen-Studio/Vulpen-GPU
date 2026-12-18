@@ -202,7 +202,8 @@ void cases(Bench &bench) {
 
   // Names one on Windows' and macOS' file systems, which fold every letter with a case:
   // Über beside über too, not A-Z alone (F-360). The Turkish i, ß and a letter written as
-  // its base and accent stay apart, as noted.
+  // its base and accent stay apart, as noted; a byte UTF-8 reads as no letter is one only
+  // with itself, never a Latin-1 letter.
   bench.check("Paths.h/same_name", [](Rows &rows) {
     const std::vector<std::pair<std::string_view, std::string_view>> pairs{
         {"foo.cpp", "FOO.CPP"},
@@ -231,6 +232,23 @@ void cases(Bench &bench) {
         {"\xff", "\xff"},
         {"a\xc3", "A\xc3"},
         {"", ""},
+        {"\xc4\x8c", "\xc4\x8d"},
+        {"\xc5\x90", "\xc5\x91"},
+        {"\xc5\xa0", "\xc5\xa1"},
+        {"\xc5\xbd", "\xc5\xbe"},
+        {"\xce\x88", "\xce\xad"},
+        {"\xd2\x90", "\xd2\x91"},
+        {"\xc8\x98", "\xc8\x99"},
+        {"\xe1\xba\xa0", "\xe1\xba\xa1"},
+        {"\xd4\xb1", "\xd5\xa1"},
+        {"\xef\xbc\xa1", "\xef\xbd\x81"},
+        {"\xc2\xb5", "\xce\x9c"},
+        {"\xc5\xbf", "S"},
+        {"\xc3\x97", "\xc3\xb7"},
+        {"x\xc3", "x\xc3\xa3"},
+        {"\xc1\x81", "a"},
+        {"\xf8\x90\x80\x80", "\xf0\x90\x80\x80"},
+        {"\xb5", "\xce\xbc"},
     };
     for (const auto &[one, other] : pairs)
       rows.row(std::format(

@@ -3,12 +3,14 @@
 #include "runtime/Operator.h"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -94,46 +96,99 @@ recipe(Listed &listed, const std::filesystem::path &folder, std::string_view nam
   return {};
 }
 
-// A letter of a name in its small case, as NTFS and APFS fold names, for the alphabets
-// of Latin, Greek and Cyrillic, whose capitals sit at fixed steps from their small
-// letters; any other is itself. The Turkish dotted and dotless i fold apart, as there.
+// A run of letters whose capitals fold to small letters a fixed step on: each letter in
+// first..last, or, in pairs, every other one from first, each capital before its small
+// letter, as Unicode's case folding has them and NTFS and APFS fold names (F-360).
+struct CaseRun {
+  char32_t first;
+  char32_t last;
+  char32_t step;
+  bool pairs;
+};
+
+// The alphabets names in Europe, the Americas, Vietnam and Armenia are written in, and
+// fullwidth Latin; Georgian, Cherokee and the rarer scripts stay apart, as do the
+// Turkish dotted and dotless i, which fold apart there too.
+inline constexpr std::array<CaseRun, 26> case_runs{{
+    {0x41, 0x5A, 0x20, false},     // A-Z
+    {0xC0, 0xD6, 0x20, false},     // Latin-1
+    {0xD8, 0xDE, 0x20, false},     // past the multiplication sign
+    {0x100, 0x12F, 1, true},       // Latin Extended-A
+    {0x132, 0x137, 1, true},       //
+    {0x139, 0x148, 1, true},       //
+    {0x14A, 0x177, 1, true},       //
+    {0x179, 0x17E, 1, true},       //
+    {0x1CD, 0x1DC, 1, true},       // Latin Extended-B
+    {0x1DE, 0x1EF, 1, true},       //
+    {0x1F8, 0x21F, 1, true},       // Romanian's comma below too
+    {0x222, 0x233, 1, true},       //
+    {0x388, 0x38A, 0x25, false},   // Greek with an accent
+    {0x38E, 0x38F, 0x3F, false},   //
+    {0x391, 0x3A1, 0x20, false},   // Greek
+    {0x3A3, 0x3AB, 0x20, false},   //
+    {0x400, 0x40F, 0x50, false},   // Cyrillic
+    {0x410, 0x42F, 0x20, false},   //
+    {0x460, 0x481, 1, true},       //
+    {0x48A, 0x4BF, 1, true},       // Ukrainian's and Kazakh's own
+    {0x4C1, 0x4CE, 1, true},       //
+    {0x4D0, 0x52F, 1, true},       //
+    {0x531, 0x556, 0x30, false},   // Armenian
+    {0x1E00, 0x1E95, 1, true},     // Latin Extended Additional
+    {0x1EA0, 0x1EFF, 1, true},     // Vietnamese
+    {0xFF21, 0xFF3A, 0x20, false}, // fullwidth Latin
+}};
+
+// Letters that fold alone, and three that fold to another's small letter: a word's last
+// sigma to sigma, the micro sign to mu, the long s to s.
+inline constexpr std::array<std::pair<char32_t, char32_t>, 7> case_points{{
+    {0x178, 0xFF},
+    {0x386, 0x3AC},
+    {0x38C, 0x3CC},
+    {0x4C0, 0x4CF},
+    {0x3C2, 0x3C3},
+    {0xB5, 0x3BC},
+    {0x17F, U's'},
+}};
+
+// A letter of a name in its small case, as those fold it; any other is itself.
 inline char32_t folded(char32_t letter) {
-  const auto between = [&](char32_t first, char32_t last) {
-    return letter >= first && letter <= last;
-  };
-  if (between(U'A', U'Z') || (between(0xC0, 0xDE) && letter != 0xD7) ||
-      (between(0x391, 0x3AB) && letter != 0x3A2) || between(0x410, 0x42F))
-    return letter + 0x20;
-  if (between(0x400, 0x40F))
-    return letter + 0x50;
-  if (letter == 0x386 || letter == 0x38C) // Greek capitals with an accent: Ά, Ό
-    return letter == 0x386 ? 0x3AC : 0x3CC;
-  if (between(0x388, 0x38A) || between(0x38E, 0x38F)) // Έ Ή Ί, Ύ Ώ
-    return letter + (letter < 0x38E ? 0x25 : 0x3F);
-  if ((between(0x100, 0x12F) || between(0x132, 0x137) || between(0x14A, 0x177)) &&
-      letter % 2 == 0)
-    return letter + 1;
-  if ((between(0x139, 0x148) || between(0x179, 0x17E)) && letter % 2 == 1)
-    return letter + 1;
-  if (letter == 0x178)
-    return 0xFF;
-  return letter == 0x3C2 ? 0x3C3 : letter; // a word's last sigma, ς, is σ
+  for (const CaseRun &run : case_runs)
+    if (letter >= run.first && letter <= run.last &&
+        (!run.pairs || (letter - run.first) % 2 == 0))
+      return letter + run.step;
+  for (const auto &[capital, small] : case_points)
+    if (letter == capital)
+      return small;
+  return letter;
 }
 
-// The letter UTF-8 holds at at, past which at moves; a byte that starts none is itself,
-// so a name in no encoding is read byte by byte.
+// Past every letter: a byte that starts none UTF-8 encodes, as a continuation byte, a
+// letter cut short, written longer than it needs or past U+10FFFF, reads as this past
+// its own value, so it is one only with the same byte, never with a letter.
+constexpr char32_t not_a_letter = 0x110000;
+
+// The letter UTF-8 holds at at, past which at moves.
 inline char32_t letter_at(std::string_view name, std::size_t &at) {
+  constexpr std::array<char32_t, 4> least{0, 0x80, 0x800, 0x10000}; // by bytes past one
   const auto lead = static_cast<unsigned char>(name[at++]);
-  const std::size_t more = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0;
-  if (more == 0 || at + more > name.size())
+  if (lead < least[1])
     return lead;
+  const std::size_t more = lead >= 0xF8   ? 0
+                           : lead >= 0xF0 ? 3
+                           : lead >= 0xE0 ? 2
+                           : lead >= 0xC0 ? 1
+                                          : 0;
+  if (more == 0 || at + more > name.size())
+    return not_a_letter + lead;
   char32_t letter = lead & (0x3F >> more);
   for (std::size_t next = 0; next < more; ++next) {
     const auto byte = static_cast<unsigned char>(name[at + next]);
     if ((byte & 0xC0) != 0x80)
-      return lead;
+      return not_a_letter + lead;
     letter = (letter << 6) | (byte & 0x3F);
   }
+  if (letter < least[more] || letter >= not_a_letter)
+    return not_a_letter + lead;
   at += more;
   return letter;
 }
