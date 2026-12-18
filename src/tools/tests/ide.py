@@ -64,15 +64,16 @@ move, hides both, so their dock hides too, shows the graph's again, which the ou
 panel must not follow, moves the output panel right of the terminal, and drags the
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
 over, and must rebuild with no line refused but one typed then: the output panel into the
-graph's, which must be refused naming both kinds, as a panel holds one kind. Three more
+graph's, which must be refused naming both kinds, as a panel holds one kind. Four more
 edit the docks and read the desk they leave, laid out as the splits lay it, each dock's
-ratio a share of the desk's room: one maximizes the editor, shows the terminal, sets its
-seam near the menubar as a drag lets go of it, and gives the editor's room back, so the
-panels the maximize hid must each show at least a cell; one moves the terminal left of
-the desk, and one gives the editor the room by its seams, as a maximize leaves it with no
-ratio kept, and maximizes it to give the room back, so after either each panel must keep
-a sixteenth of the room each way, not a cell. No node of
-any run may stop, as one whose menu.ini or keymap is not as its top says would.
+ratio a share of the desk's room, and each panel must keep a sixteenth of the room each
+way, not a cell: one maximizes the editor, shows the terminal, sets its seam near the
+menubar as a drag lets go of it, and gives the editor's room back, and one hides the
+graph and the output, sets that seam so, and shows both again, so each panel hidden
+comes back as large as it was, the seam pushed back; one moves the terminal left of the
+desk; and one gives the editor the room by its seams, as a maximize leaves it with no
+ratio kept, and maximizes it to give the room back, each dock halving its place. No
+node of any run may stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
 starts from the desk's files of panels. Each run's script first sends window pointer
@@ -388,10 +389,16 @@ def docked(width: int, height: int) -> list[str]:
 # The editor maximized, the terminal shown again, its seam set near the menubar as a drag
 # lets go of it, then the room given back: a second maximize gives the editor the
 # terminal's room too, a third gives every panel its room back.
-FITTED = [f"ide: panel maximize {DESK}.editor-panel",
-          f"ide: panel show {DESK}.terminal-panel",
+RESTORED = [f"ide: panel maximize {DESK}.editor-panel",
+            f"ide: panel show {DESK}.terminal-panel",
+            f"ide: param set {DESK}.dock.split ratio 0.041",
+            *[f"ide: panel maximize {DESK}.editor-panel"] * 2]
+# The graph and the output hidden, the terminal's seam set near the menubar, both shown.
+COLUMN = [f"ide: panel hide {DESK}.graph-panel",
+          f"ide: panel hide {DESK}.output-panel",
           f"ide: param set {DESK}.dock.split ratio 0.041",
-          *[f"ide: panel maximize {DESK}.editor-panel"] * 2]
+          f"ide: panel show {DESK}.graph-panel",
+          f"ide: panel show {DESK}.output-panel"]
 LEFT = [f"ide: panel move {DESK}.terminal-panel {DESK}.dock left"]  # beside the desk
 # The editor given the room by its seams, as a maximize leaves it with no ratio kept, as
 # after a restart, then the room given back by a maximize.
@@ -672,12 +679,10 @@ def test() -> None:
         if len(refused) != 1 or KINDS not in refused[0]:
             sys.exit(f"ide: expected the panels to move with no line refused but {INTO}, "
                      f"naming {KINDS!r}, got:\n{moved}")
-        # Each panel a cell after the room is given back with a seam set near its edge,
-        # and a sixteenth of the room each way after the others, read from the desk kept.
-        share = (width // 16, (height - MENUBAR) // 16)
-        for name, lines, least in (("fitted", FITTED, (CELL_WIDE, CELL)),
-                                   ("terminal left", LEFT, share),
-                                   ("given back", GIVEN, share)):
+        # Each panel a sixteenth of the room each way, read from the desk kept.
+        least = (width // 16, (height - MENUBAR) // 16)
+        for name, lines in (("restored", RESTORED), ("column", COLUMN),
+                            ("terminal left", LEFT), ("given back", GIVEN)):
             # Not drive's own name.txt, which holds the lines that build the desk.
             script = folder / f"{name.replace(' ', '-')}-lines.txt"
             script.write_text("\n".join(lines) + "\n", encoding="utf-8")
