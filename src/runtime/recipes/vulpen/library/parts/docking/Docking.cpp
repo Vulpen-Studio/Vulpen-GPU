@@ -1630,19 +1630,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
   }
 
-  // Whether a panel gets room in the view as the lines so far left it: each dock above
-  // it gives its half some, or gives none only while a maximize holds it.
-  bool shows_in(const VP::View &view, const std::string &panel) const {
-    std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
-    if (!seating)
-      return false;
-    for (; seating; seating = seating_of(view, seating->split))
-      if (seating->gives_none(seating->half) &&
-          std::ranges::find(_maximized.splits, seating->split) == _maximized.splits.end())
-        return false;
-    return true;
-  }
-
   // Whether the maximize holds, as the lines so far left the view: a dock it gave its
   // panel's half all of, on the panel's way, still gives it all.
   bool maximize_holds(const VP::View &view) const {
