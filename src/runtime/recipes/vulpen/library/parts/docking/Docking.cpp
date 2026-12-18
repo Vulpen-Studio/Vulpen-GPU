@@ -285,35 +285,50 @@ std::optional<Cut> cut_written(const VP::View &view, std::string_view node) {
              .ratio = ratio.empty() ? even : number<float>(ratio)};
 }
 
-// Each seam along the axis of the splits a seat holds, counting in the whole, its ratio
-// moved from the place the seat had along it to the place it has, in proportion, in the
-// steps param set keeps; a hidden half's too, so it shows so again. Depth bounds a view
-// whose connections would cycle.
+// A seat's place along an axis before a move and after it, each once every panel shows,
+// and what a rescale moves: the ratios lines set, and those docks keep while they give a
+// half none, as a hide or a maximize keeps them.
+struct Rescale {
+  glm::length_t along = 0;
+  std::pair<float, float> was, now;
+  std::vector<std::pair<std::string, float>> lines, kept;
+
+  // A ratio in the place it had moved to the same share of the place it has, in the
+  // steps param set keeps.
+  float scaled(float ratio) const {
+    const float moved = now.first + (ratio - was.first) * (now.second - now.first) /
+                                        (was.second - was.first);
+    const float step = 1.0f / ratio_steps;
+    return std::clamp(std::round(moved * ratio_steps) / ratio_steps, step, 1.0f - step);
+  }
+};
+
+// Each seam along the axis of the splits a seat holds, counting in the whole, moved in
+// proportion; a dock giving a half none keeps its ratio, and the one it kept, by its
+// split in kept, moves so, so its half shows in proportion again (F-366). A hidden half's
+// splits too. Depth bounds a view whose connections would cycle.
 void rescaled(const VP::View &view,
               std::string_view seat,
-              glm::length_t along,
-              std::pair<float, float> was,
-              std::pair<float, float> now,
-              std::vector<std::pair<std::string, float>> &moved,
+              const std::map<std::string, float, std::less<>> &kept,
+              Rescale &rescale,
               std::size_t depth = 0) {
   const std::optional<Cut> cut = cut_written(view, seat);
   if (!cut || depth > view.connections.size())
     return;
-  if (cut->along == along && cut->ratio > 0.0f && cut->ratio < 1.0f &&
-      connected(view, seat, whole_port)) {
-    const float scaled = now.first + (cut->ratio - was.first) * (now.second - now.first) /
-                                         (was.second - was.first);
-    const float step = 1.0f / ratio_steps;
-    const float ratio =
-        std::clamp(std::round(scaled * ratio_steps) / ratio_steps, step, 1.0f - step);
-    if (ratio != cut->ratio)
-      moved.emplace_back(seat, ratio);
+  if (cut->along == rescale.along && connected(view, seat, whole_port)) {
+    const auto held = kept.find(seat);
+    if (cut->ratio > 0.0f && cut->ratio < 1.0f) {
+      if (const float ratio = rescale.scaled(cut->ratio); ratio != cut->ratio)
+        rescale.lines.emplace_back(seat, ratio);
+    } else if (held != kept.end() && held->second > 0.0f && held->second < 1.0f) {
+      rescale.kept.emplace_back(seat, rescale.scaled(held->second));
+    }
   }
   for (const std::string_view half : half_ports)
     if (const VP::Connection *const seats = connection_from(view, seat, half))
       for (const VP::Endpoint &to : seats->to)
         if (to.port == area_port)
-          rescaled(view, to.node, along, was, now, moved, depth + 1);
+          rescaled(view, to.node, kept, rescale, depth + 1);
 }
 
 // Whether a dock above a seat gives its half none, as a hide or a maximize does.
@@ -2333,7 +2348,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // After a move seated a panel beside a target, the target's seams along the axis, as
   // shares of the room, move from the place the target had to the one it has now, each
   // once every panel shows, so what it holds keeps its shares of it, as before a desk
-  // counted in a whole (F-366).
+  // counted in a whole (F-366); a hidden dock's kept ratio too, which a show gives back.
   void rescale_beside(VP::Call &call,
                       const std::string &panel,
                       glm::length_t along,
@@ -2344,12 +2359,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::Connection *const other =
         seating ? connection_from(view, seating->split, half_ports[1 - seating->half])
                 : nullptr;
-    std::vector<std::pair<std::string, float>> moved;
+    Rescale rescale{.along = along, .was = was};
     if (other && was.second > was.first)
       for (const VP::Endpoint &to : other->to)
-        if (to.port == area_port)
-          rescaled(view, to.node, along, was, shown_place(view, to.node, along), moved);
-    for (const auto &[split, ratio] : moved)
+        if (to.port == area_port) {
+          rescale.now = shown_place(view, to.node, along);
+          rescaled(view, to.node, _ratios, rescale);
+        }
+    for (const auto &[split, ratio] : rescale.kept)
+      _ratios[split] = ratio;
+    for (const auto &[split, ratio] : rescale.lines)
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
   }
 
