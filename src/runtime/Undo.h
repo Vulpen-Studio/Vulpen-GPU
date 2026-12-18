@@ -91,7 +91,7 @@ private:
   static bool
   past(const Step &step, std::size_t at, std::filesystem::path &path, bool again);
   bool holds(const std::filesystem::path &file, std::string_view text) const;
-  static void check_made(const Step &step);
+  void check_made(const Step &step) const;
   static bool made_by(const Step &step,
                       std::size_t made,
                       const std::filesystem::directory_entry &entry);

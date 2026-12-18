@@ -413,6 +413,21 @@ void cases(Bench &bench) {
                          throw std::runtime_error("no link to a folder can be made here");
                        files.copy((folder / "kit").string(), (folder / "kit2").string());
                      }));
+    // A copy that is itself a link is the link alone, so a file another program writes
+    // where it leads since is none of the step's: undo takes the link back (F-361).
+    rows.row(stepped(
+        rows,
+        {"outside/x=outside"},
+        [](FilePort &files, const std::filesystem::path &folder) {
+          std::error_code failed;
+          std::filesystem::create_directory_symlink("outside", folder / "assets", failed);
+          if (failed)
+            throw std::runtime_error("no link to a folder can be made here");
+          files.copy((folder / "assets").string(), (folder / "assets2").string());
+        },
+        [](const std::filesystem::path &folder) {
+          Files::save(folder / "outside" / "y", "theirs");
+        }));
   });
   bench.sweep(
       "Undo.cpp/a folder made",

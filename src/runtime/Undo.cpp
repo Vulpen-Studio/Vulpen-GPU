@@ -34,7 +34,11 @@ namespace {
 using Brought =
     std::map<std::filesystem::path, std::optional<std::filesystem::file_time_type>>;
 
-Brought brought_by(const std::filesystem::path &copy) {
+// A copy that is a link brought the link alone, as undo removes it (remove_tree): what
+// it leads to, and what another program writes there, is none of the copy's (F-361).
+Brought brought_by(const std::filesystem::path &copy, bool linked) {
+  if (linked)
+    return {{copy, std::nullopt}};
   Brought brought;
   std::error_code unread;
   const auto add = [&](const std::filesystem::directory_entry &entry) {
@@ -307,7 +311,7 @@ private:
     Step::Change *const change = noted(Step::Change::Kind::copy, from, to);
     made(change, [&] { _files.copy(from, to); });
     if (change)
-      change->brought = brought_by(to);
+      change->brought = brought_by(to, _files.linked(to));
   }
   void rename(std::string_view from, std::string_view to) override {
     made(noted(Step::Change::Kind::rename, from, to), [&] { _files.rename(from, to); });
@@ -628,14 +632,17 @@ std::optional<std::filesystem::path> moved(const std::filesystem::path &path,
 }
 
 // The file, or the first path in the folder, that own refuses; a hidden one is a
-// part's, as no step changes the parts' files.
+// part's, as no step changes the parts' files. A link is the link alone, as brought_by
+// records it.
 template <class Own>
-std::optional<std::filesystem::path> first_not(const std::filesystem::path &root,
-                                               const Own &own) {
+std::optional<std::filesystem::path>
+first_not(const std::filesystem::path &root, bool linked, const Own &own) {
   std::error_code unread;
   if (const std::filesystem::directory_entry file(root, unread);
-      file.is_regular_file(unread) && !own(file))
+      (linked || file.is_regular_file(unread)) && !own(file))
     return root;
+  if (linked)
+    return std::nullopt;
   for (auto entry = std::filesystem::recursive_directory_iterator(root, unread);
        entry != std::filesystem::recursive_directory_iterator();
        entry.increment(unread))
@@ -1001,7 +1008,7 @@ bool Undo::holds(const std::filesystem::path &file, std::string_view text) const
 
 // Undo removes a copy or a folder made whole, so what it holds that neither the change
 // nor a later one of the step made, as a file saved there since, is refused.
-void Undo::check_made(const Step &step) {
+void Undo::check_made(const Step &step) const {
   using ChangeKind = Step::Change::Kind;
   for (std::size_t made = 0; made < step.changes.size(); ++made) {
     const Step::Change &change = step.changes[made];
@@ -1010,9 +1017,11 @@ void Undo::check_made(const Step &step) {
     const std::filesystem::path &root =
         change.kind == ChangeKind::copy ? change.to : change.path;
     if (const std::optional<std::filesystem::path> since =
-            first_not(root, [&](const std::filesystem::directory_entry &entry) {
-              return made_by(step, made, entry);
-            }))
+            first_not(root,
+                      static_cast<FilePort &>(*_recorded).linked(root.string()),
+                      [&](const std::filesystem::directory_entry &entry) {
+                        return made_by(step, made, entry);
+                      }))
       fail("{} is new or changed since the line {}, and undo would delete it "
            "with {}; nothing changed",
            since->string(),
@@ -1090,7 +1099,7 @@ void Undo::bring_files_again(Step &step) {
       files.remove(path);
     else if (change.kind == ChangeKind::copy) {
       files.copy(path, change.to.string());
-      change.brought = brought_by(change.to);
+      change.brought = brought_by(change.to, files.linked(change.to.string()));
     } else if (change.kind == ChangeKind::rename) {
       files.rename(path, change.to.string());
     } else if (change.kind == ChangeKind::make) {

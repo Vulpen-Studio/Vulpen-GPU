@@ -259,6 +259,7 @@ d made where d is, refused; then c saved -> throws "<here>/d exists already"; th
 ~([], "x", "d/b") -> "throws \"<here>/x: cannot be copied to <here>/d/b: No such file ...ged\"; then [d/]" (490 characters, hash 75f20de3cae90dc7)
 
 ## Undo.cpp/a copy of a folder holding a link
+done; then [assets -> outside, assets2 -> outside, outside/, outside/x=outside]; undo done; then [assets -> outside, outside/, outside/x=outside, outside/y=theirs]; redo done; then [assets -> outside, assets2 -> outside, outside/, outside/x=outside, outside/y=theirs]
 done; then [kit/, kit/assets -> ../outside, kit/kit.comp=// kit, kit2/, kit2/assets -> ../outside, kit2/kit.comp=// kit, outside/, outside/x=outside]; undo done; then [kit/, kit/assets -> ../outside, kit/kit.comp=// kit, outside/, outside/x=outside]; redo done; then [kit/, kit/assets -> ../outside, kit/kit.comp=// kit, kit2/, kit2/assets -> ../outside, kit2/kit.comp=// kit, outside/, outside/x=outside]
 
 ## Undo.cpp/a folder made
