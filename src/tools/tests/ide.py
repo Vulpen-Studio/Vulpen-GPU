@@ -182,11 +182,10 @@ KINDS = "ide.desks.cli.output-panel holds output and ide.desks.cli.graph-panel h
 
 
 def editor_left(width: int) -> int:
-    """The editor's left edge, past the tree panel: a quarter of the room the dock's left
-    half leaves beside its seam, rounded half away from zero as the dock's halves round,
-    then that seam of 4 pixels."""
-    half = round((width - 4) * 0.5)
-    return int((half - 4) * 0.25 + 0.5) + 4
+    """The editor's left edge, past the tree panel: an eighth of the room the desk's seam
+    leaves, as every dock of a desk counts its ratio in the desk's room, rounded half away
+    from zero as the dock's halves round, then that seam of 4 pixels."""
+    return int((width - 4) * 0.125 + 0.5) + 4
 
 
 def clicks(x: int, y: int) -> list[str]:
