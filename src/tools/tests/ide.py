@@ -64,8 +64,8 @@ move, hides both, so their dock hides too, shows the graph's again, which the ou
 panel must not follow, moves the output panel right of the terminal, and drags the
 terminal's tab strip onto the editor's right edge, so the ide's docks are edited over and
 over, and must rebuild with no line refused but one typed then: the output panel into the
-graph's, which must be refused naming both kinds, as a panel holds one kind. Twelve more
-edit the docks and read the desk they leave, laid out as the splits lay it, each dock's
+graph's, which must be refused naming both kinds, as a panel holds one kind. Seventeen
+more edit the docks and read the desk they leave, laid out as the splits lay it, each dock's
 ratio a share of the desk's room; where every panel shows, each must keep a sixteenth of
 the room each way, not a cell, and some must leave given ratios: one maximizes the
 editor, shows the terminal, sets its seam near the menubar as a drag lets go of it, and
@@ -79,7 +79,13 @@ each dock halving its place; one hides the terminal, sets the graph's seam low a
 the terminal, so the output keeps its height to the pixel; one shows the graph again
 first, then does so twice, the seam lower the second time, the output keeping its height
 each time, though every fit waits for room; one maximizes the graph, drops its tab on its
-own right edge and gives the room back, the graph and its copy each half its column; one
+own right edge and gives the room back, the graph and its copy each half its column, and
+one stops before the room is given back, the copy's seam halving the room the maximize
+holds; one shows the terminal before the graph is maximized again and given back, and
+one hides the graph and its copy, the last ending the maximize, then shows the copy,
+each pair halving the column so too; two hide a panel, maximize another and give the
+room back, then show the first, once along x and once along y, so the desk is as its
+files lay it out; one
 sets the tree's seam, hides the tree, moves the output right of the editor and shows the
 tree, the output's seam halving the editor's place; one sets the terminal small, hides
 it, moves the graph below the desk and shows the terminal again, as small as it was;
@@ -440,6 +446,23 @@ TWICE = [f"ide: panel hide {DESK}.graph-panel",
 SPLIT = [f"ide: panel maximize {DESK}.graph-panel",
          f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel right",
          f"ide: panel maximize {DESK}.graph-panel"]
+# A panel hidden, another maximized and given back, the first shown: no seam was made
+# while the maximize held, so none moves, and the desk is as its files lay it out; once
+# along x, the tree and the editor, and once along y, the output and the graph.
+UNHELD_X = [f"ide: panel hide {DESK}.tree-panel",
+            *[f"ide: panel maximize {DESK}.editor-panel"] * 2,
+            f"ide: panel show {DESK}.tree-panel"]
+UNHELD_Y = [f"ide: panel hide {DESK}.output-panel",
+            *[f"ide: panel maximize {DESK}.graph-panel"] * 2,
+            f"ide: panel show {DESK}.output-panel"]
+# The graph maximized and split, the terminal shown, which gives y back, then the graph
+# maximized again and given back: the copy's seam halves the graph's column.
+AGAIN = [*SPLIT[:2], f"ide: panel show {DESK}.terminal-panel",
+         *[f"ide: panel maximize {DESK}.graph-panel"] * 2]
+# The graph maximized and split, both hidden, the last ending the maximize, then the
+# copy shown: its seam halves the graph's column.
+HIDING = [*SPLIT[:2], f"ide: panel hide {DESK}.graph-panel",
+          f"ide: panel hide {DESK}.graph2-panel", f"ide: panel show {DESK}.graph2-panel"]
 # The tree's seam set, the tree hidden, the output moved right of the editor, the tree
 # shown: the output's seam halves the editor's place as it is with the tree shown.
 BESIDE = [f"ide: param set {DESK}.left.split ratio 0.3",
@@ -480,6 +503,12 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("shown past", PAST, 5, {"dock": 0.65}),
           ("shown past twice", TWICE, 5, {"dock": 0.65}),
           ("split maximized", SPLIT, 6, {**LAID, "dock2": 0.75}),
+          # While the maximize holds, the copy's seam halves the room it holds.
+          ("split held", SPLIT[:2], None, {"dock2": 0.5}),
+          ("unheld x", UNHELD_X, 5, LAID),
+          ("unheld y", UNHELD_Y, 5, LAID),
+          ("split again", AGAIN, 6, {**LAID, "dock2": 0.75}),
+          ("split hiding", HIDING, 6, {**LAID, "dock2": 0.75}),
           ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
           ("kept rescaled", KEPT, 5, {}),
           ("typed away", TYPED, None, {"left": 0.001}),
