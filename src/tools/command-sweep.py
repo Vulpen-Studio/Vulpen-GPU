@@ -264,8 +264,22 @@ class Ended(Exception):
     """vulpen ended, or stopped answering, while lines were still to come."""
 
 
-def free_kb() -> int:
-    for line in Path("/proc/meminfo").read_text().splitlines():
+# Set once the sweep said its memory guard is off.
+UNGUARDED = threading.Event()
+
+
+def free_kb() -> int | None:
+    """The machine's free memory; none where no /proc/meminfo tells it, as on Windows,
+    where the memory guard is off, which the first ask says."""
+    try:
+        text = Path("/proc/meminfo").read_text()
+    except OSError:
+        if not UNGUARDED.is_set():
+            UNGUARDED.set()
+            print("no /proc/meminfo, as on Windows: the sweep runs with no memory guard",
+                  flush=True)
+        return None
+    for line in text.splitlines():
         if line.startswith("MemAvailable:"):
             return int(line.split()[1])
     return LEAST_FREE_KB * 2
@@ -315,8 +329,10 @@ class Vulpen:
 
     def watch(self) -> None:
         while self.watching and self.process.poll() is None:
-            if free_kb() < LEAST_FREE_KB or held_kb(self.process.pid) > MOST_HELD_KB:
-                self.killed = (f"memory ran low: {free_kb() // 1024} MiB free, vulpen "
+            if (free := free_kb()) is None:
+                return
+            if free < LEAST_FREE_KB or held_kb(self.process.pid) > MOST_HELD_KB:
+                self.killed = (f"memory ran low: {free // 1024} MiB free, vulpen "
                                f"holding {held_kb(self.process.pid) // 1024} MiB")
                 self.process.kill()
                 return
@@ -1779,8 +1795,11 @@ def merged(made: list[Piece]) -> tuple[list[Finding], list[Tried]]:
 
 
 def room() -> int:
-    """The copies the machine's free memory holds above LEAST_FREE_KB, at least one."""
-    return max(1, (free_kb() - LEAST_FREE_KB) // COPY_KB)
+    """The copies the machine's free memory holds above LEAST_FREE_KB, at least one; as
+    many as asked where the guard is off."""
+    if (free := free_kb()) is None:
+        return sys.maxsize
+    return max(1, (free - LEAST_FREE_KB) // COPY_KB)
 
 
 def pieced(arguments: argparse.Namespace, parts: list[str], states: list[State],
