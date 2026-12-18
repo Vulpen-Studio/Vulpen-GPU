@@ -2819,14 +2819,23 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                       panel,
                       target));
     // Beside a hidden panel, or a dock a hide gives none, the seam would take a share of
-    // no room, and that half get none as it shows (F-366).
+    // no room, and that half get none as it shows (F-366); a dock holding no panel, as
+    // one whose panels a close let go, has none to show.
     if (const std::string seat = seat_of(view, target);
-        side != middle && hidden(view, seat))
+        side != middle && hidden(view, seat)) {
+      const std::string shows = first_panel(view, seat);
       throw std::runtime_error(
-          std::format("{} is hidden, so {} gets no room beside it: panel show {} first",
-                      target,
-                      panel,
-                      first_panel(view, seat)));
+          shows.empty()
+              ? std::format("{} holds no panel, so {} gets no room beside it: move it "
+                            "beside a panel that shows",
+                            target,
+                            panel)
+              : std::format("{} is hidden, so {} gets no room beside it: panel show {} "
+                            "first",
+                            target,
+                            panel,
+                            shows));
+    }
     if (side != middle || panel == target || empty)
       return;
     if (dock)
