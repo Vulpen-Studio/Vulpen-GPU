@@ -3076,14 +3076,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return;
       }
     }
-    give_back_hiding(call, way);
+    give_back_hiding(call, way, was);
   }
 
   // A panel given all the room, as a maximize or hiding each other panel gives it, hides
   // as the x on its tab asks: the docks above it give the others back the room they had,
   // as a second maximize does, and the one seating it gives its other half all of its;
-  // each panel then keeps a cell as a show keeps it.
-  void give_back_hiding(VP::Call &call, std::span<const Seating> way) {
+  // the docks seated in the room a maximize held move as its restore moves them, from
+  // was, where each lay before the line; each panel then keeps a cell as a show keeps it.
+  void give_back_hiding(VP::Call &call,
+                        std::span<const Seating> way,
+                        std::span<const std::pair<float, float>> was) {
     const VP::View &view = *call.view(_view);
     const std::vector<std::string> hid = hidden_in(view, outermost_of(view).split);
     Spots before = spots_of(view);
@@ -3093,6 +3096,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            std::format("param set {} ratio {}",
                        seating.split,
                        kept_ratio(*call.view(_view), seating.split)));
+    rescale_held(call, was, &before);
     _maximized = {};
     fit(call, {}, hid, std::move(before));
   }
