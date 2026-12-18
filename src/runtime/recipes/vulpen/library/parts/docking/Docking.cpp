@@ -1572,7 +1572,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                               slid.split,
                               slid.area,
                               slid.whole,
-                              slid.along,
+                              {.along = slid.along, .ratio = slid.ratio},
                               at,
                               cell[slid.along],
                               cut_of)
@@ -2245,10 +2245,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         view, split, along, had ? kept->second : in_whole(view, split, along, even));
   }
 
-  // A ratio a dock of a whole gets back, kept so the panels beside its seam each keep a
-  // cell, the nearest seams inside its halves, read as a line sees them, bounding them,
-  // and the place its docks above leave it, in the room this docking last seated; as
-  // given before a first frame seated one.
+  // A ratio a dock of a whole gets back, moved from the edge its hidden half left it at
+  // as a drag would move it, so the panels that showed keep a cell, the nearest seams
+  // inside its halves, read as a line sees them, bounding them, and the place its docks
+  // above leave it, in the room this docking last seated; as given before a first frame
+  // seated one.
   float kept_back(const VP::View &view,
                   std::string_view split,
                   glm::length_t along,
@@ -2264,8 +2265,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     area.offset[along] = static_cast<std::int32_t>(start);
     area.extent[along] =
         static_cast<std::uint32_t>(std::max<std::int64_t>(end - start, 0));
-    return kept_beside(
-        view, split, area, whole, along, ratio, _font->font.cell[along], cut_written);
+    return kept_beside(view,
+                       split,
+                       area,
+                       whole,
+                       {.along = along, .ratio = cut_written(view, split)->ratio},
+                       ratio,
+                       _font->font.cell[along],
+                       cut_written);
   }
 
   // Whether its docks count in a whole, as a desk's: its outermost dock's split takes

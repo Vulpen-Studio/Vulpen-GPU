@@ -419,24 +419,35 @@ top at 1, the side hidden: tree (0,24)+(160,450), editor (164,24)+(1116,450), gr
 ~((985,348)+(3503,1086), 0, 1.5258789e-05) -> (985,348)+(0,1086) | (985,348)+(4,1086) | (989,348)+(3499,1086)
 
 ## Halves.h/kept_beside
-dock to 0.05, past the graph's seam -> 0.355: tree (0,24)+(160,246), editor (164,24)+(474,246), graph (642,24)+(638,225), output (642,253)+(638,17), terminal (0,274)+(1280,446)
-dock to 0.05, the side hidden -> 0.05: tree (0,24)+(160,35), editor (164,24)+(1116,35), graph (1280,24)+(0,31), output (1280,59)+(0,0), terminal (0,63)+(1280,657)
-dock to 0.5, no room for two cells -> 0.977: tree (0,24)+(160,676), editor (164,24)+(474,676), graph (642,24)+(638,657), output (642,685)+(638,15), terminal (0,704)+(1280,16)
-dock to 0.999, to the room's edge -> 0.976: tree (0,24)+(160,675), editor (164,24)+(474,675), graph (642,24)+(638,225), output (642,253)+(638,446), terminal (0,703)+(1280,17)
-left to 0.001, to the room's edge -> 0.007: tree (0,24)+(9,450), editor (13,24)+(625,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
-left to 0.6, past top's seam -> 0.49: tree (0,24)+(625,450), editor (629,24)+(9,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
-side to 0.9, past the dock's seam -> 0.621: tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,430), output (642,458)+(638,16), terminal (0,478)+(1280,242)
+dock from 0.65 to 0.05, past the graph's seam -> 0.355: tree (0,24)+(160,246), editor (164,24)+(474,246), graph (642,24)+(638,225), output (642,253)+(638,17), terminal (0,274)+(1280,446)
+dock from 0.65 to 0.05, past the larger of two y seams above -> 0.355: tree (0,24)+(160,138), files (0,166)+(160,104), output (164,24)+(235,246), editor (403,24)+(235,246), graph (642,24)+(638,225), notes (642,253)+(638,17), terminal (0,274)+(1280,446)
+dock from 0.65 to 0.05, the side hidden -> 0.05: tree (0,24)+(160,35), editor (164,24)+(1116,35), graph (1280,24)+(0,31), output (1280,59)+(0,0), terminal (0,63)+(1280,657)
+dock from 0.65 to 0.5, the graph's seam past it, away -> 0.65: tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,446), output (642,474)+(638,0), terminal (0,478)+(1280,242)
+dock from 0.65 to 0.9, the graph's seam past it, toward -> 0.9: tree (0,24)+(160,623), editor (164,24)+(474,623), graph (642,24)+(638,619), output (642,647)+(638,0), terminal (0,651)+(1280,69)
+dock from 0.65 to 0.999, to the room's edge -> 0.976: tree (0,24)+(160,675), editor (164,24)+(474,675), graph (642,24)+(638,225), output (642,253)+(638,446), terminal (0,703)+(1280,17)
+left from 0.12 to 0, no room for two cells, left toward midway -> 0.118: tree (0,24)+(140,450), files (144,24)+(7,450), editor (155,24)+(5,450), output (164,24)+(474,450), graph (642,24)+(638,225), notes (642,253)+(638,221), terminal (0,478)+(1280,242)
+left from 0.12 to 0.5, no room for two cells, right -> 0.12: tree (0,24)+(140,450), files (144,24)+(9,450), editor (157,24)+(3,450), output (164,24)+(474,450), graph (642,24)+(638,225), notes (642,253)+(638,221), terminal (0,478)+(1280,242)
+left from 0.125 to 0.001, to the room's edge -> 0.007: tree (0,24)+(9,450), editor (13,24)+(625,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
+left from 0.125 to 0.5, past the editor's seam in its second half -> 0.303: tree (0,24)+(387,138), files (0,166)+(387,308), output (391,24)+(8,450), editor (403,24)+(235,450), graph (642,24)+(638,225), notes (642,253)+(638,221), terminal (0,478)+(1280,242)
+left from 0.125 to 0.6, past top's seam -> 0.49: tree (0,24)+(625,450), editor (629,24)+(9,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
+left from 0.3 to 0.1, both sides crossed, left -> 0.299: tree (0,24)+(378,450), files (382,24)+(0,450), editor (386,24)+(0,450), output (390,24)+(248,450), graph (642,24)+(638,225), notes (642,253)+(638,221), terminal (0,478)+(1280,242)
+left from 0.3 to 0.9, both sides crossed, right -> 0.3: tree (0,24)+(379,450), files (383,24)+(0,450), editor (387,24)+(0,450), output (391,24)+(247,450), graph (642,24)+(638,225), notes (642,253)+(638,221), terminal (0,478)+(1280,242)
+side from 0.325 to 0.9, past the dock's seam -> 0.621: tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,430), output (642,458)+(638,16), terminal (0,478)+(1280,242)
+top from 0.5 to 0.01, past the tree's seam -> 0.135: tree (0,24)+(160,450), editor (164,24)+(8,450), graph (176,24)+(1104,225), output (176,253)+(1104,221), terminal (0,478)+(1280,242)
+top from 0.5 to 0.3, free -> 0.3: tree (0,24)+(160,450), editor (164,24)+(219,450), graph (387,24)+(893,225), output (387,253)+(893,221), terminal (0,478)+(1280,242)
+top from 0.5 to 0.99, to the room's edge -> 0.99: tree (0,24)+(160,450), editor (164,24)+(1099,450), graph (1267,24)+(13,225), output (1267,253)+(13,221), terminal (0,478)+(1280,242)
 top to 0.01 in a whole a seam wide -> 0.01
-top to 0.01, past the tree's seam -> 0.135: tree (0,24)+(160,450), editor (164,24)+(8,450), graph (176,24)+(1104,225), output (176,253)+(1104,221), terminal (0,478)+(1280,242)
-top to 0.3, free -> 0.3: tree (0,24)+(160,450), editor (164,24)+(219,450), graph (387,24)+(893,225), output (387,253)+(893,221), terminal (0,478)+(1280,242)
-top to 0.99, to the room's edge -> 0.99: tree (0,24)+(160,450), editor (164,24)+(1099,450), graph (1267,24)+(13,225), output (1267,253)+(13,221), terminal (0,478)+(1280,242)
 
 ## Halves.h/nearest_in
 dock, as laid, through top along x: first 0.325, second none
+dock, the side counting in no whole: first none, second none
 dock, the side hidden: first none, second none
+dock, two y seams in its first half: first 0.325, second none
 left, panels alone: first none, second none
+left, the editor's seam in its second half: first none, second 0.313
 top, as laid: first 0.125, second none
 top, the tree hidden: first none, second none
+top, two x seams in its first half: first 0.313, second none
 
 ## Halves.h/part_of
 ((-50,-50)+(100,100), 0, -1, 1) -> (-51,-50)+(1,100)

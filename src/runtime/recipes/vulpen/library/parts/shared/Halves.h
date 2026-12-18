@@ -13,6 +13,7 @@
 #include <limits>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -74,6 +75,29 @@ seam_at(const VP_VIEW::Rect &whole, glm::length_t along, float ratio) {
   const std::int64_t start = whole.offset[along];
   return share >= 1.0f ? start + room
                        : start + std::llround(static_cast<float>(room) * share);
+}
+
+// Where a seam starting at a point along the axis is, in the thousandths of a whole's
+// room a ratio counts: the inverse of seam_at, for a whole with room past its seam.
+inline float
+steps_at(const VP_VIEW::Rect &whole, glm::length_t along, std::int64_t start) {
+  const std::int64_t wide = whole.extent[along];
+  const std::int64_t room = wide - std::min<std::int64_t>(seam_width, wide);
+  return static_cast<float>(start - whole.offset[along]) / static_cast<float>(room) *
+         ratio_steps;
+}
+
+// The least and the most ratio of a whole whose seam leaves at least before pixels from
+// low to its start and after pixels from its end to high, rounded inward to the steps a
+// ratio keeps; the least past the most where both do not fit.
+inline std::pair<float, float> ratios_between(const VP_VIEW::Rect &whole,
+                                              glm::length_t along,
+                                              std::pair<std::int64_t, std::int64_t> span,
+                                              std::int64_t before,
+                                              std::int64_t after) {
+  const std::int64_t seam = std::min<std::int64_t>(seam_width, whole.extent[along]);
+  return {std::ceil(steps_at(whole, along, span.first + before)) / ratio_steps,
+          std::floor(steps_at(whole, along, span.second - after - seam)) / ratio_steps};
 }
 
 // Along the axis, 0 for x and 1 for y; the seam as wide as the area allows. The ratio is
@@ -164,8 +188,9 @@ inline std::optional<Cut> cut_of(const VP::View &view, std::string_view node) {
 // The seam along the axis nearest a split's own inside one half, as a ratio of the
 // whole every split there shares: the largest in the first half, the least in the
 // second; none for none. It looks through each split the half seats, of either axis,
-// and the halves of it that show, as one at 0 or 1 hides the other's with all it holds.
-// Connections form no cycle; depth bounds a view that would.
+// and the halves of it that show, as one at 0 or 1 hides the other's with all it holds,
+// but a split counting in no whole, whose ratio is no share of it. Connections form no
+// cycle; depth bounds a view that would.
 inline void nearest_in(const VP::View &view,
                        std::string_view split,
                        std::size_t half,
@@ -179,7 +204,8 @@ inline void nearest_in(const VP::View &view,
     return;
   for (const VP::Endpoint &to : seats->to) {
     const std::optional<Cut> cut =
-        to.port == area_port ? read(view, to.node) : std::nullopt;
+        to.port == area_port && connected(view, to.node, whole_port) ? read(view, to.node)
+                                                                     : std::nullopt;
     if (!cut)
       continue;
     if (cut->along == along && cut->ratio > 0.0f && cut->ratio < 1.0f)
@@ -192,26 +218,29 @@ inline void nearest_in(const VP::View &view,
   }
 }
 
-// The ratio a drag gives a split counting in a whole, the panels beside its seam each
-// keeping at least a cell of text, cell long, as far as the nearest seam inside its half,
-// or the area's edge: so the seam moves alone and stops before a panel on either side
-// would show less, as kept_open keeps a split's own halves. Where two cells do not fit,
-// the seam stays midway between those neighbours, so neither panel hides, and never at
-// 0 or 1. The split part keeps its drag so, and the docking part the panels it seats,
+// The ratio a drag toward a ratio gives a split counting in a whole, its cut the axis and
+// the ratio it has: the panels beside its seam each keep at least a cell of text, cell
+// long, as far as the nearest seam inside its half, or the area's edge, so the seam
+// moves alone and stops before a panel on either side would show less, as kept_open
+// keeps a split's own halves. Where two cells do not fit, the bound is midway between
+// those neighbours. A seam lying past a bound already, beyond a nested seam or within a
+// cell of it, as a seam moved while that one hid leaves it, stays where it is until the
+// drag moves it toward room: it never crosses that seam, nor jumps (F-366). Never at 0
+// or 1. The split part keeps its drag so, and the docking part the panels it seats,
 // alike.
 inline float kept_beside(const VP::View &view,
                          std::string_view split,
                          const VP_VIEW::Rect &area,
                          const VP_VIEW::Rect &whole,
-                         glm::length_t along,
-                         float ratio,
+                         Cut cut,
+                         float to,
                          std::uint32_t cell,
                          CutReader read) {
+  const glm::length_t along = cut.along;
   const std::int64_t wide = whole.extent[along];
   const std::int64_t seam = std::min<std::int64_t>(seam_width, wide);
-  const std::int64_t room = wide - seam;
-  if (room <= 0)
-    return ratio;
+  if (wide - seam <= 0)
+    return to;
   std::array<std::optional<float>, 2> nearest;
   for (std::size_t half = 0; half < nearest.size(); ++half)
     nearest_in(view, split, half, along, read, nearest[half], half);
@@ -220,16 +249,13 @@ inline float kept_beside(const VP::View &view,
   const std::int64_t high = nearest[1]
                                 ? seam_at(whole, along, *nearest[1])
                                 : std::int64_t{area.offset[along]} + area.extent[along];
-  const auto steps = [&](std::int64_t start) {
-    return static_cast<float>(start - whole.offset[along]) / static_cast<float>(room) *
-           ratio_steps;
-  };
   const std::int64_t keep = std::clamp<std::int64_t>((high - low - seam) / 2, 0, cell);
-  const float least = std::ceil(steps(low + keep)) / ratio_steps;
-  const float most = std::floor(steps(high - keep - seam)) / ratio_steps;
-  const float kept = least <= most
-                         ? std::clamp(ratio, least, most)
-                         : std::round(steps((low + high - seam) / 2)) / ratio_steps;
+  auto [least, most] = ratios_between(whole, along, {low, high}, keep, keep);
+  if (least > most)
+    least = most =
+        std::round(steps_at(whole, along, (low + high - seam) / 2)) / ratio_steps;
+  const float kept =
+      std::clamp(to, std::min(least, cut.ratio), std::max(most, cut.ratio));
   return std::clamp(kept, 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
 }
 

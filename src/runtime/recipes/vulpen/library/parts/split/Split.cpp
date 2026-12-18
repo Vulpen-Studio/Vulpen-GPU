@@ -93,7 +93,14 @@ class Split final : public VP::Operator {
   float kept(const VP::View &view, float ratio) const {
     const std::uint32_t cell = _font ? _font->font.cell[_along] : 0;
     if (_whole)
-      return kept_beside(view, _name, *_area, *_whole, _along, ratio, cell, cut_of);
+      return kept_beside(view,
+                         _name,
+                         *_area,
+                         *_whole,
+                         {.along = _along, .ratio = _ratio},
+                         ratio,
+                         cell,
+                         cut_of);
     return _font ? kept_open(ratio, _area->extent[_along], cell) : ratio;
   }
 

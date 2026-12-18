@@ -74,56 +74,112 @@ using worlds::node;
 
 constexpr VP_VIEW::Rect desk_room{.offset = {0, 24}, .extent = {1280, 696}};
 constexpr glm::uvec2 desk_cell{8, 16};
+constexpr std::string_view desk_root = "ide.desks.cli.dock.split";
 
-// A desk as docks.log lays it out, a split's axis and ratio its own as the view runs it,
-// and the panels' bars; with the ratios given in place of its own.
+// A dock's split in a desk: its short name, axis and ratio, and what each half seats, a
+// dock's split or a panel's bar, as top.split or tree-panel.bar.
+struct Dock {
+  std::string name;
+  std::string axis;
+  float ratio = 0.5f;
+  std::array<std::string, 2> seats;
+};
+
+// A desk of docks, each recipe unfolded as the view runs it, the first the outermost: a
+// split's axis and ratio its own, its halves seating what they name, and each split
+// counting in the desk's room, as docks.log connects them, but those named alone.
+View docks(const std::vector<Dock> &splits, std::vector<std::string> alone = {}) {
+  View made{.name = "ide"};
+  std::vector<std::string> wholes;
+  for (const Dock &dock : splits) {
+    const std::string split = std::format("ide.desks.cli.{}.split", dock.name);
+    made.nodes.push_back(
+        node(split, {{"axis", dock.axis}, {"ratio", std::format("{}", dock.ratio)}}));
+    if (std::ranges::find(alone, dock.name) == alone.end())
+      wholes.push_back(split + ".whole");
+    for (std::size_t half = 0; half < half_ports.size(); ++half) {
+      const std::string seat = std::format("ide.desks.cli.{}", dock.seats[half]);
+      if (seat.ends_with(".bar"))
+        made.nodes.push_back(node(seat, {{"size", "1"}}));
+      const std::string from = std::format("{}.{}", split, half_ports[half]);
+      made.connections.push_back(connection(from, from, {seat + ".area"}));
+    }
+  }
+  made.connections.push_back(connection("whole", "ide.desks.cli.whole.first", wholes));
+  return made;
+}
+
+// The desk docks.log lays out, with the ratios given in place of its own.
 View desk(float dock = 0.65f,
           float top = 0.5f,
           float left = 0.125f,
           float side = 0.325f) {
-  View made{.name = "ide"};
-  const auto split = [&](std::string name, std::string axis, float ratio) {
-    made.nodes.push_back(
-        node(std::format("ide.desks.cli.{}.split", name),
-             {{"axis", std::move(axis)}, {"ratio", std::format("{}", ratio)}}));
-  };
-  split("dock", "y", dock);
-  split("top", "x", top);
-  split("left", "x", left);
-  split("side", "y", side);
-  for (const char *panel : {"tree", "editor", "graph", "output", "terminal"})
-    made.nodes.push_back(
-        node(std::format("ide.desks.cli.{}-panel.bar", panel), {{"size", "1"}}));
-  for (const auto &[from, to] : std::vector<std::pair<std::string, std::string>>{
-           {"dock.split.first", "top.split"},
-           {"dock.split.second", "terminal-panel.bar"},
-           {"top.split.first", "left.split"},
-           {"top.split.second", "side.split"},
-           {"left.split.first", "tree-panel.bar"},
-           {"left.split.second", "editor-panel.bar"},
-           {"side.split.first", "graph-panel.bar"},
-           {"side.split.second", "output-panel.bar"}})
-    made.connections.push_back(connection(from,
-                                          std::format("ide.desks.cli.{}", from),
-                                          {std::format("ide.desks.cli.{}.area", to)}));
-  return made;
+  return docks({{"dock", "y", dock, {"top.split", "terminal-panel.bar"}},
+                {"top", "x", top, {"left.split", "side.split"}},
+                {"left", "x", left, {"tree-panel.bar", "editor-panel.bar"}},
+                {"side", "y", side, {"graph-panel.bar", "output-panel.bar"}}});
 }
 
-// Each panel's Rect in a desk, as its splits lay it out in the room.
+// A desk more panels moved in: two y seams in the dock's first half, at 0.2 beside the
+// tree and the graph's at 0.325, and an x seam in the left dock's second half, the
+// editor beside the output at 0.313, as a move of the output left of the editor makes.
+View busy() {
+  return docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                {"top", "x", 0.5f, {"left.split", "side.split"}},
+                {"left", "x", 0.125f, {"stack.split", "pair.split"}},
+                {"stack", "y", 0.2f, {"tree-panel.bar", "files-panel.bar"}},
+                {"pair", "x", 0.313f, {"output-panel.bar", "editor-panel.bar"}},
+                {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}});
+}
+
+// Each node of a desk and the Rect it lays out in, a split's halves as halves puts them,
+// in the room for one counting in it, else in its own area, from the outermost given the
+// room.
+void lay(const View &view,
+         const std::string &node,
+         const VP_VIEW::Rect &area,
+         std::vector<std::pair<std::string, VP_VIEW::Rect>> &laid) {
+  laid.emplace_back(node, area);
+  const std::optional<Cut> cut = cut_of(view, node);
+  if (!cut)
+    return;
+  const ::Halves cut_in = halves(
+      area, connected(view, node, whole_port) ? desk_room : area, cut->along, cut->ratio);
+  for (std::size_t half = 0; half < half_ports.size(); ++half)
+    if (const Connection *const seats = connection_from(view, node, half_ports[half]))
+      for (const Endpoint &to : seats->to)
+        lay(view, to.node, half == 0 ? cut_in.first : cut_in.second, laid);
+}
+
+std::vector<std::pair<std::string, VP_VIEW::Rect>> laid_out(const View &view) {
+  std::vector<std::pair<std::string, VP_VIEW::Rect>> laid;
+  lay(view, std::string(desk_root), desk_room, laid);
+  return laid;
+}
+
+// Each panel's Rect in a desk, as its splits lay it out in the room, by its kind.
 std::string panels(const View &view, Names &names) {
-  const auto ratio = [&](std::string_view split) {
-    return cut_of(view, std::format("ide.desks.cli.{}.split", split))->ratio;
-  };
-  const ::Halves dock = halves(desk_room, desk_room, 1, ratio("dock"));
-  const ::Halves top = halves(dock.first, desk_room, 0, ratio("top"));
-  const ::Halves left = halves(top.first, desk_room, 0, ratio("left"));
-  const ::Halves side = halves(top.second, desk_room, 1, ratio("side"));
-  return std::format("tree {}, editor {}, graph {}, output {}, terminal {}",
-                     show(left.first, names),
-                     show(left.second, names),
-                     show(side.first, names),
-                     show(side.second, names),
-                     show(dock.second, names));
+  std::string text;
+  for (const auto &[node, rect] : laid_out(view))
+    if (node.ends_with("-panel.bar")) {
+      const std::string_view kind = std::string_view(node).substr(
+          std::string_view("ide.desks.cli.").size(),
+          node.size() - std::string_view("ide.desks.cli.-panel.bar").size());
+      text.append(text.empty() ? "" : ", ")
+          .append(std::format("{} {}", kind, show(rect, names)));
+    }
+  return text;
+}
+
+// The view with the ratios given set, as the docking part's param set lines set them.
+View with(View view, const std::vector<std::pair<std::string, float>> &ratios) {
+  for (const auto &[split, ratio] : ratios)
+    for (Node &each : view.nodes)
+      if (each.name == split)
+        for (Param &param : each.params)
+          if (param.key == "ratio")
+            param.value = std::format("{:.3f}", ratio);
+  return view;
 }
 
 } // namespace
@@ -236,7 +292,8 @@ void cases(Bench &bench) {
   });
 
   // The seam nearest a split's own inside each half, along its axis: through a split of
-  // the other axis, and none in a half a ratio of 0 or 1 hides.
+  // the other axis, the largest of two in a first half, the least in a second, none in a
+  // half a ratio of 0 or 1 hides, nor from a split counting in no whole.
   bench.check("Halves.h/nearest_in", [](Rows &rows) {
     const auto nearest = [&](const View &view,
                              std::string_view split,
@@ -262,46 +319,42 @@ void cases(Bench &bench) {
     nearest(desk(0.65f, 1.0f), "dock", 1, "the side hidden");
     nearest(desk(0.65f, 0.5f, 0.0f), "top", 0, "the tree hidden");
     nearest(desk(), "left", 0, "panels alone");
+    nearest(busy(), "dock", 1, "two y seams in its first half");
+    nearest(busy(), "top", 0, "two x seams in its first half");
+    nearest(busy(), "left", 0, "the editor's seam in its second half");
+    nearest(docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                   {"top", "x", 0.5f, {"left.split", "side.split"}},
+                   {"left", "x", 0.125f, {"tree-panel.bar", "editor-panel.bar"}},
+                   {"side", "y", 0.325f, {"graph-panel.bar", "output-panel.bar"}}},
+                  {"side"}),
+            "dock",
+            1,
+            "the side counting in no whole");
   });
 
-  // Each seam dragged to a ratio, kept so the panels beside it keep a cell as far as the
-  // nearest seam inside each half, or its area's edge; every other seam stays.
+  // Each seam dragged from its ratio toward another, kept so the panels beside it keep a
+  // cell as far as the nearest seam inside each half, or its area's edge; every other
+  // seam stays. A seam already past a bound, as one moved while a nested one hid leaves
+  // it, stays until the drag moves it toward room, never across that seam.
   bench.check("Halves.h/kept_beside", [](Rows &rows) {
-    const auto drag = [&](const View &view,
-                          std::string_view split,
-                          float to,
-                          std::string_view what) {
-      const float dock = cut_of(view, "ide.desks.cli.dock.split")->ratio;
-      const float top = cut_of(view, "ide.desks.cli.top.split")->ratio;
-      const ::Halves docked = halves(desk_room, desk_room, 1, dock);
-      const VP_VIEW::Rect area = split == "dock"  ? desk_room
-                                 : split == "top" ? docked.first
-                                 : split == "left"
-                                     ? halves(docked.first, desk_room, 0, top).first
-                                     : halves(docked.first, desk_room, 0, top).second;
-      const glm::length_t along = split == "dock" || split == "side" ? 1 : 0;
-      const float kept = kept_beside(view,
-                                     std::format("ide.desks.cli.{}.split", split),
-                                     area,
-                                     desk_room,
-                                     along,
-                                     to,
-                                     desk_cell[along],
-                                     cut_of);
-      rows.row(std::format(
-          "{} to {}, {} -> {}: {}",
-          split,
-          to,
-          what,
-          kept,
-          panels(desk(split == "dock" ? kept : dock,
-                      split == "top" ? kept : top,
-                      split == "left" ? kept
-                                      : cut_of(view, "ide.desks.cli.left.split")->ratio,
-                      split == "side" ? kept
-                                      : cut_of(view, "ide.desks.cli.side.split")->ratio),
-                 rows.names())));
-    };
+    const auto drag =
+        [&](const View &view, std::string_view split, float to, std::string_view what) {
+          const std::string name = std::format("ide.desks.cli.{}.split", split);
+          const auto laid = laid_out(view);
+          const VP_VIEW::Rect area =
+              std::ranges::find(laid, name, &std::pair<std::string, VP_VIEW::Rect>::first)
+                  ->second;
+          const Cut cut = *cut_of(view, name);
+          const float kept = kept_beside(
+              view, name, area, desk_room, cut, to, desk_cell[cut.along], cut_of);
+          rows.row(std::format("{} from {} to {}, {} -> {}: {}",
+                               split,
+                               cut.ratio,
+                               to,
+                               what,
+                               kept,
+                               panels(with(view, {{name, kept}}), rows.names())));
+        };
     drag(desk(), "top", 0.01f, "past the tree's seam");
     drag(desk(), "top", 0.3f, "free");
     drag(desk(), "top", 0.99f, "to the room's edge");
@@ -311,7 +364,35 @@ void cases(Bench &bench) {
     drag(desk(), "dock", 0.999f, "to the room's edge");
     drag(desk(0.65f, 1.0f), "dock", 0.05f, "the side hidden");
     drag(desk(), "side", 0.9f, "past the dock's seam");
-    drag(desk(0.65f, 0.5f, 0.125f, 0.95f), "dock", 0.5f, "no room for two cells");
+    drag(busy(), "dock", 0.05f, "past the larger of two y seams above");
+    drag(busy(), "left", 0.5f, "past the editor's seam in its second half");
+    // The graph's seam lies past the dock's, as a drag while the side hid leaves it.
+    drag(
+        desk(0.65f, 0.5f, 0.125f, 0.95f), "dock", 0.5f, "the graph's seam past it, away");
+    drag(desk(0.65f, 0.5f, 0.125f, 0.95f),
+         "dock",
+         0.9f,
+         "the graph's seam past it, toward");
+    // Between the tree's seam at 0.11 and the editor's at 0.125 no two cells fit.
+    const View narrow =
+        docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+               {"top", "x", 0.5f, {"left.split", "side.split"}},
+               {"left", "x", 0.12f, {"inner.split", "pair.split"}},
+               {"inner", "x", 0.11f, {"tree-panel.bar", "files-panel.bar"}},
+               {"pair", "x", 0.125f, {"editor-panel.bar", "output-panel.bar"}},
+               {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}});
+    drag(narrow, "left", 0.5f, "no room for two cells, right");
+    drag(narrow, "left", 0.0f, "no room for two cells, left toward midway");
+    // Both nearest seams lie past it, on either side: no place keeps both a cell.
+    const View crossed =
+        docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+               {"top", "x", 0.5f, {"left.split", "side.split"}},
+               {"left", "x", 0.3f, {"inner.split", "pair.split"}},
+               {"inner", "x", 0.4f, {"tree-panel.bar", "files-panel.bar"}},
+               {"pair", "x", 0.2f, {"editor-panel.bar", "output-panel.bar"}},
+               {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}});
+    drag(crossed, "left", 0.9f, "both sides crossed, right");
+    drag(crossed, "left", 0.1f, "both sides crossed, left");
     constexpr VP_VIEW::Rect seam_wide{
         .offset = {0, 24}, .extent = {static_cast<std::uint32_t>(seam_width), 696}};
     rows.row(std::format("top to 0.01 in a whole a seam wide -> {}",
@@ -319,7 +400,7 @@ void cases(Bench &bench) {
                                      "ide.desks.cli.top.split",
                                      seam_wide,
                                      seam_wide,
-                                     0,
+                                     {.along = 0, .ratio = 0.5f},
                                      0.01f,
                                      desk_cell[0],
                                      cut_of)));
