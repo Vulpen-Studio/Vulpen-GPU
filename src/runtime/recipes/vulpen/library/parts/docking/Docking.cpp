@@ -2753,12 +2753,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // What brings a node a panel holds to the front: each stack it is in showing the half
-  // holding it; read before a line changes the view.
+  // holding it; read before a line changes the view. A stack the view does not hold, as
+  // one only the insides of a component would, stays as it is.
   static std::vector<std::string> fronts(const VP::View &view, const Holder &holder) {
     std::vector<std::string> lines;
     for (const auto &[stack, half] : holder.halves)
-      if (param_value(*std::ranges::find(view.nodes, stack, &VP::Node::name),
-                      shown_switch) != half_ports[half])
+      if (const auto node = std::ranges::find(view.nodes, stack, &VP::Node::name);
+          node != view.nodes.end() &&
+          param_value(*node, shown_switch) != half_ports[half])
         lines.push_back(std::format(
             "param set {}{} {} {}", stack, switch_node, shown_param, half_ports[half]));
     return lines;
