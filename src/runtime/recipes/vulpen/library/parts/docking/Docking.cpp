@@ -1684,6 +1684,22 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return false;
   }
 
+  // Whether a seat's place along an axis is read in the room a maximize holds, as one
+  // that maximize's end moves: it holds, and a dock seated in the room while it held, of
+  // that axis, lies above the seat.
+  bool
+  held_along(const VP::View &view, std::string_view seat, glm::length_t along) const {
+    if (!maximize_holds(view))
+      return false;
+    for (std::optional<Seating> seating = seating_of(view, seat); seating;
+         seating = seating_of(view, seating->split))
+      if (const auto dock =
+              std::ranges::find(_maximized.seated, seating->split, &HeldDock::split);
+          dock != _maximized.seated.end() && dock->along == along)
+        return true;
+    return false;
+  }
+
   // A dock a move or a split seated, in the room a maximize holds or not, a share of that
   // room or of the whole, so that maximize's end moves it or leaves it.
   void hold_seated(const std::string &split, glm::length_t along, bool held) {
@@ -2724,13 +2740,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // Where a panel given room again should reach along an axis, as ratios of the whole:
-  // its place once every panel shows, grown toward the place it had as it hid only as far
-  // as that place's length needs, its end first.
+  // its place once every panel shows, or in the room a maximize holds as keep_places
+  // reads it, grown toward the place it had as it hid only as far as that place's length
+  // needs, its end first.
   std::pair<float, float> wanted_span(const VP::View &view,
                                       std::string_view bar,
                                       const OldPlace &old,
                                       glm::length_t along) const {
-    const auto [low, high] = shown_place(view, bar, along);
+    const auto [low, high] = shown_place(view, bar, along, held_along(view, bar, along));
     const auto [was_low, was_high] = old.spans[along];
     const float length = was_high - was_low;
     if (high - low >= length - 0.5f / ratio_steps) // within the half step ratios round to
@@ -2741,7 +2758,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // Where each panel named that shows lies once every panel shows, kept as a line hides
   // it, so a show gives it that room back; a panel the view no longer seats goes, so the
-  // list stays as long as the desk (F-366).
+  // list stays as long as the desk (F-366). Along an axis a dock seated in the room a
+  // maximize holds shares, in that room as it is, as that maximize's end moves the place
+  // with the dock.
   void keep_places(const VP::View &view, std::span<const std::string> panels) {
     const auto shows = [&](std::string_view panel) {
       const std::string bar = std::string(panel) + std::string(bar_node);
@@ -2756,7 +2775,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         const std::string bar = panel + std::string(bar_node);
         _old_places.push_back(
             {.panel = panel,
-             .spans = {shown_place(view, bar, 0), shown_place(view, bar, 1)}});
+             .spans = {shown_place(view, bar, 0, held_along(view, bar, 0)),
+                       shown_place(view, bar, 1, held_along(view, bar, 1))}});
       }
   }
 
