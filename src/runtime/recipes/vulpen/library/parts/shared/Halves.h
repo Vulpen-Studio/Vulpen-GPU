@@ -61,14 +61,18 @@ inline VP_VIEW::Rect part_of(const VP_VIEW::Rect &area,
 }
 
 // Where along the axis a seam starts at a ratio of a whole, before its split keeps it to
-// its area: a ratio of 0 or 1 cuts no seam, so its room is the whole's.
+// its area: a ratio of 0 or 1 cuts no seam, so its room is the whole's, from end to end.
+// In 64 bits, a ratio past 0 to 1 taken as its end, so no whole or ratio wraps, on a
+// 32-bit long too (F-366).
 inline std::int64_t
 seam_at(const VP_VIEW::Rect &whole, glm::length_t along, float ratio) {
-  const auto wide = static_cast<std::int32_t>(whole.extent[along]);
+  const std::int64_t wide = whole.extent[along];
   const bool cut = ratio > 0.0f && ratio < 1.0f;
-  const std::int32_t room = wide - (cut ? std::min(seam_width, wide) : 0);
-  return std::int64_t{whole.offset[along]} +
-         std::lround(static_cast<float>(room) * ratio);
+  const std::int64_t room = wide - (cut ? std::min<std::int64_t>(seam_width, wide) : 0);
+  const float share = std::isnan(ratio) ? 0.0f : std::clamp(ratio, 0.0f, 1.0f);
+  const std::int64_t start = whole.offset[along];
+  return share >= 1.0f ? start + room
+                       : start + std::llround(static_cast<float>(room) * share);
 }
 
 // Along the axis, 0 for x and 1 for y; the seam as wide as the area allows. The ratio is
