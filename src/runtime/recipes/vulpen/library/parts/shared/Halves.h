@@ -225,12 +225,13 @@ inline void nearest_in(const VP::View &view,
 // the ratio it has: the panels beside its seam each keep at least a cell of text, cell
 // long, as far as the nearest seam inside its half, or the area's edge, so the seam
 // moves alone and stops before a panel on either side would show less, as kept_open
-// keeps a split's own halves. Where two cells do not fit, the bound is midway between
-// those neighbours. A seam lying past a bound already, beyond a nested seam or within a
-// cell of it, as a seam moved while that one hid leaves it, stays where it is until the
-// drag moves it toward room: it never crosses that seam, nor jumps (F-366). Never at 0
-// or 1. The split part keeps its drag so, and the docking part the panels it seats,
-// alike.
+// keeps a split's own halves. Where two cells do not fit between those neighbours, the
+// bound is midway between them; where they crossed each other, each bound is a cell
+// from its own neighbour. A seam lying past a bound already, beyond a nested seam or
+// within a cell of it, as a seam moved while that one hid leaves it, stays where it is
+// until the drag moves it toward room: it never crosses that seam, nor jumps (F-366).
+// Never at 0 or 1. The split part keeps its drag so, and the docking part the panels it
+// seats, alike.
 inline float kept_beside(const VP::View &view,
                          std::string_view split,
                          const VP_VIEW::Rect &area,
@@ -252,9 +253,10 @@ inline float kept_beside(const VP::View &view,
   const std::int64_t high = nearest[1]
                                 ? seam_at(whole, along, *nearest[1])
                                 : std::int64_t{area.offset[along]} + area.extent[along];
-  const std::int64_t keep = std::clamp<std::int64_t>((high - low - seam) / 2, 0, cell);
+  const std::int64_t keep =
+      low > high ? cell : std::clamp<std::int64_t>((high - low - seam) / 2, 0, cell);
   auto [least, most] = ratios_between(whole, along, {low, high}, keep, keep);
-  if (least > most)
+  if (least > most && low <= high)
     least = most =
         std::round(steps_at(whole, along, (low + high - seam) / 2)) / ratio_steps;
   const float kept =

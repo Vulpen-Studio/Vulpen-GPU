@@ -403,6 +403,17 @@ void cases(Bench &bench) {
                {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}});
     drag(narrow, "left", 0.5f, "no room for two cells, right");
     drag(narrow, "left", 0.0f, "no room for two cells, left toward midway");
+    // Between the tree's seam at 0.107 and the editor's at 0.123, midway rounds below the
+    // least a cell from the tree's: from past it, the drag stops midway.
+    drag(docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+                {"top", "x", 0.5f, {"left.split", "side.split"}},
+                {"left", "x", 0.12f, {"inner.split", "pair.split"}},
+                {"inner", "x", 0.107f, {"tree-panel.bar", "files-panel.bar"}},
+                {"pair", "x", 0.123f, {"editor-panel.bar", "output-panel.bar"}},
+                {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}}),
+         "left",
+         0.0f,
+         "no room for two cells, left to midway, below the least");
     // Both nearest seams lie past it, on either side: no place keeps both a cell.
     const View crossed =
         docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
@@ -413,6 +424,17 @@ void cases(Bench &bench) {
                {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}});
     drag(crossed, "left", 0.9f, "both sides crossed, right");
     drag(crossed, "left", 0.1f, "both sides crossed, left");
+    // The files' seam at 0.4 lies past it, the editor's at 0.38 not, but past the files':
+    // the nested seams crossed each other, so each bound is a cell from its own.
+    const View one_crossed =
+        docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
+               {"top", "x", 0.5f, {"left.split", "side.split"}},
+               {"left", "x", 0.3f, {"inner.split", "pair.split"}},
+               {"inner", "x", 0.4f, {"tree-panel.bar", "files-panel.bar"}},
+               {"pair", "x", 0.38f, {"editor-panel.bar", "output-panel.bar"}},
+               {"side", "y", 0.325f, {"graph-panel.bar", "notes-panel.bar"}}});
+    drag(one_crossed, "left", 0.9f, "the nested seams crossed, one side, right");
+    drag(one_crossed, "left", 0.1f, "the nested seams crossed, one side, left");
     constexpr VP_VIEW::Rect seam_wide{
         .offset = {0, 24}, .extent = {static_cast<std::uint32_t>(seam_width), 696}};
     rows.row(std::format("top to 0.01 in a whole a seam wide -> {}",
