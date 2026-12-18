@@ -3,7 +3,9 @@
 days.csv: views, visitors, clones and cloners a day; a day fetched again takes the newer
 counts, as the newest day is counted only in part. referrers.csv: where visitors came from
 over the 14 days before each run. totals.csv: stars, forks, watchers and release downloads
-at each run. Run by .github/workflows/traffic.yml with the folder to write in.
+at each run. stargazers.csv: when each star was given, written whole at each run, so a
+star taken back leaves it; times only, as the branch is public. Run by
+.github/workflows/traffic.yml with the folder to write in.
 """
 import csv
 import datetime
@@ -17,14 +19,24 @@ REPOSITORY = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ["TRAFFIC_TOKEN"]
 
 
-def get(path):
+def get(path, accept="application/vnd.github+json"):
     request = urllib.request.Request(
         f"https://api.github.com/repos/{REPOSITORY}{path}",
         headers={"Authorization": f"Bearer {TOKEN}",
-                 "Accept": "application/vnd.github+json",
+                 "Accept": accept,
                  "User-Agent": "traffic"})
     with urllib.request.urlopen(request) as response:
         return json.load(response)
+
+
+def stars():
+    """When each star was given, oldest first; only this media type gives the time."""
+    times, page = [], 1
+    while batch := get(f"/stargazers?per_page=100&page={page}",
+                       "application/vnd.github.star+json"):
+        times += [each["starred_at"] for each in batch]
+        page += 1
+    return sorted(times)
 
 
 def merge(file, fields, rows, key):
@@ -67,6 +79,11 @@ def main(folder):
                "watchers": repository["subscribers_count"], "downloads": downloads}]
     merge(folder / "totals.csv", ["date", "stars", "forks", "watchers", "downloads"], totals,
           lambda row: row["date"])
+
+    with (folder / "stargazers.csv").open("w", newline="") as text:
+        writer = csv.writer(text)
+        writer.writerow(["starred_at"])
+        writer.writerows([time] for time in stars())
 
 
 if __name__ == "__main__":
