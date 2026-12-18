@@ -497,7 +497,7 @@ void cases(Bench &bench) {
   // A component is made of the recipes the nodes inside it were dropped from; but a drop
   // of one names no recipe on the nodes inside it, so a dropped component is never made
   // again, and the load's warning for a changed one names that refused line (F-186). The
-  // fix moves these rows.
+  // fix moves these rows. A connection is written bare, as a use names it (F-363).
   bench.check("Library.cpp/Library::make_component", [](Rows &rows) {
     Framed frame(rows);
     plant_pair(frame.recipes);
@@ -525,6 +525,17 @@ void cases(Bench &bench) {
     const std::string dropped_d = frame.ran(dropped, {"outer", "pair.d"}, shown, rows);
     rows.row("5 recipe drop outer pair.d, outer using pair2, then pair made again -> " +
              dropped_d + " -> " + frame.ran(made, {"pair", "pair2"}, shown, rows));
+    // A component make wrote before names its connection with its own name in front: a
+    // use names it as the bare one, so a drop of one using it prints and runs alike, and
+    // the load reads it as no change (F-363).
+    Files::save(
+        frame.recipes / "custom" / "pair2" / "view.vlp",
+        "[manifest]\nversion = 1\n\n[node \"pair2\"]\n\n[node \"pair2.a\"]\nrecipe = "
+        "notes\n\n[node \"pair2.b\"]\nrecipe = notes\n\n[connection "
+        "\"pair2.link\"]\nfrom = pair2.a.out\nto   = pair2.b.in\n");
+    rows.row("6 pair2 naming pair2.link, recipe drop outer pair.e -> " +
+             frame.ran(dropped, {"outer", "pair.e"}, "projects/p/pair/e", rows) +
+             " -> the load's check -> " + frame.cooked(rows));
   });
 
   // A copy of a view's node by its folder keeps each use's recorded print inside it, as

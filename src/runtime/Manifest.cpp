@@ -644,7 +644,7 @@ void unfold(View &view, const Node &user, Unfolding &unfolding) {
   View recipe = recipe_of(user.recipe, unfolding);
   set_params(recipe, user);
   const auto named = [&](std::string &name) {
-    name = user.name + name.substr(user.recipe.size());
+    name = used_name(user.name, user.recipe, name);
   };
   for (Node &node : recipe.nodes) {
     // The recipe's own node keeps the recipe's name, so the view as it runs still says
@@ -658,7 +658,7 @@ void unfold(View &view, const Node &user, Unfolding &unfolding) {
     view.nodes.push_back(std::move(node));
   }
   for (Connection &connection : recipe.connections) {
-    connection.name = std::format("{}.{}", user.name, connection.name);
+    named(connection.name);
     named(connection.from.node);
     for (Endpoint &to : connection.to)
       named(to.node);

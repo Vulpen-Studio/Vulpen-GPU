@@ -98,6 +98,18 @@ inline bool within(std::string_view node, std::string_view other) {
          (node.size() == other.size() || node[other.size()] == '.');
 }
 
+// The name a recipe's node or connection takes where a node uses the recipe: the use's
+// name in place of the recipe's, as its nodes are named, or in front of a name the
+// recipe gives bare, as the library's connections are; so a connection named either way
+// runs as one, and as a drop names it (F-363).
+inline std::string
+used_name(std::string_view use, std::string_view recipe, std::string_view name) {
+  std::string used(use);
+  if (within(name, recipe))
+    return used.append(name.substr(recipe.size()));
+  return used.append(".").append(name);
+}
+
 struct Param {
   std::string key;
   std::string value;
