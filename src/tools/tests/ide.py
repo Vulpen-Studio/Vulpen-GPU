@@ -76,7 +76,7 @@ dock stays where the graph's show pushed it, the fit that waited for room leavin
 output; one moves the terminal left of the desk; one gives the editor the room by its
 seams, as a maximize leaves it with no ratio kept, and maximizes it to give the room back,
 each dock halving its place; one hides the terminal, sets the graph's seam low and shows
-the terminal, so the output keeps its height to the pixel; one shows the graph again
+the terminal, so the output keeps its height within two pixels; one shows the graph again
 first, then does so twice, the seam lower the second time, the output keeping its height
 each time, though every fit waits for room; one maximizes the graph, drops its tab on its
 own right edge and gives the room back, the graph and its copy each half its column, and
@@ -514,9 +514,12 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("typed away", TYPED, None, {"left": 0.001}),
           ("opened away", OPENED, None, {})]
 # The runs whose panel must come out as high as it was below a seam at a ratio of the
-# room, as the panel under it hid, to the pixel the two seams round to: the show gives
-# back only the room that seam took. And those whose panel must come out a cell wide.
+# room, as the panel under it hid: the show gives back only the room that seam took.
+# Within two pixels, as the push sends its ratio to a thousandth, which past 1600 pixels
+# high may land the seam a pixel past the one the two seams round to; at 720, to the
+# pixel. And those whose panel must come out a cell wide.
 BELOW = {"shown past": ("output-panel", 0.9), "shown past twice": ("output-panel", 0.8)}
+BELOW_NEAR = 2
 CELLED = {"opened away": "editor-panel"}
 # The triangle's desk moved left of the cli's in the room with a share under a
 # thousandth: the room's new dock keeps a thousandth, as 0.000 would hide that desk.
@@ -822,10 +825,10 @@ def test() -> None:
             if name in BELOW:
                 panel, ratio = BELOW[name]
                 had = height - seam_at((MENUBAR, height - MENUBAR), ratio) - SEAM_WIDE
-                if abs(shown.get(panel, [0, 0])[1] - had) > 1:
+                if abs(shown.get(panel, [0, 0])[1] - had) > BELOW_NEAR:
                     sys.exit(f"ide: expected the {name} run to leave {panel} {had} pixels "
-                             f"high, as below the seam at {ratio}, got {shown} from the "
-                             f"desk\n{laid}\nand:\n{said}")
+                             f"high, within {BELOW_NEAR}, as below the seam at {ratio}, got "
+                             f"{shown} from the desk\n{laid}\nand:\n{said}")
             if name in CELLED and shown.get(CELLED[name], [0, 0])[0] < CELL_WIDE:
                 sys.exit(f"ide: expected the {name} run to leave {CELLED[name]} a cell "
                          f"wide, got {shown} from the desk\n{laid}\nand:\n{said}")
