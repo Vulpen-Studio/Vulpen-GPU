@@ -310,7 +310,7 @@ class Vulpen:
         # Warnings an earlier line asked for, by what they say, as a walk keeps them.
         self.asked: list[str] = []
         script = said.with_suffix(".setup")
-        script.write_text("".join(line + "\n" for line in setup))
+        script.write_text("".join(line + "\n" for line in setup), newline="\n")
         env = {key: value for key, value in os.environ.items()
                if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
         # The walks send ai lines: set empty, no turn asks the person's Claude Code, as
@@ -692,13 +692,15 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
             (to / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, to / name)
     editor = to / "src/runtime/recipes/vulpen/library/parts/editor/view.vlp"
-    editor.write_text(editor.read_text().replace("program=code", "program=true"))
+    editor.write_text(editor.read_text().replace("program=code", "program=true"),
+                      newline="\n")
     # The sweep's ai lines would ask the person's own Claude Code, on their account, so a
     # param that no longer reads so stops the sweep rather than letting one through.
     agent = to / "src/runtime/recipes/vulpen/library/parts/agent/view.vlp"
     if "program=python3" not in agent.read_text():
         sys.exit(f"{agent}: no program=python3 to stand in for, so ai would ask Claude")
-    agent.write_text(agent.read_text().replace("program=python3", "program=true"))
+    agent.write_text(agent.read_text().replace("program=python3", "program=true"),
+                     newline="\n")
     git = ["git", "-c", "user.name=command-sweep", "-c", "user.email=sweep@localhost"]
     for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "copy"]):
         subprocess.run(git + command, cwd=to, check=True)
@@ -706,10 +708,10 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
     for name, project in SANDBOX.items():
         shutil.copytree(to / "projects" / project.example, pristine / name,
                         ignore=shutil.ignore_patterns(".vulpen"))
-        (pristine / name / SCRAP).write_text("scrap\n")
+        (pristine / name / SCRAP).write_text("scrap\n", newline="\n")
     (pristine / "decoy" / "folder").mkdir(parents=True)
-    (pristine / "decoy" / "folder" / "a.txt").write_text("a\n")
-    (pristine / "decoy" / "script.txt").write_text("ls\nview list\n")
+    (pristine / "decoy" / "folder" / "a.txt").write_text("a\n", newline="\n")
+    (pristine / "decoy" / "script.txt").write_text("ls\nview list\n", newline="\n")
     (pristine / "decoy" / "binary.bin").write_bytes(random.Random(1).randbytes(1 << 20))
     for name in [*SANDBOX, "decoy"]:
         shutil.copytree(pristine / name, (to / "projects" if name != "decoy"
