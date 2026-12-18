@@ -1,7 +1,9 @@
 # The dock component: split and rects. It divides the Rect its host connects to its
 # split's area in two, on the theme's background, with a seam between them that a drag
 # moves; the host seats a panel in each of split.first and split.second, or another dock
-# for more. A seam moves only through param set, so replaying the log rebuilds a layout.
+# for more. In a desk the host gives split.whole the desk's room too, so every dock's
+# seam there is a share of that room. A seam moves only through param set, so replaying
+# the log rebuilds a layout.
 [manifest]
 version = 1
 

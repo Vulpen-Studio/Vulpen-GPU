@@ -8,10 +8,16 @@
 # "Therefore whosoever heareth these sayings of mine, and doeth them, I will liken him
 # unto a wise man, which built his house upon a rock:" Matthew 7:24
 
+# Every dock's ratio is a share of the desk's room, its whole, so a seam dragged moves
+# alone and the others stay where they are (F-366): the tree a quarter of the editor's
+# side, the graph half of the column above the terminal. The room comes to their whole
+# through a switch showing its first half, which hands the room on as it is and seats no
+# panel, so no move of a panel moves it.
+node add ide.desks.{desk}.whole recipe=switch
 node add ide.desks.{desk}.dock recipe=dock param=split.axis=y param=split.ratio=0.65
 node add ide.desks.{desk}.top recipe=dock param=split.axis=x param=split.ratio=0.5
-node add ide.desks.{desk}.left recipe=dock param=split.axis=x param=split.ratio=0.25
-node add ide.desks.{desk}.side recipe=dock param=split.axis=y param=split.ratio=0.5
+node add ide.desks.{desk}.left recipe=dock param=split.axis=x param=split.ratio=0.125
+node add ide.desks.{desk}.side recipe=dock param=split.axis=y param=split.ratio=0.325
 # Its kinds, the panels the files after this one add, each the file named for it, as
 # tree.log adds the tree; its panels param those the desk holds: panel close lets a kind
 # go, nodes and all, and its button adds it back, while a hidden panel keeps its kind.
@@ -21,7 +27,9 @@ node add ide.desks.{desk}.docking recipe=docking param=kinds=terminal,editor,tre
 node add ide.desks.{desk}.docking-rects recipe=rects
 node add ide.desks.{desk}.docking-glyphs recipe=glyphs
 # The outermost dock's Rect, the desk's room, which the desks part connects as the desk
-# takes its place among the desks, from which docking finds where every panel shows.
+# takes its place among the desks, from which docking finds where every panel shows; and
+# each dock's whole, which a dock a panel move adds takes too.
+connect {desk}.whole ide.desks.{desk}.whole.first ide.desks.{desk}.dock.split.whole ide.desks.{desk}.top.split.whole ide.desks.{desk}.left.split.whole ide.desks.{desk}.side.split.whole
 connect {desk}.top ide.desks.{desk}.dock.split.first ide.desks.{desk}.top.split.area
 connect {desk}.left ide.desks.{desk}.top.split.first ide.desks.{desk}.left.split.area
 connect {desk}.side ide.desks.{desk}.top.split.second ide.desks.{desk}.side.split.area

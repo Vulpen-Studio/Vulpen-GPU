@@ -140,7 +140,7 @@ param  = picture=output-panel
 param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:terminals,tree.folders:trees,docking:dockings
 param  = before=ide.room
 param  = seat=ide.room.desks-panel
-param  = room=dock.split.area,docking.area
+param  = room=dock.split.area,docking.area,whole.area
 param  = last=docking,docking-rects,docking-glyphs
 param  = focus=terminal.command-line
 param  = leave=still-image
