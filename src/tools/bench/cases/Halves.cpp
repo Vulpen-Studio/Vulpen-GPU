@@ -467,12 +467,27 @@ void cases(Bench &bench) {
   });
 
   // The ratios a show, a restore or a move leaves a desk, each panel a cell where the
-  // room allows, each seam moved no further than that needs.
+  // room allows, each seam moved no further than that needs; every split moving, but
+  // where a row names those a shown panel's way passes.
   bench.check("Halves.h/fit_seams", [](Rows &rows) {
     const auto fit =
-        [&](const View &view, const VP_VIEW::Rect &room, std::string_view what) {
+        [&](const View &view,
+            const VP_VIEW::Rect &room,
+            std::string_view what,
+            std::vector<std::string> moving = {}) {
+          if (moving.empty())
+            for (const Node &each : view.nodes)
+              if (each.name.ends_with(".split"))
+                moving.push_back(each.name);
           std::vector<std::pair<std::string, float>> fitted;
-          fit_seams(view, std::string(desk_root), room, room, desk_cell, cut_of, fitted);
+          fit_seams(view,
+                    std::string(desk_root),
+                    room,
+                    room,
+                    desk_cell,
+                    cut_of,
+                    moving,
+                    fitted);
           std::string moved;
           for (const auto &[split, ratio] : fitted)
             moved.append(moved.empty() ? "" : ", ")
@@ -512,6 +527,26 @@ void cases(Bench &bench) {
         {.offset = {0, 24}, .extent = {30, 40}},
         "a room too small for every cell, each seam left as it is");
     fit(busy(), {.offset = {0, 24}, .extent = {4, 4}}, "a room a seam wide: none moves");
+    // Only the shown panel's own dividers, from the desk down to it: the graph's moves
+    // none of the tree's, the editor's none of the side's, a ratio typed there staying.
+    const std::vector<std::string> graph_way{"ide.desks.cli.dock.split",
+                                             "ide.desks.cli.top.split",
+                                             "ide.desks.cli.side.split"};
+    const std::vector<std::string> editor_way{"ide.desks.cli.dock.split",
+                                              "ide.desks.cli.top.split",
+                                              "ide.desks.cli.left.split"};
+    fit(desk(0.65f, 0.5f, 0.6f),
+        desk_room,
+        "the graph shown: the tree's seam past the editor's stays",
+        graph_way);
+    fit(desk(0.65f, 0.5f, 0.125f, 0.95f),
+        desk_room,
+        "the editor shown: the graph's seam past the dock's stays",
+        editor_way);
+    fit(desk(0.05f),
+        desk_room,
+        "the dock dragged up, the editor shown: the dock moves, the side not",
+        editor_way);
   });
 
   bench.sweep("Halves.h/ratio_at", ratio_at, domain::Type{}, domain::Axis{});

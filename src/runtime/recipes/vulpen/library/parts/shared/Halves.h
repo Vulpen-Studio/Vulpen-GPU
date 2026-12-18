@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -349,14 +350,15 @@ inline float fit_ratio(const VP_VIEW::Rect &area,
 // docking part sends them after a show, a restore or a move gave a half room again or
 // took some (F-366): top-down, each split counting in the whole keeps its halves what
 // needs_of says they need, then its halves' splits fit in what it leaves them. Only
-// halves that show, and splits counting in no whole keep their ratio. Depth bounds a
-// view whose connections would cycle.
+// halves that show; only the splits reach names move, the others keep their ratio, as
+// those counting in no whole do. Depth bounds a view whose connections would cycle.
 inline void fit_seams(const VP::View &view,
                       std::string_view split,
                       const VP_VIEW::Rect &area,
                       const VP_VIEW::Rect &room,
                       glm::uvec2 cell,
                       CutReader read,
+                      std::span<const std::string> reach,
                       std::vector<std::pair<std::string, float>> &fitted,
                       std::size_t depth = 0) {
   const std::optional<Cut> cut = read(view, split);
@@ -364,7 +366,8 @@ inline void fit_seams(const VP::View &view,
     return;
   const bool counts = connected(view, split, whole_port);
   float ratio = cut->ratio;
-  if (counts && ratio > 0.0f && ratio < 1.0f) {
+  if (counts && ratio > 0.0f && ratio < 1.0f &&
+      std::ranges::find(reach, split) != reach.end()) {
     const std::array<glm::uvec2, 2> need{needs_in(view, split, 0, cell, read),
                                          needs_in(view, split, 1, cell, read)};
     ratio = fit_ratio(area, room, *cut, need[0][cut->along], need[1][cut->along]);
@@ -384,6 +387,7 @@ inline void fit_seams(const VP::View &view,
                     room,
                     cell,
                     read,
+                    reach,
                     fitted,
                     depth + 1);
 }
