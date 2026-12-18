@@ -163,6 +163,12 @@ if(VULPEN_LIVE AND NOT VULPEN_SANITIZERS)
   set_tests_properties(examples-replay PROPERTIES
     LABELS nightly TIMEOUT 1800 SKIP_REGULAR_EXPRESSION "another vulpen of this tree runs")
 endif()
+# A run ended from outside: Ctrl+C and SIGTERM as quit force, with no mark of a crash; a
+# kill marked for the next start; two runs at once in one folder both ending well.
+if(NOT WIN32)
+  vulpen_test(ends ${python} ${tests}/ends.py ${vulpen_file})
+  set_tests_properties(ends PROPERTIES LABELS nightly TIMEOUT 300)
+endif()
 # Sanitizers hold freed memory back, so a soak under them would read as growth.
 if(NOT VULPEN_SANITIZERS)
   vulpen_test(soak ${python} ${tests}/soak.py ${vulpen_file} --minutes 10)
