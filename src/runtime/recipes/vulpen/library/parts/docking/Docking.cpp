@@ -2448,11 +2448,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            std::span<const std::string> hid,
            Spots before = {}) {
     const VP::View &view = *call.view(_view);
-    std::vector<std::string> revealed;
-    for (const std::string &panel : hid)
-      if (seating_of(view, panel + std::string(bar_node)) &&
-          !hidden(view, panel + std::string(bar_node)))
-        revealed.push_back(panel);
+    std::vector<std::string> revealed = revealed_in(view, hid);
     panels.insert(panels.end(), revealed.begin(), revealed.end());
     if (_room.extent.x == 0 || _room.extent.y == 0) {
       _due.panels.insert(_due.panels.end(), panels.begin(), panels.end());
@@ -2465,6 +2461,27 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                               .revealed = std::move(revealed),
                                               .before = std::move(before)}))
       send(call, std::format("param set {} ratio {:.3f}", split, ratio));
+  }
+
+  // The panels hid names that a line gave room again, as the lines so far left the view.
+  static std::vector<std::string> revealed_in(const VP::View &view,
+                                              std::span<const std::string> hid) {
+    std::vector<std::string> revealed;
+    for (const std::string &panel : hid)
+      if (seating_of(view, panel + std::string(bar_node)) &&
+          !hidden(view, panel + std::string(bar_node)))
+        revealed.push_back(panel);
+    return revealed;
+  }
+
+  // Whether a panel shows at least a cell of text each way, laid out in the last room
+  // with size; one no room has laid out yet counts as having it, as nothing tells.
+  bool has_cell(const VP::View &view, std::string_view panel) const {
+    if (_room.extent.x == 0 || _room.extent.y == 0)
+      return true;
+    const VP_VIEW::Rect area =
+        area_of(view, std::string(panel) + std::string(bar_node), _room, cut_written);
+    return area.extent.x >= _font->font.cell.x && area.extent.y >= _font->font.cell.y;
   }
 
   // Where each seam of the desk lies, as a line reads it before its lines move any.
@@ -2888,12 +2905,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::View &view = *call.view(_view);
     const std::vector<std::string> hid = hidden_in(view, outermost_of(view).split);
     Spots before = spots_of(view);
-    show_panel(call, panel);
-    fit(call, {panel}, hid, std::move(before));
+    const std::string shown = show_panel(call, panel);
+    // A show that gave no panel room again, of a panel with its cell, as each file the
+    // editor opens sends, moves nothing, so a ratio typed small stays (F-366); one
+    // naming a node a panel holds fits that panel (F-366).
+    if (const VP::View &now = *call.view(_view);
+        !revealed_in(now, hid).empty() || !has_cell(now, shown))
+      fit(call, {shown}, hid, std::move(before));
     still_maximized(*call.view(_view));
   }
 
-  void show_panel(VP::Call &call, const std::string &panel) {
+  // The panel it showed: the one holding a node named, as a file opened shows its editor.
+  std::string show_panel(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     std::vector<Seating> way; // from the panel up, read before a line changes the view
     for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
@@ -2911,7 +2934,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (const std::string_view kind = kind_of(top_of(_parent, panel));
         way.empty() && nested() && owns(panel) && left_out(kind)) {
       send(call, adding(kind));
-      return;
+      return panel;
     }
     if (way.empty())
       throw std::runtime_error(
@@ -2926,6 +2949,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                 : kept_ratio(*call.view(_view), seating->split);
       send(call, std::format("param set {} ratio {}", seating->split, ratio));
     }
+    return panel;
   }
 
   // The panels are its own view's, whichever view the line addressed, and every edit
