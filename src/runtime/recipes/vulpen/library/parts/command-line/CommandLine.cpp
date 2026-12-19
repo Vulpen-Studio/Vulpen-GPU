@@ -127,7 +127,7 @@ constexpr std::size_t guide_step = 2;
 constexpr std::size_t guides_most = 4;
 constexpr float guide_clear = 0.6f;
 constexpr std::int32_t edge_cells = 2; // left of the rail, as wide as two blanks
-constexpr std::int32_t pad_cells = 2;  // blanks between the rail and the text
+constexpr std::int32_t pad_cells = 1;  // blanks between the rail and the text
 // The columns left of the field's text, as wide as the rows' margin and the rail's, where
 // the head of the line typed hangs before the >, as ai >.
 constexpr auto hang_room = static_cast<std::size_t>(edge_cells + pad_cells);
@@ -1297,8 +1297,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // terminal's own lines, a warning or an error marking it while another tab shows, so no
   // problem hides behind a tab (A02). A terminal holding its conversations' tabs alone
   // shows only their rows, the answers to its lines, and a warning or an error, in the
-  // tab in front, as it has no own tab to mark. A row every terminal takes, while
-  // another's line waits for its answer, is that one's.
+  // tab in front, as it has no own tab to mark, but the refusal of a line a press brought,
+  // which ran in its own tab behind them, in that tab. A row every terminal takes, while
+  // another's line waits for its answer, is that one's. A conversation's turn done behind
+  // another tab lights that tab's mark, so a tab waiting on the person reads apart.
   void
   route(const VP::View *view, const VP::Logged &line, Tab *answered, bool elsewhere) {
     const std::size_t of = chat_of(line);
@@ -1317,12 +1319,33 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     if (plain && _chats_alone && line.level > VP::Level::warn)
       return;
-    if (plain && _chats_alone)
+    const bool refused = _pressed && *_pressed + 1 == _frame && line.refusal;
+    if (plain && _chats_alone && !refused)
       return in_tab(_kept_tabs.shown(), [&] { show_logged(line); });
     in_tab(tab, [&] { show_logged(line); });
-    if ((!plain || line.level <= VP::Level::warn) && &tab != &_kept_tabs.shown() &&
-        !std::exchange(tab.unseen, true))
-      name_tab();
+    if ((!plain || line.level <= VP::Level::warn) && &tab != &_kept_tabs.shown()) {
+      const bool marked = !std::exchange(tab.unseen, true);
+      const bool done = held && done_row(line) && !std::exchange(tab.done, true);
+      if (marked || done)
+        name_tab();
+    }
+  }
+
+  // Whether a conversation's row says its turn is done, as · done at 19:34:22 says it;
+  // stopped at lights nothing, as the person stopped it.
+  static bool done_row(const VP::Logged &line) {
+    const std::string_view text = line.text;
+    const std::size_t named = text.find(node_end);
+    if (named == std::string_view::npos)
+      return false;
+    std::string_view printed = text.substr(named + node_end.size());
+    if (const std::size_t mark = mark_of(printed); mark > 0)
+      printed.remove_prefix(std::min(mark + 1, printed.size()));
+    return std::ranges::any_of(lines_of(printed), [](std::string_view row) {
+      row.remove_prefix(std::min(row.find_first_not_of(' '), row.size()));
+      return row.starts_with(step_mark) &&
+             row.substr(step_mark.size()).starts_with(done_words);
+    });
   }
 
   // A row a node of the start view printed, as git's, search's and diff's: no problem,
@@ -1991,17 +2014,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // of a strip as wide as a bar at its left, so it sits as far in from either side. A
   // conversation's tab fills from its top, as Claude Code's own terminal does, so what it
   // is for heads it and its turns run down from there, until they fill it and scroll on
-  // as the own tab's rows do.
+  // as the own tab's rows do. Its rows and the line typed sit on the rows' grid, so they
+  // line up with a tree's and an editor's beside it.
   Grid grid() const {
     const glm::ivec2 size(_area->extent);
     const glm::ivec2 cell(_font->font.cell);
     Grid grid{.columns = cell.x == 0 ? 0 : (size.x - 2 * side()) / cell.x,
               .left = _area->offset.x + side(),
-              .line = _area->offset.y + size.y - margin -
-                      (field_rows() + head_row()) * cell.y};
+              .line = VP_VIEW::row_on_grid(_area->offset.y + size.y - margin -
+                                               (field_rows() + head_row()) * cell.y,
+                                           _font->font.cell.y,
+                                           true)};
     grid.typed = grid.line + head_row() * cell.y;
     grid.rule = grid.line - margin;
-    grid.bottom = grid.rule - margin;
+    grid.bottom = VP_VIEW::row_on_grid(grid.rule - margin, _font->font.cell.y, true);
     grid.above = grid.bottom - _area->offset.y - margin;
     grid.room = grid.columns > static_cast<std::int32_t>(prompt_end.size()) &&
                 grid.above >= cell.y;
@@ -2043,7 +2069,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                      : chats_line(_name, rest),
                         .menu = std::format(
                             "menu {} for {}{}", chat_menu, conversation_mark, tab.chat),
-                        .role = sticky_role});
+                        .role = sticky_role,
+                        .lit = tab.done ? unseen_mark.size() : 0});
     }
   }
 
@@ -2071,16 +2098,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         ? std::format(
                               "menu {} for {}{}", chat_menu, conversation_mark, own.chat)
                         : std::format("menu {} for {}", _kind, _name),
-            .role = own.chat != 0 ? std::optional(sticky_role) : std::nullopt};
+            .role = own.chat != 0 ? std::optional(sticky_role) : std::nullopt,
+            .lit = own.chat != 0 && own.done ? unseen_mark.size() : 0};
   }
 
-  // A conversation's tab's label, as ai #3, marked while rows came to it behind another
-  // tab, and while its claude asks the person.
+  // A conversation's tab's label, as ai #3, marked while its claude asks the person, and
+  // while rows came to it behind another tab, that mark last, which its turn done lights.
   std::string chat_label(std::size_t chat, bool unseen) const {
     return std::format("{}{}{}",
                        chat_line(chat),
-                       unseen ? unseen_mark : "",
-                       std::ranges::find(_asking, chat) != _asking.end() ? asks_mark : "");
+                       std::ranges::find(_asking, chat) != _asking.end() ? asks_mark : "",
+                       unseen ? unseen_mark : "");
   }
 
   // Control with z takes the line's last edit back, and with shift too makes it again;
@@ -2727,19 +2755,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // answers it, a refusal too, as the person pressed there. Any other line of the
   // terminal's own, as a press on the tree sends, runs in its own tab while a
   // conversation's shows, so what it answers, a refusal too, never lands among the
-  // conversation's rows; that tab comes to the front only once the line was refused. But
-  // holding conversations' tabs alone, its own tab comes back beside them, in front, so
-  // what the line answers shows where it ran (RV10).
+  // conversation's rows; that tab comes to the front only once the line was refused,
+  // holding conversations' tabs alone too, its own tab kept behind them until then, so a
+  // press on a button never takes the person from the conversation they look at (RV10).
   void run_brought(VP::Cook &frame, std::string text, bool here) {
     if (switched(frame, text))
       return;
-    const bool own = !here && !_kept_tabs.shown().own && sticky_head(text) == 0 &&
-                     text != own_tab_line();
-    const bool back = own && _chats_alone;
-    if (back)
-      show_at(_kept_tabs.own());
+    const bool apart = !here && !_kept_tabs.shown().own && sticky_head(text) == 0 &&
+                       text != own_tab_line();
     Tab &before = _kept_tabs.shown();
-    const bool apart = own && !back;
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     const bool shown = desk_holds(view_of, _project, frame.commands().current());
     in_tab(apart ? _kept_tabs.own() : before, [&] {
@@ -2757,8 +2781,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       else
         in_tab(before, restore);
     });
-    if (back) // after the line, so undo takes both back as one step
-      own_tab_back(frame);
     // A refusal of a line from elsewhere brings the own tab forward, where it shows; one
     // pressed here shows in the tab pressed, which stays.
     if (shown && !here)
@@ -2813,12 +2835,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A line a press brought, refused in the log of the frame after it ran: its own tab
   // shows, where the refusal is, and the panel holding it, where it hid, as panel show
   // gives it its room again, so a press that did nothing says why where the person
-  // looks, a conversation's tab showing none of it.
+  // looks, a conversation's tab showing none of it; holding conversations' tabs alone,
+  // its own tab comes back beside them.
   void unseen_refusal(VP::Cook &frame) {
     if (!std::exchange(_refused, false))
       return;
-    if (!_chats_alone)
-      show_at(_kept_tabs.own());
+    show_at(_kept_tabs.own());
+    if (_chats_alone)
+      own_tab_back(frame);
     const std::vector<VP::Usage> usages = frame.commands().usages();
     if ((_area->extent.x == 0 || _area->extent.y == 0) &&
         std::ranges::any_of(usages, [](const VP::Usage &usage) {
@@ -4223,15 +4247,22 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             rects[count++] = {
                 .offset = at, .extent = glm::uvec2(size), .role = role, .clear = clear};
         };
-    // What a step printed, as the rows of a command claude ran, on the inset ground
-    // across the rows, a block set in below the words around it, as a block of code.
+    // What a step printed, as the rows of a command claude ran, on the inset ground from
+    // the blank past its bar to the rows' right, a block set in under the step's words,
+    // as a block of code, the dot and the bar left on the ground around it.
     for (std::size_t row = 0; row < shown;) {
       std::size_t end = row;
-      while (end < shown && kept(end).look == Look::result)
+      std::int32_t inner = right;
+      while (end < shown && kept(end).look == Look::result) {
+        const Piece &piece = _rows.pieces[_rows.scroll.first() + end];
+        const std::size_t column = piece.indent + kept(end).lead - result_kept.size() + 1;
+        if (piece.bytes.from == 0)
+          inner = std::min(inner, grid.left + static_cast<std::int32_t>(column) * cell.x);
         ++end;
+      }
       if (end > row)
-        bar({left, y_of(row)},
-            {right - left, y_of(end) - y_of(row)},
+        bar({inner, y_of(row)},
+            {right - inner, y_of(end) - y_of(row)},
             VP_VIEW::role("inset"),
             0.0f);
       row = std::max(end, row + 1);

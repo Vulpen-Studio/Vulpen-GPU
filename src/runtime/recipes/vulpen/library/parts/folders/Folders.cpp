@@ -398,13 +398,17 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
 
   // The rows keep clear of the area's edges and of the bars down its right edge and
   // across its bottom, as many showing as fit, and as a list shows, never scrolled past
-  // the last; across, as many columns as fit of those the widest row takes.
+  // the last; across, as many columns as fit of those the widest row takes. The first
+  // starts on the rows' grid, so they line up with an editor's and a terminal's beside.
   void scroll(VP::Cook &frame) {
     const VP_VIEW::Rect &area = *_area;
     const glm::uvec2 room(2 * edge_room + Scroll::width);
-    *_place = {.offset = area.offset + edge_room,
-               .extent = glm::max(area.extent, room) - room};
     const glm::uvec2 cell = _font->font.cell;
+    const std::int32_t top = area.offset.y + edge_room;
+    const std::int32_t sunk = VP_VIEW::row_on_grid(top, cell.y) - top;
+    *_place = {.offset = area.offset + glm::ivec2(edge_room, edge_room + sunk),
+               .extent = glm::max(area.extent, room) - room};
+    _place->extent.y -= std::min(_place->extent.y, static_cast<std::uint32_t>(sunk));
     const std::size_t fit =
         cell.y == 0 ? 0 : std::min(_place->extent.y / cell.y, VP_VIEW::list_rows);
     const std::size_t across = cell.x == 0 ? 0 : _place->extent.x / cell.x;

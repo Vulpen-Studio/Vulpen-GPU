@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -60,6 +61,10 @@ struct Item {
   // scrolls, so they stay in view however many come before, as the project tabs at the
   // menubar's right.
   bool end = false;
+  // In a strip, how many bytes at its label's end show in its role while it is not
+  // current, the rest muted, as a conversation's * once its turn is done behind another
+  // tab, so a tab waiting on the person reads apart; 0 for none.
+  std::size_t lit = 0;
 
   bool operator==(const Item &) const = default;
 };

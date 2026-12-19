@@ -87,6 +87,7 @@ recipe = panel
 param  = bar.seam=yes
 param  = tabs.end=0
 param  = tabs.tip=out
+param  = tabs.edge=yes
 
 [node "ide.tabs"]
 recipe = join

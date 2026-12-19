@@ -55,9 +55,15 @@ enum class Tip : std::uint8_t { below, above, out };
 // covers, the rows within the current Item, the row under the pointer, with hover=yes,
 // and the current Item's row, so the menu open reads apart. Behind a row, its ground,
 // then a Rect an Item, so each reads as a tab on a bar, and a tab's whole label in a
-// frame and a fill of its own.
+// frame and a fill of its own; and with edge=yes, an edge along the top of each current
+// one.
 constexpr std::uint32_t frame_and_fill = 2;
-constexpr std::uint32_t rect_room = 1 + row_room + frame_and_fill;
+constexpr std::uint32_t rect_room = 1 + 2 * row_room + frame_and_fill;
+// With edge=yes, a strip's current Item that does not toggle, as a menubar button whose
+// panel shows or a graph's layer button on, has a line this many pixels tall along its
+// top, in its role or the accent's, so the ones on stand apart from their neighbours at a
+// glance; a panel's tabs have none, as the frame round the panel runs close above them.
+constexpr std::uint32_t edge_width = 4;
 // How much of the fill shows through the row under the pointer, the current row's color
 // over it, so it reads fainter than the current row.
 constexpr float hover_clear = 0.65f;
@@ -105,6 +111,9 @@ class List final : public VP::Operator {
     const std::string hover = node.param<std::string>("hover");
     check_word("hover", hover, {"yes", "no"});
     _hover = hover == "yes";
+    const std::string edge = node.param<std::string>("edge");
+    check_word("edge", edge, {"yes", "no"});
+    _edge = edge == "yes";
     const std::string framed = node.param<std::string>("frame");
     check_word("frame", framed, {"yes", "no"});
     _framed = framed == "yes";
@@ -319,15 +328,16 @@ class List final : public VP::Operator {
   }
 
   // A tab's label: in the background's color over the accent or the role of one on,
-  // muted on one off of those that toggle, else as text; of a button whose label carries
-  // a role, in it while current, so it reads as what it lights, and muted while not.
+  // muted on one off of those that toggle; of a button whose label carries a role, in it
+  // while current, so it reads as what it lights; any other as text while current; and
+  // muted while not, so one on reads apart from those off beside it.
   static std::uint32_t text_of(const VP_VIEW::Item &item) {
     if (item.role && !item.toggles)
       return item.current ? *item.role : VP_VIEW::role("muted");
     if (item.role)
       return item.current ? VP_VIEW::role("background") : *item.role;
     if (!item.toggles)
-      return VP_VIEW::role("text");
+      return item.current ? VP_VIEW::role("text") : VP_VIEW::role("muted");
     return item.current ? VP_VIEW::role("background") : VP_VIEW::role("muted");
   }
 
@@ -417,8 +427,11 @@ class List final : public VP::Operator {
       frame.write(_rects, 0);
     } else if (_side_by_side) {
       const auto tabs = static_cast<std::uint32_t>(_shown->size());
+      std::uint32_t edges = 0;
+      for (std::size_t at = 0; at < _shown->size(); ++at)
+        edges += edged(at) ? 1 : 0;
       const std::span<VP_VIEW::Rect> rects =
-          frame.write(_rects, 1 + tabs + (draws_tip() ? frame_and_fill : 0));
+          frame.write(_rects, 1 + tabs + edges + (draws_tip() ? frame_and_fill : 0));
       rects[0] = grown(place, 0, VP_VIEW::role("panel"));
       std::ranges::copy(*_shown, rects.begin() + 1);
       if (_flash && _flash->tab < tabs) {
@@ -427,9 +440,15 @@ class List final : public VP::Operator {
         flashed.blend = 1.0f - static_cast<float>(frame.index() - _flash->from) /
                                    static_cast<float>(flash_frames);
       }
+      std::uint32_t next = 1 + tabs;
+      for (std::size_t at = 0; at < _shown->size(); ++at)
+        if (edged(at))
+          rects[next++] = {.offset = (*_shown)[at].offset,
+                           .extent = {(*_shown)[at].extent.x, edge_width},
+                           .role = (*_items)[at].role.value_or(VP_VIEW::role("accent"))};
       if (draws_tip()) {
-        rects[1 + tabs] = grown(_tip_row, margin + frame_width, VP_VIEW::role("border"));
-        rects[2 + tabs] = grown(_tip_row, margin, VP_VIEW::role("panel"));
+        rects[next] = grown(_tip_row, margin + frame_width, VP_VIEW::role("border"));
+        rects[next + 1] = grown(_tip_row, margin, VP_VIEW::role("panel"));
       }
     } else {
       // An Item with no label is a rule across its row, as a menu's lines that join what
@@ -485,6 +504,14 @@ class List final : public VP::Operator {
     return item.within && !item.current && !item.label.empty();
   }
 
+  // A strip's Item with an edge along its top, with edge=yes: current, shown, and not one
+  // that toggles, whose fill shows it on.
+  bool edged(std::size_t at) const {
+    const VP_VIEW::Item &item = (*_items)[at];
+    return _edge && item.current && !item.toggles && !item.label.empty() &&
+           (*_shown)[at].extent.x != 0;
+  }
+
   // With hover=yes, the row of a column the pointer is over, but a rule's; none for none.
   std::optional<std::size_t> row_hovered(VP::Cook &frame) {
     if (!_hover)
@@ -534,12 +561,14 @@ class List final : public VP::Operator {
   }
 
   // A tab's label a cell in from its left, cut at its start past tab_cells, and where the
-  // strip cuts its tab, a character at a time.
+  // strip cuts its tab, a character at a time; its lit end, as a conversation's * once
+  // its turn is done, in its role while it is not current.
   void tab_label(Labels &written, std::size_t at, std::int32_t top, glm::uvec2 cell) {
     const VP_VIEW::Rect &shows = (*_shown)[at];
     if (shows.extent.x == 0)
       return;
-    fit(_fitted, (*_items)[at].label, tab_cells);
+    const VP_VIEW::Item &item = (*_items)[at];
+    fit(_fitted, item.label, tab_cells);
     const auto wide = static_cast<std::int32_t>(cell.x);
     const std::int32_t start = _laid[at].offset.x + (joins(at) ? 0 : wide);
     const std::int32_t from = std::max(start, shows.offset.x);
@@ -551,12 +580,25 @@ class List final : public VP::Operator {
     const auto first = static_cast<std::size_t>((from - start) / wide);
     const auto last = std::min(_fitted.size(),
                                static_cast<std::size_t>((to - start + wide - 1) / wide));
-    const std::int32_t offset = start + static_cast<std::int32_t>(first) * wide;
-    written.add({.offset = {offset, top},
-                 .extent = {static_cast<std::uint32_t>(to - offset), cell.y},
-                 .role = text_of((*_items)[at]),
-                 .cut = {static_cast<std::uint32_t>(from - offset), 0}},
-                std::string_view(_fitted).substr(first, last - first));
+    const std::size_t lit =
+        item.current || !item.role
+            ? last
+            : std::max(first, _fitted.size() - std::min(item.lit, _fitted.size()));
+    const auto add = [&](std::size_t begin, std::size_t end, std::uint32_t role) {
+      if (end <= begin)
+        return;
+      const std::int32_t offset = start + static_cast<std::int32_t>(begin) * wide;
+      const std::int32_t right =
+          std::min(to, start + static_cast<std::int32_t>(end) * wide);
+      written.add({.offset = {offset, top},
+                   .extent = {static_cast<std::uint32_t>(right - offset), cell.y},
+                   .role = role,
+                   .cut = {static_cast<std::uint32_t>(std::max(from - offset, 0)), 0}},
+                  std::string_view(_fitted).substr(begin, end - begin));
+    };
+    add(first, std::min(lit, last), text_of(item));
+    if (lit < last)
+      add(lit, last, *item.role);
   }
 
   // Where a column goes: in its place, or dropped below or right of it, as wide as its
@@ -571,6 +613,7 @@ class List final : public VP::Operator {
   Drop _drop = Drop::no;
   Tip _tip_side = Tip::below;
   bool _hover = false; // whether a column's row under the pointer shows a faint fill
+  bool _edge = false;  // whether a strip's current Items have an edge along their top
   bool _framed = true; // whether a column has its frame and fill, or only its rows show
   // The side a column dropped beside its place opened at, its fill joining there: 1
   // right, -1 left, 0 none.

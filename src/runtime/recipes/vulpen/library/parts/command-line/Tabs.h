@@ -99,6 +99,7 @@ struct Tab {
   Rows rows;
   Field field;
   bool unseen = false; // rows came to it while another tab showed
+  bool done = false;   // its conversation's turn was done while another tab showed
   bool unread = true;  // its words not yet read back from its file (Drafts::read)
 };
 
@@ -131,9 +132,11 @@ public:
     return *_shown;
   }
 
-  // The tab shown from now, marked seen; the terminal trades their members.
+  // The tab shown from now, marked seen, its done mark too; the terminal trades their
+  // members.
   void show(Tab &tab) {
     tab.unseen = false;
+    tab.done = false;
     _shown = &tab;
   }
 

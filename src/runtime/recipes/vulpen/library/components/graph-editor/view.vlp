@@ -44,6 +44,7 @@ recipe = glyphs
 recipe = list
 param  = axis=x
 param  = tip=above
+param  = edge=yes
 
 [node "graph-editor.button-rects"]
 recipe = rects

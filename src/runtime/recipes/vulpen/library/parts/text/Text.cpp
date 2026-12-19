@@ -675,17 +675,20 @@ void Text::cook(VP::Cook &frame) {
 
 // The text keeps clear of the scroll bars, and of a strip as wide as a bar at its left,
 // so it sits as far in from either side; the rows' numbers go between that strip and the
-// text, as wide as the file shown needs them.
+// text, as wide as the file shown needs them. The first row starts on the rows' grid, so
+// they line up with a tree's and a terminal's beside it.
 Grid Text::grid() const {
   const glm::ivec2 cell(_font->font.cell);
   const std::size_t digits =
       digits_of(_documents.empty() ? 0 : _documents[_shown].lines.size());
   const std::int32_t gutter = static_cast<std::int32_t>(digits + number_gap) * cell.x;
+  const std::int32_t top = _area->offset.y + margin;
+  const std::int32_t sunk = VP_VIEW::row_on_grid(top, _font->font.cell.y) - top;
   const glm::ivec2 room = glm::ivec2(_area->extent) - 2 * margin -
-                          glm::ivec2(2, 1) * Scroll::width - glm::ivec2(gutter, 0);
+                          glm::ivec2(2, 1) * Scroll::width - glm::ivec2(gutter, sunk);
   if (cell.x <= 0 || cell.y <= 0 || room.x < cell.x || room.y < cell.y)
     return {};
-  const glm::ivec2 numbers = _area->offset + margin + glm::ivec2(Scroll::width, 0);
+  const glm::ivec2 numbers = _area->offset + margin + glm::ivec2(Scroll::width, sunk);
   return {.origin = numbers + glm::ivec2(gutter, 0),
           .cell = cell,
           .rows = std::min(static_cast<std::size_t>(room.y / cell.y), row_room),

@@ -49,4 +49,16 @@ struct Metrics {
   std::array<std::uint32_t, printable_count> advance{};
 };
 
+// Where a row of text starts at or past a y, in pixels, on the rows' grid every part
+// laying rows out keeps, a whole number of cells from the window's top, so the rows of
+// panels side by side line up whatever their edges, as a tree's beside an editor's and a
+// terminal's; with up set, at or before it, as rows counted up from an area's bottom.
+inline std::int32_t row_on_grid(std::int32_t y, std::uint32_t cell, bool up = false) {
+  const auto tall = static_cast<std::int32_t>(cell);
+  if (tall <= 0)
+    return y;
+  const std::int32_t past = (y % tall + tall) % tall; // below the grid's row above
+  return past == 0 ? y : up ? y - past : y + tall - past;
+}
+
 } // namespace VP_VIEW
