@@ -147,6 +147,9 @@ PROGRAM_SET = "VULPEN_CLAUDE"
 # Once a turn ended, the plan's use as claude -p /usage prints it, which reads it from the
 # account and asks no model: the five-hour session's and the week's of all models.
 USAGE_SECONDS = 30
+# How much of a session's record, from its end, is read for the effort its last answer ran
+# at: an answer's row is among the last, and the record grows with every step.
+RECORD_TAIL = 1 << 20
 USE_SESSION = re.compile(r"^Current session: (\d+)% used", re.M)
 USE_WEEK = re.compile(r"^Current week \(all models\): (\d+)% used", re.M)
 # A turn's snapshots: the working tree as a git tree before and after it, written through
@@ -1645,6 +1648,37 @@ def default_is(box: Path, turn: str, model: str) -> None:
         post(box, "model", f"{turn}\n{model.removeprefix('claude-')}")
 
 
+def record_of(init: dict) -> Path | None:
+    """Where Claude Code keeps the session's record, as the init names the folder of the
+    project's memory beside it; None where it names none."""
+    memory = (init.get("memory_paths") or {}).get("auto")
+    session = init.get("session_id")
+    return Path(memory).parent / f"{session}.jsonl" if memory and session else None
+
+
+def effort_ran(record: Path | None) -> str:
+    """The effort the session's last answer ran at, as Claude Code keeps it beside each
+    answer in its record, since neither its init nor its events name it; empty where
+    none shows, as for a session kept nowhere."""
+    if not record:
+        return ""
+    try:
+        with open(record, "rb") as kept:
+            kept.seek(max(0, kept.seek(0, os.SEEK_END) - RECORD_TAIL))
+            rows = kept.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    for row in reversed(rows):
+        try:
+            entry = json.loads(row)
+        except json.JSONDecodeError:
+            continue  # the first, as the seek cut it
+        if isinstance(entry, dict) and entry.get("type") == "assistant" \
+                and entry.get("effort"):
+            return str(entry["effort"])
+    return ""
+
+
 def answer(box: Path, turn: str) -> tuple[str, str]:
     """What the turn says, and how it ended, as ending gives it for the part's end."""
     fields, blocks = read_turn(box / ".agent" / f"{turn}.turn")
@@ -1682,7 +1716,8 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
         result = None
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
                 "aside": turn.startswith(ASIDE), "turn": turn,
-                "default": fields.get("model", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE}
+                "default": fields.get("model", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE,
+                "left_effort": fields.get("effort", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE}
         telling = Telling(box, turn, fields.get("start", ""), work_folder(fields))
         threading.Thread(target=telling.keep_up, args=(process,), daemon=True).start()
         for line in process.stdout:
@@ -1703,6 +1738,11 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
     reader.join(timeout=1)
     if relaying.is_alive():  # words it could not hand are back before the end goes
         relaying.join(timeout=1)
+    # The effort Claude Code took where the turn left it to Claude Code, before the end,
+    # which lets the turn go: the part names it in the tab in place of default.
+    if seen["left_effort"] and not seen["aside"]:
+        if effort := effort_ran(seen.get("record")):
+            post(box, "effort", f"{turn}\n{effort}")
     changed = turn_end(box, turn, fields, before)
     ran = f", on {seen['model']}" if seen.get("model") else ""
     return (changed + failure(result, stopped.is_set(), errors, process.returncode),
@@ -1980,6 +2020,7 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
             post(telling.box, "used", f"{telling.turn}\n{tokens(seen['wrote'])}")
     elif kind == "system" and subtype == "init":
         seen["model"] = event.get("model", "")
+        seen["record"] = record_of(event)
         if seen.get("default"):
             default_is(telling.box, seen["turn"], seen["model"])
         if not seen.get("aside"):

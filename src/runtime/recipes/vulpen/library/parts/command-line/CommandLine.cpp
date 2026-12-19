@@ -723,7 +723,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          "runs a line here as if typed and sent: the rows show it and "
                          "what it answers, the history keeps it, and undo takes it back "
                          "as one step; how a key or a menu in the window runs a line, so "
-                         "each shows here");
+                         "each shows here, but a conversation's tab's own line, as ai #3 "
+                         "a press on it sends, which shows that tab and says nothing in "
+                         "it");
     _begin =
         node.command("type begin [<value>...]",
                      "types a line here for a person to finish, running nothing; a "
@@ -2466,6 +2468,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // holding conversations' tabs alone, its own tab comes back beside them, in front, so
   // what the line answers shows where it ran (RV10).
   void run_brought(VP::Cook &frame, std::string text) {
+    if (switched(frame, text))
+      return;
     const bool own =
         !_kept_tabs.shown().own && sticky_head(text) == 0 && text != own_tab_line();
     const bool back = own && _chats_alone;
@@ -2494,6 +2498,28 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       own_tab_back(frame);
     if (shown)
       _pressed = _frame;
+  }
+
+  // The line a press on a conversation's tab held here brings, as ai #3, as a key moving
+  // to the next tab brings it too: that tab from now, and the line sent, so its node goes
+  // on in the conversation and shows its log again where none of it showed; but neither
+  // the line nor what it answers shows among the conversation's rows, nor does the
+  // history keep it, as a switch of tabs asks the conversation nothing: what ai alone
+  // answers, every way to use it, comes only for a line a person sends. A refusal shows
+  // in the own tab, as the log says it there (RV10). Whether the line was one.
+  bool switched(VP::Cook &frame, const std::string &text) {
+    const std::size_t chat = chat_begun(text);
+    Tab *const tab = _window && !_finder && chat > 0 && text == chat_line(chat)
+                         ? _kept_tabs.of(chat)
+                         : nullptr;
+    if (!tab)
+      return false;
+    show_at(*tab);
+    run(frame, text);
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
+    if (desk_holds(view_of, _project, frame.commands().current()))
+      _pressed = _frame;
+    return true;
   }
 
   // Its own tab beside the conversations' it held alone, from now: its on param says
@@ -4308,10 +4334,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // room and a gap: the first row of the line typed shown, or the head row, which holds
   // none; else none, so it never covers what is typed. Only in a conversation's tab, as
   // the plan's use is what ai spends, which a terminal's own tab never does. The
-  // conversation the field talks
-  // in shows its own words before it, as the agent part sends them, each setting and its
-  // value, as model opus effort high: the settings in the status's grey and the values
-  // brighter, a pair apart from the next by a gap, so the values read first.
+  // conversation the field talks in shows its own words before it, as the agent part
+  // sends them, each setting and its value, as model opus effort high: the settings in
+  // the status's grey and the values brighter, a pair apart from the next by a gap, so
+  // the values read first. Its own words show wherever they fit, and the plan's use
+  // beside them only where room is left, so a narrow tab still says what answers there.
   void
   lay_out_status(Labels &text, std::size_t prompt, const Grid &grid, glm::ivec2 cell) {
     const std::size_t first = _field.scroll.first();
@@ -4319,17 +4346,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                   ? _field.wrapped[first].to - _field.wrapped[first].from
                                   : 0;
     const auto columns = static_cast<std::size_t>(std::max(grid.columns, 0));
+    const std::size_t taken = prompt + typed + column_gap.size();
+    const std::size_t room = columns > taken ? columns - taken : 0;
     const auto chat = _chat_status.find(talks());
-    const std::string_view own =
+    std::string_view own =
         chat != _chat_status.end() ? std::string_view(chat->second) : std::string_view();
-    const std::string_view status =
-        talks() > 0 ? std::string_view(_status_words) : std::string_view();
     // A blank more between each two pairs: one fewer than the pairs.
     const auto pairs = static_cast<std::size_t>((std::ranges::count(own, ' ') + 2) / 2);
-    const std::size_t paired = own.empty() ? 0 : own.size() + pairs - 1;
+    const std::size_t paired =
+        own.empty() || own.size() + pairs - 1 > room ? 0 : own.size() + pairs - 1;
+    if (paired == 0)
+      own = {};
+    std::string_view status =
+        talks() > 0 ? std::string_view(_status_words) : std::string_view();
+    if (paired + (own.empty() ? 0 : column_gap.size()) + status.size() > room)
+      status = {};
     const std::size_t gap = own.empty() || status.empty() ? 0 : column_gap.size();
     const std::size_t wide = paired + gap + status.size();
-    if (wide == 0 || prompt + typed + column_gap.size() + wide > columns)
+    if (wide == 0)
       return;
     const std::uint32_t grey =
         head_row() > 0 ? VP_VIEW::role(head_words_role) : VP_VIEW::role("muted");
@@ -4346,12 +4380,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       column += end - at + (word % 2 == 0 ? 1 : column_gap.size());
       at = end + 1;
     }
-    add_words(text,
-              status,
-              {grid.left + static_cast<std::int32_t>(columns - status.size()) * cell.x,
-               grid.line},
-              cell,
-              grey);
+    if (!status.empty())
+      add_words(text,
+                status,
+                {grid.left + static_cast<std::int32_t>(columns - status.size()) * cell.x,
+                 grid.line},
+                cell,
+                grey);
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.

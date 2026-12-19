@@ -69,6 +69,10 @@ constexpr std::string_view end_usage = "type end";
 // once a turn ended.
 constexpr std::string_view status_usage = "type status";
 constexpr std::string_view status_word = "status"; // ai status, which fetches it
+// The effort a conversation's last turn that left it to Claude Code ran at, as the bridge
+// read it from Claude Code's own record of the session, kept with the conversation's
+// settings, so its tab names it in place of default after a restart too.
+constexpr std::string_view ran_effort = "ran-effort";
 // What a conversation with no log yet shows as a terminal in a window first shows it, its
 // number after the first row's ai, so an empty tab says what it is for; the log keeps
 // none of it, as it is no turn's. Each row after Printed.h's welcome_mark, so the
@@ -903,20 +907,26 @@ class Agent final : public VP::Operator {
             effort.empty() ? _effort : std::move(effort)};
   }
 
-  // A conversation's model and effort, as the words a person types to set them, before
-  // the plan's use at the right of the line in its tab, wherever a terminal holds one.
+  // A conversation's model and effort, before the plan's use at the right of the line in
+  // its tab, wherever a terminal holds one: each as it answers there, default named by
+  // what Claude Code takes for it, the model as Claude Code last named it, the effort as
+  // the conversation's last turn that left it to Claude Code ran at, as default alone
+  // says nothing of either; default only before Claude Code named it.
   void show_settings(VP::FilePort &files,
                      VP::CommandPort &commands,
                      std::size_t number) const {
     if (!takes(commands, status_usage))
       return;
     const auto [model, effort] = settings(files, number);
-    commands.send(std::format("{} {}{} model {} effort {}",
-                              status_usage,
-                              conversation_mark,
-                              number,
-                              shown_model(model),
-                              effort));
+    const std::string ran =
+        effort == left_default ? _held.setting(files, number, ran_effort) : std::string();
+    commands.send(
+        std::format("{} {}{} model {} effort {}",
+                    status_usage,
+                    conversation_mark,
+                    number,
+                    model == left_default && !_resolved.empty() ? _resolved : model,
+                    ran.empty() ? effort : ran));
   }
 
   // A model as a person reads it: default names the model Claude Code takes for it, as
@@ -1089,13 +1099,18 @@ class Agent final : public VP::Operator {
     } else if (kind == ".used" && chat) {
       chat->used = first_line(after_first(text));
       waits(frame.commands());
+    } else if (kind == ".effort" && chat) {
+      _held.keep_setting(
+          frame.files(), chat->number, ran_effort, first_line(after_first(text)));
+      show_settings(frame.files(), frame.commands(), chat->number);
     } else if (kind == ".model") {
       if (std::string model = first_line(after_first(text)); model != _resolved) {
         _resolved = std::move(model);
         for (const Chat *const each : _chats.all())
           show_settings(frame.files(), frame.commands(), each->number);
       }
-    } else if (kind != ".session" && kind != ".beat" && kind != ".used")
+    } else if (kind != ".session" && kind != ".beat" && kind != ".used" &&
+               kind != ".effort")
       frame.log(VP::Level::warn,
                 std::format("{} is in the mailbox, which no agent sends", name));
   }
