@@ -1,0 +1,20 @@
+# The rows on Windows of src/runtime/Ports.h and src/runtime/Ports.cpp, where they differ from Ports.rec's (src/tools/bench/bench.py).
+
+## Ports.cpp/the file port
+a relative path -> throws "v/n is relative; a node names a file from its folder, and a command's <file> comes resolved"; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+copy a folder -> done; moved []; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/c/, v/c/N.comp=main, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+list a file -> throws "<here>/v/view.vlp: cannot be listed: The directory name is invalid."; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+list nothing -> done; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+read a folder -> throws "<here>/v/n: cannot be read"; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+remove a node's folder -> throws "<here>/v/n: cannot be deleted: The directory is not empty."; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+remove a node's last file -> done; moved ["<here>/v/n/N.comp" -> gone]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/x/, read-folders=<here>, v/, v/view.vlp=version 1]
+remove a node's last file, of a copy the build reads no folder of -> done; moved ["<here>/v/n/N.comp" -> gone]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, v/, v/view.vlp=version 1]
+remove the view's manifest -> done; moved ["<here>/v/view.vlp" -> gone]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main]
+remove the view's manifest, of a copy the build reads no folder of -> done; moved ["<here>/v/view.vlp" -> gone]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, v/, v/n/, v/n/N.comp=main]
+rename a node's folder -> done; moved ["<here>/v/n" -> "<here>/v/m"]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/x/, read-folders=<here>, v/, v/m/, v/m/N.comp=main, v/view.vlp=version 1]
+rename a node's folder, of a copy the build reads no folder of -> done; moved ["<here>/v/n" -> "<here>/v/m"]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, v/, v/m/, v/m/N.comp=main, v/view.vlp=version 1]
+rename into a hidden trash -> done; moved ["<here>/v/n" -> gone]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/x/, read-folders=<here>, v/, v/.vulpen/, v/.vulpen/n/, v/.vulpen/n/N.comp=main, v/view.vlp=version 1]
+rename into a hidden trash, of a copy the build reads no folder of -> done; moved ["<here>/v/n" -> gone]; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, v/, v/.vulpen/, v/.vulpen/n/, v/.vulpen/n/N.comp=main, v/view.vlp=version 1]
+save a hidden file -> done; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/.kept=x, v/n/, v/n/N.comp=main, v/view.vlp=version 1]
+save a new file -> done; moved []; relisted true; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=main, v/n/new=x, v/view.vlp=version 1]
+save over a file -> done; moved []; relisted false; then [mirror/, mirror/v/, mirror/v/n/, mirror/v/n/N.comp.spv=built, mirror/v/x/, read-folders=<here>, v/, v/n/, v/n/N.comp=x, v/view.vlp=version 1]

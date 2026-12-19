@@ -1,0 +1,845 @@
+# The rows on Windows of src/runtime/Undo.h and src/runtime/Undo.cpp, where they differ from Undo.rec's (src/tools/bench/bench.py).
+
+## Undo.cpp/a copy
+(["a=1", "a.tmp=mine"], "", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "a", "") -> "throws \"<here>/ exists already\"; then [a.tmp=mine, a=1]; undo ...a.tmp=mine, a=1]" (484 characters, hash 8a02179b5bb3965e)
+(["a=1", "a.tmp=mine"], "a", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "a", "a.tmp") -> "throws \"<here>/a.tmp exists already\"; then [a.tmp=mine, a=1]; ...a.tmp=mine, a=1]" (489 characters, hash 42882ebf5a755540)
+(["a=1", "a.tmp=mine"], "a", "b") -> "done; then [a.tmp=mine, a=1, b=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, b=1]"
+(["a=1", "a.tmp=mine"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a.tmp=mine, a=1];...a.tmp=mine, a=1]" (490 characters, hash b7325607eea663cb)
+(["a=1", "a.tmp=mine"], "a", "d/b") -> "done; then [a.tmp=mine, a=1, d/, d/b=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/b=1]"
+(["a=1", "a.tmp=mine"], "a", "x") -> "done; then [a.tmp=mine, a=1, x=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, x=1]"
+(["a=1", "a.tmp=mine"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "b", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "x", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "b=2"], "", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "a", "") -> "throws \"<here>/ exists already\"; then [a=1, b=2]; undo throws ... then [a=1, b=2]" (463 characters, hash c41e88e644df50ab)
+(["a=1", "b=2"], "a", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "a", "a.tmp") -> "done; then [a.tmp=1, a=1, b=2]; undo done; then [a=1, b=2]; redo done; then [a.tmp=1, a=1, b=2]"
+(["a=1", "b=2"], "a", "b") -> "throws \"<here>/b exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 9743befefee17283)
+(["a=1", "b=2"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, b=2]; undo t... then [a=1, b=2]" (469 characters, hash 62167ec773925bf0)
+(["a=1", "b=2"], "a", "d/b") -> "done; then [a=1, b=2, d/, d/b=1]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/b=1]"
+(["a=1", "b=2"], "a", "x") -> "done; then [a=1, b=2, x=1]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, x=1]"
+(["a=1", "b=2"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "b", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "x", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "") -> "throws \"<here>/ exists already\"; then [a=1, x.tmp/, x.tmp/keep...x.tmp/keep=mine]" (523 characters, hash ae7b5366aed89555)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "a.tmp") -> "done; then [a.tmp=1, a=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a.tmp=1, a=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "b") -> "done; then [a=1, b=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, b=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, x.tmp/, x.tm...x.tmp/keep=mine]" (529 characters, hash fa2c16379d2f29ea)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "d/b") -> "done; then [a=1, d/, d/b=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d/, d/b=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "x") -> "done; then [a=1, x.tmp/, x.tmp/keep=mine, x=1]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, x.tmp/, x.tmp/keep=mine, x=1]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "b", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "x", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1"], "", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "", "a.tmp") -> "throws \"<here>/a.tmp is inside <here>/, so it cannot hold a cop...ed\"; then [a=1]" (488 characters, hash 483746ba03fe9d98)
+(["a=1"], "", "b") -> "throws \"<here>/b is inside <here>/, so it cannot hold a copy of...ed\"; then [a=1]" (484 characters, hash a1e55e05598d5dca)
+(["a=1"], "", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "", "d/b") -> "throws \"<here>/d/b is inside <here>/, so it cannot hold a copy ...ed\"; then [a=1]" (486 characters, hash 7ce89b46f8431caf)
+(["a=1"], "", "x") -> "throws \"<here>/x is inside <here>/, so it cannot hold a copy of...ed\"; then [a=1]" (484 characters, hash 06ca7ab35360df50)
+(["a=1"], "a", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a", "a.tmp") -> "done; then [a.tmp=1, a=1]; undo done; then [a=1]; redo done; then [a.tmp=1, a=1]"
+(["a=1"], "a", "a/b") -> "throws \"<here>/a/b is inside <here>/a, so it cannot hold a copy...ed\"; then [a=1]" (487 characters, hash 29011679db08cc03)
+(["a=1"], "a", "b") -> "done; then [a=1, b=1]; undo done; then [a=1]; redo done; then [a=1, b=1]"
+(["a=1"], "a", "d") -> "done; then [a=1, d=1]; undo done; then [a=1]; redo done; then [a=1, d=1]"
+(["a=1"], "a", "d.tmp") -> "done; then [a=1, d.tmp=1]; undo done; then [a=1]; redo done; then [a=1, d.tmp=1]"
+(["a=1"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "a", "d/b") -> "done; then [a=1, d/, d/b=1]; undo done; then [a=1]; redo done; then [a=1, d/, d/b=1]"
+(["a=1"], "a", "d/e") -> "done; then [a=1, d/, d/e=1]; undo done; then [a=1]; redo done; then [a=1, d/, d/e=1]"
+(["a=1"], "a", "d/e/f") -> "done; then [a=1, d/, d/e/, d/e/f=1]; undo done; then [a=1]; redo done; then [a=1, d/, d/e/, d/e/f=1]"
+(["a=1"], "a", "d/x") -> "done; then [a=1, d/, d/x=1]; undo done; then [a=1]; redo done; then [a=1, d/, d/x=1]"
+(["a=1"], "a", "x") -> "done; then [a=1, x=1]; undo done; then [a=1]; redo done; then [a=1, x=1]"
+(["a=1"], "a.tmp", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a.tmp", "a.tmp") -> "throws \"<here>/a.tmp is inside <here>/a.tmp, so it cannot hold ...ed\"; then [a=1]" (493 characters, hash c2f816094efc4e64)
+(["a=1"], "a.tmp", "b") -> "throws \"<here>/a.tmp: cannot be copied to <here>/b: The system ...ed\"; then [a=1]" (512 characters, hash 5cf6973111222459)
+(["a=1"], "a.tmp", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "a.tmp", "d/b") -> "throws \"<here>/a.tmp: cannot be copied to <here>/d/b: The syste...; then [a=1, d/]" (526 characters, hash 0e9b98bdb351dc23)
+(["a=1"], "a.tmp", "x") -> "throws \"<here>/a.tmp: cannot be copied to <here>/x: The system ...ed\"; then [a=1]" (512 characters, hash 53e24fa4e1c85e77)
+(["a=1"], "a/b", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a/b", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a/b", "a.tmp") -> "throws \"<here>/a/b: cannot be copied to <here>/a.tmp: The syste...ed\"; then [a=1]" (514 characters, hash 495a656027ab6eb0)
+(["a=1"], "a/b", "b") -> "throws \"<here>/a/b: cannot be copied to <here>/b: The system ca...ed\"; then [a=1]" (510 characters, hash a78445d93fa3fc42)
+(["a=1"], "a/b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "a/b", "d/b") -> "throws \"<here>/a/b: cannot be copied to <here>/d/b: The system ...; then [a=1, d/]" (524 characters, hash b3f14cfc43c69e48)
+(["a=1"], "a/b", "x") -> "throws \"<here>/a/b: cannot be copied to <here>/x: The system ca...ed\"; then [a=1]" (510 characters, hash adb63ff17dbd68d0)
+(["a=1"], "b", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "b", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "b", "a.tmp") -> "throws \"<here>/b: cannot be copied to <here>/a.tmp: The system ...ed\"; then [a=1]" (512 characters, hash 1956bc9a9f604a55)
+(["a=1"], "b", "b") -> "throws \"<here>/b is inside <here>/b, so it cannot hold a copy o...ed\"; then [a=1]" (485 characters, hash c99aef2134210d70)
+(["a=1"], "b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "b", "d/b") -> "throws \"<here>/b: cannot be copied to <here>/d/b: The system ca...; then [a=1, d/]" (522 characters, hash 76d9d7abd24a29ed)
+(["a=1"], "b", "x") -> "throws \"<here>/b: cannot be copied to <here>/x: The system cann...ed\"; then [a=1]" (508 characters, hash 69565b5539352795)
+(["a=1"], "d", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d", "a.tmp") -> "throws \"<here>/d: cannot be copied to <here>/a.tmp: The system ...ed\"; then [a=1]" (512 characters, hash ecefb28872a7f967)
+(["a=1"], "d", "b") -> "throws \"<here>/d: cannot be copied to <here>/b: The system cann...ed\"; then [a=1]" (508 characters, hash 4a27eeecf30ebded)
+(["a=1"], "d", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d", "d/b") -> "throws \"<here>/d/b is inside <here>/d, so it cannot hold a copy...ed\"; then [a=1]" (487 characters, hash 6fea318871bbace5)
+(["a=1"], "d", "x") -> "throws \"<here>/d: cannot be copied to <here>/x: The system cann...ed\"; then [a=1]" (508 characters, hash ff65ae2c204e29cb)
+(["a=1"], "d.tmp", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d.tmp", "a.tmp") -> "throws \"<here>/d.tmp: cannot be copied to <here>/a.tmp: The sys...ed\"; then [a=1]" (516 characters, hash 44074a40124ff452)
+(["a=1"], "d.tmp", "b") -> "throws \"<here>/d.tmp: cannot be copied to <here>/b: The system ...ed\"; then [a=1]" (512 characters, hash 81ff22e8776c0408)
+(["a=1"], "d.tmp", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d.tmp", "d/b") -> "throws \"<here>/d.tmp: cannot be copied to <here>/d/b: The syste...; then [a=1, d/]" (526 characters, hash 3a1b913e1d22345a)
+(["a=1"], "d.tmp", "x") -> "throws \"<here>/d.tmp: cannot be copied to <here>/x: The system ...ed\"; then [a=1]" (512 characters, hash d842e35c2e0809be)
+(["a=1"], "d/../a", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/../a", "a.tmp") -> "done; then [a.tmp=1, a=1]; undo done; then [a=1]; redo done; then [a.tmp=1, a=1]"
+(["a=1"], "d/../a", "b") -> "done; then [a=1, b=1]; undo done; then [a=1]; redo done; then [a=1, b=1]"
+(["a=1"], "d/../a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/../a", "d/b") -> "done; then [a=1, d/, d/b=1]; undo done; then [a=1]; redo done; then [a=1, d/, d/b=1]"
+(["a=1"], "d/../a", "x") -> "done; then [a=1, x=1]; undo done; then [a=1]; redo done; then [a=1, x=1]"
+(["a=1"], "d/b", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/b", "a.tmp") -> "throws \"<here>/d/b: cannot be copied to <here>/a.tmp: The syste...ed\"; then [a=1]" (514 characters, hash f9396684b36523b5)
+(["a=1"], "d/b", "b") -> "throws \"<here>/d/b: cannot be copied to <here>/b: The system ca...ed\"; then [a=1]" (510 characters, hash 15c8c266e4c2d2ff)
+(["a=1"], "d/b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/b", "d/b") -> "throws \"<here>/d/b is inside <here>/d/b, so it cannot hold a co...ed\"; then [a=1]" (489 characters, hash 3cae54ed76edcab2)
+(["a=1"], "d/b", "x") -> "throws \"<here>/d/b: cannot be copied to <here>/x: The system ca...ed\"; then [a=1]" (510 characters, hash c881a2bf7247cf8d)
+(["a=1"], "d/e", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/e", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/e", "a.tmp") -> "throws \"<here>/d/e: cannot be copied to <here>/a.tmp: The syste...ed\"; then [a=1]" (514 characters, hash 8eaa1659efd8ff3a)
+(["a=1"], "d/e", "b") -> "throws \"<here>/d/e: cannot be copied to <here>/b: The system ca...ed\"; then [a=1]" (510 characters, hash 310eff656a697134)
+(["a=1"], "d/e", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/e", "d/b") -> "throws \"<here>/d/e: cannot be copied to <here>/d/b: The system ...; then [a=1, d/]" (524 characters, hash 7b571bbb22cfa833)
+(["a=1"], "d/e", "x") -> "throws \"<here>/d/e: cannot be copied to <here>/x: The system ca...ed\"; then [a=1]" (510 characters, hash 266d22fa0bc60666)
+(["a=1"], "d/e/f", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/e/f", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/e/f", "a.tmp") -> "throws \"<here>/d/e/f: cannot be copied to <here>/a.tmp: The sys...ed\"; then [a=1]" (516 characters, hash 1261baffd00cae0d)
+(["a=1"], "d/e/f", "b") -> "throws \"<here>/d/e/f: cannot be copied to <here>/b: The system ...ed\"; then [a=1]" (512 characters, hash 8ccd6fd061231c37)
+(["a=1"], "d/e/f", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/e/f", "d/b") -> "throws \"<here>/d/e/f: cannot be copied to <here>/d/b: The syste...; then [a=1, d/]" (526 characters, hash ce5dd38cb2214005)
+(["a=1"], "d/e/f", "x") -> "throws \"<here>/d/e/f: cannot be copied to <here>/x: The system ...ed\"; then [a=1]" (512 characters, hash 3a0fff03125ebb95)
+(["a=1"], "d/x", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/x", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/x", "a.tmp") -> "throws \"<here>/d/x: cannot be copied to <here>/a.tmp: The syste...ed\"; then [a=1]" (514 characters, hash ba6d221597c1603f)
+(["a=1"], "d/x", "b") -> "throws \"<here>/d/x: cannot be copied to <here>/b: The system ca...ed\"; then [a=1]" (510 characters, hash 3f7ddee0dc385349)
+(["a=1"], "d/x", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/x", "d/b") -> "throws \"<here>/d/x: cannot be copied to <here>/d/b: The system ...; then [a=1, d/]" (524 characters, hash a29c2b5ddbc588aa)
+(["a=1"], "d/x", "x") -> "throws \"<here>/d/x: cannot be copied to <here>/x: The system ca...ed\"; then [a=1]" (510 characters, hash a8bd2021330a671b)
+(["a=1"], "x", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "x", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "x", "a.tmp") -> "throws \"<here>/x: cannot be copied to <here>/a.tmp: The system ...ed\"; then [a=1]" (512 characters, hash 47de4c0b3cdd46f3)
+(["a=1"], "x", "b") -> "throws \"<here>/x: cannot be copied to <here>/b: The system cann...ed\"; then [a=1]" (508 characters, hash c69c862365137ec1)
+(["a=1"], "x", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "x", "d/b") -> "throws \"<here>/x: cannot be copied to <here>/d/b: The system ca...; then [a=1, d/]" (522 characters, hash 81ef2ab70cd2233b)
+(["a=1"], "x", "x") -> "throws \"<here>/x is inside <here>/x, so it cannot hold a copy o...ed\"; then [a=1]" (485 characters, hash 1b5f67c259fa0ad8)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "", "a") -> "throws \"<here>/a is inside <here>/, so it cannot hold a copy of...mine, d/, d/b=2]" (577 characters, hash b8602d88ce799bd8)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "") -> "throws \"<here>/ exists already\"; then [d.tmp/, d.tmp/keep=mine...mine, d/, d/b=2]" (541 characters, hash 81d3972184793fdd)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "a") -> "throws \"<here>/a is inside <here>/a, so it cannot hold a copy o...mine, d/, d/b=2]" (578 characters, hash ea3caba6cddfa7d1)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "a.tmp") -> "throws \"<here>/a: cannot be copied to <here>/a.tmp: The system ...mine, d/, d/b=2]" (605 characters, hash 8c92b51ffe54ec4d)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "b") -> "throws \"<here>/a: cannot be copied to <here>/b: The system cann...mine, d/, d/b=2]" (601 characters, hash 58821347a112c9cf)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "d/../a") -> "throws \"<here>/d/../a is inside <here>/a, so it cannot hold a c...mine, d/, d/b=2]" (583 characters, hash 9fc1d552a8ca4645)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "d/b") -> "throws \"<here>/d/b exists already\"; then [d.tmp/, d.tmp/keep=m...mine, d/, d/b=2]" (544 characters, hash e07ee505189f4bac)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "x") -> "throws \"<here>/a: cannot be copied to <here>/x: The system cann...mine, d/, d/b=2]" (601 characters, hash 4e23eafc3ca8c951)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be copied to <here>/a: The system ...mine, d/, d/b=2]" (605 characters, hash 9ebb1e60c4508b99)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b", "a") -> "throws \"<here>/b: cannot be copied to <here>/a: The system cann...mine, d/, d/b=2]" (601 characters, hash 46a2bf99b57e53e3)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/../a", "a") -> "throws \"<here>/a is inside <here>/d/../a, so it cannot hold a c...mine, d/, d/b=2]" (583 characters, hash d57ab7999d608b8d)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/b", "a") -> "done; then [a=2, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo done;...mine, d/, d/b=2]" (165 characters, hash 45ab256be552d00d)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x", "a") -> "throws \"<here>/x: cannot be copied to <here>/a: The system cann...mine, d/, d/b=2]" (601 characters, hash cf885a9b51a2ced1)
+(["d/", "d/b=2"], "", "a") -> "throws \"<here>/a is inside <here>/, so it cannot hold a copy of...then [d/, d/b=2]" (502 characters, hash da5a680b9d90718d)
+(["d/", "d/b=2"], "a", "") -> "throws \"<here>/ exists already\"; then [d/, d/b=2]; undo throws...then [d/, d/b=2]" (466 characters, hash ff2ae98a52ea8632)
+(["d/", "d/b=2"], "a", "a") -> "throws \"<here>/a is inside <here>/a, so it cannot hold a copy o...then [d/, d/b=2]" (503 characters, hash f55baa3d025d8e9e)
+(["d/", "d/b=2"], "a", "a.tmp") -> "throws \"<here>/a: cannot be copied to <here>/a.tmp: The system ...then [d/, d/b=2]" (530 characters, hash 0b72177faebe70c2)
+(["d/", "d/b=2"], "a", "b") -> "throws \"<here>/a: cannot be copied to <here>/b: The system cann...then [d/, d/b=2]" (526 characters, hash 1cc85c49e01d87b8)
+(["d/", "d/b=2"], "a", "d/../a") -> "throws \"<here>/d/../a is inside <here>/a, so it cannot hold a c...then [d/, d/b=2]" (508 characters, hash 745bb21ffe769c3a)
+(["d/", "d/b=2"], "a", "d/b") -> "throws \"<here>/d/b exists already\"; then [d/, d/b=2]; undo thr...then [d/, d/b=2]" (469 characters, hash 613140cc2a9ce939)
+(["d/", "d/b=2"], "a", "x") -> "throws \"<here>/a: cannot be copied to <here>/x: The system cann...then [d/, d/b=2]" (526 characters, hash 42be5ad0d5eee31e)
+(["d/", "d/b=2"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be copied to <here>/a: The system ...then [d/, d/b=2]" (530 characters, hash a932dbf54f993c66)
+(["d/", "d/b=2"], "b", "a") -> "throws \"<here>/b: cannot be copied to <here>/a: The system cann...then [d/, d/b=2]" (526 characters, hash 554a7f169527d844)
+(["d/", "d/b=2"], "d/../a", "a") -> "throws \"<here>/a is inside <here>/d/../a, so it cannot hold a c...then [d/, d/b=2]" (508 characters, hash 97bd997bb8bc1582)
+(["d/", "d/b=2"], "d/b", "a") -> "done; then [a=2, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a=2, d/, d/b=2]"
+(["d/", "d/b=2"], "x", "a") -> "throws \"<here>/x: cannot be copied to <here>/a: The system cann...then [d/, d/b=2]" (526 characters, hash 2cb98ad6cd39639e)
+(["d/"], "", "a") -> "throws \"<here>/a is inside <here>/, so it cannot hold a copy of...ged\"; then [d/]" (481 characters, hash c3b4ca6c0911c501)
+(["d/"], "a", "") -> "throws \"<here>/ exists already\"; then [d/]; undo throws \"noth...ged\"; then [d/]" (445 characters, hash 344205e4faf78a40)
+(["d/"], "a", "a") -> "throws \"<here>/a is inside <here>/a, so it cannot hold a copy o...ged\"; then [d/]" (482 characters, hash 20a9990ef232e934)
+(["d/"], "a", "a.tmp") -> "throws \"<here>/a: cannot be copied to <here>/a.tmp: The system ...ged\"; then [d/]" (509 characters, hash 00d0601a8a749af0)
+(["d/"], "a", "b") -> "throws \"<here>/a: cannot be copied to <here>/b: The system cann...ged\"; then [d/]" (505 characters, hash cbcb3850400bcce6)
+(["d/"], "a", "d/../a") -> "throws \"<here>/d/../a is inside <here>/a, so it cannot hold a c...ged\"; then [d/]" (487 characters, hash 797c4e634ad557e8)
+(["d/"], "a", "d/b") -> "throws \"<here>/a: cannot be copied to <here>/d/b: The system ca...ged\"; then [d/]" (507 characters, hash a79003b93dc02d01)
+(["d/"], "a", "x") -> "throws \"<here>/a: cannot be copied to <here>/x: The system cann...ged\"; then [d/]" (505 characters, hash 547764ffd969cab4)
+(["d/"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be copied to <here>/a: The system ...ged\"; then [d/]" (509 characters, hash 5d69a997fad8475c)
+(["d/"], "b", "a") -> "throws \"<here>/b: cannot be copied to <here>/a: The system cann...ged\"; then [d/]" (505 characters, hash a56bcdd0172ec87a)
+(["d/"], "d/../a", "a") -> "throws \"<here>/a is inside <here>/d/../a, so it cannot hold a c...ged\"; then [d/]" (487 characters, hash ee38f48f29564130)
+(["d/"], "d/b", "a") -> "throws \"<here>/d/b: cannot be copied to <here>/a: The system ca...ged\"; then [d/]" (507 characters, hash c92e6403179908f1)
+(["d/"], "x", "a") -> "throws \"<here>/x: cannot be copied to <here>/a: The system cann...ged\"; then [d/]" (505 characters, hash 5a1af025807b9034)
+(["d/e/f=3"], "", "a") -> "throws \"<here>/a is inside <here>/, so it cannot hold a copy of..., d/e/, d/e/f=3]" (526 characters, hash 84d837f84bfd0f29)
+(["d/e/f=3"], "a", "") -> "throws \"<here>/ exists already\"; then [d/, d/e/, d/e/f=3]; und..., d/e/, d/e/f=3]" (490 characters, hash eccddcaea2583c12)
+(["d/e/f=3"], "a", "a") -> "throws \"<here>/a is inside <here>/a, so it cannot hold a copy o..., d/e/, d/e/f=3]" (527 characters, hash 1fde9039e0a6b59e)
+(["d/e/f=3"], "a", "a.tmp") -> "throws \"<here>/a: cannot be copied to <here>/a.tmp: The system ..., d/e/, d/e/f=3]" (554 characters, hash 0b9b4f881f02cea2)
+(["d/e/f=3"], "a", "b") -> "throws \"<here>/a: cannot be copied to <here>/b: The system cann..., d/e/, d/e/f=3]" (550 characters, hash fb5b2ac7e3540464)
+(["d/e/f=3"], "a", "d/../a") -> "throws \"<here>/d/../a is inside <here>/a, so it cannot hold a c..., d/e/, d/e/f=3]" (532 characters, hash 9a4221cb9901249a)
+(["d/e/f=3"], "a", "d/b") -> "throws \"<here>/a: cannot be copied to <here>/d/b: The system ca..., d/e/, d/e/f=3]" (552 characters, hash 4f231d8751924729)
+(["d/e/f=3"], "a", "x") -> "throws \"<here>/a: cannot be copied to <here>/x: The system cann..., d/e/, d/e/f=3]" (550 characters, hash 0a45a31e0a74ba1e)
+(["d/e/f=3"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be copied to <here>/a: The system ..., d/e/, d/e/f=3]" (554 characters, hash 1d9fba3bc374fd26)
+(["d/e/f=3"], "b", "a") -> "throws \"<here>/b: cannot be copied to <here>/a: The system cann..., d/e/, d/e/f=3]" (550 characters, hash ad75a92efa646550)
+(["d/e/f=3"], "d/../a", "a") -> "throws \"<here>/a is inside <here>/d/../a, so it cannot hold a c..., d/e/, d/e/f=3]" (532 characters, hash c397e98979be08e2)
+(["d/e/f=3"], "d/b", "a") -> "throws \"<here>/d/b: cannot be copied to <here>/a: The system ca..., d/e/, d/e/f=3]" (552 characters, hash d9ad23b957853839)
+(["d/e/f=3"], "x", "a") -> "throws \"<here>/x: cannot be copied to <here>/a: The system cann..., d/e/, d/e/f=3]" (550 characters, hash 66dcd5580ba46a9e)
+([], "", "a") -> "throws \"<here>/a is inside <here>/, so it cannot hold a copy of...anged\"; then []" (475 characters, hash 0f1f76292c11236c)
+([], "a", "") -> "throws \"<here>/ exists already\"; then []; undo throws \"nothin...anged\"; then []" (439 characters, hash 8d7e5b34d0f1383d)
+([], "a", "a") -> "throws \"<here>/a is inside <here>/a, so it cannot hold a copy o...anged\"; then []" (476 characters, hash ab55fa17be8dcc51)
+([], "a", "a.tmp") -> "throws \"<here>/a: cannot be copied to <here>/a.tmp: The system ...anged\"; then []" (503 characters, hash 54ed95c39318112d)
+([], "a", "b") -> "throws \"<here>/a: cannot be copied to <here>/b: The system cann...anged\"; then []" (499 characters, hash 167fd96ac05828f7)
+([], "a", "d/../a") -> "throws \"<here>/d/../a is inside <here>/a, so it cannot hold a c...anged\"; then []" (481 characters, hash 87b0af29295bc415)
+([], "a", "d/b") -> "throws \"<here>/a: cannot be copied to <here>/d/b: The system ca...ged\"; then [d/]" (507 characters, hash a79003b93dc02d01)
+([], "a", "x") -> "throws \"<here>/a: cannot be copied to <here>/x: The system cann...anged\"; then []" (499 characters, hash 3cde4bd46ee7b9d1)
+([], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be copied to <here>/a: The system ...anged\"; then []" (503 characters, hash b4df5fcd9328c069)
+([], "b", "a") -> "throws \"<here>/b: cannot be copied to <here>/a: The system cann...anged\"; then []" (499 characters, hash 4c6a9028a39e37fb)
+([], "d/../a", "a") -> "throws \"<here>/a is inside <here>/d/../a, so it cannot hold a c...anged\"; then []" (481 characters, hash 0e00b288967ac8ed)
+([], "d/b", "a") -> "throws \"<here>/d/b: cannot be copied to <here>/a: The system ca...anged\"; then []" (501 characters, hash 20d8faa16d1db047)
+([], "x", "a") -> "throws \"<here>/x: cannot be copied to <here>/a: The system cann...anged\"; then []" (499 characters, hash d18c546c6e13ab51)
+~(["a=1", "a.tmp=mine"], "a/b", "a.tmp") -> "throws \"<here>/a.tmp exists already\"; then [a.tmp=mine, a=1]; ...a.tmp=mine, a=1]" (489 characters, hash 42882ebf5a755540)
+~(["a=1", "a.tmp=mine"], "d/b", "a.tmp") -> "throws \"<here>/a.tmp exists already\"; then [a.tmp=mine, a=1]; ...a.tmp=mine, a=1]" (489 characters, hash 42882ebf5a755540)
+~(["a=1", "a.tmp=mine"], "d/e", "x") -> "throws \"<here>/d/e: cannot be copied to <here>/x: The system ca...a.tmp=mine, a=1]" (546 characters, hash 77547846a055d466)
+~(["a=1", "b=2"], "", "d/e/f") -> "throws \"<here>/d/e/f is inside <here>/, so it cannot hold a cop... then [a=1, b=2]" (503 characters, hash 7b0b4c0d6012bd90)
+~(["a=1", "b=2"], "a", "d") -> "done; then [a=1, b=2, d=1]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d=1]"
+~(["a=1", "b=2"], "d/../a", "d/e") -> "done; then [a=1, b=2, d/, d/e=1]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/e=1]"
+~(["a=1", "b=2"], "d/e/f", "d.tmp") -> "throws \"<here>/d/e/f: cannot be copied to <here>/d.tmp: The sys... then [a=1, b=2]" (531 characters, hash a42e9de52302da21)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp", "d.tmp") -> "throws \"<here>/a.tmp: cannot be copied to <here>/d.tmp: The sys...x.tmp/keep=mine]" (591 characters, hash 91464f48c37f8171)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d", "d/e/f") -> "throws \"<here>/d/e/f is inside <here>/d, so it cannot hold a co...x.tmp/keep=mine]" (564 characters, hash a8168f5ac1c512dc)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/x", "x") -> "throws \"<here>/d/x: cannot be copied to <here>/x: The system ca...x.tmp/keep=mine]" (585 characters, hash c70ab6b8ec2bb8c6)
+~(["a=1"], "d/x", "d") -> "throws \"<here>/d/x: cannot be copied to <here>/d: The system ca...ed\"; then [a=1]" (510 characters, hash a9d634dac118c647)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp", "a.tmp") -> "throws \"<here>/a.tmp is inside <here>/a.tmp, so it cannot hold ...mine, d/, d/b=2]" (586 characters, hash 2ea7307899e41a47)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp", "d/x") -> "throws \"<here>/a.tmp: cannot be copied to <here>/d/x: The syste...mine, d/, d/b=2]" (607 characters, hash cafca6d58ea33dc1)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b", "d/x") -> "throws \"<here>/b: cannot be copied to <here>/d/x: The system ca...mine, d/, d/b=2]" (603 characters, hash f287eb1e5cf559f7)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d.tmp", "d.tmp") -> "throws \"<here>/d.tmp exists already\"; then [d.tmp/, d.tmp/keep...mine, d/, d/b=2]" (546 characters, hash ff8229c5cdb4063a)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d.tmp", "d/b") -> "throws \"<here>/d/b exists already\"; then [d.tmp/, d.tmp/keep=m...mine, d/, d/b=2]" (544 characters, hash e07ee505189f4bac)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d.tmp", "d/x") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/x/, d/x/keep=m..., d/x/keep=mine]" (197 characters, hash 3f22ed40ea748fff)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e/f", "a") -> "throws \"<here>/d/e/f: cannot be copied to <here>/a: The system ...mine, d/, d/b=2]" (605 characters, hash 18af51848c872467)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x", "") -> "throws \"<here>/ exists already\"; then [d.tmp/, d.tmp/keep=mine...mine, d/, d/b=2]" (541 characters, hash 81d3972184793fdd)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x", "d/e/f") -> "throws \"<here>/x: cannot be copied to <here>/d/e/f: The system ...d/, d/b=2, d/e/]" (623 characters, hash 25f9341e8a736a66)
+~(["d/", "d/b=2"], "a.tmp", "d/e") -> "throws \"<here>/a.tmp: cannot be copied to <here>/d/e: The syste...then [d/, d/b=2]" (532 characters, hash 6121d6bfc40afd6f)
+~(["d/", "d/b=2"], "d/../a", "d/b") -> "throws \"<here>/d/b exists already\"; then [d/, d/b=2]; undo thr...then [d/, d/b=2]" (469 characters, hash 613140cc2a9ce939)
+~(["d/", "d/b=2"], "x", "d/e/f") -> "throws \"<here>/x: cannot be copied to <here>/d/e/f: The system ...d/, d/b=2, d/e/]" (548 characters, hash 3dfdc469c305cfbf)
+~(["d/"], "a.tmp", "") -> "throws \"<here>/ exists already\"; then [d/]; undo throws \"noth...ged\"; then [d/]" (445 characters, hash 344205e4faf78a40)
+~(["d/"], "a.tmp", "a/b") -> "throws \"<here>/a.tmp: cannot be copied to <here>/a/b: The syste..."; then [a/, d/]" (523 characters, hash a0a8fb3abbd332c5)
+~(["d/"], "d", "d.tmp") -> "done; then [d.tmp/, d/]; undo done; then [d/]; redo done; then [d.tmp/, d/]"
+~(["d/"], "d.tmp", "d/b") -> "throws \"<here>/d.tmp: cannot be copied to <here>/d/b: The syste...ged\"; then [d/]" (511 characters, hash 0763254e04907d6d)
+~(["d/"], "d/../a", "a/b") -> "throws \"<here>/a/b is inside <here>/d/../a, so it cannot hold a...ged\"; then [d/]" (489 characters, hash 48722aedfcd891bd)
+~(["d/"], "d/e", "") -> "throws \"<here>/ exists already\"; then [d/]; undo throws \"noth...ged\"; then [d/]" (445 characters, hash 344205e4faf78a40)
+~(["d/"], "x", "b") -> "throws \"<here>/x: cannot be copied to <here>/b: The system cann...ged\"; then [d/]" (505 characters, hash e0493e66cf290661)
+~(["d/"], "x", "d.tmp") -> "throws \"<here>/x: cannot be copied to <here>/d.tmp: The system ...ged\"; then [d/]" (509 characters, hash ddb03842a7b5d46c)
+~(["d/e/f=3"], "a", "d.tmp") -> "throws \"<here>/a: cannot be copied to <here>/d.tmp: The system ..., d/e/, d/e/f=3]" (554 characters, hash c0143e37c6f2c7db)
+~(["d/e/f=3"], "a.tmp", "d/../a") -> "throws \"<here>/a.tmp: cannot be copied to <here>/d/../a: The sy..., d/e/, d/e/f=3]" (559 characters, hash 4ccff7d55ff310ee)
+~(["d/e/f=3"], "a/b", "x") -> "throws \"<here>/a/b: cannot be copied to <here>/x: The system ca..., d/e/, d/e/f=3]" (552 characters, hash e949439a47a6c970)
+~(["d/e/f=3"], "d", "d/e") -> "throws \"<here>/d/e exists already\"; then [d/, d/e/, d/e/f=3]; ..., d/e/, d/e/f=3]" (493 characters, hash 2ddb52d31cd2d0e0)
+~(["d/e/f=3"], "d.tmp", "d/e/f") -> "throws \"<here>/d/e/f exists already\"; then [d/, d/e/, d/e/f=3]..., d/e/, d/e/f=3]" (495 characters, hash 484916079145c03d)
+~(["d/e/f=3"], "d/../a", "x") -> "throws \"<here>/d/../a: cannot be copied to <here>/x: The system..., d/e/, d/e/f=3]" (555 characters, hash 0045e949efa7958a)
+~(["d/e/f=3"], "d/e", "d/e/f") -> "throws \"<here>/d/e/f exists already\"; then [d/, d/e/, d/e/f=3]..., d/e/, d/e/f=3]" (495 characters, hash 484916079145c03d)
+~([], "b", "d/e/f") -> "throws \"<here>/b: cannot be copied to <here>/d/e/f: The system ... then [d/, d/e/]" (527 characters, hash 3a047ff5e075f1e5)
+~([], "d/e/f", "") -> "throws \"<here>/ exists already\"; then []; undo throws \"nothin...anged\"; then []" (439 characters, hash 8d7e5b34d0f1383d)
+~([], "x", "d/b") -> "throws \"<here>/x: cannot be copied to <here>/d/b: The system ca...ged\"; then [d/]" (507 characters, hash b4e9e699665077be)
+
+## Undo.cpp/a folder made
+(["a=1", "a.tmp=mine"], "") -> "throws \"<here>/ exists already\"; then [a.tmp=mine, a=1]; undo ...a.tmp=mine, a=1]" (484 characters, hash 8a02179b5bb3965e)
+(["a=1", "a.tmp=mine"], "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "a.tmp") -> "throws \"<here>/a.tmp exists already\"; then [a.tmp=mine, a=1]; ...a.tmp=mine, a=1]" (489 characters, hash 42882ebf5a755540)
+(["a=1", "a.tmp=mine"], "a/b") -> "throws \"<here>/a/b: cannot be made: Cannot create a file when t...a.tmp=mine, a=1]" (541 characters, hash 72c993a8ec651a0e)
+(["a=1", "a.tmp=mine"], "b") -> "done; then [a.tmp=mine, a=1, b/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, b/]"
+(["a=1", "a.tmp=mine"], "d") -> "done; then [a.tmp=mine, a=1, d/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/]"
+(["a=1", "a.tmp=mine"], "d.tmp") -> "done; then [a.tmp=mine, a=1, d.tmp/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d.tmp/]"
+(["a=1", "a.tmp=mine"], "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a.tmp=mine, a=1];...a.tmp=mine, a=1]" (490 characters, hash b7325607eea663cb)
+(["a=1", "a.tmp=mine"], "d/b") -> "done; then [a.tmp=mine, a=1, d/, d/b/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/b/]"
+(["a=1", "a.tmp=mine"], "d/e") -> "done; then [a.tmp=mine, a=1, d/, d/e/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/e/]"
+(["a=1", "a.tmp=mine"], "d/e/f") -> "done; then [a.tmp=mine, a=1, d/, d/e/, d/e/f/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/e/, d/e/f/]"
+(["a=1", "a.tmp=mine"], "d/x") -> "done; then [a.tmp=mine, a=1, d/, d/x/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/x/]"
+(["a=1", "a.tmp=mine"], "x") -> "done; then [a.tmp=mine, a=1, x/]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, x/]"
+(["a=1", "b=2"], "") -> "throws \"<here>/ exists already\"; then [a=1, b=2]; undo throws ... then [a=1, b=2]" (463 characters, hash c41e88e644df50ab)
+(["a=1", "b=2"], "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "a.tmp") -> "done; then [a.tmp/, a=1, b=2]; undo done; then [a=1, b=2]; redo done; then [a.tmp/, a=1, b=2]"
+(["a=1", "b=2"], "a/b") -> "throws \"<here>/a/b: cannot be made: Cannot create a file when t... then [a=1, b=2]" (520 characters, hash 0da20ed27046f91b)
+(["a=1", "b=2"], "b") -> "throws \"<here>/b exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 9743befefee17283)
+(["a=1", "b=2"], "d") -> "done; then [a=1, b=2, d/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/]"
+(["a=1", "b=2"], "d.tmp") -> "done; then [a=1, b=2, d.tmp/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d.tmp/]"
+(["a=1", "b=2"], "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, b=2]; undo t... then [a=1, b=2]" (469 characters, hash 62167ec773925bf0)
+(["a=1", "b=2"], "d/b") -> "done; then [a=1, b=2, d/, d/b/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/b/]"
+(["a=1", "b=2"], "d/e") -> "done; then [a=1, b=2, d/, d/e/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/e/]"
+(["a=1", "b=2"], "d/e/f") -> "done; then [a=1, b=2, d/, d/e/, d/e/f/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/e/, d/e/f/]"
+(["a=1", "b=2"], "d/x") -> "done; then [a=1, b=2, d/, d/x/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/x/]"
+(["a=1", "b=2"], "x") -> "done; then [a=1, b=2, x/]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, x/]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "") -> "throws \"<here>/ exists already\"; then [a=1, x.tmp/, x.tmp/keep...x.tmp/keep=mine]" (523 characters, hash ae7b5366aed89555)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp") -> "done; then [a.tmp/, a=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a.tmp/, a=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a/b") -> "throws \"<here>/a/b: cannot be made: Cannot create a file when t...x.tmp/keep=mine]" (580 characters, hash bd65b0ae282ea085)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "b") -> "done; then [a=1, b/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, b/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d") -> "done; then [a=1, d/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d.tmp") -> "done; then [a=1, d.tmp/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d.tmp/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, x.tmp/, x.tm...x.tmp/keep=mine]" (529 characters, hash fa2c16379d2f29ea)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/b") -> "done; then [a=1, d/, d/b/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d/, d/b/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/e") -> "done; then [a=1, d/, d/e/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d/, d/e/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/e/f") -> "done; then [a=1, d/, d/e/, d/e/f/, x.tmp/, x.tmp/keep=mine]; und...x.tmp/keep=mine]" (173 characters, hash 22c4d9b7f4bb6189)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/x") -> "done; then [a=1, d/, d/x/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d/, d/x/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "x") -> "done; then [a=1, x.tmp/, x.tmp/keep=mine, x/]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, x.tmp/, x.tmp/keep=mine, x/]"
+(["a=1"], "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a.tmp") -> "done; then [a.tmp/, a=1]; undo done; then [a=1]; redo done; then [a.tmp/, a=1]"
+(["a=1"], "a/b") -> "throws \"<here>/a/b: cannot be made: Cannot create a file when t...ed\"; then [a=1]" (505 characters, hash 424c9c67ce1b66fe)
+(["a=1"], "b") -> "done; then [a=1, b/]; undo done; then [a=1]; redo done; then [a=1, b/]"
+(["a=1"], "d") -> "done; then [a=1, d/]; undo done; then [a=1]; redo done; then [a=1, d/]"
+(["a=1"], "d.tmp") -> "done; then [a=1, d.tmp/]; undo done; then [a=1]; redo done; then [a=1, d.tmp/]"
+(["a=1"], "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/b") -> "done; then [a=1, d/, d/b/]; undo done; then [a=1]; redo done; then [a=1, d/, d/b/]"
+(["a=1"], "d/e") -> "done; then [a=1, d/, d/e/]; undo done; then [a=1]; redo done; then [a=1, d/, d/e/]"
+(["a=1"], "d/e/f") -> "done; then [a=1, d/, d/e/, d/e/f/]; undo done; then [a=1]; redo done; then [a=1, d/, d/e/, d/e/f/]"
+(["a=1"], "d/x") -> "done; then [a=1, d/, d/x/]; undo done; then [a=1]; redo done; then [a=1, d/, d/x/]"
+(["a=1"], "x") -> "done; then [a=1, x/]; undo done; then [a=1]; redo done; then [a=1, x/]"
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "") -> "throws \"<here>/ exists already\"; then [d.tmp/, d.tmp/keep=mine...mine, d/, d/b=2]" (541 characters, hash 81d3972184793fdd)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a") -> "done; then [a/, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo done; ...mine, d/, d/b=2]" (163 characters, hash 4b3d316f0a6cef01)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp") -> "done; then [a.tmp/, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo do...mine, d/, d/b=2]" (171 characters, hash 07bac78aeaa7e5bd)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a/b") -> "done; then [a/, a/b/, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo ...mine, d/, d/b=2]" (175 characters, hash 4428902c104c75e9)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b") -> "done; then [b/, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo done; ...mine, d/, d/b=2]" (163 characters, hash 1056b4b5fa769081)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d") -> "throws \"<here>/d exists already\"; then [d.tmp/, d.tmp/keep=min...mine, d/, d/b=2]" (542 characters, hash e4ab999a956020df)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d.tmp") -> "throws \"<here>/d.tmp exists already\"; then [d.tmp/, d.tmp/keep...mine, d/, d/b=2]" (546 characters, hash ff8229c5cdb4063a)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/../a") -> "done; then [a/, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo done; ...mine, d/, d/b=2]" (163 characters, hash 4b3d316f0a6cef01)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/b") -> "throws \"<here>/d/b exists already\"; then [d.tmp/, d.tmp/keep=m...mine, d/, d/b=2]" (544 characters, hash e07ee505189f4bac)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/e/]; undo done...d/, d/b=2, d/e/]" (167 characters, hash 3e483412f6d22865)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e/f") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/e/, d/e/f/]; u...2, d/e/, d/e/f/]" (183 characters, hash 9a707656d1acc9c1)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/x") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/x/]; undo done...d/, d/b=2, d/x/]" (167 characters, hash e1ac8334b9a15ced)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, x/]; undo done; ..., d/, d/b=2, x/]" (163 characters, hash d1a8791a37951cc1)
+(["d/", "d/b=2"], "") -> "throws \"<here>/ exists already\"; then [d/, d/b=2]; undo throws...then [d/, d/b=2]" (466 characters, hash ff2ae98a52ea8632)
+(["d/", "d/b=2"], "a") -> "done; then [a/, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a/, d/, d/b=2]"
+(["d/", "d/b=2"], "a.tmp") -> "done; then [a.tmp/, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a.tmp/, d/, d/b=2]"
+(["d/", "d/b=2"], "a/b") -> "done; then [a/, a/b/, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a/, a/b/, d/, d/b=2]"
+(["d/", "d/b=2"], "b") -> "done; then [b/, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [b/, d/, d/b=2]"
+(["d/", "d/b=2"], "d") -> "throws \"<here>/d exists already\"; then [d/, d/b=2]; undo throw...then [d/, d/b=2]" (467 characters, hash 3b005d5f38197fa8)
+(["d/", "d/b=2"], "d.tmp") -> "done; then [d.tmp/, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [d.tmp/, d/, d/b=2]"
+(["d/", "d/b=2"], "d/../a") -> "done; then [a/, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a/, d/, d/b=2]"
+(["d/", "d/b=2"], "d/b") -> "throws \"<here>/d/b exists already\"; then [d/, d/b=2]; undo thr...then [d/, d/b=2]" (469 characters, hash 613140cc2a9ce939)
+(["d/", "d/b=2"], "d/e") -> "done; then [d/, d/b=2, d/e/]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, d/e/]"
+(["d/", "d/b=2"], "d/e/f") -> "done; then [d/, d/b=2, d/e/, d/e/f/]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, d/e/, d/e/f/]"
+(["d/", "d/b=2"], "d/x") -> "done; then [d/, d/b=2, d/x/]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, d/x/]"
+(["d/", "d/b=2"], "x") -> "done; then [d/, d/b=2, x/]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, x/]"
+(["d/"], "") -> "throws \"<here>/ exists already\"; then [d/]; undo throws \"noth...ged\"; then [d/]" (445 characters, hash 344205e4faf78a40)
+(["d/"], "a") -> "done; then [a/, d/]; undo done; then [d/]; redo done; then [a/, d/]"
+(["d/"], "a.tmp") -> "done; then [a.tmp/, d/]; undo done; then [d/]; redo done; then [a.tmp/, d/]"
+(["d/"], "a/b") -> "done; then [a/, a/b/, d/]; undo done; then [d/]; redo done; then [a/, a/b/, d/]"
+(["d/"], "b") -> "done; then [b/, d/]; undo done; then [d/]; redo done; then [b/, d/]"
+(["d/"], "d") -> "throws \"<here>/d exists already\"; then [d/]; undo throws \"not...ged\"; then [d/]" (446 characters, hash 494089ea0a08f976)
+(["d/"], "d.tmp") -> "done; then [d.tmp/, d/]; undo done; then [d/]; redo done; then [d.tmp/, d/]"
+(["d/"], "d/../a") -> "done; then [a/, d/]; undo done; then [d/]; redo done; then [a/, d/]"
+(["d/"], "d/b") -> "done; then [d/, d/b/]; undo done; then [d/]; redo done; then [d/, d/b/]"
+(["d/"], "d/e") -> "done; then [d/, d/e/]; undo done; then [d/]; redo done; then [d/, d/e/]"
+(["d/"], "d/e/f") -> "done; then [d/, d/e/, d/e/f/]; undo done; then [d/]; redo done; then [d/, d/e/, d/e/f/]"
+(["d/"], "d/x") -> "done; then [d/, d/x/]; undo done; then [d/]; redo done; then [d/, d/x/]"
+(["d/"], "x") -> "done; then [d/, x/]; undo done; then [d/]; redo done; then [d/, x/]"
+(["d/e/f=3"], "") -> "throws \"<here>/ exists already\"; then [d/, d/e/, d/e/f=3]; und..., d/e/, d/e/f=3]" (490 characters, hash eccddcaea2583c12)
+(["d/e/f=3"], "a") -> "done; then [a/, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a/, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "a.tmp") -> "done; then [a.tmp/, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a.tmp/, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "a/b") -> "done; then [a/, a/b/, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a/, a/b/, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "b") -> "done; then [b/, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [b/, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d") -> "throws \"<here>/d exists already\"; then [d/, d/e/, d/e/f=3]; un..., d/e/, d/e/f=3]" (491 characters, hash 83b0aa486b537c14)
+(["d/e/f=3"], "d.tmp") -> "done; then [d.tmp/, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d.tmp/, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d/../a") -> "done; then [a/, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a/, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d/b") -> "done; then [d/, d/b/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/b/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d/e") -> "throws \"<here>/d/e exists already\"; then [d/, d/e/, d/e/f=3]; ..., d/e/, d/e/f=3]" (493 characters, hash 2ddb52d31cd2d0e0)
+(["d/e/f=3"], "d/e/f") -> "throws \"<here>/d/e/f exists already\"; then [d/, d/e/, d/e/f=3]..., d/e/, d/e/f=3]" (495 characters, hash 484916079145c03d)
+(["d/e/f=3"], "d/x") -> "done; then [d/, d/e/, d/e/f=3, d/x/]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/e/, d/e/f=3, d/x/]"
+(["d/e/f=3"], "x") -> "done; then [d/, d/e/, d/e/f=3, x/]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/e/, d/e/f=3, x/]"
+([], "") -> "throws \"<here>/ exists already\"; then []; undo throws \"nothin...anged\"; then []" (439 characters, hash 8d7e5b34d0f1383d)
+([], "a") -> "done; then [a/]; undo done; then []; redo done; then [a/]"
+([], "a.tmp") -> "done; then [a.tmp/]; undo done; then []; redo done; then [a.tmp/]"
+([], "a/b") -> "done; then [a/, a/b/]; undo done; then []; redo done; then [a/, a/b/]"
+([], "b") -> "done; then [b/]; undo done; then []; redo done; then [b/]"
+([], "d") -> "done; then [d/]; undo done; then []; redo done; then [d/]"
+([], "d.tmp") -> "done; then [d.tmp/]; undo done; then []; redo done; then [d.tmp/]"
+([], "d/../a") -> "done; then [a/, d/]; undo done; then [d/]; redo done; then [a/, d/]"
+([], "d/b") -> "done; then [d/, d/b/]; undo done; then []; redo done; then [d/, d/b/]"
+([], "d/e") -> "done; then [d/, d/e/]; undo done; then []; redo done; then [d/, d/e/]"
+([], "d/e/f") -> "done; then [d/, d/e/, d/e/f/]; undo done; then []; redo done; then [d/, d/e/, d/e/f/]"
+([], "d/x") -> "done; then [d/, d/x/]; undo done; then []; redo done; then [d/, d/x/]"
+([], "x") -> "done; then [x/]; undo done; then []; redo done; then [x/]"
+
+## Undo.cpp/a remove
+(["a=1", "a.tmp=mine"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty....a.tmp=mine, a=1]" (517 characters, hash 1358902c10eeda5b)
+(["a=1", "a.tmp=mine"], "a") -> "done; then [a.tmp=mine]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine]"
+(["a=1", "a.tmp=mine"], "a.tmp") -> "done; then [a=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a=1]"
+(["a=1", "a.tmp=mine"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...a.tmp=mine, a=1]" (508 characters, hash ecfee03940e77e1d)
+(["a=1", "a.tmp=mine"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [a...a.tmp=mine, a=1]" (506 characters, hash 320432532865aa2d)
+(["a=1", "a.tmp=mine"], "d") -> "throws \"<here>/d: cannot be deleted: it is not there\"; then [a...a.tmp=mine, a=1]" (506 characters, hash 062a54c63bfd1487)
+(["a=1", "a.tmp=mine"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the...a.tmp=mine, a=1]" (510 characters, hash 2702cdd691f78bc2)
+(["a=1", "a.tmp=mine"], "d/../a") -> "done; then [a.tmp=mine]; undo done; then [a.tmp=mine, a=1, d/]; redo done; then [a.tmp=mine, d/]"
+(["a=1", "a.tmp=mine"], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ...a.tmp=mine, a=1]" (508 characters, hash 948b00cf4022f1b4)
+(["a=1", "a.tmp=mine"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...a.tmp=mine, a=1]" (508 characters, hash 787cef9d9ed4ddc3)
+(["a=1", "a.tmp=mine"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...a.tmp=mine, a=1]" (510 characters, hash 5f3e2045257e70dc)
+(["a=1", "a.tmp=mine"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...a.tmp=mine, a=1]" (508 characters, hash 51a1da9231f6f132)
+(["a=1", "a.tmp=mine"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [a...a.tmp=mine, a=1]" (506 characters, hash ed17d4e85dc2c4fb)
+(["a=1", "b=2"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty.... then [a=1, b=2]" (496 characters, hash c7152b3695706f00)
+(["a=1", "b=2"], "a") -> "done; then [b=2]; undo done; then [a=1, b=2]; redo done; then [b=2]"
+(["a=1", "b=2"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the... then [a=1, b=2]" (489 characters, hash 62fc9d22f9b3d338)
+(["a=1", "b=2"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ... then [a=1, b=2]" (487 characters, hash 4885f6e2ca75a6f6)
+(["a=1", "b=2"], "b") -> "done; then [a=1]; undo done; then [a=1, b=2]; redo done; then [a=1]"
+(["a=1", "b=2"], "d") -> "throws \"<here>/d: cannot be deleted: it is not there\"; then [a... then [a=1, b=2]" (485 characters, hash 1101395d98dc44c4)
+(["a=1", "b=2"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the... then [a=1, b=2]" (489 characters, hash 6cb867bc6b279807)
+(["a=1", "b=2"], "d/../a") -> "done; then [b=2]; undo done; then [a=1, b=2, d/]; redo done; then [b=2, d/]"
+(["a=1", "b=2"], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ... then [a=1, b=2]" (487 characters, hash 6a3cbb7eadc9f2a5)
+(["a=1", "b=2"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ... then [a=1, b=2]" (487 characters, hash 9ebc0eb4a5980fa8)
+(["a=1", "b=2"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the... then [a=1, b=2]" (489 characters, hash 1fa96202440973ad)
+(["a=1", "b=2"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ... then [a=1, b=2]" (487 characters, hash 5193dd6d0a008f77)
+(["a=1", "b=2"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [a... then [a=1, b=2]" (485 characters, hash a22518d72c9205a0)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty....x.tmp/keep=mine]" (556 characters, hash 9e156bcb63ec7f7a)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a") -> "done; then [x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the...x.tmp/keep=mine]" (549 characters, hash 646787850bbf2b62)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...x.tmp/keep=mine]" (547 characters, hash 4d00fcdea29e6dd8)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [a...x.tmp/keep=mine]" (545 characters, hash 58c73084387dca68)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d") -> "throws \"<here>/d: cannot be deleted: it is not there\"; then [a...x.tmp/keep=mine]" (545 characters, hash 68c39978998c94ee)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the...x.tmp/keep=mine]" (549 characters, hash 19b4a80021dace91)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/../a") -> "done; then [x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, d/, x.tmp/, x.tmp/keep=mine]; redo done; then [d/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ...x.tmp/keep=mine]" (547 characters, hash 691b8fe2e490154f)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...x.tmp/keep=mine]" (547 characters, hash 7b1a1b59ddee8692)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...x.tmp/keep=mine]" (549 characters, hash eb5c2cbfd1cb2d87)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...x.tmp/keep=mine]" (547 characters, hash 221af3fed19a1941)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [a...x.tmp/keep=mine]" (545 characters, hash a85997395261609a)
+(["a=1"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty....ed\"; then [a=1]" (481 characters, hash b8fc4bfc2cd38137)
+(["a=1"], "a") -> "done; then no folder; undo done; then [a=1]; redo done; then no folder"
+(["a=1"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the...ed\"; then [a=1]" (474 characters, hash d3fdbdc7821a6e7f)
+(["a=1"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...ed\"; then [a=1]" (472 characters, hash b27a1de703e0fb31)
+(["a=1"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [a...ed\"; then [a=1]" (470 characters, hash a8666a04b99b38a1)
+(["a=1"], "d") -> "throws \"<here>/d: cannot be deleted: it is not there\"; then [a...ed\"; then [a=1]" (470 characters, hash 6858a33bcdb26123)
+(["a=1"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the...ed\"; then [a=1]" (474 characters, hash 6425c7e3c0d5ef92)
+(["a=1"], "d/../a") -> "done; then no folder; undo done; then [a=1, d/]; redo done; then [d/]"
+(["a=1"], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ...ed\"; then [a=1]" (472 characters, hash 915120b2cae67484)
+(["a=1"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...ed\"; then [a=1]" (472 characters, hash ea5cd35aba4f9b4f)
+(["a=1"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...ed\"; then [a=1]" (474 characters, hash 03f48bc98ef5721c)
+(["a=1"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...ed\"; then [a=1]" (472 characters, hash ec5afa76674708a2)
+(["a=1"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [a...ed\"; then [a=1]" (470 characters, hash 85e00fd7d7587857)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty....mine, d/, d/b=2]" (574 characters, hash f6635091179077b2)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a") -> "throws \"<here>/a: cannot be deleted: it is not there\"; then [d...mine, d/, d/b=2]" (563 characters, hash c63a89fda934aa65)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the...mine, d/, d/b=2]" (567 characters, hash 97a11294e02e25ca)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...mine, d/, d/b=2]" (565 characters, hash 1643f8c8aae112c8)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [d...mine, d/, d/b=2]" (563 characters, hash a4ce2f13cc17db98)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d") -> "throws \"<here>/d: cannot be deleted: The directory is not empty...mine, d/, d/b=2]" (575 characters, hash 700a7f8077724320)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: The directory is not e...mine, d/, d/b=2]" (579 characters, hash 82f8c8923e93acab)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/../a") -> "throws \"<here>/d/../a: cannot be deleted: it is not there\"; th...mine, d/, d/b=2]" (568 characters, hash c7221f0b116ae1f9)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/b") -> "done; then [d.tmp/, d.tmp/keep=mine]; undo done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2]; redo done; then [d.tmp/, d.tmp/keep=mine]"
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...mine, d/, d/b=2]" (565 characters, hash 1a10959196f67dfa)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...mine, d/, d/b=2]" (567 characters, hash ff137ce4118cbc4f)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...mine, d/, d/b=2]" (565 characters, hash 90cc93618253f2a1)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [d...mine, d/, d/b=2]" (563 characters, hash f30bf32a1b2963d2)
+(["d/", "d/b=2"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty....then [d/, d/b=2]" (499 characters, hash c264f7a7aa434563)
+(["d/", "d/b=2"], "a") -> "throws \"<here>/a: cannot be deleted: it is not there\"; then [d...then [d/, d/b=2]" (488 characters, hash f2bd9bbc5fa4e3da)
+(["d/", "d/b=2"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the...then [d/, d/b=2]" (492 characters, hash b9f746eaf9e84f5b)
+(["d/", "d/b=2"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...then [d/, d/b=2]" (490 characters, hash 4dfeb678d84ebf1d)
+(["d/", "d/b=2"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [d...then [d/, d/b=2]" (488 characters, hash 0aa898742b32d3cd)
+(["d/", "d/b=2"], "d") -> "throws \"<here>/d: cannot be deleted: The directory is not empty...then [d/, d/b=2]" (500 characters, hash 735237a8812cb035)
+(["d/", "d/b=2"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the...then [d/, d/b=2]" (492 characters, hash b711ced1a9b41ebe)
+(["d/", "d/b=2"], "d/../a") -> "throws \"<here>/d/../a: cannot be deleted: it is not there\"; th...then [d/, d/b=2]" (493 characters, hash 03d9c382858c5046)
+(["d/", "d/b=2"], "d/b") -> "done; then []; undo done; then [d/, d/b=2]; redo done; then []"
+(["d/", "d/b=2"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...then [d/, d/b=2]" (490 characters, hash 769b8fb9a7b544ab)
+(["d/", "d/b=2"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...then [d/, d/b=2]" (492 characters, hash 349b99e4aaf9ef38)
+(["d/", "d/b=2"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...then [d/, d/b=2]" (490 characters, hash 78e54064d17674ce)
+(["d/", "d/b=2"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [d...then [d/, d/b=2]" (488 characters, hash 2158f3f2148e5183)
+(["d/"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty....ged\"; then [d/]" (478 characters, hash d07aace1b2dbb29f)
+(["d/"], "a") -> "throws \"<here>/a: cannot be deleted: it is not there\"; then [d...ged\"; then [d/]" (467 characters, hash 10f918e4d8fb8008)
+(["d/"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the...ged\"; then [d/]" (471 characters, hash 6536f93ef4323857)
+(["d/"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...ged\"; then [d/]" (469 characters, hash cac74e453fe56e31)
+(["d/"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [d...ged\"; then [d/]" (467 characters, hash 68624575c90075c1)
+(["d/"], "d") -> "done; then no folder; undo done; then [d/]; redo done; then no folder"
+(["d/"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the...ged\"; then [d/]" (471 characters, hash 472262c34f4f11d4)
+(["d/"], "d/../a") -> "throws \"<here>/d/../a: cannot be deleted: it is not there\"; th...ged\"; then [d/]" (472 characters, hash 80c085b9e8b537bc)
+(["d/"], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ...ged\"; then [d/]" (469 characters, hash 98cc2f126ffea09e)
+(["d/"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...ged\"; then [d/]" (469 characters, hash 7ba3f63a7ae70707)
+(["d/"], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...ged\"; then [d/]" (471 characters, hash 1d5cfb71fa79ff66)
+(["d/"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...ged\"; then [d/]" (469 characters, hash 0086d93ad0ced704)
+(["d/"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [d...ged\"; then [d/]" (467 characters, hash 4392827628d17abf)
+(["d/e/f=3"], "") -> "throws \"<here>/: cannot be deleted: The directory is not empty...., d/e/, d/e/f=3]" (523 characters, hash 22254c2f7475fd13)
+(["d/e/f=3"], "a") -> "throws \"<here>/a: cannot be deleted: it is not there\"; then [d..., d/e/, d/e/f=3]" (512 characters, hash 766f98549c1bb3ba)
+(["d/e/f=3"], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the..., d/e/, d/e/f=3]" (516 characters, hash f31a71711a0239ab)
+(["d/e/f=3"], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ..., d/e/, d/e/f=3]" (514 characters, hash 642dac8d12974779)
+(["d/e/f=3"], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then [d..., d/e/, d/e/f=3]" (512 characters, hash 1b462d36d4278de9)
+(["d/e/f=3"], "d") -> "throws \"<here>/d: cannot be deleted: The directory is not empty..., d/e/, d/e/f=3]" (524 characters, hash fa9369a8e4765f91)
+(["d/e/f=3"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the..., d/e/, d/e/f=3]" (516 characters, hash 8601adda303cebbe)
+(["d/e/f=3"], "d/../a") -> "throws \"<here>/d/../a: cannot be deleted: it is not there\"; th..., d/e/, d/e/f=3]" (517 characters, hash 14df1eb12f04e486)
+(["d/e/f=3"], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ..., d/e/, d/e/f=3]" (514 characters, hash 8bfe3d434c9595bc)
+(["d/e/f=3"], "d/e") -> "throws \"<here>/d/e: cannot be deleted: The directory is not emp..., d/e/, d/e/f=3]" (526 characters, hash 6d650334d126ac35)
+(["d/e/f=3"], "d/e/f") -> "done; then [d/]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/]"
+(["d/e/f=3"], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ..., d/e/, d/e/f=3]" (514 characters, hash d33d0ab6b31e5b4e)
+(["d/e/f=3"], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then [d..., d/e/, d/e/f=3]" (512 characters, hash e2cbd7639a96a033)
+([], "") -> "done; then no folder; undo done; then []; redo done; then no folder"
+([], "a") -> "throws \"<here>/a: cannot be deleted: it is not there\"; then []...anged\"; then []" (461 characters, hash 30314666e47d7f35)
+([], "a.tmp") -> "throws \"<here>/a.tmp: cannot be deleted: it is not there\"; the...anged\"; then []" (465 characters, hash 345f9bdb6300e2d6)
+([], "a/b") -> "throws \"<here>/a/b: cannot be deleted: it is not there\"; then ...anged\"; then []" (463 characters, hash 5f2c5b73e2ead81c)
+([], "b") -> "throws \"<here>/b: cannot be deleted: it is not there\"; then []...anged\"; then []" (461 characters, hash 0239252f55034eac)
+([], "d") -> "throws \"<here>/d: cannot be deleted: it is not there\"; then []...anged\"; then []" (461 characters, hash 26bbe8954b0b519a)
+([], "d.tmp") -> "throws \"<here>/d.tmp: cannot be deleted: it is not there\"; the...anged\"; then []" (465 characters, hash 61ced912b31276f1)
+([], "d/../a") -> "throws \"<here>/d/../a: cannot be deleted: it is not there\"; th...anged\"; then []" (466 characters, hash b85958f0f99f3049)
+([], "d/b") -> "throws \"<here>/d/b: cannot be deleted: it is not there\"; then ...anged\"; then []" (463 characters, hash 27f37e9bfa75a3ff)
+([], "d/e") -> "throws \"<here>/d/e: cannot be deleted: it is not there\"; then ...anged\"; then []" (463 characters, hash 6faeeb357a6f2686)
+([], "d/e/f") -> "throws \"<here>/d/e/f: cannot be deleted: it is not there\"; the...anged\"; then []" (465 characters, hash cd17defb2c6bef77)
+([], "d/x") -> "throws \"<here>/d/x: cannot be deleted: it is not there\"; then ...anged\"; then []" (463 characters, hash 84685a33811acaa1)
+([], "x") -> "throws \"<here>/x: cannot be deleted: it is not there\"; then []...anged\"; then []" (461 characters, hash 10eeaa837b19e1ae)
+
+## Undo.cpp/a rename
+(["a=1", "a.tmp=mine"], "", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "a", "") -> "throws \"<here>/ exists already\"; then [a.tmp=mine, a=1]; undo ...a.tmp=mine, a=1]" (484 characters, hash 8a02179b5bb3965e)
+(["a=1", "a.tmp=mine"], "a", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "a", "a.tmp") -> "throws \"<here>/a.tmp exists already\"; then [a.tmp=mine, a=1]; ...a.tmp=mine, a=1]" (489 characters, hash 42882ebf5a755540)
+(["a=1", "a.tmp=mine"], "a", "b") -> "done; then [a.tmp=mine, b=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, b=1]"
+(["a=1", "a.tmp=mine"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a.tmp=mine, a=1];...a.tmp=mine, a=1]" (490 characters, hash b7325607eea663cb)
+(["a=1", "a.tmp=mine"], "a", "d/b") -> "done; then [a.tmp=mine, d/, d/b=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, d/, d/b=1]"
+(["a=1", "a.tmp=mine"], "a", "x") -> "done; then [a.tmp=mine, x=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, x=1]"
+(["a=1", "a.tmp=mine"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "b", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "a.tmp=mine"], "x", "a") -> "throws \"<here>/a exists already\"; then [a.tmp=mine, a=1]; undo...a.tmp=mine, a=1]" (485 characters, hash 0225f75c5e844c5f)
+(["a=1", "b=2"], "", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "a", "") -> "throws \"<here>/ exists already\"; then [a=1, b=2]; undo throws ... then [a=1, b=2]" (463 characters, hash c41e88e644df50ab)
+(["a=1", "b=2"], "a", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "a", "a.tmp") -> "done; then [a.tmp=1, b=2]; undo done; then [a=1, b=2]; redo done; then [a.tmp=1, b=2]"
+(["a=1", "b=2"], "a", "b") -> "throws \"<here>/b exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 9743befefee17283)
+(["a=1", "b=2"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, b=2]; undo t... then [a=1, b=2]" (469 characters, hash 62167ec773925bf0)
+(["a=1", "b=2"], "a", "d/b") -> "done; then [b=2, d/, d/b=1]; undo done; then [a=1, b=2]; redo done; then [b=2, d/, d/b=1]"
+(["a=1", "b=2"], "a", "x") -> "done; then [b=2, x=1]; undo done; then [a=1, b=2]; redo done; then [b=2, x=1]"
+(["a=1", "b=2"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "b", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "b=2"], "x", "a") -> "throws \"<here>/a exists already\"; then [a=1, b=2]; undo throws... then [a=1, b=2]" (464 characters, hash 733f27c4a327d57c)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "") -> "throws \"<here>/ exists already\"; then [a=1, x.tmp/, x.tmp/keep...x.tmp/keep=mine]" (523 characters, hash ae7b5366aed89555)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "a.tmp") -> "done; then [a.tmp=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a.tmp=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "b") -> "done; then [b=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [b=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, x.tmp/, x.tm...x.tmp/keep=mine]" (529 characters, hash fa2c16379d2f29ea)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "d/b") -> "done; then [d/, d/b=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [d/, d/b=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a", "x") -> "done; then [x.tmp/, x.tmp/keep=mine, x=1]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [x.tmp/, x.tmp/keep=mine, x=1]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "b", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "x", "a") -> "throws \"<here>/a exists already\"; then [a=1, x.tmp/, x.tmp/kee...x.tmp/keep=mine]" (524 characters, hash b526d8c7cc3d0ef6)
+(["a=1"], "", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "", "a.tmp") -> "throws \"<here>/: cannot be renamed to <here>/a.tmp: The paramet...ed\"; then [a=1]" (497 characters, hash 179ce43348a98c17)
+(["a=1"], "", "b") -> "throws \"<here>/: cannot be renamed to <here>/b: The parameter i...ed\"; then [a=1]" (493 characters, hash fbf266ef7c99ec9d)
+(["a=1"], "", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "", "d/b") -> "throws \"<here>/: cannot be renamed to <here>/d/b: Access is den...; then [a=1, d/]" (497 characters, hash 8b68fb85a0bc361f)
+(["a=1"], "", "x") -> "throws \"<here>/: cannot be renamed to <here>/x: The parameter i...ed\"; then [a=1]" (493 characters, hash 5ac96ec87eb161d7)
+(["a=1"], "a", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a", "a.tmp") -> "done; then [a.tmp=1]; undo done; then [a=1]; redo done; then [a.tmp=1]"
+(["a=1"], "a", "a/b") -> "throws \"<here>/a: cannot be renamed to <here>/a/b: Cannot creat...ed\"; then [a=1]" (520 characters, hash 7442d5a5b8af99a6)
+(["a=1"], "a", "b") -> "done; then [b=1]; undo done; then [a=1]; redo done; then [b=1]"
+(["a=1"], "a", "d") -> "done; then [d=1]; undo done; then [a=1]; redo done; then [d=1]"
+(["a=1"], "a", "d.tmp") -> "done; then [d.tmp=1]; undo done; then [a=1]; redo done; then [d.tmp=1]"
+(["a=1"], "a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "a", "d/b") -> "done; then [d/, d/b=1]; undo done; then [a=1]; redo done; then [d/, d/b=1]"
+(["a=1"], "a", "d/e") -> "done; then [d/, d/e=1]; undo done; then [a=1]; redo done; then [d/, d/e=1]"
+(["a=1"], "a", "d/e/f") -> "done; then [d/, d/e/, d/e/f=1]; undo done; then [a=1]; redo done; then [d/, d/e/, d/e/f=1]"
+(["a=1"], "a", "d/x") -> "done; then [d/, d/x=1]; undo done; then [a=1]; redo done; then [d/, d/x=1]"
+(["a=1"], "a", "x") -> "done; then [x=1]; undo done; then [a=1]; redo done; then [x=1]"
+(["a=1"], "a.tmp", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a.tmp", "a.tmp") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/a.tmp: The sy...ed\"; then [a=1]" (517 characters, hash 0d9a4876af8daa37)
+(["a=1"], "a.tmp", "b") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/b: The system...ed\"; then [a=1]" (513 characters, hash 187ff74c33c9c57d)
+(["a=1"], "a.tmp", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "a.tmp", "d/b") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/d/b: The syst...; then [a=1, d/]" (527 characters, hash 62e1ab8e4074050f)
+(["a=1"], "a.tmp", "x") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/x: The system...ed\"; then [a=1]" (513 characters, hash 24aee91bcb20803b)
+(["a=1"], "a/b", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "a/b", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "a/b", "a.tmp") -> "throws \"<here>/a/b: cannot be renamed to <here>/a.tmp: The syst...ed\"; then [a=1]" (515 characters, hash 29d65e78e417ad28)
+(["a=1"], "a/b", "b") -> "throws \"<here>/a/b: cannot be renamed to <here>/b: The system c...ed\"; then [a=1]" (511 characters, hash 79db0b0031b915da)
+(["a=1"], "a/b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "a/b", "d/b") -> "throws \"<here>/a/b: cannot be renamed to <here>/d/b: The system...; then [a=1, d/]" (525 characters, hash ce2f5a69caa0aad0)
+(["a=1"], "a/b", "x") -> "throws \"<here>/a/b: cannot be renamed to <here>/x: The system c...ed\"; then [a=1]" (511 characters, hash fe1b03611e8e1358)
+(["a=1"], "b", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "b", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "b", "a.tmp") -> "throws \"<here>/b: cannot be renamed to <here>/a.tmp: The system...ed\"; then [a=1]" (513 characters, hash b508bf6c4a2513dd)
+(["a=1"], "b", "b") -> "throws \"<here>/b: cannot be renamed to <here>/b: The system can...ed\"; then [a=1]" (509 characters, hash b0139c8228f6e60b)
+(["a=1"], "b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "b", "d/b") -> "throws \"<here>/b: cannot be renamed to <here>/d/b: The system c...; then [a=1, d/]" (523 characters, hash c5f8267b40b100c5)
+(["a=1"], "b", "x") -> "throws \"<here>/b: cannot be renamed to <here>/x: The system can...ed\"; then [a=1]" (509 characters, hash 1e0c4391eafe152d)
+(["a=1"], "d", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d", "a.tmp") -> "throws \"<here>/d: cannot be renamed to <here>/a.tmp: The system...ed\"; then [a=1]" (513 characters, hash b63872234e8da82b)
+(["a=1"], "d", "b") -> "throws \"<here>/d: cannot be renamed to <here>/b: The system can...ed\"; then [a=1]" (509 characters, hash 7b3ae85d114fc079)
+(["a=1"], "d", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d", "d/b") -> "throws \"<here>/d: cannot be renamed to <here>/d/b: The paramete...; then [a=1, d/]" (508 characters, hash 32b02cb6815f5b9b)
+(["a=1"], "d", "x") -> "throws \"<here>/d: cannot be renamed to <here>/x: The system can...ed\"; then [a=1]" (509 characters, hash 1a5aea32dd505e17)
+(["a=1"], "d.tmp", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d.tmp", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d.tmp", "a.tmp") -> "throws \"<here>/d.tmp: cannot be renamed to <here>/a.tmp: The sy...ed\"; then [a=1]" (517 characters, hash 90886138a7226088)
+(["a=1"], "d.tmp", "b") -> "throws \"<here>/d.tmp: cannot be renamed to <here>/b: The system...ed\"; then [a=1]" (513 characters, hash e6ff4729da2425ae)
+(["a=1"], "d.tmp", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d.tmp", "d/b") -> "throws \"<here>/d.tmp: cannot be renamed to <here>/d/b: The syst...; then [a=1, d/]" (527 characters, hash e1bc8e69028accf8)
+(["a=1"], "d.tmp", "x") -> "throws \"<here>/d.tmp: cannot be renamed to <here>/x: The system...ed\"; then [a=1]" (513 characters, hash b885dace60be2718)
+(["a=1"], "d/../a", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/../a", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/../a", "a.tmp") -> "done; then [a.tmp=1]; undo done; then [a=1, d/]; redo done; then [a.tmp=1, d/]"
+(["a=1"], "d/../a", "b") -> "done; then [b=1]; undo done; then [a=1, d/]; redo done; then [b=1, d/]"
+(["a=1"], "d/../a", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/../a", "d/b") -> "done; then [d/, d/b=1]; undo done; then [a=1]; redo done; then [d/, d/b=1]"
+(["a=1"], "d/../a", "x") -> "done; then [x=1]; undo done; then [a=1, d/]; redo done; then [d/, x=1]"
+(["a=1"], "d/b", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/b", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/b", "a.tmp") -> "throws \"<here>/d/b: cannot be renamed to <here>/a.tmp: The syst...ed\"; then [a=1]" (515 characters, hash 2a13923789140d93)
+(["a=1"], "d/b", "b") -> "throws \"<here>/d/b: cannot be renamed to <here>/b: The system c...ed\"; then [a=1]" (511 characters, hash e0588a4e6df10e25)
+(["a=1"], "d/b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/b", "d/b") -> "throws \"<here>/d/b: cannot be renamed to <here>/d/b: The system...; then [a=1, d/]" (525 characters, hash 6e7be24e5b08233e)
+(["a=1"], "d/b", "x") -> "throws \"<here>/d/b: cannot be renamed to <here>/x: The system c...ed\"; then [a=1]" (511 characters, hash 45a82f68c3cb18a7)
+(["a=1"], "d/e", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/e", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/e", "a.tmp") -> "throws \"<here>/d/e: cannot be renamed to <here>/a.tmp: The syst...ed\"; then [a=1]" (515 characters, hash fa6d2784b8d0e866)
+(["a=1"], "d/e", "b") -> "throws \"<here>/d/e: cannot be renamed to <here>/b: The system c...ed\"; then [a=1]" (511 characters, hash 368c609e3ab4a488)
+(["a=1"], "d/e", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/e", "d/b") -> "throws \"<here>/d/e: cannot be renamed to <here>/d/b: The system...; then [a=1, d/]" (525 characters, hash ac125e741183113f)
+(["a=1"], "d/e", "x") -> "throws \"<here>/d/e: cannot be renamed to <here>/x: The system c...ed\"; then [a=1]" (511 characters, hash 9657be285b22e22a)
+(["a=1"], "d/e/f", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/e/f", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/e/f", "a.tmp") -> "throws \"<here>/d/e/f: cannot be renamed to <here>/a.tmp: The sy...ed\"; then [a=1]" (517 characters, hash 9b4cfe60ea63bebb)
+(["a=1"], "d/e/f", "b") -> "throws \"<here>/d/e/f: cannot be renamed to <here>/b: The system...ed\"; then [a=1]" (513 characters, hash d7c897cb0bd5d94d)
+(["a=1"], "d/e/f", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/e/f", "d/b") -> "throws \"<here>/d/e/f: cannot be renamed to <here>/d/b: The syst...; then [a=1, d/]" (527 characters, hash b5fa1bd14085cde3)
+(["a=1"], "d/e/f", "x") -> "throws \"<here>/d/e/f: cannot be renamed to <here>/x: The system...ed\"; then [a=1]" (513 characters, hash d415fba3f17b1cbf)
+(["a=1"], "d/x", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "d/x", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "d/x", "a.tmp") -> "throws \"<here>/d/x: cannot be renamed to <here>/a.tmp: The syst...ed\"; then [a=1]" (515 characters, hash 333e5e32625c1469)
+(["a=1"], "d/x", "b") -> "throws \"<here>/d/x: cannot be renamed to <here>/b: The system c...ed\"; then [a=1]" (511 characters, hash 067d7c8240f0998b)
+(["a=1"], "d/x", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "d/x", "d/b") -> "throws \"<here>/d/x: cannot be renamed to <here>/d/b: The system...; then [a=1, d/]" (525 characters, hash 5251d6202d3916e8)
+(["a=1"], "d/x", "x") -> "throws \"<here>/d/x: cannot be renamed to <here>/x: The system c...ed\"; then [a=1]" (511 characters, hash a2547eb971f19619)
+(["a=1"], "x", "") -> "throws \"<here>/ exists already\"; then [a=1]; undo throws \"not...ed\"; then [a=1]" (448 characters, hash c11c497281f10bee)
+(["a=1"], "x", "a") -> "throws \"<here>/a exists already\"; then [a=1]; undo throws \"no...ed\"; then [a=1]" (449 characters, hash 5ac05f86d1493fab)
+(["a=1"], "x", "a.tmp") -> "throws \"<here>/x: cannot be renamed to <here>/a.tmp: The system...ed\"; then [a=1]" (513 characters, hash 7aa09e1589263b4f)
+(["a=1"], "x", "b") -> "throws \"<here>/x: cannot be renamed to <here>/b: The system can...ed\"; then [a=1]" (509 characters, hash 8787a899bb646d35)
+(["a=1"], "x", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1]; undo throws...ed\"; then [a=1]" (454 characters, hash 663e9be09e571c47)
+(["a=1"], "x", "d/b") -> "throws \"<here>/x: cannot be renamed to <here>/d/b: The system c...; then [a=1, d/]" (523 characters, hash d79317b8070a91f7)
+(["a=1"], "x", "x") -> "throws \"<here>/x: cannot be renamed to <here>/x: The system can...ed\"; then [a=1]" (509 characters, hash 9d864d32a74d1f43)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "", "a") -> "throws \"<here>/: cannot be renamed to <here>/a: The parameter i...mine, d/, d/b=2]" (586 characters, hash 57cd9135d3eb73fb)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "") -> "throws \"<here>/ exists already\"; then [d.tmp/, d.tmp/keep=mine...mine, d/, d/b=2]" (541 characters, hash 81d3972184793fdd)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "a") -> "throws \"<here>/a: cannot be renamed to <here>/a: The system can...mine, d/, d/b=2]" (602 characters, hash 87a0ca6e6c9f5dc0)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "a.tmp") -> "throws \"<here>/a: cannot be renamed to <here>/a.tmp: The system...mine, d/, d/b=2]" (606 characters, hash d455696fdb846b9f)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "b") -> "throws \"<here>/a: cannot be renamed to <here>/b: The system can...mine, d/, d/b=2]" (602 characters, hash 68da334cdf531e99)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "d/../a") -> "throws \"<here>/a: cannot be renamed to <here>/d/../a: The syste...mine, d/, d/b=2]" (607 characters, hash 8483f68b7bb2d35a)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "d/b") -> "throws \"<here>/d/b exists already\"; then [d.tmp/, d.tmp/keep=m...mine, d/, d/b=2]" (544 characters, hash e07ee505189f4bac)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a", "x") -> "throws \"<here>/a: cannot be renamed to <here>/x: The system can...mine, d/, d/b=2]" (602 characters, hash e96cfdb93a0bec67)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/a: The system...mine, d/, d/b=2]" (606 characters, hash 3cfc312822000f4d)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b", "a") -> "throws \"<here>/b: cannot be renamed to <here>/a: The system can...mine, d/, d/b=2]" (602 characters, hash 4e15b20f50086b9b)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/../a", "a") -> "throws \"<here>/d/../a: cannot be renamed to <here>/a: The syste...mine, d/, d/b=2]" (607 characters, hash 8ee03f7e5d32f85c)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/b", "a") -> "done; then [a=2, d.tmp/, d.tmp/keep=mine, d/]; undo done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2]; redo done; then [a=2, d.tmp/, d.tmp/keep=mine, d/]"
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x", "a") -> "throws \"<here>/x: cannot be renamed to <here>/a: The system can...mine, d/, d/b=2]" (602 characters, hash b1ad9f750059e7b5)
+(["d/", "d/b=2"], "", "a") -> "throws \"<here>/: cannot be renamed to <here>/a: The parameter i...then [d/, d/b=2]" (511 characters, hash 9449b39c5ed0927c)
+(["d/", "d/b=2"], "a", "") -> "throws \"<here>/ exists already\"; then [d/, d/b=2]; undo throws...then [d/, d/b=2]" (466 characters, hash ff2ae98a52ea8632)
+(["d/", "d/b=2"], "a", "a") -> "throws \"<here>/a: cannot be renamed to <here>/a: The system can...then [d/, d/b=2]" (527 characters, hash 9ab8f1d6e3e53ad5)
+(["d/", "d/b=2"], "a", "a.tmp") -> "throws \"<here>/a: cannot be renamed to <here>/a.tmp: The system...then [d/, d/b=2]" (531 characters, hash 83e1bad402713ce8)
+(["d/", "d/b=2"], "a", "b") -> "throws \"<here>/a: cannot be renamed to <here>/b: The system can...then [d/, d/b=2]" (527 characters, hash 29c30e24881ed566)
+(["d/", "d/b=2"], "a", "d/../a") -> "throws \"<here>/a: cannot be renamed to <here>/d/../a: The syste...then [d/, d/b=2]" (532 characters, hash cd3dc13fd495ba0b)
+(["d/", "d/b=2"], "a", "d/b") -> "throws \"<here>/d/b exists already\"; then [d/, d/b=2]; undo thr...then [d/, d/b=2]" (469 characters, hash 613140cc2a9ce939)
+(["d/", "d/b=2"], "a", "x") -> "throws \"<here>/a: cannot be renamed to <here>/x: The system can...then [d/, d/b=2]" (527 characters, hash 9151b4e749edeb10)
+(["d/", "d/b=2"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/a: The system...then [d/, d/b=2]" (531 characters, hash d6f47cc022f7b9c2)
+(["d/", "d/b=2"], "b", "a") -> "throws \"<here>/b: cannot be renamed to <here>/a: The system can...then [d/, d/b=2]" (527 characters, hash 3c629e83cace421c)
+(["d/", "d/b=2"], "d/../a", "a") -> "throws \"<here>/d/../a: cannot be renamed to <here>/a: The syste...then [d/, d/b=2]" (532 characters, hash 22812491672bf8c9)
+(["d/", "d/b=2"], "d/b", "a") -> "done; then [a=2, d/]; undo done; then [d/, d/b=2]; redo done; then [a=2, d/]"
+(["d/", "d/b=2"], "x", "a") -> "throws \"<here>/x: cannot be renamed to <here>/a: The system can...then [d/, d/b=2]" (527 characters, hash 4553e7547bef67ca)
+(["d/"], "", "a") -> "throws \"<here>/: cannot be renamed to <here>/a: The parameter i...ged\"; then [d/]" (490 characters, hash 1e746991ccacb0b2)
+(["d/"], "a", "") -> "throws \"<here>/ exists already\"; then [d/]; undo throws \"noth...ged\"; then [d/]" (445 characters, hash 344205e4faf78a40)
+(["d/"], "a", "a") -> "throws \"<here>/a: cannot be renamed to <here>/a: The system can...ged\"; then [d/]" (506 characters, hash a630ad7ac24e2d89)
+(["d/"], "a", "a.tmp") -> "throws \"<here>/a: cannot be renamed to <here>/a.tmp: The system...ged\"; then [d/]" (510 characters, hash 90887f0174e3f536)
+(["d/"], "a", "b") -> "throws \"<here>/a: cannot be renamed to <here>/b: The system can...ged\"; then [d/]" (506 characters, hash d15afaa07a3e5a5c)
+(["d/"], "a", "d/../a") -> "throws \"<here>/a: cannot be renamed to <here>/d/../a: The syste...ged\"; then [d/]" (511 characters, hash 5f39d9b1460d5e67)
+(["d/"], "a", "d/b") -> "throws \"<here>/a: cannot be renamed to <here>/d/b: The system c...ged\"; then [d/]" (508 characters, hash 6838f6168830c74b)
+(["d/"], "a", "x") -> "throws \"<here>/a: cannot be renamed to <here>/x: The system can...ged\"; then [d/]" (506 characters, hash 92379e9ae3ba709e)
+(["d/"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/a: The system...ged\"; then [d/]" (510 characters, hash 2126a4c561ab3df0)
+(["d/"], "b", "a") -> "throws \"<here>/b: cannot be renamed to <here>/a: The system can...ged\"; then [d/]" (506 characters, hash 7ff4bab1ac19d252)
+(["d/"], "d/../a", "a") -> "throws \"<here>/d/../a: cannot be renamed to <here>/a: The syste...ged\"; then [d/]" (511 characters, hash 134eda6e0c514385)
+(["d/"], "d/b", "a") -> "throws \"<here>/d/b: cannot be renamed to <here>/a: The system c...ged\"; then [d/]" (508 characters, hash f156e4309c0d05ef)
+(["d/"], "x", "a") -> "throws \"<here>/x: cannot be renamed to <here>/a: The system can...ged\"; then [d/]" (506 characters, hash 82b54c38be234d98)
+(["d/e/f=3"], "", "a") -> "throws \"<here>/: cannot be renamed to <here>/a: The parameter i..., d/e/, d/e/f=3]" (535 characters, hash 28f7e1dfae4af7e8)
+(["d/e/f=3"], "a", "") -> "throws \"<here>/ exists already\"; then [d/, d/e/, d/e/f=3]; und..., d/e/, d/e/f=3]" (490 characters, hash eccddcaea2583c12)
+(["d/e/f=3"], "a", "a") -> "throws \"<here>/a: cannot be renamed to <here>/a: The system can..., d/e/, d/e/f=3]" (551 characters, hash fdbec70dec4e4631)
+(["d/e/f=3"], "a", "a.tmp") -> "throws \"<here>/a: cannot be renamed to <here>/a.tmp: The system..., d/e/, d/e/f=3]" (555 characters, hash 112237bcbfca7ed4)
+(["d/e/f=3"], "a", "b") -> "throws \"<here>/a: cannot be renamed to <here>/b: The system can..., d/e/, d/e/f=3]" (551 characters, hash 1c05fb8b0cedf626)
+(["d/e/f=3"], "a", "d/../a") -> "throws \"<here>/a: cannot be renamed to <here>/d/../a: The syste..., d/e/, d/e/f=3]" (556 characters, hash 1bd735995e63e91b)
+(["d/e/f=3"], "a", "d/b") -> "throws \"<here>/a: cannot be renamed to <here>/d/b: The system c..., d/e/, d/e/f=3]" (553 characters, hash 86b7824804171937)
+(["d/e/f=3"], "a", "x") -> "throws \"<here>/a: cannot be renamed to <here>/x: The system can..., d/e/, d/e/f=3]" (551 characters, hash eaa797eed89d05bc)
+(["d/e/f=3"], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/a: The system..., d/e/, d/e/f=3]" (555 characters, hash af336094767177a2)
+(["d/e/f=3"], "b", "a") -> "throws \"<here>/b: cannot be renamed to <here>/a: The system can..., d/e/, d/e/f=3]" (551 characters, hash e6ff0c4e20a90088)
+(["d/e/f=3"], "d/../a", "a") -> "throws \"<here>/d/../a: cannot be renamed to <here>/a: The syste..., d/e/, d/e/f=3]" (556 characters, hash 4a9f102859061145)
+(["d/e/f=3"], "d/b", "a") -> "throws \"<here>/d/b: cannot be renamed to <here>/a: The system c..., d/e/, d/e/f=3]" (553 characters, hash dc171240b7f79103)
+(["d/e/f=3"], "x", "a") -> "throws \"<here>/x: cannot be renamed to <here>/a: The system can..., d/e/, d/e/f=3]" (551 characters, hash c46542e477a8a1ea)
+([], "", "a") -> "throws \"<here>/: cannot be renamed to <here>/a: The parameter i...anged\"; then []" (484 characters, hash c8de25fb3b744943)
+([], "a", "") -> "throws \"<here>/ exists already\"; then []; undo throws \"nothin...anged\"; then []" (439 characters, hash 8d7e5b34d0f1383d)
+([], "a", "a") -> "throws \"<here>/a: cannot be renamed to <here>/a: The system can...anged\"; then []" (500 characters, hash 7dd904141315b5a4)
+([], "a", "a.tmp") -> "throws \"<here>/a: cannot be renamed to <here>/a.tmp: The system...anged\"; then []" (504 characters, hash 5f07020cbd6414c7)
+([], "a", "b") -> "throws \"<here>/a: cannot be renamed to <here>/b: The system can...anged\"; then []" (500 characters, hash 9caa5b2503176b69)
+([], "a", "d/../a") -> "throws \"<here>/a: cannot be renamed to <here>/d/../a: The syste...ged\"; then [d/]" (511 characters, hash 5f39d9b1460d5e67)
+([], "a", "d/b") -> "throws \"<here>/a: cannot be renamed to <here>/d/b: The system c...ged\"; then [d/]" (508 characters, hash 6838f6168830c74b)
+([], "a", "x") -> "throws \"<here>/a: cannot be renamed to <here>/x: The system can...anged\"; then []" (500 characters, hash 31cd5550de8ff3ff)
+([], "a.tmp", "a") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/a: The system...anged\"; then []" (504 characters, hash 0e8e4e6ec1dbcc2d)
+([], "b", "a") -> "throws \"<here>/b: cannot be renamed to <here>/a: The system can...anged\"; then []" (500 characters, hash 0466e337842c6463)
+([], "d/../a", "a") -> "throws \"<here>/d/../a: cannot be renamed to <here>/a: The syste...anged\"; then []" (505 characters, hash 4f8da5bc3893cab0)
+([], "d/b", "a") -> "throws \"<here>/d/b: cannot be renamed to <here>/a: The system c...anged\"; then []" (502 characters, hash 1b98adb0294015f5)
+([], "x", "a") -> "throws \"<here>/x: cannot be renamed to <here>/a: The system can...anged\"; then []" (500 characters, hash 97c09c71b526bb45)
+~(["a=1", "a.tmp=mine"], "d", "b") -> "throws \"<here>/d: cannot be renamed to <here>/b: The system can...a.tmp=mine, a=1]" (545 characters, hash bb9359e8ce6e94d5)
+~(["a=1", "a.tmp=mine"], "d", "d/e") -> "throws \"<here>/d: cannot be renamed to <here>/d/e: The paramete...p=mine, a=1, d/]" (544 characters, hash cbebc3dadf488ed2)
+~(["a=1", "a.tmp=mine"], "d/e", "d.tmp") -> "throws \"<here>/d/e: cannot be renamed to <here>/d.tmp: The syst...a.tmp=mine, a=1]" (551 characters, hash df0b22789dd4d277)
+~(["a=1", "a.tmp=mine"], "x", "x") -> "throws \"<here>/x: cannot be renamed to <here>/x: The system can...a.tmp=mine, a=1]" (545 characters, hash ccaabd2d87c74da7)
+~(["a=1", "b=2"], "", "a/b") -> "throws \"<here>/: cannot be renamed to <here>/a/b: Cannot create... then [a=1, b=2]" (534 characters, hash 5224a5052c73903a)
+~(["a=1", "b=2"], "a/b", "d/../a") -> "throws \"<here>/d/../a exists already\"; then [a=1, b=2]; undo t... then [a=1, b=2]" (469 characters, hash 62167ec773925bf0)
+~(["a=1", "b=2"], "b", "x") -> "done; then [a=1, x=2]; undo done; then [a=1, b=2]; redo done; then [a=1, x=2]"
+~(["a=1", "b=2"], "d/e", "x") -> "throws \"<here>/d/e: cannot be renamed to <here>/x: The system c... then [a=1, b=2]" (526 characters, hash d7e6d73b667ab28f)
+~(["a=1", "b=2"], "x", "") -> "throws \"<here>/ exists already\"; then [a=1, b=2]; undo throws ... then [a=1, b=2]" (463 characters, hash c41e88e644df50ab)
+~(["a=1", "b=2"], "x", "d/e") -> "throws \"<here>/x: cannot be renamed to <here>/d/e: The system c...n [a=1, b=2, d/]" (538 characters, hash 5711de00d228c4e1)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp", "d/e") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/d/e: The syst...x.tmp/keep=mine]" (602 characters, hash ab69cf9a3cf8b465)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a/b", "d/e") -> "throws \"<here>/a/b: cannot be renamed to <here>/d/e: The system...x.tmp/keep=mine]" (600 characters, hash bc0ad7c77fb26b44)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/x", "b") -> "throws \"<here>/d/x: cannot be renamed to <here>/b: The system c...x.tmp/keep=mine]" (586 characters, hash bc5b2a545f175656)
+~(["a=1", "x.tmp/", "x.tmp/keep=mine"], "x", "") -> "throws \"<here>/ exists already\"; then [a=1, x.tmp/, x.tmp/keep...x.tmp/keep=mine]" (523 characters, hash ae7b5366aed89555)
+~(["a=1"], "b", "d/e") -> "throws \"<here>/b: cannot be renamed to <here>/d/e: The system c...; then [a=1, d/]" (523 characters, hash 123eb17b988251ca)
+~(["a=1"], "d", "a/b") -> "throws \"<here>/d: cannot be renamed to <here>/a/b: Cannot creat...ed\"; then [a=1]" (520 characters, hash 5f4549988fbded0f)
+~(["a=1"], "d", "d") -> "throws \"<here>/d: cannot be renamed to <here>/d: The system can...ed\"; then [a=1]" (509 characters, hash 10eccba30e2766fb)
+~(["a=1"], "d/e/f", "d.tmp") -> "throws \"<here>/d/e/f: cannot be renamed to <here>/d.tmp: The sy...ed\"; then [a=1]" (517 characters, hash 7d343820adf673ae)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "", "x") -> "throws \"<here>/: cannot be renamed to <here>/x: The parameter i...mine, d/, d/b=2]" (586 characters, hash 83a2e6c87700e052)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b", "d/e") -> "throws \"<here>/b: cannot be renamed to <here>/d/e: The system c...mine, d/, d/b=2]" (604 characters, hash 12d3e723255e81f4)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e/f", "") -> "throws \"<here>/ exists already\"; then [d.tmp/, d.tmp/keep=mine...mine, d/, d/b=2]" (541 characters, hash 81d3972184793fdd)
+~(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e/f", "b") -> "throws \"<here>/d/e/f: cannot be renamed to <here>/b: The system...mine, d/, d/b=2]" (606 characters, hash 645e8e4c926fa714)
+~(["d/", "d/b=2"], "", "") -> "throws \"<here>/ exists already\"; then [d/, d/b=2]; undo throws...then [d/, d/b=2]" (466 characters, hash ff2ae98a52ea8632)
+~(["d/", "d/b=2"], "a", "d/e") -> "throws \"<here>/a: cannot be renamed to <here>/d/e: The system c...then [d/, d/b=2]" (529 characters, hash 4842dcf63866c540)
+~(["d/", "d/b=2"], "d", "") -> "throws \"<here>/ exists already\"; then [d/, d/b=2]; undo throws...then [d/, d/b=2]" (466 characters, hash ff2ae98a52ea8632)
+~(["d/", "d/b=2"], "d/../a", "d/../a") -> "throws \"<here>/d/../a: cannot be renamed to <here>/d/../a: The ...then [d/, d/b=2]" (537 characters, hash f5011acccaf78ccf)
+~(["d/", "d/b=2"], "d/b", "d/e/f") -> "done; then [d/, d/e/, d/e/f=2]; undo done; then [d/, d/b=2]; redo done; then [d/, d/e/, d/e/f=2]"
+~(["d/"], "a", "d/x") -> "throws \"<here>/a: cannot be renamed to <here>/d/x: The system c...ged\"; then [d/]" (508 characters, hash b14428cdf25cd9b5)
+~(["d/"], "a.tmp", "b") -> "throws \"<here>/a.tmp: cannot be renamed to <here>/b: The system...ged\"; then [d/]" (510 characters, hash 9ad89349dd518d6d)
+~(["d/"], "a/b", "a") -> "throws \"<here>/a/b: cannot be renamed to <here>/a: The system c...ged\"; then [d/]" (508 characters, hash 3f8c3f98477d18e9)
+~(["d/"], "d/../a", "d/b") -> "throws \"<here>/d/../a: cannot be renamed to <here>/d/b: The sys...ged\"; then [d/]" (513 characters, hash aac309c0f6df9567)
+~(["d/e/f=3"], "d", "a") -> "done; then [a/, a/e/, a/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a/, a/e/, a/e/f=3]"
+~(["d/e/f=3"], "d/e", "d/e/f") -> "throws \"<here>/d/e/f exists already\"; then [d/, d/e/, d/e/f=3]..., d/e/, d/e/f=3]" (495 characters, hash 484916079145c03d)
+~(["d/e/f=3"], "d/e/f", "d/e") -> "throws \"<here>/d/e exists already\"; then [d/, d/e/, d/e/f=3]; ..., d/e/, d/e/f=3]" (493 characters, hash 2ddb52d31cd2d0e0)
+~(["d/e/f=3"], "d/x", "a") -> "throws \"<here>/d/x: cannot be renamed to <here>/a: The system c..., d/e/, d/e/f=3]" (553 characters, hash cd4168a1fb7cf7ed)
+~(["d/e/f=3"], "x", "a.tmp") -> "throws \"<here>/x: cannot be renamed to <here>/a.tmp: The system..., d/e/, d/e/f=3]" (555 characters, hash 19860ebdc287da3b)
+~([], "a/b", "d/e") -> "throws \"<here>/a/b: cannot be renamed to <here>/d/e: The system...ged\"; then [d/]" (510 characters, hash 41ccd285ca2e2872)
+~([], "d.tmp", "d.tmp") -> "throws \"<here>/d.tmp: cannot be renamed to <here>/d.tmp: The sy...anged\"; then []" (508 characters, hash 1f66979e3f6d124c)
+~([], "d/x", "d.tmp") -> "throws \"<here>/d/x: cannot be renamed to <here>/d.tmp: The syst...anged\"; then []" (506 characters, hash f69ed627252b2407)
+~([], "d/x", "d/b") -> "throws \"<here>/d/x: cannot be renamed to <here>/d/b: The system...ged\"; then [d/]" (510 characters, hash fdb632115527fa7f)
+
+## Undo.cpp/a save
+(["a=1", "a.tmp=mine"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...a.tmp=mine, a=1]" (507 characters, hash e6457526f04c82e8)
+(["a=1", "a.tmp=mine"], "a") -> "done; then [a.tmp=mine, a=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=new]"
+(["a=1", "a.tmp=mine"], "a.tmp") -> "done; then [a.tmp=new, a=1]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=new, a=1]"
+(["a=1", "a.tmp=mine"], "a/b") -> "throws \"<here>/a/b: cannot be written: Cannot create a file whe...a.tmp=mine, a=1]" (544 characters, hash 236702b3d80ca1ce)
+(["a=1", "a.tmp=mine"], "b") -> "done; then [a.tmp=mine, a=1, b=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, b=new]"
+(["a=1", "a.tmp=mine"], "d") -> "done; then [a.tmp=mine, a=1, d=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d=new]"
+(["a=1", "a.tmp=mine"], "d.tmp") -> "done; then [a.tmp=mine, a=1, d.tmp=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d.tmp=new]"
+(["a=1", "a.tmp=mine"], "d/../a") -> "done; then [a.tmp=mine, a=new, d/]; undo done; then [a.tmp=mine, a=1, d/]; redo done; then [a.tmp=mine, a=new, d/]"
+(["a=1", "a.tmp=mine"], "d/b") -> "done; then [a.tmp=mine, a=1, d/, d/b=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/b=new]"
+(["a=1", "a.tmp=mine"], "d/e") -> "done; then [a.tmp=mine, a=1, d/, d/e=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/e=new]"
+(["a=1", "a.tmp=mine"], "d/e/f") -> "done; then [a.tmp=mine, a=1, d/, d/e/, d/e/f=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/e/, d/e/f=new]"
+(["a=1", "a.tmp=mine"], "d/x") -> "done; then [a.tmp=mine, a=1, d/, d/x=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, d/, d/x=new]"
+(["a=1", "a.tmp=mine"], "x") -> "done; then [a.tmp=mine, a=1, x=new]; undo done; then [a.tmp=mine, a=1]; redo done; then [a.tmp=mine, a=1, x=new]"
+(["a=1", "b=2"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [... then [a=1, b=2]" (486 characters, hash 749de981f551d1a1)
+(["a=1", "b=2"], "a") -> "done; then [a=new, b=2]; undo done; then [a=1, b=2]; redo done; then [a=new, b=2]"
+(["a=1", "b=2"], "a.tmp") -> "done; then [a.tmp=new, a=1, b=2]; undo done; then [a=1, b=2]; redo done; then [a.tmp=new, a=1, b=2]"
+(["a=1", "b=2"], "a/b") -> "throws \"<here>/a/b: cannot be written: Cannot create a file whe... then [a=1, b=2]" (523 characters, hash 87450f08127a8bdb)
+(["a=1", "b=2"], "b") -> "done; then [a=1, b=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=new]"
+(["a=1", "b=2"], "d") -> "done; then [a=1, b=2, d=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d=new]"
+(["a=1", "b=2"], "d.tmp") -> "done; then [a=1, b=2, d.tmp=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d.tmp=new]"
+(["a=1", "b=2"], "d/../a") -> "done; then [a=new, b=2, d/]; undo done; then [a=1, b=2, d/]; redo done; then [a=new, b=2, d/]"
+(["a=1", "b=2"], "d/b") -> "done; then [a=1, b=2, d/, d/b=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/b=new]"
+(["a=1", "b=2"], "d/e") -> "done; then [a=1, b=2, d/, d/e=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/e=new]"
+(["a=1", "b=2"], "d/e/f") -> "done; then [a=1, b=2, d/, d/e/, d/e/f=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/e/, d/e/f=new]"
+(["a=1", "b=2"], "d/x") -> "done; then [a=1, b=2, d/, d/x=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, d/, d/x=new]"
+(["a=1", "b=2"], "x") -> "done; then [a=1, b=2, x=new]; undo done; then [a=1, b=2]; redo done; then [a=1, b=2, x=new]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...x.tmp/keep=mine]" (546 characters, hash 15267672606474ab)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a") -> "done; then [a=new, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=new, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a.tmp") -> "done; then [a.tmp=new, a=1, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a.tmp=new, a=1, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "a/b") -> "throws \"<here>/a/b: cannot be written: Cannot create a file whe...x.tmp/keep=mine]" (583 characters, hash 0387d081c90c32c5)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "b") -> "done; then [a=1, b=new, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, b=new, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d") -> "done; then [a=1, d=new, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d=new, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d.tmp") -> "done; then [a=1, d.tmp=new, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, d.tmp=new, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/../a") -> "done; then [a=new, d/, x.tmp/, x.tmp/keep=mine]; undo done; then [a=1, d/, x.tmp/, x.tmp/keep=mine]; redo done; then [a=new, d/, x.tmp/, x.tmp/keep=mine]"
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/b") -> "done; then [a=1, d/, d/b=new, x.tmp/, x.tmp/keep=mine]; undo don...x.tmp/keep=mine]" (163 characters, hash 6fe4114d40fc921b)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/e") -> "done; then [a=1, d/, d/e=new, x.tmp/, x.tmp/keep=mine]; undo don...x.tmp/keep=mine]" (163 characters, hash 7028e362e70f3701)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/e/f") -> "done; then [a=1, d/, d/e/, d/e/f=new, x.tmp/, x.tmp/keep=mine]; ...x.tmp/keep=mine]" (179 characters, hash a214f99e928957e9)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "d/x") -> "done; then [a=1, d/, d/x=new, x.tmp/, x.tmp/keep=mine]; undo don...x.tmp/keep=mine]" (163 characters, hash 266eb313c8711733)
+(["a=1", "x.tmp/", "x.tmp/keep=mine"], "x") -> "done; then [a=1, x.tmp/, x.tmp/keep=mine, x=new]; undo done; then [a=1, x.tmp/, x.tmp/keep=mine]; redo done; then [a=1, x.tmp/, x.tmp/keep=mine, x=new]"
+(["a=1"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...ed\"; then [a=1]" (471 characters, hash 983c81b2cef9c0a8)
+(["a=1"], "a") -> "done; then [a=new]; undo done; then [a=1]; redo done; then [a=new]"
+(["a=1"], "a.tmp") -> "done; then [a.tmp=new, a=1]; undo done; then [a=1]; redo done; then [a.tmp=new, a=1]"
+(["a=1"], "a/b") -> "throws \"<here>/a/b: cannot be written: Cannot create a file whe...ed\"; then [a=1]" (508 characters, hash 3d02593224fc0fbe)
+(["a=1"], "b") -> "done; then [a=1, b=new]; undo done; then [a=1]; redo done; then [a=1, b=new]"
+(["a=1"], "d") -> "done; then [a=1, d=new]; undo done; then [a=1]; redo done; then [a=1, d=new]"
+(["a=1"], "d.tmp") -> "done; then [a=1, d.tmp=new]; undo done; then [a=1]; redo done; then [a=1, d.tmp=new]"
+(["a=1"], "d/../a") -> "done; then [a=new, d/]; undo done; then [a=1, d/]; redo done; then [a=new, d/]"
+(["a=1"], "d/b") -> "done; then [a=1, d/, d/b=new]; undo done; then [a=1]; redo done; then [a=1, d/, d/b=new]"
+(["a=1"], "d/e") -> "done; then [a=1, d/, d/e=new]; undo done; then [a=1]; redo done; then [a=1, d/, d/e=new]"
+(["a=1"], "d/e/f") -> "done; then [a=1, d/, d/e/, d/e/f=new]; undo done; then [a=1]; redo done; then [a=1, d/, d/e/, d/e/f=new]"
+(["a=1"], "d/x") -> "done; then [a=1, d/, d/x=new]; undo done; then [a=1]; redo done; then [a=1, d/, d/x=new]"
+(["a=1"], "x") -> "done; then [a=1, x=new]; undo done; then [a=1]; redo done; then [a=1, x=new]"
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...mine, d/, d/b=2]" (564 characters, hash 702f24796e2cc38b)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a") -> "done; then [a=new, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo don...mine, d/, d/b=2]" (169 characters, hash 721693112d845e29)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a.tmp") -> "done; then [a.tmp=new, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo...mine, d/, d/b=2]" (177 characters, hash 34f2984d9d7ce8fb)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "a/b") -> "done; then [a/, a/b=new, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; un...mine, d/, d/b=2]" (181 characters, hash 2c3a523ade7246af)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "b") -> "done; then [b=new, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo don...mine, d/, d/b=2]" (169 characters, hash 56b4a266dcd4febf)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d") -> "throws \"<here>/d: cannot be written: Access is denied.\"; then ...mine, d/, d/b=2]" (565 characters, hash 18d89fcc1c662df9)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d.tmp") -> "throws \"<here>/d.tmp: cannot be written: Access is denied.\"; t...mine, d/, d/b=2]" (569 characters, hash fd371e3476a634e6)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/../a") -> "done; then [a=new, d.tmp/, d.tmp/keep=mine, d/, d/b=2]; undo don...mine, d/, d/b=2]" (169 characters, hash 721693112d845e29)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/b") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=new]; undo done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2]; redo done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=new]"
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/e=new]; undo d... d/b=2, d/e=new]" (173 characters, hash 4a7a858755324fab)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/e/f") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/e/, d/e/f=new]...d/e/, d/e/f=new]" (189 characters, hash 9e096a6ed84d3f27)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "d/x") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, d/x=new]; undo d... d/b=2, d/x=new]" (173 characters, hash 5e35c0af1be97ef5)
+(["d/", "d/b=2", "d.tmp/", "d.tmp/keep=mine"], "x") -> "done; then [d.tmp/, d.tmp/keep=mine, d/, d/b=2, x=new]; undo don.../, d/b=2, x=new]" (169 characters, hash 51b3c33b0b3ca54b)
+(["d/", "d/b=2"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...then [d/, d/b=2]" (489 characters, hash 8ff283c63dfcad6c)
+(["d/", "d/b=2"], "a") -> "done; then [a=new, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a=new, d/, d/b=2]"
+(["d/", "d/b=2"], "a.tmp") -> "done; then [a.tmp=new, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a.tmp=new, d/, d/b=2]"
+(["d/", "d/b=2"], "a/b") -> "done; then [a/, a/b=new, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a/, a/b=new, d/, d/b=2]"
+(["d/", "d/b=2"], "b") -> "done; then [b=new, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [b=new, d/, d/b=2]"
+(["d/", "d/b=2"], "d") -> "throws \"<here>/d: cannot be written: Access is denied.\"; then ...then [d/, d/b=2]" (490 characters, hash 7e9c90671115b446)
+(["d/", "d/b=2"], "d.tmp") -> "done; then [d.tmp=new, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [d.tmp=new, d/, d/b=2]"
+(["d/", "d/b=2"], "d/../a") -> "done; then [a=new, d/, d/b=2]; undo done; then [d/, d/b=2]; redo done; then [a=new, d/, d/b=2]"
+(["d/", "d/b=2"], "d/b") -> "done; then [d/, d/b=new]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=new]"
+(["d/", "d/b=2"], "d/e") -> "done; then [d/, d/b=2, d/e=new]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, d/e=new]"
+(["d/", "d/b=2"], "d/e/f") -> "done; then [d/, d/b=2, d/e/, d/e/f=new]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, d/e/, d/e/f=new]"
+(["d/", "d/b=2"], "d/x") -> "done; then [d/, d/b=2, d/x=new]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, d/x=new]"
+(["d/", "d/b=2"], "x") -> "done; then [d/, d/b=2, x=new]; undo done; then [d/, d/b=2]; redo done; then [d/, d/b=2, x=new]"
+(["d/"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...ged\"; then [d/]" (468 characters, hash 5b414e63a4aa8742)
+(["d/"], "a") -> "done; then [a=new, d/]; undo done; then [d/]; redo done; then [a=new, d/]"
+(["d/"], "a.tmp") -> "done; then [a.tmp=new, d/]; undo done; then [d/]; redo done; then [a.tmp=new, d/]"
+(["d/"], "a/b") -> "done; then [a/, a/b=new, d/]; undo done; then [d/]; redo done; then [a/, a/b=new, d/]"
+(["d/"], "b") -> "done; then [b=new, d/]; undo done; then [d/]; redo done; then [b=new, d/]"
+(["d/"], "d") -> "throws \"<here>/d: cannot be written: Access is denied.\"; then ...ged\"; then [d/]" (469 characters, hash dabdccb0dbbe83bc)
+(["d/"], "d.tmp") -> "done; then [d.tmp=new, d/]; undo done; then [d/]; redo done; then [d.tmp=new, d/]"
+(["d/"], "d/../a") -> "done; then [a=new, d/]; undo done; then [d/]; redo done; then [a=new, d/]"
+(["d/"], "d/b") -> "done; then [d/, d/b=new]; undo done; then [d/]; redo done; then [d/, d/b=new]"
+(["d/"], "d/e") -> "done; then [d/, d/e=new]; undo done; then [d/]; redo done; then [d/, d/e=new]"
+(["d/"], "d/e/f") -> "done; then [d/, d/e/, d/e/f=new]; undo done; then [d/]; redo done; then [d/, d/e/, d/e/f=new]"
+(["d/"], "d/x") -> "done; then [d/, d/x=new]; undo done; then [d/]; redo done; then [d/, d/x=new]"
+(["d/"], "x") -> "done; then [d/, x=new]; undo done; then [d/]; redo done; then [d/, x=new]"
+(["d/e/f=3"], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [..., d/e/, d/e/f=3]" (513 characters, hash de090af5444e1f58)
+(["d/e/f=3"], "a") -> "done; then [a=new, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a=new, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "a.tmp") -> "done; then [a.tmp=new, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a.tmp=new, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "a/b") -> "done; then [a/, a/b=new, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a/, a/b=new, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "b") -> "done; then [b=new, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [b=new, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d") -> "throws \"<here>/d: cannot be written: Access is denied.\"; then ..., d/e/, d/e/f=3]" (514 characters, hash 84675f03a77bc886)
+(["d/e/f=3"], "d.tmp") -> "done; then [d.tmp=new, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d.tmp=new, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d/../a") -> "done; then [a=new, d/, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [a=new, d/, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d/b") -> "done; then [d/, d/b=new, d/e/, d/e/f=3]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/b=new, d/e/, d/e/f=3]"
+(["d/e/f=3"], "d/e") -> "throws \"<here>/d/e: cannot be written: Access is denied.\"; the..., d/e/, d/e/f=3]" (516 characters, hash 09c3f50b3dd2e14a)
+(["d/e/f=3"], "d/e/f") -> "done; then [d/, d/e/, d/e/f=new]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/e/, d/e/f=new]"
+(["d/e/f=3"], "d/x") -> "done; then [d/, d/e/, d/e/f=3, d/x=new]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/e/, d/e/f=3, d/x=new]"
+(["d/e/f=3"], "x") -> "done; then [d/, d/e/, d/e/f=3, x=new]; undo done; then [d/, d/e/, d/e/f=3]; redo done; then [d/, d/e/, d/e/f=3, x=new]"
+([], "") -> "throws \"<here>/: cannot be written: Access is denied.\"; then [...anged\"; then []" (462 characters, hash dda5f4284cdb1a93)
+([], "a") -> "done; then [a=new]; undo done; then []; redo done; then [a=new]"
+([], "a.tmp") -> "done; then [a.tmp=new]; undo done; then []; redo done; then [a.tmp=new]"
+([], "a/b") -> "done; then [a/, a/b=new]; undo done; then []; redo done; then [a/, a/b=new]"
+([], "b") -> "done; then [b=new]; undo done; then []; redo done; then [b=new]"
+([], "d") -> "done; then [d=new]; undo done; then []; redo done; then [d=new]"
+([], "d.tmp") -> "done; then [d.tmp=new]; undo done; then []; redo done; then [d.tmp=new]"
+([], "d/../a") -> "done; then [a=new, d/]; undo done; then [d/]; redo done; then [a=new, d/]"
+([], "d/b") -> "done; then [d/, d/b=new]; undo done; then []; redo done; then [d/, d/b=new]"
+([], "d/e") -> "done; then [d/, d/e=new]; undo done; then []; redo done; then [d/, d/e=new]"
+([], "d/e/f") -> "done; then [d/, d/e/, d/e/f=new]; undo done; then []; redo done; then [d/, d/e/, d/e/f=new]"
+([], "d/x") -> "done; then [d/, d/x=new]; undo done; then []; redo done; then [d/, d/x=new]"
+([], "x") -> "done; then [x=new]; undo done; then []; redo done; then [x=new]"

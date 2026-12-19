@@ -1,0 +1,9 @@
+# The rows on Windows of src/runtime/recipes/vulpen/library/parts/files/Files.cpp and src/runtime/recipes/vulpen/library/parts/files/Follow.h and src/runtime/recipes/vulpen/library/parts/files/Ways.h, where they differ from part-files.rec's (src/tools/bench/bench.py).
+
+## Files.cpp/Files::make
+1 new glow/glow.comp -> sent ["p: node add glow invocations=64"]; answered ["made <here>/projects/p/glow/glow.comp, added node glow invocations=64"]; p's nodes [spin, glow]; projects/p/glow holds [glow.comp=// Name of glow\n]
+2 new a/b.comp a/ -> sent ["p: node add a invocations=64"]; answered ["made <here>/projects/p/a/b.comp, <here>/projects/p/a/, added node a invocations=64"]; p's nodes [spin, glow, a]; projects/p/a holds [b.comp=// Name of a\n]
+3 new kid/x.comp, p hosting a view kid from another folder -> sent []; throws runtime_error: "kid/ in view p would be a node named kid, a view it hosts: name the folder otherwise"; p's nodes [spin, glow, a]; projects/p/kid holds no folder
+4 new spin/Spin.comp beside spin/spin.comp -> sent []; throws runtime_error: "<here>/projects/p/spin/Spin.comp would be one with spin.comp beside it on Windows and macOS, which read names but for case: name it otherwise"; p's nodes [spin, glow, a]; projects/p/spin holds [spin.comp=// spin\n]
+5 new Spin/x.comp beside spin/ -> sent []; throws runtime_error: "<here>/projects/p/Spin would be one with spin/ beside it on Windows and macOS, which read names but for case: name it otherwise"; p's nodes [spin, glow, a]; projects/p/Spin holds [spin.comp=// spin\n]
+6 new c/x.comp C/x.comp, one path named twice in two cases -> sent []; throws runtime_error: "<here>/projects/p/C/x.comp is named twice"; p's nodes [spin, glow, a]; projects/p/c holds no folder; projects/p/C holds no folder

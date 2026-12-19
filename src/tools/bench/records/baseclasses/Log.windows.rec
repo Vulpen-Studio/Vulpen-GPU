@@ -1,0 +1,10 @@
+# The rows on Windows of src/baseclasses/Log.h and src/baseclasses/Log.cpp, where they differ from Log.rec's (src/tools/bench/bench.py).
+
+## Log.cpp/Log::Log a folder for a file
+(debug) -> throws runtime_error: "<root>/folder.log: cannot be written: Access is denied."; printed "<clock>            +--------------------------------------------...run} <machine>\n" (294 characters, hash ec39ff79ae5499ea)
+(error) -> throws runtime_error: "<root>/folder.log: cannot be written: Access is denied."; printed "<clock>            +--------------------------------------------...   {run} bench\n" (258 characters, hash 617e687e402cb0a0)
+(info) -> throws runtime_error: "<root>/folder.log: cannot be written: Access is denied."; printed "<clock>            +--------------------------------------------...run} <machine>\n" (294 characters, hash ec39ff79ae5499ea)
+(warn) -> throws runtime_error: "<root>/folder.log: cannot be written: Access is denied."; printed "<clock>            +--------------------------------------------...   {run} bench\n" (258 characters, hash 617e687e402cb0a0)
+
+## Log.cpp/Log::save
+a folder where its file was, then two errors -> printed ["{!!!} first", "{!!!} <root>/run.log: cannot be written: Access is denied.", "{!!!} second"] kept [error "{!!!} first", error "{!!!} <root>/run.log: cannot be written: Access is denied.", error "{!!!} second"]
