@@ -303,12 +303,14 @@ def listed(bench: Bench, preset: str) -> dict[str, dict[str, str]]:
 
 def driver(preset: str) -> str | None:
     """The Vulkan driver the build's tests take, lavapipe where it is installed, so a
-    function that makes a device never makes it on this machine's own GPU."""
+    function that makes a device never makes it on this machine's own GPU. None where the
+    build found none, which its cache keeps as VULPEN_TEST_DRIVER-NOTFOUND, as on Windows."""
     cache = ROOT / "out" / "build" / preset / "CMakeCache.txt"
     if cache.is_file():
         for line in cache.read_text(encoding="utf-8").splitlines():
             if line.startswith("VULPEN_TEST_DRIVER:") and "=" in line:
-                return line.split("=", 1)[1] or None
+                found = line.split("=", 1)[1]
+                return None if not found or found.endswith("-NOTFOUND") else found
     return None
 
 
