@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
 #include <memory>
 #include <string>
@@ -306,6 +307,18 @@ void cases(Bench &bench) {
   bench.check("Platform.cpp/Terminal", [](Rows &rows) {
     rows.row(std::format(
         "colors -> {}; columns -> {}", Terminal::colors(), Terminal::columns()));
+  });
+
+  // What a call writes reaches the pipes byte for byte, a \n as \n and a \r\n as \r\n,
+  // once the bench's main asked for it and again here: on Windows, whose C library puts
+  // a \r before each \n, the row's printed and stderr texts move if it does not.
+  bench.check("Platform.cpp/output_as_written", [](Rows &rows) {
+    output_as_written();
+    constexpr std::string_view out = "a\nb\r\n";
+    constexpr std::string_view err = "c\r\n";
+    std::fwrite(out.data(), 1, out.size(), stdout);
+    std::fwrite(err.data(), 1, err.size(), stderr);
+    rows.row("again, then a\\nb\\r\\n to standard output and c\\r\\n to standard error");
   });
 
   // A gamepad at rest, as none present reads too: no button down, its sticks centered

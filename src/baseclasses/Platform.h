@@ -69,6 +69,11 @@ std::string type_name(const char *name);
 // This process's number, as the system names it.
 unsigned long process_id();
 
+// Standard output and error from here on carry the bytes the program writes, as a
+// reader that splits lines at \n takes them: Windows' C library would put a \r before
+// each \n. A stream the process has not opened stays as it is.
+void output_as_written();
+
 // Machine code loaded while running. Only a dev build loads node C++ this way; a
 // release build links the same code in.
 class Library {
