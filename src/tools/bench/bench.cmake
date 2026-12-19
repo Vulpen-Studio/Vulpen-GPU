@@ -63,7 +63,8 @@ foreach(case IN LISTS bench_cases part_cases)
       set(engine "$<FILTER:${engine},EXCLUDE,${object}>")
     endif()
   endforeach()
-  add_executable(bench-${name} EXCLUDE_FROM_ALL ${case} "${engine}" ${bench_nodes})
+  add_executable(bench-${name} EXCLUDE_FROM_ALL ${case} "${engine}" ${bench_nodes}
+                 ${utf8_manifest})
   # The case includes its engine .cpp, whose classes may hold types of its unnamed
   # namespace, which GCC warns of in any file but the one compiled.
   target_compile_options(bench-${name} PRIVATE

@@ -112,7 +112,8 @@ endif()
 # functions on scratch git repositories, with no Claude.
 vulpen_test(agent-turns ${python} ${tests}/agent-turns.py)
 
-add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp)
+add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp
+               ${utf8_manifest})
 target_include_directories(barriers PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(barriers PRIVATE Vulkan::Headers)
 target_compile_options(barriers PRIVATE "${warnings}")

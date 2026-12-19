@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- What the system tells each Windows program of the build: its narrow text, as a path's
+string(), its arguments and its environment, is UTF-8, as on Linux, not the system's code
+page, which holds few letters past ASCII. Windows 10 version 1903 and later read it; each
+program lists it among its sources (CMakeLists.txt), and MSVC's link embeds it. -->
+
+<!-- "After this I beheld, and, lo, a great multitude, which no man could number, of all
+nations, and kindreds, and people, and tongues, stood before the throne, and before the
+Lamb, clothed with white robes, and palms in their hands;" Revelation 7:9 -->
+
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <application>
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>
