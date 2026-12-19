@@ -52,14 +52,18 @@ constexpr std::uint64_t rest_frames = 48;
 // to draw, which its host lists after all the tip may cover.
 enum class Tip : std::uint8_t { below, above, out };
 // Behind a column, a frame and the fill inside it, so it reads as raised over what it
-// covers, the row under the pointer, with hover=yes, and the current Item's row, so the
-// menu open reads apart. Behind a row, its ground, then a Rect an Item, so each reads as
-// a tab on a bar, and a tab's whole label in a frame and a fill of its own.
+// covers, the rows within the current Item, the row under the pointer, with hover=yes,
+// and the current Item's row, so the menu open reads apart. Behind a row, its ground,
+// then a Rect an Item, so each reads as a tab on a bar, and a tab's whole label in a
+// frame and a fill of its own.
 constexpr std::uint32_t frame_and_fill = 2;
 constexpr std::uint32_t rect_room = 1 + row_room + frame_and_fill;
 // How much of the fill shows through the row under the pointer, the current row's color
 // over it, so it reads fainter than the current row.
 constexpr float hover_clear = 0.65f;
+// And through a row within the current one, fainter still, so it never reads as the
+// pointer's.
+constexpr float within_clear = 0.8f;
 // A label and a mark an Item, and a tip.
 constexpr std::uint32_t label_room = 2 * row_room + 1;
 
@@ -429,15 +433,19 @@ class List final : public VP::Operator {
       }
     } else {
       // An Item with no label is a rule across its row, as a menu's lines that join what
-      // was pressed stand apart from those run once for each.
+      // was pressed stand apart from those run once for each. A row within the current
+      // one is lit under the pointer's, so the two add up.
       const bool marked = _current->extent.x != 0;
+      const std::span<const VP_VIEW::Item> items =
+          std::span(*_items).first(_shown->size());
       const auto rules = static_cast<std::uint32_t>(std::ranges::count_if(
-          std::span(*_items).first(_shown->size()),
-          [](const VP_VIEW::Item &item) { return item.label.empty(); }));
+          items, [](const VP_VIEW::Item &item) { return item.label.empty(); }));
+      const auto within = static_cast<std::uint32_t>(std::ranges::count_if(
+          items, [](const VP_VIEW::Item &item) { return lit_within(item); }));
       const std::optional<std::size_t> hovered = row_hovered(frame);
       const std::size_t ground = _framed ? frame_and_fill : 0;
-      const std::span<VP_VIEW::Rect> rects =
-          frame.write(_rects, ground + (hovered ? 1 : 0) + (marked ? 1 : 0) + rules);
+      const std::span<VP_VIEW::Rect> rects = frame.write(
+          _rects, ground + within + (hovered ? 1 : 0) + (marked ? 1 : 0) + rules);
       if (_framed) {
         rects[0] = grown(place, margin + frame_width, VP_VIEW::role("border"));
         rects[1] = grown(place, margin, VP_VIEW::role("panel"));
@@ -447,6 +455,12 @@ class List final : public VP::Operator {
         rects[1].offset.x -= _joined > 0 ? frame_width : 0;
       }
       std::size_t next = ground;
+      for (std::size_t at = 0; at < items.size(); ++at)
+        if (lit_within(items[at]))
+          rects[next++] = {.offset = (*_shown)[at].offset,
+                           .extent = (*_shown)[at].extent,
+                           .role = VP_VIEW::role("border"),
+                           .clear = within_clear};
       if (hovered)
         rects[next++] = {.offset = (*_shown)[*hovered].offset,
                          .extent = (*_shown)[*hovered].extent,
@@ -463,6 +477,12 @@ class List final : public VP::Operator {
               .extent = {row.extent.x, static_cast<std::uint32_t>(frame_width)},
               .role = VP_VIEW::role("border")};
     }
+  }
+
+  // A row lit as within the current one; never a rule or the current row itself, so the
+  // Rects a column writes stay within rect_room.
+  static bool lit_within(const VP_VIEW::Item &item) {
+    return item.within && !item.current && !item.label.empty();
   }
 
   // With hover=yes, the row of a column the pointer is over, but a rule's; none for none.

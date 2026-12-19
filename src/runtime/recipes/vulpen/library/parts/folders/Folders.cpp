@@ -651,12 +651,15 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
 
   // A row as the list shows it: past the margin, two blanks a level, its mark and its
   // name, but the columns scrolled past, in its kind's role, a folder's warm or muted
-  // when hidden, and current while selected; one git marks in the mark's role, its
-  // letter after it, as M for changed. A row scrolled past whole keeps a blank, as a list
-  // draws an Item with no label as a rule.
+  // when hidden, current while selected, and within it while the folder selected holds
+  // it, so what a selection takes in reads at a glance; one git marks in the mark's role,
+  // its letter after it, as M for changed. A row scrolled past whole keeps a blank, as a
+  // list draws an Item with no label as a rule.
   VP_VIEW::Item item_of(const Entry &row) const {
+    const std::filesystem::path whole = whole_of(row);
+    const std::filesystem::path below = whole.lexically_relative(_selected);
     const VP_VIEW::GitMark git =
-        _git ? _git->of(whole_of(row).generic_string()) : VP_VIEW::GitMark::none;
+        _git ? _git->of(whole.generic_string()) : VP_VIEW::GitMark::none;
     const std::string_view name = name_of(row.path);
     const std::string_view mark = !row.folder    ? file_mark
                                   : is_open(row) ? open_mark
@@ -671,7 +674,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     if (git != VP_VIEW::GitMark::none)
       label.append(1, ' ').append(1, VP_VIEW::git_letter(git));
     return {.label = label.size() > _left ? label.substr(_left) : std::string(1, ' '),
-            .current = whole_of(row) == _selected,
+            .current = whole == _selected,
+            .within = !below.empty() && below != "." && *below.begin() != "..",
             .role = git != VP_VIEW::GitMark::none ? VP_VIEW::git_role(git)
                     : !row.folder                 ? file_role(name)
                     : name.starts_with('.')       ? hidden

@@ -19,6 +19,9 @@ struct Item {
   std::string label;
   std::string command;  // empty for none
   bool current = false; // the one chosen, as the tab whose content shows
+  // In a column, held by the current one, as a tree's rows under the folder selected:
+  // its row lit fainter than the current one's.
+  bool within = false;
   // What a press on its close mark sends, as a tab's content closes what the tab shows;
   // empty for no mark.
   std::string close;
