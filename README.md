@@ -144,7 +144,7 @@ GLFW, GLM, stb, tinyobjloader, sokol_audio and the Vulkan Memory Allocator come 
 
 A project is a view: one manifest, `view.vlp`, and a folder for each node. A node is a C++ class, shaders, or both. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's.
 
-![The manifest of the ray-cubes example beside the graph it makes](docs/images/manifest.png)
+![The manifest of the ray-cubes example, at its last nodes and first connections, beside the graph it makes, in three rows](docs/images/manifest.png)
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
 - **Data stays on the GPU** from node to node, until C++ reads it back.
@@ -183,9 +183,6 @@ We call it fractal development: in a running Vulpen you develop your own project
 ![The ide: the file tree beside the graph of ray-cubes, two of its boxes showing previews; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
 *The graph shows a node's image, or rows of a file, in its box, as `graph preview` asks. Beside the terminal, `ai` holds conversations with Claude Code on your own login.*
 
-<details>
-<summary><b>Perform mode, the graph of a whole repository, and the ide inside its own graph</b></summary>
-
 ![The ray-cubes example in perform mode, filling the window](docs/images/perform.png)
 *Perform mode, <kbd>F1</kbd>: the project in the whole window, as it would run on its own.*
 
@@ -194,8 +191,6 @@ We call it fractal development: in a running Vulpen you develop your own project
 
 ![The ide's own graph: its recipes and the wires between them](docs/images/graph-ide.png)
 *The ide is a view too, made of the library's recipes, so Vulpen is edited with Vulpen.*
-
-</details>
 
 ## The cli
 
@@ -238,7 +233,8 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 
 `python3 src/tools/check.py quick`, or `python src\tools\check.py quick` on Windows, configures, builds and tests in about a minute, as CI does on every push. The tests run on lavapipe, Mesa's Vulkan on the CPU, so they need no GPU.
 
-<img src="docs/images/strip-no-gpu.png" alt="The terminal answering gpu with lavapipe's device, llvmpipe on the CPU, beside ray-cubes as it draws there" width="100%" />
+![Ray-cubes on lavapipe: its graph twice, each box filled by what its node costs a frame, on the GPU and on the CPU; under them the terminal answering probe stats, and the project as it draws there](docs/images/heat.png)
+*The gpu and cpu buttons under the graph fill each box by what its node costs a frame, and `probe stats` prints the numbers. Here lavapipe draws it all on the CPU.*
 
 <details>
 <summary><b>Every way to run, build and check</b></summary>

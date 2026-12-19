@@ -14,9 +14,11 @@ by hand, it takes the caller's (VK_DRIVER_FILES). A row's bytes follow zlib's to
 compresses it: a machine whose zlib packs otherwise, as zlib-ng does, writes them anew.
 
 With --hero-avif, run by hand, it records the hero's animation instead: the hero scene
-with the cubes turning, frame by frame, encoded by ffmpeg into docs/images/hero.avif.
+with the cubes turning, frame by frame, encoded by ffmpeg into docs/images/hero.avif. With
+--by-hand, it takes instead the pictures no build takes, whose bytes differ from run to
+run, as what each node costs; run it on lavapipe (VK_DRIVER_FILES), as the build would.
 
-Usage: python3 src/tools/update-readme-images.py [--binary PATH [--hero-avif]]
+Usage: python3 src/tools/update-readme-images.py [--binary PATH [--hero-avif | --by-hand]]
 """
 import argparse
 import itertools
@@ -56,11 +58,14 @@ PNG = b"\x89PNG\r\n\x1a\n"
 class Run:
     """A run of the cli hosting the ide: the window's size, of which the snapshot part reads
     1920 by 1080 pixels at most in all, so 1440 by 1440 or 2400 by 860 too; a theme.ini in
-    place of the palette's; and the pictures it takes, by their files' names, in order, each
-    scene's lines from where the scene before left the ide."""
+    place of the palette's; files written into the copy before it starts, by their paths
+    from its top, as a graph.ini placing a view's boxes by hand, as a drag would; and the
+    pictures it takes, by their files' names, in order, each scene's lines from where the
+    scene before left the ide."""
     scenes: dict[str, list[str]]
     size: str = "1920x1080"
     theme: Path | None = None  # from ROOT
+    files: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -256,8 +261,9 @@ TERMINAL, TERMINAL_DELAYS = typing(["ls", "info rays"])
 # Three squares side by side: the graph, a shader and the terminal, each given the window.
 TILES = {
     "tile-graph": [*CLEAR, "view load ray-cubes", *HELD, "cd bounce1",
-                   *panels("maximize", "graph", desk=RAYS), *zoom_out(2),
-                   *fit(600, 586, 11, 1200), "ide: zoom reset", *zoom(9), "ide: focus"],
+                   *panels("maximize", "graph", desk=RAYS),
+                   f"ide: param set {RAYS}.graph.graph extras no", *pause(5), *zoom_out(2),
+                   *fit(600, 586, 3, 1200), "ide: zoom reset", *zoom(9), "ide: focus"],
     "tile-code": [*panels("maximize", "graph", desk=RAYS), "cd ..", "open Rays.comp",
                   *panels("maximize", "editor", desk=RAYS), "ide: focus"],
     **TERMINAL,
@@ -265,20 +271,49 @@ TILES = {
 # The sections' pictures: the manifest beside its graph, the project in the whole window,
 # the command line, the repository's top in the graph, and the ide inside its own graph.
 # Ray-cubes is held from the perform picture on, as the hold's lines show in the manifest
-# the editor holds. The manifest's graph and the ide's are too wide for their areas, so
-# home fits each, and the ide's picture has the text three steps smaller, for its bars.
+# the editor holds. The manifest's graph shows no extras, in the rows MANIFEST_GRAPH places
+# it in, so it fills its square; the repository's top, in the same graph, shows none
+# either, so no file or folder named from a dot. The ide's is too wide for its area, so
+# home fits it, and its picture has the text three steps smaller, for its bars.
 # A hide lets the terminal's nodes go, so the command line's picture shows it again first.
+# The manifest's nodes past its opening comments and its first connections: the
+# editor's wheel moves 3 rows a step, so these steps bring row 131, sky's, to the top.
+MANIFEST_ROWS = -43.34
+# Ray-cubes' graph in three rows, so it fills the square beside the manifest: what feeds
+# the bounces, the bounces, then what draws their light; at zoom 1, on the ground's lines.
+MANIFEST_GRAPH = """\
+place camera = 24 72
+place lamp = 24 192
+place grid = 24 288
+place floor = 24 384
+place /view.vlp = 24 480
+place spin = 192 72
+place rays = 192 168
+place join = 384 72
+place place = 552 72
+place bounce1 = 24 600
+place bounce2 = 336 600
+place bounce3 = 648 600
+place sky = 24 960
+place smooth = 216 960
+place meter = 216 1056
+place tone = 408 960
+place screen = 624 960
+"""
 DETAILS = {
     "manifest": [*CLEAR, "view load ray-cubes", "open",
-                 *panels("hide", "output", "terminal", "tree", desk=RAYS), *zoom(5),
-                 "ide: focus"],
+                 *panels("hide", "output", "terminal", "tree", desk=RAYS),
+                 f"ide: param set {RAYS}.graph.graph extras no", *zoom(3),
+                 *scroll(480, 540, MANIFEST_ROWS, 1920), "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
-    "cli": ["ide: mode edit", *panels("show", "terminal", desk=RAYS),
+    "cli": ["ide: mode edit", "ide: zoom reset", *zoom(5),
+            *panels("show", "terminal", desk=RAYS),
             *panels("maximize", "terminal", desk=RAYS),
             f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("help"),
             *typed("ls"), *typed("info rays"), "ide: focus"],
     "graph-repository": [*panels("maximize", "terminal", "graph", desk=RAYS), *zoom_out(7),
-                         *graph("../../"), *pause(60), *fit(960, 560, 4, 1920),
+                         f"ide: param set {RAYS}.graph.graph extras no",
+                         *graph("../../"), *pause(60), *fit(960, 560, 1, 1920),
                          "ide: zoom reset", *zoom(5), "ide: focus"],
     "graph-ide": [*zoom_out(3), *INSIDE_IDE, *pause(5), "ide: focus"],
 }
@@ -335,20 +370,30 @@ def beside(moved: str, target: str, side: str, share: float) -> str:
     return f"ide: panel move {RAYS}.{moved}-panel {RAYS}.{target}-panel {side} {share}"
 
 
-# Drawn with no GPU: the terminal answering gpu, as the build takes it on lavapipe, beside
-# ray-cubes, the terminal alone first and the output panel moved to its right. A move's
-# share is of the target's place once every panel shows, and the terminal's spans the
-# window, so half of it is half the strip. The wheel over the output panel zooms the
-# render until it covers the pane, with interact off a few frames first, so the wheel
-# reaches the picture. Its picture moves when the pinned driver's version does, as the
-# answer names it.
-NO_GPU = {"strip-no-gpu": [
-    *CLEAR, "view load ray-cubes", *HELD,
-    *panels("hide", "tree", "editor", "graph", "output", desk=RAYS),
-    beside("output", "terminal", "right", 0.5), f"ide: focus {RAYS}.terminal.command-line",
-    *typed("gpu"), *zoom(7), "ide: param unset ide.panes interact", *pause(5),
-    *scroll(1801, 173, 16, 2400), "ide: param set ide.panes interact yes", *REST,
-    "ide: focus"]}
+# What ray-cubes costs, drawn with no GPU, taken by hand on lavapipe (--by-hand): its
+# graph twice, one box filled by what it costs the GPU a frame, the other by the CPU,
+# under them the terminal answering probe stats, beside ray-cubes as it draws there. The
+# tree and the editor go from the desk, and the output panel hides, so the graph over the
+# terminal alone span the window, as a move's share is of the target's place once every
+# panel shows; then the output panel moves right of the terminal, and the graph onto
+# itself, which splits it into a copy. A move's share still counts the room of panels
+# closed, so the top's split, where the tree and the editor were, goes to its least first,
+# and the graph's place starts at the window's left. The wheel over the output panel zooms
+# the render until it covers the pane, with interact off a few frames first, so the wheel
+# reaches the picture. What each costs is measured, so the picture differs from run to
+# run, and no build takes it.
+HEAT = {"heat": [
+    *CLEAR, "view load ray-cubes", *HELD, *zoom(3),
+    *panels("close", "tree", "editor", desk=RAYS), *panels("hide", "output", desk=RAYS),
+    beside("output", "terminal", "right", 0.5), *ratio("top", 0.001, RAYS),
+    beside("graph", "graph", "right", 0.5), f"ide: param set {RAYS}.graph.graph heat gpu",
+    f"ide: param set {RAYS}.graph.graph extras no",
+    f"ide: param set {RAYS}.graph2.graph heat cpu",
+    f"ide: param set {RAYS}.graph2.graph extras no",
+    f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("probe stats"),
+    "ide: param unset ide.panes interact", *pause(5), *scroll(1440, 900, 6, 1920),
+    "ide: param set ide.panes interact yes", *pause(55),
+    *REST, "ide: focus"]}
 # The triangles' graphs, in the order the README's table gives them, each at home in a
 # window a seventh of the strip, its view closed before the next loads, so the menubar
 # names only the cli and the one shown. The row cuts the menubar above the graph's tab
@@ -359,19 +404,25 @@ GRAPHS = {f"triangles-{name}": [*(["view close"] if at else []), f"view load {na
                                 *panels("maximize", "graph", desk=f"ide.desks.{name}"),
                                 *pause(3), *REST, "ide: focus"]
           for at, name in enumerate(TRIANGLES)}
-# The closing band: life's sphere far off through a long lens, aimed at its top, so the
-# cells rise across the band as a horizon, held after a set count of generations.
-CLOSING = {"strip-closing": ["view load life", "param set engine generations 20",
-                             "param set camera lens 150", "param set camera eye 0,0,-6",
-                             "param set camera target 0,-1,0", "ide: mode perform",
-                             "ide: focus"]}
+# The closing band: life as it starts, in perform mode, held after a set count of
+# generations, the upper half of its window, so the sphere rises from the band's foot.
+# Its eye nearer than life's 3, so the sphere's top half nearly fills the band's height.
+CLOSING = {"closing": ["view load life", "param set engine generations 20",
+                       "param set camera eye 0,0,-2.3", "ide: mode perform",
+                       "ide: focus"]}
+CLOSING_SIZE = (2400, 864)  # the most the snapshot reads at this width
 README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"),
-                           Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
-                           Run(NO_GPU, size="2400x300"), Run(GRAPHS, size="340x300"),
-                           Run(CLOSING, size="2400x200")),
+                           Run(DETAILS,
+                               files={"projects/ray-cubes/.vulpen/graph.ini": MANIFEST_GRAPH}),
+                           Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
+                           Run(GRAPHS, size="340x300"),
+                           Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE))),
                   {"tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
                    "dive": Animation(tuple(DIVE), 2200)},
-                  {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28)})
+                  {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28),
+                   "strip-closing": Row(("closing",), bottom=CLOSING_SIZE[1] // 2)})
+# Taken by hand only, as their bytes differ from run to run.
+BY_HAND = Pictures(IMAGES, (Run(HEAT),))
 
 
 def copy_tree(into: Path) -> None:
@@ -401,6 +452,9 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
     copy_tree(tree)
     if run.theme:
         shutil.copyfile(ROOT / run.theme, tree / THEME)
+    for path, text in run.files.items():
+        (tree / path).parent.mkdir(parents=True, exist_ok=True)
+        (tree / path).write_text(text, encoding="utf-8")
     (into / "setup.txt").write_text(SETUP, encoding="utf-8")
     said = into / "said.txt"
     # No display, so a scene that would open a window fails loud instead of covering the
@@ -679,11 +733,16 @@ def main() -> None:
     parser.add_argument("--hero-avif", action="store_true",
                         help="record the hero's animation into docs/images/hero.avif, by "
                              "hand, in place of the pictures: needs ffmpeg with SVT-AV1")
+    parser.add_argument("--by-hand", action="store_true",
+                        help="take the pictures whose bytes differ from run to run, by "
+                             "hand, in place of the others")
     arguments = parser.parse_args()
-    if arguments.hero_avif and not arguments.binary:
-        parser.error("--hero-avif records with the vulpen --binary names")
+    if (arguments.hero_avif or arguments.by_hand) and not arguments.binary:
+        parser.error("--hero-avif and --by-hand take with the vulpen --binary names")
     if arguments.hero_avif:
         write_hero_avif(arguments.binary.resolve())
+    elif arguments.by_hand:
+        write(arguments.binary.resolve(), BY_HAND)
     elif arguments.binary:
         write(arguments.binary.resolve(), README)
 
