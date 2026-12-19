@@ -32,7 +32,8 @@ constexpr int channel_bits = 8; // as packUnorm4x8 packs them, red lowest
 constexpr std::uint32_t most_frames = 3600;
 
 // A recording's picture: its number before the ending, as wide as the count, so the
-// names sort in frame order, as ffmpeg's -i shot-%03d.png reads them.
+// names sort in frame order, as ffmpeg's -i shot-%03d.png reads them. Its folder and name
+// joined by /, as the file param names them, on Windows too.
 std::string numbered(const std::string &file, std::uint32_t number, std::uint32_t count) {
   const std::filesystem::path path(file);
   const std::size_t width = std::to_string(count).size();
@@ -41,7 +42,7 @@ std::string numbered(const std::string &file, std::uint32_t number, std::uint32_
                                            number,
                                            width,
                                            path.extension().string()))
-      .string();
+      .generic_string();
 }
 
 // Saves its picture as a PNG file wait frames after its file param names one, so what
