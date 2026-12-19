@@ -49,7 +49,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "src"
 VENDORED = SOURCE / "external-libraries"  # not our code, so not our rules
-PLATFORM = {"baseclasses/Platform.h", "baseclasses/Platform.cpp"}
+PLATFORM = {"src/baseclasses/Platform.h", "src/baseclasses/Platform.cpp"}
 # What any file may include; the include map says which files do.
 LIBRARIES = ("vulkan/", "glm/", "vk_mem_alloc.h", "stb_truetype.h", "stb_image.h",
              "stb_image_write.h", "tiny_obj_loader.h", "sokol_audio.h")
@@ -192,11 +192,10 @@ def citations(name: str, text: str, ids: set[str]) -> list[str]:
 
 
 def name_of(file: Path) -> str:
-    """From src/, as the platform files are named, a project's from the top, and one
-    outside the tree, as a project run.sh mounts, whole."""
-    for top in (SOURCE, ROOT):
-        if top in file.parents:
-            return file.relative_to(top).as_posix()
+    """From the repository's top, as git names it and a terminal finds it, and one outside
+    the tree, as a project run.sh mounts, whole."""
+    if ROOT in file.parents:
+        return file.relative_to(ROOT).as_posix()
     return file.as_posix()
 
 

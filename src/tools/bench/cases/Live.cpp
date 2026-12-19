@@ -150,8 +150,8 @@ std::string after(const Live &live, const Tree &tree) {
 } // namespace
 
 void cases(Bench &bench) {
-  // Each file's first error, its file named from its view's folder; all of it when no
-  // line is an error in a view's file.
+  // Each file's first error, its file named from where vulpen started, /r/ here, or whole
+  // outside it; all of it when no line is an error in a view's file.
   bench.check("Live.cpp/first_errors", [](Rows &rows) {
     const std::vector<std::string> folders{"/r/projects/wave/",
                                            "/r/projects/wave/inner/",
@@ -204,10 +204,14 @@ void cases(Bench &bench) {
         "      ^ none\n",
     };
     for (const std::string &text : said)
-      rows.row(
-          std::format("{} -> {}", escaped(text), escaped(first_errors(text, folders))));
+      rows.row(std::format(
+          "{} -> {}", escaped(text), escaped(first_errors(text, folders, "/r/"))));
     rows.row(std::format("no folders, one error -> {}",
-                         escaped(first_errors("/r/a.cpp:1:1: error: x\n", {}))));
+                         escaped(first_errors("/r/a.cpp:1:1: error: x\n", {}, "/r/"))));
+    rows.row(std::format("started outside the views -> {}",
+                         escaped(first_errors("/r/projects/wave/w/W.cpp:1:1: error: x\n",
+                                              folders,
+                                              "/elsewhere/"))));
   });
 
   // What the scan reads of a folder: a file written, made, moved or gone moves its

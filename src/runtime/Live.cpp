@@ -103,12 +103,15 @@ std::size_t folder_in(std::string_view line,
 }
 
 // What a failed build said, as a person reads it: each file's first error, its file named
-// from its view's folder, as the line before names the view, its quotes plain, and under
-// it the rows of source its compiler quotes, so the row it is on reads without opening
-// the file. make's lines, and the errors that follow from a file's first, tell a person
-// nothing more, so they show only at --log debug (C09). All of it when no line is an
-// error in a view's file, as when the build could not start.
-std::string first_errors(std::string_view said, const std::vector<std::string> &folders) {
+// from where vulpen started, as a terminal reads a path, so a press on it opens the file,
+// or whole where that is outside it; its quotes plain, and under it the rows of source
+// its compiler quotes, so the row it is on reads without opening the file. make's lines,
+// and the errors that follow from a file's first, tell a person nothing more, so they
+// show only at --log debug (C09). All of it when no line is an error in a view's file, as
+// when the build could not start.
+std::string first_errors(std::string_view said,
+                         const std::vector<std::string> &folders,
+                         const std::filesystem::path &start) {
   std::vector<std::string> files;
   std::string errors;
   std::size_t quoting = 0; // rows of source still kept under the error kept last
@@ -132,7 +135,13 @@ std::string first_errors(std::string_view said, const std::vector<std::string> &
     if (std::ranges::find(files, file) != files.end())
       continue;
     files.push_back(file);
-    std::string text = std::string(line.substr(0, at)).append(named);
+    const std::filesystem::path whole = std::string(folder) + file;
+    const std::filesystem::path near = whole.lexically_proximate(start);
+    const std::string shown = near.is_relative() && !near.empty() && *near.begin() != ".."
+                                  ? near.generic_string()
+                                  : whole.string();
+    std::string text =
+        std::string(line.substr(0, at)).append(shown).append(named.substr(file.size()));
     if (const std::size_t token = text.find(no_token); token != std::string::npos)
       text.erase(token, text.find_first_not_of(' ', token + no_token.size()) - token);
     for (const std::string_view quote : curly_quotes)
@@ -568,7 +577,7 @@ std::string Live::errors() const {
                           .lexically_normal()
                           .string());
   }
-  return first_errors(said(), folders);
+  return first_errors(said(), folders, std::filesystem::current_path());
 }
 
 std::chrono::duration<double> Live::took() const {
