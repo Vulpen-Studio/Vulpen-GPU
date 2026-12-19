@@ -176,8 +176,8 @@ constexpr std::array<std::string_view, 4> frame_sides{"top", "bottom", "left", "
 // A divider and the frame's sides, then a frame round each panel shown, as many as show
 // marks, the one in focus taking its top line in its frame's place where it has no strip,
 // then a drop's, and its fill, then a tip's.
-constexpr std::uint32_t rect_room =
-    1 + frame_sides.size() + (close_room + 1) * frame_rects + 1 + tip_rects;
+constexpr std::uint32_t rect_room = 1 + static_cast<std::uint32_t>(frame_sides.size()) +
+                                    (close_room + 1) * frame_rects + 1 + tip_rects;
 
 // A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
 // where the view lists its bar, which orders the buttons; and what kind it holds, so a
