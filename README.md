@@ -249,6 +249,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
 | `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, in place of `debug` |
+| `./run.sh --install-desktop` | `.\run.ps1 --install-desktop` | Vulpen in the launcher, by its name and icon, which the dock and alt+tab show too; on Windows a Start menu entry, as `vulpen.exe` carries its icon itself. It writes the files it names, and nothing else |
 | `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, while `./run.sh` builds only `vulpen` and the projects it opens |
 | `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, since lavapipe cannot run it), and on Linux `asan` and `tsan` |
 | `python3 src/tools/check.py quick` | `python src\tools\check.py quick` | configure, build and test, as CI does on every push, and on Linux the names MSVC would refuse, about a minute; `install-hook` runs it before each `git push` |

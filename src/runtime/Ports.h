@@ -86,6 +86,9 @@ public:
   void listen(Commands &commands);
   // The window whose clipboard copy and paste use while it is open; null once it closes.
   void attach(const Window *window);
+  // The open window's title, as the view lines go to names it, unless window title named
+  // another, which holds.
+  void name_window(const std::string &title) const;
   // The window fills its monitor, or goes back where and as it was: now, and as a window
   // opened later opens, as the window command's other forms; throws, naming why, before
   // the state changes. The window's presenting answers its lines, as it knows vsync's.

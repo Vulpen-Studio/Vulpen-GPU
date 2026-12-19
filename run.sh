@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and run Vulpen: ./run.sh [--release] [--cli | --ide | --<project> | view.vlp]
-#                                 [vulpen's options]
+#                                 [vulpen's options], or ./run.sh --install-desktop
 set -euo pipefail
 shopt -s lastpipe # a pipe's last command runs in this shell, so what it reads stays
 
@@ -12,6 +12,32 @@ if [[ ${1:-} == --release ]]; then preset=release; shift; fi
 root=$(cd "$(dirname "$0")" && pwd)
 recipes=$root/src/runtime/recipes/vulpen
 projects=$root/projects
+# --install-desktop gives this checkout a desktop entry, which the dock, alt+tab and the
+# launcher show Vulpen by, named and with its icon, on Wayland as on X11: the entry's file
+# name and StartupWMClass match the window's app id, vulpen (Platform.cpp), and it runs
+# this script. It writes the entry and the icon where a desktop reads a person's own,
+# names both, and runs nothing else; removing the two takes it back.
+if [[ ${1:-} == --install-desktop ]]; then
+  data=${XDG_DATA_HOME:-$HOME/.local/share}
+  entry=$data/applications/vulpen.desktop
+  icon=$data/icons/hicolor/512x512/apps/vulpen.png
+  mkdir -p "${entry%/*}" "${icon%/*}"
+  cp "$root/src/runtime/icon/vulpen.png" "$icon"
+  cat > "$entry" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Vulpen
+GenericName=Vulkan Engine
+Comment=Write C++ and GLSL side by side, wire them as a graph, change them while they run
+Exec="$root/run.sh"
+Icon=vulpen
+Terminal=false
+Categories=Development;IDE;
+StartupWMClass=vulpen
+EOF
+  echo "wrote $entry and $icon"
+  exit 0
+fi
 # The app and project flags are this script's own, and each stands for views, so vulpen
 # knows no app or project by name (V05). --cli is the cli's view.vlp, which vulpen
 # starts with; --ide adds the ide's, which vulpen hosts beside the projects, as it hosts

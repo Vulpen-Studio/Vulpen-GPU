@@ -114,9 +114,19 @@ template <class T> T number(std::string_view flag, std::string_view text) {
   return *value;
 }
 
-// A window's title names the view it shows.
-std::string title(const View &view) {
-  return std::format("{} - vulpen", view.name);
+// What a window's title, a desktop's dock and Windows name Vulpen by (run.sh's desktop
+// entry, src/runtime/icon/vulpen.rc.in).
+constexpr std::string_view product = "Vulpen";
+
+// A window's title names the view lines go to, as the desk shown does, then Vulpen; with
+// none current, the start view, or Vulpen alone where that is the library's, as the cli's
+// and the ide's are. An exported program is its view's own, so it names that alone.
+std::string title(std::string_view current, const View &start) {
+  if (!exported.empty())
+    return std::string(exported);
+  const std::string_view shown =
+      !current.empty() || start.name == library_view ? current : start.name;
+  return shown.empty() ? std::string(product) : std::format("{} - {}", shown, product);
 }
 
 // The window hands its input to the port as the input command does (V07); neither goes
@@ -505,6 +515,7 @@ private:
   int ended();
   void swap(std::span<const std::string> failed);
   void open_window(const std::string &title);
+  void name_window();
   Relaunch restarted(std::uint64_t ran);
   // framed: the frame before cooked, so its previews are taken (Views::pull); a swap
   // prepares too, before the frame after it cooks.
@@ -533,6 +544,7 @@ private:
   std::optional<Desktop> _desktop; // from the first window on, outliving each
   std::optional<Window> _window;   // outlives the engine, which draws into it
   bool _windowless = false;        // the window could not open: no frame tries again
+  std::string _titled;             // the current view the window's title names
   // How much the session had kept when quit refused the close button's last press.
   std::optional<std::size_t> _close_refused_at;
   std::optional<Engine> _engine;
@@ -766,7 +778,7 @@ bool Runtime::start() {
                          shows ? "a node draws into the window, so it opens one"
                                : "no node draws into the window, so it runs headless"));
   if (shows)
-    open_window(title(view));
+    open_window(title(_commands.current(), view));
   _ports.attach(_window ? &*_window : nullptr);
   // The mark this run leaves while it runs, made before the GPU is, so a run the driver
   // ends leaves it too; a run whose folder takes none runs on, unmarked.
@@ -891,6 +903,7 @@ void Runtime::loop() {
     prepare(true);
     _ports.frame();
     _commands.frame();
+    name_window();
     const std::uint64_t frame = _options.first_frame + frames;
     const double seconds = static_cast<double>(frame) / rate;
     _ports.start_sound(sound_frames(frame, static_cast<std::uint64_t>(rate)));
@@ -1131,7 +1144,7 @@ void Runtime::prepare(bool framed) {
       _ports.attach(nullptr);
       _window.reset();
     } else {
-      open_window(title(_views->view()));
+      open_window(title(_commands.current(), _views->view()));
       _ports.attach(_window ? &*_window : nullptr);
     }
     _wiring->render_pass = _engine->render_pass();
@@ -1187,6 +1200,16 @@ void Runtime::open_window(const std::string &title) {
                            "the run goes on: {}",
                            failure.what()));
   }
+}
+
+// The window's title follows the view lines go to once it changed, so a frame where it
+// stays allocates nothing (CPP10); a title the window command set holds over it.
+void Runtime::name_window() {
+  const std::string_view current = _commands.current();
+  if (!_window || current == _titled)
+    return;
+  _titled.assign(current);
+  _ports.name_window(title(current, _views->view()));
 }
 
 void Runtime::gather() {

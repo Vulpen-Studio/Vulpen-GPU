@@ -974,6 +974,11 @@ void Ports::command(Call &call) {
   }
 }
 
+void Ports::name_window(const std::string &title) const {
+  if (_window && _title.empty())
+    _window->title(title);
+}
+
 // What the window command sets holds while the run does; with no window it waits for
 // one, so the answer says so.
 void Ports::window(Call &call) {

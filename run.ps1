@@ -1,5 +1,5 @@
 # Build and run Vulpen: .\run.ps1 [--release] [--cli | --ide | --<project> | view.vlp]
-#                                  [vulpen's options]
+#                                  [vulpen's options], or .\run.ps1 --install-desktop
 $ErrorActionPreference = 'Stop'
 
 $default = '--ide' # what runs when no view is named; --cli runs the cli alone
@@ -9,6 +9,23 @@ $rest = @($args)
 if ($rest.Count -gt 0 -and $rest[0] -eq '--release') { $preset = 'release'; $rest = @($rest | Select-Object -Skip 1) }
 $recipes = Join-Path $PSScriptRoot 'src\runtime\recipes\vulpen'
 $projects = Join-Path $PSScriptRoot 'projects'
+# --install-desktop gives this checkout a Start menu entry, Vulpen with its icon, which
+# runs this script in the PowerShell running it now, its console minimized; the taskbar
+# and alt+tab take the icon from vulpen.exe itself (src\runtime\icon\vulpen.rc.in). It
+# writes the one shortcut, names it, and runs nothing else; removing it takes it back.
+if ($rest.Count -gt 0 -and $rest[0] -eq '--install-desktop') {
+    $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Vulpen.lnk'
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    $shortcut.TargetPath = (Get-Process -Id $PID).Path
+    $shortcut.Arguments = "-NoProfile -File `"$PSCommandPath`""
+    $shortcut.WorkingDirectory = $HOME
+    $shortcut.IconLocation = Join-Path $PSScriptRoot 'src\runtime\icon\vulpen.ico'
+    $shortcut.Description = 'Write C++ and GLSL side by side, wire them as a graph, change them while they run'
+    $shortcut.WindowStyle = 7
+    $shortcut.Save()
+    Write-Output "wrote $link"
+    exit 0
+}
 $options = '--log', '--log-file', '--frames', '--fps', '--first-frame', '--source', '--size', '--restart'
 # An app's flag and a project's are the script's own and stand for views, so vulpen knows
 # no app or project by name (V05): --cli for the cli's view.vlp, which vulpen starts

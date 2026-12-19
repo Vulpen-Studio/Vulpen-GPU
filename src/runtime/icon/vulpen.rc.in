@@ -1,0 +1,33 @@
+// What Windows shows of vulpen.exe: its icon, in Explorer, on the taskbar and in alt+tab,
+// and who made it, in its properties and Task Manager. GLFW gives its window the icon
+// named GLFW_ICON. CMakeLists.txt fills the names in, an export's its view's, and the
+// build's commit.h the version, as the run's first line names it.
+#include <winver.h>
+#include "commit.h"
+
+GLFW_ICON ICON "@VULPEN_ICON@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "@VULPEN_COMPANY@"
+      VALUE "FileDescription", "@VULPEN_PRODUCT@"
+      VALUE "FileVersion", VULPEN_COMMIT
+      VALUE "InternalName", "@VULPEN_FILE@"
+      VALUE "LegalCopyright", "@VULPEN_COPYRIGHT@"
+      VALUE "OriginalFilename", "@VULPEN_FILE@.exe"
+      VALUE "ProductName", "@VULPEN_PRODUCT@"
+      VALUE "ProductVersion", VULPEN_COMMIT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -67,7 +67,7 @@ endif()
 # so an export built by MSVC keeps them, as its link writes them to a .pdb. /Z7 leaves
 # each object's in the object, where no two compiles write one shared .pdb at once.
 if(VULPEN_EXPORT AND MSVC)
-  add_compile_options(/Z7)
+  add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/Z7>)
 endif()
 
 # The baseclasses, the GPU layer, are a library of their own, which vulpen and the
@@ -129,7 +129,7 @@ set_target_properties(runtime PROPERTIES COMPILE_WARNING_AS_ERROR ON)
 target_compile_definitions(runtime PRIVATE VP_EXPORTED="${exported}")
 
 add_executable(vulpen src/main.cpp)
-target_compile_options(vulpen PRIVATE "${warnings}")
+target_compile_options(vulpen PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${warnings}>")
 # GLFW builds from its pinned source; the vendored copy leaves out its docs, tests and
 # examples, so they must stay off.
 set(GLFW_BUILD_DOCS OFF)
@@ -209,6 +209,28 @@ add_custom_target(commit
 add_dependencies(vulpen commit)
 target_include_directories(vulpen PRIVATE ${generated})
 target_include_directories(runtime PRIVATE ${generated})
+
+# What Windows shows of the program: its icon on the taskbar and in alt+tab, and its name,
+# maker and commit in its properties (src/runtime/icon/vulpen.rc.in). An export names its
+# view and no maker, which only the view's author can name. The compile options above are
+# C++'s, which the resource compiler would refuse.
+if(WIN32)
+  enable_language(RC)
+  set(VULPEN_ICON ${PROJECT_SOURCE_DIR}/src/runtime/icon/vulpen.ico)
+  if(VULPEN_EXPORT)
+    set(VULPEN_PRODUCT ${exported})
+    set(VULPEN_FILE ${exported})
+    set(VULPEN_COMPANY "")
+    set(VULPEN_COPYRIGHT "")
+  else()
+    set(VULPEN_PRODUCT Vulpen)
+    set(VULPEN_FILE vulpen)
+    set(VULPEN_COMPANY "Vulpen Studio")
+    set(VULPEN_COPYRIGHT "Copyright 2026 Vulpen Studio")
+  endif()
+  configure_file(src/runtime/icon/vulpen.rc.in ${generated}/vulpen.rc @ONLY)
+  target_sources(vulpen PRIVATE ${generated}/vulpen.rc)
+endif()
 
 # Gates run before the compile, so a broken rule fails the build before any object is
 # built; mutable-globals reads the objects, so it runs after the link (C13). Statistics run
