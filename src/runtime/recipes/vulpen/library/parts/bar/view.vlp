@@ -1,7 +1,8 @@
 # The bar part: one node whose operator is Bar; it cuts a bar size text cells across off
 # the edge of the Rect its area gives, rows at the top or bottom and columns at the left
-# or right, and hands on the bar as strip and what is left as rest; with seam=yes a
-# seam's width parts them, for a divider its host draws there.
+# or right, a size under 1 that share of a one-cell bar, and hands on the bar as strip
+# and what is left as rest; with seam=yes a seam's width parts them, for a divider its
+# host draws there.
 [manifest]
 version = 1
 

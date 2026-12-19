@@ -5,6 +5,7 @@
 #include "shared/Params.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <stdexcept>
@@ -17,19 +18,25 @@ namespace {
 // and is a discerner of the thoughts and intents of the heart." Hebrews 4:12
 
 // Cuts a bar off one edge of the Rect its area gives, size text cells across: rows at the
-// top or bottom, columns at the left or right, so it follows the font. It hands on the
-// bar as strip and what is left as rest, so a strip of tabs and the content under it
-// never wait on each other, and neither knows the other's size. A bar has no seam, so at
-// a side it seats a panel of a set width; a size of 0 leaves it no room at all. With seam
-// = yes a seam's width parts the strip from the rest, kept while the strip has no room,
-// where its host draws a divider that a drag hides the bar by and shows it again.
+// top or bottom, columns at the left or right, so it follows the font. A size under 1 is
+// that share of a one-cell bar, its pad shrunk with it, as a footer a quarter of the
+// menubar's height. It hands on the bar as strip and what is left as rest, so a strip of
+// tabs and the content under it never wait on each other, and neither knows the other's
+// size. A bar has no seam, so at a side it seats a panel of a set width; a size of 0
+// leaves it no room at all. With seam = yes a seam's width parts the strip from the rest,
+// kept while the strip has no room, where its host draws a divider that a drag hides the
+// bar by and shows it again.
 class Bar final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string edge = node.param<std::string>("edge");
     check_word("edge", edge, {"top", "bottom", "left", "right"});
     _along = edge == "left" || edge == "right" ? 0 : 1;
     _far = edge == "bottom" || edge == "right";
-    _size = node.param<std::uint32_t>("size");
+    _size = node.param<float>("size");
+    if (!(_size >= 0.0f && (_size < 1.0f || _size == std::floor(_size))))
+      throw std::runtime_error(std::format(
+          "param size = {}: whole text cells, or a share of one under 1, as 0.25",
+          _size));
     const std::string seam = node.param<std::string>("seam");
     check_word("seam", seam, {"yes", "no"});
     _seam = seam == "yes" ? static_cast<std::uint32_t>(seam_width) : 0;
@@ -41,7 +48,13 @@ class Bar final : public VP::Operator {
 
   void cook(VP::Cook &) override {
     const std::uint32_t whole = _area->extent[_along];
-    const std::uint32_t length = bar_length(_size, _font->font.cell[_along], whole);
+    const std::uint32_t cell = _font->font.cell[_along];
+    const std::uint32_t length =
+        _size < 1.0f
+            ? std::min(whole,
+                       static_cast<std::uint32_t>(std::lround(
+                           _size * static_cast<float>(bar_length(1, cell, whole)))))
+            : bar_length(static_cast<std::uint32_t>(_size), cell, whole);
     const std::uint32_t parted = std::min(whole - length, _seam);
     *_strip = *_area;
     *_rest = *_area;
@@ -55,8 +68,8 @@ class Bar final : public VP::Operator {
 
   glm::length_t _along = 1; // 0 for x, 1 for y: the axis its size runs along
   bool _far = false;        // at the bottom or the right
-  std::uint32_t _size = 0;
-  std::uint32_t _seam = 0; // pixels parting the strip from the rest
+  float _size = 0;          // text cells, or under 1 a share of a one-cell bar
+  std::uint32_t _seam = 0;  // pixels parting the strip from the rest
   const VP_VIEW::Rect *_area = nullptr;
   const VP_VIEW::Metrics *_font = nullptr;
   VP_VIEW::Rect *_strip = nullptr;

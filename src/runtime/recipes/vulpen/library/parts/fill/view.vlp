@@ -1,0 +1,11 @@
+# The fill part: one node whose operator is Fill; it hands on the Rect its area gives as
+# one Rect in the role its role param names, for a rects node to draw, so a strip a bar
+# cuts shows in a color of the theme, as the ide's footer does.
+[manifest]
+version = 1
+
+# "And blessed be his glorious name for ever: and let the whole earth be filled with his
+# glory; Amen, and Amen." Psalm 72:19
+
+[node "fill"]
+param = role=panel

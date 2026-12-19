@@ -4,7 +4,7 @@
 # each row below recipes placed side by side and connected (V11), and beside it the files
 # of lines the desks part adds a desk's panels by (RV06). The window: the menubar along
 # the top, then the desk shown, with the tree and the editor beside the graph over the
-# output panel, and the terminal below them.
+# output panel, and the terminal below them; along the bottom, a footer.
 #
 #   Look       palette + font         one theme and one atlas for every drawing part
 #   Keys       keys                   keymap chords to commands, other keys to the focus
@@ -32,6 +32,8 @@
 #   Git        git-status             what a remote lacks, marked in the tree and graph
 #   Menubar    panel + join + join    a tab a project, a button a panel of the desk
 #                                     shown and the run's, along the top
+#   Footer     bar + fill + rects     a strip a quarter of a text row, no buttons,
+#                                     along the bottom
 #   Menu       menus + menu           the menus of menu.ini, at a right press in the graph
 #   Tooltip    tooltip                the line a menubar button sends, below it, as the
 #                                     pointer rests there, over the desk
@@ -90,6 +92,24 @@ recipe = join
 
 [node "ide.buttons"]
 recipe = join
+
+# The window's bottom: a strip a quarter of a text row high, in the panel color, with no
+# buttons; it cuts its strip first and hands the menubar the rest, so the menubar's rest
+# still seats the desks, past the room's own frame at the bottom. Listed before the
+# desks, so a menu or a tip draws over it.
+[node "ide.footer"]
+
+[node "ide.footer.bar"]
+recipe = bar
+param  = edge=bottom
+param  = size=0.25
+
+[node "ide.footer.fill"]
+recipe = fill
+param  = role=panel
+
+[node "ide.footer.rects"]
+recipe = rects
 
 # What git says of the files and folders a remote lacks, which the tree and the graph
 # mark: changed, M, or untracked, U.
@@ -255,7 +275,19 @@ to   = ide.modes.area
 
 [connection "edit"]
 from = ide.modes.edit
+to   = ide.footer.bar.area
+
+[connection "footer-rest"]
+from = ide.footer.bar.rest
 to   = ide.menubar.bar.area
+
+[connection "footer-strip"]
+from = ide.footer.bar.strip
+to   = ide.footer.fill.area
+
+[connection "footer-rects"]
+from = ide.footer.fill.rects
+to   = ide.footer.rects.rects
 
 # The panel buttons of the desk shown, which the room's docking, the last of the
 # dockings, hands on, then the run's; then the project tabs, which stand at the
@@ -385,6 +417,7 @@ to   = ide.panes.typed
 from = ide.palette.palette
 to   = ide.menubar.rects.palette
 to   = ide.menubar.glyphs.palette
+to   = ide.footer.rects.palette
 to   = ide.menubar-tip.rects.palette
 to   = ide.menubar-tip.glyphs.palette
 to   = ide.panel-list.rects.palette
@@ -425,6 +458,7 @@ to   = ide.room.docking-glyphs.atlas
 [connection "metrics"]
 from = ide.font.metrics
 to   = ide.menubar.bar.font
+to   = ide.footer.bar.font
 to   = ide.room.left.font
 to   = ide.room.right.font
 to   = ide.room.bottom.font
