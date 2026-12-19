@@ -70,6 +70,11 @@ template <class Take> std::size_t refused_at(std::string_view text, const Take &
   return 0;
 }
 
+// Whether a file's text holds a line, but its notes and its empty lines.
+bool holds_line(std::string_view text) {
+  return refused_at(text, [](std::string_view) { return false; }) != 0;
+}
+
 // The fingerprint a desk's file names; empty for none.
 std::string_view kept_for(std::string_view text) {
   const std::size_t at = text.find(written_line);

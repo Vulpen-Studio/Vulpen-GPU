@@ -693,11 +693,20 @@ class Desks final : public VP::Operator {
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
     const std::filesystem::path folder = folder_of(frame, view);
     std::string kept = read ? read_kept(frame, folder) : std::string();
-    const bool fresh = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
-    if (!kept.empty() && !fresh)
+    const bool current = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
+    // One holding no line of the desk, as a run wrote it while its view held none, would
+    // bring back no node to seat.
+    const bool fresh = current && holds_line(kept);
+    if (!kept.empty() && !current)
       frame.log(VP::Level::info,
                 std::format("{} was kept before the files of lines desk {} comes from "
                             "changed, so it comes as they have it, and is kept so",
+                            (folder / kept_folder / desk_file).string(),
+                            desk));
+    else if (current && !fresh)
+      frame.log(VP::Level::info,
+                std::format("{} holds no line of desk {}, so it comes as its files have "
+                            "it, and is kept so",
                             (folder / kept_folder / desk_file).string(),
                             desk));
     const std::vector<std::string> kinds = kinds_of(frame, view);
@@ -1006,10 +1015,19 @@ class Desks final : public VP::Operator {
   // desk shown or the desks beside each other changed, as the docking seating them
   // answers panel lines; a file that cannot be written is named once. A run with no
   // window open keeps none, so a tool's or a script's leaves a person's as they were.
+  // While the view holds a desk no more, as a manifest read again leaves it when no
+  // lines carry the view as it ran, none is written: from what the view holds then, the
+  // files would bring nothing of it back at the next start.
   void keep(VP::Cook &frame) {
     if (!_session)
       return;
     const VP::View &own = *frame.view(_view);
+    if (std::ranges::any_of(_desks, [&](const Desk &desk) {
+          return std::ranges::find(own.nodes,
+                                   std::format("{}.{}", _name, desk.name),
+                                   &VP::Node::name) == own.nodes.end();
+        }))
+      return;
     if (const std::filesystem::path start = folder_of(frame, ""); !start.empty()) {
       const Desk *const shown = desk_named(_shown);
       std::string text = hosted_text(projects(*frame.view(""), _view),

@@ -734,7 +734,7 @@ void cases(Bench &bench) {
   // taken; a connection named as its port, which a restart connects by its name; and a
   // node inside another placed before it, with one between, which moving the other to
   // its place takes along; params a key each, and as one node set where the keys alone
-  // leave them in another order.
+  // leave them in another order; dotted ones, on the node in the recipe a node uses.
   bench.check("Edits.cpp/Edits::lines by hand", [](Rows &rows) {
     using worlds::connection;
     using worlds::node;
@@ -774,6 +774,9 @@ void cases(Bench &bench) {
     rekeyed.nodes[0].params[1].value = "3";
     View reordered = keyed;
     std::swap(reordered.nodes[0].params[0], reordered.nodes[0].params[1]);
+    const View lamp = worlds::first_hour()[4];
+    View lit = lamp;
+    lit.nodes[1].params = {{"light.on", "yes"}};
     for (const auto &[what, from, to] :
          std::vector<std::tuple<std::string_view, View, View>>{
              {"presenting beside", shows, presenting},
@@ -788,7 +791,8 @@ void cases(Bench &bench) {
              {"a connection named as its port", shows, port},
              {"a.b before its own a, y between", four, before},
              {"y set again, x as it was", keyed, rekeyed},
-             {"y before x", keyed, reordered}})
+             {"y before x", keyed, reordered},
+             {"light.tint gone and light.on set, in the lamp tool uses", lamp, lit}})
       rows.row(std::format("{} -> {}", what, lines_shown(from, to)));
   });
 }

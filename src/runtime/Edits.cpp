@@ -1109,6 +1109,17 @@ std::vector<std::string> Edits::lines(const View &from,
   const auto named = [](const View &view, std::string_view name) {
     return std::ranges::find(view.nodes, name, &Node::name) != view.nodes.end();
   };
+  // A param's node and key as param set and unset take them: a dotted key sets a node
+  // inside the recipe the node uses, so it is that node's own key, as ide.menubar's
+  // tabs.edge is ide.menubar.tabs's edge, since a key alone is a name.
+  const auto keyed = [](const Node &node, const std::string &key) {
+    const std::size_t dot = key.rfind('.');
+    return dot == std::string::npos
+               ? std::vector<std::string>{node.name, key}
+               : std::vector<std::string>{
+                     std::format("{}.{}", node.name, key.substr(0, dot)),
+                     key.substr(dot + 1)};
+  };
   // A node kept: the words that differ in one node set, but its params a key each, so a
   // param the manifest gave it stays as it is, as one with a value no line carries, and
   // over a manifest read again, one written there by hand beside those the view changed;
@@ -1128,11 +1139,14 @@ std::vector<std::string> Edits::lines(const View &from,
       run(node_set, "node set", arguments);
     for (const Param &param : was)
       if (std::ranges::find(node.params, param.key, &Param::key) == node.params.end())
-        run(param_unset, "param unset", {node.name, param.key});
+        run(param_unset, "param unset", keyed(node, param.key));
     for (const Param &param : node.params)
       if (const auto at = std::ranges::find(was, param.key, &Param::key);
-          at == was.end() || at->value != param.value)
-        run(param_set, "param set", {node.name, param.key, param.value});
+          at == was.end() || at->value != param.value) {
+        std::vector<std::string> setting = keyed(node, param.key);
+        setting.push_back(param.value);
+        run(param_set, "param set", setting);
+      }
     const std::vector<std::string> is = values_of(node, "param");
     if (values_of(*std::ranges::find(made.nodes, node.name, &Node::name), "param") == is ||
         !std::ranges::all_of(is, carried))
