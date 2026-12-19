@@ -41,12 +41,20 @@ constexpr auto rate_every = std::chrono::seconds(1);
 // the view presented gets all of it and the dock none, so the dock draws and takes
 // nothing (no room, no work). The mode is its param, so a save keeps it and a replay
 // restores it. The view presented is the one shared/Presented.h names, which the panes
-// part connects.
+// part connects. With fullscreen=yes, as without the param, perform mode makes the window
+// fill its monitor, with no border or title bar, and edit mode puts it back; while it
+// fills its monitor GLFW keeps the screen awake, and a window as edit mode has it lets
+// the screen sleep. fullscreen=no keeps the window as it is, as a laptop whose
+// compositor runs on another GPU may need.
 class Modes final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string mode = node.param<std::string>("mode");
     check_word("mode", mode, {"edit", "perform"});
     _perform = mode == "perform";
+    const std::string fullscreen =
+        node.sets("fullscreen") ? node.param<std::string>("fullscreen") : "yes";
+    check_word("fullscreen", fullscreen, {"yes", "no"});
+    _fullscreen = fullscreen == "yes";
     _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
     _switch = node.sets("switch") ? node.param<std::string>("switch") : std::string();
     _name = node.name();
@@ -56,6 +64,7 @@ class Modes final : public VP::Operator {
     _edit = &node.output<VP_VIEW::Rect>("edit");
     _shown = &node.output<VP_VIEW::Rect>("perform");
     const VP::Engine &engine = node.engine();
+    _engine = &engine;
     _gpu_stuck =
         engine.takes(integrated) != integrated || engine.takes(discrete) != discrete;
     // The mode is a param, so a change rebinds the node: the buttons are written here.
@@ -170,12 +179,36 @@ class Modes final : public VP::Operator {
     if (_perform &&
         ((!presents && none) || std::ranges::any_of(frame.commands().log(), erred)))
       frame.commands().send("mode edit");
+    fill_window(frame);
     *_edit = _perform ? VP_VIEW::Rect{} : *_area;
     *_shown = _perform ? *_area : VP_VIEW::Rect{};
     hold(frame,
          presents ? std::string_view(_presented) : std::string_view(),
          _perform,
          *_area);
+  }
+
+  // The window fills its monitor in perform mode and goes back in edit mode, by the
+  // window lines, which a person may type too: vsync on first, as the window fills its
+  // monitor only with it, and off again after, where it was off. Only as the mode
+  // changes, and only with a window open, so a run with none, as one that takes the
+  // README's pictures, sends nothing (C01).
+  void fill_window(VP::Cook &frame) {
+    const bool fill = _perform && _fullscreen && frame.input().windowed();
+    if (fill == _filled)
+      return;
+    _filled = fill;
+    VP::CommandPort &commands = frame.commands();
+    if (fill) {
+      _vsync_was = _engine->vsync();
+      if (!_vsync_was)
+        commands.send("window vsync on");
+      commands.send("window fullscreen on");
+    } else {
+      commands.send("window fullscreen off");
+      if (!_vsync_was)
+        commands.send("window vsync off");
+    }
   }
 
   // The pointer's presses go where the mode gives the window: in edit mode to the GUI's
@@ -297,6 +330,10 @@ class Modes final : public VP::Operator {
   }
 
   bool _perform = false;
+  bool _fullscreen = true; // whether perform mode makes the window fill its monitor
+  bool _filled = false;    // and it does now
+  bool _vsync_was = true;  // whether vsync was on before it filled its monitor
+  const VP::Engine *_engine = nullptr; // borrowed till the next bind
   std::string _shows;     // the panel a project to perform shows in, or a node it holds
   std::string _switch;    // and the switch giving the view presented its first half
                           // (each of the start view's desk, where desks hold them)
