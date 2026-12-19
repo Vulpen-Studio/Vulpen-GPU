@@ -16,7 +16,9 @@ projects=$root/projects
 # launcher show Vulpen by, named and with its icon, on Wayland as on X11: the entry's file
 # name and StartupWMClass match the window's app id, vulpen (Platform.cpp), and it runs
 # this script. It writes the entry and the icon where a desktop reads a person's own,
-# names both, and runs nothing else; removing the two takes it back.
+# names both, and runs nothing else; removing the two takes it back. The entry names the
+# icon by its whole path, so a dock started before the icon's folder was made still finds
+# it, where a name looked up in the icon theme waits for the dock's next start.
 if [[ ${1:-} == --install-desktop ]]; then
   data=${XDG_DATA_HOME:-$HOME/.local/share}
   entry=$data/applications/vulpen.desktop
@@ -30,7 +32,7 @@ Name=Vulpen
 GenericName=Vulkan Engine
 Comment=Write C++ and GLSL side by side, wire them as a graph, change them while they run
 Exec="$root/run.sh"
-Icon=vulpen
+Icon=$icon
 Terminal=false
 Categories=Development;IDE;
 StartupWMClass=vulpen
