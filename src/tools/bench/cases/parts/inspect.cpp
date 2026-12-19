@@ -383,15 +383,16 @@ void cases(Bench &bench) {
     frame.ran(rows, "nothing here selects", info_line);
     selected("a node", "a.b");
     selected("a node, the answer ending in a line break, as each reply does", "a.b\n");
+    // Paths as the graph answers selected, with / on every system (generic_string).
     selected("a view, a file, a folder",
              std::format("inner\n{}\n{}/",
-                         (frame.proj / "a" / "notes.md").string(),
-                         (frame.proj / "a" / "b").string()));
+                         (frame.proj / "a" / "notes.md").generic_string(),
+                         (frame.proj / "a" / "b").generic_string()));
     selected("nothing", "nothing is selected");
     selected("c.x, a node inside the recipe c uses", "c.x");
     selected("stray, a folder no node names", "stray");
     selected("c.x and a", "c.x\na");
-    selected("a file not there", (frame.proj / "gone.txt").string());
+    selected("a file not there", (frame.proj / "gone.txt").generic_string());
   });
 
   // What each node of the view costs, as a tree, each bar to the costliest beside it, a
