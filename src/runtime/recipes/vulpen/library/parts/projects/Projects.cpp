@@ -376,7 +376,7 @@ class Projects final : public VP::Operator {
           std::format("{} is the view vulpen started with, which runs already", name));
     check_free(call, name);
     call.commands().send(
-        std::format(": view add {} {}", name, (folder / manifest).string()));
+        std::format(": view add {} {}", name, VP::quoted((folder / manifest).string())));
     call.reply(std::format("loaded the app {} beside the projects", name));
   }
 
@@ -454,7 +454,7 @@ class Projects final : public VP::Operator {
     if (!fresh)
       check_named(call, folder);
     call.commands().send(
-        std::format(": view add {} {}", name, (folder / manifest).string()));
+        std::format(": view add {} {}", name, VP::quoted((folder / manifest).string())));
     if (fresh)
       call.commands().send(std::format("{}: view save", name));
     call.commands().send(std::format("view switch {}", name));
@@ -493,7 +493,8 @@ class Projects final : public VP::Operator {
     call.files().save(view, (to / manifest).string());
     // The copy took what no view save kept, so the view copied goes back to its last.
     call.commands().send(std::format(": view close force {}", hosted));
-    call.commands().send(std::format(": view add {} {}", name, (to / manifest).string()));
+    call.commands().send(
+        std::format(": view add {} {}", name, VP::quoted((to / manifest).string())));
     call.commands().send(std::format("view switch {}", name));
     call.reply(std::format("copied {} to {}, which runs in its place; lines go to {} now",
                            hosted,
@@ -525,8 +526,8 @@ class Projects final : public VP::Operator {
     call.commands().send(std::format("{}: view save", hosted));
     call.commands().send(std::format(": view close {}", hosted));
     call.files().rename(file.parent_path().string(), to.string());
-    call.commands().send(
-        std::format(": view add {} {}", name, (to / file.filename()).string()));
+    call.commands().send(std::format(
+        ": view add {} {}", name, VP::quoted((to / file.filename()).string())));
     call.commands().send(std::format("view switch {}", name));
     call.reply(std::format(
         "saved {} and renamed it {}; lines go to {} now", hosted, shown(to), name));

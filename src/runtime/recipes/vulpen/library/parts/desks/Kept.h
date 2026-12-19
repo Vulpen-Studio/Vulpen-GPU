@@ -287,7 +287,8 @@ template <class Projects>
 std::string hosted_text(Projects &&projects, std::string_view shown) {
   std::string text(hosted_head);
   for (const VP::Child &child : projects)
-    text.append(std::format("view add {} {}\n", child.name, child.file.string()));
+    text.append(
+        std::format("view add {} {}\n", child.name, VP::quoted(child.file.string())));
   if (!shown.empty())
     text.append(std::format("view switch {}\n", shown));
   return text;
