@@ -211,8 +211,10 @@ constexpr std::int32_t margin = 4; // around the text
 constexpr std::uint32_t rule_width = 1;
 constexpr std::size_t rows_most = 254; // shown at once, more than a tall window holds
 // A row's runs of color, a Label each, and a step's cut mark or a problem's fix label;
-// the prompt's and each field row's two, the time beside the dots, and the status.
-constexpr std::uint32_t label_room = (runs_most + 1) * rows_most + 11;
+// the prompt's and each field row's two, and the words beside them on the field's first
+// row: the folder and its cut mark, the dots, the time, and each word of the settings
+// and the plan's use.
+constexpr std::uint32_t label_room = (runs_most + 1) * rows_most + 17;
 // The ground, the head row's ground, the rule above the field, the caret, the three bars'
 // thumbs, the place pressed in the rows, the line under the reference pointed at, a row
 // shown's band, its inset ground, its selection, its step's dot or item's bullet and the
@@ -603,6 +605,248 @@ void add_words(Labels &text,
              words);
 }
 
+// The most settings, and the most parts of the plan's use, the field's first row shows.
+constexpr std::size_t head_parts_most = 8;
+// Between the parts of the plan's use, as type status sends them.
+constexpr std::string_view use_parting = ", ";
+
+// A setting's value short: a model's family alone, as opus for opus-5-5 or
+// default=opus-5-5, which tells the models apart at a glance; others whole, as xhigh.
+std::string_view short_value(std::string_view value) {
+  if (const std::size_t equals = value.find('='); equals != std::string_view::npos)
+    value = value.substr(equals + 1);
+  const std::string_view family = value.substr(0, value.find('-'));
+  return family.empty() ? value : family;
+}
+
+// A label of the plan's use short: a word of letters its first, as w for week; one
+// holding a number whole, as 5h.
+std::string_view short_label(std::string_view label) {
+  const bool letters = std::ranges::all_of(label, [](char each) {
+    return std::isalpha(static_cast<unsigned char>(each)) != 0;
+  });
+  return letters ? label.substr(0, 1) : label;
+}
+
+// The words of a terminal's field's first row besides what is typed, by how much each is
+// needed. In a window, the head row's folder at its left, then dots while a turn works
+// and the time beside them; in a conversation's tab, at its right, the conversation's
+// settings as the agent part sends them, model opus-5-5 effort high, and the plan's use
+// as type status sent it, 5h [===-------] 28%, week [======----] 61%. Each step shows
+// what the step before did and one thing more, and the row shows the most steps that
+// fit: the folder's own name, cut to fit; the dots; each setting's value short, as opus;
+// each part of the plan's use without its bar, its label short, as w 61%; the time; the
+// values whole; the whole folder; the bars; and the settings' words and the labels whole.
+// So a narrow terminal still says where it is, that a turn works and what answers there.
+// Views of the words given, so a frame allocates nothing for it (CPP10).
+struct HeadRow {
+  struct Pair {
+    std::string_view word;  // model
+    std::string_view value; // opus-5-5
+  };
+  struct Use {
+    std::string_view label; // week
+    std::string_view bar;   // [======----]
+    std::string_view rest;  // 61%
+  };
+  // Which words show at a step.
+  struct Shown {
+    std::size_t values = 0; // the settings whose values show
+    std::size_t uses = 0;   // the parts of the plan's use that show
+    bool dots = false;
+    bool time = false;
+    bool whole_values = false;
+    bool whole_folder = false;
+    bool bars = false;
+    bool words = false;
+  };
+
+  std::string_view folder; // the whole folder; none without a head row
+  std::size_t fixed = 0;   // without one, the columns the prompt and the line typed take
+  bool dots = false;       // whether dots run
+  std::size_t lit = 0;     // how many of them show this frame
+  std::string_view time;   // beside them
+  std::array<Pair, head_parts_most> pairs{};
+  std::size_t pair_count = 0;
+  std::array<Use, head_parts_most> uses{};
+  std::size_t use_count = 0;
+
+  // The settings, as the agent part sends them: a word and its value by turns.
+  void take_pairs(std::string_view words) {
+    std::string_view word; // waiting for its value
+    for (std::size_t at = 0; at < words.size() && pair_count < pairs.size();) {
+      const std::size_t end = std::min(words.find(' ', at), words.size());
+      if (end > at && word.empty())
+        word = words.substr(at, end - at);
+      else if (end > at)
+        pairs[pair_count++] = {.word = std::exchange(word, {}),
+                               .value = words.substr(at, end - at)};
+      at = end + 1;
+    }
+  }
+
+  // The plan's use, as type status sent it: parts parted by a comma, each its label where
+  // a word comes after it, a bar in brackets, and the words after them, as 28%.
+  void take_uses(std::string_view words) {
+    for (std::size_t at = 0; at < words.size() && use_count < uses.size();) {
+      const std::size_t end = std::min(words.find(use_parting, at), words.size());
+      std::string_view part = words.substr(at, end - at);
+      Use &use = uses[use_count++];
+      if (const std::size_t space = part.find(' ');
+          space != std::string_view::npos && !part.starts_with('[')) {
+        use.label = part.substr(0, space);
+        part = part.substr(space + 1);
+      }
+      if (const std::size_t close = part.find(']');
+          part.starts_with('[') && close != std::string_view::npos) {
+        use.bar = part.substr(0, close + 1);
+        part = part.substr(std::min(close + 2, part.size()));
+      }
+      use.rest = part;
+      at = end + use_parting.size();
+    }
+  }
+
+  // The folder's own name, its last, as ide for src/runtime/recipes/vulpen/ide.
+  std::string_view name() const {
+    const std::string_view trimmed = folder.size() > 1 && folder.ends_with('/')
+                                         ? folder.substr(0, folder.size() - 1)
+                                         : folder;
+    const std::size_t slash = trimmed.rfind('/');
+    return slash == std::string_view::npos || slash + 1 == trimmed.size()
+               ? trimmed
+               : trimmed.substr(slash + 1);
+  }
+
+  // How many steps there are: the folder's, the dots', one a setting and one a part of
+  // the plan's use, then the time's, the whole values', the whole folder's, the bars' and
+  // the words'.
+  std::size_t steps() const {
+    return pair_count + use_count + 7;
+  }
+
+  Shown shown_at(std::size_t step) const {
+    const std::size_t past = step > 0 ? step - 1 : 0; // the steps past the dots
+    const std::size_t base = 1 + pair_count + use_count;
+    return {.values = std::min(past, pair_count),
+            .uses = std::min(past - std::min(past, pair_count), use_count),
+            .dots = step >= 1,
+            .time = step > base,
+            .whole_values = step > base + 1,
+            .whole_folder = step > base + 2,
+            .bars = step > base + 3,
+            .words = step > base + 4};
+  }
+
+  // The most steps that fit the columns, the first however few there are.
+  Shown fitting(std::size_t columns) const {
+    Shown best = shown_at(0);
+    for (std::size_t step = 1; step < steps(); ++step) {
+      const Shown shown = shown_at(step);
+      if (width(shown) > columns)
+        break;
+      best = shown;
+    }
+    return best;
+  }
+
+  std::size_t width(const Shown &shown) const {
+    const std::size_t right =
+        walk_right(shown, [](std::string_view, std::size_t, bool) {});
+    return left(shown) + (right == 0 ? 0 : column_gap.size()) + right;
+  }
+
+  // The columns the left takes: the folder, a blank, the dots, a gap and the time.
+  std::size_t left(const Shown &shown) const {
+    if (folder.empty())
+      return fixed;
+    std::size_t columns = shown.whole_folder ? folder.size() : name().size();
+    if (dots && shown.dots)
+      columns += 1 + waiting_dots.size();
+    if (dots && shown.time && !time.empty())
+      columns += column_gap.size() + time.size();
+    return columns;
+  }
+
+  // Hands each word of the right as it shows to put, with its column from the right's
+  // start and whether it is a value; the columns the right takes. A word and its value a
+  // blank apart, as are a part's words, and each setting and part a gap from the next.
+  template <typename Put> std::size_t walk_right(const Shown &shown, Put &&put) const {
+    std::size_t column = 0;
+    std::size_t gap = 0; // before the next word
+    const auto word = [&](std::string_view each, bool value) {
+      if (each.empty())
+        return;
+      column += gap;
+      put(each, column, value);
+      column += each.size();
+      gap = 1;
+    };
+    const auto next = [&] { gap = column == 0 ? 0 : column_gap.size(); };
+    for (const Pair &pair : std::span(pairs).first(shown.values)) {
+      next();
+      if (shown.words)
+        word(pair.word, false);
+      word(shown.whole_values ? pair.value : short_value(pair.value), true);
+    }
+    for (const Use &use : std::span(uses).first(shown.uses)) {
+      next();
+      word(shown.words ? use.label : short_label(use.label), false);
+      if (shown.bars)
+        word(use.bar, false);
+      word(use.rest, false);
+    }
+    return column;
+  }
+
+  // Lays the words out on the row at line, from left over columns: the folder's on the
+  // head row's ground in its grey, the dots in a node's color and the time muted; the
+  // right's words grey and the values brighter, so they read first. Without a head row
+  // the grey is the muted one and the values the head row's grey.
+  void lay_out(Labels &text,
+               std::int32_t left,
+               std::int32_t line,
+               std::size_t columns,
+               glm::ivec2 cell) const {
+    const Shown shown = fitting(columns);
+    const bool headed = !folder.empty();
+    const std::uint32_t grey =
+        headed ? VP_VIEW::role(head_words_role) : VP_VIEW::role("muted");
+    const std::uint32_t bright =
+        headed ? VP_VIEW::role("text") : VP_VIEW::role(head_words_role);
+    const auto at = [&](std::size_t column) {
+      return glm::ivec2(left + static_cast<std::int32_t>(column) * cell.x, line);
+    };
+    if (headed) {
+      std::string_view shown_folder = shown.whole_folder ? folder : name();
+      std::size_t column = 0;
+      if (shown_folder.size() > columns) {
+        const std::size_t mark = columns > step_cut.size() ? step_cut.size() : 0;
+        add_words(text, step_cut.substr(0, mark), at(0), cell, grey);
+        shown_folder = shown_folder.substr(shown_folder.size() - (columns - mark));
+        column = mark;
+      }
+      add_words(text, shown_folder, at(column), cell, grey);
+      column += shown_folder.size() + 1;
+      if (dots && shown.dots)
+        add_words(text, waiting_dots.substr(0, lit), at(column), cell, node_role);
+      if (dots && shown.time)
+        add_words(text,
+                  time,
+                  at(column + waiting_dots.size() + column_gap.size()),
+                  cell,
+                  VP_VIEW::role("muted"));
+    }
+    const std::size_t right =
+        walk_right(shown, [](std::string_view, std::size_t, bool) {});
+    if (right == 0)
+      return;
+    walk_right(shown, [&](std::string_view word, std::size_t column, bool value) {
+      add_words(text, word, at(columns - right + column), cell, value ? bright : grey);
+    });
+  }
+};
+
 // One line of input with history and completion, sent to the command port. The CLI, the
 // terminal and the find bar are all this part, so each reaches Vulpen only through the
 // command port; its on param says which it is. A line that names no view goes to the
@@ -753,12 +997,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "a node waits for their answer: the node, then each conversation "
                      "asking, as #3, whose tab reads (asks); alone, takes the marks "
                      "away");
-    _status = node.command("type status [<value>...]",
-                           "shows the words at the right of each terminal's line in a "
-                           "conversation's tab, muted, where the line leaves room; "
-                           "alone, takes them away; after a "
-                           "conversation's number, as #3, the words its tab shows before "
-                           "them, as its settings");
+    _status =
+        node.command("type status [<value>...]",
+                     "shows the words at the right of each terminal's line in a "
+                     "conversation's tab, muted, as much as the line leaves room "
+                     "for: parts parted by commas, as 5h [===-------] 28%, each "
+                     "first without its bar and its label short; alone, takes them "
+                     "away; after a conversation's number, as #3, the words its tab "
+                     "shows before them, its settings, a word and its value by "
+                     "turns, the values first");
     _end = node.command("type end <value>...",
                         "takes the tab of the conversation the line names, a sticky "
                         "word and its mark, as #3, with its rows and its line, from the "
@@ -3900,19 +4147,22 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                 cell);
   }
 
-  // Behind the folder on the row above the line typed, which holds nothing typed, as the
-  // status beside it: dots running in the color of a node's rows while one this tab
-  // waits for works, then how long it has been waited for, as 14 s, 2 min 5 s or 1 h 3
+  // Whether dots run behind the folder on the row above the line typed, which holds
+  // nothing typed, in the color of a node's rows: while one this tab waits for works.
+  bool dots_run() const {
+    return head_row() > 0 && !_rows.waited.empty() &&
+           _rows.waited_from.size() == _rows.waited.size() &&
+           _rows.waited_used.size() == _rows.waited.size();
+  }
+
+  // Beside the dots, how long the node has been waited for, as 14 s, 2 min 5 s or 1 h 3
   // min, from its first second, so a long turn shows it still goes on, and what it wrote
   // so far where its node says, as 2.1k tokens: the speaker's, else the first waited
-  // for's. The rows keep their room for what it prints. Written into a buffer of its own,
-  // so a frame allocates nothing for it (CPP10). The columns it takes.
-  std::size_t lay_out_waited(Labels &text, glm::ivec2 at, glm::ivec2 cell) const {
-    if (head_row() == 0 || _rows.waited.empty() ||
-        _rows.waited_from.size() != _rows.waited.size() ||
-        _rows.waited_used.size() != _rows.waited.size())
-      return 0;
-    add_words(text, waiting_dots.substr(0, dots_shown()), at, cell, node_role);
+  // for's; none before its first second. The rows keep their room for what it prints.
+  // Written into the buffer given, so a frame allocates nothing for it (CPP10).
+  std::string_view waited_words(std::array<char, waited_most> &written) const {
+    if (!dots_run())
+      return {};
     const auto held = std::ranges::find(_rows.waited, _rows.speaker);
     const auto index = static_cast<std::size_t>(
         held == _rows.waited.end() ? 0 : held - _rows.waited.begin());
@@ -3920,8 +4170,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                              std::chrono::steady_clock::now() - _rows.waited_from[index])
                              .count();
     if (seconds < 1)
-      return waiting_dots.size();
-    std::array<char, waited_most> written{};
+      return {};
     auto end = seconds < 60
                    ? std::format_to_n(written.data(), written.size(), "{} s", seconds).out
                : seconds < 3600 ? std::format_to_n(written.data(),
@@ -3940,17 +4189,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       end = std::format_to_n(
                 end, written.data() + written.size() - end, ", {} {}", used, used_unit)
                 .out;
-    const std::string_view shown(written.data(),
-                                 static_cast<std::size_t>(end - written.data()));
-    text.add({.offset = at + glm::ivec2(static_cast<std::int32_t>(waiting_dots.size() +
-                                                                  column_gap.size()) *
-                                            cell.x,
-                                        0),
-              .extent = glm::uvec2(static_cast<std::uint32_t>(shown.size() * cell.x),
-                                   static_cast<std::uint32_t>(cell.y)),
-              .role = VP_VIEW::role("muted")},
-             shown);
-    return waiting_dots.size() + column_gap.size() + shown.size();
+    return {written.data(), static_cast<std::size_t>(end - written.data())};
   }
 
   // Each block, the rows between two blank rows parting them, as a line typed and what it
@@ -4330,20 +4569,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string_view start = shown_prompt();
     const std::size_t head = hang(_field.line);
     const bool headed = head_row() > 0;
-    // Its folder alone on the head row, or the top's mark for none.
-    std::string_view folder =
-        headed && start.ends_with(prompt_end)
-            ? std::string_view(start).substr(0, start.size() - prompt_end.size())
-            : std::string_view(start);
-    if (headed && folder.empty())
-      folder = top_folder;
-    const std::size_t lead =
-        headed ? folder.size() + (folder.empty() ? 0 : 1) : start.size();
     _line_left = grid.left + static_cast<std::int32_t>(typed_column()) * cell.x;
-    if (headed)
-      add_words(
-          text, folder, {grid.left, grid.line}, cell, VP_VIEW::role(head_words_role));
-    else
+    if (!headed)
       lay_out_prompt(text, start, {grid.left, grid.line}, cell);
     const auto shown = static_cast<std::size_t>(field_rows());
     _field.scroll.fit(_field.wrapped.size(),
@@ -4385,9 +4612,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
            grid.typed + static_cast<std::int32_t>(row - first) * cell.y},
           cell,
           VP_VIEW::role("muted"));
-    const std::size_t waited = lay_out_waited(
-        text, {grid.left + static_cast<std::int32_t>(lead) * cell.x, grid.line}, cell);
-    lay_out_status(text, lead + waited, grid, cell);
+    lay_out_head(text, start.size(), grid, cell);
     if (row < first || row >= first + shown)
       return std::nullopt;
     return VP_VIEW::Rect{
@@ -4397,64 +4622,39 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         .role = VP_VIEW::role("accent")};
   }
 
-  // The status, as type status sent it, at the right of the field's first row, muted, or
-  // on the head row's ground in its grey, where the prompt and the words there leave it
-  // room and a gap: the first row of the line typed shown, or the head row, which holds
-  // none; else none, so it never covers what is typed. Only in a conversation's tab, as
-  // the plan's use is what ai spends, which a terminal's own tab never does. The
-  // conversation the field talks in shows its own words before it, as the agent part
-  // sends them, each setting and its value, as model opus effort high: the settings in
-  // the status's grey and the values brighter, a pair apart from the next by a gap, so
-  // the values read first. Its own words show wherever they fit, and the plan's use
-  // beside them only where room is left, so a narrow tab still says what answers there.
-  void
-  lay_out_status(Labels &text, std::size_t prompt, const Grid &grid, glm::ivec2 cell) {
-    const std::size_t first = _field.scroll.first();
-    const std::size_t typed = head_row() == 0 && first < _field.wrapped.size()
-                                  ? _field.wrapped[first].to - _field.wrapped[first].from
-                                  : 0;
-    const auto columns = static_cast<std::size_t>(std::max(grid.columns, 0));
-    const std::size_t taken = prompt + typed + column_gap.size();
-    const std::size_t room = columns > taken ? columns - taken : 0;
-    const auto chat = _chat_status.find(talks());
-    std::string_view own =
-        chat != _chat_status.end() ? std::string_view(chat->second) : std::string_view();
-    // A blank more between each two pairs: one fewer than the pairs.
-    const auto pairs = static_cast<std::size_t>((std::ranges::count(own, ' ') + 2) / 2);
-    const std::size_t paired =
-        own.empty() || own.size() + pairs - 1 > room ? 0 : own.size() + pairs - 1;
-    if (paired == 0)
-      own = {};
-    std::string_view status =
-        talks() > 0 ? std::string_view(_status_words) : std::string_view();
-    if (paired + (own.empty() ? 0 : column_gap.size()) + status.size() > room)
-      status = {};
-    const std::size_t gap = own.empty() || status.empty() ? 0 : column_gap.size();
-    const std::size_t wide = paired + gap + status.size();
-    if (wide == 0)
-      return;
-    const std::uint32_t grey =
-        head_row() > 0 ? VP_VIEW::role(head_words_role) : VP_VIEW::role("muted");
-    const std::uint32_t bright =
-        head_row() > 0 ? VP_VIEW::role("text") : VP_VIEW::role(head_words_role);
-    std::size_t column = columns - wide;
-    for (std::size_t at = 0, word = 0; at < own.size(); ++word) {
-      const std::size_t end = std::min(own.find(' ', at), own.size());
-      add_words(text,
-                own.substr(at, end - at),
-                {grid.left + static_cast<std::int32_t>(column) * cell.x, grid.line},
-                cell,
-                word % 2 == 0 ? grey : bright);
-      column += end - at + (word % 2 == 0 ? 1 : column_gap.size());
-      at = end + 1;
-    }
-    if (!status.empty())
-      add_words(text,
-                status,
-                {grid.left + static_cast<std::int32_t>(columns - status.size()) * cell.x,
-                 grid.line},
-                cell,
-                grey);
+  // The words beside what is typed on the field's first row, as HeadRow says: in a window
+  // the head row's, which holds nothing typed, its folder and the dots at its left; at
+  // its right, or at the right of the first row of the line typed shown where no head row
+  // is, past a gap from what is typed, so they never cover it, the settings of the
+  // conversation the field talks in, as the agent part sends them, and the plan's use, as
+  // type status sent it, only in a conversation's tab, as the plan's use is what ai
+  // spends, which a terminal's own tab never does. The prompt's columns, where no head
+  // row is.
+  void lay_out_head(Labels &text,
+                    std::size_t prompt,
+                    const Grid &grid,
+                    glm::ivec2 cell) const {
+    HeadRow head;
+    std::array<char, waited_most> written{};
+    if (head_row() > 0) {
+      head.folder = _folder.empty() ? top_folder : std::string_view(_folder);
+      head.dots = dots_run();
+      head.lit = dots_shown();
+      head.time = waited_words(written);
+    } else if (const std::size_t first = _field.scroll.first();
+               first < _field.wrapped.size())
+      head.fixed = prompt + _field.wrapped[first].to - _field.wrapped[first].from;
+    else
+      head.fixed = prompt;
+    if (const auto chat = _chat_status.find(talks()); chat != _chat_status.end())
+      head.take_pairs(chat->second);
+    if (talks() > 0)
+      head.take_uses(_status_words);
+    head.lay_out(text,
+                 grid.left,
+                 grid.line,
+                 static_cast<std::size_t>(std::max(grid.columns, 0)),
+                 cell);
   }
 
   // A prompt's folder muted, and its > in the accent; a search's prompt whole in it.
