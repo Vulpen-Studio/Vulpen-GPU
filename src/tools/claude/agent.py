@@ -151,6 +151,9 @@ USAGE_SECONDS = 30
 # at: an answer's row is among the last, and the record grows with every step.
 RECORD_TAIL = 1 << 20
 USE_SESSION = re.compile(r"^Current session: (\d+)% used", re.M)
+# How far the five-hour session has run, as /usage prints it after its share: 3h 1m of 5h.
+USE_SESSION_RUN = re.compile(
+    r"^Current session: \d+% used\W+(?:(\d+)h)?\s*(?:(\d+)m)?\s+of\s+(\d+)h", re.M)
 USE_WEEK = re.compile(r"^Current week \(all models\): (\d+)% used", re.M)
 # A turn's snapshots: the working tree as a git tree before and after it, written through
 # an index of their own, so the person's stage stays as it is. Vulpen's own state beside
@@ -1606,12 +1609,13 @@ def wrote(box: Path, turn: str) -> None:
 
 def status(box: Path, turn: str) -> None:
     """The plan's use once a turn ended, for the part to show at the right of each
-    terminal's field, so the person sees it as they type: the five-hour session's and the
-    week's, each a meter. After the end, so no answer waits for it; nothing where claude
-    prints no such rows, as an API key's use has none, or fails. And the model default
-    takes, which Claude Code names as it starts, though /usage asks no model, so default
-    shows what it is before any turn. First the histories of conversations gone go, as
-    this runs after each turn and every few minutes."""
+    terminal's field, so the person sees it as they type: the five-hour session's, named
+    by the time it has left, and the week's, each a meter. After the end, so no answer
+    waits for it; nothing where claude prints no such rows, as an API key's use has none,
+    or fails. And the model default takes, which Claude Code names as it starts, though
+    /usage asks no model, so default shows what it is before any turn. First the
+    histories of conversations gone go, as this runs after each turn and every few
+    minutes."""
     try:
         pruned_histories(box)
     except (OSError, subprocess.SubprocessError):
@@ -1638,8 +1642,22 @@ def status(box: Path, turn: str) -> None:
             printed = event.get("result") or ""
     session, week = USE_SESSION.search(printed), USE_WEEK.search(printed)
     if session and week:
-        post(box, "status", f"{turn}\n5h {meter(int(session[1]) / 100)}, "
+        post(box, "status", f"{turn}\n{session_left(printed)} "
+                            f"{meter(int(session[1]) / 100)}, "
                             f"week {meter(int(week[1]) / 100)}")
+
+
+def session_left(printed: str) -> str:
+    """The time the five-hour session has left, as /usage printed it, counting down: whole
+    hours while one is left, 5h, 4h, then minutes, 59m, 10m; as of the fetch, which comes
+    after each turn and every few minutes. The session's length where /usage names no time
+    run, as 5h."""
+    run = USE_SESSION_RUN.search(printed)
+    if not run:
+        return "5h"
+    hours, minutes, length = (int(part or 0) for part in run.groups())
+    left = max(60 * (length - hours) - minutes, 0)
+    return f"{left // 60}h" if left >= 60 else f"{left}m"
 
 
 def default_is(box: Path, turn: str, model: str) -> None:
