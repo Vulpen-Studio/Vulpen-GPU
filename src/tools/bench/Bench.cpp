@@ -88,12 +88,25 @@ void one_line(std::string &text) {
 std::string as_in_root(std::string row,
                        const std::filesystem::path &folder,
                        const std::filesystem::path &root) {
-  const std::string from = folder.generic_string();
-  const std::string to = root.generic_string();
-  for (std::size_t at = from.empty() ? std::string::npos : row.find(from);
-       at != std::string::npos;
-       at = row.find(from, at + to.size()))
-    row.replace(at, from.size(), to);
+  // With / as the bench writes a path, then as the system does, as Windows' \ in what
+  // the engine says, each \ doubled where a row quotes it, then as printed.
+  const auto replaced = [&row](const std::string &from, const std::string &to) {
+    for (std::size_t at = from.empty() ? std::string::npos : row.find(from);
+         at != std::string::npos;
+         at = row.find(from, at + to.size()))
+      row.replace(at, from.size(), to);
+  };
+  const auto doubled = [](std::string path) {
+    for (std::size_t at = path.find('\\'); at != std::string::npos;
+         at = path.find('\\', at + 2))
+      path.insert(at, 1, '\\');
+    return path;
+  };
+  replaced(folder.generic_string(), root.generic_string());
+  if (folder.string() != folder.generic_string()) {
+    replaced(doubled(folder.string()), doubled(root.string()));
+    replaced(folder.string(), root.string());
+  }
   return row;
 }
 
