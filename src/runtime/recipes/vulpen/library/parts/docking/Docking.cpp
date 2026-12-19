@@ -5168,8 +5168,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // held, with its axis, a share of that room until the maximize ends. Part memory, as
   // the places are: an undo of the restore, a restart, a replay of a log, a live swap,
   // another panel's maximize, typed or pressed, forgets it. Those docks then stay shares
-  // of the room the maximize held, so a later restore or show may leave a half a cell
-  // (F-366).
+  // of the room the maximize held, so a later restore or show may leave a half a cell.
+  // An undo of a move made while it held leaves it as the move left it: the docks the
+  // move listed, seated or swapped, and the kept ratios a swap of the outermost moved,
+  // so a restore after may skip a dock or seat a half by the other's ratio (F-366).
   std::map<std::string, float, std::less<>> _ratios;
   struct HeldDock {
     std::string split;
