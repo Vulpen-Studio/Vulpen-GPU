@@ -189,11 +189,14 @@ bool placeholder(std::string_view word) {
 
 // A path from a folder, an empty one being where vulpen started, and none the folder
 // itself. Normal, as a replay names a file through .. from beside the log, and the view
-// it hosts must be the one the same file named another way made.
+// it hosts must be the one the same file named another way made. Joined to where vulpen
+// started by its parts, not by absolute(): on Windows that asks the system, which drops
+// the / a closing . or .. leaves, so . would name the folder there without the / it ends
+// in on Linux (C01).
 std::filesystem::path resolved_from(const std::filesystem::path &folder,
                                     const std::filesystem::path &file) {
   const std::filesystem::path path = file.is_relative() ? folder / file : file;
-  return std::filesystem::absolute(path.empty() ? "." : path).lexically_normal();
+  return (std::filesystem::current_path() / path).lexically_normal();
 }
 
 // Puts a value back when the scope ends, however it ends.
