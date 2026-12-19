@@ -54,6 +54,11 @@ set(warnings
 if(NOT MSVC)
   add_compile_options(-ffp-contract=off)
 endif()
+# Every source is UTF-8, as GCC and Clang read it. MSVC reads a file with no byte order
+# mark in the system's code page instead, so a u8"é" would hold other bytes on Windows.
+if(MSVC)
+  add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>)
+endif()
 # Standard containers check their bounds in a debug build (A02).
 add_compile_definitions($<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
 # The asan and tsan presets: a sanitizer report ends the run.
