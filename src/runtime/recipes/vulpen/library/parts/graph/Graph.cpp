@@ -608,6 +608,8 @@ void Graph::cook(VP::Cook &frame) {
     _hosted.push_back(frame.view(edited->children[child].name));
   const std::span<const VP::NodePort> ports =
       folder ? std::span<const VP::NodePort>() : frame.ports(shown);
+  if (_extras != _built_extras)
+    keep_places(frame);
   if (edited != _built_edited || flat != _built_flat || _inside != _built_inside ||
       _relations->folder != _built_folder || _relations->changes != _built_changes ||
       (_git && _git->changes != _built_git) || _hosted != _built_hosted ||
@@ -1967,6 +1969,19 @@ void Graph::undo(VP::Cook &frame, bool again) {
   to.push_back({std::exchange(_arranged, std::move(from.back().arranged)), lines});
   from.pop_back();
   _laid = false;
+  _at_home = false;
+  save(frame);
+}
+
+// A switch of what shows, as extras, moves no box: each box shown is placed where it
+// shows and saved, as a first drag places them, and the graph stays where a person sees
+// it, so the boxes the switch hides come back where they were and those it leaves stay;
+// only arrange lays them out anew. Only while the boxes shown are the ones laid out, as
+// a level shown anew has none placed yet.
+void Graph::keep_places(VP::Cook &frame) {
+  if (!_laid || _boxes.boxes.empty() || _layout.placed().size() != _boxes.boxes.size())
+    return;
+  place_all();
   _at_home = false;
   save(frame);
 }

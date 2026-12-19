@@ -205,6 +205,7 @@ private:
   void nudge(VP::Cook &frame, glm::ivec2 way);
   void remember();
   void undo(VP::Cook &frame, bool again);
+  void keep_places(VP::Cook &frame);
   void place_all();
   void release(VP::Cook &frame, bool room);
   bool open(VP::Cook &frame, std::size_t at);
