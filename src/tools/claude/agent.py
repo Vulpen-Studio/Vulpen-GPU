@@ -228,7 +228,10 @@ lines with a short line of its own in capitals that ends in a colon, as WHAT TO 
 which the terminal colors, and start each item of a list with "- ", which the terminal \
 parts from the next by a blank line. Write plain ASCII: the terminal's \
 font has no other characters, so no em dashes, curly quotes, arrows or bullets. Quote a \
-line to type in backticks, as `undo`: the terminal shows it as one. The person sees each \
+line to type in backticks, as `undo`: the terminal shows it as one. A press on a quoted \
+span types it, opens it as a path or jumps to it as a name, so quote only lines to \
+type, paths and single names; code goes on lines of its own between ``` fences, even a \
+line of it. The person sees each \
 line you run, with what it answered under it, and each file you read or change, so say \
 what came of it in a sentence; never repeat the line.
 
@@ -1678,7 +1681,7 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
         seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
                 "aside": turn.startswith(ASIDE), "turn": turn,
                 "default": fields.get("model", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE}
-        telling = Telling(box, turn, fields.get("start", ""))
+        telling = Telling(box, turn, fields.get("start", ""), work_folder(fields))
         threading.Thread(target=telling.keep_up, args=(process,), daemon=True).start()
         for line in process.stdout:
             try:
@@ -1819,8 +1822,8 @@ class Telling:
     Claude's text a line at a time as it writes it, each told once its line ends, the
     rest once its message comes whole; each other step with what it printed under it."""
 
-    def __init__(self, box: Path, turn: str, start: str):
-        self.box, self.turn, self.start = box, turn, start
+    def __init__(self, box: Path, turn: str, start: str, work: str = ""):
+        self.box, self.turn, self.start, self.work = box, turn, start, work
         self.lock = threading.Lock()
         self.reads: list[str] = []
         self.read_at = 0.0
@@ -1835,13 +1838,17 @@ class Telling:
     def stream(self, index: int, piece: str) -> None:
         """A piece of a text block: the lines it ends, told."""
         with self.lock:
-            block = self.streams.setdefault((self.message, index),
-                                            {"text": "", "told": 0, "whole": False})
+            block = self.streams.setdefault(
+                (self.message, index),
+                {"text": "", "told": 0, "whole": False, "fenced": False})
             block["text"] += piece
             ended = block["text"].split("\n")[:-1]
             if len(ended) > block["told"]:
                 self.tell_reads()
-                self.tell([line.translate(ASCII) for line in ended[block["told"]:]])
+                lines, block["fenced"] = paths_from_start(
+                    [line.translate(ASCII) for line in ended[block["told"]:]],
+                    self.work, self.start, block["fenced"])
+                self.tell(lines)
                 block["told"] = len(ended)
 
     def whole(self, message: str, text: str) -> list[str]:
@@ -1855,10 +1862,11 @@ class Telling:
             streamed = sorted((index, block) for (each, index), block in self.streams.items()
                               if each == message and not block["whole"])
             if not streamed:
-                return lines
+                return paths_from_start(lines, self.work, self.start)[0]
             block = streamed[0][1]
             block["whole"] = True
-            return lines[block["told"]:]
+            return paths_from_start(lines[block["told"]:], self.work, self.start,
+                                    block["fenced"])[0]
 
     def say(self, lines: list[str]) -> None:
         with self.lock:
@@ -1995,7 +2003,7 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
                 telling.read(shortened(str(given.get("file_path", "")), telling.start))
             elif block.get("type") == "tool_use":
                 use = described(block.get("name", ""), block.get("input") or {},
-                                telling.start)
+                                telling.start, work=telling.work)
                 if use:
                     telling.say(lines)
                     lines = []
@@ -2014,7 +2022,8 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
     return None
 
 
-def described(name: str, given: dict, start: str, whole: bool = False) -> str:
+def described(name: str, given: dict, start: str, whole: bool = False,
+              work: str = "") -> str:
     """A tool use as what it does, as a question asks to: edit src/x.cpp."""
     if (name.startswith(TOOL_PREFIX) and not whole) or name in UNSHOWN:
         return ""
@@ -2024,7 +2033,7 @@ def described(name: str, given: dict, start: str, whole: bool = False) -> str:
         row = row_of(value, given)
         value = shortened(value, start) + (f":{row}" if row else "")
     elif name == "Bash":
-        value = from_start(value, start)
+        value = from_start(value, start, work)
     return f"{verb} {value.splitlines()[0] if whole and value else clipped(value)}".rstrip()
 
 
@@ -2109,17 +2118,26 @@ def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
     return [f"    {line}" for line in lines]
 
 
-def from_start(command: str, start: str) -> str:
+def from_start(command: str, start: str, work: str = "") -> str:
     """A command as the person would type it where Vulpen started: a cd there first left
     out, and paths below it counted from it, as the vulpen lines name files, unless it
-    goes somewhere else first."""
+    goes somewhere else first. One that runs where Claude works, as a Bash line does
+    with no cd first or a cd there, which is left out too, has the files it names there
+    named from where Vulpen started too, so a press on one opens it."""
     if not start:
         return command
     root = str(Path(start).resolve())
     entered = re.match(rf"cd +(['\"]?){re.escape(root)}/?\1 *(&&|;) *", command)
     if entered:
         command = command[entered.end():]
-    return command if command.startswith("cd ") else command.replace(f"{root}/", "")
+    elif work:
+        worked = re.match(rf"cd +(['\"]?){re.escape(str(Path(work).resolve()))}/?\1 *"
+                          rf"(&&|;) *", command)
+        command = command[worked.end():] if worked else command
+    if command.startswith("cd "):
+        return command
+    command = command.replace(f"{root}/", "")
+    return command if entered else paths_from_start([command], work, start)[0][0]
 
 
 def third_person(use: str) -> str:
@@ -2134,6 +2152,55 @@ def shortened(path: str, start: str) -> str:
         return str(Path(path).resolve().relative_to(Path(start).resolve()))
     except ValueError:
         return path
+
+
+# A span between backticks, whole, or a run of what a path is made of, as the terminal's
+# Rows.h finds the references a row holds.
+REFERENCE = re.compile(r"`[^`]*`|[A-Za-z0-9_.~/:-]+")
+
+
+def path_like(word: str, quoted: bool) -> bool:
+    """Whether a word names a file as the terminal's path_like reads one: a name with an
+    extension after a folder, as src/x.cpp, or alone between backticks, then maybe :row
+    and :column."""
+    word, *rows = word.split(":")
+    if any(not row.isdigit() for row in rows):
+        return False
+    if "/" not in word and not quoted:
+        return False
+    name = word.rsplit("/", 1)[-1]
+    return 0 < name.rfind(".") < len(name) - 1
+
+
+def paths_from_start(lines: list[str], work: str, start: str,
+                     fenced: bool = False) -> tuple[list[str], bool]:
+    """Claude names a file from where it works, the top of the prompt's repository, but
+    the terminal reads a path in a row from where Vulpen started, as the steps name them,
+    so a press opens it: each path naming a file where Claude works, named from where
+    Vulpen started. Lines between fences stay as written, to paste. Returns the lines and
+    whether the last ends inside a fence."""
+    if not work or not start or Path(work).resolve() == Path(start).resolve():
+        return lines, fenced
+
+    def renamed(found: re.Match) -> str:
+        word = found.group()
+        quoted = len(word) > 1 and word[0] == word[-1] == "`"
+        inner = word[1:-1] if quoted else word.rstrip(".:")
+        path, colon, rows = inner.partition(":")
+        if (not path_like(inner, quoted) or os.path.isabs(path)
+                or not (Path(work) / path).exists()):
+            return word
+        named = shortened(str(Path(work) / path), start) + colon + rows
+        return f"`{named}`" if quoted else named + word[len(inner):]
+
+    out = []
+    for line in lines:
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            out.append(line)
+        else:
+            out.append(line if fenced else REFERENCE.sub(renamed, line))
+    return out, fenced
 
 
 def clipped(text: str, most: int = STEP_MOST) -> str:
@@ -2557,7 +2624,8 @@ def asked(box: Path, arguments: dict) -> tuple[str, bool]:
     if tool == PLAN_TOOL:
         yes, why = answer_of(box, "start on this plan", details(given, PLAN_LINES))
     else:
-        use = described(tool, given, about(box).get("folder", ""), whole=True)
+        use = described(tool, given, about(box).get("folder", ""), whole=True,
+                        work=os.environ.get("VULPEN_WORK", ""))
         yes, why = answer_of(box, use or f"use {tool}", details(given))
     if tool == "Bash":
         bash_answered(box, os.environ.get("VULPEN_TURN", ""),
