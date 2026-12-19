@@ -384,7 +384,8 @@ def unescaped(inner: str) -> str:
 def slashed(text: str) -> str:
     """A Windows row with each path's \\ as /, in its quoted texts too, however deep: each
     is read back as escaped() wrote it, mended and quoted again, so a \\ of the row's own,
-    as a quote's escape, stays. A text escaped() did not write stays as it is."""
+    as a quote's escape, stays. Quotes escaped() did not write, as a typed line's around a
+    path, are plain text, mended as the rest is."""
     def mended(plain: str) -> str:
         return PATH_TEXT.sub(lambda found: re.sub(r"\\+", "/", found.group(0)), plain)
     out, at = [], 0
@@ -392,7 +393,7 @@ def slashed(text: str) -> str:
         out.append(mended(text[at:found.start()]))
         inner = unescaped(found.group(1))
         out.append(escaped(slashed(inner)) if escaped(inner) == found.group(0)
-                   else found.group(0))
+                   else mended(found.group(0)))
         at = found.end()
     out.append(mended(text[at:]))
     return "".join(out)
