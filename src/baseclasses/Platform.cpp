@@ -1262,9 +1262,22 @@ void Files::copy(const std::filesystem::path &from, const std::filesystem::path 
   }
 }
 
+// Windows and macOS read spin.comp and Spin.comp as one file, so in a rename by case
+// alone the name it takes is there already, and is the file's own: those systems rename
+// it.
 void Files::rename(const std::filesystem::path &from, const std::filesystem::path &to) {
+  const auto case_folded = [](std::string name) {
+    for (char &letter : name)
+      if (letter >= 'A' && letter <= 'Z')
+        letter = static_cast<char>(letter - 'A' + 'a');
+    return name;
+  };
+  std::error_code unknown;
+  const bool by_case = from != to &&
+                       case_folded(from.string()) == case_folded(to.string()) &&
+                       std::filesystem::equivalent(from, to, unknown);
   std::error_code failed;
-  if (std::filesystem::exists(to, failed))
+  if (std::filesystem::exists(to, failed) && !by_case)
     fail("{} exists already", to.string());
   if (to.has_parent_path())
     std::filesystem::create_directories(to.parent_path(), failed);
