@@ -1,3 +1,4 @@
+#include "baseclasses/Platform.h"
 #include "tools/bench/Bench.h"
 
 #include <atomic>
@@ -50,6 +51,7 @@ void operator delete(void *memory, std::size_t) noexcept {
 #endif
 
 int main(int argc, char **argv) {
+  VP::output_as_written(); // bench.py splits what a run printed at \n, on Windows too
   VP::bench::Bench bench;
   VP::bench::cases(bench);
   return bench.run(std::span<char *const>(argv, static_cast<std::size_t>(argc)));

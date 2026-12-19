@@ -1450,6 +1450,9 @@ information -> message none, item 0, fresh false
 speakers of no channels -> throws runtime_error: "a sound output of no channels plays nothing"
 this build hears sound -> true
 
+## Platform.cpp/output_as_written
+again, then a\nb\r\n to standard output and c\r\n to standard error; printed "a\nb\r\n"; to stderr "c\r\n"
+
 ## Platform.cpp/resting
 buttons 000000000000000; axes 0 0 0 0 -1 -1
 
