@@ -156,18 +156,8 @@ class Desks final : public VP::Operator {
             record));
       _records.push_back({.node = record.substr(0, dot), .key = record.substr(dot + 1)});
     }
-    _safe.clear();
-    if (node.sets("safe"))
-      for (const std::string &safe : split_names(node.param<std::string>("safe"))) {
-        const std::size_t dot = safe.find('.');
-        if (dot == std::string::npos || dot == 0 || dot + 1 == safe.size())
-          throw std::runtime_error(std::format(
-              "{} safe {}: a param a desk leaves off after a crash is a node of the "
-              "desk, then its key, as graph.graph.previews",
-              _name,
-              safe));
-        _safe.push_back({.node = safe.substr(0, dot), .key = safe.substr(dot + 1)});
-      }
+    _safe = left_off(node, "safe", "after a crash");
+    _fresh = left_off(node, "fresh", "as it comes back");
     _chains.clear();
     if (node.sets("chains"))
       for (const std::string &chain : split_names(node.param<std::string>("chains"))) {
@@ -867,8 +857,7 @@ class Desks final : public VP::Operator {
       return false;
     std::vector<const Record *> left;
     const std::size_t number = refused_at(kept, [&](std::string_view line) {
-      return safe ? lay(frame, without_safe(line, left), desk, mark, laying)
-                  : lay(frame, line, desk, mark, laying);
+      return lay(frame, without_left(line, safe, left), desk, mark, laying);
     });
     if (number == 0) {
       if (!left.empty())
@@ -919,10 +908,33 @@ class Desks final : public VP::Operator {
            std::format("param set {}.{} {} {}", node, _panels, copies_param, copies));
   }
 
-  // A line of a desk's file without the params the safe param names, each a word of the
-  // node add of that node of the desk, as param=graph.previews=tone.picture; left gains
-  // each that went.
-  std::string without_safe(std::string_view line,
+  // A param naming params of a desk's nodes that a desk coming back from its file leaves
+  // off, each a node of the desk, then its key, as graph.graph.previews; none unset.
+  std::vector<Record>
+  left_off(VP::Bind &node, std::string_view param, std::string_view when) const {
+    std::vector<Record> records;
+    if (node.sets(param))
+      for (const std::string &each : split_names(node.param<std::string>(param))) {
+        const std::size_t dot = each.find('.');
+        if (dot == std::string::npos || dot == 0 || dot + 1 == each.size())
+          throw std::runtime_error(std::format(
+              "{} {} {}: a param a desk leaves off {} is a node of the desk, then its "
+              "key, as graph.graph.previews",
+              _name,
+              param,
+              each,
+              when));
+        records.push_back({.node = each.substr(0, dot), .key = each.substr(dot + 1)});
+      }
+    return records;
+  }
+
+  // A line of a desk's file without the params the fresh param names, and the safe
+  // param's too when safe, each a word of the node add of that node of the desk or of a
+  // copy a split numbered, as graph2, as param=graph.previews=tone.picture; left gains
+  // each safe one that went.
+  std::string without_left(std::string_view line,
+                           bool safe,
                            std::vector<const Record *> &left) const {
     constexpr std::string_view add = "node add ";
     constexpr std::string_view param = "param=";
@@ -936,13 +948,19 @@ class Desks final : public VP::Operator {
       const std::string_view word(part.begin(), part.end());
       const std::string_view set =
           word.starts_with(param) ? word.substr(param.size()) : std::string_view();
-      const auto safe = std::ranges::find_if(_safe, [&](const Record &each) {
-        return each.node == node && set.starts_with(each.key) &&
-               set.substr(each.key.size()).starts_with('=');
-      });
-      if (safe != _safe.end()) {
-        if (std::ranges::find(left, &*safe) == left.end())
-          left.push_back(&*safe);
+      const auto named = [&](const Record &each) {
+        const std::string_view number =
+            node.substr(std::min(each.node.size(), node.size()));
+        return node.starts_with(each.node) &&
+               number.find_first_not_of("0123456789") == std::string_view::npos &&
+               set.starts_with(each.key) && set.substr(each.key.size()).starts_with('=');
+      };
+      if (std::ranges::any_of(_fresh, named))
+        continue;
+      if (const auto off = std::ranges::find_if(_safe, named);
+          safe && off != _safe.end()) {
+        if (std::ranges::find(left, &*off) == left.end())
+          left.push_back(&*off);
         continue;
       }
       kept.append(kept.empty() ? "" : " ").append(word);
@@ -1483,6 +1501,9 @@ class Desks final : public VP::Operator {
   // desks it brings back so, "" the start view's, each taken out as its desk comes.
   std::vector<Record> _safe;
   std::vector<std::string> _safe_views;
+  // Those a desk coming back from its file always leaves off, as its fresh param names
+  // them, as a graph's folder, so it shows its view as it comes.
+  std::vector<Record> _fresh;
   // The node of a desk listing the kinds of panel its files add and those it comes with,
   // as its panels param names it; none for none.
   std::string _panels;

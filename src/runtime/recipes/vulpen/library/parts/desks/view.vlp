@@ -43,7 +43,10 @@
 # graph.graph.previews, joined by commas, that the desks a start brings back leave off
 # after a run that did not end by itself, a crash, a kill or a lost GPU (safe mode): the
 # start view's desk and the desks of the projects hosted as it starts or from
-# hosted.log, each the first time it comes in the run.
+# hosted.log, each the first time it comes in the run. Its fresh param names params so
+# that every desk coming back from its desk.log leaves off, as graph.relations.folder,
+# so a graph shows its view as its desk comes, not the folder it was left at. Both name
+# a split's numbered copies too, as graph2.
 # Its panels param names a node of a desk whose kinds param lists the kinds of panel its
 # files add, each by the file named for it, as tree.log adds the tree, and whose panels
 # param lists those it comes with, all while it names none, as the docking part's do. A

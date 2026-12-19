@@ -41,7 +41,8 @@ constexpr std::string_view written_line = "# written ";
 constexpr std::string_view desk_head =
     "# The desk as a person left it, which the desks part adds it by at the next\n"
     "# start in place of the lines of its files, while those read as they did when\n"
-    "# it was kept: its panels, the files its editors hold and where its graphs are.\n"
+    "# it was kept: its panels, the files its editors hold and the nodes its graphs\n"
+    "# show the inside of.\n"
     "# Deleting this file brings the desk as its files have it.\n";
 // The note before the lines of the panels a desk left out, which come back with them.
 constexpr std::string_view waiting_head =
