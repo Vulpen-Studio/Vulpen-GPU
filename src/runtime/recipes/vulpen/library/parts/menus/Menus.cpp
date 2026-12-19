@@ -14,6 +14,7 @@
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Fields.h"
+#include "shared/Presented.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -588,7 +589,8 @@ class Menus final : public VP::Operator {
     const auto pressed = [&](std::string_view name) {
       return name.find('/') == std::string_view::npos
                  ? std::string(name)
-                 : typed(std::filesystem::absolute(std::filesystem::path(name))
+                 : typed(call,
+                         std::filesystem::absolute(std::filesystem::path(name))
                              .lexically_normal());
     };
     const std::string one = _subjects.empty() ? std::string() : pressed(_subjects[0]);
@@ -625,17 +627,26 @@ class Menus final : public VP::Operator {
       word.replace(at, mark.size(), with);
   }
 
-  // Where the terminal's lines count from, as its prompt shows: where the graph is, or
-  // where vulpen started while it shows nothing, or with no graph.
-  std::filesystem::path from() const {
-    return !_place || _place->folder.empty() ? std::filesystem::current_path()
-                                             : std::filesystem::path(_place->folder);
+  // Where the terminal's lines count from, as its prompt shows: the folder of the
+  // terminal of the graph the lines act on, as prompt_folder reads it, or where vulpen
+  // started while it shows none; with no terminal, where the graph is, as a line runs
+  // there.
+  std::filesystem::path from(VP::Call &call) const {
+    const std::string terminal = here_terminal();
+    const VP::View *const own = call.view(_view);
+    const std::filesystem::path folder =
+        terminal.empty() || !own
+            ? std::filesystem::path(_place ? _place->folder : std::string())
+            : prompt_folder(held_param(*own, terminal, prompt_param),
+                            call.commands().current(),
+                            [&](std::string_view name) { return call.view(name); });
+    return folder.empty() ? std::filesystem::current_path() : folder;
   }
 
   // A path as the terminal takes it, from there: ./ before a name there, which open would
   // take for a file the view holds by name, and . for the folder itself.
-  std::string typed(const std::filesystem::path &path) const {
-    const std::filesystem::path shown = path.lexically_proximate(from());
+  std::string typed(VP::Call &call, const std::filesystem::path &path) const {
+    const std::filesystem::path shown = path.lexically_proximate(from(call));
     const bool bare = shown != "." && !shown.has_parent_path();
     return (bare ? "." / shown : shown).generic_string();
   }
@@ -668,7 +679,7 @@ class Menus final : public VP::Operator {
           call.files().list(bare.parent_path().string());
       const bool folder =
           std::ranges::find(names, bare.filename().string() + '/') != names.end();
-      return typed(folder ? bare : bare.parent_path());
+      return typed(call, folder ? bare : bare.parent_path());
     }
     const VP::View *const view = call.view(call.commands().current());
     const std::filesystem::path own =
@@ -678,19 +689,19 @@ class Menus final : public VP::Operator {
              : std::filesystem::path();
     if (view &&
         std::ranges::find(view->nodes, named, &VP::Node::name) != view->nodes.end())
-      return typed(own);
+      return typed(call, own);
     // A port, as node.port, its node's.
     if (const std::string_view node = VP::port_node(named);
         view && node != named &&
         std::ranges::find(view->nodes, node, &VP::Node::name) != view->nodes.end())
       return folder_of(call, node);
     if (const VP::View *const hosted = call.view(named))
-      return typed(std::filesystem::absolute(hosted->file.parent_path()));
+      return typed(call, std::filesystem::absolute(hosted->file.parent_path()));
     if (view) {
       const std::vector<std::string> names =
           call.files().list(own.parent_path().string());
       if (std::ranges::find(names, own.filename().string() + '/') != names.end())
-        return typed(own);
+        return typed(call, own);
     }
     return {};
   }
@@ -916,7 +927,9 @@ class Menus final : public VP::Operator {
       nullptr; // where a line opening it shows it, at its top left; null for none
   std::array<VP_VIEW::Items *, column_count> _columns{};
   VP_VIEW::Rect *_at = nullptr;
-  const VP_VIEW::Place *_place = nullptr; // where the terminal's lines count from, if any
+  // The graph the lines act on, whose terminal runs them, and where it is, which they
+  // count from with no terminal; none for none.
+  const VP_VIEW::Place *_place = nullptr;
   bool _shown = false;
   glm::ivec2 _corner{};               // where it was opened
   std::vector<std::string> _sections; // the kind it opened for, then those muted

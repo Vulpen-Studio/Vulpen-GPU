@@ -43,8 +43,8 @@ class Terminal {
 public:
   // The terminal node, as the focus names it.
   virtual const std::string &name() const = 0;
-  // The node whose place its prompt shows, a graph's, as a connection to its place
-  // brings it; empty for none.
+  // The graph whose lines it runs, as a connection to its place pairs them; empty for
+  // none.
   virtual const std::string &graph() const = 0;
   // A line handed to it, as the words of type, type begin or type list.
   virtual void type(VP::Call &call, Typing typing) = 0;

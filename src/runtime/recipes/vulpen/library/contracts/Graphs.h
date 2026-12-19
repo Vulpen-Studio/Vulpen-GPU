@@ -24,10 +24,10 @@ class Graph {
 public:
   // The graph node, as the focus names it.
   virtual const std::string &name() const = 0;
-  // Whether the focus is on it, or on a terminal its place reaches, as a line typed
-  // there acts on the graph the prompt shows.
+  // Whether the focus is on it, or on a terminal its place reaches, as a graph line typed
+  // there acts on this graph.
   virtual bool focused(std::string_view focus) const = 0;
-  // Where it is, as its terminal's prompt shows it.
+  // Where it is, as its tab names it.
   virtual const Place &place() const = 0;
   // The file where the boxes it shows are kept, whether it saved it since asked last,
   // which asking clears, and what another graph saved of it, which it takes as its own:

@@ -222,6 +222,7 @@ private:
   void arrange_anew(VP::FilePort &files);
   void find(VP::Call &call) override;
   void cd(VP::Call &call) override;
+  void cd_terminal(VP::Call &call, std::string_view terminal);
   void show_path(VP::Call &call) override;
   void pin(VP::Call &call) override;
   std::string pins_for(const VP::View &own, std::string_view image) const;
@@ -383,7 +384,10 @@ private:
   std::string
       _last; // the graph in focus last, or its terminal, which the commands act on
   std::vector<std::string> _prompts; // the terminals its place reaches, as named
-  VP_VIEW::Place *_place = nullptr;  // where it is, for a terminal's prompt
+  // The first's folder param, as its bind read the view: where cd typed there moved it,
+  // which the tab's words count from, as that terminal runs them; empty for none.
+  std::string _prompt_own;
+  VP_VIEW::Place *_place = nullptr;  // where it is, which its tab and the panels name
   VP_VIEW::Place *_here = nullptr;   // the last's: where the graph lines act on is
   std::string _placed;               // the folder asked as the place last followed it
   VP::Upload<VP_VIEW::Rect> _ground; // its area, which its own shaders draw lines on

@@ -708,11 +708,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // so a desk's file and a replay bring their tabs back.
     hold(node.sets(chats_param) ? node.param<std::string>(chats_param) : std::string(),
          node.sets(own_param) ? number_in(node.param<std::string>(own_param)) : 0);
-    // A graph's place, which the prompt shows, when a connection brings it.
-    _place = connected(node.view(), _name, place_port)
-                 ? &node.input<VP_VIEW::Place>(place_port)
-                 : nullptr;
+    // The graph a connection to its place pairs it with, whose presses and menus run
+    // their lines here; where that graph is moves nothing here, as the terminal keeps its
+    // own folder, which cd typed here moves, as a shell's.
+    if (connected(node.view(), _name, place_port))
+      node.input<VP_VIEW::Place>(place_port);
     _graph = graph_of(node);
+    _own_folder =
+        node.sets(prompt_param) ? node.param<std::string>(prompt_param) : std::string();
     _followed = false;
     name_tab();
     if (!chain(node))
@@ -902,25 +905,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Lines go to the command port's current view, which view switch moves, so both
   // terminals, the graph and the output panel follow one; found again once it changed,
-  // as a line typed may change it. The prompt names its folder from where vulpen
-  // started, as a shell names one, or where a graph is, as a connection to its place
-  // brings it, the folder shown or a node's whose inside shows; the view vulpen started
-  // with has none to show. A line typed counts its relative paths from that folder, as a
-  // shell does, and with none from where vulpen started.
+  // as a line typed may change it, or its own folder did, which a bind reads. The prompt
+  // names its folder from where vulpen started, as a shell names one: its own, as cd
+  // typed here moved it, else that view's, as prompt_folder finds it; the view vulpen
+  // started with has none to show. A line typed counts its relative paths from that
+  // folder, as a shell does, and with none from where vulpen started.
   void follow(VP::Cook &frame) {
     const std::string_view now = frame.commands().current();
-    const bool moved = _place && _place->folder != _placed;
-    if (_followed && now == _view && !moved)
+    if (_followed && now == _view)
       return;
     _followed = true;
     _view = now;
-    if (_place)
-      _placed = _place->folder;
-    const VP::View *const view = frame.view(_view);
-    const std::filesystem::path folder = !_placed.empty() ? std::filesystem::path(_placed)
-                                         : _view.empty() || !view
-                                             ? std::filesystem::path()
-                                             : view->file.parent_path();
+    const std::filesystem::path folder = prompt_folder(
+        _own_folder, _view, [&](std::string_view name) { return frame.view(name); });
     // The folder vulpen started in names none, as a graph at the start view's top does,
     // so the prompt reads as at the top either way.
     const std::filesystem::path near =
@@ -1756,8 +1753,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Its title, a copy's numbered, and the view a line goes to, as the graph's tab names
   // its project, so a repository's view reads by its name, not its folder's; for the
-  // host, which has no name, the folder of the graph whose place its prompt shows, by its
-  // last part, so the tab is not cut, as a shell's title names the folder it is in. A
+  // host, which has no name, the folder its prompt shows, by its last part, so the tab
+  // is not cut, as a shell's title names the folder it is in. A
   // copy's number keeps terminals stacked under one strip apart; while it talks in a
   // conversation, as ai typed there began it, that conversation's line, as ai #3. Then a
   // tab for each other conversation it holds. The own tab's close mark sends panel hide,
@@ -1794,7 +1791,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP_VIEW::Item own_item() const {
     const std::string_view folder = std::string_view(_folder).substr(
         0, _folder.ends_with('/') ? _folder.size() - 1 : _folder.size());
-    const std::string_view where = _view.empty() && _place && !folder.empty()
+    const std::string_view where = _view.empty() && !folder.empty()
                                        ? folder.substr(folder.rfind('/') + 1)
                                        : std::string_view(_view);
     const Tab &own = _kept_tabs.own();
@@ -5106,13 +5103,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
   bool _head = false;            // it answers the terminal's commands for all of them
   std::string _last;             // the terminal, or its graph, in focus last, by name
-  std::string _graph;            // the node its place comes from; empty for none
+  std::string _graph;            // the graph its place pairs it with; empty for none
   std::vector<Brought> _brought; // since the frame before, in the order they came
   std::string _view;             // the current view, as last found; empty for the host
-  std::string _folder; // that view's, or the graph's place, as the prompt shows it
-  const VP_VIEW::Place *_place = nullptr; // a connection's; none for none
-  std::string _placed;                    // its folder, as the prompt last showed it
-  bool _followed = false;                 // until the first frame finds the current view
+  std::string _folder;           // its own or that view's, as the prompt shows it
+  std::string _own_folder;       // its folder param, absolute, as cd typed here set it
+  bool _followed = false;        // until the first frame finds the current view
   std::vector<std::string> _kept;         // the views the log keeps to, as it was told
   bool _prompted = false;
   bool _window = false;

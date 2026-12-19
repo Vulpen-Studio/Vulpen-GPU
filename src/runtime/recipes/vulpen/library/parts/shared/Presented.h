@@ -247,6 +247,23 @@ held_param(const VP::View &view, std::string_view name, std::string_view key) {
                      std::format("{}.{}", name.substr(holding->name.size() + 1), key));
 }
 
+// The param a terminal keeps its own folder in, absolute, as cd typed in it moves it.
+constexpr std::string_view prompt_param = "folder";
+
+// The folder a terminal's prompt shows, absolute, from which the lines typed in it count
+// their relative paths, as a shell's do: the one its folder param names, a path with a
+// blank in quotes, else the folder of the view lines go to, by its name, view_of finding
+// it; none, where vulpen started, for the start view, which shows no folder. So the
+// terminal, the graph's cd and the menus handing it lines agree where it is.
+template <class Find>
+std::filesystem::path
+prompt_folder(std::string_view own, std::string_view current, const Find &view_of) {
+  if (!own.empty())
+    return std::filesystem::path(VP::unquoted(own));
+  const VP::View *const view = current.empty() ? nullptr : view_of(current);
+  return view ? view->file.parent_path() : std::filesystem::path();
+}
+
 // The node standing for a desk's node in each desk, as a line names one, the start
 // desk's: each node using the recipe of the closest node holding the one named, which has
 // its project param as far inside it as the one named is; or, where the desk named left

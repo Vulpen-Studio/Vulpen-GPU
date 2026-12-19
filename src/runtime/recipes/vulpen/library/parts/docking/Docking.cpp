@@ -1474,10 +1474,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                    : std::string()};
   }
 
-  // A kind's panels, as its button's press lists them: a graph or a terminal named for
-  // where it is as it lists, as graph - probe, as its own tab names its place, which a cd
-  // moves while its panel stays; a terminal holding conversations alone, and any other,
-  // as its button reads.
+  // A kind's panels, as its button's press lists them: a graph named for where it is as
+  // it lists, as graph - probe, as its own tab names its place, which a cd moves while
+  // its panel stays; a terminal, and any other, as its button reads.
   VP_VIEW::Items listed(std::string_view kind) const override {
     const auto found = std::ranges::find(_listed, kind, &Kinds::value_type::first);
     if (found == _listed.end())
@@ -1493,18 +1492,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return items;
   }
 
-  // The last folder of the place a panel's graph shows, or of its terminal's graph, whose
-  // place its prompt shows; empty for none, as at the top of the start view, which names
-  // no folder.
+  // The last folder of the place a panel's graph shows; empty for none, as at the top of
+  // the start view, which names no folder, and for a terminal, whose folder is its own.
   std::string where_of(std::string_view panel) const {
     const auto held = _held_by.find(panel);
     if (held == _held_by.end() || !_graphs)
       return {};
-    std::string_view node = held->second;
-    if (_terminals)
-      for (const VP_VIEW::Terminal *const terminal : *_terminals)
-        if (terminal->name() == node)
-          node = terminal->graph();
+    const std::string_view node = held->second;
     for (const VP_VIEW::Graph *const graph : *_graphs)
       if (graph->name() == node) {
         std::filesystem::path folder(graph->place().folder);

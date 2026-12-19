@@ -41,7 +41,11 @@
 # view's .vulpen/typed/, so a run started anew, or the part swapped in anew, gives them
 # back. Its kind param names the kind of panel its app shows it in, as a docking's kinds
 # do: a right press on its own tab opens the menus' section of that name; unset,
-# command-line.
+# command-line. Its folder param, which it may go without, is the folder its prompt shows,
+# absolute, which the lines typed in it count their paths from, as a shell's: cd typed in
+# it sets it and cd / lets it go; unset, the folder of the view lines go to. A graph's
+# place connected to its place pairs them, the graph's presses and menus running their
+# lines here, but moves nothing here.
 [manifest]
 version = 1
 

@@ -7,10 +7,11 @@ namespace VP_VIEW {
 // "And if I go and prepare a place for you, I will come again, and receive you unto
 // myself; that where I am, there ye may be also." John 14:3
 
-// Where a graph is, as a terminal shows it in its prompt, as a shell shows the folder it
-// is in: the folder of what it shows, absolute: a folder shown in place of a view, or the
-// folder of the node whose inside shows (RV08), or of the view shown; empty for none. And
-// which graph, by its node, as a view seats several.
+// Where a graph is, as its tab and its panel's button name it: the folder of what it
+// shows, absolute: a folder shown in place of a view, or the folder of the node whose
+// inside shows (RV08), or of the view shown; empty for none. And which graph, by its
+// node, as a view seats several: a terminal it reaches runs the lines its presses and
+// menus hand on, but keeps a folder of its own, which cd typed there moves.
 struct Place {
   std::string folder;
   std::string graph;

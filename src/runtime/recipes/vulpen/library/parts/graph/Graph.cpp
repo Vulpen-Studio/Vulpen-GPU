@@ -100,7 +100,7 @@ constexpr std::string_view own_kind = "graph";
 // The ports a graph node chains by, the graphs before it and those it hands on.
 constexpr std::string_view before_port = "before";
 constexpr std::string_view graphs_port = "graphs";
-constexpr std::string_view place_port = "place"; // to the terminals whose prompt shows it
+constexpr std::string_view place_port = "place"; // to the terminals it pairs with
 constexpr std::string_view terminal_recipe = "command-line";
 // The images the boxes show behind their rows, by node.port, which graph preview sets.
 constexpr std::string_view previews_param = "previews";
@@ -248,6 +248,22 @@ typed_path(const std::filesystem::path &path,
            const std::filesystem::path &from = std::filesystem::current_path()) {
   const std::filesystem::path typed = path.lexically_proximate(from);
   return (typed.has_parent_path() ? typed : "." / typed).generic_string();
+}
+
+// A path as cd answers it, from where vulpen started, as a prompt names a folder.
+std::string said_path(const std::filesystem::path &path) {
+  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+}
+
+// A folder cd goes to, whole and normal, by its path, refused where none is there, naming
+// why, so a line refused moves nothing; one for the graph and a terminal alike. A root,
+// as / or C:\, which no folder lists, is one while it lists anything.
+void must_be_folder(VP::FilePort &files, const std::filesystem::path &path) {
+  const bool root = path == path.parent_path();
+  const std::vector<std::string> names = files.list(path.parent_path().string());
+  if (root ? names.empty()
+           : std::ranges::find(names, path.filename().string() + '/') == names.end())
+    throw std::runtime_error(std::format("{} is no folder", said_path(path)));
 }
 
 // Whether two paths name one place, each from where vulpen started or whole, as a line
@@ -465,6 +481,15 @@ void Graph::chain(VP::Bind &node) {
         if (const auto found = std::ranges::find(nodes, to.node, &VP::Node::name);
             found != nodes.end() && found->recipe == terminal_recipe)
           _prompts.push_back(to.node);
+  // A press on its tab's words runs them in its terminal, which counts their paths from
+  // its own folder, so they are named again as cd there moves it.
+  if (const std::string_view own =
+          _prompts.empty() ? std::string_view()
+                           : held_param(node.view(), _prompts.front(), prompt_param);
+      own != _prompt_own) {
+    _prompt_own = own;
+    _tab_named = false;
+  }
   _before = connected(node.view(), _name, before_port)
                 ? &node.input<VP_VIEW::Graphs>(before_port)
                 : nullptr;
@@ -490,9 +515,11 @@ void Graph::chain(VP::Bind &node) {
                      "goes into a box the graph shows, a node's, a view's or a "
                      "folder's, as a second press on it does, or into a folder by its "
                      "path, showing the graph's panel; .. goes up a level, as , does, "
-                     "and / to the top; with none, says where the graph is, as the "
-                     "terminal's prompt shows it, / at the top of the view vulpen "
-                     "started with");
+                     "and / to the top; with none, says where the graph is, / at the "
+                     "top of the view vulpen started with; typed in a terminal's field "
+                     "and sent, moves that terminal's own folder alone, which its "
+                     "prompt shows and its lines count from, / back to the view's, and "
+                     "with none says where the terminal is");
   _show = node.command("graph show <path>",
                        "goes to the folder holding a file or a folder, by its path, as "
                        "cd goes to a folder, and selects the box showing it there, in "
@@ -1265,10 +1292,10 @@ void Graph::show_folder(VP::CommandPort &commands,
 // with, a copy's numbered, then the views hosting the view shown, that view and the nodes
 // whose inside shows, or the folders down to the one shown, from the folder holding its
 // repository's top, so the repository's name leads them. Where it is takes no line. A
-// press types the line in this graph's terminal, so its path counts from the place, as
-// the prompt's do. The tab's close mark takes the graph away while another of its desk
-// stays, else hides its panel, as a terminal's own tab's does. It names the view the
-// graph runs in, as the panel's close mark does: the docking finds a node inside a
+// press types the line in this graph's terminal, so its path counts from that terminal's
+// folder, as the prompt's do. The tab's close mark takes the graph away while another of
+// its desk stays, else hides its panel, as a terminal's own tab's does. It names the view
+// the graph runs in, as the panel's close mark does: the docking finds a node inside a
 // recipe, as this one inside its graph-editor, only by a line to its own view, and a
 // press goes to the current one.
 void Graph::name_tab(VP::Cook &frame) {
@@ -1279,9 +1306,13 @@ void Graph::name_tab(VP::Cook &frame) {
                       .current = true,
                       .joined = !_tabs->empty()});
   };
-  const std::filesystem::path prompt = _place->folder.empty()
-                                           ? std::filesystem::current_path()
-                                           : std::filesystem::path(_place->folder);
+  const std::filesystem::path typed_at =
+      _prompts.empty() ? std::filesystem::path(_place->folder)
+                       : prompt_folder(_prompt_own,
+                                       frame.commands().current(),
+                                       [&](std::string_view v) { return frame.view(v); });
+  const std::filesystem::path prompt =
+      typed_at.empty() ? std::filesystem::current_path() : typed_at;
   const auto cd = [&](const std::filesystem::path &folder) {
     return std::format("cd {}", typed_path(folder, prompt));
   };
@@ -2213,7 +2244,12 @@ void Graph::find(VP::Call &call) {
   call.reply(std::format("no box the graph shows holds {}", wanted));
 }
 
-// With none, where the graph is, from where vulpen started, as a prompt shows it, or / at
+// One cd, acting on whoever sent it: a line a person sent from the field of a terminal of
+// this graph, which holds the keys and took the enter that sent it this frame, as the
+// line runs as it is sent, and the lines it sends on its way, as ls asking where, moves
+// that terminal's folder alone (cd_terminal); any other, as a press on a box, its menu or
+// a word of the tab, a script's line or an ai's, moves the graph. With none,
+// where the graph is, from where vulpen started, as a prompt shows a folder, or / at
 // the top of the view vulpen started with, which shows no folder, as cd / goes there, so
 // ls tells that top from the folder vulpen started in. Else the graph's panel shows, as
 // for graph show, as open hands a folder here, once the place is known, so a line refused
@@ -2223,6 +2259,12 @@ void Graph::find(VP::Call &call) {
 // where it was typed, a folder, or the view whose folder it is, as a second press on its
 // box goes there. Any other place is refused, naming why.
 void Graph::cd(VP::Call &call) {
+  const auto sent = [](const VP::Event &event) {
+    return event.kind == VP::Event::Kind::key && event.down && event.name == "enter";
+  };
+  if (const auto typed = std::ranges::find(_prompts, _typed->focus);
+      typed != _prompts.end() && std::ranges::any_of(_typed->to(*typed), sent))
+    return cd_terminal(call, *typed);
   if (call.arguments().empty()) {
     call.reply(_place->folder.empty()
                    ? std::string("/")
@@ -2290,19 +2332,10 @@ void Graph::cd(VP::Call &call) {
           call.reply(std::format("went into {}", node.name));
           return;
         }
-    // A root, as / or C:\, which no folder lists, is one while it lists anything.
-    const bool root = path == path.parent_path();
-    const std::vector<std::string> names = call.files().list(path.parent_path().string());
-    if (root ? names.empty()
-             : std::ranges::find(names, path.filename().string() + '/') == names.end())
-      throw std::runtime_error(std::format(
-          "{} is no folder",
-          path.lexically_proximate(std::filesystem::current_path()).generic_string()));
+    must_be_folder(call.files(), path);
     go();
     into_folder(call, path);
-    call.reply(std::format(
-        "went to {}",
-        path.lexically_proximate(std::filesystem::current_path()).generic_string()));
+    call.reply(std::format("went to {}", said_path(path)));
   } else {
     const auto named = std::ranges::find_if(_boxes.boxes, [&](const Box &box) {
       return box.role && (box.name == to || box.title == to);
@@ -2316,6 +2349,45 @@ void Graph::cd(VP::Call &call) {
     enter(call, static_cast<std::size_t>(named - _boxes.boxes.begin()));
     call.reply(std::format("went into {}", to));
   }
+}
+
+// A terminal's own folder, as a shell's cd moves one: its folder param, which its prompt
+// shows and the lines typed in it count from, the graph and its panel staying where they
+// are. With none, where it is, from where vulpen started, / at the top of the view vulpen
+// started with, as the graph's cd answers, so ls lists it; / lets go of the param, the
+// prompt showing the folder of the view lines go to again, as it does from the start;
+// .., a name or a path, from its folder, by either separator the system knows, a folder
+// or refused, naming why.
+void Graph::cd_terminal(VP::Call &call, std::string_view terminal) {
+  const VP::View *const own = call.view(_view);
+  const std::string_view kept = own ? held_param(*own, terminal, prompt_param) : "";
+  const std::string_view current = call.commands().current();
+  const auto view_of = [&](std::string_view name) { return call.view(name); };
+  const std::filesystem::path here = prompt_folder(kept, current, view_of);
+  if (call.arguments().empty())
+    return call.reply(here.empty() ? std::string("/") : said_path(here));
+  const std::string_view to = call.arguments().front();
+  if (to == "/") {
+    if (!kept.empty())
+      call.commands().send(
+          std::format("{}: param unset {} {}", _view, terminal, prompt_param));
+    const std::filesystem::path top = prompt_folder({}, current, view_of);
+    return call.reply(top.empty()
+                          ? std::string("went to the view's top")
+                          : std::format("went to {}, the view's", said_path(top)));
+  }
+  const std::filesystem::path from =
+      here.empty() ? std::filesystem::current_path() : here;
+  std::filesystem::path path = (from / to).lexically_normal();
+  if (path.filename().empty())
+    path = path.parent_path();
+  must_be_folder(call.files(), path);
+  call.commands().send(std::format("{}: param set {} {} {}",
+                                   _view,
+                                   terminal,
+                                   prompt_param,
+                                   VP::quoted(path.generic_string())));
+  call.reply(std::format("went to {}", said_path(path)));
 }
 
 // The folder holding a file or a folder, by its path, as cd goes to a folder, and there
@@ -2357,8 +2429,8 @@ bool Graph::at_level(VP::Call &call, const std::filesystem::path &folder) const 
 // The folder of what shows, as it changes: the folder asked, as soon as a line asks it,
 // as ls lists it, not once it is read, which takes seconds for a repository; or the
 // folder of the node whose inside shows, which holds its files and the nodes inside it
-// (RV08), or of the view; none at the top of the start view, as a terminal with no graph
-// has none there, so lines typed count from where vulpen started, as ../ from its top.
+// (RV08), or of the view; none at the top of the start view, which shows no folder, as
+// cd answers / there.
 void Graph::place(const VP::View *edited, const VP::View *flat) {
   _placed = _relations->asked;
   std::filesystem::path folder(_relations->asked);
