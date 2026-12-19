@@ -48,14 +48,20 @@ LANGUAGES = {  # looked up by file name first, then by suffix
     ".ps1": ("PowerShell", ("#", "<#", "#>")),
 }
 COLUMNS = ("files", "code", "comment", "blank")
-# The columns of the by-part table: each counts these paths with all their subfolders.
-# Vulpen is the program, so it leaves out the vendored libraries and the tools.
+# The columns of the by-part table: each counts the paths of its first tuple with all
+# their subfolders, but for those under its second. Vulpen is the program, so it leaves
+# out the vendored libraries and the tools. runtime/ is split in three: the recipes of
+# vulpen's group (its library and apps), those of the custom group, and the rest.
+RECIPES = "src/runtime/recipes/"
 PARTS = {
-    "Vulpen": ("src/main.cpp", "src/baseclasses/", "src/runtime/"),
-    "`runtime/`": ("src/runtime/",),
-    "`baseclasses/`": ("src/baseclasses/",),
-    "`external-libraries/`": ("src/external-libraries/",),
-    "`tools/`": ("src/tools/",),
+    "Vulpen": (("src/main.cpp", "src/baseclasses/", "src/runtime/"), ()),
+    "`runtime/`": (("src/runtime/",), ()),
+    "`runtime/` without recipes": (("src/runtime/",), (RECIPES,)),
+    "`recipes/vulpen/`": ((RECIPES + "vulpen/",), ()),
+    "`recipes/custom/`": ((RECIPES + "custom/",), ()),
+    "`baseclasses/`": (("src/baseclasses/",), ()),
+    "`external-libraries/`": (("src/external-libraries/",), ()),
+    "`tools/`": (("src/tools/",), ()),
 }
 
 
@@ -132,8 +138,8 @@ def line_counts() -> tuple[dict, dict, dict]:
             continue
         language, markers = entry
         counts = classify((ROOT / path).read_text(encoding="utf-8", errors="replace"), markers)
-        for part, starts in PARTS.items():
-            if path.as_posix().startswith(starts):
+        for part, (starts, outside) in PARTS.items():
+            if path.as_posix().startswith(starts) and not path.as_posix().startswith(outside):
                 by_part[part][language] += counts["code"]
         if path.as_posix() in vendored:
             continue
@@ -171,7 +177,10 @@ def write_loc() -> None:
                     "## By language", "", *table("Language", by_language), "",
                     "## By part of `src/`", "",
                     "Code lines, each part with all its subfolders. Vulpen is the program: "
-                    "`src/main.cpp`, `baseclasses/` and `runtime/`.", "",
+                    "`src/main.cpp`, `baseclasses/` and `runtime/`. `runtime/` is split in "
+                    "three: its own code without `recipes/`, the recipes of vulpen's group "
+                    "in `recipes/vulpen/` (its library and apps), and those of the custom "
+                    "group in `recipes/custom/`.", "",
                     *part_table(by_part), "",
                     "## By folder", "", *table("Folder", by_folder)])
 
