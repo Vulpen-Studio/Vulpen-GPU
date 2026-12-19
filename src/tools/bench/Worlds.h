@@ -296,12 +296,21 @@ inline std::filesystem::path planted(const Rows &rows,
   return folder;
 }
 
-// A text with the row's folder as <here>, as any path the call names shows, spelled as
-// the system does or with / between its parts, as slashed() gives it. An empty folder
-// names nothing: found at every place, it would be put in for ever.
+// A text with the row's folder as <here>, as any path the call names shows: spelled as
+// the system does, with / between its parts as slashed() gives it, or as a row quotes the
+// system's spelling once or twice, which doubles each of its backslashes each time. An
+// empty folder names nothing: found at every place, it would be put in for ever.
 inline std::string here(std::string text, const std::filesystem::path &folder) {
   constexpr std::string_view shown = "<here>";
-  for (const std::string &from : {folder.string(), folder.generic_string()})
+  const std::string spelled = folder.string();
+  std::string quoted_once;
+  std::string quoted_twice;
+  for (const char letter : spelled) {
+    quoted_once.append(letter == '\\' ? 2 : 1, letter);
+    quoted_twice.append(letter == '\\' ? 4 : 1, letter);
+  }
+  for (const std::string &from :
+       {quoted_twice, quoted_once, spelled, folder.generic_string()})
     for (std::size_t at = from.empty() ? std::string::npos : text.find(from);
          at != std::string::npos;
          at = text.find(from, at + shown.size()))
