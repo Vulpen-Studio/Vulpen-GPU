@@ -2434,15 +2434,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     for (Brought &brought : std::exchange(_brought, {}))
       if (brought.way == Way::run)
-        run_brought(frame, std::move(brought.text));
+        run_brought(frame, std::move(brought.text), brought.here);
       else
-        begin_brought(frame, std::move(brought.text), brought.way);
+        begin_brought(frame, std::move(brought.text), brought.way, brought.here);
   }
 
-  // A line begun, in the tab of the conversation it names, else in the own tab, which,
-  // while it holds conversations' tabs alone, comes back beside them, as for a line run;
-  // alone, it shows the own tab, but holding conversations' tabs alone, which it shows.
-  void begin_brought(VP::Cook &frame, std::string text, Way way) {
+  // A line begun, in the tab of the conversation it names; else one a press on a row here
+  // brought in the tab shown, a conversation's too, as the person looks there; else in
+  // the own tab, which, while it holds conversations' tabs alone, comes back beside them,
+  // as for a line run; alone, it shows the own tab, but holding conversations' tabs
+  // alone, which it shows.
+  void begin_brought(VP::Cook &frame, std::string text, Way way, bool here) {
     if (way == Way::begin && text.empty()) {
       if (!_chats_alone)
         show_tab(_kept_tabs.own());
@@ -2456,9 +2458,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         return;
       hold_chat(frame, chat);
     }
-    if (Tab *const tab = chat > 0 ? _kept_tabs.of(chat) : &_kept_tabs.own())
+    if (Tab *const tab = chat > 0 ? _kept_tabs.of(chat)
+                         : here   ? &_kept_tabs.shown()
+                                  : &_kept_tabs.own())
       show_tab(*tab);
-    if (chat == 0 && _chats_alone)
+    if (chat == 0 && !here && _chats_alone)
       own_tab_back(frame);
     // A search ends, as escape ends it, its words kept for the next and the line typed
     // back, so the line begun takes the line typed's place, not the words'.
@@ -2471,17 +2475,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A line run. The line being typed goes back to its tab, as the line run may show
   // another. A terminal no one sees, its panel hidden, which leaves it no room, or of a
   // desk not shown, as the chain's last types a line where the desk shown left its
-  // terminal out, logs what it answers, as no row shows it (RV10). A line of the
+  // terminal out, logs what it answers, as no row shows it (RV10). A line a press on a
+  // row here brought, as a link's, runs in the tab shown, a conversation's too, which
+  // answers it, a refusal too, as the person pressed there. Any other line of the
   // terminal's own, as a press on the tree sends, runs in its own tab while a
   // conversation's shows, so what it answers, a refusal too, never lands among the
   // conversation's rows; that tab comes to the front only once the line was refused. But
   // holding conversations' tabs alone, its own tab comes back beside them, in front, so
   // what the line answers shows where it ran (RV10).
-  void run_brought(VP::Cook &frame, std::string text) {
+  void run_brought(VP::Cook &frame, std::string text, bool here) {
     if (switched(frame, text))
       return;
-    const bool own =
-        !_kept_tabs.shown().own && sticky_head(text) == 0 && text != own_tab_line();
+    const bool own = !here && !_kept_tabs.shown().own && sticky_head(text) == 0 &&
+                     text != own_tab_line();
     const bool back = own && _chats_alone;
     if (back)
       show_at(_kept_tabs.own());
@@ -2506,7 +2512,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     });
     if (back) // after the line, so undo takes both back as one step
       own_tab_back(frame);
-    if (shown)
+    // A refusal of a line from elsewhere brings the own tab forward, where it shows; one
+    // pressed here shows in the tab pressed, which stays.
+    if (shown && !here)
       _pressed = _frame;
   }
 
@@ -3549,6 +3557,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (does == Opens::file) {
       if (const std::optional<std::string> found = found_path(frame, word))
         return bring_line(place_line(*found), Way::run);
+      // A name, or the end of a path, as a row near it names the file whole.
+      if (const std::optional<std::string> whole = named_near(frame, pointed.row, word))
+        return bring_line(place_line(*whole), Way::run);
       // One gone, which open says; a quoted name with a dot and no file, as x.size,
       // is found as words.
       if (!quoted || word.find('/') != std::string_view::npos)
@@ -3560,8 +3571,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             (wants == std::string_view::npos ? "" : " "),
                         Way::begin);
     }
-    const std::optional<std::string> near =
-        word.find(' ') == std::string_view::npos ? path_near(pointed.row) : std::nullopt;
+    const std::optional<std::string> near = word.find(' ') == std::string_view::npos
+                                                ? path_near(pointed.row, word)
+                                                : std::nullopt;
     if (!near)
       return bring_line(std::format("search {}", searched(word)), Way::run);
     bring_line(place_line(found_path(frame, *near).value_or(*near)), Way::run);
@@ -3663,10 +3675,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The path nearest a row in its block, the rows a blank row bounds: on it or after it
-  // first, then before it; a step past the first row wraps past the last, which ends it.
-  std::optional<std::string> path_near(std::size_t row) const {
+  // first, then before it, the name pressed left out wherever a row holds it, as a name
+  // is not the file it is in; a step past the first row wraps past the last, which ends
+  // it.
+  std::optional<std::string> path_near(std::size_t row, std::string_view pressed) const {
+    const std::size_t at = row - _rows.dropped;
     for (const bool after : {true, false})
-      for (std::size_t index = row - _rows.dropped;
+      for (std::size_t index = at;
            index < _rows.scrollback.size() && !_rows.scrollback[index].text.empty();
            index = after ? index + 1 : index - 1) {
         const std::string_view text = _rows.scrollback[index].text;
@@ -3677,15 +3692,57 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           const std::string_view word =
               text.substr(found[each].from + (quoted ? 1 : 0),
                           found[each].to - found[each].from - (quoted ? 2 : 0));
-          if (found[each].kind != Points::id && path_like(word, quoted))
+          if (found[each].kind != Points::id && word != pressed &&
+              path_like(word, quoted))
             return std::string(word);
         }
       }
     return std::nullopt;
   }
 
+  // The file a name or the end of a path names, as a row of the tab names it whole and
+  // found_path finds it there, as `shot2.png` after open /tmp/shots/shot2.png: the row
+  // nearest the one pressed first, on it, then a row before it and one after it in turn,
+  // as an answer names a file whole once and by its name after; none where no row does.
+  std::optional<std::string>
+  named_near(VP::Cook &frame, std::size_t row, std::string_view name) const {
+    if (name.empty() || std::filesystem::path(name).is_absolute())
+      return std::nullopt;
+    const std::string tail = std::format("/{}", name);
+    const std::size_t count = _rows.scrollback.size();
+    const auto in_row = [&](std::size_t index) -> std::optional<std::string> {
+      if (index >= count)
+        return std::nullopt;
+      const std::string_view text = _rows.scrollback[index].text;
+      for (std::size_t end = text.find(tail); end != std::string_view::npos;
+           end = text.find(tail, end + 1)) {
+        // The path ends where the name does, as before a blank, a backtick or a full
+        // stop, and begins where its bytes do.
+        const std::size_t past = end + tail.size();
+        if (past < text.size() && path_byte(text[past]) && text[past] != '.' &&
+            text[past] != ':')
+          continue;
+        std::size_t from = end;
+        while (from > 0 && path_byte(text[from - 1]) && text[from - 1] != ':')
+          --from;
+        if (std::optional<std::string> found =
+                found_path(frame, text.substr(from, past - from)))
+          return found;
+      }
+      return std::nullopt;
+    };
+    const std::size_t at = row - _rows.dropped;
+    if (std::optional<std::string> found = in_row(at))
+      return found;
+    for (std::size_t step = 1; step < count; ++step)
+      for (const std::size_t index : {at - step, at + step})
+        if (std::optional<std::string> found = in_row(index))
+          return found;
+    return std::nullopt;
+  }
+
   void bring_line(std::string line, Way way) {
-    _brought.push_back({.text = std::move(line), .way = way});
+    _brought.push_back({.text = std::move(line), .way = way, .here = true});
   }
 
   // Each tab's words typed, kept in a file of its own, as Drafts keeps them.
@@ -5097,10 +5154,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       call.reply(word);
   }
 
-  // A line type brought, which the next frame runs or begins.
+  // A line type brought, which the next frame runs or begins, and whether a press on a
+  // row of its own brought it, in the tab shown, as a link's: that tab answers it.
   struct Brought {
     std::string text;
     Way way = Way::run;
+    bool here = false;
   };
 
   VP::Command _help;
@@ -5115,15 +5174,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _end;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
-  bool _head = false;            // it answers the terminal's commands for all of them
-  std::string _last;             // the terminal, or its graph, in focus last, by name
-  std::string _graph;            // the graph its place pairs it with; empty for none
-  std::vector<Brought> _brought; // since the frame before, in the order they came
-  std::string _view;             // the current view, as last found; empty for the host
-  std::string _folder;           // its own or that view's, as the prompt shows it
-  std::string _own_folder;       // its folder param, absolute, as cd typed here set it
-  bool _followed = false;        // until the first frame finds the current view
-  std::vector<std::string> _kept;         // the views the log keeps to, as it was told
+  bool _head = false;             // it answers the terminal's commands for all of them
+  std::string _last;              // the terminal, or its graph, in focus last, by name
+  std::string _graph;             // the graph its place pairs it with; empty for none
+  std::vector<Brought> _brought;  // since the frame before, in the order they came
+  std::string _view;              // the current view, as last found; empty for the host
+  std::string _folder;            // its own or that view's, as the prompt shows it
+  std::string _own_folder;        // its folder param, absolute, as cd typed here set it
+  bool _followed = false;         // until the first frame finds the current view
+  std::vector<std::string> _kept; // the views the log keeps to, as it was told
   bool _prompted = false;
   bool _window = false;
   bool _unseen = false;                  // the line running is one no row shown shows
@@ -5212,7 +5271,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     std::size_t made = 0;
     Tints runs{};
   } _runs_laid;
-  std::size_t _recalled = 0;        // the line recalled; past the history for a new one
+  std::size_t _recalled = 0; // the line recalled; past the history for a new one
   // The line typed as mark_unknown last checked it, and the bytes of its first word while
   // no command starts with it, empty for none.
   std::string _checked;

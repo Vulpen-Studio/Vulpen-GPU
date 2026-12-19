@@ -31,7 +31,9 @@
 # in the field with the problem's rows after
 # it, for the person to send or add to. Each row of the log shows in one tab: what
 # answers a line shows where the line was typed, and a problem the own tab takes while
-# another shows marks it. As a panel a conversation's tab was dragged into, on=chats, it
+# another shows marks it. A press on a link in a row runs its line, or begins it in the
+# field, in the tab pressed, a conversation's too, which answers it and stays; a name
+# with no file where vulpen started opens the file a nearby row names whole. As a panel a conversation's tab was dragged into, on=chats, it
 # holds its conversations' tabs alone, with no own tab, and shows no row but theirs and
 # what answers its lines; a line handed on to it, as a menu's or a key's, of no
 # conversation, brings its own tab back beside them, in front, setting on=window. Its
