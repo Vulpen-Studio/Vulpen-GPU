@@ -3739,6 +3739,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       throw std::runtime_error(
           std::format("{} seats {} alone, or has no Rect", split, panel));
     forget_place(panel);
+    // The maximized panel moved out of the room its maximize holds, its dock with it,
+    // hands the maximize on as leaving does: to the first panel taking its place.
+    const std::string heir =
+        panel == _maximized.panel ? first_panel(view, rest->to.front().node) : "";
     const float ratio = ratio_for(view, target, side);
     const std::string beside =
         split == seat_of(view, target) ? seated_by(rest->to.front().node) : target;
@@ -3772,6 +3776,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     keep_outermost(call, outermost);
     rescale_beside(call, panel, across ? 0 : 1, was, held);
     hold_seated(*call.view(_view), panel, across ? 0 : 1, held);
+    if (!heir.empty() && !maximize_holds(*call.view(_view)))
+      _maximized.panel = heir;
     fit(call, {panel}, {});
   }
 
