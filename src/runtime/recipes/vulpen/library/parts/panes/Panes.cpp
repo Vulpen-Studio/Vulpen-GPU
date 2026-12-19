@@ -228,17 +228,22 @@ class Panes final : public VP::Operator {
 
   // Each deck lets go of the views closed since, and a view hosted or presented since
   // that no deck holds joins the deck holding the view presented before it, or else the
-  // first deck.
+  // first deck. A view its own desk's deck holds, as a project's output panel brought
+  // back holds its project, leaves every other deck, which held it while its own panel
+  // was closed, so its pane goes back to its desk.
   void hold(VP::CommandPort &commands, const VP::View &own) {
     struct Held {
       std::string deck;
       std::vector<std::string> views;
+      std::string project; // the view its desk is for, as its project param names it
       bool changed = false;
     };
     std::vector<Held> decks;
     for (const VP::Node &node : own.nodes)
       if (node.recipe == deck_recipe)
-        decks.push_back({node.name, split_names(param_value(node, holds_param))});
+        decks.push_back({.deck = node.name,
+                         .views = split_names(param_value(node, holds_param)),
+                         .project = std::string(param_value(node, project_param))});
     if (decks.empty())
       return;
     for (Held &deck : decks)
@@ -258,6 +263,12 @@ class Panes final : public VP::Operator {
         active.views.push_back(view);
         active.changed = true;
       }
+    for (const Held &home : decks)
+      if (!home.project.empty() &&
+          std::ranges::find(home.views, home.project) != home.views.end())
+        for (Held &other : decks)
+          if (&other != &home && std::erase(other.views, home.project) > 0)
+            other.changed = true;
     for (const Held &deck : decks)
       if (deck.changed)
         commands.send(
