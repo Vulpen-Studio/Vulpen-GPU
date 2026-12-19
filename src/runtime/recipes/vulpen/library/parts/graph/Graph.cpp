@@ -2062,7 +2062,9 @@ std::size_t Graph::row_under(std::size_t at) const {
 // graph, and a middle drag about where it was pressed, a step each PanZoom::drag_step
 // pixels it goes sideways, right nearer and left farther; the wheel's turn sideways does
 // nothing yet. Zoomed in to three times as near as zoom 1, or as near as it goes, the
-// graph shows the inside of the box under that place; zoomed out to leave_share as near
+// graph shows the inside of the box under that place, a view's as its folder's, which
+// switches to no other view, so a person looks into a project from where they are and
+// switches by a press, the menu or a line; zoomed out to leave_share as near
 // as home, as far as it goes here, a level up, once the level it left last shows: a turn
 // goes on while the level up is read, which would take it up a level each step. Where
 // the wheel and a drag on the ground took the graph is not kept, so a view shows from
@@ -2080,15 +2082,16 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
   if (steps <= 0.0f || _pan_zoom.zoom < std::min(enter_zoom, PanZoom::most) * _drawn)
     return;
   if (const std::size_t at = hit(about); at != no_box && _boxes.boxes[at].role)
-    enter(frame, at);
+    enter(frame, at, false);
 }
 
 // A box's inside, as a second press or the wheel goes into it: a view's, as view switch,
 // a node's, empty or not, as the inside param, which a line sets as a press does (V06),
 // and a folder's, as the relations part's folder param, or, for a folder a view vulpen
 // hosts is, that view; and from the name of what lies outside, which has no role, a
-// level up. False for a box with no inside.
-template <class Port> bool Graph::enter(Port &port, std::size_t at) {
+// level up. Where it switches not, a view's is its folder's, and a folder another view
+// is shows as a folder. False for a box with no inside.
+template <class Port> bool Graph::enter(Port &port, std::size_t at, bool switches) {
   _showing.clear(); // another level, where the box asked for stays out of focus
   const Box &entered = _boxes.boxes[at];
   if (!entered.role) {
@@ -2099,23 +2102,29 @@ template <class Port> bool Graph::enter(Port &port, std::size_t at) {
     return true;
   }
   _left.clear(); // a level gone into starts at home
-  if (entered.view)
+  if (entered.view && switches) {
     port.commands().send(std::format("view switch {}", entered.name));
-  else if (entered.has_inside && !_relations->folder.empty())
-    into_folder(port, folder_of(at));
+  } else if (entered.view) {
+    const VP::View *const view = port.view(entered.name);
+    if (!view || view->file.empty())
+      return false;
+    show_folder(port.commands(), view->file.parent_path());
+  } else if (entered.has_inside && !_relations->folder.empty())
+    into_folder(port, folder_of(at), switches);
   else if (entered.has_inside)
     port.commands().send(
         std::format("{}: param set {} inside {}", _view, _name, entered.name));
   return entered.view || entered.has_inside;
 }
 
-// A folder shown, or, for a folder a view vulpen hosts is, that view; the frame and a
-// command both get here, as a press and cd do. The view shown is there already unless a
-// folder shows in its place, or a node's inside, whose params are unset only while set,
-// as the engine refuses to unset one that is not.
+// A folder shown, or, for a folder a view vulpen hosts is, that view, where it switches;
+// the frame and a command both get here, as a press and cd do. The view shown is there
+// already unless a folder shows in its place, or a node's inside, whose params are unset
+// only while set, as the engine refuses to unset one that is not.
 template <class Port>
-void Graph::into_folder(Port &port, const std::filesystem::path &folder) {
-  if (const std::optional<std::string> view = view_in(port, folder); !view)
+void Graph::into_folder(Port &port, const std::filesystem::path &folder, bool switches) {
+  if (const std::optional<std::string> view = view_in(port, folder);
+      !view || (!switches && *view != _shown))
     show_folder(port.commands(), folder);
   else if (*view != _shown)
     port.commands().send(view->empty() ? std::string("view switch")

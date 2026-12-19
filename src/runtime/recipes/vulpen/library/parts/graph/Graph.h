@@ -210,9 +210,11 @@ private:
   bool open(VP::Cook &frame, std::size_t at);
   void turn(VP::Cook &frame, float steps, glm::vec2 about);
   // A frame and a command both go into a box or up a level, as a press and cd do: each
-  // the port it sends lines to and reads views from.
-  template <class Port> bool enter(Port &port, std::size_t at);
-  template <class Port> void into_folder(Port &port, const std::filesystem::path &folder);
+  // the port it sends lines to and reads views from. The wheel only looks, so it switches
+  // to no other view: switches false.
+  template <class Port> bool enter(Port &port, std::size_t at, bool switches = true);
+  template <class Port>
+  void into_folder(Port &port, const std::filesystem::path &folder, bool switches = true);
   template <class Port> void leave(Port &port);
   bool selected(std::string_view node) const;
   void select(VP::CommandPort &commands, std::span<const std::string> nodes);
