@@ -1214,6 +1214,8 @@ def put_back(before: dict[Path, bytes]) -> None:
             path.write_bytes(before[path])
     for path, data in before.items():
         if not path.exists():
+            # Its folder too, as a run may clear a .vulpen/ inside another's.
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
 
 
