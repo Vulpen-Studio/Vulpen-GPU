@@ -107,12 +107,15 @@ template <> struct Shown<const char *> {
     return value ? escaped(value) : "null";
   }
 };
-// As the generic form, / between its parts on every system.
+// As the generic form, / between its parts on every system, and one where it has several
+// in a row, as libstdc++'s generic form gives them and MSVC's does not.
 template <> struct Shown<std::filesystem::path> {
   static std::string text(const std::filesystem::path &value, Names &) {
-    const std::u8string spelled = value.generic_u8string();
-    return "path " +
-           escaped({reinterpret_cast<const char *>(spelled.data()), spelled.size()});
+    std::string spelled;
+    for (const char8_t letter : value.generic_u8string())
+      if (letter != u8'/' || spelled.empty() || spelled.back() != '/')
+        spelled.push_back(static_cast<char>(letter));
+    return "path " + escaped(spelled);
   }
 };
 // A handle the row numbers; null as null.
