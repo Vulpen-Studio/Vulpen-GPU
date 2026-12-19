@@ -3,7 +3,7 @@
 # bottom for buttons and gives the rest to the graph, which draws its ground; over it
 # its curves, its boxes, in each the image its node makes, if any, and their names. The
 # buttons are a list with rects, glyphs and a hit of their own, each turning a layer, a
-# kind of heat or manhattan on or off, the line each sends showing above it as the
+# kind of heat, manhattan or extras on or off, the line each sends showing above it as the
 # pointer rests there, over the graph, since a panel below draws over all below the bar.
 # Last, a tooltip shows the details of the curve under the pointer, or what a box costs.
 # Its host connects a Rect to bar.area; the font's metrics to bar.font, graph.font,

@@ -8,6 +8,8 @@
 #   inside     the node whose inside shows, which a second press or zooming in sets
 #   heat       gpu or cpu: fills each box by what it holds costs a frame
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
+#   extras     no: hides what lies outside the level and the files and folders named
+#              from a dot, as .github, so the level's own boxes fill the area
 #   relations  the layers of relations it shows
 #   project    the view a desk is for, : the start view alone: it shows the view current
 #              only while that is this view or one inside it, and else stays where it is

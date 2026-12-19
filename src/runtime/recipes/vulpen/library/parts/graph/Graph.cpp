@@ -428,7 +428,8 @@ void Graph::bind(VP::Bind &node) {
   _heating.stale();
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
-  manhattan_button(*_buttons, _manhattan, _view, _name);
+  _extras = !node.sets("extras") || extras_of(node.param<std::string>("extras"));
+  look_buttons(*_buttons, _manhattan, _extras, _view, _name);
   _place = &node.output<VP_VIEW::Place>(place_port);
   _place->graph = _name;
   _here = &node.output<VP_VIEW::Place>("here");
@@ -590,7 +591,8 @@ void Graph::cook(VP::Cook &frame) {
   if (edited != _built_edited || flat != _built_flat || _inside != _built_inside ||
       _relations->folder != _built_folder || _relations->changes != _built_changes ||
       (_git && _git->changes != _built_git) || _hosted != _built_hosted ||
-      ports.data() != _built_ports.data() || ports.size() != _built_ports.size())
+      ports.data() != _built_ports.data() || ports.size() != _built_ports.size() ||
+      _extras != _built_extras)
     build(frame.files(), edited, flat, ports);
   else if (_relations->asked != _placed)
     place(edited, flat);
@@ -1210,6 +1212,7 @@ void Graph::build(VP::FilePort &files,
   _built_git = _git ? _git->changes : 0;
   _built_hosted = _hosted;
   _built_ports = ports;
+  _built_extras = _extras;
   _heating.stale();
   _boxes = {};
   _hovered_curves.clear();
@@ -1231,7 +1234,8 @@ void Graph::build(VP::FilePort &files,
                       folder.empty() ? strays_of(files, *edited, _inside)
                                      : std::vector<std::string>(),
                       ports,
-                      _git);
+                      _git,
+                      _extras);
   }
   draw_order(_boxes, _raised, _order);
   _tab_named = false;

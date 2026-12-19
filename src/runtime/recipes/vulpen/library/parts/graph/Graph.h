@@ -397,7 +397,8 @@ private:
   // What each node's box shows of the image its node makes, behind its rows.
   VP::Upload<VP_VIEW::Preview> _previews;
   VP_VIEW::Items *_tabs = nullptr;
-  // A layer each, a kind of cost each and manhattan, along the graph's bottom edge.
+  // A layer each, a kind of cost each, manhattan and extras, along the graph's bottom
+  // edge.
   VP_VIEW::Items *_buttons = nullptr;
   // The details of the curves under the pointer, a row an Item, and where they show.
   VP_VIEW::Items *_tip = nullptr;
@@ -409,6 +410,7 @@ private:
   std::filesystem::path _base; // where the paths of the boxes built are named from
   Shown _layers = every_layer; // as its relations param names them
   bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
+  bool _extras = true;    // outside boxes and dot files show, as its extras param says
   std::string _shown;     // the view the tab names; empty for the start view
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
@@ -431,6 +433,7 @@ private:
   std::uint64_t _built_changes = 0;
   const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
   std::uint64_t _built_git = 0;             // its readings the boxes showed
+  bool _built_extras = true;
   // The ports of the view shown as the boxes were built from, which each rebuild of its
   // schedule replaces, its loose ones that a line could connect each a row.
   std::span<const VP::NodePort> _built_ports;
