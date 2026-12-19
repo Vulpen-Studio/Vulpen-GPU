@@ -707,6 +707,38 @@ bool Library::mapped(const std::filesystem::path &file) {
   return GetModuleHandleW(loaded_copy(file).c_str()) != nullptr;
 }
 
+namespace {
+
+constexpr DWORD lock_retry = 100; // milliseconds between tries of a lock another holds
+
+// A word as a program's command line reads it back (CommandLineToArgvW): in quotes when
+// it holds a blank or a quote, or always, each quote in it escaped, and the backslashes
+// before a quote doubled, so a folder ending in one, as C:\repo\, keeps its closing
+// quote.
+template <class Letter>
+std::basic_string<Letter> quoted(const std::basic_string<Letter> &word,
+                                 bool always = false) {
+  constexpr std::array<Letter, 4> specials{' ', '\t', '"', '\0'};
+  if (!always && !word.empty() &&
+      word.find_first_of(specials.data()) == std::basic_string<Letter>::npos)
+    return word;
+  std::basic_string<Letter> text(1, Letter('"'));
+  std::size_t backslashes = 0;
+  for (const Letter letter : word) {
+    if (letter == Letter('\\')) {
+      ++backslashes;
+      continue;
+    }
+    text.append(letter == Letter('"') ? 2 * backslashes + 1 : backslashes, Letter('\\'));
+    text.push_back(letter);
+    backslashes = 0;
+  }
+  text.append(2 * backslashes, Letter('\\'));
+  return text + Letter('"');
+}
+
+} // namespace
+
 // cmd /c strips the first and the last quote from a line that starts with one.
 int Shell::run(const std::string &command) {
   return std::system(std::format("\"{}\"", command).c_str());
@@ -715,43 +747,17 @@ int Shell::run(const std::string &command) {
 // where finds the program as cmd does, and start runs it on its own and returns at once;
 // start's first quoted word is a title, so an empty one comes first. /b opens no window
 // of its own, which a console program would get, and leaves it deaf to Ctrl+C, as a
-// background job on Linux is; its streams go to nul, as there to /dev/null.
+// background job on Linux is; its streams go to nul, as there to /dev/null. Every word is
+// in quotes, as cmd reads none of what they hold as its own.
 void Shell::start(const std::string &program, std::span<const std::string> arguments) {
-  std::string line = std::format("\"{}\"", program);
+  std::string line = quoted(program, true);
   for (const std::string &argument : arguments)
-    line.append(std::format(" \"{}\"", argument));
+    line.append(" ").append(quoted(argument, true));
   const std::string command =
       std::format("where /q \"{}\" && start \"\" /b {} <nul >nul 2>&1", program, line);
   if (run(command) != 0)
     fail("{} is not on the PATH", program);
 }
-
-namespace {
-
-constexpr DWORD lock_retry = 100; // milliseconds between tries of a lock another holds
-
-// A word as a program's command line reads it back (CommandLineToArgvW): in quotes when
-// it holds a blank or a quote, each quote in it escaped, and the backslashes before a
-// quote doubled.
-std::wstring quoted(const std::wstring &word) {
-  if (!word.empty() && word.find_first_of(L" \t\"") == std::wstring::npos)
-    return word;
-  std::wstring text = L"\"";
-  std::size_t backslashes = 0;
-  for (const wchar_t letter : word) {
-    if (letter == L'\\') {
-      ++backslashes;
-      continue;
-    }
-    text.append(letter == L'"' ? 2 * backslashes + 1 : backslashes, L'\\');
-    text.push_back(letter);
-    backslashes = 0;
-  }
-  text.append(2 * backslashes, L'\\');
-  return text + L'"';
-}
-
-} // namespace
 
 // The new process takes this one's standard streams, a pipe's too, as handles it
 // inherits.
