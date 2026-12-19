@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -194,8 +195,11 @@ bool path_byte(char byte) {
 
 // Whether a word names a file as a path does: a name with an extension after a folder,
 // as src/x.cpp, or alone between backticks, then maybe :row and :column. A word with any
-// other colon, as an address's https:, is none.
+// other colon, as an address's https:, is none, and so are words with a blank between
+// backticks, as a line to type naming a file, open src/x.cpp, or code, x = 0.5f.
 bool path_like(std::string_view word, bool quoted) {
+  if (word.find(' ') != std::string_view::npos)
+    return false;
   for (std::size_t colon = word.rfind(':'); colon != std::string_view::npos;
        colon = word.rfind(':')) {
     const std::string_view after = word.substr(colon + 1);
@@ -241,6 +245,36 @@ std::size_t references_of(std::string_view text, const Ids &ids, References &fou
   return count;
 }
 
+// The first words of the commands, as a line to type starts with one.
+using CommandWords = std::set<std::string, std::less<>>;
+
+// Whether quoted words are a line to type: their first word, past a view they address,
+// starts a command.
+bool line_to_type(std::string_view words, const CommandWords &commands) {
+  std::vector<std::string_view> each = VP::words_in(words);
+  if (!each.empty() && each.front().ends_with(':'))
+    each.erase(each.begin());
+  return !each.empty() && commands.contains(each.front());
+}
+
+// What a press on a reference does, which its color tells before the press: opens a
+// file at its row, begins a line to type in the field, opens the row defining an ID, or
+// finds the words, in the file named nearest them or else in the repository.
+enum class Opens : std::uint8_t { file, line, id, words };
+constexpr std::array<std::uint32_t, 4> opens_roles{VP_VIEW::role("type"),
+                                                   VP_VIEW::role("highlight"),
+                                                   VP_VIEW::role("keyword"),
+                                                   VP_VIEW::role("string")};
+
+// A reference's word, a quoted one's without its backticks.
+Opens opens(Points kind, std::string_view word, const CommandWords &commands) {
+  if (kind == Points::id)
+    return Opens::id;
+  if (kind == Points::path || path_like(word, true))
+    return Opens::file;
+  return line_to_type(word, commands) ? Opens::line : Opens::words;
+}
+
 // A row of help's usage as runs, up to where what it does starts: its words to type as a
 // line to type, its placeholders in the files' grey, as what the person fills in, and
 // the brackets and ... a placeholder is left out or repeated by muted, so what to type
@@ -281,18 +315,19 @@ std::size_t value_at(std::string_view text, std::size_t from) {
 // its head as a line to type and the rest in its role, or its head first where it hangs
 // before the >, as ai > words, and a line a node ran alike from its >; a step leaves
 // its * to the dot drawn over it, an item its - to the bullet, and a row of help shows
-// its usage as usage_runs sets it; then, in any row but those first two, a span between
-// backticks shows as a line to type, its ticks not drawn, as its color marks it, while
-// room is left for the whole span, so its color never runs on past it. The ticks stay in
-// the text, so a selection copies them, and a press tells the span apart by them.
-std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
+// its usage as usage_runs sets it; then, in any row but those first two, each reference
+// in the color of what a press on it does (Opens), a span between backticks with its
+// ticks not drawn, as its color marks it, while room is left for the whole span, so its
+// color never runs on past it. The ticks stay in the text, so a selection copies them,
+// and a press tells the span apart by them.
+std::size_t
+runs_of(const Shown &row, const Ids &ids, const CommandWords &commands, Tints &runs) {
   std::size_t count = 0;
   const auto add = [&](std::size_t from, std::uint32_t role) {
     if (count < runs.size() && from <= row.text.size())
       runs[count++] = {from, role};
   };
   const std::uint32_t muted = VP_VIEW::role("muted");
-  const std::uint32_t command = VP_VIEW::role("highlight");
   if (row.hung) {
     add(0, sticky_role);
     add(row.lead - prompt_end.size(), row.mark);
@@ -349,8 +384,12 @@ std::size_t runs_of(const Shown &row, const Ids &ids, Tints &runs) {
   for (std::size_t at = 0; at < made && count + 4 <= runs.size(); ++at) {
     const auto [from, to, kind] = found[at];
     const bool quoted = kind == Points::quoted;
-    add(row.lead + from, quoted ? no_role : command);
-    add(row.lead + from + (quoted ? 1 : 0), command);
+    const std::string_view word = std::string_view(row.text).substr(
+        row.lead + from + (quoted ? 1 : 0), to - from - (quoted ? 2 : 0));
+    const std::uint32_t role =
+        opens_roles[static_cast<std::size_t>(opens(kind, word, commands))];
+    add(row.lead + from, quoted ? no_role : role);
+    add(row.lead + from + (quoted ? 1 : 0), role);
     add(row.lead + to - (quoted ? 1 : 0), quoted ? no_role : words);
     add(row.lead + to, words);
   }

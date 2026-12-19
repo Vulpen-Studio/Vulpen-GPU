@@ -996,6 +996,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (_pressed && *_pressed != _frame)
       _pressed.reset();
+    // The commands change only as lines run, which the log shows, so a quiet frame reads
+    // none of them.
+    if (!frame.commands().log().empty() || _command_words.empty())
+      read_command_words(frame);
     // Once, as its on param still says chats, which the line sent changes (V08).
     if (std::exchange(_unheld, false) && view && param_held(*view, on_param) == "chats")
       own_tab_back(frame);
@@ -1371,7 +1375,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void point(VP::Cook &frame) {
     const Grid grid = this->grid();
     _fixes = !_sticky.empty() && !_fix_word.empty() && problem_at(grid) &&
-             names_command(frame, _sticky.front());
+             line_to_type(_sticky.front(), _command_words);
     for (const VP::Event &event : frame.input().events()) {
       const bool inside = VP_VIEW::contains(*_area, _pointer);
       if (event.kind == VP::Event::Kind::pointer) {
@@ -3474,11 +3478,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A press let go where it began, on a reference, opens it through type's way in, so
-  // each line shows and is kept as typed (V06): a path at its row by jump, or whole by
-  // open; an ID at the row defining it; a line to type begun in the field, up to the word
-  // it wants, for the person to finish and send; else a name, by jump, from the path
-  // nearest it in its block when one is. Paths count from where vulpen started, as
-  // answers and Claude name them, so each is named from the folder the prompt shows.
+  // each line shows and is kept as typed (V06), as its color told (Opens): a path at its
+  // row by jump, or whole by open; an ID at the row defining it; a line to type begun in
+  // the field, up to the word it wants, for the person to finish and send; else one name
+  // by jump in the file named nearest it in its block, or words by search in the
+  // repository. Paths count from where vulpen started, as answers and Claude name them,
+  // and a file not there is looked for as found_path does; each is named from the folder
+  // the prompt shows.
   void open_reference(VP::Cook &frame, const Pointed &pointed) {
     const Shown *kept = kept_row(pointed.row);
     if (!kept)
@@ -3502,15 +3508,97 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const bool quoted = reference.kind == Points::quoted;
     if (quoted)
       word = word.substr(1, word.size() - 2);
-    if (path_like(word, quoted))
-      return bring_line(place_line(word), Way::run);
-    if (quoted && names_command(frame, word))
-      return bring_line(std::string(word.substr(0, word.find(" <"))) +
-                            (word.find(" <") == std::string_view::npos ? "" : " "),
+    const Opens does = opens(reference.kind, word, _command_words);
+    if (does == Opens::file) {
+      if (const std::optional<std::string> found = found_path(frame, word))
+        return bring_line(place_line(*found), Way::run);
+      // One gone, which open says; a quoted name with a dot and no file, as x.size,
+      // is found as words.
+      if (!quoted || word.find('/') != std::string_view::npos)
+        return bring_line(place_line(word), Way::run);
+    }
+    if (does == Opens::line) {
+      const std::size_t wants = std::min(word.find(" <"), word.find(" ["));
+      return bring_line(std::string(word.substr(0, wants)) +
+                            (wants == std::string_view::npos ? "" : " "),
                         Way::begin);
-    if (const std::optional<std::string> near = path_near(pointed.row))
-      bring_line(place_line(*near), Way::run);
+    }
+    const std::optional<std::string> near =
+        word.find(' ') == std::string_view::npos ? path_near(pointed.row) : std::nullopt;
+    if (!near)
+      return bring_line(std::format("search {}", searched(word)), Way::run);
+    bring_line(place_line(found_path(frame, *near).value_or(*near)), Way::run);
     bring_line(std::format("jump {}", word), Way::run);
+  }
+
+  // Words to search for as a line holds them: an ellipsis an answer cut them with left
+  // out, as bool on = false; ..., which no file holds.
+  static std::string_view searched(std::string_view words) {
+    while (words.ends_with('.') || words.ends_with(' '))
+      words.remove_suffix(1);
+    return words.empty() ? std::string_view("..") : words;
+  }
+
+  // Where a path names a file, from where vulpen started: as it is, from there; else from
+  // the top of the repository the prompt's folder is in, as git, the checks and Claude
+  // name a file; else a manifest of the views the log keeps to whose path ends with it,
+  // as a problem names one, life/view.vlp; its :row kept. None where no file is there.
+  std::optional<std::string> found_path(VP::Cook &frame, std::string_view path) const {
+    const std::size_t colon = path.find(':');
+    const std::string_view file = path.substr(0, colon);
+    const std::string_view row =
+        colon == std::string_view::npos ? "" : path.substr(colon);
+    const std::filesystem::path start = std::filesystem::current_path();
+    VP::FilePort &files = frame.files();
+    // A file, or a folder, which its folder lists ending in /; none past a file, which
+    // the port refuses to list.
+    const auto there = [&](std::filesystem::path whole) {
+      if (!whole.has_filename())
+        whole = whole.parent_path();
+      try {
+        const std::vector<std::string> names = files.list(whole.parent_path().string());
+        const std::string name = whole.filename().string();
+        return std::ranges::find(names, name) != names.end() ||
+               std::ranges::find(names, name + "/") != names.end();
+      } catch (const std::exception &) {
+        return false;
+      }
+    };
+    const auto named = [&](const std::filesystem::path &whole) {
+      const std::filesystem::path near = whole.lexically_proximate(start);
+      return (near.empty() || *near.begin() == ".." ? whole : near).generic_string() +
+             std::string(row);
+    };
+    if (std::filesystem::path(file).is_absolute())
+      return there(file) ? std::optional(std::string(path)) : std::nullopt;
+    if (there((start / file).lexically_normal()))
+      return std::string(path);
+    if (const std::optional<std::filesystem::path> top = repository_top(files))
+      if (const std::filesystem::path whole = (*top / file).lexically_normal();
+          there(whole))
+        return named(whole);
+    const std::string tail = "/" + std::string(file);
+    for (const std::string &view : _kept)
+      if (const VP::View *const each = frame.view(view);
+          each && each->file.generic_string().ends_with(tail))
+        return named(each->file);
+    return std::nullopt;
+  }
+
+  // The top of the git repository the prompt's folder is in, as the folder above it
+  // holding .git; none outside one.
+  std::optional<std::filesystem::path> repository_top(VP::FilePort &files) const {
+    for (std::filesystem::path folder =
+             (std::filesystem::current_path() / _folder).lexically_normal();
+         ;
+         folder = folder.parent_path()) {
+      const std::vector<std::string> names = files.list(folder.string());
+      if (std::ranges::find(names, ".git/") != names.end() ||
+          std::ranges::find(names, ".git") != names.end())
+        return folder;
+      if (folder == folder.parent_path())
+        return std::nullopt;
+    }
   }
 
   // A path's line: jump to the row after its colon, or open the file whole.
@@ -3528,18 +3616,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                  .generic_string();
   }
 
-  // Whether quoted words are a line to type: their first word, past a view they
-  // address, starts a command.
-  static bool names_command(VP::Cook &frame, std::string_view words) {
-    std::vector<std::string_view> each = VP::words_in(words);
-    if (!each.empty() && each.front().ends_with(':'))
-      each.erase(each.begin());
-    if (each.empty())
-      return false;
-    const std::vector<VP::Usage> usages = frame.commands().usages();
-    return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
-      return VP::words_in(usage.usage).front() == each.front();
-    });
+  // The first word of each command registered now, which a line to type starts with.
+  void read_command_words(VP::Cook &frame) {
+    _command_words.clear();
+    for (const VP::Usage &usage : frame.commands().usages())
+      if (const std::vector<std::string_view> words = VP::words_in(usage.usage);
+          !words.empty())
+        _command_words.emplace(words.front());
   }
 
   // The path nearest a row in its block, the rows a blank row bounds: on it or after it
@@ -3860,7 +3943,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // for them all, not once a piece (F-303).
     if (_runs_laid.row != &row) {
       _runs_laid.row = &row;
-      _runs_laid.made = runs_of(row, _ids, _runs_laid.runs);
+      _runs_laid.made = runs_of(row, _ids, _command_words, _runs_laid.runs);
     }
     const Tints &runs = _runs_laid.runs;
     const std::size_t made = _runs_laid.made;
@@ -5043,6 +5126,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The IDs the ids param's files define, those files, and whether they were read since
   // named; the reference the pointer is over, and the one a press began on.
   Ids _ids;
+  CommandWords _command_words; // which a quoted line to type starts with
   std::vector<std::string> _id_files;
   bool _ids_read = true;
   Drafts _drafts;      // its tabs' words typed, a file each
