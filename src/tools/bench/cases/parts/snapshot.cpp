@@ -31,14 +31,9 @@ using Params = std::vector<std::pair<std::string, std::string>>;
 // Two pixels as packUnorm4x8 packs them, red lowest: red, and blue half see-through.
 constexpr std::array<std::uint32_t, 2> two_pixels{0xff0000ffu, 0x80ff0000u};
 
-// A text with a folder as <there>, as here() shows the row's own.
+// A text with a folder as <there>, as here() shows the row's own, in each spelling.
 std::string there(std::string text, const std::filesystem::path &folder) {
-  constexpr std::string_view shown = "<there>";
-  const std::string from = folder.string();
-  for (std::size_t at = text.find(from); at != std::string::npos;
-       at = text.find(from, at + shown.size()))
-    text.replace(at, from.size(), shown);
-  return text;
+  return here(std::move(text), folder, "<there>");
 }
 
 // The pictures in a folder, by name, each decoded: its size and its pixels' colors.
