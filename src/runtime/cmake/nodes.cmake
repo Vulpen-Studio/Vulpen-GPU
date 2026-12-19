@@ -70,6 +70,7 @@ add_dependencies(vulpen_modules gates)
 target_compile_definitions(runtime PRIVATE
   VP_LIVE=$<BOOL:${VULPEN_LIVE}>
   VP_CMAKE_COMMAND="${CMAKE_COMMAND}"
+  VP_BUILD_CONFIG="$<CONFIG>"
   VP_MODULE_SUFFIX="${CMAKE_SHARED_MODULE_SUFFIX}"
   VP_MODULE_STAMP="${module_stamp}"
   VP_MODULE_STAMP_FILE="${module_stamp_file}"

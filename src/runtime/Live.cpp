@@ -275,12 +275,17 @@ private:
 
   // --parallel with a count: with none, Unix Makefiles get make -j, which starts every
   // compile at once, as every module after an engine header changed (A03). The machine's
-  // threads, near what Ninja starts by default.
+  // threads, near what Ninja starts by default. --config names this build's own: Visual
+  // Studio's generator holds every configuration in one tree and builds Debug when none
+  // is named, which in a release tree is a build of code no run of it reads.
   std::string command(std::string_view target, bool first) const {
-    return std::format(R"("{}" --build "{}" --target {} --parallel {} {} "{}" 2>&1)",
+    constexpr std::string_view config = VP_BUILD_CONFIG;
+    return std::format(R"("{}" --build "{}" --target {}{} --parallel {} {} "{}" 2>&1)",
                        VP_CMAKE_COMMAND,
                        _build.string(),
                        target,
+                       config.empty() ? std::string()
+                                      : std::format(" --config {}", config),
                        std::max(std::thread::hardware_concurrency(), 1u),
                        first ? ">" : ">>",
                        _log_file.string());
