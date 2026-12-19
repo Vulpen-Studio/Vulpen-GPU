@@ -698,8 +698,11 @@ def command_compare(arguments) -> int:
                 more = f"\n    ... {len(diff) - 22} more" if len(diff) > 22 else ""
                 problems.append(f"{ident}: rows moved\n    {shown}{more}")
     # The annotations before the rows: CI reads a printed row that looks like a compiler's
-    # error (Live's) as an error annotation too, and those would take the ten.
-    annotated(problems)
+    # error (Live's) as an error annotation too, and those would take the ten. The first
+    # names every function that differs, as GitHub shows only ten problems a step.
+    if problems:
+        differing = [problem.split(": ", 1)[0] for problem in problems]
+        annotated([f"{len(problems)} functions differ: {', '.join(differing)}"] + problems)
     for problem in problems + unrun:
         print(problem)
     functions = sum(len(found[bench.name]["baseline"]) for bench in chosen) - len(unrun)
