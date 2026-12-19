@@ -13,6 +13,8 @@
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #else
 #include <cxxabi.h>
@@ -378,6 +380,14 @@ void rename_over(const std::filesystem::path &from,
 
 } // namespace
 
+void output_as_written() {
+  for (FILE *const stream : std::array{stdout, stderr})
+    if (const int file = _fileno(stream); file >= 0) { // -2: a program with no console
+      std::fflush(stream);
+      _setmode(file, _O_BINARY);
+    }
+}
+
 std::filesystem::path Files::executable() {
   std::wstring file(longest_path, L'\0');
   const DWORD length = GetModuleFileNameW(nullptr, file.data(), longest_path);
@@ -703,6 +713,9 @@ bool held_elsewhere() {
 }
 
 } // namespace
+
+// A POSIX stream writes its bytes as given already.
+void output_as_written() {}
 
 // A read after poll found input never waits; one that finds the end returns nothing.
 std::optional<std::string> Terminal::input() {
