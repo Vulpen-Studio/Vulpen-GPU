@@ -1044,12 +1044,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // tab of the last of the chain, which a conversation begun with no terminal to show
   // it, as on the CLI, comes to, marked while another shows, and brought back while it
   // holds its conversations' tabs alone (RV10); what answers a line typed in a
-  // conversation's tab, a refusal too, to that tab; any other to the own tab, which so
-  // keeps the terminal's own lines, a warning or an error marking it while another tab
-  // shows, so no problem hides behind a tab (A02). A terminal holding its conversations'
-  // tabs alone shows only their rows, the answers to its lines, and a warning or an
-  // error, in the tab in front, as it has no own tab to mark. A row every terminal takes,
-  // while another's line waits for its answer, is that one's.
+  // conversation's tab, a refusal too, to that tab, and what a node of the start view
+  // prints later, as git's and search's once they end, to the tab the last line was typed
+  // in here, as the line's answer promised; any other to the own tab, which so keeps the
+  // terminal's own lines, a warning or an error marking it while another tab shows, so no
+  // problem hides behind a tab (A02). A terminal holding its conversations' tabs alone
+  // shows only their rows, the answers to its lines, and a warning or an error, in the
+  // tab in front, as it has no own tab to mark. A row every terminal takes, while
+  // another's line waits for its answer, is that one's.
   void
   route(const VP::View *view, const VP::Logged &line, Tab *answered, bool elsewhere) {
     const std::size_t of = chat_of(line);
@@ -1059,10 +1061,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         unheld_row(line);
       return;
     }
-    Tab &tab = held ? *held : answered ? *answered : _kept_tabs.own();
-    const bool plain = !held && tab.own; // of no conversation, nor answering one's line
-    if (plain && ((elsewhere && everyones(line)) ||
-                  (_chats_alone && line.level > VP::Level::warn)))
+    Tab *const typed =
+        !held && !answered && start_printed(line) ? _kept_tabs.of(_typed_chat) : nullptr;
+    Tab &tab = held ? *held : answered ? *answered : typed ? *typed : _kept_tabs.own();
+    // Of no conversation, nor answering one's line, nor printed for the line typed there.
+    const bool plain = !held && !typed && tab.own;
+    if ((plain || typed) && elsewhere && everyones(line))
+      return;
+    if (plain && _chats_alone && line.level > VP::Level::warn)
       return;
     if (plain && _chats_alone)
       return in_tab(_kept_tabs.shown(), [&] { show_logged(line); });
@@ -1070,6 +1076,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if ((!plain || line.level <= VP::Level::warn) && &tab != &_kept_tabs.shown() &&
         !std::exchange(tab.unseen, true))
       name_tab();
+  }
+
+  // A row a node of the start view printed, as git's, search's and diff's: no problem,
+  // and no conversation's, which chat_of tells apart.
+  static bool start_printed(const VP::Logged &line) {
+    return line.level > VP::Level::warn && line.view.empty() &&
+           std::string_view(line.text).starts_with(output_mark);
   }
 
   // A row of a conversation no terminal holds, in the own tab, marked while another tab
@@ -2811,6 +2824,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // block, so an ai question reads as one; as the field showed it, a hung head before the
   // >, as ai > words, without the folder, which an ai question does not go to.
   void show_typed(std::string_view line) {
+    _typed_chat = talks();
     const std::string start = prompt();
     if (_terminal)
       return _terminal->print(start + std::string(line));
@@ -5130,6 +5144,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // As a panel a conversation's tab was dragged into, on=chats: its own tab never shows,
   // so a tab is in one place, and the log's rows but its conversations' never come.
   bool _chats_alone = false;
+  // The conversation the tab the last line was typed in talks in, whose tab what the
+  // start view's nodes print then goes to (route); 0 for the own tab.
+  std::size_t _typed_chat = 0;
   // Rows or dots of a conversation no terminal holds came to its own tab, hidden, since
   // the log was read last, which then brings it back.
   bool _unheld = false;
