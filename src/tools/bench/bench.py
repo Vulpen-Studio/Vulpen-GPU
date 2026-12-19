@@ -117,11 +117,11 @@ MACHINE_SHOWN = "{run} <machine>"
 QUOTED = re.compile(r'"((?:\\.|[^"\\])*)"')
 QUOTED_WHOLE, QUOTED_HEAD, QUOTED_TAIL = 160, 64, 16
 # On Windows a path the engine wrote joins its parts with \: from a folder's name, as
-# <root>, or a drive's, as D:, to the first of :;," or a line's end, a path's text, whose
-# runs of \ read as one / as on Linux. A module's file is module.dll there and module.so
-# here.
-PATH_TEXT = re.compile(r'(?:<(?:root|cwd|sandbox|sandboxes|build|repo|home|temp|here)>'
-                       r'|\b[A-Z]:(?=\\))[^:;,"\n]*')
+# <root>, to the first of :;," or a line's end, a path's text, whose runs of \ read as one
+# / as on Linux. Not from a drive's, as C:, which a row's own text may name, as Live's
+# compiler lines do. A module's file is module.dll there and module.so here.
+PATH_TEXT = re.compile(r'<(?:root|cwd|sandbox|sandboxes|build|repo|home|temp|here)>'
+                       r'[^:;,"\n]*')
 ESCAPE = re.compile(r'\\(x[0-9a-f]{2}|.)', re.DOTALL)
 # What a bench process may take, so a damaged input that asks for gigabytes fails in the
 # process, never on the machine: the memory it writes, and under a sanitizer, which maps
@@ -698,6 +698,27 @@ def command_run(arguments) -> int:
     return 1 if moved or missed else 0
 
 
+# GitHub shows a step's first ten error annotations, so the problems past the first share
+# the other nine, each cut to its first rows, an annotation no longer than this.
+ANNOTATIONS, ANNOTATION_ROOM, PROBLEM_ROWS, ROW_ROOM = 10, 4000, 6, 240
+
+
+def packed(problems: list[str]) -> list[str]:
+    """The problems as at most nine annotations: each cut to its first rows, each row to
+    ROW_ROOM characters, several to an annotation; what is left past the ninth dropped."""
+    groups: list[str] = []
+    for problem in problems:
+        rows = [row if len(row) <= ROW_ROOM else row[:ROW_ROOM] + "..."
+                for row in problem.split("\n")]
+        cut = "\n".join(rows[:PROBLEM_ROWS + 1]) + ("\n    ..." if len(rows) > PROBLEM_ROWS + 1
+                                                     else "")
+        if groups and len(groups[-1]) + len(cut) + 2 <= ANNOTATION_ROOM:
+            groups[-1] += "\n\n" + cut
+        elif len(groups) < ANNOTATIONS - 1:
+            groups.append(cut[:ANNOTATION_ROOM])
+    return groups
+
+
 def annotated(texts: list[str]) -> None:
     """Each text as an error annotation where GitHub runs this, which anyone may read
     without the job's log: CI's Windows job is the only MSVC build, and its log is the
@@ -741,7 +762,8 @@ def command_compare(arguments) -> int:
     # names every function that differs, as GitHub shows only ten problems a step.
     if problems:
         differing = [problem.split(": ", 1)[0] for problem in problems]
-        annotated([f"{len(problems)} functions differ: {', '.join(differing)}"] + problems)
+        annotated([f"{len(problems)} functions differ: {', '.join(differing)}"]
+                  + packed(problems))
     for problem in problems + unrun:
         print(problem)
     functions = sum(len(found[bench.name]["baseline"]) for bench in chosen) - len(unrun)
