@@ -45,6 +45,9 @@ class Hit final : public VP::Operator {
     const std::string hold = node.param<std::string>("hold");
     check_word("hold", hold, {"yes", "no"});
     _hold = hold == "yes";
+    const std::string waits = node.param<std::string>("waits");
+    check_word("waits", waits, {"yes", "no"});
+    _waits = waits == "yes";
     _items = &node.input<VP_VIEW::Items>("items");
     _rects = &node.input<VP_VIEW::Rects>("rects");
     _marks = &node.input<VP_VIEW::Rects>("marks");
@@ -89,8 +92,9 @@ class Hit final : public VP::Operator {
   // press. The move is the one the press found, as the Items may have changed since, as
   // a press on a close mark closes its tab the frame after.
   void release(VP::Cook &frame) {
+    const bool undragged = glm::distance(_pointer, _from) <= drag_from;
     if (std::string pressed = std::exchange(_pressing, {});
-        !pressed.empty() && !_grabbing.empty())
+        !pressed.empty() && (_waiting ? undragged : !_grabbing.empty()))
       run(frame, std::move(pressed));
     _grabbing.clear();
     const std::string moving = std::exchange(_moving, {});
@@ -122,6 +126,7 @@ class Hit final : public VP::Operator {
     _moving.clear();
     _grabbing.clear();
     _pressing.clear();
+    _waiting = false;
     _from = _pointer;
     if (!at)
       return;
@@ -137,8 +142,11 @@ class Hit final : public VP::Operator {
       return;
     *_sent_at = (*_rects)[*at];
     // One with a grab runs its line once let go undragged: a project tab's would show its
-    // desk at the press, and a drag would then drop that desk beside itself.
-    if (!_grabbing.empty())
+    // desk at the press, and a drag would then drop that desk beside itself. With waits,
+    // every one does, so a press that drags, as on a panel's strip, which its docking
+    // drags, runs no line: a graph's tab, whose words cd where they name, stays put.
+    _waiting = _grabbing.empty() && _waits;
+    if (!_grabbing.empty() || _waiting)
       _pressing = std::move(command);
     else
       run(frame, std::move(command));
@@ -190,6 +198,8 @@ class Hit final : public VP::Operator {
   VP_VIEW::Rect *_sent_at = nullptr;   // where the Item whose line it sent last shows
   bool _typed = true;                  // a press goes through the terminal's type
   bool _hold = false;                  // it holds the pointer while its Rects show
+  bool _waits = false;                 // a press's line waits for a let-go undragged
+  bool _waiting = false;               // the line pressing waits so, with no grab
   glm::vec2 _pointer{};                // as the events so far left it
   std::optional<std::size_t> _hovered; // the Item the pointer is on, as last seen
   std::string _moving;                 // the move of the Item pressed, until let go

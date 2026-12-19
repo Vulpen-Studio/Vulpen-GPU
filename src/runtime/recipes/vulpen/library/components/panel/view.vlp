@@ -1,8 +1,9 @@
 # The panel component: bar, list, rects, glyphs and hit. Its bar cuts a strip one text row
 # tall off the top of the Rect its host connects to bar.area, and the content fills
 # bar.rest, so any recipe can sit in a panel. The strip shows the Items the content hands
-# tabs.items and hit.items, side by side, and a press on one sends its command: tabs are
-# the content's, so a panel registers no command. Its strip's last four cells stay free
+# tabs.items and hit.items, side by side, and a press on one sends its command as it is
+# let go, so a drag of the strip, which moves the panel, sends none: tabs are the
+# content's, so a panel registers no command. Its strip's last four cells stay free
 # of tabs, for the marks a docking part draws there: a plus, which adds a tab of the
 # panel's kind, and a close mark, which hides the panel. Another shape is another
 # composition: bar.size=0 leaves the strip no room, and a panel with no tabs is its
@@ -33,6 +34,7 @@ recipe = glyphs
 
 [node "panel.hit"]
 recipe = hit
+param  = waits=yes
 
 [connection "strip"]
 from = panel.bar.strip
