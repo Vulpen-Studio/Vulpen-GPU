@@ -357,6 +357,10 @@ class Sandbox:
         for folder, name in folders:
             for form in {str(folder), folder.as_posix()}:
                 spelled += [(form, name), (form.replace("\\", "\\\\"), name)]
+        # A path from the root, as /abs/x, which Windows takes from the root of the
+        # working folder's drive, as D:/abs/x: shown from the root it is on Linux.
+        if self.cwd.drive:
+            spelled.append((self.cwd.drive + "/", "/"))
         return sorted(set(spelled), key=lambda pair: -len(pair[0]))
 
 

@@ -238,15 +238,16 @@ private:
   View _game;
 };
 
-// Keeps what each command was handed; refuse throws, nest sends its words as a line;
-// each answers its own word, so which of two of one name ran shows.
+// Keeps what each command was handed, a path with / between its parts on each system;
+// refuse throws, nest sends its words as a line; each answers its own word, so which of
+// two of one name ran shows.
 class Handler final : public CommandHandler {
 public:
   std::vector<std::string> handed;
   void command(Call &call) override {
     std::string words;
     for (const std::string_view word : call.arguments())
-      words.append(words.empty() ? "" : ", ").append(escaped(word));
+      words.append(words.empty() ? "" : ", ").append(escaped(slashed(std::string(word))));
     handed.push_back(std::format("[{}]", words));
     if (!call.arguments().empty() && call.arguments().front() == "refuse")
       throw std::runtime_error("refused by its handler");
@@ -297,7 +298,8 @@ struct Port {
   }
 
   // What the line answered, or the refusal, what each handler was handed, what the views
-  // were asked, and the session's log after it, the row's folder as <here>.
+  // were asked, and the session's log after it, the row's folder as <here> and each path
+  // with / between its parts.
   // logged_from: where the log names the line's files from, the row's folder, or the
   // working folder for a line a node sends, whose paths count from there.
   std::string run(const std::function<std::string()> &line,
@@ -305,9 +307,9 @@ struct Port {
                   const std::filesystem::path &logged_from = {}) {
     std::string said;
     try {
-      said = "answers " + escaped(line());
+      said = "answers " + escaped(slashed(line()));
     } catch (const std::exception &failure) {
-      said = "throws " + escaped(failure.what());
+      said = "throws " + escaped(slashed(failure.what()));
     }
     std::string handed;
     for (const Handler *const handler : {&plain, &named, &nests, &of_game})
@@ -324,14 +326,14 @@ struct Port {
       if (each.level <= Level::warn)
         logged.append(logged.empty() ? "" : "; ")
             .append(each.refusal ? "refused " : "")
-            .append(escaped(each.text));
+            .append(escaped(slashed(each.text)));
     return here(std::format("{}; handed {}; asked {};{} log {}",
                             said,
                             handed.empty() ? "nothing" : handed,
                             asked.empty() ? "nothing" : asked,
                             logged.empty() ? "" : " logged " + logged + ";",
-                            escaped((port.session().*reach(CommandLogText{}))(
-                                logged_from.empty() ? folder : logged_from))),
+                            escaped(slashed((port.session().*reach(CommandLogText{}))(
+                                logged_from.empty() ? folder : logged_from)))),
                 folder);
   }
 };

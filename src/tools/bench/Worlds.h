@@ -296,15 +296,25 @@ inline std::filesystem::path planted(const Rows &rows,
   return folder;
 }
 
-// A text with the row's folder as <here>, as any path the call names shows. An empty
-// folder names nothing: found at every place, it would be put in for ever.
+// A text with the row's folder as <here>, as any path the call names shows, spelled as
+// the system does or with / between its parts, as slashed() gives it. An empty folder
+// names nothing: found at every place, it would be put in for ever.
 inline std::string here(std::string text, const std::filesystem::path &folder) {
   constexpr std::string_view shown = "<here>";
-  const std::string from = folder.string();
-  for (std::size_t at = from.empty() ? std::string::npos : text.find(from);
-       at != std::string::npos;
-       at = text.find(from, at + shown.size()))
-    text.replace(at, from.size(), shown);
+  for (const std::string &from : {folder.string(), folder.generic_string()})
+    for (std::size_t at = from.empty() ? std::string::npos : text.find(from);
+         at != std::string::npos;
+         at = text.find(from, at + shown.size()))
+      text.replace(at, from.size(), shown);
+  return text;
+}
+
+// A text the engine wrote paths into, as Linux spells them: Windows joins a path's parts
+// with \, which shows as /, so a row reads the same on each system (C01). Only for texts
+// that hold no \ of their own, as no row of the command port's holds one.
+inline std::string slashed(std::string text) {
+  if constexpr (std::filesystem::path::preferred_separator != '/')
+    std::ranges::replace(text, '\\', '/');
   return text;
 }
 
