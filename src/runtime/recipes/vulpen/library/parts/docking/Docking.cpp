@@ -3890,22 +3890,22 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void leave(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
     const std::string split = feeding(view, panel + std::string(bar_node))->from.node;
-    if (_written_read && node_in(_written, parent_of(split)))
-      return;
     const std::string_view half = feeding(view, panel + std::string(bar_node))->from.port;
     const VP::Connection *const rest = connection_from(
         view, split, half == half_ports[0] ? half_ports[1] : half_ports[0]);
+    // A maximized panel leaving hands the maximize to the first panel of the dock's other
+    // half, as the docks it listed are on that one's way, so its end still moves the
+    // docks seated in its room; a dock its desk's lines add too, which stays (F-366).
+    if (panel == _maximized.panel && rest)
+      _maximized.panel = first_panel(view, rest->to.front().node);
+    if (_written_read && node_in(_written, parent_of(split)))
+      return;
     const VP::Connection *const above = feeding(view, split);
     if (!rest || !above)
       throw std::runtime_error(
           std::format("{} seats {} alone, or has no Rect", split, panel));
     const VP::Connection seats = *above;
     const VP::Endpoint kept = rest->to.front();
-    // A maximized panel leaving hands the maximize to the first panel taking its place,
-    // as the docks it listed are on that one's way, so its end still moves the docks
-    // seated in its room (F-366).
-    if (panel == _maximized.panel)
-      _maximized.panel = first_panel(view, kept.node);
     send(call, std::format("node remove keep {}", parent_of(split)));
     if (named(*call.view(_view), seats.name))
       send(call, std::format("disconnect {}", seats.name));
@@ -5161,9 +5161,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // those on its way that gave it all before, and each dock seated in its room while it
   // held, with its axis, a share of that room until the maximize ends. Part memory, as
   // the places are: an undo of the restore, a restart, a replay of a log, a live swap,
-  // another panel's maximize, typed or pressed, or the maximized panel leaving a dock its
-  // desk's lines add forgets it. Those docks then stay shares of the room the maximize
-  // held, so a later restore or show may leave a half a cell (F-366).
+  // another panel's maximize, typed or pressed, forgets it. Those docks then stay shares
+  // of the room the maximize held, so a later restore or show may leave a half a cell
+  // (F-366).
   std::map<std::string, float, std::less<>> _ratios;
   struct HeldDock {
     std::string split;
