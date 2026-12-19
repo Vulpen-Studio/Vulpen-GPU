@@ -116,6 +116,13 @@ MACHINE_SHOWN = "{run} <machine>"
 # line.
 QUOTED = re.compile(r'"((?:\\.|[^"\\])*)"')
 QUOTED_WHOLE, QUOTED_HEAD, QUOTED_TAIL = 160, 64, 16
+# On Windows a path the engine wrote joins its parts with \: from a folder's name, as
+# <root>, or a drive's, as D:, to the first of :;," or a line's end, a path's text, whose
+# runs of \ read as one / as on Linux. A module's file is module.dll there and module.so
+# here.
+PATH_TEXT = re.compile(r'(?:<(?:root|cwd|sandbox|sandboxes|build|repo|home|temp|here)>'
+                       r'|\b[A-Z]:(?=\\))[^:;,"\n]*')
+ESCAPE = re.compile(r'\\(x[0-9a-f]{2}|.)', re.DOTALL)
 # What a bench process may take, so a damaged input that asks for gigabytes fails in the
 # process, never on the machine: the memory it writes, and under a sanitizer, which maps
 # terabytes of shadow, the sanitizer's own limits.
@@ -364,10 +371,42 @@ class Sandbox:
         return sorted(set(spelled), key=lambda pair: -len(pair[0]))
 
 
+def unescaped(inner: str) -> str:
+    """What escaped() made the inside of its quotes from."""
+    def letter(found: re.Match) -> str:
+        code = found.group(1)
+        if code.startswith("x") and len(code) == 3:
+            return chr(int(code[1:], 16))
+        return {"n": "\n", "r": "\r", "t": "\t"}.get(code, code)
+    return ESCAPE.sub(letter, inner)
+
+
+def slashed(text: str) -> str:
+    """A Windows row with each path's \\ as /, in its quoted texts too, however deep: each
+    is read back as escaped() wrote it, mended and quoted again, so a \\ of the row's own,
+    as a quote's escape, stays. A text escaped() did not write stays as it is."""
+    def mended(plain: str) -> str:
+        return PATH_TEXT.sub(lambda found: re.sub(r"\\+", "/", found.group(0)), plain)
+    out, at = [], 0
+    for found in QUOTED.finditer(text):
+        out.append(mended(text[at:found.start()]))
+        inner = unescaped(found.group(1))
+        out.append(escaped(slashed(inner)) if escaped(inner) == found.group(0)
+                   else found.group(0))
+        at = found.end()
+    out.append(mended(text[at:]))
+    return "".join(out)
+
+
 def normal(text: str, sandbox: Sandbox, preset: str) -> str:
     """A row as every run gives it: the folders named, then each long text cut."""
     for spelled, name in sandbox.names(preset):
         text = text.replace(spelled, name)
+    if os.name == "nt" and "\\" in text:
+        # Named again once the paths read with /, which their quoting hid before.
+        text = slashed(text).replace("module.dll", "module.so")
+        for spelled, name in sandbox.names(preset):
+            text = text.replace(spelled, name)
     text = MACHINE.sub(MACHINE_SHOWN, text)
 
     def cut(found: re.Match) -> str:

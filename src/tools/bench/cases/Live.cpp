@@ -91,12 +91,14 @@ planted(const Rows &rows, const std::vector<std::pair<std::string, std::string>>
   return folder;
 }
 
-// A text with the folder as <here>, as Worlds.h's here() gives it.
+// A text with the folder as <here>, as Worlds.h's here() gives it: spelled as the system
+// does, or with / between its parts.
 std::string here(std::string text, const std::filesystem::path &folder) {
-  const std::string from = folder.string();
-  for (std::size_t at = text.find(from); at != std::string::npos;
-       at = text.find(from, at))
-    text.replace(at, from.size(), "<here>");
+  for (const std::string &from : {folder.string(), folder.generic_string()})
+    for (std::size_t at = from.empty() ? std::string::npos : text.find(from);
+         at != std::string::npos;
+         at = text.find(from, at))
+      text.replace(at, from.size(), "<here>");
   return text;
 }
 
