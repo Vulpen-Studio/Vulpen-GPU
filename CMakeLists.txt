@@ -47,8 +47,12 @@ if(NOT MSVC)
 endif()
 # Every source is UTF-8, as GCC and Clang read it. MSVC reads a file with no byte order
 # mark in the system's code page instead, so a u8"é" would hold other bytes on Windows.
+# A program there reads its narrow text, as a path's string(), in that code page too,
+# unless its manifest names UTF-8: each program lists utf8_manifest among its sources.
+set(utf8_manifest "")
 if(MSVC)
   add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>)
+  set(utf8_manifest ${PROJECT_SOURCE_DIR}/src/runtime/cmake/utf-8.manifest)
 endif()
 # Standard containers check their bounds in a debug build (A02).
 add_compile_definitions($<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
@@ -116,7 +120,7 @@ target_include_directories(runtime SYSTEM PRIVATE src/external-libraries)
 target_link_libraries(runtime PUBLIC baseclasses)
 set_target_properties(runtime PROPERTIES COMPILE_WARNING_AS_ERROR ON)
 
-add_executable(vulpen src/main.cpp)
+add_executable(vulpen src/main.cpp ${utf8_manifest})
 target_compile_options(vulpen PRIVATE "${warnings}")
 # GLFW builds from its pinned source; the vendored copy leaves out its docs, tests and
 # examples, so they must stay off.
@@ -231,7 +235,7 @@ set(triangle ${PROJECT_SOURCE_DIR}/src/baseclasses/examples/triangle)
 set(triangle_out ${CMAKE_BINARY_DIR}/baseclasses/examples/triangle)
 vulpen_spirv(${triangle}/Triangle.vert ${triangle_out})
 vulpen_spirv(${triangle}/Triangle.frag ${triangle_out})
-add_executable(baseclasses-triangle ${triangle}/main.cpp
+add_executable(baseclasses-triangle ${triangle}/main.cpp ${utf8_manifest}
   ${triangle_out}/Triangle.vert.spv.valid ${triangle_out}/Triangle.frag.spv.valid)
 target_compile_options(baseclasses-triangle PRIVATE "${warnings}")
 target_include_directories(baseclasses-triangle PRIVATE ${generated})

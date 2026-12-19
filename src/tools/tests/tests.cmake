@@ -91,7 +91,8 @@ if(NOT WIN32)
   vulpen_test(keys ${python} ${tests}/keys.py ${vulpen_file})
 endif()
 
-add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp)
+add_executable(barriers ${tests}/Barriers.cpp ${PROJECT_SOURCE_DIR}/src/baseclasses/Passes.cpp
+               ${utf8_manifest})
 target_include_directories(barriers PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(barriers PRIVATE Vulkan::Headers)
 target_compile_options(barriers PRIVATE "${warnings}")
