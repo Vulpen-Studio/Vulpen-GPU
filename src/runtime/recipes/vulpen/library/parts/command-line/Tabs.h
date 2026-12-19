@@ -277,7 +277,15 @@ public:
       read(frame, tabs, shown, head, begun);
     if (first)
       return;
-    if (frame.index() < _at + draft_frames)
+    // A field emptied, as a line sent leaves it, is written at once, so a line that
+    // closes the terminal's own desk, as view close, leaves no words behind to come back
+    // with it.
+    const bool emptied = std::ranges::any_of(tabs, [&](Tab &tab) {
+      const Field &field = &tab == &tabs.shown() ? shown : tab.field;
+      return !field.drafted.empty() &&
+             field.line.find_first_not_of(" \n", head(field.line)) == std::string::npos;
+    });
+    if (frame.index() < _at + draft_frames && !emptied)
       return;
     _at = frame.index();
     drop(frame, tabs, shown);

@@ -34,11 +34,14 @@
 # another shows marks it. As a panel a conversation's tab was dragged into, on=chats, it
 # holds its conversations' tabs alone, with no own tab, and shows no row but theirs and
 # what answers its lines; a line handed on to it, as a menu's or a key's, of no
-# conversation, brings its own tab back beside them, in front, setting on=window. Its ghost
-# param, no unless set, shows with yes, after the caret of a line typed in a window, the
-# rest of the newest line sent that starts so, which right takes. Its kind param names the
-# kind of panel its app shows it in, as a docking's kinds do: a right press on its own tab
-# opens the menus' section of that name; unset, command-line.
+# conversation, brings its own tab back beside them, in front, setting on=window. Its
+# ghost param, no unless set, shows with yes, after the caret of a line typed in a
+# window, the rest of the newest line sent that starts so, which right takes. Its drafts
+# param, no unless set, keeps with yes the words typed in each tab in a window under its
+# view's .vulpen/typed/, so a run started anew, or the part swapped in anew, gives them
+# back. Its kind param names the kind of panel its app shows it in, as a docking's kinds
+# do: a right press on its own tab opens the menus' section of that name; unset,
+# command-line.
 [manifest]
 version = 1
 

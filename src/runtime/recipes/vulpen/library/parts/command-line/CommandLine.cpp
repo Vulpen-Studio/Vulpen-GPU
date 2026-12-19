@@ -621,7 +621,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _window = on != "terminal";
     _finder = on == "find";
     _chats_alone = on == "chats";
-    _drafts.in(_window && !_finder
+    // The words typed in each tab are kept between runs only with drafts=yes, none unless
+    // set, as a line left typed comes back in a desk that comes again, days later too.
+    const std::string drafts =
+        node.sets("drafts") ? node.param<std::string>("drafts") : "no";
+    check_word("drafts", drafts, {"yes", "no"});
+    _drafts.in(_window && !_finder && drafts == "yes"
                    ? node.view().file.parent_path() / drafts_folder / node.name()
                    : std::filesystem::path());
     // The words a line may start with that stay typed for the next line, as ai, whose
