@@ -1,7 +1,7 @@
 // The cube whose six faces of face_side * face_side cells life wraps round its sphere,
-// one table for the engine, which steps each cell among its neighbours, and cells, which
-// draws it where it lies, so the two never disagree on a face. A cell's index is
-// face * face_side * face_side + y * face_side + x.
+// one table for the engine, which steps each cell among its neighbours, cells, which
+// draws it where it lies, and sphere, which draws the ground they stand on, so they never
+// disagree on a face. A cell's index is face * face_side * face_side + y * face_side + x.
 
 // Each face's outward normal and the ways its x and y go, seen from outside: x right, y
 // down, as the camera, up -y, shows the face toward it.
@@ -15,6 +15,17 @@ const ivec3 face_x[cube_faces] = ivec3[](
 const ivec3 face_y[cube_faces] = ivec3[](
     ivec3(0, 1, 0), ivec3(0, 1, 0), ivec3(0, 0, 1),
     ivec3(0, 0, -1), ivec3(0, 1, 0), ivec3(0, 1, 0));
+
+// A point of a cube's face, -1 to 1 across it, on the unit sphere. Each step across the
+// face turns the same angle as seen from the middle, an eighth of a turn from its middle
+// to an edge, so a cell near an edge comes out about as large as one in the middle,
+// where straight lines from the cube would shrink it to a third of the area.
+vec3 on_sphere(vec2 at, int face) {
+  const float eighth_turn = 0.25 * 3.14159265358979;
+  const vec2 even = tan(eighth_turn * at);
+  return normalize(vec3(face_normal[face]) + even.x * vec3(face_x[face]) +
+                   even.y * vec3(face_y[face]));
+}
 
 // GLSL's dot takes floats only; whole numbers keep the fold below exact.
 int dot_whole(ivec3 a, ivec3 b) {

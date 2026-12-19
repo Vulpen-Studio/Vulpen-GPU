@@ -1,10 +1,12 @@
 # Conway's Game of Life on a sphere, as Generations runs its cells without their goods,
 # terrain and time: alive or dead only. seed-cells sows the cells, the engine steps them a
 # generation every few frames, keeping them in two buffers it takes turns writing, as
-# Generations swaps its two, and cells draws the ones alive round a sphere, as the camera
-# sees it: the six faces of a cube, blown up round it, so every cell keeps about the same
-# size and shape. Run ./run.sh --life, and drag in perform mode to turn the sphere;
-# engine seed starts the cells again, from what seed-cells sows now.
+# Generations swaps its two, and cells draws the ones alive as cubes standing on a
+# sphere, as the camera sees it: the six faces of a cube, blown up round it, so every
+# cell keeps about the same size and shape. sphere draws the ground they stand on, and
+# both are lit by one Phong light, shared/Light.glsl's. Run ./run.sh --life, and drag in
+# perform mode to turn the sphere; engine seed starts the cells again, from what
+# seed-cells sows now.
 
 [manifest]
 version = 1
@@ -26,10 +28,11 @@ invocations = 98304
 param       = face_side=128
 param       = frames_per_generation=3
 
-# A square a cell alive, six vertices each, bent onto the sphere, as many instances as
-# the engine writes cells; those on the far side draw nothing.
+# A cube a cell alive, as high as it is wide, its five sides that can show 30 vertices,
+# bent onto the sphere, as many instances as the engine writes cells; the sphere hides
+# those on the far side.
 [node "cells"]
-vertex_count   = 6
+vertex_count   = 30
 instance_count = cells
 
 # The camera, the library's part dropped in, its eye 3 from the middle of a sphere of
@@ -49,6 +52,13 @@ param  = double_click=home
 param  = glide_speed=0
 param  = ground_margin=0.5
 
+# The sphere the cells stand on, the cube's faces bent round as the cells' are, 32
+# squares a side: 6 * 32 * 32 squares, six vertices each. tint is its color, dark, so it
+# shows only faintly under its cells.
+[node "sphere"]
+vertex_count = 36864
+param        = tint=0.03,0.033,0.04,1
+
 [connection "seeded"]
 from = seed-cells.seeded
 to   = engine.seeded
@@ -60,3 +70,4 @@ to   = cells.cells
 [connection "camera"]
 from = camera.camera
 to   = cells.camera
+to   = sphere.camera

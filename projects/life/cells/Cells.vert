@@ -2,28 +2,20 @@
 #include "contracts/Camera.glsl"
 #include "contracts/Cell.glsl"
 #include "shared/Cube.glsl"
+#include "shared/Light.glsl"
 
 layout(set = 1, binding = 0) uniform Pass {
-  Cells cells;    // a connection: the engine's, an instance each, as instance_count counts
-  Cameras camera; // a connection: the eye the sphere is seen from, which a drag turns
+  Cells cells;      // a connection: the engine's, an instance each, as instance_count counts
+  Cameras camera;   // a connection: the eye the sphere is seen from, which a drag turns
+  DepthWrite depth; // a cube hides what lies behind it, the sphere and the other cubes
 } pass;
 
-layout(location = 0) out vec4 frag_color;
+layout(location = 0) flat out vec3 normal; // one a side, so each side shows flat
+layout(location = 1) out vec3 to_eye;
+layout(location = 2) flat out vec3 to_light;
+layout(location = 3) flat out vec4 color;
 
 const float gap = 0.1; // of a cell's side, left open toward the next
-const float pi = 3.14159265358979;
-// What a cell at the sphere's rim keeps of its color, so the sphere reads as round.
-const float rim_light = 0.3;
-
-// A point of a cube's face, -1 to 1 across it, on the unit sphere. Each step across the
-// face turns the same angle as seen from the middle, an eighth of a turn from its middle
-// to an edge, so a cell near an edge comes out about as large as one in the middle,
-// where straight lines from the cube would shrink it to a third of the area.
-vec3 on_sphere(vec2 at, int face) {
-  const vec2 even = tan(0.25 * pi * at);
-  return normalize(vec3(face_normal[face]) + even.x * vec3(face_x[face]) +
-                   even.y * vec3(face_y[face]));
-}
 
 // A point as the camera sees it, square in the middle of any window, its depth counted
 // from the camera's near, as the mesh part projects its corners.
@@ -36,24 +28,56 @@ vec4 seen(vec3 at, Camera camera) {
   return vec4(view.x * lens.x, -view.y * lens.y, view.z - camera.right.w, view.z);
 }
 
-// Each cell alive a square of two triangles bent onto the sphere; a dead one, or one on
-// the far side, goes outside clip space, so it draws nothing. The far side is judged by
-// the cell's middle, so all six vertices of a cell go together.
-void main() {
-  uint cell_index = gl_InstanceIndex;
-  Cell c = pass.cells.at[cell_index];
-  const Camera camera = pass.camera.at[0];
-  const int face = int(c.position.z);
-  vec3 middle = on_sphere(c.position.xy + 0.5 * c.position.w, face);
-  float facing = dot(middle, normalize(camera.eye.xyz - middle));
+// A corner of one of a cube's five sides that can show, 0 to 1 across the cell (x, y)
+// and up it (z): side 0 is the top, 1 to 4 its walls; its bottom lies on the sphere,
+// which hides it.
+vec3 side_corner(int side, vec2 quad) {
+  return side == 0   ? vec3(quad, 1.0)
+       : side == 1 ? vec3(quad.x, 0.0, quad.y)
+       : side == 2 ? vec3(quad.x, 1.0, quad.y)
+       : side == 3 ? vec3(0.0, quad.x, quad.y)
+                   : vec3(1.0, quad.x, quad.y);
+}
 
-  if (c.states.x != alive || facing <= 0.0) {
-    frag_color = vec4(0.0);
+// Where such a corner lies: across, on the cell's square bent onto the sphere, and up,
+// along the sphere's normal there, height at the top.
+vec3 cube_point(Cell c, int face, float height, vec3 corner) {
+  const vec2 across = (0.5 * gap + (1.0 - gap) * corner.xy) * c.position.w;
+  return on_sphere(c.position.xy + across, face) * (1.0 + corner.z * height);
+}
+
+// Each cell alive a cube standing on the sphere, as high as it is wide: five sides of two
+// triangles each, 30 vertices, as vertex_count counts. A dead cell goes outside clip
+// space, so it draws nothing; the sphere's depth hides those on the far side.
+void main() {
+  const Cell c = pass.cells.at[gl_InstanceIndex];
+  const Camera camera = pass.camera.at[0];
+  if (c.states.x != alive) {
+    normal = vec3(0.0);
+    to_eye = vec3(0.0);
+    to_light = vec3(0.0);
+    color = vec4(0.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
 
-  vec2 corner = (0.5 * gap + (1.0 - gap) * quad_corner(gl_VertexIndex)) * c.position.w;
-  gl_Position = seen(on_sphere(c.position.xy + corner, face), camera);
-  frag_color = vec4(c.color.rgb * mix(rim_light, 1.0, facing), c.color.a);
+  const int face = int(c.position.z);
+  const float height = distance(cube_point(c, face, 0.0, vec3(0.0, 0.5, 0.0)),
+                                cube_point(c, face, 0.0, vec3(1.0, 0.5, 0.0)));
+  const int side = gl_VertexIndex / quad_vertices;
+  const vec3 at = cube_point(c, face, height, side_corner(side, quad_corner(gl_VertexIndex)));
+
+  // The side's normal from two of its edges, turned to point out of the cube.
+  const vec3 first = cube_point(c, face, height, side_corner(side, vec2(0.0, 0.0)));
+  const vec3 across = cube_point(c, face, height, side_corner(side, vec2(1.0, 0.0)));
+  const vec3 along = cube_point(c, face, height, side_corner(side, vec2(0.0, 1.0)));
+  const vec3 middle = cube_point(c, face, height, side_corner(side, vec2(0.5, 0.5)));
+  const vec3 inside = cube_point(c, face, height, vec3(0.5));
+  const vec3 crossed = cross(across - first, along - first);
+
+  normal = dot(crossed, middle - inside) < 0.0 ? -crossed : crossed;
+  to_eye = camera.eye.xyz - at;
+  to_light = toward_light(camera.right.xyz, camera.up.xyz, camera.ahead.xyz);
+  color = c.color;
+  gl_Position = seen(at, camera);
 }
