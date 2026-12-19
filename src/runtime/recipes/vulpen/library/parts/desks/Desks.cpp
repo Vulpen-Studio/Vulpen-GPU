@@ -37,9 +37,8 @@ namespace {
 
 constexpr std::string_view typed_port = "typed";
 constexpr std::string_view tabs_port = "tabs";
-// A project tab's: green while its desk shows, else a view's blue, as the graph draws a
-// view's box.
-constexpr std::uint32_t shown_role = VP_VIEW::role("string");
+// A desk tab's while another desk shows: a view's blue, as the graph draws a view's box.
+// The one shown takes none, so it fills in the accent's color, as edit does while on.
 constexpr std::uint32_t hosted_role = VP_VIEW::role("view");
 // What a tab of the start view's desk sends, and the GUI's own's with its view after it.
 constexpr std::string_view switch_line = "view switch";
@@ -1429,16 +1428,16 @@ class Desks final : public VP::Operator {
   }
 
   // A tab each desk, at the end of the strip that shows them, so they stay in view:
-  // filled green while its desk shows, its label blue while another does, as one of them
-  // is on. First the start view's, named for its folder, as cli, switched to by view
-  // switch, so the desk a person started in never hides behind the projects; it never
-  // closes, as the window is theirs. Then the GUI's own, named for its view, as ide,
-  // while it shows: its close mark sends view switch, back to the start view's, which
-  // hides the tab and keeps the desk as it was, changes and all, for view switch to its
-  // view, as a press into its box in the graph sends, to show again. Then a project's
-  // each, whose press switches to its view by view tab, which gives its desk the keys at
-  // once; its close mark closes the project, as the desk is the project's, and a drag of
-  // it out of the strip moves the desk, which it grabs.
+  // filled in the accent's color while its desk shows, as edit is while on, its label
+  // blue while another does, as one of them is on. First the start view's, named for its
+  // folder, as cli, switched to by view switch, so the desk a person started in never
+  // hides behind the projects; it never closes, as the window is theirs. Then the GUI's
+  // own, named for its view, as ide, while it shows: its close mark sends view switch,
+  // back to the start view's, which hides the tab and keeps the desk as it was, changes
+  // and all, for view switch to its view, as a press into its box in the graph sends, to
+  // show again. Then a project's each, whose press switches to its view by view tab,
+  // which gives its desk the keys at once; its close mark closes the project, as the desk
+  // is the project's, and a drag of it out of the strip moves the desk, which it grabs.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
@@ -1453,31 +1452,32 @@ class Desks final : public VP::Operator {
     _tabs->clear();
     for (const Desk &desk : _desks)
       if (desk.view.empty())
-        _tabs->push_back({.label = _start,
-                          .command = std::string(switch_line),
-                          .current = desk.name == _shown,
-                          .toggles = true,
-                          .role = desk.name == _shown ? shown_role : hosted_role,
-                          .end = true});
+        _tabs->push_back(
+            {.label = _start,
+             .command = std::string(switch_line),
+             .current = desk.name == _shown,
+             .toggles = true,
+             .role = desk.name == _shown ? std::nullopt : std::optional(hosted_role),
+             .end = true});
       else if (!project(desk) && desk.name == _shown)
         _tabs->push_back({.label = desk.view,
                           .command = std::format("{} {}", switch_line, desk.view),
                           .current = true,
                           .close = std::string(switch_line),
                           .toggles = true,
-                          .role = shown_role,
                           .end = true});
     std::size_t number = 0;
     for (const Desk &desk : _desks)
       if (project(desk))
-        _tabs->push_back({.label = desk.view,
-                          .command = std::format("view tab {}", ++number),
-                          .current = desk.name == _shown,
-                          .close = std::format("view close {}", desk.view),
-                          .grab = std::format("panel move grab {}.{}", _name, desk.name),
-                          .toggles = true,
-                          .role = desk.name == _shown ? shown_role : hosted_role,
-                          .end = true});
+        _tabs->push_back(
+            {.label = desk.view,
+             .command = std::format("view tab {}", ++number),
+             .current = desk.name == _shown,
+             .close = std::format("view close {}", desk.view),
+             .grab = std::format("panel move grab {}.{}", _name, desk.name),
+             .toggles = true,
+             .role = desk.name == _shown ? std::nullopt : std::optional(hosted_role),
+             .end = true});
   }
 
   std::string send(VP::Cook &frame, std::string_view line) const {
