@@ -687,6 +687,11 @@ void cases(Bench &bench) {
       rig.reset();
       return 0;
     });
+    // Standard input moves to an empty file of its own, so a second pass writes typed
+    // again: Windows replaces no file a process holds open.
+    const std::filesystem::path read = rows.root() / "read";
+    Files::save(read, "");
+    static_cast<void>(std::freopen(read.string().c_str(), "rb", stdin));
   });
   bench.leaves_out("Ports.cpp/the terminal, read from a file",
                    "threads",
