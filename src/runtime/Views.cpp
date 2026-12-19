@@ -64,8 +64,9 @@ void walk(FilePort &files,
       continue;
     std::string path = inside + name;
     std::error_code unread;
-    if (std::filesystem::is_symlink(folder / inside / name.substr(0, name.find('/')),
-                                    unread))
+    // The port's test, as a junction is no symlink to std::filesystem on Windows, and
+    // one back into the project would be walked without end.
+    if (files.linked((folder / inside / name.substr(0, name.find('/'))).string()))
       continue;
     if (name.ends_with('/')) {
       walk(files, folder, path, kept);
