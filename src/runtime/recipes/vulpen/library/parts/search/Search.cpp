@@ -18,10 +18,13 @@ namespace {
 
 // Beside the part's own manifest, as the changes part keeps its diff there (RP02):
 // dotted, so the file port's saves there never make the views list their files anew. The
-// list stays, so the editor holding it rereads it at the next search; the mark that it
-// is written goes as soon as it is seen.
+// list stays, so the editor holding it rereads it at the next search. Each search writes
+// its own list and mark that it is written, named by when it was asked, so one given up
+// past written_within, which still runs, writes into no later one's; the part saves the
+// list it waits for as the list, and its two files go as soon as it is seen.
 constexpr std::string_view kept = ".vulpen/search";
 constexpr std::string_view found_name = "found.txt";
+constexpr std::string_view writing_name = "found";
 constexpr std::string_view done_name = "written";
 // Within a tenth of a second the list shows once git ends; a frame between looks lists
 // nothing (CPP10).
@@ -63,13 +66,17 @@ class Search final : public VP::Operator {
           std::format("script {} names no file; `: param set {} script <path>` names one",
                       _script,
                       _name));
+    // What searches given up left goes first: the folder goes with its last file.
+    for (const std::string &name : call.files().list(_kept.string()))
+      if (name != found_name && !name.ends_with('/'))
+        call.files().remove(path(name));
     if (std::error_code none; !std::filesystem::is_directory(_kept, none))
       call.files().make(_kept.string());
-    else if (written(call.files()))
-      call.files().remove(path(done_name));
+    _asked_at =
+        std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
     std::vector<std::string> arguments{_script,
-                                       path(found_name),
-                                       path(done_name),
+                                       path(own(writing_name)),
+                                       path(own(done_name)),
                                        std::filesystem::current_path().string(),
                                        call.resolved(".")};
     for (const std::string_view word : call.arguments())
@@ -107,8 +114,10 @@ class Search final : public VP::Operator {
   // terminal lists, the editor shows the whole list.
   void show(VP::Cook &frame) {
     _waiting = false;
-    frame.files().remove(path(done_name));
-    const std::string text = frame.files().read(path(found_name));
+    const std::string text = frame.files().read(path(own(writing_name)));
+    frame.files().save(path(found_name), text);
+    frame.files().remove(path(own(writing_name)));
+    frame.files().remove(path(own(done_name)));
     std::size_t rows = 0;
     for (std::size_t at = 0; at < text.size() && rows <= places_listed + 1;) {
       const std::size_t end = std::min(text.find('\n', at), text.size());
@@ -123,7 +132,12 @@ class Search final : public VP::Operator {
 
   bool written(VP::FilePort &files) const {
     const std::vector<std::string> names = files.list(_kept.string());
-    return std::ranges::find(names, done_name) != names.end();
+    return std::ranges::find(names, own(done_name)) != names.end();
+  }
+
+  // A file of the search waited for, by the time it was asked.
+  std::string own(std::string_view name) const {
+    return std::format("{}.{}", name, _asked_at);
   }
 
   std::string path(std::string_view name) const {
@@ -136,6 +150,7 @@ class Search final : public VP::Operator {
   std::string _name;
   VP::Command _search;
   bool _waiting = false;
+  std::string _asked_at; // the search waited for, as its files name it
   std::chrono::steady_clock::time_point _asked;
   std::chrono::steady_clock::time_point _looked;
 };
