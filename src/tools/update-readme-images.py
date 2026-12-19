@@ -271,10 +271,13 @@ def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
 
 TERMINAL, TERMINAL_DELAYS = typing(["ls", "info rays"])
 # Three squares side by side: the graph, a shader and the terminal, each given the window.
-# A switch of extras keeps every box where it shows, so arrange lays the bounce's own
-# boxes out to fill the square.
+# The menubar hides first, as a drag on its divider does: at the zoom the squares' text
+# reads at, it runs past their width, and the desk tabs at its end would cover its
+# buttons. A switch of extras keeps every box where it shows, so arrange lays the
+# bounce's own boxes out to fill the square.
 TILES = {
-    "tile-graph": [*CLEAR, "view load ray-cubes", *HELD, "cd bounce1",
+    "tile-graph": ["ide: param set ide.menubar.bar size 0", *CLEAR, "view load ray-cubes",
+                   *HELD, "cd bounce1",
                    *panels("maximize", "graph", desk=RAYS),
                    f"ide: param set {RAYS}.graph.graph extras no",
                    *arrange(f"{RAYS}.graph.graph"), *pause(5), *zoom_out(2),
