@@ -143,7 +143,7 @@ def mutants(arguments, runner) -> int:
     baseline = {name: ran["baseline"] for name, ran in
                 runner.run_all(benches, "debug", (runner.BASELINE,)).items()}
     for each in benches:
-        approved = runner.sections_of(each.record.read_text(encoding="utf-8"))
+        approved = runner.approved_of(each)
         if any(sorted(baseline[each.name].get(ident, [])) != sorted(rows)
                for ident, rows in approved.items()):
             sys.exit(f"{each.name}'s rows differ from its records: run compare first")

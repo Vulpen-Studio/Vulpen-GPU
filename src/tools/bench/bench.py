@@ -13,7 +13,8 @@ shows as a diff a person reads in the commit (A00) however the code is reshaped.
              of the rows that moved, kept in out/bench/contexts.json for the report
   compare    the debug baseline against records/; fails on any difference, showing it,
              as check.py full runs it
-  approve    a function's rows of the last run into records/, the why kept for the commit
+  approve    a function's rows of the last run into records/, the why kept for the commit;
+             on Windows into the bench's .windows.rec, where they differ from the record's
   cost       instructions, time and allocations per call, under perf stat; with --base
              REF, against that commit built and measured here too, a hot function more
              than 5% slower failing (cost.py)
@@ -201,6 +202,13 @@ class Bench:
     @property
     def record(self) -> Path:
         return RECORDS / self.folder / f"{self.name}.rec"
+
+    @property
+    def windows(self) -> Path:
+        """The rows Windows gives where they differ from the record's, a section each:
+        only those the OS's own words or file rules move, as its error texts and a name's
+        case, never what one machine has."""
+        return RECORDS / self.folder / f"{self.name}.windows.rec"
 
     def binary(self, preset: str) -> Path:
         suffix = ".exe" if os.name == "nt" else ""
@@ -557,9 +565,11 @@ def run_one(bench: Bench, ident: str, context: Context, preset: str,
     return rows
 
 
-def record_text(bench: Bench, sections: dict[str, list[str]]) -> str:
+def record_text(bench: Bench, sections: dict[str, list[str]], windows: bool = False) -> str:
     files = " and ".join(f"src/{bench.folder}/{source}" for source in bench.sources)
-    lines = [f"# The rows of {files}, a call each (src/tools/bench/bench.py)."]
+    lines = [f"# The rows on Windows of {files}, where they differ from {bench.record.name}'s "
+             "(src/tools/bench/bench.py)." if windows else
+             f"# The rows of {files}, a call each (src/tools/bench/bench.py)."]
     for ident in sorted(sections):
         lines += ["", f"## {ident}", *sorted(sections[ident])]
     return "\n".join(lines) + "\n"
@@ -574,6 +584,19 @@ def sections_of(text: str) -> dict[str, list[str]]:
         elif rows is not None and line:
             rows.append(line)
     return sections
+
+
+def sections_in(path: Path) -> dict[str, list[str]]:
+    return sections_of(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def approved_of(bench: Bench) -> dict[str, list[str]]:
+    """The rows records/ approves on this system: the bench's record, and on Windows its
+    Windows sections in place of the record's."""
+    approved = sections_in(bench.record)
+    if os.name == "nt":
+        approved.update(sections_in(bench.windows))
+    return approved
 
 
 def save(path: Path, text: str) -> None:
@@ -738,8 +761,11 @@ def command_compare(arguments) -> int:
     problems, unrun = [], []
     for bench in chosen:
         ran = found[bench.name]["baseline"]
-        approved = (sections_of(bench.record.read_text(encoding="utf-8"))
-                    if bench.record.is_file() else {})
+        approved = approved_of(bench)
+        if os.name != "nt":
+            problems += [f"{ident}: in {bench.windows.name} but no case runs it; approve its "
+                         "removal with the why" for ident in sorted(
+                             sections_in(bench.windows).keys() - ran.keys())]
         for ident in sorted(ran.keys() | approved.keys()):
             if ident in ran and (why := not_here(ran[ident])):
                 if could_run(why, arguments.preset):
@@ -783,11 +809,9 @@ def command_approve(arguments) -> int:
             chosen[name] = None  # every id of the bench
         else:
             bench = next((bench for bench in every
-                          if bench.ran("debug", "baseline").is_file()
-                          and name in sections_of(bench.ran("debug", "baseline")
-                                                  .read_text(encoding="utf-8"))
-                          or bench.record.is_file()
-                          and name in sections_of(bench.record.read_text(encoding="utf-8"))),
+                          if name in sections_in(bench.ran("debug", "baseline"))
+                          or name in sections_in(bench.record)
+                          or name in sections_in(bench.windows)),
                          None)
             if bench is None:
                 sys.exit(f"{name}: no bench or function of that name ran; run compare first")
@@ -798,19 +822,32 @@ def command_approve(arguments) -> int:
         bench = by_name[name]
         if not bench.ran("debug", "baseline").is_file():
             sys.exit(f"{name}: no run to approve; run compare first")
-        ran = sections_of(bench.ran("debug", "baseline").read_text(encoding="utf-8"))
-        approved = (sections_of(bench.record.read_text(encoding="utf-8"))
-                    if bench.record.is_file() else {})
-        for ident in (idents if idents is not None else ran.keys() | approved.keys()):
+        ran = sections_in(bench.ran("debug", "baseline"))
+        record, windows = sections_in(bench.record), sections_in(bench.windows)
+        for ident in (idents if idents is not None
+                      else ran.keys() | record.keys() | windows.keys()):
             if ident in ran and not_here(ran[ident]):
                 print(f"{ident}: not approved, as it did not run here")
                 continue
-            if ident in ran:
-                approved[ident] = ran[ident]
+            if os.name == "nt":
+                # Windows keeps only the rows that differ from the record's: approving
+                # rows the same as the record's drops its own.
+                if ident in ran and sorted(ran[ident]) != sorted(record.get(ident, [])):
+                    windows[ident] = ran[ident]
+                else:
+                    windows.pop(ident, None)
+            elif ident in ran:
+                record[ident] = ran[ident]
             else:
-                approved.pop(ident, None)
+                record.pop(ident, None)
+                windows.pop(ident, None)
             notes.append(f"- {ident}: {arguments.why}")
-        save(bench.record, record_text(bench, approved))
+        if os.name != "nt":
+            save(bench.record, record_text(bench, record))
+        if windows:
+            save(bench.windows, record_text(bench, windows, windows=True))
+        else:
+            bench.windows.unlink(missing_ok=True)
     log = OUT / "approved.md"
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as kept:
