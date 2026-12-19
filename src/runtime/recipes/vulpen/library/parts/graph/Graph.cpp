@@ -250,6 +250,26 @@ typed_path(const std::filesystem::path &path,
   return (typed.has_parent_path() ? typed : "." / typed).generic_string();
 }
 
+// The top of the repository holding a folder: the nearest folder going up from it that
+// holds .git, a folder or a worktree's file; empty outside one. A folder the file port
+// cannot list is passed, as the relations part passes it.
+std::filesystem::path repository_top(VP::FilePort &files,
+                                     const std::filesystem::path &in) {
+  for (std::filesystem::path folder = std::filesystem::absolute(in).lexically_normal();;
+       folder = folder.parent_path()) {
+    std::vector<std::string> names;
+    try {
+      names = files.list(folder.string());
+    } catch (const std::runtime_error &) {
+    }
+    if (std::ranges::find(names, ".git/") != names.end() ||
+        std::ranges::find(names, ".git") != names.end())
+      return folder;
+    if (folder == folder.parent_path())
+      return {};
+  }
+}
+
 // Whether two paths name one place, each from where vulpen started or whole, as a line
 // gives a path either way.
 bool same_place(const std::filesystem::path &one, const std::filesystem::path &other) {
@@ -1244,11 +1264,14 @@ void Graph::build(VP::FilePort &files,
   _grab.reset();
 }
 
-// The start desk's graph opens at the folder vulpen started in, the repository's top, as
-// its terminal does, which counts its lines from there, so a desk's panels start in one
-// place: a project's desk's at its project, the start desk's at the top, the views it
-// hosts in the folders below. Once, at its first frame, unless a line or a replay named a
-// folder already, so a cd, a view switch and a restart keep where a person went.
+// The start desk's graph opens at the top of the start view's repository, and its
+// terminal, which follows its graph, counts its lines from there, so a desk's panels
+// start in one place: a project's desk's at its project, the start desk's at the top,
+// the views it hosts in the folders below. The top is found from the start view's own
+// folder, not from where vulpen started, which may be a person's home, as a run started
+// by a path from there is; outside a repository it is where vulpen started. Once, at its
+// first frame, unless a line or a replay named a folder already, so a cd, a view switch
+// and a restart keep where a person went.
 void Graph::open_start(VP::Cook &frame, std::string_view shown) {
   if (std::exchange(_opened, true) || !_project || *_project != start_project ||
       !shown.empty() || !_relations->asked.empty())
@@ -1256,7 +1279,12 @@ void Graph::open_start(VP::Cook &frame, std::string_view shown) {
   if (const VP::View *const view = frame.view(_relations->view);
       view && !held_param(*view, _relations->node, "folder").empty())
     return;
-  show_folder(frame.commands(), std::filesystem::current_path());
+  const VP::View *const start = frame.view(shown);
+  const std::filesystem::path top =
+      start && !start->file.empty()
+          ? repository_top(frame.files(), start->file.parent_path())
+          : std::filesystem::path();
+  show_folder(frame.commands(), top.empty() ? std::filesystem::current_path() : top);
 }
 
 // The view again, in place of the folder the relations part reads.
