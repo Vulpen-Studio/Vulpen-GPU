@@ -972,7 +972,7 @@ def turn_files(box: Path, turn: str, top: str) -> list[str]:
 
 def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
                  after: tuple[str, str] | None, own: list[str], words: str = "",
-                 owned_files: dict | None = None) -> str:
+                 owned_files: dict | None = None, start: str = "") -> str:
     """Where the turn changed files, a row for it in the conversation's N.turns, its
     changes in N.diff and as commits on the conversation's history, and a step naming
     the files, the lines that show and take them back, and the history; nothing where it
@@ -1009,7 +1009,9 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
     except (OSError, subprocess.SubprocessError):
         return ""
     kept = f"; git log {history(box.parent, chat)} holds its history" if commit else ""
-    return (f"· changed {clipped(', '.join(files))}: `ai #{chat} diff` shows how, "
+    # Each from where Vulpen started, as a press on one reads it.
+    named = [shortened(str(Path(top) / file), start) if start else file for file in files]
+    return (f"· changed {clipped(', '.join(named))}: `ai #{chat} diff` shows how, "
             f"`ai #{chat} revert` takes it back{kept}\n{left}")
 
 
@@ -1717,7 +1719,8 @@ def turn_end(box: Path, turn: str, fields: dict[str, str],
     owns = ended_owning(box, turn)
     changed = kept_changes(box, fields.get("chat", ""), before, end,
                            turn_files(box, turn, before[0]) if before else [],
-                           fields.get("words", ""), (owns or {}).get("files"))
+                           fields.get("words", ""), (owns or {}).get("files"),
+                           fields.get("start", ""))
     (box / f"{turn}{WROTE}").unlink(missing_ok=True)
     return changed
 
@@ -1881,13 +1884,14 @@ class Telling:
             post(self.box, "say", "".join(f"{line}\n" for line in [self.turn, *lines]))
             self.between = bool(self.uses and self.uses[0]["told"])
 
-    def use(self, use: str, step: str, quiet: bool, given: dict) -> None:
+    def use(self, use: str, step: str, quiet: bool, given: dict, ran: str = "") -> None:
         """A step whose output comes later, by the id of its use; a quiet one's input, and
-        its diff as the file reads now, which a write's guard may have kept better."""
+        its diff as the file reads now, which a write's guard may have kept better; the
+        folder it ran in, which the paths it prints count from."""
         with self.lock:
             self.tell_reads()
             self.uses.append({"id": use, "step": step, "quiet": quiet, "told": False,
-                              "rows": None, "given": given,
+                              "rows": None, "given": given, "ran": ran,
                               "diff": diff_shown(given) if quiet else []})
             self.tell_uses()
 
@@ -1899,7 +1903,10 @@ class Telling:
                     each["rows"] = (each["diff"] if was is None
                                     else diff_shown(each["given"], was))
                 elif each["id"] == use:
-                    each["rows"] = printed(content, each["step"], self.start)
+                    # Its paths named from where Vulpen started, as a press reads them.
+                    each["rows"] = paths_from_start(
+                        printed(content, each["step"], self.start), each["ran"],
+                        self.start)[0]
             self.tell_uses()
 
     def tell_uses(self) -> None:
@@ -2009,7 +2016,9 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
                     lines = []
                     quiet = block.get("name", "") in QUIET
                     telling.use(block.get("id", ""), f"· {third_person(use)}", quiet,
-                                block.get("input") or {} if quiet else {})
+                                block.get("input") or {} if quiet else {},
+                                ran_in(block.get("name", ""), block.get("input") or {},
+                                       telling.work))
         if lines:
             telling.say(lines)
     elif kind == "user" and isinstance(event.get("message", {}).get("content"), list):
@@ -2123,21 +2132,28 @@ def from_start(command: str, start: str, work: str = "") -> str:
     out, and paths below it counted from it, as the vulpen lines name files, unless it
     goes somewhere else first. One that runs where Claude works, as a Bash line does
     with no cd first or a cd there, which is left out too, has the files it names there
-    named from where Vulpen started too, so a press on one opens it."""
+    named from where Vulpen started too, so a press on one opens it. One that goes
+    somewhere else first keeps its cd, and names the files there whole, so it still
+    runs as shown and a press on one opens it."""
     if not start:
         return command
     root = str(Path(start).resolve())
-    entered = re.match(rf"cd +(['\"]?){re.escape(root)}/?\1 *(&&|;) *", command)
-    if entered:
-        command = command[entered.end():]
-    elif work:
-        worked = re.match(rf"cd +(['\"]?){re.escape(str(Path(work).resolve()))}/?\1 *"
-                          rf"(&&|;) *", command)
-        command = command[worked.end():] if worked else command
+    went = CD.match(command)
+    folder = str(Path(went.group(2)).resolve()) if went else ""
+    if went and folder not in (root, str(Path(work).resolve()) if work else root):
+        return command[:went.end()] + named_paths(command[went.end():], folder, str)
+    command = command[went.end():] if went else command
     if command.startswith("cd "):
         return command
     command = command.replace(f"{root}/", "")
-    return command if entered else paths_from_start([command], work, start)[0][0]
+    return command if folder == root else paths_from_start([command], work, start)[0][0]
+
+
+def ran_in(name: str, given: dict, work: str) -> str:
+    """The folder a tool ran in, which the paths it printed count from: a Bash line's cd
+    first, else where Claude works."""
+    went = CD.match(str(given.get("command", ""))) if name == "Bash" else None
+    return went.group(2) if went else work
 
 
 def third_person(use: str) -> str:
@@ -2157,6 +2173,8 @@ def shortened(path: str, start: str) -> str:
 # A span between backticks, whole, or a run of what a path is made of, as the terminal's
 # Rows.h finds the references a row holds.
 REFERENCE = re.compile(r"`[^`]*`|[A-Za-z0-9_.~/:-]+")
+# A Bash line's cd to a folder by its whole path first, which the rest runs in.
+CD = re.compile(r"cd +(['\"]?)(/[^'\"&;|]*?)/?\1 *(&&|;) *")
 
 
 def path_like(word: str, quoted: bool) -> bool:
@@ -2181,26 +2199,32 @@ def paths_from_start(lines: list[str], work: str, start: str,
     whether the last ends inside a fence."""
     if not work or not start or Path(work).resolve() == Path(start).resolve():
         return lines, fenced
-
-    def renamed(found: re.Match) -> str:
-        word = found.group()
-        quoted = len(word) > 1 and word[0] == word[-1] == "`"
-        inner = word[1:-1] if quoted else word.rstrip(".:")
-        path, colon, rows = inner.partition(":")
-        if (not path_like(inner, quoted) or os.path.isabs(path)
-                or not (Path(work) / path).exists()):
-            return word
-        named = shortened(str(Path(work) / path), start) + colon + rows
-        return f"`{named}`" if quoted else named + word[len(inner):]
-
     out = []
     for line in lines:
         if line.lstrip().startswith("```"):
             fenced = not fenced
             out.append(line)
         else:
-            out.append(line if fenced else REFERENCE.sub(renamed, line))
+            out.append(line if fenced else named_paths(
+                line, work, lambda path: shortened(path, start)))
     return out, fenced
+
+
+def named_paths(line: str, folder: str, name) -> str:
+    """Each path of a line naming a file in the folder, by what name gives its whole
+    path; the rest as written."""
+    def renamed(found: re.Match) -> str:
+        word = found.group()
+        quoted = len(word) > 1 and word[0] == word[-1] == "`"
+        inner = word[1:-1] if quoted else word.rstrip(".:")
+        path, colon, rows = inner.partition(":")
+        if (not path_like(inner, quoted) or os.path.isabs(path)
+                or not (Path(folder) / path).exists()):
+            return word
+        named = name(str(Path(folder) / path)) + colon + rows
+        return f"`{named}`" if quoted else named + word[len(inner):]
+
+    return REFERENCE.sub(renamed, line)
 
 
 def clipped(text: str, most: int = STEP_MOST) -> str:
