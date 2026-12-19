@@ -178,12 +178,34 @@ param  = interact=yes
 # rects and glyphs, listed after the desks, draw over them.
 [node "ide.room"]
 
+# A seam's width left free at the room's left, right and bottom, as the menubar's divider
+# is at its top, which the docking draws as it does the divider, so the desks are framed
+# alike on every side.
+[node "ide.room.left"]
+recipe = bar
+param  = edge=left
+param  = size=0
+param  = seam=yes
+
+[node "ide.room.right"]
+recipe = bar
+param  = edge=right
+param  = size=0
+param  = seam=yes
+
+[node "ide.room.bottom"]
+recipe = bar
+param  = edge=bottom
+param  = size=0
+param  = seam=yes
+
 [node "ide.room.desks-panel"]
 recipe = panel
 param  = bar.size=0
 
 [node "ide.room.docking"]
 recipe = docking
+param  = frame=left,right,bottom
 
 [node "ide.room.docking-rects"]
 recipe = rects
@@ -258,13 +280,25 @@ to   = ide.buttons.first
 from = ide.desks.tabs
 to   = ide.buttons.second
 
-# The rest of the window below the menubar: the room of the desk shown, and where a menu
-# a line opens drops, at its top left.
+# The rest of the window below the menubar: the room of the desk shown, past a seam at
+# its left, right and bottom, and where a menu a line opens drops, at its top left.
 [connection "desk"]
 from = ide.menubar.bar.rest
-to   = ide.room.desks-panel.bar.area
+to   = ide.room.left.area
 to   = ide.room.docking.area
 to   = ide.menus.area
+
+[connection "room-left"]
+from = ide.room.left.rest
+to   = ide.room.right.area
+
+[connection "room-right"]
+from = ide.room.right.rest
+to   = ide.room.bottom.area
+
+[connection "room-bottom"]
+from = ide.room.bottom.rest
+to   = ide.room.desks-panel.bar.area
 
 [connection "desks-docking"]
 from = ide.room.docking.rects
@@ -391,6 +425,9 @@ to   = ide.room.docking-glyphs.atlas
 [connection "metrics"]
 from = ide.font.metrics
 to   = ide.menubar.bar.font
+to   = ide.room.left.font
+to   = ide.room.right.font
+to   = ide.room.bottom.font
 to   = ide.menubar.tabs.font
 to   = ide.menubar-tip.list.font
 to   = ide.panel-list.list.font

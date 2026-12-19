@@ -167,10 +167,17 @@ constexpr std::uint32_t tip_rects = 2;
 constexpr std::int32_t tip_margin = 3;
 constexpr std::int32_t tip_frame = 1;
 constexpr std::uint32_t tip_room = 256; // characters
-// A divider, then a frame round each panel shown, as many as show marks, the one in focus
-// taking its top line in its frame's place where it has no strip, then a drop's, and its
-// fill, then a tip's.
-constexpr std::uint32_t rect_room = 1 + (close_room + 1) * frame_rects + 1 + tip_rects;
+// The sides of its area a seam's width is left free on, as bars past which its seats'
+// area comes leave it, which it draws in the border's role, as the divider: joined by
+// commas, as left,right,bottom, so the panels under a menubar are framed alike on each
+// side; none while it names none.
+constexpr std::string_view frame_param = "frame";
+constexpr std::array<std::string_view, 4> frame_sides{"top", "bottom", "left", "right"};
+// A divider and the frame's sides, then a frame round each panel shown, as many as show
+// marks, the one in focus taking its top line in its frame's place where it has no strip,
+// then a drop's, and its fill, then a tip's.
+constexpr std::uint32_t rect_room =
+    1 + frame_sides.size() + (close_room + 1) * frame_rects + 1 + tip_rects;
 
 // A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
 // where the view lists its bar, which orders the buttons; and what kind it holds, so a
@@ -760,6 +767,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                   node.sets(panels_param)
                       ? split_names(node.param<std::string>(panels_param))
                       : _kinds);
+    _frame = node.sets(frame_param) ? split_names(node.param<std::string>(frame_param))
+                                    : std::vector<std::string>();
+    for (const std::string &side : _frame)
+      if (std::ranges::find(frame_sides, side) == frame_sides.end())
+        throw std::runtime_error(
+            std::format("frame side {} is none of top, bottom, left or right", side));
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>(font_port);
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
@@ -971,6 +984,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::uint32_t written = 0;
     if (_divider && _divider->seam.extent.x != 0)
       rects[written++] = divider_at(cell);
+    for (const std::string &side : _frame)
+      rects[written++] = frame_side(side);
     const std::optional<std::size_t> framed = focused(frame.view());
     std::uint32_t ringed = 0;
     for (std::size_t at = 0; at < _seated.size() && ringed + 1 < close_room; ++at) {
@@ -1247,6 +1262,25 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     seam.role = _dividing || VP_VIEW::contains(seam, _pointer) ? VP_VIEW::role("accent")
                                                                : VP_VIEW::role("border");
     return seam;
+  }
+
+  // A side of the frame, a seam's width along that edge of its area, in the border's
+  // role, as the divider at rest.
+  VP_VIEW::Rect frame_side(std::string_view side) const {
+    const glm::ivec2 size(_area->extent);
+    const std::int32_t width = std::min({seam_width, size.x, size.y});
+    VP_VIEW::Rect edge{.offset = _area->offset,
+                       .extent = _area->extent,
+                       .role = VP_VIEW::role("border")};
+    if (side == "top" || side == "bottom")
+      edge.extent.y = static_cast<std::uint32_t>(width);
+    else
+      edge.extent.x = static_cast<std::uint32_t>(width);
+    if (side == "bottom")
+      edge.offset.y += size.y - width;
+    else if (side == "right")
+      edge.offset.x += size.x - width;
+    return edge;
   }
 
   // How long a bar's strip of so many rows is, as the bar lays it out.
@@ -5135,6 +5169,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::vector<std::string> _kinds;
   std::vector<std::string> _panels;
   std::vector<std::string> _gained;
+  std::vector<std::string> _frame; // the sides its frame param names
   std::uint32_t _gaining = 0;
   std::vector<std::string> _inside;
   // The dock its area's connection seats, which a drop near an edge goes beside; none
