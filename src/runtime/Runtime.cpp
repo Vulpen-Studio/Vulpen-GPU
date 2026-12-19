@@ -750,7 +750,7 @@ void Runtime::host() {
   for (const std::filesystem::path &file : _options.hosted) {
     const std::string name =
         std::filesystem::absolute(file).parent_path().filename().string();
-    _commands.run(std::format("view add {} {}", name, file.string()));
+    _commands.run(std::format("view add {} {}", name, VP::quoted(file.string())));
   }
   prepare();
 }
