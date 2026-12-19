@@ -75,6 +75,7 @@ projects/a/view.vlp -> []
 "\xb5" "\xce\xbc" -> false
 "\xc1\x81" "a" -> false
 "\xc2\xb5" "\xce\x9c" -> true
+"\xc3A" "\xc3a" -> true
 "\xc3\x89t\xc3\xa9" "\xc3\xa9t\xc3\xa9" -> true
 "\xc3\x97" "\xc3\xb7" -> false
 "\xc3\x9f" "ss" -> false

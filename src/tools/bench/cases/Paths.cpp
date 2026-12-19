@@ -247,6 +247,10 @@ void cases(Bench &bench) {
         {"\xc5\xbf", "S"},
         {"\xc3\x97", "\xc3\xb7"},
         {"x\xc3", "x\xc3\xa3"},
+        {"\xc3"
+         "A",
+         "\xc3"
+         "a"},
         {"\xc1\x81", "a"},
         {"\xf8\x90\x80\x80", "\xf0\x90\x80\x80"},
         {"\xb5", "\xce\xbc"},

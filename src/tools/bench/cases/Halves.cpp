@@ -792,6 +792,9 @@ void cases(Bench &bench) {
                 return rows == std::numeric_limits<std::uint32_t>::max() ||
                        bar_length(rows + 1, cell, whole) >= bar_length(rows, cell, whole);
               });
+
+  // A drag's ratio as the split and docking parts keep it, each side a cell of text.
+  bench.sweep("Halves.h/kept_open", kept_open, domain::Share{});
 }
 
 } // namespace VP::bench
