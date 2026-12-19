@@ -148,6 +148,18 @@ def panels(verb: str, *names: str, desk: str = DESK) -> list[str]:
     return [f"ide: panel {verb} {desk}.{name}-panel" for name in names]
 
 
+def home(desk: str) -> list[str]:
+    """The desk's graph shown from home, as h with the focus on it does: a switch of extras
+    keeps the graph where it was, so a level whose boxes were placed fits its area again."""
+    return [f"ide: focus {desk}.graph.graph", "input key down h", "input key up h"]
+
+
+def arrange(graph: str) -> list[str]:
+    """The graph's boxes laid out anew, from the graph alone, as its arrange button does: a
+    switch of extras keeps every box where it shows, so the boxes left fill the area."""
+    return [f"ide: focus {graph}", "ide: arrange"]
+
+
 def park(_width: int) -> list[str]:
     """The pointer off the window, so no tooltip shows for what it was over: a window 1200
     wide has a project's tab at its menubar's end, which showed its line there."""
@@ -259,10 +271,13 @@ def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
 
 TERMINAL, TERMINAL_DELAYS = typing(["ls", "info rays"])
 # Three squares side by side: the graph, a shader and the terminal, each given the window.
+# A switch of extras keeps every box where it shows, so arrange lays the bounce's own
+# boxes out to fill the square.
 TILES = {
     "tile-graph": [*CLEAR, "view load ray-cubes", *HELD, "cd bounce1",
                    *panels("maximize", "graph", desk=RAYS),
-                   f"ide: param set {RAYS}.graph.graph extras no", *pause(5), *zoom_out(2),
+                   f"ide: param set {RAYS}.graph.graph extras no",
+                   *arrange(f"{RAYS}.graph.graph"), *pause(5), *zoom_out(2),
                    *fit(600, 586, 3, 1200), "ide: zoom reset", *zoom(9), "ide: focus"],
     "tile-code": [*panels("maximize", "graph", desk=RAYS), "cd ..", "open Rays.comp",
                   *panels("maximize", "editor", desk=RAYS), "ide: focus"],
@@ -272,8 +287,8 @@ TILES = {
 # the command line, the repository's top in the graph, and the ide inside its own graph.
 # Ray-cubes is held from the perform picture on, as the hold's lines show in the manifest
 # the editor holds. The manifest's graph shows no extras, in the rows MANIFEST_GRAPH places
-# it in, so it fills its square; the repository's top, in the same graph, shows none
-# either, so no file or folder named from a dot. The ide's is too wide for its area, so
+# it in, from home, so it fills its square; the repository's top, in the same graph, shows
+# none either, so no file or folder named from a dot. The ide's is too wide for its area, so
 # home fits it, and its picture has the text three steps smaller, for its bars.
 # A hide lets the terminal's nodes go, so the command line's picture shows it again first.
 # The manifest's nodes past its opening comments and its first connections: the
@@ -303,7 +318,7 @@ place screen = 624 960
 DETAILS = {
     "manifest": [*CLEAR, "view load ray-cubes", "open",
                  *panels("hide", "output", "terminal", "tree", desk=RAYS),
-                 f"ide: param set {RAYS}.graph.graph extras no", *zoom(3),
+                 f"ide: param set {RAYS}.graph.graph extras no", *home(RAYS), *zoom(3),
                  *scroll(480, 540, MANIFEST_ROWS, 1920), "ide: focus"],
     "perform": [*HELD, "ide: mode perform"],
     "cli": ["ide: mode edit", "ide: zoom reset", *zoom(5),
@@ -387,9 +402,9 @@ HEAT = {"heat": [
     *panels("close", "tree", "editor", desk=RAYS), *panels("hide", "output", desk=RAYS),
     beside("output", "terminal", "right", 0.5), *ratio("top", 0.001, RAYS),
     beside("graph", "graph", "right", 0.5), f"ide: param set {RAYS}.graph.graph heat gpu",
-    f"ide: param set {RAYS}.graph.graph extras no",
+    f"ide: param set {RAYS}.graph.graph extras no", *arrange(f"{RAYS}.graph.graph"),
     f"ide: param set {RAYS}.graph2.graph heat cpu",
-    f"ide: param set {RAYS}.graph2.graph extras no",
+    f"ide: param set {RAYS}.graph2.graph extras no", *arrange(f"{RAYS}.graph2.graph"),
     f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("probe stats"),
     "ide: param unset ide.panes interact", *pause(5), *scroll(1440, 900, 6, 1920),
     "ide: param set ide.panes interact yes", *pause(55),
