@@ -260,7 +260,9 @@ def build(preset: str, chosen: list[Bench] | None = None) -> None:
     if not (folder / "CMakeCache.txt").is_file() or (held and driver(preset) != held):
         configure()
     def built(targets: list[str]) -> subprocess.CompletedProcess:
-        return subprocess.run(["cmake", "--build", str(folder), "--target", *targets,
+        # By the build preset, which names the configuration: Visual Studio's build files
+        # hold every one and build Debug when none is named, in the release folder too.
+        return subprocess.run(["cmake", "--build", "--preset", preset, "--target", *targets,
                                "--parallel", JOBS], cwd=ROOT, capture_output=True, text=True)
 
     targets = [f"bench-{bench.name}" for bench in chosen] if chosen else ["bench"]
