@@ -25,8 +25,10 @@ inline void Scroll::fit(std::size_t rows, std::size_t shown, std::size_t last) {
   move(0.0f);
 }
 
+// _first never passes _last, but _last as a float may round up past what a size_t
+// holds, so at the end the first row is _last itself.
 inline std::size_t Scroll::first() const {
-  return static_cast<std::size_t>(_first);
+  return at_end() ? _last : static_cast<std::size_t>(_first);
 }
 
 inline bool Scroll::at_end() const {
