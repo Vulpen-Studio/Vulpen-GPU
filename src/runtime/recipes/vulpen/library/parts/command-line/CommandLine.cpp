@@ -1260,6 +1260,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         while (!_rows.pending.empty())
           settle(worked_role);
     });
+    ask_rows(frame);
     take(frame);
     point(frame);
     if (_rows.selecting)
@@ -1311,6 +1312,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   route(const VP::View *view, const VP::Logged &line, Tab *answered, bool elsewhere) {
     const std::size_t of = chat_of(line);
     Tab *const held = _kept_tabs.of(of);
+    if (held)
+      held->asked = true;
     if (of > 0 && !held) {
       if (_head && view && !held_anywhere(*view, of))
         unheld_row(line);
@@ -1520,6 +1523,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     Tab *const tab = _kept_tabs.of(parked.chat);
     if (!tab)
       return false;
+    tab->asked = tab->asked || parked.asked;
     in_tab(*tab, [&] {
       std::swap(_rows, parked.rows);
       std::swap(_field, parked.field);
@@ -2834,11 +2838,25 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (!tab)
       return false;
     show_at(*tab);
+    tab->asked = true;
     run(frame, text);
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     if (desk_holds(view_of, _project, frame.commands().current()))
       _pressed = _frame;
     return true;
+  }
+
+  // A conversation's tab shown that none of its rows came to in this run, as one a run
+  // started anew or a desk laid again brings back from the params, runs its line once,
+  // as a press on it does, so its node shows its log there again; once its node takes
+  // the line, and once a tab, so one emptied by clear stays empty.
+  void ask_rows(VP::Cook &frame) {
+    Tab &tab = _kept_tabs.shown();
+    if (tab.chat == 0 || tab.asked || _sticky.empty() ||
+        !_command_words.contains(_sticky.front()))
+      return;
+    tab.asked = true;
+    run(frame, chat_line(tab.chat));
   }
 
   // Its own tab beside the conversations' it held alone, from now: its on param says
@@ -3327,13 +3345,6 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Whether the rows say only what a conversation is for.
   bool welcomed() const {
     return !_rows.scrollback.empty() && _rows.scrollback.front().welcome;
-  }
-
-  // Whether words are typed past the line's sticky head, as ai and its blank, which a
-  // conversation's tab keeps typed: what it is for then makes way for them.
-  bool typed_words() const {
-    return _field.line.find_first_not_of(" \n", line_head(_field.line)) !=
-           std::string::npos;
   }
 
   static Shown spoken(Shown row) {
@@ -4087,12 +4098,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // end of the piece it is beside, which leaves it room and a blank. A rule of a pixel
   // runs above each line of a sticky word, as an ai question, so turns read apart. The
   // head of the block the top row is in pins over that row, while it is out of sight.
-  // What a conversation is for shows while nothing is typed.
+  // What a conversation is for shows while words are typed too, until a row comes.
   void lay_out_rows(Labels &text, std::span<VP_VIEW::Rect> rects, std::uint32_t &count) {
     _runs_laid.row =
         nullptr; // a row's text or mark may have changed since the frame before
-    if (welcomed() && typed_words())
-      return;
     const Grid grid = this->grid();
     const glm::ivec2 cell(_font->font.cell);
     const std::size_t shown = rows_from_first(grid);

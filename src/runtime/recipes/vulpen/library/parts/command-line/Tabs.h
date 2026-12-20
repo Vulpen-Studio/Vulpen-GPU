@@ -101,6 +101,7 @@ struct Tab {
   bool unseen = false; // rows came to it while another tab showed
   bool done = false;   // its conversation's turn was done while another tab showed
   bool unread = true;  // its words not yet read back from its file (Drafts::read)
+  bool asked = false;  // its conversation's rows came, or its line ran, in this run
   std::size_t waited = 0; // frames let go, as no terminal held its conversation yet
 };
 
