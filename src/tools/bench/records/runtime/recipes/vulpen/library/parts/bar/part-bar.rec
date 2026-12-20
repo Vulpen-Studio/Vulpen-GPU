@@ -1,7 +1,7 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/bar/Bar.cpp, a call each (src/tools/bench/bench.py).
 
 ## Bar.cpp/Bar::bind
-["param size read as uint", "input area", "input font", "output strip", "output rest"]
+["param size read as float", "input area", "input font", "output strip", "output rest"]
 
 ## Bar.cpp/Bar::cook
 ("", 1, "maybe", (10,20)+(200,100), cell (8,16)) -> throws runtime_error: "param seam = maybe: yes or no"

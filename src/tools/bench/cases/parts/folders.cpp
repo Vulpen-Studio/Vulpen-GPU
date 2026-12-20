@@ -364,25 +364,26 @@ void cases(Bench &bench) {
                                     rows_of(frame.node.port<VP_VIEW::Items>("rows"))),
                         folder));
         };
-    // Rows 24, 40, 56 and 72 pixels down, 16 tall, from 14 across: .git, docs, src and
-    // LICENSE in view, of six, once a frame laid them out, as a person sees them before
-    // a press.
+    // Rows 32, 48, 64 and 80 pixels down, on the rows' grid, 16 tall, from 14 across:
+    // .git, docs, src and LICENSE in view, of six, in an area 90 tall, once a frame laid
+    // them out, as a person sees them before a press.
     Framed frame({{"root", folder.string()}});
+    frame.area({200, 90});
     frame.connected();
     frame.bound();
     frame.node.cooked();
-    step(frame, "a press on docs", {pointer({50, 45}), left(true), left(false)});
+    step(frame, "a press on docs", {pointer({50, 53}), left(true), left(false)});
     frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.tree.folders";
-    step(frame, "a press on docs/a.md, the keys here", {pointer({50, 61}), left(true)});
+    step(frame, "a press on docs/a.md, the keys here", {pointer({50, 69}), left(true)});
     step(frame, "its double click's second", {left(false), left(true, 2), left(false)});
-    step(frame, "a press on docs again", {pointer({50, 45}), left(true), left(false)});
+    step(frame, "a press on docs again", {pointer({50, 53}), left(true), left(false)});
     step(frame, "its double click's second", {left(true, 2), left(false)});
-    step(frame, "a right press on .git", {pointer({50, 30}), right()});
-    step(frame, "a right press on LICENSE", {pointer({50, 80}), right()});
+    step(frame, "a right press on .git", {pointer({50, 38}), right()});
+    step(frame, "a right press on LICENSE", {pointer({50, 88}), right()});
     step(frame, "a press off the rows, in the area", {pointer({12, 22}), left(true)});
     step(frame,
          "a press on the down track",
-         {left(false), pointer({205, 50}), left(true)});
+         {left(false), pointer({205, 58}), left(true)});
     step(frame, "let go", {left(false)});
     Files::save(folder / "spaced" / "a b.txt", "");
     Framed spaced({{"root", (folder / "spaced").string()}});
@@ -391,7 +392,7 @@ void cases(Bench &bench) {
     spaced.node.cooked();
     step(spaced,
          "a right press on a file whose name holds a blank",
-         {pointer({50, 30}), right()});
+         {pointer({50, 38}), right()});
   });
 
   // Keys while the tree has them: up and down from the first row in view with none

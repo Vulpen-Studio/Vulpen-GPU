@@ -6,65 +6,65 @@ no root -> ["input area", "input font", "output rows", "output place", "upload t
 root ../../src/, open runtime -> ["input area", "input font", "output rows", "output place", "upload thumbs of 32 bytes , room 2", "output trees", "command tree show <path>: opens the folders holding a file or a ...the tree's panel" (184 characters, hash 2a404feb2f85c536), "output tabs"]; tabs [src/]
 
 ## Folders.cpp/Folders::command
-a file two shut folders down -> sent ["ide: panel show ide.tree.folders", "ide: param set ide.tree.folders open src,src/runtime"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp, selected)
-a folder, typed where it is -> sent ["ide: panel show ide.tree.folders"]; answered ["showed src/runtime in the tree"]; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
-a path naming nothing -> throws runtime_error: "<here>/src/nope.cpp is no file or folder"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
-a path outside the root -> throws runtime_error: "<here>/../elsewhere is outside <here>, the folder the tree shows"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
-narrow, a file deep down -> sent ["ide: panel show ide.tree.folders"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "ntime/" (folder) | "Run.cpp" (cpp, selected) | "in.cpp" (cpp) | "NSE" (file)
-no docking part, a file in a shut folder -> sent ["ide: param set ide.tree.folders open docs,src,src/runtime"]; answered ["showed docs/a.md in the tree"]; rows "  - docs/" (folder) | "      a.md" (markdown, selected) | "  - src/" (folder) | "    - runtime/" (folder)
+a file two shut folders down -> sent ["ide: panel show ide.tree.folders", "ide: param set ide.tree.folders open src,src/runtime"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp, selected)
+a folder, typed where it is -> sent ["ide: panel show ide.tree.folders"]; answered ["showed src/runtime in the tree"]; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp)
+a path naming nothing -> throws runtime_error: "<here>/src/nope.cpp is no file or folder"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp)
+a path outside the root -> throws runtime_error: "<here>/../elsewhere is outside <here>, the folder the tree shows"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp)
+narrow, a file deep down -> sent ["ide: panel show ide.tree.folders"]; answered ["showed src/runtime/Run.cpp in the tree"]; rows "ntime/" (folder) | "Run.cpp" (cpp, selected) | "in.cpp" (cpp)
+no docking part, a file in a shut folder -> sent ["ide: param set ide.tree.folders open docs,src,src/runtime"]; answered ["showed docs/a.md in the tree"]; rows "  - docs/" (folder) | "      a.md" (markdown, selected) | "  - src/" (folder)
 no room, a folder at the top -> sent ["ide: panel show ide.tree.folders"]; answered ["showed docs in the tree"]; rows no rows
-room again -> nothing called; rows "  + docs/" (folder, selected) | "  - src/" (folder) | "    - runtime/" (folder) | "        Run.cpp" (cpp)
-the last row, its folder the root -> sent ["ide: panel show ide.tree.folders"]; answered ["showed run.sh in the tree"]; rows "      main.cpp" (cpp) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
-the root -> throws runtime_error: "<here> is the folder the tree shows, its tab: tree show takes what it holds"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file)
+room again -> nothing called; rows "  + docs/" (folder, selected) | "  - src/" (folder) | "    - runtime/" (folder)
+the last row, its folder the root -> sent ["ide: panel show ide.tree.folders"]; answered ["showed run.sh in the tree"]; rows "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
+the root -> throws runtime_error: "<here> is the folder the tree shows, its tab: tree show takes what it holds"; rows "    - runtime/" (folder, selected) | "        Run.cpp" (cpp) | "      main.cpp" (cpp)
 
 ## Folders.cpp/Folders::cook
-4100 files, scrolled to the end -> "    f4092" (file) | "    f4093" (file) | "    f4094" (file) | "    f4095" (file); place (14,24)+(182,64); thumbs [(200,86)+(10,16)]; logged []
-5 of 15 columns fit -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (10,92)+(16,10)]; logged []
-a file made, before the next listing -> "      main.cpp" (cpp) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,64); thumbs [(200,66)+(10,36)]; logged []
-a file whose name holds a blank -> "    a b.txt" (file); place (14,24)+(182,64); thumbs []; logged []
-a press low on the down track -> "main.cpp" (cpp) | "CENSE" (file) | "ADME.md" (markdown) | "n.sh" (shell); place (14,24)+(42,64); thumbs [(60,66)+(10,36), (27,92)+(16,10)]; logged []
-a press on the across track's start -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (10,92)+(16,10)]; logged []
-a root not there -> no rows; place (14,24)+(182,64); thumbs []; logged ["warn: <here>/gone holds no file and no folder to show: param root names the folder, from the node's folder"]
-a step down over it -> "    - runtime/" (folder) | "        Run.cpp" (cpp) | "      main.cpp" (cpp) | "    LICENSE" (file); place (14,24)+(182,64); thumbs [(200,47)+(10,36)]; logged []
-a step down with shift held -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(16,10)]; logged []
-all shut -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file); place (14,24)+(182,64); thumbs [(200,20)+(10,55)]; logged []
-an area too small for a row -> no rows; place (14,24)+(0,0); thumbs []; logged []
-at the next listing -> "      main.cpp" (cpp) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown); place (14,24)+(182,64); thumbs [(200,61)+(10,33)]; logged []
-dragged right -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(16,10)]; logged []
-let go -> "main.cpp" (cpp) | "CENSE" (file) | "ADME.md" (markdown) | "n.sh" (shell); place (14,24)+(42,64); thumbs [(60,66)+(10,36), (27,92)+(16,10)]; logged []
-let go, then moved -> "it/" (hidden) | "cs/" (folder) | "c/" (folder) | "runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (27,92)+(16,10)]; logged []
-no editor in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown, selected) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
+4100 files, scrolled to the end -> "    f4093" (file) | "    f4094" (file) | "    f4095" (file); place (14,32)+(182,56); thumbs [(200,86)+(10,16)]; logged []
+5 of 15 columns fit -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (10,92)+(16,10)]; logged []
+a file made, before the next listing -> "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,32)+(182,56); thumbs [(200,75)+(10,27)]; logged []
+a file whose name holds a blank -> "    a b.txt" (file); place (14,32)+(182,56); thumbs []; logged []
+a press low on the down track -> "CENSE" (file) | "ADME.md" (markdown) | "n.sh" (shell); place (14,32)+(42,56); thumbs [(60,75)+(10,27), (27,92)+(16,10)]; logged []
+a press on the across track's start -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (10,92)+(16,10)]; logged []
+a root not there -> no rows; place (14,32)+(182,56); thumbs []; logged ["warn: <here>/gone holds no file and no folder to show: param root names the folder, from the node's folder"]
+a step down over it -> "    - runtime/" (folder) | "        Run.cpp" (cpp) | "      main.cpp" (cpp); place (14,32)+(182,56); thumbs [(200,47)+(10,27)]; logged []
+a step down with shift held -> "it/" (hidden) | "cs/" (folder) | "c/" (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (27,92)+(16,10)]; logged []
+all shut -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,41)]; logged []
+an area too small for a row -> no rows; place (14,32)+(0,0); thumbs []; logged []
+at the next listing -> "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown); place (14,32)+(182,56); thumbs [(200,69)+(10,25)]; logged []
+dragged right -> "it/" (hidden) | "cs/" (folder) | "c/" (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (27,92)+(16,10)]; logged []
+let go -> "CENSE" (file) | "ADME.md" (markdown) | "n.sh" (shell); place (14,32)+(42,56); thumbs [(60,75)+(10,27), (27,92)+(16,10)]; logged []
+let go, then moved -> "it/" (hidden) | "cs/" (folder) | "c/" (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (27,92)+(16,10)]; logged []
+no editor in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown, selected); place (14,32)+(182,142); thumbs [(200,20)+(10,149)]; logged []
 no font yet -> no rows; place (14,24)+(182,150); thumbs []; logged []
-src and src/old open -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder) | "  + spaced/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,25)]; logged []
-src and src/runtime open, and nope -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,36)]; logged ["warn: param open names nope, which is no folder under <here> that shows: a folder shows while the folders it is in are open"]
-src/old gone, bound again -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder) | "  + spaced/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,25)]; logged []
-the area back -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
-the frame after -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,36)]; logged []
-the other editor in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
-the terminal in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,150); thumbs []; logged []
-the wheel turned off the area -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    - runtime/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,36)]; logged []
-the wheel turned sideways over it -> " .git/" (hidden) | " docs/" (folder) | " src/" (folder) | " - runtime/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (19,92)+(16,10)]; logged []
-two more -> "      main.cpp" (cpp) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,24)+(182,64); thumbs [(200,66)+(10,36)]; logged []
-two more across -> " " (hidden) | " " (folder) | " " (folder) | "e/" (folder); place (14,24)+(42,64); thumbs [(60,20)+(10,36), (44,92)+(16,10)]; logged []
-typo named anew -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder) | "  + spaced/" (folder); place (14,24)+(182,64); thumbs [(200,20)+(10,25)]; logged ["warn: param open names typo, which is no folder under <here> that shows: a folder shows while the folders it is in are open"]
+src and src/old open -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,19)]; logged []
+src and src/runtime open, and nope -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,27)]; logged ["warn: param open names nope, which is no folder under <here> that shows: a folder shows while the folders it is in are open"]
+src/old gone, bound again -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,19)]; logged []
+the area back -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown); place (14,32)+(182,142); thumbs [(200,20)+(10,149)]; logged []
+the frame after -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,27)]; logged []
+the other editor in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown); place (14,32)+(182,142); thumbs [(200,20)+(10,149)]; logged []
+the terminal in focus -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder) | "    + runtime/" (folder) | "      main.cpp" (cpp, selected) | "      new.h" (header) | "    LICENSE" (file) | "    README.md" (markdown); place (14,32)+(182,142); thumbs [(200,20)+(10,149)]; logged []
+the wheel turned off the area -> "  + .git/" (hidden) | "  + docs/" (folder) | "  - src/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,27)]; logged []
+the wheel turned sideways over it -> " .git/" (hidden) | " docs/" (folder) | " src/" (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (19,92)+(16,10)]; logged []
+two more -> "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell); place (14,32)+(182,56); thumbs [(200,75)+(10,27)]; logged []
+two more across -> " " (hidden) | " " (folder) | " " (folder); place (14,32)+(42,56); thumbs [(60,20)+(10,27), (44,92)+(16,10)]; logged []
+typo named anew -> "  + .git/" (hidden) | "  + docs/" (folder) | "  + many/" (folder); place (14,32)+(182,56); thumbs [(200,20)+(10,19)]; logged ["warn: param open names typo, which is no folder under <here> that shows: a folder shows while the folders it is in are open"]
 
 ## Folders.cpp/Folders::key
-delete on docs/a.md -> sent ["type remove <here>/docs/a.md"]; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected) | "  + src/" (folder)
-down at the last -> sent []; rows "  + src/" (folder) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
-down past the rows in view -> sent []; rows "  + src/" (folder) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
-down with none selected, then down -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder) | "    LICENSE" (file)
-down, then enter on docs/a.md -> sent ["type open <here>/docs/a.md"]; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected) | "  + src/" (folder)
-enter on docs, shut -> sent ["type ide: param set ide.tree.folders open docs"]; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown) | "  + src/" (folder)
-escape -> sent ["ide: focus"]; rows "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file)
-left on docs, open -> sent ["type ide: param unset ide.tree.folders open"]; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder) | "    LICENSE" (file)
-left on docs, shut, at the top -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder) | "    LICENSE" (file)
-left on docs/a.md -> sent []; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown) | "  + src/" (folder)
-right on docs, open -> sent []; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected) | "  + src/" (folder)
-right on docs, shut -> sent ["type ide: param set ide.tree.folders open docs"]; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown) | "  + src/" (folder)
-up at the first -> sent []; rows "  + .git/" (hidden, selected) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file)
-up while the editor has the keys -> sent []; rows "  + src/" (folder) | "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
-up with none selected -> sent []; rows "  + .git/" (hidden, selected) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file)
-up, then delete on docs -> sent ["type remove force <here>/docs"]; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown) | "  + src/" (folder)
+delete on docs/a.md -> sent ["type remove <here>/docs/a.md"]; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected)
+down at the last -> sent []; rows "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
+down past the rows in view -> sent []; rows "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
+down with none selected, then down -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder)
+down, then enter on docs/a.md -> sent ["type open <here>/docs/a.md"]; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected)
+enter on docs, shut -> sent ["type ide: param set ide.tree.folders open docs"]; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown)
+escape -> sent ["ide: focus"]; rows "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder)
+left on docs, open -> sent ["type ide: param unset ide.tree.folders open"]; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder)
+left on docs, shut, at the top -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder)
+left on docs/a.md -> sent []; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown)
+right on docs, open -> sent []; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected)
+right on docs, shut -> sent ["type ide: param set ide.tree.folders open docs"]; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown)
+up at the first -> sent []; rows "  + .git/" (hidden, selected) | "  + docs/" (folder) | "  + src/" (folder)
+up while the editor has the keys -> sent []; rows "    LICENSE" (file) | "    README.md" (markdown) | "    run.sh" (shell, selected)
+up with none selected -> sent []; rows "  + .git/" (hidden, selected) | "  + docs/" (folder) | "  + src/" (folder)
+up, then delete on docs -> sent ["type remove force <here>/docs"]; rows "  + .git/" (hidden) | "  - docs/" (folder, selected) | "      a.md" (markdown)
 
 ## Folders.cpp/Folders::press
 a press off the rows, in the area -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file, selected)
