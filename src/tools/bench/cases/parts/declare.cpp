@@ -182,6 +182,48 @@ void cases(Bench &bench) {
                        "projects/p/spin",
                        rows));
   });
+  // A name is a field's, so one GLSL keeps passed, as shared did, and the line said it
+  // declared the field the build then failed on (F-367); a word a type only starts with
+  // passes.
+  bench.check("Class.h/check_name", [](Rows &rows) {
+    for (const std::string_view name : {"speed",
+                                        "shared",
+                                        "in",
+                                        "float",
+                                        "class",
+                                        "vec3",
+                                        "bvec2",
+                                        "vec5",
+                                        "vector",
+                                        "dmat3x4",
+                                        "mat4x5",
+                                        "image",
+                                        "image2D",
+                                        "iimageCube",
+                                        "texture",
+                                        "utexture2DArray",
+                                        "sampler",
+                                        "sampler2DMSArray",
+                                        "usampler2DShadow",
+                                        "samplerCubeArrayShadow",
+                                        "sampled",
+                                        "subpassInputMS",
+                                        "nonuniformEXT",
+                                        "sharedX",
+                                        "gl_x",
+                                        "devicecoherent",
+                                        "VULKAN",
+                                        "GL_core_profile",
+                                        "__LINE__"}) {
+      std::string said = "passes";
+      try {
+        check_name(name);
+      } catch (...) {
+        said = thrown();
+      }
+      rows.row(std::format("{} -> {}", name, said));
+    }
+  });
 }
 
 } // namespace VP::bench

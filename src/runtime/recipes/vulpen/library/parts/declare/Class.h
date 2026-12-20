@@ -92,12 +92,78 @@ std::string listed(std::span<const std::string> words) {
   return text;
 }
 
+// The words GLSL keeps, as a field's name a syntax error the build names only after the
+// line said it declared it (F-367): its keywords and the words it reserves (GLSL 4.60,
+// 3.6), Vulkan's, glslang's memory model's and per-vertex words, the nonuniformEXT
+// GpuLayout.glsl's extension adds, and VULKAN, a macro, each between blanks. The
+// vectors, the matrices, the samplers, images and textures, and the macros GL_ and __
+// start go by their makeup, below.
+constexpr std::string_view glsl_words =
+    " attribute const uniform varying buffer shared coherent volatile restrict readonly "
+    "writeonly layout centroid flat smooth noperspective patch sample invariant precise "
+    "subroutine in out inout lowp mediump highp precision break continue do for while "
+    "switch case default if else discard return struct void bool int uint float double "
+    "true false atomic_uint sampler samplerShadow subpassInput isubpassInput "
+    "usubpassInput subpassInputMS isubpassInputMS usubpassInputMS nonuniformEXT common "
+    "partition active asm class union enum typedef template this resource goto inline "
+    "noinline public static extern external interface long short half fixed unsigned "
+    "superp input output filter sizeof cast namespace using sampler3DRect devicecoherent "
+    "queuefamilycoherent workgroupcoherent subgroupcoherent shadercallcoherent "
+    "nonprivate pervertexEXT pervertexNV VULKAN ";
+// What a sampler, an image or a texture names after its word, its dimensions, each
+// between blanks.
+constexpr std::string_view glsl_shapes =
+    " 1D 1DArray 2D 2DArray 2DRect 2DMS 2DMSArray 3D Cube CubeArray Buffer ";
+
+// What follows a type's word in a name, the word first or after one of the letters
+// firsts holds, as GLSL spells a type of other numbers (ivec2, usampler2D); none when
+// the name starts with neither.
+std::optional<std::string_view>
+after_type_word(std::string_view name, std::string_view word, std::string_view firsts) {
+  if (!name.empty() && firsts.find(name.front()) != std::string_view::npos &&
+      name.substr(1).starts_with(word))
+    return name.substr(1 + word.size());
+  if (name.starts_with(word))
+    return name.substr(word.size());
+  return std::nullopt;
+}
+
+// Whether GLSL keeps a name: one of its words, a macro's (GL_ or __ first), a vector
+// (vec2 to vec4, b, i, u, d, h or f first), a matrix (mat2 to mat4x4, d first), or a
+// sampler, an image or a texture of a shape, i or u first, Shadow after.
+bool glsl_keeps(std::string_view name) {
+  const auto size = [](std::string_view rest) {
+    return rest.size() == 1 && rest[0] >= '2' && rest[0] <= '4';
+  };
+  const auto matrix = [&](std::string_view rest) {
+    return size(rest) || (rest.size() == 3 && size(rest.substr(0, 1)) && rest[1] == 'x' &&
+                          size(rest.substr(2)));
+  };
+  const auto shape = [](std::string_view rest) {
+    if (rest.ends_with("Shadow"))
+      rest.remove_suffix(std::string_view("Shadow").size());
+    return glsl_shapes.find(std::format(" {} ", rest)) != std::string_view::npos;
+  };
+  const auto spelled = [&](std::string_view word, std::string_view firsts, auto fits) {
+    const std::optional<std::string_view> rest = after_type_word(name, word, firsts);
+    return rest && fits(*rest);
+  };
+  return glsl_words.find(std::format(" {} ", name)) != std::string_view::npos ||
+         name.starts_with("GL_") || name.starts_with("__") ||
+         spelled("vec", "biudhf", size) || spelled("mat", "d", matrix) ||
+         spelled("sampler", "iu", shape) || spelled("image", "iu", shape) ||
+         spelled("texture", "iu", shape);
+}
+
 void check_name(std::string_view name) {
   if (!glsl_name(name))
     throw std::runtime_error(
         std::format("{} is no name a field takes: a letter or _ "
                     "first, then letters, digits and _, no gl_ first",
                     name));
+  if (glsl_keeps(name))
+    throw std::runtime_error(std::format(
+        "{} is no name a field takes: GLSL keeps it as a word of its own", name));
 }
 
 // The files a line wrote into a node's C++, as its answer names them.
