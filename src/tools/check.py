@@ -435,8 +435,9 @@ def steps(tier: str, out: Path, window: dict[str, str] | None) -> list[Step]:
     if tier == "full":
         # After the debug build, one chain of what runs vulpen in this tree, whose ide
         # keeps its panels' layout there for the next run: so one at a time.
-        asan = preset("asan", window, BESIDE, "asan")
-        for step in [*quick[2:], asan[2]]:
+        # MSVC's asan hangs at its first test, and CI's Windows job runs none: Linux alone.
+        asan = preset("asan", window, BESIDE, "asan") if sys.platform != "win32" else []
+        for step in [*quick[2:], *asan[2:3]]:
             step.chain = "tree"
         return [*quick,
                 Step("examples", [python, TOOLS / "examples-replay.py",
