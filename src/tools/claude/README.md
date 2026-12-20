@@ -67,4 +67,4 @@ Or, for one session only: `claude --plugin-dir src/tools/claude`. Then run Vulpe
 
 The two halves pass files through a mailbox, `.vulpen/agent/<run>/` beside the agent part's manifest, in your own tree, which no other user can write to. The part looks into it every tenth of a second and answers into it. It uses only the process and file ports every part has, so the engine gained nothing for it (V05).
 
-Tested on Linux. On Windows, the bridge has not run yet.
+Tested on Linux. On Windows, the bridge has run turns, with less testing than on Linux.
