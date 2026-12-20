@@ -842,7 +842,13 @@ def main() -> None:
                     failed.append(problem)
     finally:
         for made in cut:
-            shutil.rmtree(made)
+            # A file the run still removes as its folder goes, as on Windows, is gone
+            # already, not a failure: the rest goes at the next try.
+            while os.path.exists(made):
+                try:
+                    shutil.rmtree(made)
+                except FileNotFoundError:
+                    pass
     if failed:
         sys.exit("\n".join(failed))
 
