@@ -179,6 +179,11 @@ NAME = STRIP + 4 + CELL // 2
 # The menubar's strip, along the window's top, and the divider of 4 pixels under it,
 # over the dock's area.
 MENUBAR = STRIP + 4
+# Along the window's bottom, a footer a quarter of a strip high, rounded half away from
+# zero as the bar part rounds; and the room's frame, a seam's width left free at its left,
+# right and bottom as the menubar's divider is at its top.
+FOOTER = int(STRIP * 0.25 + 0.5)
+FRAME = 4
 # The close mark of the editor's first tab, from the editor's top left: a cell in, the
 # label, a blank, then the mark, a cell wide, as wave/Wave.comp's.
 MARK = (CELL_WIDE * (1 + len("wave/Wave.comp") + 1) + CELL_WIDE // 2,
@@ -227,13 +232,6 @@ SEAT = re.compile(r"^ide\.desks\.\{desk\}\.([\w-]+)\.(?:split|bar)\.area$")
 SEAM_WIDE = 4  # a dock's seam, in pixels
 
 
-def editor_left(width: int) -> int:
-    """The editor's left edge, past the tree panel: an eighth of the room the desk's seam
-    leaves, as every dock of a desk counts its ratio in the desk's room, rounded half away
-    from zero as the dock's halves round, then that seam of 4 pixels."""
-    return int((width - 4) * 0.125 + 0.5) + 4
-
-
 def seam_at(whole: tuple[int, int], ratio: float) -> int:
     """Where a seam starts at a ratio of a whole's offset and extent along an axis, as
     the split part puts it: a ratio of 0 or 1 cuts no seam."""
@@ -241,6 +239,28 @@ def seam_at(whole: tuple[int, int], ratio: float) -> int:
     room = whole[1] - (min(SEAM_WIDE, whole[1]) if cut else 0)
     share = min(max(ratio, 0.0), 1.0)
     return whole[0] + (room if share >= 1 else int(room * share + 0.5))
+
+
+def room_of(width: int, height: int) -> tuple[list[int], list[int]]:
+    """The desks' room, its offset and extent: below the menubar, within the frame, above
+    the footer."""
+    return ([FRAME, MENUBAR], [width - 2 * FRAME, height - MENUBAR - FRAME - FOOTER])
+
+
+def seam_across(width: int, ratio: float) -> int:
+    """Where a dock's seam across the room starts, at its ratio of the room's width."""
+    return seam_at((FRAME, width - 2 * FRAME), ratio)
+
+
+def seam_down(height: int, ratio: float) -> int:
+    """Where a dock's seam down the room starts, at its ratio of the room's height."""
+    return seam_at((MENUBAR, height - MENUBAR - FRAME - FOOTER), ratio)
+
+
+def editor_left(width: int) -> int:
+    """The editor's left edge, past the tree panel: an eighth of the room, as every dock
+    of a desk counts its ratio in the desk's room, then the seam of 4 pixels."""
+    return seam_across(width, 0.125) + SEAM_WIDE
 
 
 def sizes(laid: str, width: int, height: int) -> dict[str, list[int]]:
@@ -252,7 +272,7 @@ def sizes(laid: str, width: int, height: int) -> dict[str, list[int]]:
     seats = {(dock, half): [found.group(1) for end in ends.split()
                             if (found := SEAT.match(end))]
              for dock, half, ends in HALF.findall(laid)}
-    room = ([0, MENUBAR], [width, height - MENUBAR])
+    room = room_of(width, height)
     found = {}
 
     def lay(node: str, offset: list[int], extent: list[int]) -> None:
@@ -286,8 +306,8 @@ def clicks(x: int, y: int) -> list[str]:
 
 
 def typed(width: int, height: int) -> list[str]:
-    # The middle of its 4 pixels, at the dock's ratio of what the menubar leaves.
-    seam = MENUBAR + round((height - MENUBAR - 4) * 0.65) + 2
+    # The middle of its 4 pixels, at the dock's ratio of the room.
+    seam = seam_down(height, 0.65) + SEAM_WIDE // 2
     return [
         "focus ide.desks.cli.terminal.command-line",  # first, so the desks part gives none
         "mode perform",  # with nothing presented: a warning, in edit mode still
@@ -325,9 +345,10 @@ def typed(width: int, height: int) -> list[str]:
         # The log of the app's start fills more rows than show, so they scroll.
         "input wheel 0 1",
         "input wheel 0 0.2",
-        f"input pointer {width - 4} {height - 100}",  # the scroll bar, at the right edge
+        # the scroll bar, at the terminal's right edge, within the frame
+        f"input pointer {width - FRAME - 4} {height - 100}",
         "input button down left",
-        f"input pointer {width - 4} {height // 2}",
+        f"input pointer {width - FRAME - 4} {height // 2}",
         "input button up left",
         *clicks(70, height - 60),  # a word of the oldest rows, and then its row
         "input key down shift",
@@ -339,7 +360,7 @@ def typed(width: int, height: int) -> list[str]:
 
 def edits(width: int) -> list[str]:
     left = editor_left(width)
-    bar = round((width - 4) * 0.5) - 4  # the editor's scroll bar, left of the dock's seam
+    bar = seam_across(width, 0.5) - 4  # the editor's scroll bar, left of the dock's seam
     return [
         "find line",  # selects it, which the end key then leaves
         "focus ide.desks.cli.editor.text",
@@ -390,7 +411,7 @@ def menu(gone: Path, width: int) -> tuple[list[str], list[str]]:
     """The lines that open the file's menu, and those that press its remove after. The
     menu opens where the first frame leaves the pointer, and every scripted event
     reaches that frame, so the press comes in a script standard input sources then."""
-    graph = (round((width - 4) * 0.5) + 4, MENUBAR + STRIP)  # the graph's area's corner
+    graph = (seam_across(width, 0.5) + SEAM_WIDE, MENUBAR + STRIP)  # the graph's corner
     at = (graph[0] + 40, graph[1] + 40)  # where the menu opens, the pointer there
     return ([f"input pointer {at[0]} {at[1]}", f"menu file for {gone}"],
             [f"input pointer {at[0] + REMOVE_ITEM[0]} {at[1] + REMOVE_ITEM[1]}",
@@ -399,9 +420,9 @@ def menu(gone: Path, width: int) -> tuple[list[str], list[str]]:
 
 
 def docked(width: int, height: int) -> list[str]:
-    row = round((height - MENUBAR - 4) * 0.65)  # the dock's top row, under the menubar
+    row = seam_down(height, 0.65) - MENUBAR  # the dock's top row, under the menubar
     strip = MENUBAR + row + 4 + STRIP // 2  # the terminal's tab strip, past the seam
-    editor = round((width - 4) * 0.5)  # the editor's right edge, at the top row's seam
+    editor = seam_across(width, 0.5)  # the editor's right edge, at the top row's seam
     return [
         # the two swap
         "ide: panel move ide.desks.cli.graph-panel ide.desks.cli.output-panel bottom",
@@ -581,10 +602,10 @@ ROOM_DOCK = re.compile(r"^ide: node add ide\.room\.dock\d* recipe=dock "
 
 
 def graph(wave: Path, width: int, height: int) -> list[str]:
-    left = round((width - 4) * 0.5) + 4  # past the top row's seam: the graph's area
+    left = seam_across(width, 0.5) + SEAM_WIDE  # past the top row's seam: the graph's area
     # The dock's top row, under the menubar, and above the graph's row of buttons, as
     # tall as its tab strip, over the output panel.
-    row = round((height - MENUBAR - 4) * 0.65)
+    row = seam_down(height, 0.65) - MENUBAR
     bottom = MENUBAR + round((row - 4) * 0.5) - STRIP
     above = MENUBAR + STRIP  # the graph's area's top, below its panel's tab strip
     shown = (left + max((width - left - REACH[0]) // 2, HOME_MARGIN[0]),
@@ -853,7 +874,7 @@ def test() -> None:
                      f"naming {KINDS!r}, got:\n{moved}")
         # Each panel a sixteenth of the room each way, read from the desk kept, and the
         # ratios its docks keep, to the thousandth param set writes.
-        least = (width // 16, (height - MENUBAR) // 16)
+        least = tuple(extent // 16 for extent in room_of(width, height)[1])
         for name, lines, count, ratios in DOCKED:
             # Not drive's own name.txt, which holds the lines that build the desk.
             script = folder / f"{name.replace(' ', '-')}-lines.txt"
@@ -876,7 +897,7 @@ def test() -> None:
                          f"got {kept} from the desk\n{laid}\nand:\n{said}")
             if name in BELOW:
                 panel, ratio = BELOW[name]
-                had = height - seam_at((MENUBAR, height - MENUBAR), ratio) - SEAM_WIDE
+                had = (height - FRAME - FOOTER) - seam_down(height, ratio) - SEAM_WIDE
                 if abs(shown.get(panel, [0, 0])[1] - had) > BELOW_NEAR:
                     sys.exit(f"ide: expected the {name} run to leave {panel} {had} pixels "
                              f"high, within {BELOW_NEAR}, as below the seam at {ratio}, got "
