@@ -287,9 +287,15 @@ def build(preset: str, chosen: list[Bench] | None = None) -> None:
 
 
 def first_problem(done: subprocess.CompletedProcess) -> str:
+    """The first error a build said, else its first warning, else its end: a warning
+    another tool printed first, as git's line ending note on Windows, names no failure."""
     said = done.stdout + done.stderr
-    return next((line.strip() for line in said.splitlines()
-                 if re.search(r":\s*(fatal )?(error|warning)\b", line)), said[-4000:])
+    for kind in ("error", "warning"):
+        found = next((line.strip() for line in said.splitlines()
+                      if re.search(rf":\s*(fatal )?{kind}\b", line)), None)
+        if found:
+            return found
+    return said[-4000:]
 
 
 def ids_of(bench: Bench, preset: str) -> list[str]:
