@@ -49,12 +49,16 @@ class Bar final : public VP::Operator {
   void cook(VP::Cook &) override {
     const std::uint32_t whole = _area->extent[_along];
     const std::uint32_t cell = _font->font.cell[_along];
+    // A size past what 32 bits count, as 4294967295 is once read as a float, or infinite,
+    // is every row there is, since a cast past them is undefined.
+    const std::uint32_t rows =
+        _size >= 4294967296.0f ? ~0u : static_cast<std::uint32_t>(_size);
     const std::uint32_t length =
         _size < 1.0f
             ? std::min(whole,
                        static_cast<std::uint32_t>(std::lround(
                            _size * static_cast<float>(bar_length(1, cell, whole)))))
-            : bar_length(static_cast<std::uint32_t>(_size), cell, whole);
+            : bar_length(rows, cell, whole);
     const std::uint32_t parted = std::min(whole - length, _seam);
     *_strip = *_area;
     *_rest = *_area;
