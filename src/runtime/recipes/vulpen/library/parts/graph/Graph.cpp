@@ -420,7 +420,7 @@ void Graph::bind(VP::Bind &node) {
   // a graph of no desk.
   _pins = node.sets("pins") ? node.param<std::string>("pins") : std::string();
   set_previewed(node.sets(previews_param)
-                    ? split_names(node.param<std::string>(previews_param))
+                    ? split_names(VP::unquoted(node.param<std::string>(previews_param)))
                     : std::vector<std::string>());
   _interact =
       node.sets(interact_param) ? node.param<std::string>(interact_param) : std::string();
@@ -896,7 +896,8 @@ std::string Graph::file_in_view(VP::Call &call,
 // own frame too, as the param reaches the graph only at the next frame's bind (C02).
 std::vector<std::string> Graph::previews_now(VP::Call &call) const {
   const VP::View *const own = call.view(_view);
-  return own ? split_names(held_param(*own, _name, previews_param)) : _previewed;
+  return own ? split_names(VP::unquoted(held_param(*own, _name, previews_param)))
+             : _previewed;
 }
 
 // The view the graph shows as a line runs, as its cook finds it, so a line before its
@@ -924,7 +925,9 @@ bool Graph::makes(VP::Call &call, std::string_view shown, std::string_view image
 }
 
 // The param set line of the graph's previews, or its unset for none, so a save and the
-// desk's file keep them (V06, V08). The box interact names takes the pointer only over
+// desk's file keep them (V06, V08), in quotes where a path holds a blank, so param set
+// reads them as one word, as bind and previews_now read them back without them (F-237).
+// The box interact names takes the pointer only over
 // its image: left showing none, interact is unset too, so an image shown there later
 // does not take the pointer at once.
 void Graph::send_previews(VP::CommandPort &commands,
@@ -935,7 +938,7 @@ void Graph::send_previews(VP::CommandPort &commands,
                                   _view,
                                   _name,
                                   previews_param,
-                                  joined_names(previewed)));
+                                  VP::quoted(joined_names(previewed))));
   if (_interact.empty())
     return;
   const auto shown = std::ranges::find_if(previewed, [&](const std::string &entry) {

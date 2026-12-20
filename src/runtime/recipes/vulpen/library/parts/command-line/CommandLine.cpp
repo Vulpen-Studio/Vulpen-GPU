@@ -3856,12 +3856,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                 .substr(reference.from, reference.to - reference.from);
     if (reference.kind == Points::id) {
       if (const auto found = _ids.find(word); found != _ids.end())
-        bring_line(std::format("jump {}:{}",
-                               from_prompt(std::filesystem::path(found->second.file)
-                                               .lexically_proximate(
-                                                   std::filesystem::current_path())
-                                               .generic_string()),
-                               found->second.row),
+        bring_line(place_line(std::format(
+                       "{}:{}",
+                       std::filesystem::path(found->second.file)
+                           .lexically_proximate(std::filesystem::current_path())
+                           .generic_string(),
+                       found->second.row)),
                    Way::run);
       return;
     }
@@ -3965,11 +3965,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
   }
 
-  // A path's line: jump to the row after its colon, or open the file whole.
+  // A path's line: jump to the row after its colon, or open the file whole; in quotes
+  // where the path holds a blank, so the line reads it as one word.
   std::string place_line(std::string_view path) const {
     return std::format("{} {}",
                        path.find(':') != std::string_view::npos ? "jump" : "open",
-                       from_prompt(path));
+                       VP::quoted(from_prompt(path)));
   }
 
   // A path from where vulpen started, as the folder the prompt shows names it.

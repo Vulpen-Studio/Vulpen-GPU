@@ -1369,8 +1369,10 @@ std::optional<Source> place_given(VP::Call &call, std::string_view word) {
 // stands at one the jump before found, it goes on among those, so jump again steps
 // through the sources found from where it began.
 void Text::jump(VP::Call &call, VP_VIEW::Editor &editor) {
+  // A place given in quotes, as a path with a blank comes, read without them.
   if (!call.arguments().empty())
-    if (const std::optional<Source> place = place_given(call, call.arguments().front()))
+    if (const std::optional<Source> place =
+            place_given(call, VP::unquoted(call.arguments().front())))
       return show_source(call, editor, *place);
   const std::string file(editor.shown());
   if (file.empty())
