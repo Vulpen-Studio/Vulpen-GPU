@@ -67,6 +67,17 @@ void cases(Bench &bench) {
     Running<Bar> node({{"edge", "top"}, {"size", "1"}, {"seam", "no"}});
     node.bound();
     rows.row(show(node.bind.asked, rows.names()));
+    // A size neither whole cells nor a share of one under 1 is refused, naming both.
+    for (const std::string size : {"0.25", "2", "1.5", "-1"}) {
+      Running<Bar> sized({{"edge", "top"}, {"size", size}, {"seam", "no"}});
+      std::string said = "bound";
+      try {
+        sized.bound();
+      } catch (...) {
+        said = thrown();
+      }
+      rows.row("size " + size + " -> " + said);
+    }
   });
   bench.sweep("Bar.cpp/Bar::cook",
               barred,

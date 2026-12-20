@@ -691,7 +691,8 @@ void cases(Bench &bench) {
     // again: Windows replaces no file a process holds open.
     const std::filesystem::path read = rows.root() / "read";
     Files::save(read, "");
-    static_cast<void>(std::freopen(read.string().c_str(), "rb", stdin));
+    if (std::freopen(read.string().c_str(), "rb", stdin) == nullptr)
+      rows.row("standard input cannot move to an empty file here");
   });
   bench.leaves_out("Ports.cpp/the terminal, read from a file",
                    "threads",
