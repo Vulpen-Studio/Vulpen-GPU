@@ -219,6 +219,7 @@ void Swapchain::make() {
   check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
             _physical_device, _surface, &capabilities),
         "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
+  const VkExtent2D was = _extent;
   _made_for = _window.size();
   _extent = capabilities.currentExtent;
   if (_extent.width == size_from_swapchain)
@@ -228,6 +229,11 @@ void Swapchain::make() {
                std::clamp(_made_for.height,
                           capabilities.minImageExtent.height,
                           capabilities.maxImageExtent.height)};
+  // A swapchain of another size starts from none, the old one gone first: made from it,
+  // a FIFO one on NVIDIA's Optimus path on Windows kept the old one's size, and every
+  // frame it then presented, though each succeeded, never reached the screen.
+  if (was.width != _extent.width || was.height != _extent.height)
+    _swapchain = {};
   const std::uint32_t wanted = capabilities.minImageCount + spare_images;
   const std::uint32_t images = capabilities.maxImageCount == 0
                                    ? wanted
