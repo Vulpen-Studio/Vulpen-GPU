@@ -44,6 +44,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -737,6 +738,58 @@ std::basic_string<Letter> quoted(const std::basic_string<Letter> &word,
   return text + Letter('"');
 }
 
+// A variable of the environment, empty where it is unset.
+std::wstring environment(const wchar_t *name) {
+  std::wstring value(GetEnvironmentVariableW(name, nullptr, 0), L'\0');
+  value.resize(
+      GetEnvironmentVariableW(name, value.data(), static_cast<DWORD>(value.size())));
+  return value;
+}
+
+// The file a program's name stands for, found as cmd finds it: the name itself where it
+// holds a folder, else in the working folder, then in each folder of the PATH in order;
+// as named where it has an extension, then with each extension PATHEXT names. Empty where
+// none holds it. Found here, as where.exe, a process of its own, took a quarter of a
+// second of the frame that started a program.
+std::filesystem::path on_path(const std::string &program) {
+  const std::filesystem::path name(program);
+  const std::wstring pathext = environment(L"PATHEXT");
+  const std::wstring path = environment(L"PATH");
+  std::vector<std::wstring> extensions;
+  if (name.has_extension())
+    extensions.emplace_back();
+  for (const auto extension : std::views::split(pathext, L';'))
+    if (!extension.empty())
+      extensions.emplace_back(extension.begin(), extension.end());
+  std::vector<std::filesystem::path> folders{
+      name.has_parent_path() ? std::filesystem::path() : std::filesystem::current_path()};
+  if (!name.has_parent_path())
+    for (const auto folder : std::views::split(path, L';'))
+      if (!folder.empty())
+        folders.emplace_back(std::wstring(folder.begin(), folder.end()));
+  for (const std::filesystem::path &folder : folders)
+    for (const std::wstring &extension : extensions) {
+      const std::filesystem::path file = folder / (name.native() + extension);
+      // Not std::filesystem's status, which follows a link: an app execution alias, as
+      // WindowsApps\python3.exe, is one it cannot follow, and CreateProcessW runs it.
+      const DWORD attributes = GetFileAttributesW(file.c_str());
+      if (attributes != INVALID_FILE_ATTRIBUTES &&
+          !(attributes & FILE_ATTRIBUTE_DIRECTORY))
+        return file;
+    }
+  return {};
+}
+
+// Whether a file is a program CreateProcessW runs itself, not a script cmd must run.
+bool executable(const std::filesystem::path &file) {
+  std::wstring extension = file.extension().native();
+  std::ranges::transform(extension, extension.begin(), [](wchar_t letter) {
+    return letter >= L'A' && letter <= L'Z' ? static_cast<wchar_t>(letter - L'A' + L'a')
+                                            : letter;
+  });
+  return extension == L".exe" || extension == L".com";
+}
+
 } // namespace
 
 // cmd /c strips the first and the last quote from a line that starts with one.
@@ -744,19 +797,81 @@ int Shell::run(const std::string &command) {
   return std::system(std::format("\"{}\"", command).c_str());
 }
 
-// where finds the program as cmd does, and start runs it on its own and returns at once;
-// start's first quoted word is a title, so an empty one comes first. /b opens no window
-// of its own, which a console program would get, and leaves it deaf to Ctrl+C, as a
-// background job on Linux is; its streams go to nul, as there to /dev/null. Every word is
-// in quotes, as cmd reads none of what they hold as its own.
+// The program starts by CreateProcessW and this returns at once: through cmd, where and
+// start, each a process of its own, held the frame of each start a third of a second,
+// and git marks starts one every two seconds. It opens no window, a console program's
+// included, and is deaf to Ctrl+C, as a background job on Linux is; its streams go to
+// nul, as there to /dev/null, the one handle it inherits, so it holds none of vulpen's
+// open. A script, as code.cmd, runs only through cmd: start runs it so, whose first
+// quoted word is a title, so an empty one comes first, and every word is in quotes, as
+// cmd reads none of what they hold as its own.
 void Shell::start(const std::string &program, std::span<const std::string> arguments) {
-  std::string line = quoted(program, true);
-  for (const std::string &argument : arguments)
-    line.append(" ").append(quoted(argument, true));
-  const std::string command =
-      std::format("where /q \"{}\" && start \"\" /b {} <nul >nul 2>&1", program, line);
-  if (run(command) != 0)
+  const std::filesystem::path file = on_path(program);
+  if (file.empty())
     fail("{} is not on the PATH", program);
+  if (!executable(file)) {
+    std::string line = quoted(program, true);
+    for (const std::string &argument : arguments)
+      line.append(" ").append(quoted(argument, true));
+    if (run(std::format("start \"\" /b {} <nul >nul 2>&1", line)) != 0)
+      fail("{} is not on the PATH", program);
+    return;
+  }
+  std::wstring line = quoted(file.wstring());
+  for (const std::string &argument : arguments)
+    line.append(L" ").append(quoted(std::filesystem::path(argument).wstring()));
+  SIZE_T size = 0;
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+  std::vector<std::uint64_t> listed((size + sizeof(std::uint64_t) - 1) /
+                                    sizeof(std::uint64_t));
+  const auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(listed.data());
+  if (!InitializeProcThreadAttributeList(list, 1, 0, &size))
+    throw last_error("InitializeProcThreadAttributeList");
+  SECURITY_ATTRIBUTES inherited{.nLength = sizeof(SECURITY_ATTRIBUTES),
+                                .bInheritHandle = TRUE};
+  HANDLE nul = CreateFileW(L"NUL",
+                           GENERIC_READ | GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           &inherited,
+                           OPEN_EXISTING,
+                           0,
+                           nullptr);
+  STARTUPINFOEXW startup{.StartupInfo = {.cb = sizeof(STARTUPINFOEXW),
+                                         .dwFlags = STARTF_USESTDHANDLES,
+                                         .hStdInput = nul,
+                                         .hStdOutput = nul,
+                                         .hStdError = nul},
+                         .lpAttributeList = list};
+  PROCESS_INFORMATION started{};
+  const bool made = nul != INVALID_HANDLE_VALUE &&
+                    UpdateProcThreadAttribute(list,
+                                              0,
+                                              PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                              &nul,
+                                              sizeof(nul),
+                                              nullptr,
+                                              nullptr) &&
+                    CreateProcessW(file.c_str(),
+                                   line.data(),
+                                   nullptr,
+                                   nullptr,
+                                   TRUE,
+                                   EXTENDED_STARTUPINFO_PRESENT |
+                                       CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
+                                   nullptr,
+                                   nullptr,
+                                   &startup.StartupInfo,
+                                   &started);
+  const DWORD error = made ? ERROR_SUCCESS : GetLastError();
+  DeleteProcThreadAttributeList(list);
+  if (nul != INVALID_HANDLE_VALUE)
+    CloseHandle(nul);
+  if (!made) {
+    SetLastError(error);
+    throw last_error("CreateProcessW " + file.string());
+  }
+  CloseHandle(started.hThread);
+  CloseHandle(started.hProcess);
 }
 
 // The new process takes this one's standard streams, a pipe's too, as handles it
