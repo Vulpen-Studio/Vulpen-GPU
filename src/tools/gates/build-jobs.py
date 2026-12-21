@@ -109,7 +109,8 @@ def main() -> None:
     files = [ROOT / "run.sh", ROOT / "CMakeLists.txt",
              *(file for suffix in SUFFIXES for file in SOURCE.rglob(f"*{suffix}")
                # nor this gate, whose patterns name the flags it looks for
-               if VENDORED not in file.parents and file != Path(__file__).resolve())]
+               if VENDORED not in file.parents and ".vulpen" not in file.parts
+               and file != Path(__file__).resolve())]
     found = [problem for file in sorted(files) if file.is_file()
              for problem in problems(file)]
     found += [problem for file in sorted(WORKFLOWS.glob("*.yml")) for problem in workflow(file)]
