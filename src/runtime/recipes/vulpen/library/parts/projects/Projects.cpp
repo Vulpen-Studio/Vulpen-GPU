@@ -346,12 +346,21 @@ class Projects final : public VP::Operator {
 
   // The name a view of that file is hosted by: the one the line would give it, or that of
   // any view hosted beside the projects, as a load by a repository's path names a view
-  // otherwise than a load by its own folder's; empty where none is.
+  // otherwise than a load by its own folder's; empty where none is. A file is the same as
+  // the engine finds it, so a path typed in other case finds it where the system ignores
+  // case, as Windows does.
   static std::string
   hosted_as(VP::Call &call, const std::filesystem::path &file, const std::string &name) {
+    // A path that cannot be read so stays as written, so two unread never match.
+    const auto same = [](const std::filesystem::path &path) {
+      std::error_code unread;
+      std::filesystem::path read = std::filesystem::weakly_canonical(path, unread);
+      return unread || read.empty() ? path.lexically_normal() : read;
+    };
+    const std::filesystem::path wanted = same(file);
     const auto from_file = [&](const std::string &hosted) {
       const VP::View *const view = call.view(hosted);
-      return view && view->file.lexically_normal() == file.lexically_normal();
+      return view && same(view->file) == wanted;
     };
     if (from_file(name))
       return name;
