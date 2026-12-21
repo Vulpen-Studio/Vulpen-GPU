@@ -235,7 +235,7 @@ def main() -> None:
     folder = (Path(sys.argv[sys.argv.index("--view") + 1]).resolve() if "--view" in sys.argv
               else SOURCE)
     files = sorted(file for suffix in COMMENTED for file in folder.rglob(suffix)
-                   if VENDORED not in file.parents)
+                   if VENDORED not in file.parents and ".vulpen" not in file.parts)
     found = []
     for file in files:
         text = file.read_text(encoding="utf-8")
