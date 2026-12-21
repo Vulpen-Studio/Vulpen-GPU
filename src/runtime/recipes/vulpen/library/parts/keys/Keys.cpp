@@ -185,27 +185,46 @@ class Keys final : public VP::Operator {
   // in the order it came: a key after a press, which may give another node the focus, or
   // after a chord, whose line may move it, or escape, with which the node in focus may
   // let it go; and a chord after keys handed on, whose line would run before the node in
-  // focus took them. The window losing focus lets every modifier go, since their release
-  // then reaches no window.
+  // focus took them. The window losing focus lets every modifier and chord's key go,
+  // since their release then reaches no window.
   bool route(VP::Cook &frame, const VP::Event &event, bool &refocus) {
-    if (event.kind == VP::Event::Kind::focus && !event.down)
+    if (event.kind == VP::Event::Kind::focus && !event.down) {
       _held = 0;
+      _chorded.clear();
+    }
     refocus = refocus || (event.kind == VP::Event::Kind::button && event.down);
     if (event.kind != VP::Event::Kind::key && event.kind != VP::Event::Kind::text)
       return true;
     if (refocus)
       return false;
+    if (event.kind == VP::Event::Kind::key && repeated(event))
+      return true;
     const Chord *const chord =
         event.kind == VP::Event::Kind::key ? chord_pressed(event) : nullptr;
     if (chord && !_typed->events.empty())
       return false;
-    if (chord)
+    if (chord) {
       hand_on(frame, chord->command);
-    else
+      _chorded.push_back(event.name);
+    } else
       _typed->events.push_back(event);
     refocus = chord || (event.kind == VP::Event::Kind::key && event.down &&
                         event.name == "escape");
     return true;
+  }
+
+  // A chord runs once a press: a key held down, as the system repeats it, sends down
+  // again and again, which would run a toggle's line twice, as f1 going to perform mode
+  // and back while filling the monitor held the frames. Those repeats go nowhere until
+  // the key goes up, which goes on as any other key.
+  bool repeated(const VP::Event &key) {
+    const auto at = std::ranges::find(_chorded, key.name);
+    if (at == _chorded.end())
+      return false;
+    if (key.down)
+      return true;
+    _chorded.erase(at);
+    return false;
   }
 
   // The chord the key presses, if any. A modifier only changes what is held, and goes on
@@ -261,6 +280,7 @@ class Keys final : public VP::Operator {
   std::optional<std::string> _read; // the keymap the chords are from
   std::vector<Chord> _chords;
   Held _held = 0;                  // the modifiers down now
+  std::vector<std::string> _chorded; // the keys down whose chord ran, till they go up
   std::vector<VP::Event> _waiting; // from the first that waits, for the next frame
   VP_VIEW::Typed *_typed = nullptr;
 };
