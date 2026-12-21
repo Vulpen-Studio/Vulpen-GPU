@@ -8,7 +8,7 @@ One plugin, two ways in:
 ## Set up
 
 1. Install Claude Code and sign in: `claude auth login` in a shell, or `/login` in a session. `claude auth status` names the account. The VS Code extension's sign-in works too: when no `claude` is on the PATH, the bridge finds the extension's own. That copy goes with VS Code, so to work without VS Code, install Claude Code on its own; `python3 src/tools/claude/agent.py where` names the one `ai` runs.
-2. Have Python 3.10 or newer on the PATH as `python3`.
+2. Have Python 3.10 or newer on the PATH as `python3`. On Windows, that is Windows' own stub until python.org's Python is named so: the [prerequisites](../../../README.md#prerequisites) say how. Without it, `ai` and the git marks fail silently.
 
 That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` out of Claude Code's environment. So `ai` always runs on the login `claude auth status` names, never on an API key's account.
 

@@ -134,7 +134,7 @@ sudo apt install g++-13
 pip3 install --user cmake    # then cmake --version names 3.24 or newer
 ```
 
-**Windows:** Visual Studio 2022, or its Build Tools, with the C++ workload, and the LunarG Vulkan SDK; CMake and Python on the `PATH`. If PowerShell refuses to run `run.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+**Windows:** Visual Studio 2022, or its Build Tools, with the C++ workload, and the LunarG Vulkan SDK; CMake and Python on the `PATH`. The ide's parts and `ai` run `python3`, which python.org's installer does not create: copy `python.exe` as `python3.exe` beside it, so Windows' Store stub is not run instead. If PowerShell refuses to run `run.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 GLFW, GLM, stb, tinyobjloader, sokol_audio and the Vulkan Memory Allocator come with the repository, pinned in [`src/external-libraries/`](src/external-libraries) ([licenses](docs/licenses/README.md)).
 
