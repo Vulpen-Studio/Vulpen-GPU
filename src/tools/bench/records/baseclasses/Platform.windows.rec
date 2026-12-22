@@ -1062,3 +1062,7 @@ holds: a save then a read gives the text back, over 70 rows
 ~([], "d/e/f", "914b4x") -> "done; then [d/, d/e/, d/e/f=914b4x]"
 ~([], "d/e/f", "E,ee6") -> "done; then [d/, d/e/, d/e/f=E,ee6]"
 ~([], "x", "166546") -> "done; then [x=166546]"
+
+## Platform.cpp/Library::mapped
+a library no file holds -> false
+libc.so.6 -> false

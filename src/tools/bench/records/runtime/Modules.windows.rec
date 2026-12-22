@@ -1,0 +1,10 @@
+# The rows on Windows of src/runtime/Modules.h and src/runtime/Modules.cpp, where they differ from Modules.rec's (src/tools/bench/bench.py).
+
+## Modules.cpp/Modules::sole and make
+life/engine: built true; sole "Engine"; make Engine made; make Nope throws runtime_error: "the C++ of life/engine registers no operator Nope; it registers: Engine"
+mistakes/scratch: built true; sole throws system_error: "<here>/mistakes/scratch/module.so: The specified module could not be found."; make Scratch throws system_error: "<here>/mistakes/scratch/module.so: The specified module could not be found."; make Nope throws system_error: "<here>/mistakes/scratch/module.so: The specified module could not be found."
+mistakes/wrong: built true; sole throws runtime_error: "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290); make Wrong throws runtime_error: "the C++ of mistakes/wrong registers no operator Wrong; it registers: Echo NoHelp Refuse Twin WrongName WrongType"; make Nope throws runtime_error: "the C++ of mistakes/wrong registers no operator Nope; it registers: Echo NoHelp Refuse Twin WrongName WrongType"
+nothing/here: built false; sole throws runtime_error: "nothing/here has no C++ built: <here>/nothing/here/module.so is missing"; make Here throws runtime_error: "nothing/here has no C++ built: <here>/nothing/here/module.so is missing"; make Nope throws runtime_error: "nothing/here has no C++ built: <here>/nothing/here/module.so is missing"
+wave/none: built false; sole throws runtime_error: "wave/none has no C++ built: <here>/wave/none/module.so is missing"; make None throws runtime_error: "wave/none has no C++ built: <here>/wave/none/module.so is missing"; make Nope throws runtime_error: "wave/none has no C++ built: <here>/wave/none/module.so is missing"
+wave/probe: built true; sole "Probe"; make Probe made; make Nope throws runtime_error: "the C++ of wave/probe registers no operator Nope; it registers: Probe"
+wave/wave: built true; sole "Wave"; make Wave made; make Nope throws runtime_error: "the C++ of wave/wave registers no operator Nope; it registers: Wave"
