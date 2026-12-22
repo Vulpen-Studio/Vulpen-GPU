@@ -701,6 +701,18 @@ def held(folder: Path) -> dict[str, str]:
             if (path.is_file() or path.is_dir()) and ".vulpen" not in path.parts}
 
 
+def copy_place() -> Path:
+    """A new folder for a copy of the tree: in the system's temporary folder, but on
+    Windows under this tree's out/, as MSBuild tracks no file under the temporary folder
+    (its warning MSB8029), so every build of a copy there ran each project's rules again,
+    some seventy for a view's, and took twice the time of a build of this tree."""
+    if os.name != "nt":
+        return Path(tempfile.mkdtemp(prefix="command-sweep-"))
+    place = ROOT / "out" / "sweep"
+    place.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix="", dir=place))
+
+
 def copy_tree(to: Path, jobs: str = JOBS) -> None:
     """The tree's files as they are, committed or not, but what it ignores, as a git
     repository of their own, which the build stamps its commit from and the graph finds
@@ -1774,7 +1786,7 @@ def side_by_side(made: list[Piece], copies: int, report: Path, keep: bool) -> No
 
     def work(k: int) -> None:
         mine = made[k::copies]
-        tree = Path(tempfile.mkdtemp(prefix="command-sweep-")) / "Vulpen"
+        tree = copy_place() / "Vulpen"
         print(f"copy {k + 1}: copying and building the tree in {tree}", flush=True)
         try:
             copy_tree(tree, jobs)
@@ -1924,7 +1936,7 @@ def main() -> None:
     if arguments.tree:
         tree = arguments.tree.resolve()
     else:
-        tree = Path(tempfile.mkdtemp(prefix="command-sweep-")) / "Vulpen"
+        tree = copy_place() / "Vulpen"
         print(f"copying and building the tree in {tree}", flush=True)
         copy_tree(tree)
     report = arguments.report.resolve()
