@@ -2826,14 +2826,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       remove_copy(call, editor->name(), editors_port);
       return true;
     }
+    // One a line of this frame added has bound no operator yet, so no chain's object
+    // names it: the view chains it all the same, and a script closing the copy it just
+    // split runs as the lines typed frames apart do (V08).
     if (const VP_VIEW::Graph *const graph = graph_of(held);
-        graph && spare(graph->name())) {
-      remove_graph(call, graph->name());
+        graph ? spare(graph->name()) : spare(view, held.tabs.node, graphs_port)) {
+      remove_graph(call, held.tabs.node);
       return true;
     }
     if (const VP_VIEW::Terminal *const terminal = terminal_in(held);
-        terminal && spare(terminal->name())) {
-      remove_copy(call, terminal->name(), terminals_port);
+        terminal ? spare(terminal->name())
+                 : spare(view, held.tabs.node, terminals_port)) {
+      remove_copy(call, held.tabs.node, terminals_port);
       return true;
     }
     if (const VP::Node *const pins = node_in(view, held.tabs.node);
@@ -4613,12 +4617,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A graph goes, and a graph of its desk that stays hands on what it handed on but its
-  // chain and tabs, as its place to the terminals' prompts and where it is to the menus.
+  // chain and tabs, as its place to the terminals' prompts and where it is to the menus:
+  // the last of them as the view chains them, which names one added this frame too.
   void remove_graph(VP::Call &call, const std::string graph) {
     std::string staying;
-    for (const VP_VIEW::Graph *const each : *_graphs)
-      if (each->name() != graph && owns(each->name()))
-        staying = each->name();
+    for (const std::string &each :
+         chain_to(*call.view(_view), chain_head(*call.view(_view), graph, graphs_port)))
+      if (each != graph && owns(each))
+        staying = each;
     std::vector<VP::Connection> handed;
     for (const VP::Connection &each : call.view(_view)->connections)
       if (!staying.empty() && each.from.node == graph && each.from.port != graphs_port &&
@@ -4798,6 +4804,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                  *chain, [&](const auto *each) { return owns(each->name()); }) > 1;
     };
     return owns(node) && (others(_graphs) || others(_terminals));
+  }
+
+  // So too by the view alone, for a node whose port hands a chain on: whether another
+  // member of that chain is its desk's too.
+  bool spare(const VP::View &view, std::string_view node, std::string_view port) const {
+    if (!owns(node) || !connection_from(view, node, port))
+      return false;
+    const std::vector<std::string> members =
+        chain_to(view, chain_head(view, std::string(node), port));
+    return std::ranges::count_if(members,
+                                 [&](const std::string &each) { return owns(each); }) > 1;
   }
 
   // The graph whose tabs a panel's content hands on; none for none.
