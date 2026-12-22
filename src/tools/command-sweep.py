@@ -73,6 +73,7 @@ MENUS = Path("src/runtime/recipes/vulpen/ide/menu.ini")
 RECIPES = Path("src/runtime/recipes")
 KEYMAP = Path("src/runtime/recipes/vulpen/ide/keymap.ini")
 GPU_CHOICE = Path("src/runtime/recipes/vulpen/cli/.vulpen/gpu.ini")
+RUN_LOCK = "running.lock"  # what a run holds open in its start view's .vulpen/ while it runs
 PARTS = ("sweep", "tab", "walk", "gui", "seen")
 SIZE = "1280x720"
 # The ide's window taken as an image, from the start or the frame it comes back, as no
@@ -591,8 +592,11 @@ class Copy:
         # git stops at the name it listed. Nor does a folder git empties stay empty while
         # one runs, as the agent writes its conversations' files into its .vulpen/ as it
         # goes: git then fails to remove the folder, so it cleans once more, a moment on.
+        # Nor the lock a vulpen still running holds open, which Windows deletes for no
+        # one meanwhile, so git would fail on it every time: it holds nothing, and the
+        # next run takes it as it finds it.
         clean = ["git", "clean", "-fdxq", "-e", "/out", "-e", "/projects/bf-*",
-                 "-e", "*.vulpen-tmp"]
+                 "-e", "*.vulpen-tmp", "-e", RUN_LOCK]
         for tries_left in (2, 1, 0):
             if subprocess.run(clean, cwd=self.tree, check=tries_left == 0).returncode == 0:
                 break
