@@ -442,6 +442,31 @@ void cases(Bench &bench) {
     rows.row("4. c hosted again -> " + hosted("c"));
   });
 
+  // A build of Visual Studio's has its folders checked before it starts, by the script
+  // cmake writes for that, as it checks them itself only once it read its build files:
+  // the one planted here writes a file, so a row shows whether it ran. A build without
+  // the list of stamps that Visual Studio's generators alone write runs none. The cache
+  // is tree_of's, empty: a build of a folder with none removes the script.
+  bench.check("Live.cpp/Builder, the folders checked first", [](Rows &rows) {
+    const std::filesystem::path build = planted(rows, {}) / "build";
+    const std::filesystem::path files = build / "CMakeFiles";
+    Files::save(build / "CMakeCache.txt", "");
+    Files::save(files / "VerifyGlobs.cmake",
+                "file(WRITE \"${CMAKE_CURRENT_LIST_DIR}/checked\" \"\")\n");
+    const auto built = [&](std::string_view said) {
+      Builder builder(build, "check.log");
+      builder.start({std::string(engine_target)});
+      const auto started = std::chrono::steady_clock::now();
+      while (!builder.done() && std::chrono::steady_clock::now() - started < step_most)
+        std::this_thread::sleep_for(poll_interval);
+      rows.row(std::format(
+          "{} -> checked {}", said, std::filesystem::exists(files / "checked")));
+    };
+    built("1. a build with no list of stamps");
+    Files::save(files / "generate.stamp.list", "");
+    built("2. a build with Visual Studio's list of stamps");
+  });
+
   // quit restart: asked through the port, it waits for no live build once that ended,
   // builds vulpen and the views, and says the build failed, the run going on. The port
   // and its log are made and dropped quietly, as their banners say nothing of it.
