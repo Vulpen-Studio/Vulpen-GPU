@@ -101,6 +101,9 @@ CROWD = '[node "crowd"]\nvertex_count = 3\ninstance_count = drawn\n'
 SEEN = '[node "seen"]\ninvocations = 64\n'
 DEEP = '[node "deep"]\ninvocations = 64\n'
 TALLY = '[node "tally"]\noperator = Tally\nvertex_count = 3\ninstance_count = drawn\n'
+BOTH = '[node "both"]\noperator = Both\ninvocations = 4\n'
+SKEW = '[node "skew"]\ninvocations = 4\n'
+RUNS = '[node "runs"]\noperator = Runs\ninvocations = 64\n'
 
 
 def split(fragment: str, *varyings: str) -> str:
@@ -196,6 +199,20 @@ CASES = {
                     "shapes: member size is a float at byte 12 in C++, but a float at byte 8"),
     "overflow": (HEAD + SHAPE.replace("Shapes", "Overflow"),
                  "the operator writes 8 elements of shapes, which holds 4"),
+    "both-laid-unlike": (HEAD + SKEW,
+                         ("the operator writes skews as 16-byte Skewed, but the shader "
+                          "holds 32-byte Skewed", "lay out a vec3, a mat3 and a bool unlike")),
+    "both-another": (HEAD + BOTH.replace("Both", "Mistaken"),
+                     "the operator writes pairs as 16-byte Other, but the shader holds "
+                     "16-byte Pair"),
+    "dispatch-more": (HEAD + RUNS.replace("Runs", "Greedy"),
+                      "the operator dispatches 128 invocations, more than the 64 its node "
+                      "counts"),
+    "dispatch-part": (HEAD + RUNS.replace("Runs", "Partial"),
+                      "the operator dispatches 40 invocations, which is not a multiple of "
+                      "local_size_x = 32"),
+    "dispatch-none": (HEAD + GIVE.replace("Give", "Dispatches"),
+                      "the operator dispatches, but its node runs no .comp"),
     "images": (HEAD + PICTURE.replace("Picture", "Stray"),
                "the operator fills image stray, which nothing samples"),
     "pixels": (HEAD + PICTURE.replace("Picture", "Misfilled"),
@@ -270,7 +287,7 @@ CASES = {
 WINDOWED = {"draw-writes", "draw-counts", "depth-window"}
 # Break as they run, their C++ as it cooks, so they end with 1, as a script refused does;
 # every other case ends with 2, as its view never started.
-RAN = {"overflow", "pixels"}
+RAN = {"overflow", "pixels", "dispatch-more", "dispatch-part", "dispatch-none"}
 NEVER_STARTED = 2
 
 # Recipes of manifests only, for the recipe cases: each runs as the view at its path from
@@ -432,6 +449,23 @@ def cpp(vulpen: str, folder: Path) -> str | None:
     code, output = run(vulpen, [made, "--frames", 3, "--fps", 0])
     if code != 0 or problems(output):
         return f"made: expected shapes C++ filled to reach the shader, got exit {code}:\n{output}"
+    both = view_in(folder, "both", HEAD + BOTH)
+    code, output = run(vulpen, [both, "--frames", 3, "--fps", 0])
+    if code != 0 or problems(output):
+        return (f"both: expected a struct both languages include to reach the shader, got "
+                f"exit {code}:\n{output}")
+    return None
+
+
+def dispatches(vulpen: str, folder: Path) -> str | None:
+    """Why a node's compute did not run as its C++ asked, or None: three runs a frame,
+    one of them over half its invocations, each waiting for the one before, and with no
+    run asked for, none; each node stops when the GPU counted otherwise."""
+    for name, operator in (("runs", "Runs"), ("rests", "Rests")):
+        view = view_in(folder, name, HEAD + RUNS.replace("Runs", operator))
+        code, output = run(vulpen, [view, "--frames", 5, "--fps", 0])
+        if code != 0 or problems(output):
+            return f"{name}: expected the runs its C++ asked for, got exit {code}:\n{output}"
     return None
 
 
@@ -823,6 +857,7 @@ def main() -> None:
             failed += recipes(vulpen, folder)
             for problem in (no_limit(vulpen, folder), terminal(vulpen, folder),
                             frame_block(vulpen, folder), cpp(vulpen, folder),
+                            dispatches(vulpen, folder),
                             images(vulpen, folder), sound(vulpen, folder),
                             text(vulpen, folder),
                             offscreen(vulpen, folder),

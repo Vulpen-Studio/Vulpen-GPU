@@ -8,6 +8,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 
 | File | Includes |
 | --- | --- |
+| `baseclasses/Both.h` | `<glm/vec2.hpp>` `<glm/vec3.hpp>` `<glm/vec4.hpp>` |
 | `baseclasses/Engine.cpp` | `baseclasses/Engine.h` `baseclasses/Mechanics.h` `baseclasses/Owned.h` `baseclasses/Pipelines.h` `baseclasses/Resources.h` `baseclasses/Shader.h` `baseclasses/Swapchain.h` |
 | `baseclasses/Engine.h` | `<vulkan/vulkan.h>` `baseclasses/Passes.h` |
 | `baseclasses/Fail.h` | — |
@@ -33,7 +34,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `baseclasses/examples/triangle/Triangle.vert` | — |
 | `baseclasses/examples/triangle/main.cpp` | `baseclasses/Engine.h` `baseclasses/Log.h` `baseclasses/Passes.h` `baseclasses/Pipelines.h` `baseclasses/Platform.h` `baseclasses/Shader.h` `commit.h` |
 | `main.cpp` | `commit.h` `runtime/Runtime.h` |
-| `runtime/Binder.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Bound.h` `runtime/Commands.h` `runtime/Modules.h` `runtime/Ports.h` `runtime/Schedule.h` |
+| `runtime/Binder.cpp` | `baseclasses/Fail.h` `baseclasses/Passes.h` `baseclasses/Platform.h` `runtime/Bound.h` `runtime/Commands.h` `runtime/Modules.h` `runtime/Ports.h` `runtime/Schedule.h` |
 | `runtime/Bound.h` | `baseclasses/Pipelines.h` `baseclasses/Shader.h` `runtime/Operator.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Checks.cpp` | `baseclasses/Fail.h` `runtime/Bound.h` `runtime/Schedule.h` `runtime/Text.h` |
 | `runtime/Commands.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Text.h` |
@@ -74,6 +75,7 @@ A file of the recipes (`src/runtime/recipes/`: vulpen's library and each other g
 | `baseclasses/Engine.h` | the engine by hand, for a part that asks the GPU itself |
 | `baseclasses/Resources.h` | a buffer or an image a node makes through the engine by hand, and then owns |
 | `baseclasses/GpuLayout.glsl` | the GPU layout every shader declares (RV02) |
+| `baseclasses/Both.h` | a contract's struct, written once for C++ and GLSL (RV05) |
 | `<glm/*>` | GLSL's vectors and matrices in C++, name for name |
 | `<stb_truetype.h>` | the glyph atlas the `font` part bakes |
 | `<stb_image.h>` | the picture files `shared/Picture.h` decodes, for the `picture` and `image-file` parts |

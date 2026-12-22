@@ -27,9 +27,17 @@ class Secret final : public VP::Operator {
   }
 };
 
+// Asks for a run of a compute its node does not hold, so its operator must stop.
+class Dispatches final : public VP::Operator {
+  void cook(VP::Cook &frame) override {
+    frame.dispatch(64);
+  }
+};
+
 } // namespace
 
 VP_OPERATORS(registry) {
   registry.add<Give>("Give");
   registry.add<Secret>("Secret");
+  registry.add<Dispatches>("Dispatches");
 }

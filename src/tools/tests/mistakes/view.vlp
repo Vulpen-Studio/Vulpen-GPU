@@ -48,9 +48,28 @@ param       = at=-2,4
 operator = Input
 
 # Hands take the frame it cooks in, through a connection between C++ nodes; its C++
-# also registers an operator whose output no other node can name.
+# also registers an operator whose output no other node can name, and one that asks for
+# a run of a compute the node does not hold.
 [node "give"]
 operator = Give
+
+# Writes structs its shader sums, as shape does, from the header both languages include,
+# contracts/Pair.h; its C++ also registers one that writes another struct of that size.
+[node "both"]
+operator    = Both
+invocations = 4
+
+# Writes a struct of that header which the two languages lay out unlike, so the loader
+# must refuse it.
+[node "skew"]
+invocations = 4
+
+# Runs its compute three times a frame, as its C++ asks, and stops when the GPU counted
+# other runs; its C++ also registers one that asks for no run, one for more invocations
+# than the node counts, and one for a part of a workgroup.
+[node "runs"]
+operator    = Runs
+invocations = 64
 
 # Stops unless what give handed it was written that frame; its C++ also registers an
 # operator that reads it as another type.

@@ -1,5 +1,5 @@
 #include "baseclasses/GpuLayout.glsl"
-#include "contracts/Corner.glsl"
+#include "contracts/Corner.h"
 
 layout(set = 1, binding = 0) uniform Pass {
   Corners corners; // a connection: the corners node's, one a vertex

@@ -6,6 +6,11 @@ VP::Alone
   field std::optional<std::uint32_t> image at 0
   field std::string_view refused at 8
 
+VP::Asked
+  size 16 align 8
+  field std::size_t group at 0
+  field bool kept at 8
+
 VP::Bind
   size 8 align 8
   virtual Command command(std::string_view, std::string_view)
@@ -40,6 +45,8 @@ VP::Call
   virtual std::string resolved(std::string_view) const
   virtual std::span<const NodePort> ports() const
   virtual void keep_name(std::size_t, std::string_view)
+  virtual void no_step()
+  virtual Asked asked()
 
 VP::Command
   size 4 align 4
@@ -58,6 +65,8 @@ VP::CommandPort
   virtual std::string_view current()
   virtual std::string send_typed(std::string_view, std::string_view)
   virtual std::size_t done() const
+  virtual std::string send_piped(std::string_view, std::string_view)
+  virtual std::string send_answering(const Asked &, std::span<const std::string>)
 
 VP::Cook
   size 8 align 8
@@ -88,6 +97,8 @@ VP::Cook
   virtual std::optional<std::uint32_t> preview(std::string_view, std::string_view)
   virtual bool crashed_before() const
   virtual Alone preview_alone(std::string_view, std::string_view, glm::uvec2, std::string_view)
+  virtual File file(std::string_view)
+  virtual void dispatch(std::uint32_t)
 
 VP::Cost
   size 64 align 8
@@ -104,10 +115,11 @@ VP::Cost
   field bool warns at 57
 
 VP::Element
-  size 40 align 8
+  size 48 align 8
   field std::size_t size at 0
   field std::string_view type at 8
   field std::span<const Member> members at 24
+  field const char * named at 40
 
 VP::Event
   size 64 align 8
@@ -137,6 +149,9 @@ VP::FilePort
   virtual void make(std::string_view)
   virtual std::span<const Moved> moved() const
   virtual std::uint64_t version(File)
+  virtual std::string first_bytes(std::string_view, std::size_t)
+  virtual bool linked(std::string_view)
+  virtual View as_written(std::string_view)
 
 VP::InputPort
   size 8 align 8
@@ -181,6 +196,7 @@ VP::Operator
   virtual void bind(Bind &)
   virtual void cook(Cook &)
   virtual void command(Call &)
+  virtual void end(FilePort &)
 
 VP::ProcessPort
   size 8 align 8

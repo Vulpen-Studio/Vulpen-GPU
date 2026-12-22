@@ -41,6 +41,7 @@ struct NodePort;
 struct Offscreen;
 struct Pass;
 struct PixelFormat;
+struct Runs;
 struct View;
 // What a schedule holds of each node, of each object a connection between C++ nodes
 // carries, and of each image a node's C++ filled, in runtime/Bound.h, which includes none
@@ -328,6 +329,9 @@ private:
   std::vector<Pass> _passes;
   std::vector<std::size_t> _passed; // by _passes, its node's place in _bound
   std::vector<std::size_t> _landed; // by _passes, its place among the frame's
+  // What each dispatch's C++ asks it to run in a frame, which its bound and its pass
+  // point at; its room is kept between frames, so a frame allocates nothing (CPP10).
+  std::vector<std::unique_ptr<Runs>> _runs;
   std::vector<Cost> _costs;         // by _bound
   std::vector<NodePort> _ports;     // by _bound, each node's in turn
   bool _retired = false;
