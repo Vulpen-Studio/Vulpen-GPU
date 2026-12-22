@@ -142,6 +142,8 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 constexpr std::string_view number_end = ".";
 // What gives a hidden panel its room again, where a docking seats it.
 constexpr std::string_view panel_show = "panel show";
+// What gives a node the keys, where the keys part reads them.
+constexpr std::string_view focus_command = "focus";
 // After a conversation's tab while rows came to it behind another, as ai #3*, as an
 // editor's tab marks a file changed since saved; it goes once the tab shows. And after
 // one whose claude asks the person, as type asks names it, while it asks.
@@ -5100,13 +5102,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Where a begun line of a conversation goes: to the terminal holding its tab in the
-  // desk shown, else to the terminal of the desk shown, which takes the tab from any
-  // other holding it, as a conversation goes where a person goes on in it; each named in
-  // its chats param by a line of this one, as a command has one owner, and one whose own
-  // tab talked in it names none in its own param, the tab its terminal again, as type end
-  // leaves it, so the param never names a conversation the terminal let go. Each
-  // terminal's params are read in the view as the lines so far left it, so a second line
-  // in a frame finds what the first sent, before the terminals bind again.
+  // desk shown, brought forward where another was typed in, so the person goes on there
+  // rather than in a tab that hid; else to the terminal of the desk shown, which takes
+  // the tab from any other holding it, as a conversation goes where a person goes on in
+  // it; each named in its chats param by a line of this one, as a command has one owner,
+  // and one whose own tab talked in it names none in its own param, the tab its terminal
+  // again, as type end leaves it, so the param never names a conversation the terminal
+  // let go. Each terminal's params are read in the view as the lines so far left it, so a
+  // second line in a frame finds what the first sent, before the terminals bind again.
   template <class Find>
   VP_VIEW::Terminal &
   chat_target(VP::Call &call, const Find &view_of, VP_VIEW::Terminal &here) {
@@ -5117,8 +5120,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string_view current = call.commands().current();
     for (VP_VIEW::Terminal *const each : *_terminals)
       if (lists(each->chats_in(*view), chat) &&
-          desk_holds(view_of, each->project(), current))
+          desk_holds(view_of, each->project(), current)) {
+        if (each != &here)
+          bring_forward(call, *each);
         return *each;
+      }
     for (VP_VIEW::Terminal *const each : *_terminals) {
       // Read again for each: a line sent replaced the view.
       const VP::View &now = *call.view(_own_view);
@@ -5136,6 +5142,26 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         call.commands().send(param_line(each->name(), own_param, {}));
     }
     return here;
+  }
+
+  // The terminal holding the tab of a conversation a line typed in another named, as
+  // ai #3: it takes the keys, so the next words go where that tab shows, and the panel
+  // holding it shows where it hid, as panel show gives it its room again, one maximized
+  // beside it having left it none; the tab stays where it is.
+  void bring_forward(VP::Call &call, const VP_VIEW::Terminal &terminal) const {
+    const std::vector<VP::Usage> usages = call.commands().usages();
+    const auto offers = [&](std::string_view command) {
+      return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
+        return usage.usage.starts_with(command);
+      });
+    };
+    const VP_VIEW::Rect area = terminal.drawn().area;
+    if ((area.extent.x == 0 || area.extent.y == 0) && offers(panel_show))
+      call.commands().send(
+          std::format("{}: {} {}", _own_view, panel_show, terminal.name()));
+    if (offers(focus_command))
+      call.commands().send(
+          std::format("{}: {} {}", _own_view, focus_command, terminal.name()));
   }
 
   // type end: each terminal holding the conversation's tab names the rest in its chats
