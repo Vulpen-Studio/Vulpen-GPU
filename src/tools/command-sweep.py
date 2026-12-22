@@ -132,10 +132,12 @@ READ_AGAIN = re.compile(r"read .* again, as it changed on disk")
 BARE = re.compile(r"\{!!!\} (?:map::at|unordered_map::at|vector::|basic_string|array::at"
                   r"|std::|bad_optional_access|bad_variant_access|stoi|stod|stoul"
                   r"|filesystem error|Invalid argument$|invalid argument$)")
-# A refusal of words as naming nothing, which Tab should not have offered.
-NOTHING = re.compile(r"no node|no view is named|is no node|unknown|holds no|no connection"
-                     r"|no file|no recipe|is no project's name|no param|is not open"
-                     r"|is no panel")
+# A refusal of words as naming nothing, which Tab should not have offered. "holds no" as
+# a word of its own: a conversation that holds nothing yet is named rightly, as the chat
+# menu's fork and clear say of one claude was not asked in.
+NOTHING = re.compile(r"no node|no view is named|is no node|unknown|holds no\b"
+                     r"|no connection|no file|no recipe|is no project's name|no param"
+                     r"|is not open|is no panel")
 
 
 # Lines that may work and answer nothing (RV10): those a front end sends at a high rate,
