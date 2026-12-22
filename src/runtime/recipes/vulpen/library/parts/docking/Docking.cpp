@@ -1890,7 +1890,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       docking.close(call, panel, call.is(_close_force));
       docking.name_added(call);
     } else if (call.is(_focus)) {
-      call.no_step(); // where a person looks, as a switch
       docking.focus(call, panel);
     } else if (call.is(_list_command)) {
       call.no_step();
@@ -2035,6 +2034,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (!named.empty() && std::ranges::find(kinds, named) == kinds.end())
         kinds.push_back(named);
     }
+    // A kind added back is a step, as panel show's is: with none, an undo of a line
+    // before it would meet nodes and connections no step holds, and be refused (F-379).
     if (kind.empty() && left_out(word)) {
       const std::string line = adding(word);
       send(call, line);
@@ -2045,6 +2046,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                              word));
       return;
     }
+    call.no_step(); // where a person looks, as a switch
     if (kind.empty())
       throw std::runtime_error(std::format(
           "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
