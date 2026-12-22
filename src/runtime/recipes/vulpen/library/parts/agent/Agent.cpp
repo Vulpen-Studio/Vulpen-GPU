@@ -115,6 +115,60 @@ std::string_view after_first(std::string_view text) {
   return end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
 }
 
+// What begins and ends code in Claude's words, as Markdown fences it, which ai copy
+// takes without its fences.
+constexpr std::string_view fence_mark = "```";
+
+bool fences(std::string_view row) {
+  const std::size_t start = row.find_first_not_of(' ');
+  return start != std::string_view::npos && row.substr(start).starts_with(fence_mark);
+}
+
+// The newest answer a conversation's log holds, as ai copy takes it: the rows after the
+// words asked last and the row saying they were asked, but each step, what it printed,
+// each line claude ran and what that answered, so the words are left as claude wrote
+// them, parted by one blank row at most. A row between fences stays whatever it starts
+// with, as code may start as a step does.
+std::vector<std::string_view> answer_rows(std::span<const std::string> rows) {
+  const std::string asked = std::format("{}{} ", ran_mark, ai_word);
+  std::size_t from = rows.size();
+  while (from > 0 && !rows[from - 1].starts_with(asked))
+    --from;
+  if (const auto receipt = std::ranges::find_if(
+          rows.subspan(from),
+          [](const std::string &row) { return row.starts_with(step_mark); });
+      receipt != rows.end())
+    from = static_cast<std::size_t>(receipt - rows.begin()) + 1;
+  std::vector<std::string_view> kept;
+  bool fenced = false;
+  bool ran = false; // within a line claude ran and its answer, which a blank row ends
+  for (const std::string &row : rows.subspan(from)) {
+    if (!fenced && !fences(row)) {
+      ran = !row.empty() && (ran || row.starts_with(ran_mark));
+      if (ran || row.starts_with(step_mark) || row.starts_with(result_mark) ||
+          (row.empty() && (kept.empty() || kept.back().empty())))
+        continue;
+    }
+    fenced = fences(row) ? !fenced : fenced;
+    kept.push_back(row);
+  }
+  while (!kept.empty() && kept.back().empty())
+    kept.pop_back();
+  return kept;
+}
+
+// The rows between the last pair of fences an answer holds; none where it fences none.
+std::span<const std::string_view> last_code(std::span<const std::string_view> answer) {
+  std::span<const std::string_view> code;
+  for (std::size_t at = 0, open = answer.size(); at < answer.size(); ++at)
+    if (fences(answer[at])) {
+      if (open < answer.size())
+        code = answer.subspan(open + 1, at - open - 1);
+      open = open < answer.size() ? answer.size() : at;
+    }
+  return code;
+}
+
 // "Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened
 // unto you:" Matthew 7:7
 
@@ -213,6 +267,8 @@ class Agent final : public VP::Operator {
       return show_changes(call, only);
     if (rest.empty() && word == "revert")
       return take_back(call, only);
+    if (rest.empty() && word == "copy")
+      return copy_answer(call, only);
     if (rest.empty() && word == remote_word)
       return go_remote(call, only);
     if (rest.empty() && word == back_word)
@@ -465,6 +521,8 @@ class Agent final : public VP::Operator {
   // and is tried again, and ai refuses naming it, rather than the node stopping (A02).
   void cook(VP::Cook &frame) override {
     _seen.keep(frame.commands().log(), _own);
+    if (const std::optional<std::string> text = std::exchange(_copy, std::nullopt))
+      frame.input().copy(*text);
     const auto now = std::chrono::steady_clock::now();
     if (now - _looked < look_every)
       return;
@@ -768,6 +826,30 @@ class Agent final : public VP::Operator {
                        std::ranges::count(selected, '\n'),
                        selected,
                        words);
+  }
+
+  // ai copy: the newest answer of the conversation, the one named or the one the view
+  // goes on in, as its log holds it: the code it holds last between fences, as that is
+  // what a person pastes, else its words whole. The next frame copies it, as a call
+  // reaches no clipboard (V05).
+  void copy_answer(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    const Chat *const chat = _chats.find(number);
+    if (!chat)
+      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+    const std::vector<std::string_view> answer = answer_rows(chat->said.rows());
+    const std::span<const std::string_view> code = last_code(answer);
+    const std::span<const std::string_view> rows = code.empty() ? answer : code;
+    if (rows.empty())
+      throw std::runtime_error(std::format(
+          "#{} holds no answer to copy yet; `ai <words>` asks in it", number));
+    _copy = VP::joined(rows, "\n");
+    begin(call.commands(), number);
+    call.reply(std::format("copied {} of #{}'s newest answer, {} row{}",
+                           code.empty() ? "the words" : "the code last",
+                           number,
+                           rows.size(),
+                           rows.size() == 1 ? "" : "s"));
   }
 
   // ai diff: what the newest turn of the conversation, the one named or the one the view
@@ -1568,6 +1650,7 @@ class Agent final : public VP::Operator {
   bool _asked_here = false;
   std::optional<std::chrono::steady_clock::time_point> _usage_asked;
   std::string _status;
+  std::optional<std::string> _copy; // what ai copy took, which the next frame copies
 };
 
 } // namespace

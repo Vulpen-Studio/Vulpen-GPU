@@ -34,7 +34,7 @@ constexpr std::array<Form, 2> forms{
       "asks in conversation n; alone, goes back to it and shows the card, as ai "
       "alone does, its log after it where this view showed none of it; a number none "
       "holds starts one"}}};
-constexpr std::array<Form, 17> options{
+constexpr std::array<Form, 18> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
      {"ai end",
       "turns the terminal tab talking in the conversation back into the terminal, its "
@@ -50,6 +50,9 @@ constexpr std::array<Form, 17> options{
      {"ai revert",
       "takes back the changes of the conversation's newest turn not taken back yet, "
       "keeping what changed beside its lines since"},
+     {"ai copy",
+      "copies the conversation's newest answer, to paste anywhere: the code it holds "
+      "last between fences, else its words whole, without its steps"},
      {"ai remote",
       "goes on with the conversation in a claude code of its own in the background, "
       "which the claude app and claude.ai reach by remote control while the machine is "
