@@ -893,7 +893,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         _sticky.emplace_back(word);
     }
     // The app's words for what the first sticky word talks to, none without them: the
-    // word after it that starts a conversation, as ai new, which words typed in the own
+    // word after it that starts a conversation, as ai /new, which words typed in the own
     // tab start one with, unless a tab it started so here holds nothing yet; and the one
     // a problem's row offers at its right while the pointer is over it, as ai fix, whose
     // press begins that line with the problem's rows after it, for the person to send as
@@ -1025,14 +1025,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _name_chat =
         node.command("type name <value>...",
                      "names the tab of a conversation, its mark first, as #3 reddit "
-                     "post, whose tab then reads reddit post #3, wherever a terminal "
-                     "holds it; a press on it still sends its line, as ai #3; the mark "
-                     "alone gives the tab that line to read again");
+                     "post, which its tab then reads, wherever a terminal holds it; a "
+                     "press on it still sends its line, as ai #3; the mark alone gives "
+                     "the tab that line to read again");
     _new = node.command("cli new",
                         "adds a terminal, a command line more, at the right of the one "
                         "a line typed goes to, its rows and its line its own, and gives "
                         "it the keys, as that one's panel moved to its own right edge "
-                        "does; its tab's x lets it go, and ai new starts a conversation "
+                        "does; its tab's x lets it go, and ai /new starts a conversation "
                         "in a tab instead");
   }
 
@@ -2154,18 +2154,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A conversation's tab's label: its line, as ai #3, or, where type name named it, its
-  // name before its number, as reddit post #3, so a row of tabs says what each is about
-  // and still which number a line names it by; marked while its claude asks the person,
-  // and while rows came to it behind another tab, that mark last, which its turn done
-  // lights, and its claude asking.
+  // number and its name, as #3 reddit post, the number first so a row of tabs lines up
+  // by what a line names each by, then what it is about; marked while its claude asks
+  // the person, and while rows came to it behind another tab, that mark last, which its
+  // turn done lights, and its claude asking.
   std::string chat_label(std::size_t chat, bool unseen) const {
     const auto named = _chat_names.find(chat);
-    return std::format("{}{}{}",
-                       named == _chat_names.end()
-                           ? chat_line(chat)
-                           : std::format("{}{}{}", named->second, tag_start, chat),
-                       asks(chat) ? asks_mark : "",
-                       unseen ? unseen_mark : "");
+    return std::format(
+        "{}{}{}",
+        named == _chat_names.end()
+            ? chat_line(chat)
+            : std::format("{}{} {}", conversation_mark, chat, named->second),
+        asks(chat) ? asks_mark : "",
+        unseen ? unseen_mark : "");
   }
 
   // Control with z takes the line's last edit back, and with shift too makes it again;
@@ -2558,7 +2559,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // A line whose kept sticky head, as ai #2, a person typed a command of the sticky word
-  // over, as ai #1, ai new or ai alone: the command as typed, since sent behind the head
+  // over, as ai #1, ai /new or ai alone: the command as typed, since sent behind the head
   // it would be words asked in a new conversation, at a cost. Words to someone that
   // start with the word stay as typed, where the head says.
   std::string typed_over(VP::Cook &frame, std::string line) const {
@@ -2579,9 +2580,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // conversation this terminal holds a tab of, as ai #3 and words, in that tab, and the
   // line a press on the own tab sends in the own tab; words typed in the own tab after a
   // sticky word, as ai and a question, in the conversation it talks in, or in one
-  // started for them, as ai new starts one, which it talks in from now, the line naming
+  // started for them, as ai /new starts one, which it talks in from now, the line naming
   // it; any other where it was typed. So a terminal becomes a conversation where it is,
-  // its rows kept, and ai new alone adds a tab beside it.
+  // its rows kept, and ai /new alone adds a tab beside it.
   std::string in_its_tab(VP::Cook &frame, const std::string &line) {
     if (!_window || _finder)
       return line;
@@ -2678,19 +2679,27 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Whether a line's words after its sticky word are words to someone, as ai and a
-  // question, rather than a word a usage of its own starts with, as ai new and ai model,
-  // or a command of what the sticky word talks to, as ai /usage.
+  // question, or ai new terminals should open at the right, rather than a command of
+  // what the sticky word talks to: one after its mark, as ai /new and ai /usage, a word
+  // a usage of its own starts with, or, without its mark, the word of a marked usage
+  // alone or the whole of one, as ai new and ai model sonnet, which could ask nothing.
   static bool asks_words(std::span<const VP::Usage> usages,
                          std::span<const std::string_view> words) {
     if (words[1].starts_with(command_mark))
       return false;
     return std::ranges::none_of(usages, [&](const VP::Usage &usage) {
       const std::vector<std::string_view> its = VP::words_in(usage.usage);
-      return its.size() > 1 && its[0] == words[0] && its[1] == words[1];
+      if (its.size() < 2 || its[0] != words[0])
+        return false;
+      if (its[1] == words[1])
+        return true;
+      return its[1].starts_with(command_mark) && its[1].substr(1) == words[1] &&
+             (words.size() == 2 ||
+              std::ranges::equal(std::span(its).subspan(2), words.subspan(2)));
     });
   }
 
-  // A conversation started for words typed in the own tab, as ai new starts it: its
+  // A conversation started for words typed in the own tab, as ai /new starts it: its
   // number, from the line begun that brings it here, which the own tab talks in from
   // now; 0 where none came here.
   std::size_t started(VP::Cook &frame, std::string_view word) {
@@ -3014,7 +3023,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (!shared.starts_with(word))
       return list(candidates, 0);
     const std::size_t typed = shared.size(); // the word at the caret, as completed
-    const std::size_t name = shared.find_last_of(separators) + 1; // 0 for no folder
+    // Where the folder they share ends; 0 for none, nor for a / a word starts with, as
+    // /model, which is the word's own.
+    const std::size_t parted = shared.find_last_of(separators);
+    const std::size_t name =
+        parted == std::string_view::npos || parted == 0 ? 0 : parted + 1;
     const bool goes_on = shared.ends_with('/') || shared.ends_with(word_equals);
     _field.line.insert(_field.caret, shared.substr(word.size()));
     _field.caret += typed - word.size();
@@ -5226,7 +5239,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     call.reply(std::format("added a terminal at the {} of {}", new_side, held));
   }
 
-  // type name: the name a conversation's tab reads before its number, in every terminal,
+  // type name: the name a conversation's tab reads after its number, in every terminal,
   // as any may hold its tab or come to; the mark alone takes it away. A node sends it
   // again as it beats, as a terminal made anew holds none, so one unchanged names no tab
   // anew.

@@ -42,7 +42,7 @@ constexpr std::string_view about = ".about";
 // sort as typed, as wide as any count, which the bridge hands Claude Code as typed until
 // the answer ends.
 constexpr std::string_view typed_kind = ".typed";
-// What tells a turn's bridge to end Claude's run, as ai stop does.
+// What tells a turn's bridge to end Claude's run, as ai /stop does.
 constexpr std::string_view stop_kind = ".stop";
 constexpr std::size_t typed_digits = std::numeric_limits<std::size_t>::digits10 + 1;
 // A run that starts clears the mailboxes whose beat stopped ten minutes ago, as every run

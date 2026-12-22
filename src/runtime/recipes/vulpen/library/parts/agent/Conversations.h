@@ -181,7 +181,7 @@ std::string ago(std::int64_t moment) {
 
 // The card's rows of the conversations held, the current one marked: the newest a row
 // each, their columns as wide whatever they hold and their first words last, after the
-// name ai name gave one, as names holds it for each listed, so as the terminal narrows
+// name ai /name gave one, as names holds it for each listed, so as the terminal narrows
 // only they wrap, under themselves; the rest by their numbers. The file counts the turns
 // that ended, so a turn that answers now counts too, said so, as the card's state rows
 // above say claude answers in it.
@@ -302,7 +302,7 @@ public:
   }
 
   // A conversation as it is asked in or answered goes first, newest; a turn more once an
-  // answer ends; the words that began it stay its first, those first asked in one ai new
+  // answer ends; the words that began it stay its first, those first asked in one ai /new
   // started with none.
   void remember(VP::FilePort &files, Conversation now, bool turned) const {
     std::vector<Conversation> held = this->held(files);
@@ -380,7 +380,7 @@ public:
     return currents;
   }
 
-  // A setting a conversation took of its own, as ai model set in it, a row of its
+  // A setting a conversation took of its own, as ai /model set in it, a row of its
   // settings file each, as model opus; empty for one it took none of.
   std::string
   setting(VP::FilePort &files, std::size_t number, std::string_view key) const {

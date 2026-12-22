@@ -811,7 +811,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "its one pin, gets an empty one beside it, which graph pin "
                          "fills; into its own middle, as its plus, a panel gets a new "
                          "tab: a graph's a copy, a terminal's a new conversation's, as "
-                         "ai new starts one, an "
+                         "ai /new starts one, an "
                          "editor's a file with no name yet, an "
                          "output panel empty pins; given a node a panel holds, as a "
                          "desk, moves that node, out of its stack too, shown or not, "
@@ -3463,7 +3463,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A tab of the panel's kind, as its plus adds one, showing, stacked with what it holds:
   // a copy of the graph it shows; in a terminal a new
-  // conversation's, as its line starting one, ai new, makes, never a second terminal, so
+  // conversation's, as its line starting one, ai /new, makes, never a second terminal, so
   // a tab is in one place; in an editor a file with no name yet; each taking the keys;
   // in an output panel empty pins, which graph pin fills.
   void add_tab(VP::Call &call, const std::string &panel) {

@@ -44,7 +44,7 @@ struct Chat {
   bool answering = false;
   std::string used;     // what that turn wrote so far, as the bridge counts it, as 2.1k
   std::string asked;    // the first line of the words that turn answers
-  std::string question; // the stem of what Claude asks, while it waits for ai yes or no
+  std::string question; // the stem of what Claude asks, while it waits for ai /yes or /no
   std::string asking;   // and what it asks to do
   std::vector<std::string> details; // and all it would do, as the question showed it
   std::size_t replay = 0;           // its rows the next look shows again
@@ -67,13 +67,13 @@ bool answers(const Chat &chat) {
 std::string state(const Chat &chat) {
   if (!chat.question.empty())
     return std::format(
-        "claude asks to {}: `ai #{} yes`, or `ai #{} no <words>` with what "
+        "claude asks to {}: `ai #{} /yes`, or `ai #{} /no <words>` with what "
         "to do instead",
         chat.asking,
         chat.number,
         chat.number);
   if (chat.answering)
-    return std::format("claude answers \"{}\" in #{}; `ai #{} stop` ends it",
+    return std::format("claude answers \"{}\" in #{}; `ai #{} /stop` ends it",
                        chat.asked,
                        chat.number,
                        chat.number);
@@ -151,7 +151,7 @@ public:
     _flying.push_back({std::move(turn), number});
   }
 
-  // Whether a turn whose name starts so flies for the conversation, as ai remote's
+  // Whether a turn whose name starts so flies for the conversation, as ai /remote's
   // while its bridge starts it.
   bool flies(std::size_t number, std::string_view named) const {
     return std::ranges::any_of(_flying, [&](const Flying &each) {
@@ -201,10 +201,10 @@ public:
     return most + 1;
   }
 
-  // The conversation a bare ai yes, no or stop acts in: the one the view goes on in, when
-  // it does what the word acts on, else the only one shown in the view that does; none
-  // for none, and refused naming them where several do, so a word never acts in a
-  // conversation the person did not mean. One named, as ai #3 stop names it, alone.
+  // The conversation a bare ai /yes, /no or /stop acts in: the one the view goes on in,
+  // when it does what the word acts on, else the only one shown in the view that does;
+  // none for none, and refused naming them where several do, so a word never acts in a
+  // conversation the person did not mean. One named, as ai #3 /stop names it, alone.
   Chat *pick(std::string_view view,
              bool (*does)(const Chat &),
              std::string_view word,
@@ -224,7 +224,7 @@ public:
         numbers.push_back(chat->number);
       }
     if (numbers.size() > 1)
-      throw std::runtime_error(std::format("{} {}; `ai #{} {}` acts in #{} alone",
+      throw std::runtime_error(std::format("{} {}; `ai #{} /{}` acts in #{} alone",
                                            named(numbers),
                                            verb,
                                            numbers.front(),

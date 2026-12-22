@@ -22,7 +22,7 @@
       link, or why not.
   agent.py back MAILBOX TURN NUMBER
       Ends conversation NUMBER's background Claude Code, and says in it, as TURN, what
-      was asked there, keeping what it changed as one turn, for ai diff and ai revert.
+      was asked there, keeping what it changed as one turn, for ai /diff and ai /revert.
   agent.py job FILE
       Runs the job FILE names, apart from any turn, as the tool job starts it: its
       output into its log; once it ends, tells the conversation that started it, and
@@ -69,11 +69,11 @@ Beside the mailboxes, each conversation's N.turns holds a row for each turn that
 files in a git repository: the working tree before and after it as git trees, the after
 holding only the files the turn's own tools wrote, its commit on the conversation's
 history, refs/vulpen/ai/<key>/N in that repository, and the repository's top; N.diff
-holds the newest such turn's changes, for ai diff, and N.remote, while it goes on
+holds the newest such turn's changes, for ai /diff, and N.remote, while it goes on
 remotely, what brings it back. In jobs/
 beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
-while ai jobs stop asks it to.
+while ai /jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), saved (the files the person
                saved, as the saves line answers them), answer (yes or no, and why)
@@ -121,7 +121,7 @@ READS_WAIT = 1.0
 # shows in its place the change it made, as diff rows, but its error.
 RESULT_ROWS = 4
 # An edit's or a write's diff rows under its step, as Claude Code's own editors show a
-# change as it lands; past them, the rest counted, which ai diff opens whole.
+# change as it lands; past them, the rest counted, which ai /diff opens whole.
 DIFF_ROWS = 24
 RESULT_MARK = "\u2502 "
 STEP_MARK = "\u00b7 "  # before a step's row, as the part marks it
@@ -143,7 +143,7 @@ API_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 # person's own setting.
 INHERITED = ("CLAUDE_EFFORT",)
 # Claude Code takes this before its --effort, so while the part's effort param names a
-# level it goes too, or ai effort would set what nothing reads (A02); left to Claude
+# level it goes too, or ai /effort would set what nothing reads (A02); left to Claude
 # Code, it stays, as the person's own choice.
 EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
 # Set for Claude Code, so each Bash step starts in the turn's folder, where the terminal
@@ -175,7 +175,7 @@ SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
 WROTE = ".wrote"
 BASH_BEFORE = ".bash"  # the snapshot before a Bash line of the turn, until after it
 # A file the person saved in one of Vulpen's editors while a Bash line ran is theirs,
-# whatever wrote it last, so ai revert never takes their save back. The part hands on
+# whatever wrote it last, so ai /revert never takes their save back. The part hands on
 # what the saves line answers, a row a file, from where Vulpen started, and when, in UTC.
 # The line counts from a little before its snapshot was written, as git read the tree
 # meanwhile. The part answers at its next look, within a tenth of a second; a run that
@@ -314,7 +314,7 @@ ARCHITECTURE = [
 CLAUDE_TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
 LEAN, FULL = "lean", "full"
 PLAN_TOOL = "ExitPlanMode"
-PLAN_LINES = 80  # of a plan, as the person reads it whole before ai yes
+PLAN_LINES = 80  # of a plan, as the person reads it whole before ai /yes
 # Of what each recipe's manifest says of it first, this many characters, cut at a
 # sentence: enough to pick one; its view.vlp holds the rest.
 RECIPE_SAID = 420
@@ -332,7 +332,7 @@ LEFT_TO_CLAUDE = "default"
 OWN_COMMAND = re.compile(r"/[a-z][a-z0-9-]*(\s|$)")
 # What a request holds of the context, as Claude Code's /context counts it.
 HELD = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-# A turn the part names so runs beside the answer, as ai usage starts: on a copy of the
+# A turn the part names so runs beside the answer, as ai /usage starts: on a copy of the
 # conversation Claude Code keeps nowhere, so it never writes into the one the answer
 # writes, nor names its own as the conversation's.
 ASIDE = "aside-"
@@ -967,7 +967,7 @@ def bash_watch(box: Path, turn: str, work: str, when: str) -> None:
                 "person, and say what to change.")}}))
         return
     # A snapshot no after closed is a line that never ran, as a rule of the person's
-    # refused it: an ai no drops its own, and a line that failed ends as one that ran.
+    # refused it: an ai /no drops its own, and a line that failed ends as one that ran.
     if when == "before":
         (box / f"{turn}{BASH_BEFORE}").unlink(missing_ok=True)
     now = snapshot(work)
@@ -1080,7 +1080,7 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
         tree, tangled = own_tree(top, before[1], after[1], mine, owned_files)
         left = (f"· could not tell #{chat}'s lines of {clipped(', '.join(tangled))} from "
                 "lines another changed at or beside them, so "
-                f"`ai #{chat} revert` leaves those as they are\n" if tangled else "")
+                f"`ai #{chat} /revert` leaves those as they are\n" if tangled else "")
         after = (top, tree)
         if after[1] == before[1]:
             return left
@@ -1100,8 +1100,8 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
     kept = f"; git log {history(box.parent, chat)} holds its history" if commit else ""
     # Each from where Vulpen started, as a press on one reads it.
     named = [shortened(str(Path(top) / file), start) if start else file for file in files]
-    return (f"· changed {clipped(', '.join(named))}: `ai #{chat} diff` shows how, "
-            f"`ai #{chat} revert` takes it back{kept}\n{left}")
+    return (f"· changed {clipped(', '.join(named))}: `ai #{chat} /diff` shows how, "
+            f"`ai #{chat} /revert` takes it back{kept}\n{left}")
 
 
 def history(chats: Path, number: str) -> str:
@@ -1153,7 +1153,7 @@ def committed(top: str, number: str, tree: str, parent: str, message: str) -> st
 
 
 def pruned_histories(box: Path) -> None:
-    """Deletes the history of each number whose N.turns is gone, as ai remove, the
+    """Deletes the history of each number whose N.turns is gone, as ai /remove, the
     conversation's end after 30 days or a number given again removed it: in each
     repository a row of N.turns names, and the one the run started in."""
     chats = box.parent
@@ -1216,7 +1216,7 @@ def taken_back(box: Path, number: str) -> str:
     except subprocess.CalledProcessError:
         if not snapshot_gone(top, before, after):
             raise
-        shown = (f"`ai #{number} diff` shows what it changed: take that back by hand"
+        shown = (f"`ai #{number} /diff` shows what it changed: take that back by hand"
                  if (folder / f"{number}.diff").is_file() else "take it back by hand")
         return (f"· did not take back #{number}'s turn: its snapshot is gone, as git "
                 f"pruned it; {shown}, or ask claude")
@@ -1364,7 +1364,7 @@ def went_remote(box: Path, turn: str) -> str:
     written(box.parent / f"{chat}{REMOTE}",
             "".join(f"{key} {value}\n" for key, value in record.items()))
     return (f"· #{chat} goes on remotely, as {name} in the Claude app, or at {link}; "
-            f"`ai #{chat} back` brings it here, with what it did there")
+            f"`ai #{chat} /back` brings it here, with what it did there")
 
 
 def claude_says(command: list[str], work: str = "",
@@ -1455,7 +1455,7 @@ def back(box: Path, turn: str, number: str) -> None:
 
 
 def came_back(box: Path, number: str) -> str:
-    """The conversation's background Claude Code ended, whatever it did, as ai stop ends
+    """The conversation's background Claude Code ended, whatever it did, as ai /stop ends
     an answer; what was asked there said; and what its own tools changed since it went
     kept as one turn of the conversation. Then its record goes, so it takes turns here
     again."""
@@ -2165,7 +2165,7 @@ def close(process: subprocess.Popen, typed: dict):
 
 
 def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):
-    """Ends the run on ai stop, or once Vulpen stops beating, as nobody reads it then.
+    """Ends the run on ai /stop, or once Vulpen stops beating, as nobody reads it then.
     Beats for the turn meanwhile, so the part knows its bridge still lives."""
     stop = box / ".agent" / f"{turn}.stop"
     beating = Beating(box)
@@ -2489,12 +2489,12 @@ def diff_shown(given: dict, was: str | None = None) -> list[str]:
             for row in edit_rows(given, was) or []]
     if len(rows) > DIFF_ROWS + 1:
         rows = rows[:DIFF_ROWS] + [f"... {len(rows) - DIFF_ROWS} more lines: "
-                                   "`ai diff` opens the turn's change whole"]
+                                   "`ai /diff` opens the turn's change whole"]
     return rows
 
 
 def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
-    """All a question asks to do, as the person reads it before ai yes: an edit's change as
+    """All a question asks to do, as the person reads it before ai /yes: an edit's change as
     diff rows; a command's or a plan's lines whole; else the tool's input."""
     rows = edit_rows(given)
     text = given.get("command") or given.get("plan") or json.dumps(given, indent=1)
@@ -2784,7 +2784,7 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
     if len(running) >= JOBS_MOST:
         return (f"jobs {', '.join(map(str, running))} run, and at most {JOBS_MOST} run at "
                 "once: wait for one to end, or ask the person to stop one with "
-                "`ai jobs stop <n>`"), True
+                "`ai /jobs stop <n>`"), True
     start = os.environ.get("VULPEN_WORK") or os.getcwd()
     then = " ".join(str(arguments.get("then", "")).split())
     number = max(job_numbers(folder), default=0)
@@ -2806,7 +2806,7 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
                       str(folder / f"{number}.job")], cwd=start, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
     post(box, "say", f"{os.environ.get('VULPEN_TURN', '')}\n· started job {number}, "
-                     f"{clipped(command)}: `ai jobs {number}` opens its log")
+                     f"{clipped(command)}: `ai /jobs {number}` opens its log")
     return (f"Started job {number}; its output goes to {folder / f'{number}.log'}, "
             "which Read reads: a shell line naming .vulpen is refused. "
             + ("Once it ends, this conversation is asked what then says. "
@@ -2816,8 +2816,8 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
 
 def run_job(file: Path) -> None:
     """The job's command in its folder, in a process group of its own, so a stop ends
-    what it started too; its runner beating meanwhile, so ai jobs tells a job that runs
-    from one whose runner ended without its end. Stopped where ai jobs stop asks, or past
+    what it started too; its runner beating meanwhile, so ai /jobs tells a job that runs
+    from one whose runner ended without its end. Stopped where ai /jobs stop asks, or past
     its hours or its log's size; its end written whatever happened, then told."""
     head, _, command = file.read_text(encoding="utf-8").partition("\ncommand\n")
     fields = fields_of(head.splitlines())
@@ -2836,7 +2836,7 @@ def run_job(file: Path) -> None:
                     beaten = time.monotonic()
                     written(folder / f"{number}.beat", str(int(time.time())))
                 if taken(stop) is not None:
-                    how = "was stopped by ai jobs stop"
+                    how = "was stopped by ai /jobs stop"
                 elif time.monotonic() - began > JOB_HOURS * 60 * 60:
                     how = f"was stopped past {JOB_HOURS} h"
                 elif log_path.stat().st_size > JOB_LOG_MOST:
@@ -2875,7 +2875,7 @@ def told_end(folder: Path, fields: dict[str, str], number: str, how: str,
              seconds: float) -> None:
     """The job's end, to the run that holds the conversations now, as Vulpen may have
     restarted while it ran: the line saying so, and, unless the person stopped it, what
-    it was to ask then. Nothing where no run beats; ai jobs shows it then."""
+    it was to ask then. Nothing where no run beats; ai /jobs shows it then."""
     try:
         box = folder.parent / (folder.parent / "holder").read_text(encoding="utf-8").strip()
     except OSError:
@@ -2885,8 +2885,8 @@ def told_end(folder: Path, fields: dict[str, str], number: str, how: str,
     then = fields.get("then", "")
     ran = f"job {number} ran {lasted(seconds)} and {how}"
     words = (f"{ran}; its log is {folder / f'{number}.log'}, which Read reads. {then}"
-             if then and "ai jobs stop" not in how else "")
-    post(box, "job", f"{fields.get('chat', '0')}\n· {ran}: `ai jobs {number}` opens its "
+             if then and "jobs stop" not in how else "")
+    post(box, "job", f"{fields.get('chat', '0')}\n· {ran}: `ai /jobs {number}` opens its "
                      f"log\n{words}")
 
 
@@ -2914,7 +2914,7 @@ JOB = {"name": "job",
                       "person's prompt shows, its output into a log: for a command "
                       "longer than a turn should wait, as python3 src/tools/check.py "
                       "full, or one that should go on once you answered. The person "
-                      "lists jobs with `ai jobs` and stops one with `ai jobs stop <n>`. "
+                      "lists jobs with `ai /jobs` and stops one with `ai /jobs stop <n>`. "
                       "Once it ends, the person is told, and this conversation is asked "
                       "what then says, as if they typed it, so end your turn rather "
                       "than wait for it.",

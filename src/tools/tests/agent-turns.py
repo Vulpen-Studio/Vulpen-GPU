@@ -3,13 +3,13 @@
 revert loses what changed beside a turn's lines or hides that git pruned a turn's
 snapshot, when a conversation's history holds another's, when a turn may change what its
 conversation runs through, when a forked conversation's first turn starts from another
-session than the one it forks, or when ai remote or ai back leaves a background Claude
+session than the one it forks, or when ai /remote or ai /back leaves a background Claude
 Code or its records behind, or loses what it changed (A00, A01, A02).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
 them is put back. It keeps each turn of a conversation that changed files as git trees
-and as commits on a ref of the conversation's own, and ai revert takes the newest back.
+and as commits on a ref of the conversation's own, and ai /revert takes the newest back.
 Here its functions run as the part and Claude Code's hooks run them, on scratch git
 repositories in a temporary folder, with no Claude: each case makes a repository, plays
 what turns and the person do to its files, and checks the files, the history and what
@@ -352,7 +352,7 @@ def pruned_snapshot_said(scratch: Scratch) -> None:
            gone + "take it back by hand, or ask claude")
     (scratch.chats / "1.diff").write_text("as the turn's end kept it\n")
     expect("the pruned, its diff kept", agent.taken_back(scratch.box, "1"),
-           gone + "`ai #1 diff` shows what it changed: take that back by hand, or ask claude")
+           gone + "`ai #1 /diff` shows what it changed: take that back by hand, or ask claude")
     expect("a.txt kept", scratch.read("a.txt"), numbered("a.txt", {2: "old", 9: "person"}))
     expect("its row stands", (scratch.chats / "1.turns").read_text().startswith(agent.TAKEN),
            False)
@@ -363,7 +363,7 @@ def reused_number_pruned(scratch: Scratch) -> None:
     and at a usage fetch for every number."""
     for number in ("2", "3"):
         scratch.kept_turn(number, lambda: scratch.write("a.txt", numbered("a.txt", {5: number})))
-        (scratch.chats / f"{number}.turns").unlink()  # as ai remove does
+        (scratch.chats / f"{number}.turns").unlink()  # as ai /remove does
     scratch.kept_turn("2", lambda: scratch.write("b.txt", numbered("b.txt", {5: "again"})),
                       "the new #2")
     expect("the new #2's history alone", scratch.history("2"),
@@ -546,7 +546,7 @@ def save_before_line_counts(scratch: Scratch) -> None:
 
 
 TANGLED = ("· could not tell #1's lines of a.txt from lines another changed at or beside "
-           "them, so `ai #1 revert` leaves those as they are\n")
+           "them, so `ai #1 /revert` leaves those as they are\n")
 
 
 def adjacent_lines_kept_apart(scratch: Scratch) -> None:
@@ -672,7 +672,7 @@ def fork_starts_from_its_parent(scratch: Scratch) -> None:
 
 
 class Background:
-    """Claude Code as ai remote and ai back drive it, in place of claude_says: a
+    """Claude Code as ai /remote and ai /back drive it, in place of claude_says: a
     background session on the conversation's session, which notes Remote Control's
     link in its transcript where the plan keeps it, and the commands it was given."""
     SESSION = "1234abcd-0000-4000-8000-000000000001"
@@ -736,12 +736,12 @@ class Background:
 
 
 def remote_and_back(scratch: Scratch) -> None:
-    """ai remote starts the conversation's Claude Code in the background on its own
-    session, with Remote Control, and keeps a record; ai back ends it, says what was
+    """ai /remote starts the conversation's Claude Code in the background on its own
+    session, with Remote Control, and keeps a record; ai /back ends it, says what was
     asked there, keeps what its own tools changed as one turn, and leaves nothing."""
     with Background(scratch, linking=True) as claude:
         expect("remote", claude.ask("remote")[-1], "· #1 goes on remotely, as vulpen #1 tree "
-               "in the Claude app, or at https://claude.ai/code/session_x; `ai #1 back` "
+               "in the Claude app, or at https://claude.ai/code/session_x; `ai #1 /back` "
                "brings it here, with what it did there")
         started = claude.given[0]
         expect("in the background", started[1:4], ["--bg", f"--resume={claude.SESSION}",
@@ -769,7 +769,7 @@ def remote_and_back(scratch: Scratch) -> None:
         back = claude.ask("back", "1")
         expect("back", back[:3], ["· ended #1's background claude code",
                                   "· asked there: change line 3",
-                                  "· changed a.txt: `ai #1 diff` shows how, `ai #1 revert` "
+                                  "· changed a.txt: `ai #1 /diff` shows how, `ai #1 /revert` "
                                   "takes it back; git log " + agent.history(scratch.chats, "1")
                                   + " holds its history"])
         expect("stopped and gone", [command[1:] for command in claude.given[-2:]],
