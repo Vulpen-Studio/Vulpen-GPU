@@ -43,6 +43,9 @@ public:
   virtual bool holds_keys() const = 0;
   // panel close, on this docking.
   virtual void close(VP::Call &call, const std::string &panel, bool force) = 0;
+  // After a line that may have added or taken nodes: it keeps which of the nodes beside
+  // it are copies it added, where a rebuild of its part reads them.
+  virtual void name_added(VP::Call &) {}
 
 protected:
   ~Docking() = default;

@@ -1872,12 +1872,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     VP_VIEW::Docking &docking = docking_for(holder ? holder->panel : panel);
     if (call.is(_move)) {
       docking.move(call);
+      docking.name_added(call);
     } else if (call.is(_grab)) {
       docking.grab(call, panel);
     } else if (call.is(_lines)) {
       docking.lines(call, panel);
     } else if (call.is(_hide)) {
       docking.hide(call, panel);
+      docking.name_added(call);
       call.reply(std::format("hid {}", panel));
     } else if (call.is(_show)) {
       docking.show(call, panel);
@@ -1886,6 +1888,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       docking.maximize(call, panel);
     } else if (call.is(_close) || call.is(_close_force)) {
       docking.close(call, panel, call.is(_close_force));
+      docking.name_added(call);
     } else if (call.is(_focus)) {
       call.no_step(); // where a person looks, as a switch
       docking.focus(call, panel);
@@ -4791,6 +4794,29 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // such node.
   bool added(std::string_view node) const {
     return _written_read && !node_in(_written, parent_of(node));
+  }
+
+  // Its copies param names what its node holds beyond its own, as the line that ran left
+  // it: a rebuild of this part, which forgets what it added, reads there that they are
+  // copies still, so a terminal dropped on another hands it its tabs and goes rather than
+  // joining it in a stack. In the line's own step, so an undo takes both back. Not while
+  // a kind its desk adds back is on its way, as those nodes are its own once it binds.
+  void name_added(VP::Call &call) override {
+    if (!nested() || !_written_read || _gaining > 0)
+      return;
+    const VP::View &view = *call.view(_view);
+    const std::string own = _parent + ".";
+    std::vector<std::string> copies;
+    for (const VP::Node &node : view.nodes)
+      if (node.name.starts_with(own) && parent_of(node.name) == _parent &&
+          !node_in(_written, node.name))
+        copies.push_back(node.name.substr(own.size()));
+    const std::string named = joined_names(copies);
+    if (named == held_param(view, _name, copies_param))
+      return;
+    send(call,
+         copies.empty() ? std::format("param unset {} {}", _name, copies_param)
+                        : std::format("param set {} {} {}", _name, copies_param, named));
   }
 
   // Whether another graph or terminal of its desk stays as this one goes, so its x takes

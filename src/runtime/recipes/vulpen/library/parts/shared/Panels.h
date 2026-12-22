@@ -21,8 +21,9 @@ constexpr std::string_view panel_suffix = "-panel";
 // does.
 constexpr std::string_view kinds_param = "kinds";
 constexpr std::string_view panels_param = "panels";
-// The copies the docking added that its desk kept, as a run started anew brings them
-// back with its own, named inside its node and joined by commas.
+// The copies the docking added, as it names them after each line that adds or takes one,
+// and its desk as a run started anew brings them back with its own: named inside its
+// node and joined by commas.
 constexpr std::string_view copies_param = "copies";
 // How a line of the docking's panel lines answer starts that lays a panel beside another.
 constexpr std::string_view placing = "panel move ";

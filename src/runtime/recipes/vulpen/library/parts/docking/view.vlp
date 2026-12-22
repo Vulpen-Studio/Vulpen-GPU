@@ -33,7 +33,9 @@
 # all hid is left out next, not while a panel is maximized. A kind no panel holds gets a
 # button after the others that adds it back, by a param set of panels naming it too, as
 # panel show of its panel and panel focus of the kind send; its panel shows once it
-# comes, and a dock's half that seats no panel gets no room.
+# comes, and a dock's half that seats no panel gets no room. Its copies param, which it
+# and the desks keep, names the nodes beside it that lines like panel move added, so it
+# knows its copies from the desk's own once it is built again or a run starts anew.
 # Its rules for a chain of editors, graphs or terminals hold for the panels of the kind
 # the chain's last says, by its kind param, as its app names it: a panel of the editors'
 # kind stays while one holds unsaved files, one of the terminals' shows a terminal's own
