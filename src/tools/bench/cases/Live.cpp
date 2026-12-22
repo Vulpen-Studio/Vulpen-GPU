@@ -17,10 +17,12 @@
 
 // runtime/Live.cpp: the live build off the frame thread. A build folder of the sandbox
 // stands in for the build tree, its lists naming the views and the engine's files as the
-// build writes them; cmake, finding no cache there, fails at once, so the scan, a build's
-// end and quit restart's run as in a session, building nothing. A row says what the polls
-// gave, each result but none, as how many polls a step takes follows the clock. What a
-// failed build said reads as a person reads it: first_errors, over compilers' lines.
+// build writes them; cmake, finding a cache there that names no generator, fails at once,
+// in the same words whatever its version, which its words for no cache at all are not:
+// so the scan, a build's end and quit restart's run as in a session, building nothing. A
+// row says what the polls gave, each result but none, as how many polls a step takes
+// follows the clock. What a failed build said reads as a person reads it: first_errors,
+// over compilers' lines.
 
 namespace VP::bench {
 
@@ -132,6 +134,7 @@ Tree tree_of(const Rows &rows) {
   Files::save(tree.build / VP_ENGINE_SOURCES_FILE,
               (tree.top / "engine" / "a.cpp").string() + "\n");
   Files::save(tree.build / VP_ENGINE_FILE, "vulpen\n");
+  Files::save(tree.build / "CMakeCache.txt", "");
   std::filesystem::last_write_time(tree.top / "engine" / "a.cpp",
                                    std::filesystem::file_time_type::clock::now() -
                                        std::chrono::seconds(60));
