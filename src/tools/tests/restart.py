@@ -63,7 +63,9 @@ REPLAYED = [re.compile(r"^view add wave .*wave/view\.vlp$"),
             re.compile(r"^view add extra .*extra/view\.vlp$"),
             re.compile(r"^extra: view close extra$"),
             re.compile(r"^view switch wave$")]
-FRAMES = 600  # at 60 a second, time for the build before the run ends
+# At 60 a second, time for the build before the run ends: with nothing to build, a second
+# of Makefiles' or Ninja's, and ten to twenty of Visual Studio's on a laptop.
+FRAMES = 3600 if os.name == "nt" else 600
 STARTED = re.compile(r"\{run\} vulpen ")
 FRAME = re.compile(r"probe: frame +(\d+):")
 CRASHED = "did not end by itself"
