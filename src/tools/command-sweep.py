@@ -474,7 +474,7 @@ class Vulpen:
 
     def ending(self) -> str:
         """The run's last line, which says how it ended, marks and all; empty for none."""
-        with self.said.open(errors="replace") as said:
+        with self.said.open(encoding="utf-8", errors="replace") as said:
             said.seek(self.start)
             return next((line.strip() for line in reversed(said.read().splitlines())
                          if ENDS in line), "")
@@ -482,7 +482,7 @@ class Vulpen:
     def tail(self) -> list[str]:
         """What it said last, but the marks and what nodes and the GPU say as they start,
         as a run that ends or hangs says why there."""
-        with self.said.open(errors="replace") as said:
+        with self.said.open(encoding="utf-8", errors="replace") as said:
             said.seek(self.start)
             lines = [line.rstrip() for line in said.read().splitlines()
                      if not any(noise in line for noise in QUIET)]
@@ -1872,8 +1872,8 @@ def write_report(findings: list[Finding], tried_all: list[Tried], report: Path,
     for usage, cells in rows.items():
         text.append(f"| `{usage}` | " + " | ".join(cells.get(state, "")
                                                    for state in states) + " |")
-    report.write_text("\n".join(text) + "\n")
-    with report.with_suffix(".tsv").open("w") as table:
+    report.write_text("\n".join(text) + "\n", encoding="utf-8")
+    with report.with_suffix(".tsv").open("w", encoding="utf-8") as table:
         table.write("part\tstate\tusage\tvariant\tline\toutcome\tsaid\n")
         for tried in tried_all:
             table.write("\t".join([tried.part, tried.state, tried.usage, tried.variant,
