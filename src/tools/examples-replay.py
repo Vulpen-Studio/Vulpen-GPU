@@ -62,9 +62,10 @@ ERROR = "{!!!}"
 # A draw's five stages, by a letter each, in the order the draw runs them.
 STAGES = {"v": ".vert", "c": ".tesc", "e": ".tese", "g": ".geom", "f": ".frag"}
 # What the ide keeps of a person's session: the file each desk keeps of itself beside
-# its view's, which it would come by; and the projects it left hosted, which the start
-# view's keeps, and it would host again.
-SESSION_FILES = ("desk.log", "hosted.log")
+# its view's, which it would come by; the projects it left hosted, which the start
+# view's keeps, and it would host again; and its font's zoom, which the library's part
+# keeps, as lines typed into a terminal zoomed far in did not all run.
+SESSION_FILES = ("desk.log", "hosted.log", "font.ini")
 SETUP = f"""view add ide {ROOT}/src/runtime/recipes/vulpen/ide/view.vlp
 node add cli.snapshot recipe=snapshot
 connect snapshot ide: cli.snapshot.picture
