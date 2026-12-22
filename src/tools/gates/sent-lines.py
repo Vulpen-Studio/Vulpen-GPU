@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fail when a line the code sends names a command nothing registers (A02, V06, RV05).
+"""Fail when a line the code sends names a command nothing registers, or holds a path
+that did not go through quoted (A02, V06, RV05).
 
 A part reaches another only by command lines, so a command's words are the contract
 between them (RV05). A line sent by literal, or a line in a line file a part runs, whose
@@ -17,6 +18,14 @@ happens to take that path. This finds it at build instead:
 A line's literal words must agree with a usage's literal words where both have them: a
 usage's <value> takes any word, and a line's literal words past a usage's own words are
 its arguments.
+
+A path in a line is one word only in quotes where it holds a blank, and the command
+port takes the quotes off the words its usage calls a file, a path, a folder, a project
+or a recipe (Commands.cpp's takes_path). So a std::format whose text reads as a line of
+a usage fills such a word by VP::quoted(...) or by a name its file assigns from one,
+with nothing but a literal beside it, as an optional word before it: a path sent bare
+is refused as a word too many, but only in a tree whose folders hold a blank (F-374 to
+F-378, F-393).
 
 With --view FOLDER it checks the lines in that view's folder against the usages of
 src/runtime and the view, as a view runs on the library and the engine; without, the
@@ -46,6 +55,10 @@ CONSTANT = re.compile(
 REGISTERED = re.compile(r"\bcommand\(\s*(\w+)\s*,")
 SENT = re.compile(r"\.send(?:_typed|_piped)?\(\s*")
 WORD = re.compile(r"^[a-z][a-z0-9+=.#/-]*$")
+FORMAT = re.compile(r"std::format\(\s*")
+HOLE = re.compile(r"\{[^{}]*\}")
+# The usage words the command port takes the quotes off, as Commands.cpp's takes_path.
+PATHS = ("file", "path", "folder", "project", "recipe")
 
 
 def unquote(literal: str) -> str:
@@ -170,6 +183,63 @@ def agrees(line: list[str], usage: list[str]) -> bool:
     return len(line) >= len([word for word in usage if word != ANY]) or ANY in usage
 
 
+def usages_written(text: str) -> list[list[str]]:
+    """Each usage's words as written, its placeholders too."""
+    code = COMMENT.sub(" ", text)
+    found = [unquote(literal) for literal in USAGE.findall(code)]
+    known = constants(code)
+    found += [known[name] for name in REGISTERED.findall(code) if name in known]
+    return [usage.split() for usage in found if usage_words(usage)]
+
+
+def usage_of(words: list[str], usages: list[list[str]]) -> tuple[list[str], int] | None:
+    """The usage whose literal words a line starts with, the longest such start, and how
+    many they are."""
+    best = None
+    for usage in usages:
+        head = next((at for at, word in enumerate(usage) if not WORD.match(word)),
+                    len(usage))
+        if words[:head] == usage[:head] and (best is None or head > best[1]):
+            best = (usage, head)
+    return best
+
+
+def bare_paths(text: str, usages: list[list[str]]) -> list[tuple[int, str]]:
+    """Each std::format of a line that fills a path's word with what did not go through
+    quoted, with its line number: the format's text and what fills the word."""
+    code = COMMENT.sub(lambda match: re.sub(r"[^\n]", " ", match.group()), text)
+    quoted = set(re.findall(r"\b(\w+)\s*=\s*(?:VP::)?quoted\(", code))
+    found = []
+    for match in FORMAT.finditer(code):
+        parts = call_arguments(code, match.end())
+        if not parts or not re.fullmatch(LITERAL, parts[0]):
+            continue
+        pattern = unquote(parts[0])
+        words = pattern.split()
+        filled = 1
+        if words and words[0].endswith(":"):  # a view's address, as ide: or {}:
+            filled += len(HOLE.findall(words[0]))
+            words = words[1:]
+        usage = usage_of(words, usages) if words and WORD.match(words[0]) else None
+        if not usage:
+            continue
+        kinds = [re.sub(r"[\[\]<>.]", "", word) for word in usage[0][usage[1]:]]
+        for at, word in enumerate(words[usage[1]:]):
+            holes = HOLE.findall(word)
+            kind = kinds[min(at, len(kinds) - 1)] if kinds else ""
+            for _ in holes:
+                value = parts[filled] if filled < len(parts) else ""
+                filled += 1
+                # A literal, or one of two a condition picks, as "force " or "".
+                literal = re.fullmatch(rf"(?:.*\?\s*)?{LITERAL}(?:\s*:\s*{LITERAL})?",
+                                       value, re.S)
+                kept = "quoted(" in value or value in quoted
+                if kind in PATHS and not (literal or (kept and not HOLE.sub("", word))):
+                    found.append((code.count("\n", 0, match.start()) + 1,
+                                  f"`{pattern}` fills <{kind}> with {' '.join(value.split())}"))
+    return found
+
+
 def files_under(folders: list[Path], kinds: tuple[str, ...]) -> list[Path]:
     return sorted(file for folder in folders if folder.is_dir()
                   for file in folder.rglob("*") if file.suffix in kinds
@@ -207,6 +277,18 @@ def main() -> None:
     if found := problems(senders, usages):
         sys.exit("lines no command takes, refused only once they run:\n  "
                  + "\n  ".join(found) + "\n  (A02, V06, RV05)")
+    written = [usage for file in files_under(readers, CODE)
+               for usage in usages_written(file.read_text(encoding="utf-8",
+                                                           errors="replace"))]
+    bare = [f"{file.relative_to(ROOT).as_posix() if ROOT in file.parents else file}:"
+            f"{number}: {what}"
+            for file in senders if file.suffix in CODE
+            for number, what in bare_paths(
+                file.read_text(encoding="utf-8", errors="replace"), written)]
+    if bare:
+        sys.exit("paths a line holds bare, refused once a folder's name holds a blank; "
+                 "VP::quoted keeps each one word:\n  " + "\n  ".join(bare)
+                 + "\n  (A02, V06)")
 
 
 if __name__ == "__main__":
