@@ -180,16 +180,22 @@ std::string ago(std::int64_t moment) {
 }
 
 // The card's rows of the conversations held, the current one marked: the newest a row
-// each, their columns as wide whatever they hold and their first words last, so as the
-// terminal narrows only they wrap, under themselves; the rest by their numbers. The file
-// counts the turns that ended, so a turn that answers now counts too, said so, as the
-// card's state rows above say claude answers in it.
+// each, their columns as wide whatever they hold and their first words last, after the
+// name ai name gave one, as names holds it for each listed, so as the terminal narrows
+// only they wrap, under themselves; the rest by their numbers. The file counts the turns
+// that ended, so a turn that answers now counts too, said so, as the card's state rows
+// above say claude answers in it.
 std::vector<std::string> rows_of(std::span<const Conversation> held,
                                  std::size_t current,
-                                 std::span<const std::size_t> answering) {
+                                 std::span<const std::size_t> answering,
+                                 std::span<const std::string> names) {
   std::vector<std::string> rows;
   const std::size_t listed = std::min(held.size(), listed_most);
-  for (const Conversation &each : held.first(listed)) {
+  for (std::size_t at = 0; at < listed; ++at) {
+    const Conversation &each = held[at];
+    const std::string named = at < names.size() && !names[at].empty()
+                                  ? std::format("{}: ", names[at])
+                                  : std::string();
     // Cut where a character starts, so none shows half.
     std::size_t shown = std::min(each.words.size(), words_shown);
     while (shown > 0 && shown < each.words.size() && continues(each.words[shown]))
@@ -197,12 +203,13 @@ std::vector<std::string> rows_of(std::span<const Conversation> held,
     const bool answers = std::ranges::find(answering, each.number) != answering.end();
     const std::size_t turns = each.turns + (answers ? 1 : 0);
     rows.push_back(std::format(
-        "{} #{:<3} {:<12}{:<9}{}{}",
+        "{} #{:<3} {:<12}{:<9}{}{}{}",
         each.number == current ? '*' : ' ',
         each.number,
         ago(each.used),
         std::format(
             "{} turn{}{}", turns, turns == 1 ? "" : "s", answers ? ", answering " : ""),
+        named,
         std::string_view(each.words).substr(0, shown),
         shown < each.words.size() ? "..." : ""));
   }
@@ -295,13 +302,15 @@ public:
   }
 
   // A conversation as it is asked in or answered goes first, newest; a turn more once an
-  // answer ends; the words that began it stay its first.
+  // answer ends; the words that began it stay its first, those first asked in one ai new
+  // started with none.
   void remember(VP::FilePort &files, Conversation now, bool turned) const {
     std::vector<Conversation> held = this->held(files);
     if (const auto found = std::ranges::find(held, now.number, &Conversation::number);
         found != held.end()) {
       now.turns = found->turns;
-      now.words = found->words;
+      if (!found->words.empty())
+        now.words = found->words;
       held.erase(found);
     }
     now.used = seconds_now();

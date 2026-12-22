@@ -1022,6 +1022,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         "terminal holding it, as a node sends once the conversation "
                         "went, and as the tab's close does; a terminal's own tab talking "
                         "in it stays, its terminal again");
+    _name_chat =
+        node.command("type name <value>...",
+                     "names the tab of a conversation, its mark first, as #3 reddit "
+                     "post, whose tab then reads reddit post #3, wherever a terminal "
+                     "holds it; a press on it still sends its line, as ai #3; the mark "
+                     "alone gives the tab that line to read again");
     _new = node.command("cli new",
                         "adds a terminal, a command line more, at the right of the one "
                         "a line typed goes to, its rows and its line its own, and gives "
@@ -2147,12 +2153,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             .lit = calls(own) ? unseen_mark.size() : 0};
   }
 
-  // A conversation's tab's label, as ai #3, marked while its claude asks the person, and
-  // while rows came to it behind another tab, that mark last, which its turn done lights,
-  // and its claude asking.
+  // A conversation's tab's label: its line, as ai #3, or, where type name named it, its
+  // name before its number, as reddit post #3, so a row of tabs says what each is about
+  // and still which number a line names it by; marked while its claude asks the person,
+  // and while rows came to it behind another tab, that mark last, which its turn done
+  // lights, and its claude asking.
   std::string chat_label(std::size_t chat, bool unseen) const {
+    const auto named = _chat_names.find(chat);
     return std::format("{}{}{}",
-                       chat_line(chat),
+                       named == _chat_names.end()
+                           ? chat_line(chat)
+                           : std::format("{}{}{}", named->second, tag_start, chat),
                        asks(chat) ? asks_mark : "",
                        unseen ? unseen_mark : "");
   }
@@ -5111,6 +5122,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show_status(call);
     } else if (call.is(_end)) {
       end_chat(call);
+    } else if (call.is(_name_chat)) {
+      name_chat(call);
     } else if (call.is(_new)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       add_beside(call, target(view_of, call.commands().current()).name());
@@ -5211,6 +5224,33 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     call.commands().send(
         std::format("{}: {} {} {} {}", _own_view, panel_move, held, held, new_side));
     call.reply(std::format("added a terminal at the {} of {}", new_side, held));
+  }
+
+  // type name: the name a conversation's tab reads before its number, in every terminal,
+  // as any may hold its tab or come to; the mark alone takes it away. A node sends it
+  // again as it beats, as a terminal made anew holds none, so one unchanged names no tab
+  // anew.
+  void name_chat(VP::Call &call) {
+    const std::span<const std::string_view> words = call.arguments();
+    const std::size_t chat =
+        words[0].starts_with(conversation_mark) ? number_in(words[0].substr(1)) : 0;
+    if (chat == 0)
+      throw std::runtime_error(std::format(
+          "{} names no conversation; type name takes one's mark first, as #3", words[0]));
+    const std::string name = line_of(words.subspan(1));
+    for (VP_VIEW::Terminal *const terminal : *_terminals)
+      if (auto *const each = dynamic_cast<CommandLine *>(terminal)) {
+        const auto held = each->_chat_names.find(chat);
+        if (held == each->_chat_names.end() ? name.empty() : held->second == name)
+          continue;
+        if (name.empty())
+          each->_chat_names.erase(held);
+        else
+          each->_chat_names[chat] = name;
+        each->name_tab();
+      }
+    call.reply(name.empty() ? std::format("gave the tab of #{} its line to read", chat)
+                            : std::format("named the tab of #{} {}", chat, name));
   }
 
   // type end: each terminal holding the conversation's tab names the rest in its chats
@@ -5521,6 +5561,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _asks;
   VP::Command _status;
   VP::Command _end;
+  VP::Command _name_chat;
   VP::Command _new;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
@@ -5591,6 +5632,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
   std::string _status_words; // at the right of its line, as type status sent it
   std::map<std::size_t, std::string> _chat_status; // before them, a conversation's
+  std::map<std::size_t, std::string> _chat_names; // what its tab reads, as type name sent
   std::optional<Pointed> _hovered;
   std::optional<Pointed> _pressed_on;
   // The least rows a drag of the rule above the field left it, and whether the rule is

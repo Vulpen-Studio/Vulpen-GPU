@@ -34,7 +34,7 @@ constexpr std::array<Form, 2> forms{
       "asks in conversation n; alone, goes back to it and shows the card, as ai "
       "alone does, its log after it where this view showed none of it; a number none "
       "holds starts one"}}};
-constexpr std::array<Form, 19> options{
+constexpr std::array<Form, 20> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
      {"ai fork",
       "starts a new conversation that holds all this one held till now, with its model "
@@ -42,6 +42,10 @@ constexpr std::array<Form, 19> options{
      {"ai end",
       "turns the terminal tab talking in the conversation back into the terminal, its "
       "rows kept, or closes a tab ai new opened; ai #<n> goes back to it"},
+     {"ai name <value>",
+      "names the conversation, a word its tab reads before its number, as docking #3, "
+      "and ai's list before its first words; default names it by those words again; "
+      "ai #3 goes to it whatever it is named"},
      {"ai remove <value>...",
       "removes conversations by their numbers, as #3, or each held in a range, as 1-20, "
       "with their logs and their tabs; each goes by itself 30 days after it was last "
@@ -87,10 +91,10 @@ constexpr std::array<Form, 19> options{
       "sets how hard claude thinks in the conversation, for every turn after: low, "
       "medium, high, xhigh, max, or default, this node's effort param"}}};
 constexpr Form any_own{"ai /<command>", "runs any other of claude code's own commands"};
-// Each value Tab offers after ai model and ai effort, a usage of its own, as a variant of
-// a command is (V06), so a person picks from what claude code takes; ai model <value>
-// still takes any model's full name.
-constexpr std::array<Form, 11> choices{
+// Each value Tab offers after ai model, ai effort and ai name, a usage of its own, as a
+// variant of a command is (V06), so a person picks from what claude code takes; ai model
+// <value> still takes any model's full name, and ai name <value> any name.
+constexpr std::array<Form, 12> choices{
     {{"ai model default", "takes this node's model param, as a new conversation does"},
      {"ai model haiku", "picks haiku, the fastest, for questions and small changes"},
      {"ai model sonnet", "picks sonnet, quick and able, for most work"},
@@ -101,7 +105,8 @@ constexpr std::array<Form, 11> choices{
      {"ai effort medium", "thinks a little longer"},
      {"ai effort high", "thinks longer"},
      {"ai effort xhigh", "thinks longer still"},
-     {"ai effort max", "thinks longest"}}};
+     {"ai effort max", "thinks longest"},
+     {"ai name default", "names it by the words that began it again"}}};
 // Claude Code's permission modes but the one that skips every question, as the person
 // decides what Claude does (A00).
 constexpr std::array<std::string_view, 6> modes{

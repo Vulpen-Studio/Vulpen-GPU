@@ -77,6 +77,14 @@ constexpr std::string_view ran_effort = "ran-effort";
 // until Claude Code names the fork's own at its first turn; and the settings of the one
 // forked it takes with it.
 constexpr std::string_view fork_setting = "fork";
+// What names a conversation's tab where a terminal in a window holds one, after its
+// mark, as #3 reddit post; the name ai name gave it, kept with its settings; and the
+// most bytes a name is, an own one or the first of the words that began it, so a row of
+// tabs stays short.
+constexpr std::string_view name_usage = "type name";
+constexpr std::string_view name_setting = "name";
+constexpr std::size_t name_most = 20;
+constexpr std::string_view name_marks = "-_.+";
 constexpr std::array<std::string_view, 2> forked_settings{"model", "effort"};
 // What a conversation with no log yet shows as a terminal in a window first shows it, its
 // number after the first row's ai, so an empty tab says what it is for; the log keeps
@@ -118,6 +126,31 @@ std::string first_line(std::string_view text) {
 std::string_view after_first(std::string_view text) {
   const std::size_t end = text.find('\n');
   return end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
+}
+
+// Whether a character is one a name holds: a letter, a digit or one of name_marks, each
+// of which a tab shows as typed and a line hands on whole.
+bool names(char each) {
+  return std::isalnum(static_cast<unsigned char>(each)) != 0 ||
+         name_marks.find(each) != std::string_view::npos;
+}
+
+// The name a conversation has of the words that began it: their first, each run of any
+// other character a blank, cut at a word's end within name_most bytes; none of none.
+std::string name_from(std::string_view words) {
+  std::string name;
+  for (std::size_t at = 0; at < words.size() && name.size() <= name_most; ++at)
+    if (names(words[at]))
+      name.push_back(words[at]);
+    else if (!name.empty() && name.back() != ' ')
+      name.push_back(' ');
+  if (name.size() > name_most) {
+    const std::size_t blank = name.rfind(' ', name_most);
+    name.resize(blank == std::string::npos ? name_most : blank);
+  }
+  while (!name.empty() && name.back() == ' ')
+    name.pop_back();
+  return name;
 }
 
 // What begins and ends code in Claude's words, as Markdown fences it, which ai copy
@@ -296,6 +329,8 @@ class Agent final : public VP::Operator {
                                 ? number_of<std::size_t>(head.substr(1))
                                 : std::nullopt)
       return go_to(call, *number, rest);
+    if (rest.size() == 1 && word == name_setting)
+      return give_name(call, rest.front(), only);
     if (rest.size() == 1 && std::ranges::find(kept_settings, word) != kept_settings.end())
       return keep_setting(call, word, rest.front(), only);
     if (rest.empty() && std::ranges::find(beside, word) != beside.end())
@@ -368,8 +403,12 @@ class Agent final : public VP::Operator {
     for (const Chat *const chat : _chats.all())
       if (chat->answering)
         answering.push_back(chat->number);
-    const std::vector<std::string> rows =
-        rows_of(_held.held(call.files()), number, answering);
+    const std::vector<Conversation> held = _held.held(call.files());
+    std::vector<std::string> names; // each listed one's own, as ai name gave it
+    for (const Conversation &each :
+         std::span(held).first(std::min(held.size(), listed_most)))
+      names.push_back(_held.setting(call.files(), each.number, name_setting));
+    const std::vector<std::string> rows = rows_of(held, number, answering, names);
     if (!rows.empty())
       call.reply("");
     for (const std::string &row : rows)
@@ -584,8 +623,17 @@ class Agent final : public VP::Operator {
       }
       if (!_status.empty() && takes(frame.commands(), status_usage))
         frame.commands().send(std::format("{} {}", status_usage, _status));
-      for (const Chat *const chat : _chats.all())
+      for (const Chat *const chat : _chats.all()) {
         show_settings(frame.files(), frame.commands(), chat->number);
+        show_name(frame.files(), frame.commands(), chat->number);
+      }
+      // Once a terminal takes names, each conversation held here names its tab, as a
+      // run started anew goes on in none, and a desk brings back the tabs of several.
+      if (!_named && takes(frame.commands(), name_usage)) {
+        _named = true;
+        for (const Conversation &each : _held.held(frame.files()))
+          show_name(frame.files(), frame.commands(), each.number);
+      }
     }
     finish(frame.files());
     for (const std::string &name : frame.files().list(_inbox))
@@ -678,6 +726,7 @@ class Agent final : public VP::Operator {
     chat.asked =
         first_line(words) + (words.find('\n') == std::string::npos ? "" : " ...");
     remember(call.files(), chat, false);
+    show_name(call.files(), call.commands(), chat.number); // its first words name it
     if (!retyped)
       _held.keep_where(
           call.files(), chat.number, {.view = chat.view, .folder = chat.folder});
@@ -1156,6 +1205,62 @@ class Agent final : public VP::Operator {
                : std::string(model);
   }
 
+  // ai name: the conversation's own name, a word, which its tab reads before its number
+  // and ai's list before its first words, so a row of tabs says what each is about; its
+  // number stays what a line names it by. default gives it the first of the words that
+  // began it again, which names one till ai name does.
+  void give_name(VP::Call &call, std::string_view value, std::size_t only) {
+    const std::size_t number = only != 0 ? only : current(call);
+    if (number == 0)
+      throw std::runtime_error(
+          "no conversation goes on here to name; `ai <words>` starts one");
+    if (value != left_default &&
+        (value.size() > name_most || !std::ranges::all_of(value, names)))
+      throw std::runtime_error(std::format(
+          "a name is a word of at most {} letters, digits and {}, as reddit-post, not {}",
+          name_most,
+          name_marks,
+          value));
+    _held.keep_setting(call.files(),
+                       number,
+                       name_setting,
+                       value == left_default ? std::string_view() : value);
+    show_name(call.files(), call.commands(), number);
+    begin(call.commands(), number);
+    const std::string now = name_of(call.files(), number);
+    call.reply(
+        value != left_default
+            ? std::format("named #{} {}; `ai #{}` still goes to it", number, now, number)
+        : now.empty() ? std::format("#{} has no name of its own any more", number)
+                      : std::format("#{} is named by the words that began it again, {}",
+                                    number,
+                                    now));
+  }
+
+  // A conversation's name: its own, as ai name kept it, else the first of the words
+  // that began it; none before any.
+  std::string name_of(VP::FilePort &files, std::size_t number) const {
+    if (std::string own = _held.setting(files, number, name_setting); !own.empty())
+      return own;
+    const std::optional<Conversation> found = _held.find(files, number);
+    return found ? name_from(found->words) : std::string();
+  }
+
+  // A conversation's name on its tab, wherever a terminal in a window holds one; with
+  // none, the tab reads its line, as ai #3. Sent again each beat, as its settings are.
+  void
+  show_name(VP::FilePort &files, VP::CommandPort &commands, std::size_t number) const {
+    if (!takes(commands, name_usage))
+      return;
+    const std::string name = name_of(files, number);
+    commands.send(std::format("{} {}{}{}{}",
+                              name_usage,
+                              conversation_mark,
+                              number,
+                              name.empty() ? "" : " ",
+                              name));
+  }
+
   // A new conversation takes the next number now, so the line begun shows it, in a tab
   // of its own beside the one before, though that has no words yet; one that answers
   // goes on answering beside it. It is held from now, as one asked in is, so ai remove
@@ -1165,6 +1270,7 @@ class Agent final : public VP::Operator {
     remember(call.files(),
              go_on(call.files(), call.commands(), number, {}, view_of(call)),
              false);
+    show_name(call.files(), call.commands(), number); // none, whatever its number had
     begin(call.commands(), number);
     call.reply(std::format("started #{}; `ai <words>` asks in it", number));
   }
@@ -1197,6 +1303,7 @@ class Agent final : public VP::Operator {
       if (const std::string own = _held.setting(call.files(), from, key); !own.empty())
         _held.keep_setting(call.files(), number, key, own);
     show_settings(call.files(), call.commands(), number);
+    show_name(call.files(), call.commands(), number);
     begin(call.commands(), number);
     call.reply(std::format("started #{} from #{}, holding all it held till now; `ai "
                            "<words>` asks in it",
@@ -1701,6 +1808,7 @@ class Agent final : public VP::Operator {
   std::optional<std::chrono::steady_clock::time_point> _usage_asked;
   std::string _status;
   std::optional<std::string> _copy; // what ai copy took, which the next frame copies
+  bool _named = false;              // whether each conversation held named its tab once
 };
 
 } // namespace
