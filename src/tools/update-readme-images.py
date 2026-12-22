@@ -61,8 +61,11 @@ class Run:
     place of the palette's; files written into the copy before it starts, by their paths
     from its top, as a graph.ini placing a view's boxes by hand, as a drag would; and the
     pictures it takes, by their files' names, in order, each scene's lines from where the
-    scene before left the ide."""
-    scenes: dict[str, list[str]]
+    scene before left the ide. A scene's last lines given as one, a tuple, run in the
+    picture's own frame: a key among them is then as many frames before the picture on
+    every machine, where lines sent one by one are as many apart as the machine draws
+    meanwhile (C01)."""
+    scenes: dict[str, list[str | tuple[str, ...]]]
     size: str = "1920x1080"
     theme: Path | None = None  # from ROOT
     files: dict[str, str] = field(default_factory=dict)
@@ -240,9 +243,12 @@ AV1_PRESET = 6                # SVT-AV1's trade of time for size
 # The terminal tile moves, the one of the three that does: from a cleared prompt, each line
 # typed a stroke a picture and answered, the last answer held, and then the loop starts
 # again at the cleared prompt, as control+l would clear it. The caret stays: it shows whole
-# for 30 frames after a key moves it (Caret.h), so these pictures are taken 12 frames
-# after their line, not the run's 300, which also keeps the release build's pictures
-# step short. They are the last of their run, so no scene after them takes that wait.
+# for 30 frames after a key reaches it (Caret.h), so these pictures are taken 12 frames
+# after their last key, which runs in the picture's own frame, not the run's 300, which
+# also keeps the release build's pictures step short. The cleared prompt's key is the
+# chord's last let go: sent apart from its picture, it was 30 frames before it or not as
+# the machine drew, and the caret showed there now and then. They are the last of their
+# run, so no scene after them takes that wait.
 TYPING_WAIT = 12
 STROKE_MS = 120          # a key a picture, about as fast as a hand types
 BEFORE_ENTER_MS = 600
@@ -251,19 +257,23 @@ HELD_MS = 5000           # the last answer, before the loop clears it
 CLEARED_MS = 1200
 
 
-def typing(lines: list[str]) -> tuple[dict[str, list[str]], tuple[int, ...]]:
+def typing(lines: list[str]) -> tuple[dict[str, list[str | tuple[str, ...]]],
+                                      tuple[int, ...]]:
     """The terminal's pictures, each a stroke or an enter, and how long each shows."""
-    scenes = {"terminal-0": [*panels("maximize", "editor", desk=RAYS),
-                             *panels("maximize", "terminal", desk=RAYS),
-                             f"ide: focus {RAYS}.terminal.command-line", *CLEAR,
-                             f": param set cli.snapshot wait {TYPING_WAIT}", *park(0)]}
+    scenes: dict[str, list[str | tuple[str, ...]]] = {
+        "terminal-0": [*panels("maximize", "editor", desk=RAYS),
+                       *panels("maximize", "terminal", desk=RAYS),
+                       f"ide: focus {RAYS}.terminal.command-line",
+                       f": param set cli.snapshot wait {TYPING_WAIT}", *park(0),
+                       *CLEAR[:-1], (CLEAR[-1],)]}
     delays = [CLEARED_MS]
     for line in lines:
         for stroke in strokes(line):
-            scenes[f"terminal-{len(scenes)}"] = [f"input text {stroke}"]
+            scenes[f"terminal-{len(scenes)}"] = [(f"input text {stroke}",)]
             delays.append(STROKE_MS)
         delays[-1] = BEFORE_ENTER_MS
-        scenes[f"terminal-{len(scenes)}"] = ["input key down enter", "input key up enter"]
+        scenes[f"terminal-{len(scenes)}"] = ["input key down enter",
+                                             ("input key up enter",)]
         delays.append(ANSWERED_MS)
     delays[-1] = HELD_MS
     return scenes, tuple(delays)
@@ -518,10 +528,13 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
         if frames > 1:
             send(f": param set cli.snapshot frames {frames}")
         for name, lines in run.scenes.items():
-            for line in lines:
+            together = lines[-1] if lines and isinstance(lines[-1], tuple) else ()
+            for line in lines[:len(lines) - bool(together)]:
                 send(line)
             pictures[name] = into / f"{name}.png"
-            vulpen.stdin.write(f": param set cli.snapshot file {pictures[name]}\n")
+            # In one write, so they reach vulpen for one frame.
+            vulpen.stdin.write("".join(f"{line}\n" for line in together)
+                               + f": param set cli.snapshot file {pictures[name]}\n")
             vulpen.stdin.flush()
             # A frame at a time, so each waits TIMEOUT_S at most, however long it records.
             for file in ([pictures[name]] if frames == 1 else
