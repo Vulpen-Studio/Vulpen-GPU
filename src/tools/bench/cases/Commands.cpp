@@ -68,7 +68,12 @@ template <> struct Gen<domain::UsageText> {
             "a\tb",
             "a <<name>>",
             "a <name >",
-            "a [<name>"};
+            "a [<name>",
+            "a /b",
+            "a /b <value>",
+            "a /B",
+            "a /",
+            "/a"};
   }
   static std::string random(Random &random) {
     return edges()[random.below(edges().size())];

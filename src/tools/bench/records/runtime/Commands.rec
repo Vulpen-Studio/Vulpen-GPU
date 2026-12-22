@@ -19,20 +19,25 @@ two parts' lines in one frame, four after the last typed, the second group taken
 
 ## Commands.cpp/Commands::add
 ("") -> "throws \"command `` needs a usage and a help to register (RV04)\""
-("9a") -> "throws \"command `9a`: a usage is words of a lowercase letter, t...folder, recipe\"" (235 characters, hash 3701524110fe0fed)
-("<name> a") -> "throws \"command `<name> a`: a usage is words of a lowercase let...folder, recipe\"" (241 characters, hash 04efca5ef088a0d7)
-("A") -> "throws \"command `A`: a usage is words of a lowercase letter, th...folder, recipe\"" (234 characters, hash 3d51dcec735b12c4)
+("/a") -> "throws \"command `/a`: a usage is words of a lowercase letter, t...folder, recipe\"" (268 characters, hash 0240e5c0a7d23ea9)
+("9a") -> "throws \"command `9a`: a usage is words of a lowercase letter, t...folder, recipe\"" (268 characters, hash 7f4e3cf03b170c47)
+("<name> a") -> "throws \"command `<name> a`: a usage is words of a lowercase let...folder, recipe\"" (274 characters, hash ff26ba6df323ddfd)
+("A") -> "throws \"command `A`: a usage is words of a lowercase letter, th...folder, recipe\"" (267 characters, hash 59c48b080576e3c8)
 ("a  b") -> "registers as \"a  b\"; again throws \"command `a  b` registers twice\""
-("a <<name>>") -> "throws \"command `a <<name>>`: a usage is words of a lowercase l...folder, recipe\"" (243 characters, hash f34b9d25f784c9a9)
+("a /") -> "throws \"command `a /`: a usage is words of a lowercase letter, ...folder, recipe\"" (269 characters, hash 726a04a95847f5d9)
+("a /B") -> "throws \"command `a /B`: a usage is words of a lowercase letter,...folder, recipe\"" (270 characters, hash a639b54e486bcb89)
+("a /b <value>") -> "registers as \"a /b <value>\"; again throws \"command `a /b <value>` registers twice\""
+("a /b") -> "registers as \"a /b\"; again throws \"command `a /b` registers twice\""
+("a <<name>>") -> "throws \"command `a <<name>>`: a usage is words of a lowercase l...folder, recipe\"" (276 characters, hash b4b331ddbe980ae3)
 ("a <file>...") -> "registers as \"a <file>...\"; again throws \"command `a <file>...` registers twice\""
-("a <name >") -> "throws \"command `a <name >`: a usage is words of a lowercase le...folder, recipe\"" (242 characters, hash 4fb05636aac410e3)
-("a <name> b") -> "throws \"command `a <name> b`: a usage is words of a lowercase l...folder, recipe\"" (243 characters, hash d97cdb65481113b3)
+("a <name >") -> "throws \"command `a <name >`: a usage is words of a lowercase le...folder, recipe\"" (275 characters, hash 3301cd8ebc25dc69)
+("a <name> b") -> "throws \"command `a <name> b`: a usage is words of a lowercase l...folder, recipe\"" (276 characters, hash 03dda5355330c1d9)
 ("a <name>") -> "registers as \"a <name>\"; again throws \"command `a <name>` registers twice\""
 ("a <node> <port>") -> "registers as \"a <node> <port>\"; again throws \"command `a <node> <port>` registers twice\""
-("a <nope>") -> "throws \"command `a <nope>`: a usage is words of a lowercase let...folder, recipe\"" (241 characters, hash 89e0f476286c8906)
-("a <value>... <name>") -> "throws \"command `a <value>... <name>`: a usage is words of a lo...folder, recipe\"" (252 characters, hash d0bc3299bcc6ae94)
+("a <nope>") -> "throws \"command `a <nope>`: a usage is words of a lowercase let...folder, recipe\"" (274 characters, hash 0e58a3d9f091a216)
+("a <value>... <name>") -> "throws \"command `a <value>... <name>`: a usage is words of a lo...folder, recipe\"" (285 characters, hash f586a44b68ffebb8)
 ("a <value>...") -> "registers as \"a <value>...\"; again throws \"command `a <value>...` registers twice\""
-("a [<name>") -> "throws \"command `a [<name>`: a usage is words of a lowercase le...folder, recipe\"" (242 characters, hash 78fea76e21476a5a)
+("a [<name>") -> "throws \"command `a [<name>`: a usage is words of a lowercase le...folder, recipe\"" (275 characters, hash 55c83c150db2488a)
 ("a [<name>] <port> <port>") -> "registers as \"a [<name>] <port> <port>\"; again throws \"command `a [<name>] <port> <port>` registers twice\""
 ("a [<name>]") -> "registers as \"a [<name>]\"; again throws \"command `a [<name>]` registers twice\""
 ("a [<value>...]") -> "registers as \"a [<value>...]\"; again throws \"command `a [<value>...]` registers twice\""

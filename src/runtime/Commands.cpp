@@ -83,6 +83,9 @@ constexpr std::string_view one_or_more = "...";
 // Around the last placeholder: it may be left out, so [<kind>...] takes none or more.
 constexpr char optional_open = '[';
 constexpr char optional_close = ']';
+// Before a usage's word after its first: a command of what the first word talks to, as
+// ai /copy, so the words without it stay free, as ai copy the file.
+constexpr char own_mark = '/';
 
 // The name of the view a line's words name, as `<name>: …`; empty for none, as a line
 // naming none goes to the start view, and so does `: …`.
@@ -184,6 +187,13 @@ bool command_word(std::string_view word) {
          std::ranges::all_of(word, [&](char letter) {
            return lower(letter) || (letter >= '0' && letter <= '9') || letter == '-';
          });
+}
+
+// Such a word after a /, which a usage's words after its first may be, as /copy in ai
+// /copy: a line of the bare word then fits no usage of its own, so it reaches the usage
+// that takes any words, as ai [<value>...] takes ai copy the file.
+bool marked_word(std::string_view word) {
+  return word.starts_with(own_mark) && command_word(word.substr(1));
 }
 
 // Whether the word is `<kind>` of a known kind.
@@ -594,7 +604,10 @@ Command Commands::add(std::string_view usage,
   const bool more = words.back().ends_with(one_or_more);
   if (more)
     words.back().remove_suffix(one_or_more.size());
-  const auto arguments = std::ranges::find_if_not(words, command_word);
+  const auto arguments =
+      std::ranges::find_if_not(words, [&](const std::string_view &word) {
+        return command_word(word) || (&word != &words.front() && marked_word(word));
+      });
   // [<name>] first, before other placeholders: a name a line may leave out.
   const bool leaves_name =
       arguments != words.end() && std::next(arguments) != words.end() &&
@@ -604,7 +617,8 @@ Command Commands::add(std::string_view usage,
   if (arguments == words.begin() || ((more || optional) && arguments == words.end()) ||
       !std::all_of(arguments, words.end(), placeholder))
     fail("command `{}`: a usage is words of a lowercase letter, then lowercase "
-         "letters, digits and -, then placeholders of the kinds {}",
+         "letters, digits and -, any but the first after a / too, then placeholders of "
+         "the kinds {}",
          usage,
          joined(kinds));
   const std::span<const std::string_view> name(words.begin(), arguments);
