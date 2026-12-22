@@ -790,11 +790,86 @@ bool executable(const std::filesystem::path &file) {
   return extension == L".exe" || extension == L".com";
 }
 
+// A process started by CreateProcessW with its streams on nul, the one handle it
+// inherits, so it holds none of the files this process has open; whether it started,
+// with the system's error left where not. std::system and cmd's start hand a process
+// every handle that can be inherited, and the C runtime opens each file so: one a thread
+// was saving as another started a build stayed open in the build till it ended, and the
+// save failed on a file in use.
+bool spawned(const std::filesystem::path &file,
+             std::wstring line,
+             DWORD flags,
+             PROCESS_INFORMATION &started) {
+  SIZE_T size = 0;
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+  std::vector<std::uint64_t> listed((size + sizeof(std::uint64_t) - 1) /
+                                    sizeof(std::uint64_t));
+  const auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(listed.data());
+  if (!InitializeProcThreadAttributeList(list, 1, 0, &size))
+    return false;
+  SECURITY_ATTRIBUTES inherited{.nLength = sizeof(SECURITY_ATTRIBUTES),
+                                .bInheritHandle = TRUE};
+  HANDLE nul = CreateFileW(L"NUL",
+                           GENERIC_READ | GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           &inherited,
+                           OPEN_EXISTING,
+                           0,
+                           nullptr);
+  STARTUPINFOEXW startup{.StartupInfo = {.cb = sizeof(STARTUPINFOEXW),
+                                         .dwFlags = STARTF_USESTDHANDLES,
+                                         .hStdInput = nul,
+                                         .hStdOutput = nul,
+                                         .hStdError = nul},
+                         .lpAttributeList = list};
+  const bool made = nul != INVALID_HANDLE_VALUE &&
+                    UpdateProcThreadAttribute(list,
+                                              0,
+                                              PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                              &nul,
+                                              sizeof(nul),
+                                              nullptr,
+                                              nullptr) &&
+                    CreateProcessW(file.c_str(),
+                                   line.data(),
+                                   nullptr,
+                                   nullptr,
+                                   TRUE,
+                                   EXTENDED_STARTUPINFO_PRESENT | flags,
+                                   nullptr,
+                                   nullptr,
+                                   &startup.StartupInfo,
+                                   &started);
+  const DWORD error = made ? ERROR_SUCCESS : GetLastError();
+  DeleteProcThreadAttributeList(list);
+  if (nul != INVALID_HANDLE_VALUE)
+    CloseHandle(nul);
+  SetLastError(error);
+  return made;
+}
+
 } // namespace
 
-// cmd /c strips the first and the last quote from a line that starts with one.
+// cmd /c strips the first and the last quote from a line that starts with one. Through
+// spawned(), so the command holds none of this process's files open while it runs, a
+// build for minutes; in this process's console where it has one, so Ctrl+C ends the
+// command with it, as under std::system. What the command says goes nowhere unless it
+// names a file, as a build names its log. -1 where cmd cannot start.
 int Shell::run(const std::string &command) {
-  return std::system(std::format("\"{}\"", command).c_str());
+  std::filesystem::path shell = environment(L"ComSpec");
+  if (shell.empty())
+    shell = on_path("cmd.exe");
+  std::wstring line = quoted(shell.wstring());
+  line.append(L" /c \"").append(std::filesystem::path(command).wstring()).append(L"\"");
+  PROCESS_INFORMATION started{};
+  if (!spawned(shell, std::move(line), 0, started))
+    return -1;
+  CloseHandle(started.hThread);
+  WaitForSingleObject(started.hProcess, INFINITE);
+  DWORD code = 0;
+  const bool ended = GetExitCodeProcess(started.hProcess, &code);
+  CloseHandle(started.hProcess);
+  return ended ? static_cast<int>(code) : -1;
 }
 
 // The program starts by CreateProcessW and this returns at once: through cmd, where and
@@ -820,56 +895,12 @@ void Shell::start(const std::string &program, std::span<const std::string> argum
   std::wstring line = quoted(file.wstring());
   for (const std::string &argument : arguments)
     line.append(L" ").append(quoted(std::filesystem::path(argument).wstring()));
-  SIZE_T size = 0;
-  InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
-  std::vector<std::uint64_t> listed((size + sizeof(std::uint64_t) - 1) /
-                                    sizeof(std::uint64_t));
-  const auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(listed.data());
-  if (!InitializeProcThreadAttributeList(list, 1, 0, &size))
-    throw last_error("InitializeProcThreadAttributeList");
-  SECURITY_ATTRIBUTES inherited{.nLength = sizeof(SECURITY_ATTRIBUTES),
-                                .bInheritHandle = TRUE};
-  HANDLE nul = CreateFileW(L"NUL",
-                           GENERIC_READ | GENERIC_WRITE,
-                           FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           &inherited,
-                           OPEN_EXISTING,
-                           0,
-                           nullptr);
-  STARTUPINFOEXW startup{.StartupInfo = {.cb = sizeof(STARTUPINFOEXW),
-                                         .dwFlags = STARTF_USESTDHANDLES,
-                                         .hStdInput = nul,
-                                         .hStdOutput = nul,
-                                         .hStdError = nul},
-                         .lpAttributeList = list};
   PROCESS_INFORMATION started{};
-  const bool made = nul != INVALID_HANDLE_VALUE &&
-                    UpdateProcThreadAttribute(list,
-                                              0,
-                                              PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                                              &nul,
-                                              sizeof(nul),
-                                              nullptr,
-                                              nullptr) &&
-                    CreateProcessW(file.c_str(),
-                                   line.data(),
-                                   nullptr,
-                                   nullptr,
-                                   TRUE,
-                                   EXTENDED_STARTUPINFO_PRESENT |
-                                       CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
-                                   nullptr,
-                                   nullptr,
-                                   &startup.StartupInfo,
-                                   &started);
-  const DWORD error = made ? ERROR_SUCCESS : GetLastError();
-  DeleteProcThreadAttributeList(list);
-  if (nul != INVALID_HANDLE_VALUE)
-    CloseHandle(nul);
-  if (!made) {
-    SetLastError(error);
+  if (!spawned(file,
+               std::move(line),
+               CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
+               started))
     throw last_error("CreateProcessW " + file.string());
-  }
   CloseHandle(started.hThread);
   CloseHandle(started.hProcess);
 }
