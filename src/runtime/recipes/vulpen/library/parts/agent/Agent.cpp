@@ -904,7 +904,9 @@ class Agent final : public VP::Operator {
     const std::span<const std::string_view> rows = code.empty() ? answer : code;
     if (rows.empty())
       throw std::runtime_error(std::format(
-          "#{} holds no answer to copy yet; `ai <words>` asks in it", number));
+          "claude has answered no words in #{} to copy yet; `ai #{} <words>` asks in it",
+          number,
+          number));
     _copy = VP::joined(rows, "\n");
     begin(call.commands(), number);
     call.reply(std::format("copied {} of #{}'s newest answer, {} row{}",
@@ -1290,8 +1292,9 @@ class Agent final : public VP::Operator {
     refuse_remote(call.files(), from);
     if (parent->session.empty())
       throw std::runtime_error(std::format(
-          "#{} holds nothing to fork yet, as claude answered no turn in it; `ai new` "
-          "starts an empty one",
+          "claude has answered nothing in #{} yet, so a fork of it would start empty; "
+          "`ai #{} <words>` asks in it first, and `ai new` starts an empty one",
+          from,
           from));
     const std::string session = parent->session;
     const std::size_t number = _chats.next(_held.next(call.files()));
