@@ -44,12 +44,17 @@ void cases(Bench &bench) {
 
   bench.check("Worlds.h/tree_of", [](Rows &rows) {
     rows.row("a planted tree -> " + tree_of(planted(rows, {"a=1", "d/", "d/b=2", "e/"})));
-    rows.row("the sandbox's loop of links -> " + tree_of(loop_of(rows)));
     rows.row("a folder that is not there -> " + tree_of(rows.root() / "none"));
     std::vector<std::string> many;
     for (std::size_t index = 0; index < shown_entries + 5; ++index)
       many.push_back(std::format("f{:02}={}", index, index));
     rows.row(std::format("{} files -> ", many.size()) + tree_of(planted(rows, many)));
+  });
+  // A link shows as where it leads and is not walked into, or the loop would never end;
+  // a check of its own, as it runs only where the system makes the link.
+  bench.check("Worlds.h/tree_of, a loop of links", [](Rows &rows) {
+    if (links(rows))
+      rows.row("the sandbox's loop of links -> " + tree_of(loop_of(rows)));
   });
 
   bench.holds("Worlds.h/Shown<View>",
