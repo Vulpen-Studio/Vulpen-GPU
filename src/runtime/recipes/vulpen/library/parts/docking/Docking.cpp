@@ -4909,8 +4909,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The panel holding alone the content whose room the node takes goes, the dock seating
-  // it giving its other half its place, or from a stack the stack goes, leaving its panel
-  // the content beside it.
+  // it giving its other half its place, or from a stack the stack goes, leaving its
+  // panel, or the stack it is in, as of three tabs, the content beside it (F-383).
   void remove_seated(VP::Call &call, std::string_view node) {
     const VP::View &view = *call.view(_view);
     const VP::Connection *const area = feeding(view, node);
@@ -4921,16 +4921,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       leave(call, panel);
       send(call, std::format("node remove keep {}", panel));
     } else if (room.ends_with(switch_node)) {
-      const VP::Connection *const holding = feeding(view, room);
-      if (!holding || !holding->from.node.ends_with(bar_node))
-        throw std::runtime_error(std::format("{} is in no panel", room));
-      const std::string panel =
-          holding->from.node.substr(0, holding->from.node.size() - bar_node.size());
-      send(call,
-           std::format("param set {} shown {}",
-                       room,
-                       port == half_ports[1] ? half_ports[1] : half_ports[0]));
-      unstack(call, panel);
+      let_go(call,
+             room.substr(0, room.size() - switch_node.size()),
+             port == half_ports[1] ? 1 : 0);
     }
   }
 
