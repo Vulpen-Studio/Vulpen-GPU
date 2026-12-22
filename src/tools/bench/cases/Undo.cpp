@@ -426,6 +426,8 @@ void cases(Bench &bench) {
   // leads to, a folder outside the copy, stays whole. Before, undo walked into the link
   // and deleted each file there, which no redo brings back.
   bench.check("Undo.cpp/a copy of a folder holding a link", [](Rows &rows) {
+    if (!links(rows))
+      return;
     rows.row(stepped(rows,
                      {"kit/kit.comp=// kit", "outside/x=outside"},
                      [](FilePort &files, const std::filesystem::path &folder) {

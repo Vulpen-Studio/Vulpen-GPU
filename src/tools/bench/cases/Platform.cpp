@@ -220,6 +220,8 @@ void cases(Bench &bench) {
 
   // A folder holding a link to the folder above: the copy follows it into itself.
   bench.check("Platform.cpp/Files::copy a link to the folder above", [](Rows &rows) {
+    if (!links(rows))
+      return;
     // In the root, or above it, as two threads at once each get a folder of the root.
     std::filesystem::path loop = rows.root() / "fixtures" / "loop";
     if (!std::filesystem::exists(loop))

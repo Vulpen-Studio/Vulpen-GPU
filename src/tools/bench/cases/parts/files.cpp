@@ -238,7 +238,7 @@ struct Framed {
 };
 
 // A link at a path in the sandbox to a folder in it; where the system makes none, the
-// check says so, and its rows differ.
+// check says so in its one row, which bench.py counts as not run here.
 bool linked(const std::filesystem::path &target, const std::filesystem::path &link) {
   std::error_code failed;
   std::filesystem::create_directory_symlink(target, link, failed);
@@ -261,7 +261,7 @@ void cases(Bench &bench) {
     Files::make(old);
     if (!linked(frame.place / "outside", frame.project / "assets") ||
         !linked(frame.place / "old", old / "assets")) {
-      rows.row("no link to a folder can be made here");
+      rows.row("?? needs a link: none to a folder can be made here");
       return;
     }
     const std::vector<std::string_view> shown{"outside", "old"};

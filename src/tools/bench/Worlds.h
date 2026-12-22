@@ -296,6 +296,21 @@ inline std::filesystem::path planted(const Rows &rows,
   return folder;
 }
 
+// Whether this system makes a link, as the one bench.py plants in the sandbox's loop
+// shows, in the root or above it, as two threads at once each get a folder of the root;
+// else one row saying it makes none, which bench.py counts as not run here, for a check
+// whose every row is of a link: Windows makes one only with the right to, as its
+// Developer Mode gives.
+inline bool links(Rows &rows) {
+  std::error_code missing;
+  for (const std::filesystem::path &top : {rows.root(), rows.root().parent_path()})
+    if (std::filesystem::is_symlink(top / "fixtures" / "loop" / "up", missing))
+      return true;
+  rows.row("?? needs a link: bench.py plants one in <root>/fixtures/loop/ where the "
+           "system makes it");
+  return false;
+}
+
 // A text with the row's folder as <here>, or as shown, as any path the call names shows:
 // spelled as the system does, with / between its parts as slashed() gives it, or as a row
 // quotes the system's spelling once or twice, which doubles each of its backslashes each

@@ -60,6 +60,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -646,15 +647,29 @@ def not_here(rows: list[str]) -> str | None:
     return None
 
 
+def links() -> bool:
+    """Whether this system makes a link, as Windows does only with the right to, which its
+    Developer Mode gives: tried in a folder of its own under out/bench/, which goes again."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUT) as folder:
+        try:
+            os.symlink("..", Path(folder) / "up", target_is_directory=True)
+        except OSError:
+            return False
+    return True
+
+
 def could_run(why: str, preset: str) -> bool:
     """Whether this machine has what a function that did not run says it needs: lavapipe,
-    where the build names it, or a display, where Xvfb is installed for bench.py to start.
-    Here the function failed, which compare counts as a difference; a machine without
-    them, as Windows CI, only lacks the means."""
+    where the build names it, a display, where Xvfb is installed for bench.py to start, or
+    a link, where the system makes one. Here the function failed, which compare counts as
+    a difference; a machine without them, as Windows CI, only lacks the means."""
     if why.startswith("needs lavapipe"):
         return driver(preset) is not None
     if why.startswith("needs a display"):
         return os.name != "nt" and shutil.which("Xvfb") is not None
+    if why.startswith("needs a link"):
+        return links()
     return False
 
 

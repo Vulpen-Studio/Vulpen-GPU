@@ -27,4 +27,6 @@ every one a view.vlp of projects/ or the recipes, none in a hidden folder, sorte
 45 files -> [f00=0, f01=1, f02=2, f03=3, f04=4, f05=5, f06=6, f07=7, f08=8, f09=9, f10=10, f11=11, f12=12, f13=13, f14=14, f15=15, f16=16, f17=17, f18=18, f19=19, f20=20, f21=21, f22=22, f23=23, f24=24, f25=25, f26=26, f27=27, f28=28, f29=29, f30=30, f31=31, f32=32, f33=33, f34=34, f35=35, f36=36, f37=37, f38=38, f39=39, ... (45 in all)]
 a folder that is not there -> no folder
 a planted tree -> [a=1, d/, d/b=2, e/]
+
+## Worlds.h/tree_of, a loop of links
 the sandbox's loop of links -> [a=1, up -> ..]

@@ -538,8 +538,8 @@ void cases(Bench &bench) {
     const std::filesystem::path linked = rows.root() / "fixtures" / "linked";
     std::error_code missing;
     if (!std::filesystem::is_symlink(linked / "project" / "out", missing)) {
-      rows.row("no fixture: bench.py plants <root>/fixtures/linked/ where a link can be "
-               "made");
+      rows.row("?? needs a link: bench.py plants <root>/fixtures/linked/ where one can "
+               "be made");
       return;
     }
     SandboxFiles files;
