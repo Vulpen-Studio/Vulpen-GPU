@@ -45,6 +45,8 @@ constexpr std::string_view switch_line = "view switch";
 // The port handing a desk's tab, named for the desk, which the panel it sits in takes,
 // as a panel takes its content's tabs.
 constexpr std::string_view tabs_suffix = "-tabs";
+// The port of a panel a dock's half hands its Rect, which seats the panel there.
+constexpr std::string_view panel_seat = "-panel.bar.area";
 
 // "And he will shew you a large upper room furnished and prepared: there make ready for
 // us." Mark 14:15
@@ -487,11 +489,27 @@ class Desks final : public VP::Operator {
         going.push_back(std::move(part.line));
     desk.waiting = std::move(still);
     for (const std::string &line : going)
-      if (send(frame, marked(line, desk.name, mark)).empty())
+      if (place_taken(*frame.view(_view), marked(line, desk.name, mark)))
+        continue; // the docking part finds the panel another as it shows it
+      else if (send(frame, marked(line, desk.name, mark)).empty())
         frame.log(VP::Level::warn,
                   std::format(
                       "desk {}: {} was refused as its panel came back", desk.name, line));
     return !going.empty();
+  }
+
+  // Whether a line seats a panel in a dock's half that another panel took while its kind
+  // was gone, or in a dock that went, which would be refused (F-380).
+  static bool place_taken(const VP::View &own, std::string_view line) {
+    const std::vector<std::string_view> words = VP::words_in(line);
+    if (words.size() != 4 || words[0] != "connect" || !words[3].ends_with(panel_seat))
+      return false;
+    const std::string_view split = VP::port_node(words[2]);
+    const std::string_view dock = split.substr(0, split.rfind('.'));
+    return std::ranges::find(own.nodes, dock, &VP::Node::name) == own.nodes.end() ||
+           std::ranges::any_of(own.connections, [&](const VP::Connection &each) {
+             return each.name != words[1] && each.from.text() == words[2];
+           });
   }
 
   // The desks the views want come, and a project's whose project closed goes, its
