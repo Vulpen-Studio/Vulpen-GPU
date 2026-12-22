@@ -70,10 +70,10 @@ constexpr std::string_view editors_port = "editors";
 // The param naming the file to show, as open sets it.
 constexpr std::string_view file_param = "file";
 // The param naming the files it holds, in their tabs' order, joined by commas, which it
-// sets itself as they change; a path holding a comma, a blank or a # stays out of it, as
-// no value holds those.
+// sets itself as they change; a path holding a # stays out of it, as no
+// value holds one.
 constexpr std::string_view files_param = "files";
-constexpr std::string_view unnamable = ", #";
+constexpr std::string_view unnamable = "#";
 // The name of a file tab new opens with no name yet, numbered from 1, the first no file
 // of its folder has and no editor holds; write <file> gives it its name.
 constexpr std::string_view unnamed_name = "untitled-";
@@ -2078,21 +2078,21 @@ void Text::name_tabs() {
   for (std::size_t at = 0; at < _documents.size(); ++at) {
     // open refuses a path that names nothing, so a file gone is shown as open shows it,
     // and one with no name yet as tab show does.
+    // Each line holds the path as one word, whatever blanks it holds (F-376).
+    const std::string path = VP::quoted(_documents[at].path);
     const std::string shows =
-        _documents[at].unnamed ? std::format("tab show {}", _documents[at].path)
-        : _documents[at].gone  ? std::format("{}: param set {} file {}",
-                                            _view,
-                                            _name,
-                                            VP::quoted(_documents[at].path))
-                               : std::format("open {}", VP::quoted(_documents[at].path));
+        _documents[at].unnamed ? std::format("tab show {}", path)
+        : _documents[at].gone
+            ? std::format("{}: param set {} file {}", _view, _name, path)
+            : std::format("open {}", path);
     _tabs->push_back({.label = label_of(_documents[at]),
                       .command = shows,
                       .current = at == _shown,
-                      .close = std::format("close {}", _documents[at].path),
-                      .move = std::format("tab move {}", _documents[at].path),
+                      .close = std::format("close {}", path),
+                      .move = std::format("tab move {}", path),
                       // Whole: the menus name it as the terminal takes it, from where
                       // its prompt is, in the lines they hand it.
-                      .menu = std::format("menu tab for {}", _documents[at].path)});
+                      .menu = std::format("menu tab for {}", path)});
     if (!_documents[at].changed)
       continue;
     nameless = nameless || _documents[at].unnamed;
