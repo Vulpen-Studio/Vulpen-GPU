@@ -610,7 +610,14 @@ class Menus final : public VP::Operator {
       if (word.find('<') != std::string::npos && word.starts_with(here))
         word.erase(0, here.size());
       const std::size_t wanted = std::min(word.find('<'), word.find('{'));
-      text.append(text.empty() ? "" : " ").append(word.substr(0, wanted));
+      // A path with a blank goes in quotes, as one word; one begun opens them, which the
+      // person's own word closes.
+      const std::string put = word.substr(0, wanted);
+      const bool parted = put.find(' ') != std::string::npos;
+      const bool going = wanted != std::string::npos ||
+                         (value && at == line.listed && put.ends_with('/'));
+      text.append(text.empty() ? "" : " ")
+          .append(parted && going ? "\"" + put : VP::quoted(put));
       if (value && at == line.listed && value->ends_with('/'))
         return {.line = text, .begun = "list"};
       if (wanted != std::string::npos)
@@ -825,6 +832,15 @@ class Menus final : public VP::Operator {
     return found == _terminals->end() ? std::string() : (*found)->name();
   }
 
+  // What a menu opens for, each as it is named: a path without the quotes a blank in it
+  // takes in a line.
+  static std::vector<std::string> named_in(std::span<const std::string_view> words) {
+    std::vector<std::string> names;
+    for (const std::string_view word : words)
+      names.emplace_back(VP::unquoted(word));
+    return names;
+  }
+
   // A section's line that names what it is for and wants no word more, by its words, run
   // for each name, as a press on it in a menu opened for them runs it.
   void press_for(VP::Call &call,
@@ -862,7 +878,7 @@ class Menus final : public VP::Operator {
     if (const auto named_for = std::ranges::find(words, for_word);
         words.front() == press_word && named_for != words.end())
       return press_for(
-          call, {words.begin() + 1, named_for}, {named_for + 1, words.end()});
+          call, {words.begin() + 1, named_for}, named_in({named_for + 1, words.end()}));
     if (words.front() == point_word || words.front() == press_word) {
       if (words.size() < 3 || !_shown)
         throw std::runtime_error(std::format(
@@ -896,7 +912,7 @@ class Menus final : public VP::Operator {
                                "opens for, or no for");
     _next.emplace(Opening{.sections = std::move(sections),
                           .corner = glm::ivec2(_pointer),
-                          .subjects = {named_for + 1, words.end()}});
+                          .subjects = named_in({named_for + 1, words.end()})});
     opened.append(" for");
     for (const std::string_view name : _next->subjects)
       opened.append(" ").append(name);

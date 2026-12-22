@@ -109,12 +109,20 @@ class Hit final : public VP::Operator {
     if (moving.empty() || !onto || glm::distance(_pointer, _from) <= drag_from)
       return;
     const std::string_view there = (*_items)[*onto].move;
-    const std::size_t word = moving.rfind(' ');
-    const std::size_t other = there.rfind(' ');
-    if (there == moving || word == std::string::npos || other == std::string_view::npos ||
-        std::string_view(moving).substr(0, word) != there.substr(0, other))
+    const std::string_view word = last_word(moving);
+    const std::string_view other = last_word(there);
+    if (there == moving || word.size() == moving.size() || other.size() == there.size() ||
+        std::string_view(moving).substr(0, moving.size() - word.size()) !=
+            there.substr(0, there.size() - other.size()))
       return;
-    frame.commands().send(std::format("{} {}", moving, there.substr(other + 1)));
+    frame.commands().send(std::format("{} {}", moving, other));
+  }
+
+  // The last word of a line, in quotes with its blanks, as the command port parts it;
+  // none for a blank line.
+  static std::string_view last_word(std::string_view line) {
+    const std::vector<std::string_view> words = VP::words_in(line);
+    return words.empty() ? std::string_view() : words.back();
   }
 
   // Of two Rects that hold the point, the later is drawn over the other, so it answers;

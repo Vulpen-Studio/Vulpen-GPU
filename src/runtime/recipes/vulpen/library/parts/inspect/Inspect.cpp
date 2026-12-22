@@ -198,7 +198,7 @@ class Inspect final : public VP::Operator {
     else if (call.is(_ls))
       here(call);
     else if (call.is(_info) && !call.arguments().empty())
-      info(call, call.view(), call.arguments().front());
+      info(call, call.view(), VP::unquoted(call.arguments().front()));
     else if (call.is(_info))
       info_selected(call);
   }

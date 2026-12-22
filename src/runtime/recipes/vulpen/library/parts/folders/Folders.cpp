@@ -482,18 +482,16 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
 
   // A right press on a row selects it, so the row the menu acts on stays lit, and opens
   // the menu menu.ini gives a file or a folder of the tree, by its whole path, which the
-  // menus give the terminal from its prompt's folder; none for a path holding a blank,
-  // which a line would take for two names.
+  // menus give the terminal from its prompt's folder.
   void context(VP::Cook &frame) {
     const std::optional<std::size_t> at = row_at(_pointer);
     if (!at)
       return;
     const Entry &row = _drawn[*at];
     select(row);
-    if (const std::string path = whole_of(row).generic_string();
-        path.find_first_of(" \t") == std::string::npos)
-      frame.commands().send(
-          std::format("menu {} for {}", row.folder ? "tree-folder" : "tree-file", path));
+    frame.commands().send(std::format("menu {} for {}",
+                                      row.folder ? "tree-folder" : "tree-file",
+                                      VP::quoted(whole_of(row).generic_string())));
   }
 
   // The row at a point among those the list drew last, as it stacks them from its
