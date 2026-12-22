@@ -47,6 +47,12 @@ WARM_UP = 0.2  # of the samples, left out while caches and pools fill
 ALLOWED = {"memory KiB": 1024, "GPU MiB": 1, "threads": 0, "files": 0, "modules": 0}
 SWAP_TIMEOUT = 300  # seconds for one build and swap
 QUIT_S = 10  # seconds for quit force to end a run, before a stop from outside does
+# What a run says as it ends while a build of its runs, the live build or quit restart's:
+# it ends once the build does. Stopped from outside before that, it leaves the build
+# running alone with its log held, and on Windows the next run's build fails on that file
+# in use; a build takes Visual Studio's minutes once it wrote its projects anew.
+BUILDS_ON = "a build runs: "
+BUILD_S = 600
 WAVE = EXAMPLES / "wave"
 TRIANGLE = EXAMPLES / "triangles" / "triangle"
 # Each file saved, and what vulpen says once it took the save: a manifest builds nothing.
@@ -87,12 +93,15 @@ class Run:
         self.listen = listen  # whether wait_for() will read the lines
         self.lines: queue.Queue[str] = queue.Queue()
         self.problems: list[str] = []
+        self.builds_on = False  # whether it said its end waits for a build
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self) -> None:
         for line in self.process.stdout:
             if PROBLEM.search(line) or "{!!!}" in line:
                 self.problems.append(line.rstrip())
+            if BUILDS_ON in line:
+                self.builds_on = True
             if self.listen:
                 self.lines.put(line)
 
@@ -139,6 +148,11 @@ class Run:
                 self.process.wait(QUIT_S)
         except (OSError, subprocess.TimeoutExpired):
             pass
+        if self.process.poll() is None and self.builds_on:
+            try:
+                self.process.wait(BUILD_S)
+            except subprocess.TimeoutExpired:
+                pass
         if self.process.poll() is None:
             self.process.terminate()
         self.process.wait()
