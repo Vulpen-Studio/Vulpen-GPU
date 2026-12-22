@@ -101,7 +101,9 @@ private:
 // process too while one runs.
 class Shell {
 public:
-  // Waits for the command; 0 when it succeeded.
+  // Waits for the command; 0 when it succeeded. It names where what it says goes, as a
+  // build its log: on Windows its streams are the null device, as it holds none of this
+  // process's files.
   static int run(const std::string &command);
   // Starts a program the PATH holds, each argument one word whatever it holds, and does
   // not wait for it. Throws naming a program the PATH lacks (A02).
