@@ -79,7 +79,9 @@ SIZE = "1280x720"
 # The ide's window taken as an image, from the start or the frame it comes back, as no
 # display is here to open it on.
 SNAPSHOT = "connect snapshot ide: cli.snapshot.picture"
-TIMEOUT_S = 90         # for a frame to pass, or a restart's build
+# For a frame to pass, or a restart's build. A line's frames wait while the ide makes a new
+# view's desk, as examples-replay.py's do: 84 seconds on a laptop's GPU hosting ten views.
+TIMEOUT_S = 600
 JOBS = str(os.cpu_count() or 1)  # a build's count of jobs, as check.py's
 POLL_S = 0.005
 FRAMES_A_LINE = 2      # at least, from one line to the next
@@ -387,6 +389,8 @@ class Vulpen:
                     break
                 if not self.alive() or time.monotonic() > deadline:
                     if self.alive():
+                        # Said here, as Windows gives a killed run exit 1, as a failed one's.
+                        self.killed = f"vulpen passed no frame in {timeout:.0f} s"
                         self.process.kill()
                         self.process.wait()
                     self.notice(said)
