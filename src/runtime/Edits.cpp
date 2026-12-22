@@ -293,35 +293,112 @@ void check_ports(const View &view, const Connection &connection) {
     check(to);
 }
 
-// Whether a node reads, through connections, what another writes. A node may read
-// its own buffer, which orders nothing.
-bool reaches(const View &view, std::string_view writer, std::string_view reader) {
-  // A node that writes nothing yet reaches nothing, as each node of a manifest does
+// Texts joined by commas, as an answer or a refusal lists them.
+template <class Texts> std::string listed(const Texts &texts) {
+  std::string text;
+  for (const auto &each : texts)
+    text.append(text.empty() ? "" : ", ").append(each);
+  return text;
+}
+
+// A step of the order the connections give: the node that runs first, the one that runs
+// after it, and whether the first reads the other the frame before, else the other reads
+// the first.
+struct Step {
+  std::string_view first;
+  std::string_view next;
+  bool before = false;
+};
+
+std::string described(const Step &step) {
+  return step.before ? std::format("{} reads {} the frame before", step.first, step.next)
+                     : std::format("{} reads {}", step.next, step.first);
+}
+
+// The steps from one node to another in the order the connections give, which runs a
+// writer before its readers and a reader of the frame before before its writer; none
+// where the first does not come before the last. A node may read its own buffer, which
+// orders nothing.
+std::vector<Step> way(const View &view, std::string_view first, std::string_view last) {
+  // A node that comes before none comes before nothing, as each node of a manifest does
   // while it loads, so its connections cost no index.
   if (std::ranges::none_of(view.connections, [&](const Connection &connection) {
-        return connection.from.node == writer;
+        return connection.from.node == first ||
+               std::ranges::any_of(connection.to, [&](const Endpoint &to) {
+                 return to.before && to.node == first;
+               });
       }))
-    return false;
+    return {};
   // Hashed: an app's view holds hundreds of connections, which each connect line walks
   // (C03).
-  std::unordered_map<std::string_view, std::vector<std::string_view>> readers;
+  std::unordered_map<std::string_view, std::vector<Step>> after;
   for (const Connection &connection : view.connections)
     for (const Endpoint &to : connection.to)
-      if (to.node != connection.from.node)
-        readers[connection.from.node].push_back(to.node);
-  std::vector<std::string_view> left{writer};
-  std::unordered_set<std::string_view> seen;
-  while (!left.empty()) {
-    const std::string_view node = left.back();
-    left.pop_back();
-    if (node == reader)
-      return true;
-    if (!seen.insert(node).second)
-      continue;
-    if (const auto found = readers.find(node); found != readers.end())
-      std::ranges::copy(found->second, std::back_inserter(left));
+      if (to.node != connection.from.node) {
+        const Step step = to.before ? Step{to.node, connection.from.node, true}
+                                    : Step{connection.from.node, to.node, false};
+        after[step.first].push_back(step);
+      }
+  std::unordered_map<std::string_view, Step> reached; // each node by the step to it
+  std::vector<std::string_view> left{first};
+  reached.emplace(first, Step{});
+  for (std::size_t at = 0; at < left.size(); ++at) {
+    if (left[at] == last) {
+      std::vector<Step> steps;
+      for (std::string_view node = last; node != first; node = reached.at(node).first)
+        steps.push_back(reached.at(node));
+      std::ranges::reverse(steps);
+      return steps;
+    }
+    if (const auto found = after.find(left[at]); found != after.end())
+      for (const Step &step : found->second)
+        if (reached.emplace(step.next, step).second)
+          left.push_back(step.next);
   }
-  return false;
+  return {};
+}
+
+// A reader closing no cycle in the order: one of the frame before runs before its writer,
+// so a writer that already reaches it, as through another connection, is refused,
+// naming the way (A02).
+void check_order(const View &view, const Connection &connection, const Endpoint &to) {
+  if (to.node == connection.from.node && to.before)
+    fail(
+        "connection {}: {} would read itself the frame before, but before orders two "
+        "nodes; a node keeps its own buffer from frame to frame, read and written as one "
+        "port",
+        connection.name,
+        to.node);
+  if (to.node == connection.from.node)
+    return;
+  const Step made = to.before ? Step{to.node, connection.from.node, true}
+                              : Step{connection.from.node, to.node, false};
+  const std::vector<Step> back = way(view, made.next, made.first);
+  if (back.empty())
+    return;
+  const bool plain = std::ranges::none_of(back, &Step::before);
+  if (!made.before && plain)
+    fail("connection {} would close a cycle through {}", connection.name, to.node);
+  if (made.before && plain) {
+    std::vector<std::string_view> through;
+    for (const Step &step : back | std::views::take(back.size() - 1))
+      through.push_back(step.next);
+    fail("connection {}: {} is read the frame before, but {} also reads {} {}; a "
+         "reader of the frame before runs before its writer",
+         connection.name,
+         to.text(),
+         to.node,
+         connection.from.node,
+         through.empty() ? std::string("this frame") : "through " + listed(through));
+  }
+  std::vector<std::string> ways;
+  for (const Step &step : back)
+    ways.push_back(described(step));
+  fail("connection {} would close a cycle: {}, but {}; a reader of the frame before runs "
+       "before its writer",
+       connection.name,
+       described(made),
+       listed(ways));
 }
 
 // Words typed with blanks around an =, as vertex_count = 6, are refused naming the word
@@ -439,7 +516,8 @@ void node_set(View &view, Arguments arguments, const Around &around) {
 // A connection named again, from the port it is from, takes the readers given beside its
 // own, so a reader joins one without the line naming the others; from another port, it
 // is refused as two connections of one name. Checked whole, as a new one is: taken out
-// for that, and put back where it was when refused, so the view is as it was.
+// for that, and put back where it was when refused, so the view is as it was. The word
+// before makes the port after it a reader of the frame before.
 void connect_ports(View &view, Arguments arguments, const Around &around) {
   Connection connection{.name = std::string(arguments[0]),
                         .from = Edits::endpoint(arguments[1])};
@@ -453,12 +531,27 @@ void connect_ports(View &view, Arguments arguments, const Around &around) {
     view.connections.erase(had);
   }
   try {
-    for (const std::string_view to : arguments.subspan(2))
-      if (Endpoint end = Edits::endpoint(to);
-          std::ranges::none_of(connection.to, [&](const Endpoint &given) {
-            return given.text() == end.text();
+    bool before = false; // as the word before the port read
+    for (const std::string_view to : arguments.subspan(2)) {
+      if (to == before_word) {
+        if (before)
+          fail("{} is given twice before a port", before_word);
+        before = true;
+        continue;
+      }
+      Endpoint end = Edits::endpoint(to);
+      end.before = std::exchange(before, false);
+      if (std::ranges::none_of(connection.to, [&](const Endpoint &given) {
+            return given.text() == end.text() && given.before == end.before;
           }))
         connection.to.push_back(std::move(end));
+    }
+    if (before)
+      fail("{} names no port after it, as {} {} {} <port>",
+           before_word,
+           arguments[0],
+           arguments[1],
+           before_word);
     Edits::connect(view, std::move(connection), around.beside);
   } catch (const std::exception &) {
     if (taken)
@@ -559,12 +652,6 @@ void view_close(View &view, Arguments arguments, const Around &) {
 // What a line that made an edit answers, so a person sees it took, where the log names
 // only what fails (C09): from the view as it was and as it is, in the manifest's words,
 // paths from where vulpen started, as every answer names them.
-template <class Texts> std::string listed(const Texts &texts) {
-  std::string text;
-  for (const auto &each : texts)
-    text.append(text.empty() ? "" : ", ").append(each);
-  return text;
-}
 
 // The words a line named, as the node holds them now, each key once; one it holds no
 // longer, cleared.
@@ -613,15 +700,14 @@ std::string connected(const View &before, const View &after, Arguments arguments
   const auto named = [&](const View &view) {
     return std::ranges::find(view.connections, arguments[0], &Connection::name);
   };
+  const auto readers = named(after)->to | std::views::transform(&Endpoint::reader_text);
   if (named(before) == before.connections.end())
-    return std::format("connected {} to {} as {}",
-                       arguments[1],
-                       listed(arguments.subspan(2)),
-                       arguments[0]);
+    return std::format(
+        "connected {} to {} as {}", arguments[1], listed(readers), arguments[0]);
   return std::format("connection {} from {} reads into {} now",
                      arguments[0],
                      arguments[1],
-                     listed(named(after)->to | std::views::transform(&Endpoint::text)));
+                     listed(readers));
 }
 
 std::string disconnected(const View &before, const View &, Arguments arguments) {
@@ -630,7 +716,7 @@ std::string disconnected(const View &before, const View &, Arguments arguments) 
   return std::format("disconnected {}, from {} to {}",
                      gone.name,
                      gone.from.text(),
-                     listed(gone.to | std::views::transform(&Endpoint::text)));
+                     listed(gone.to | std::views::transform(&Endpoint::reader_text)));
 }
 
 std::string param_was_set(const View &, const View &, Arguments arguments) {
@@ -703,7 +789,9 @@ constexpr std::array edits{
     Edit{"connect [<name>] <port> <port>...",
          "joins the port that writes a buffer to the ports that read it; with no name, "
          "named for the writer's port, numbered on while taken; a connection named "
-         "again, from the port it is from, takes the readers given beside its own",
+         "again, from the port it is from, takes the readers given beside its own; "
+         "before a port, the word before makes it a reader of the frame before, which "
+         "runs before the writer, so two nodes may feed each other",
          connect_ports,
          connected},
     Edit{"disconnect <connection>", "removes a connection", disconnect, disconnected},
@@ -850,7 +938,8 @@ void check_ends(Arguments arguments,
                 const std::vector<std::string> &hosted) {
   for (std::size_t at = 1; at < arguments.size(); ++at) {
     const std::string_view word = arguments[at];
-    if (word.find('.') != std::string_view::npos || word.ends_with(':'))
+    if (word.find('.') != std::string_view::npos || word.ends_with(':') ||
+        (at > 1 && word == before_word))
       continue;
     const NodePort *named = nullptr;
     for (const NodePort &port : ports)
@@ -998,8 +1087,7 @@ void Edits::connect(View &view,
       fail("connection {} is to {}, which is no node", connection.name, to.node);
   check_ports(view, connection);
   for (const Endpoint &to : connection.to)
-    if (to.node != connection.from.node && reaches(view, to.node, connection.from.node))
-      fail("connection {} would close a cycle through {}", connection.name, to.node);
+    check_order(view, connection, to);
   view.connections.push_back(std::move(connection));
 }
 
@@ -1038,7 +1126,7 @@ std::string unlike(const View &one, const View &other) {
   const auto said = [](const Connection &connection) {
     std::string text = std::format("{} {}", connection.name, connection.from.text());
     for (const Endpoint &end : connection.to)
-      text.append(" ").append(end.text());
+      text.append(" ").append(end.reader_text());
     return text;
   };
   for (std::size_t at = 0; at < std::max(one.nodes.size(), other.nodes.size()); ++at) {
@@ -1227,8 +1315,11 @@ std::vector<std::string> Edits::lines(const View &from,
   }
   for (const Connection &connection : std::span(to.connections).subspan(kept)) {
     std::vector<std::string> arguments{connection.name, connection.from.text()};
-    for (const Endpoint &end : connection.to)
+    for (const Endpoint &end : connection.to) {
+      if (end.before)
+        arguments.emplace_back(before_word);
       arguments.push_back(end.text());
+    }
     run(connect_ports, "connect", arguments);
   }
   if (const std::string differs = unlike(made, to); !differs.empty())

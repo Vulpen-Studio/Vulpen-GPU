@@ -102,7 +102,7 @@ Now make your own, in the same terminal:
 Two rules carry all data:
 
 - **Inside a node, files join by name.** `node.value<float>("phase")` in `Sway.cpp` fills `float phase;` in `Sway.vert`.
-- **Between nodes, a wire joins them.** `connect wave.results echo.values` hands node `wave`'s results to node `echo`, and `view save` writes it into the manifest.
+- **Between nodes, a wire joins them.** `connect wave.results echo.values` hands node `wave`'s results to node `echo`, and `view save` writes it into the manifest. Given `before` ahead of a reader, as `connect wave.results before echo.values`, `echo` runs first and reads what `wave` wrote the frame before, so two nodes can feed each other.
 
 <img src="docs/images/strip-two-rules.svg" alt="Inside a node, phase in Sway.cpp fills phase in Sway.vert by name; between nodes, a wire hands wave's results to echo's values" width="100%" />
 

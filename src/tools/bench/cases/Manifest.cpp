@@ -217,6 +217,28 @@ void cases(Bench &bench) {
         }
       });
 
+  // A reader of the frame before, as a save writes it, its keys padded to before's, and
+  // read back with its word; a word no connection takes, refused naming the words.
+  bench.check("Manifest.cpp/a reader of the frame before", [](Rows &rows) {
+    const std::string head =
+        "[manifest]\nversion = 1\n\n[node \"a\"]\n\n[node \"b\"]\n\n";
+    const std::string looped = head +
+                               "[connection \"c\"]\nfrom   = a.out\nto     = b.in\n"
+                               "# the frame before\nbefore = b.back  # after back\n";
+    Files::save(manifest_in(rows), looped);
+    rows.row(std::format("to and before -> {}; read as {}",
+                         first_difference(looped, saved_text(manifest_in(rows))),
+                         worlds::whole(Manifest::load(manifest_in(rows)))));
+    Files::save(manifest_in(rows),
+                head + "[connection \"c\"]\nfrom  = a.out\nafter = b.in\n");
+    try {
+      Manifest::load(manifest_in(rows));
+      rows.row("after -> loads");
+    } catch (const std::runtime_error &refused) {
+      rows.row(std::format("after -> throws {}", escaped(refused.what())));
+    }
+  });
+
   // Every view of the tree unfolds as the schedule runs it, with the library's recipes.
   // What each view flattens to, with recipes of its own: its words as a save writes
   // them, as a hash, and the recipes kept with how many files they were read from, so a

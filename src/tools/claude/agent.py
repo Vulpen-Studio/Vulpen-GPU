@@ -15,6 +15,14 @@
       as the snapshots ask took around it hold them, merged out of each file three ways,
       unless lines changed since where it changed them; says how it went in that
       conversation, as TURN, and ends it.
+  agent.py remote MAILBOX TURN
+      Goes on with the conversation the turn the part wrote names in a Claude Code of
+      its own, in the background, with Remote Control, which the Claude app and
+      claude.ai reach while the machine is on; says in it once that is up, with its
+      link, or why not.
+  agent.py back MAILBOX TURN NUMBER
+      Ends conversation NUMBER's background Claude Code, and says in it, as TURN, what
+      was asked there, keeping what it changed as one turn, for ai /diff and ai /revert.
   agent.py job FILE
       Runs the job FILE names, apart from any turn, as the tool job starts it: its
       output into its log; once it ends, tells the conversation that started it, and
@@ -61,10 +69,11 @@ Beside the mailboxes, each conversation's N.turns holds a row for each turn that
 files in a git repository: the working tree before and after it as git trees, the after
 holding only the files the turn's own tools wrote, its commit on the conversation's
 history, refs/vulpen/ai/<key>/N in that repository, and the repository's top; N.diff
-holds the newest such turn's changes, for ai diff. In jobs/
+holds the newest such turn's changes, for ai /diff, and N.remote, while it goes on
+remotely, what brings it back. In jobs/
 beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
-while ai jobs stop asks it to.
+while ai /jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), saved (the files the person
                saved, as the saves line answers them), answer (yes or no, and why)
@@ -112,7 +121,7 @@ READS_WAIT = 1.0
 # shows in its place the change it made, as diff rows, but its error.
 RESULT_ROWS = 4
 # An edit's or a write's diff rows under its step, as Claude Code's own editors show a
-# change as it lands; past them, the rest counted, which ai diff opens whole.
+# change as it lands; past them, the rest counted, which ai /diff opens whole.
 DIFF_ROWS = 24
 RESULT_MARK = "\u2502 "
 STEP_MARK = "\u00b7 "  # before a step's row, as the part marks it
@@ -134,7 +143,7 @@ API_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 # person's own setting.
 INHERITED = ("CLAUDE_EFFORT",)
 # Claude Code takes this before its --effort, so while the part's effort param names a
-# level it goes too, or ai effort would set what nothing reads (A02); left to Claude
+# level it goes too, or ai /effort would set what nothing reads (A02); left to Claude
 # Code, it stays, as the person's own choice.
 EFFORT_FIRST = "CLAUDE_CODE_EFFORT_LEVEL"
 # Set for Claude Code, so each Bash step starts in the turn's folder, where the terminal
@@ -166,7 +175,7 @@ SNAPSHOT_LEFT_OUT = ":(exclude,glob)**/.vulpen/**"
 WROTE = ".wrote"
 BASH_BEFORE = ".bash"  # the snapshot before a Bash line of the turn, until after it
 # A file the person saved in one of Vulpen's editors while a Bash line ran is theirs,
-# whatever wrote it last, so ai revert never takes their save back. The part hands on
+# whatever wrote it last, so ai /revert never takes their save back. The part hands on
 # what the saves line answers, a row a file, from where Vulpen started, and when, in UTC.
 # The line counts from a little before its snapshot was written, as git read the tree
 # meanwhile. The part answers at its next look, within a tenth of a second; a run that
@@ -305,7 +314,7 @@ ARCHITECTURE = [
 CLAUDE_TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
 LEAN, FULL = "lean", "full"
 PLAN_TOOL = "ExitPlanMode"
-PLAN_LINES = 80  # of a plan, as the person reads it whole before ai yes
+PLAN_LINES = 80  # of a plan, as the person reads it whole before ai /yes
 # Of what each recipe's manifest says of it first, this many characters, cut at a
 # sentence: enough to pick one; its view.vlp holds the rest.
 RECIPE_SAID = 420
@@ -323,7 +332,7 @@ LEFT_TO_CLAUDE = "default"
 OWN_COMMAND = re.compile(r"/[a-z][a-z0-9-]*(\s|$)")
 # What a request holds of the context, as Claude Code's /context counts it.
 HELD = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-# A turn the part names so runs beside the answer, as ai usage starts: on a copy of the
+# A turn the part names so runs beside the answer, as ai /usage starts: on a copy of the
 # conversation Claude Code keeps nowhere, so it never writes into the one the answer
 # writes, nor names its own as the conversation's.
 ASIDE = "aside-"
@@ -331,6 +340,16 @@ ASIDE = "aside-"
 # or goes past a refusal, as force does.
 ASKS_FIRST = ["    Save what you want kept first: a line that ends the run or closes a",
               "    view refuses while a node holds unsaved work, and force drops it."]
+# A conversation that goes on remotely: a Claude Code of its own in the background, on
+# the conversation's session, with Remote Control, its record N.remote beside N.turns, a
+# key and value a line, as the part reads it too. Its hooks keep their records there
+# under a turn named for the conversation, as it outlives the run. Claude Code notes in
+# the conversation's transcript once Remote Control is up, with its link; one that
+# notes none within the wait keeps none on a background session, which then ends again.
+REMOTE = ".remote"
+REMOTE_TURN = "remote-{}"
+REMOTE_NAME = "vulpen #{} {}"  # as the Claude app lists it: the number and the folder
+REMOTE_WAIT_SECONDS = 30
 
 # How a tool use shows: a verb, and the input it names. The vulpen tools' lines the part
 # shows itself, as it runs them.
@@ -519,50 +538,71 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     """Each option as one word with =, as the variadic ones would take the next word too.
     The plugin brings the skill; its server comes by --mcp-config alone, named vulpen,
     so the tool names hold whether or not the person installed the plugin too."""
-    server = {"mcpServers": {SERVER: {
-        "command": sys.executable,
-        "args": [str(Path(__file__).resolve()), "serve"],
-        "env": {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", ""),
-                "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_WORK": work_folder(fields)}}}}
-    guard = [sys.executable, str(Path(__file__).resolve()), "guard", str(box.resolve()),
-             fields.get("turn", ""), fields.get("chat", "0"), fields.get("start") or "."]
-    hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
-        "type": "command", "timeout": EDIT_WAIT_SECONDS + 60,
-        "command": subprocess.list2cmdline(guard) if os.name == "nt" else shlex.join(guard)}]}]},
-        "permissions": {"deny": fence(fields.get("start", ""), work_folder(fields))}}
-    if tracks(fields):
-        for event, when in (("PreToolUse", "before"), ("PostToolUse", "after"),
-                            ("PostToolUseFailure", "failed")):
-            watch = [sys.executable, str(Path(__file__).resolve()), "bash", str(box.resolve()),
-                     fields.get("turn", ""), work_folder(fields), when]
-            hooks["hooks"].setdefault(event, []).append({"matcher": "Bash", "hooks": [{
-                "type": "command", "timeout": SNAPSHOT_SECONDS + 10,
-                "command": subprocess.list2cmdline(watch) if os.name == "nt" else shlex.join(watch)}]})
-        after = [sys.executable, str(Path(__file__).resolve()), "wrote", str(box.resolve()),
-                 fields.get("turn", "")]
-        hooks["hooks"]["PostToolUse"].append({"matcher": EDIT_TOOLS, "hooks": [{
-            "type": "command", "timeout": SNAPSHOT_SECONDS + 10,
-            "command": subprocess.list2cmdline(after) if os.name == "nt" else shlex.join(after)}]})
+    server = {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", ""),
+              "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_WORK": work_folder(fields)}
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
-               f"--permission-mode={fields.get('mode') or 'manual'}",
-               f"--plugin-dir={PLUGIN}", *tools_of(fields), "--strict-mcp-config", f"--mcp-config={json.dumps(server)}",
-               f"--permission-prompt-tool={TOOL_PREFIX}ask",
-               f"--allowedTools={allowed(fields.get('mode', ''))}",
-               f"--settings={json.dumps(hooks)}",
-               f"--append-system-prompt-file={told_file}"]
-    for option in ("effort", "model"):
-        if fields.get(option, LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
-            command.append(f"--{option}={fields[option]}")
+               *given(fields, server, settings_of(box, fields), told_file),
+               f"--permission-prompt-tool={TOOL_PREFIX}ask"]
     if fields.get("session"):
         command.append(f"--resume={fields['session']}")
+    elif fields.get("fork"):
+        # A forked conversation's first turn: all the one it forks held, under an id of
+        # its own, which the part takes from then on.
+        command += [f"--resume={fields['fork']}", "--fork-session"]
     if not OWN_COMMAND.match(fields.get("words", "")):
         command.append("--include-partial-messages")  # Claude's text as it writes it
     if fields.get("turn", "").startswith(ASIDE):
         command.append("--no-session-persistence")
         if fields.get("session"):
             command.append("--fork-session")
-    return command
+    return command  # an aside of a fork not asked in yet forks as its first turn will
+
+
+def given(fields: dict[str, str], server: dict[str, str], settings: dict,
+          told_file: Path) -> list[str]:
+    """What each Claude Code of a conversation is given: its mode, the plugin, the
+    tools, the vulpen server with the environment given, the hooks and deny rules, what
+    it is told, and the conversation's effort and model."""
+    mcp = {"mcpServers": {SERVER: {"command": sys.executable,
+                                   "args": [str(Path(__file__).resolve()), "serve"],
+                                   "env": server}}}
+    options = [f"--permission-mode={fields.get('mode') or 'manual'}",
+               f"--plugin-dir={PLUGIN}", *tools_of(fields), "--strict-mcp-config",
+               f"--mcp-config={json.dumps(mcp)}",
+               f"--allowedTools={allowed(fields.get('mode', ''))}",
+               f"--settings={json.dumps(settings)}",
+               f"--append-system-prompt-file={told_file}"]
+    for option in ("effort", "model"):
+        if fields.get(option, LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
+            options.append(f"--{option}={fields[option]}")
+    return options
+
+
+def settings_of(box: Path, fields: dict[str, str]) -> dict:
+    """The hooks around the turn's edits and, where it keeps its changes, its Bash lines,
+    their records in box; and the deny rules of what the conversation runs through."""
+    def hook(*words: str) -> str:
+        line = [sys.executable, str(Path(__file__).resolve()), *words]
+        return subprocess.list2cmdline(line) if os.name == "nt" else shlex.join(line)
+
+    turn = fields.get("turn", "")
+    hooks = {"hooks": {"PreToolUse": [{"matcher": EDIT_TOOLS, "hooks": [{
+        "type": "command", "timeout": EDIT_WAIT_SECONDS + 60,
+        "command": hook("guard", str(box.resolve()), turn, fields.get("chat", "0"),
+                        fields.get("start") or ".")}]}]},
+        "permissions": {"deny": fence(fields.get("start", ""), work_folder(fields))}}
+    if tracks(fields):
+        for event, when in (("PreToolUse", "before"), ("PostToolUse", "after"),
+                            ("PostToolUseFailure", "failed")):
+            hooks["hooks"].setdefault(event, []).append({"matcher": "Bash", "hooks": [{
+                "type": "command", "timeout": SNAPSHOT_SECONDS + 10,
+                "command": hook("bash", str(box.resolve()), turn, work_folder(fields),
+                                when)}]})
+        hooks["hooks"]["PostToolUse"].append({"matcher": EDIT_TOOLS, "hooks": [{
+            "type": "command", "timeout": SNAPSHOT_SECONDS + 10,
+            "command": hook("wrote", str(box.resolve()), turn)}]})
+    return hooks
 
 
 def fence(*tops: str) -> list[str]:
@@ -927,7 +967,7 @@ def bash_watch(box: Path, turn: str, work: str, when: str) -> None:
                 "person, and say what to change.")}}))
         return
     # A snapshot no after closed is a line that never ran, as a rule of the person's
-    # refused it: an ai no drops its own, and a line that failed ends as one that ran.
+    # refused it: an ai /no drops its own, and a line that failed ends as one that ran.
     if when == "before":
         (box / f"{turn}{BASH_BEFORE}").unlink(missing_ok=True)
     now = snapshot(work)
@@ -1040,7 +1080,7 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
         tree, tangled = own_tree(top, before[1], after[1], mine, owned_files)
         left = (f"· could not tell #{chat}'s lines of {clipped(', '.join(tangled))} from "
                 "lines another changed at or beside them, so "
-                f"`ai #{chat} revert` leaves those as they are\n" if tangled else "")
+                f"`ai #{chat} /revert` leaves those as they are\n" if tangled else "")
         after = (top, tree)
         if after[1] == before[1]:
             return left
@@ -1060,8 +1100,8 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
     kept = f"; git log {history(box.parent, chat)} holds its history" if commit else ""
     # Each from where Vulpen started, as a press on one reads it.
     named = [shortened(str(Path(top) / file), start) if start else file for file in files]
-    return (f"· changed {clipped(', '.join(named))}: `ai #{chat} diff` shows how, "
-            f"`ai #{chat} revert` takes it back{kept}\n{left}")
+    return (f"· changed {clipped(', '.join(named))}: `ai #{chat} /diff` shows how, "
+            f"`ai #{chat} /revert` takes it back{kept}\n{left}")
 
 
 def history(chats: Path, number: str) -> str:
@@ -1113,7 +1153,7 @@ def committed(top: str, number: str, tree: str, parent: str, message: str) -> st
 
 
 def pruned_histories(box: Path) -> None:
-    """Deletes the history of each number whose N.turns is gone, as ai remove, the
+    """Deletes the history of each number whose N.turns is gone, as ai /remove, the
     conversation's end after 30 days or a number given again removed it: in each
     repository a row of N.turns names, and the one the run started in."""
     chats = box.parent
@@ -1156,7 +1196,7 @@ def taken_back(box: Path, number: str) -> str:
     its row marked taken, and N.diff the turn's before it that still stands, or none.
     Nothing is written unless every file merges, and no running turn's lines change:
     else refused, naming that turn and its lines, or the files whose lines changed since
-    where the turn changed them."""
+    where the turn changed them, or saying git pruned the turn's snapshot."""
     folder = box.parent
     held = folder / f"{number}.turns"
     rows = held.read_text(encoding="utf-8").splitlines() if held.is_file() else []
@@ -1166,12 +1206,21 @@ def taken_back(box: Path, number: str) -> str:
     at = standing[-1]
     before, after, _, top = turn_row(rows[at])
     planned, clashing = {}, {}
-    for path, was, now in changes(top, before, after):
-        try:
-            planned[path] = (was, now, *reversal(top, path, was, now))
-        except Clash:
-            clashing[path] = (was, now)
-    if running := held_back(box, top, planned, clashing):
+    try:
+        for path, was, now in changes(top, before, after):
+            try:
+                planned[path] = (was, now, *reversal(top, path, was, now))
+            except Clash:
+                clashing[path] = (was, now)
+        running = held_back(box, top, planned, clashing)
+    except subprocess.CalledProcessError:
+        if not snapshot_gone(top, before, after):
+            raise
+        shown = (f"`ai #{number} /diff` shows what it changed: take that back by hand"
+                 if (folder / f"{number}.diff").is_file() else "take it back by hand")
+        return (f"· did not take back #{number}'s turn: its snapshot is gone, as git "
+                f"pruned it; {shown}, or ask claude")
+    if running:
         who, lines = running
         return (f"· did not take back #{number}'s turn: {who}, which still runs, changed "
                 f"{lines}; take it back once that turn ends")
@@ -1183,10 +1232,15 @@ def taken_back(box: Path, number: str) -> str:
             put(top, path, wanted, was[0] if was and wanted == was[1] else None)
     rows[at] = f"{TAKEN}\t{rows[at]}"
     held.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
-    diff = folder / f"{number}.diff"
+    diff, shown = folder / f"{number}.diff", ""
     if len(standing) > 1:
         earlier, later, _, where = turn_row(rows[standing[-2]])
-        diff.write_text(git(where, "diff", earlier, later), encoding="utf-8")
+        try:
+            shown = git(where, "diff", earlier, later)
+        except subprocess.CalledProcessError:
+            pass  # that turn's snapshot is gone, so there is none to show
+    if shown:
+        diff.write_text(shown, encoding="utf-8")
     else:
         diff.unlink(missing_ok=True)
     try:
@@ -1194,6 +1248,19 @@ def taken_back(box: Path, number: str) -> str:
     except (OSError, subprocess.SubprocessError):
         pass  # the files are back; only the history lacks the step
     return f"· took back #{number}'s turn: {', '.join(planned)}"
+
+
+def snapshot_gone(top: str, *trees: str) -> bool:
+    """Whether git no longer holds every object of the trees, the repository still
+    there: git prunes a snapshot two weeks after nothing keeps it, as no history keeps a
+    row kept before turns had commits."""
+    if not top_of(top):
+        return False
+    try:
+        git(top, "rev-list", "--objects", "--quiet", *trees)
+    except subprocess.CalledProcessError:
+        return True
+    return False
 
 
 def held_back(box: Path, top: str, planned: dict,
@@ -1231,6 +1298,227 @@ def taken_in_history(chats: Path, number: str, top: str, planned: dict) -> None:
     kept_in_history(chats, number, top, tree_with(top, tree, found),
                     tree_with(top, tree, left), f"#{number}'s turn taken back",
                     list(planned), f"taking back #{number}'s turn")
+
+
+def environment_of(fields: dict[str, str]) -> dict[str, str]:
+    """Claude Code's environment: the person's own, but what would take it off their
+    login or off the conversation's effort."""
+    environment = {key: value for key, value in os.environ.items()
+                   if key not in API_KEYS + INHERITED}
+    if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
+        environment.pop(EFFORT_FIRST, None)
+    return environment
+
+
+def remote(box: Path, turn: str) -> None:
+    """As ask, never ends without an end, so the part takes the next ai; says how it went
+    in the conversation."""
+    try:
+        said = went_remote(box, turn)
+    except Exception as failed:  # noqa: BLE001: whatever it was, the terminal names it
+        said = f"claude: the bridge failed: {failed}"
+    finally:
+        (box / f"{turn}.told").unlink(missing_ok=True)
+    post(box, "say", f"{turn}\n{said}")
+    post(box, "end", turn)
+
+
+def went_remote(box: Path, turn: str) -> str:
+    """The conversation's Claude Code started in the background, on its session, with
+    what a turn's is given and Remote Control, but its vulpen tools find the Vulpen
+    running from its folder, as a person's own Claude Code does, so a later run's too,
+    and the phone answers what it asks. Where the folder the person's prompt shows is in
+    no repository, as their home folder, in which Claude Code starts no background
+    session, it works in the tree Vulpen runs from, where those tools find the run too.
+    Its record is kept once the transcript notes the link, with the tree as it found it;
+    else it ends again."""
+    fields, blocks = read_turn(box / ".agent" / f"{turn}.turn")
+    chat, session = fields.get("chat", "0"), fields.get("session", "")
+    transcript = transcript_of(session)
+    if transcript is None:
+        return f"· claude code keeps no conversation {session} here: #{chat} goes on here"
+    prompt = fields.get("folder", "")
+    moved = "" if top_of(prompt) else top_of(str(box))
+    if moved:  # its hooks, its fence and its tools count from there too
+        fields = {**fields, "folder": moved}
+    program, work = claude_program(), work_folder(fields)
+    mark, before = transcript.stat().st_size, snapshot(work)
+    name, hooked = REMOTE_NAME.format(chat, Path(work).name), REMOTE_TURN.format(chat)
+    # What it is told stays for its life, beside its hooks' records.
+    told_file = told(box, blocks["help"], turn).replace(box.parent / f"{hooked}.told")
+    code, printed = claude_says(
+        [program, "--bg", f"--resume={session}", f"--remote-control={name}",
+         *given(fields, {"VULPEN_WORK": work},
+                settings_of(box.parent, {**fields, "turn": hooked}), told_file)],
+        work, environment_of(fields))
+    running = background(program, session)
+    if code != 0 or running is None:
+        forget_remote(box.parent, chat)
+        last = printed.strip().splitlines()[-1:] or [f"it ended with {code}"]
+        return f"· claude code started no background session of #{chat}: {last[0]}"
+    link = linked(box, turn, transcript, mark)
+    if not link:
+        ended_background(program, running["id"])
+        forget_remote(box.parent, chat)
+        return (f"· claude code kept no remote control on #{chat}'s background session "
+                f"within {REMOTE_WAIT_SECONDS} s, so it ended it, and #{chat} goes on here; "
+                f"`claude --resume {session}` in a shell, then /remote-control, takes it "
+                "there by hand")
+    record = {"id": running["id"], "session": session, "since": int(time.time()),
+              "name": name, "link": link, "mark": mark, "transcript": transcript,
+              "work": work, "start": fields.get("start", ""),
+              "top": before[0] if before else "", "tree": before[1] if before else ""}
+    written(box.parent / f"{chat}{REMOTE}",
+            "".join(f"{key} {value}\n" for key, value in record.items()))
+    where = f"; it works in {moved}, as {prompt} is in no git repository" if moved else ""
+    return (f"· #{chat} goes on remotely, as {name} in the Claude app, or at {link}{where}; "
+            f"`ai #{chat} /back` brings it here, with what it did there")
+
+
+def claude_says(command: list[str], work: str = "",
+                environment: dict | None = None) -> tuple[int, str]:
+    """A Claude Code command's code and what it printed, through a file, as one that
+    starts the background service leaves it holding a pipe's end."""
+    with tempfile.TemporaryFile() as printed:
+        code = subprocess.run(command, cwd=work or None, env=environment,
+                              stdin=subprocess.DEVNULL, stdout=printed,
+                              stderr=subprocess.STDOUT, timeout=REMOTE_WAIT_SECONDS).returncode
+        printed.seek(0)
+        return code, printed.read().decode("utf-8", errors="replace")
+
+
+def transcript_of(session: str) -> Path | None:
+    """The conversation as Claude Code keeps it: a file by its id, in the folder of where
+    it was started, under its projects; None for none."""
+    if not re.fullmatch(r"[0-9a-f-]{8,}", session):
+        return None
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return next((home / "projects").glob(f"*/{session}.jsonl"), None)
+
+
+def background(program: str, session: str) -> dict | None:
+    """The background session Claude Code runs on the conversation's session, as claude
+    agents lists it, its short id as id; None where none runs."""
+    code, printed = claude_says([program, "agents", "--json"])
+    try:
+        listed = json.loads(printed) if code == 0 else []
+    except json.JSONDecodeError:
+        return None
+    rows = listed if isinstance(listed, list) else listed.get("sessions", [])
+    return next((row for row in rows if isinstance(row, dict) and row.get("id")
+                 and row.get("sessionId") == session and row.get("kind") == "background"),
+                None)
+
+
+def ended_background(program: str, short: str) -> None:
+    """The background session stopped, and gone from Claude Code's list; its
+    transcript stays, as the conversation goes on in it."""
+    for verb in ("stop", "rm"):
+        claude_says([program, verb, short])
+
+
+def linked(box: Path, turn: str, transcript: Path, mark: int) -> str | None:
+    """The link Remote Control gives, once the transcript notes it past mark; None once
+    REMOTE_WAIT_SECONDS passed. Beats meanwhile, so the part waits for the turn."""
+    end, beat = time.monotonic() + REMOTE_WAIT_SECONDS, 0.0
+    while time.monotonic() < end:
+        for entry in entries_since(transcript, mark):
+            if (entry.get("type"), entry.get("subtype")) == ("system", "bridge_status") \
+                    and entry.get("url"):
+                return str(entry["url"])
+        if time.monotonic() > beat:
+            post(box, "beat", turn)
+            beat = time.monotonic() + BEAT_SECONDS
+        time.sleep(POLL_SECONDS * 10)
+    return None
+
+
+def entries_since(transcript: Path, mark: int) -> list[dict]:
+    """The transcript's entries written past mark, a byte offset; none it cannot read."""
+    try:
+        with open(transcript, "rb") as kept:
+            kept.seek(mark)
+            lines = kept.read().splitlines()
+    except OSError:
+        return []
+    entries = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue  # a line still being written
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def back(box: Path, turn: str, number: str) -> None:
+    """As ask, never ends without an end; says how it went in the conversation."""
+    try:
+        said = came_back(box, number)
+    except Exception as failed:  # noqa: BLE001: whatever it was, the terminal names it
+        said = f"claude: the bridge failed: {failed}"
+    post(box, "say", f"{turn}\n{said}")
+    post(box, "end", turn)
+
+
+def came_back(box: Path, number: str) -> str:
+    """The conversation's background Claude Code ended, whatever it did, as ai /stop ends
+    an answer; what was asked there said; and what its own tools changed since it went
+    kept as one turn of the conversation. Then its record goes, so it takes turns here
+    again."""
+    chats, hooked = box.parent, REMOTE_TURN.format(number)
+    try:
+        record = fields_of((chats / f"{number}{REMOTE}").read_text(
+            encoding="utf-8").splitlines())
+    except OSError:
+        return f"· #{number} goes on here already"
+    program = claude_program()
+    running = background(program, record.get("session", ""))
+    if running:
+        ended_background(program, running["id"])
+    asked = asked_since(Path(record.get("transcript", "")), int(record.get("mark") or 0))
+    said = [f"· ended #{number}'s background claude code" if running
+            else f"· #{number}'s background claude code had ended already",
+            *(f"· asked there: {clipped(words)}" for words in asked)]
+    if record.get("tree"):
+        before = (record.get("top", ""), record["tree"])
+        after = snapshot(record.get("work", ""))
+        changed_since(chats, hooked, after)  # a Bash line whose after never came
+        said.append(kept_changes(box, number, before, after,
+                                 turn_files(chats, hooked, before[0]),
+                                 f"remotely: {asked[0] if asked else 'nothing asked'}",
+                                 start=record.get("start", "")))
+    forget_remote(chats, number)
+    said.append(f"· #{number} goes on here again; `ai #{number} <words>` asks in it")
+    return "\n".join(line.rstrip("\n") for line in said if line)
+
+
+def forget_remote(chats: Path, number: str) -> None:
+    """The conversation's record of going on remotely, and what its Claude Code was told
+    and its hooks noted, gone."""
+    for left in chats.glob(f"{REMOTE_TURN.format(number)}.*"):
+        left.unlink(missing_ok=True)
+    (chats / f"{number}{REMOTE}").unlink(missing_ok=True)
+
+
+def asked_since(transcript: Path, mark: int) -> list[str]:
+    """The first line of each message a person sent the conversation past mark, as its
+    transcript holds them: not a tool's result, nor Claude Code's own notes."""
+    asked = []
+    for entry in entries_since(transcript, mark):
+        message = entry.get("message")
+        if entry.get("type") != "user" or entry.get("isMeta") or not isinstance(message,
+                                                                                dict):
+            continue
+        content = message.get("content")
+        texts = [content] if isinstance(content, str) else [
+            part.get("text", "") for part in content or []
+            if isinstance(part, dict) and part.get("type") == "text"]
+        words = "\n".join(texts).strip()
+        if words and not words.startswith("<"):
+            asked.append(words.split("\n", 1)[0])
+    return asked
 
 
 class Clash(Exception):
@@ -1748,10 +2036,7 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
         program = claude_program()
     except LookupError as missing:
         return str(missing), ""
-    environment = {key: value for key, value in os.environ.items()
-                   if key not in API_KEYS + INHERITED}
-    if fields.get("effort", LEFT_TO_CLAUDE) != LEFT_TO_CLAUDE:
-        environment.pop(EFFORT_FIRST, None)
+    environment = environment_of(fields)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     environment[BASH_FROM_TOP] = "1"
     before = snapshot(work_folder(fields)) if tracks(fields) else None
@@ -1806,7 +2091,8 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
             post(box, "effort", f"{turn}\n{effort}")
     changed = turn_end(box, turn, fields, before)
     ran = f", on {seen['model']}" if seen.get("model") else ""
-    return (changed + failure(result, stopped.is_set(), errors, process.returncode),
+    return (changed + failure(result, stopped.is_set(), errors, process.returncode,
+                              seen.get("said", "")),
             ending(result, stopped.is_set(), time.monotonic() - began,
                    ran + held(result, seen)))
 
@@ -1888,7 +2174,7 @@ def close(process: subprocess.Popen, typed: dict):
 
 
 def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):
-    """Ends the run on ai stop, or once Vulpen stops beating, as nobody reads it then.
+    """Ends the run on ai /stop, or once Vulpen stops beating, as nobody reads it then.
     Beats for the turn meanwhile, so the part knows its bridge still lives."""
     stop = box / ".agent" / f"{turn}.stop"
     beating = Beating(box)
@@ -2104,6 +2390,7 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
                 # as that changes, where a break made here would stay.
                 lines += telling.whole(event.get("message", {}).get("id", ""),
                                        block.get("text", ""))
+                seen["said"] = block.get("text", "")
             elif block.get("type") == "tool_use" and block.get("name") == "Read":
                 if lines:
                     telling.say(lines)
@@ -2212,12 +2499,12 @@ def diff_shown(given: dict, was: str | None = None) -> list[str]:
             for row in edit_rows(given, was) or []]
     if len(rows) > DIFF_ROWS + 1:
         rows = rows[:DIFF_ROWS] + [f"... {len(rows) - DIFF_ROWS} more lines: "
-                                   "`ai diff` opens the turn's change whole"]
+                                   "`ai /diff` opens the turn's change whole"]
     return rows
 
 
 def details(given: dict, most: int = QUESTION_LINES) -> list[str]:
-    """All a question asks to do, as the person reads it before ai yes: an edit's change as
+    """All a question asks to do, as the person reads it before ai /yes: an edit's change as
     diff rows; a command's or a plan's lines whole; else the tool's input."""
     rows = edit_rows(given)
     text = given.get("command") or given.get("plan") or json.dumps(given, indent=1)
@@ -2445,13 +2732,17 @@ def ending(result: dict | None, stopped: bool, seconds: float, context: str = ""
     return ""
 
 
-def failure(result: dict | None, stopped: bool, errors: list[str], code: int) -> str:
+def failure(result: dict | None, stopped: bool, errors: list[str], code: int,
+            last: str = "") -> str:
     """Why a turn failed, past a blank line, so it stands apart; nothing for one done or
-    stopped, whose end says so."""
+    stopped, whose end says so, or where the last words Claude Code said are the reason,
+    as at a usage limit, so the person reads it once."""
     if stopped or (result and not result.get("is_error")):
         return ""
     said = (result or {}).get("errors") or [(result or {}).get("result") or ""]
     said = [line for line in said if line] or [line.strip() for line in errors[-3:]]
+    if last.strip() and "; ".join(said).strip() == last.strip():
+        return ""
     return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")
 
 
@@ -2507,7 +2798,7 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
     if len(running) >= JOBS_MOST:
         return (f"jobs {', '.join(map(str, running))} run, and at most {JOBS_MOST} run at "
                 "once: wait for one to end, or ask the person to stop one with "
-                "`ai jobs stop <n>`"), True
+                "`ai /jobs stop <n>`"), True
     start = os.environ.get("VULPEN_WORK") or os.getcwd()
     then = " ".join(str(arguments.get("then", "")).split())
     number = max(job_numbers(folder), default=0)
@@ -2529,7 +2820,7 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
                       str(folder / f"{number}.job")], cwd=start, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
     post(box, "say", f"{os.environ.get('VULPEN_TURN', '')}\n· started job {number}, "
-                     f"{clipped(command)}: `ai jobs {number}` opens its log")
+                     f"{clipped(command)}: `ai /jobs {number}` opens its log")
     return (f"Started job {number}; its output goes to {folder / f'{number}.log'}, "
             "which Read reads: a shell line naming .vulpen is refused. "
             + ("Once it ends, this conversation is asked what then says. "
@@ -2539,8 +2830,8 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
 
 def run_job(file: Path) -> None:
     """The job's command in its folder, in a process group of its own, so a stop ends
-    what it started too; its runner beating meanwhile, so ai jobs tells a job that runs
-    from one whose runner ended without its end. Stopped where ai jobs stop asks, or past
+    what it started too; its runner beating meanwhile, so ai /jobs tells a job that runs
+    from one whose runner ended without its end. Stopped where ai /jobs stop asks, or past
     its hours or its log's size; its end written whatever happened, then told."""
     head, _, command = file.read_text(encoding="utf-8").partition("\ncommand\n")
     fields = fields_of(head.splitlines())
@@ -2559,7 +2850,7 @@ def run_job(file: Path) -> None:
                     beaten = time.monotonic()
                     written(folder / f"{number}.beat", str(int(time.time())))
                 if taken(stop) is not None:
-                    how = "was stopped by ai jobs stop"
+                    how = "was stopped by ai /jobs stop"
                 elif time.monotonic() - began > JOB_HOURS * 60 * 60:
                     how = f"was stopped past {JOB_HOURS} h"
                 elif log_path.stat().st_size > JOB_LOG_MOST:
@@ -2598,7 +2889,7 @@ def told_end(folder: Path, fields: dict[str, str], number: str, how: str,
              seconds: float) -> None:
     """The job's end, to the run that holds the conversations now, as Vulpen may have
     restarted while it ran: the line saying so, and, unless the person stopped it, what
-    it was to ask then. Nothing where no run beats; ai jobs shows it then."""
+    it was to ask then. Nothing where no run beats; ai /jobs shows it then."""
     try:
         box = folder.parent / (folder.parent / "holder").read_text(encoding="utf-8").strip()
     except OSError:
@@ -2608,8 +2899,8 @@ def told_end(folder: Path, fields: dict[str, str], number: str, how: str,
     then = fields.get("then", "")
     ran = f"job {number} ran {lasted(seconds)} and {how}"
     words = (f"{ran}; its log is {folder / f'{number}.log'}, which Read reads. {then}"
-             if then and "ai jobs stop" not in how else "")
-    post(box, "job", f"{fields.get('chat', '0')}\n· {ran}: `ai jobs {number}` opens its "
+             if then and "jobs stop" not in how else "")
+    post(box, "job", f"{fields.get('chat', '0')}\n· {ran}: `ai /jobs {number}` opens its "
                      f"log\n{words}")
 
 
@@ -2637,7 +2928,7 @@ JOB = {"name": "job",
                       "person's prompt shows, its output into a log: for a command "
                       "longer than a turn should wait, as python3 src/tools/check.py "
                       "full, or one that should go on once you answered. The person "
-                      "lists jobs with `ai jobs` and stops one with `ai jobs stop <n>`. "
+                      "lists jobs with `ai /jobs` and stops one with `ai /jobs stop <n>`. "
                       "Once it ends, the person is told, and this conversation is asked "
                       "what then says, as if they typed it, so end your turn rather "
                       "than wait for it.",
@@ -2852,6 +3143,10 @@ def main() -> None:
         ask(Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 5 and sys.argv[1] == "revert":
         revert(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+    elif len(sys.argv) == 4 and sys.argv[1] == "remote":
+        remote(Path(sys.argv[2]), sys.argv[3])
+    elif len(sys.argv) == 5 and sys.argv[1] == "back":
+        back(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
     elif len(sys.argv) == 3 and sys.argv[1] == "job":
         run_job(Path(sys.argv[2]))
     elif len(sys.argv) == 6 and sys.argv[1] == "guard":

@@ -95,7 +95,7 @@ std::string lasted(std::int64_t seconds) {
   return std::format("{} h {} min", seconds / (60 * 60), seconds % (60 * 60) / 60);
 }
 
-// A job's row, as ai jobs lists it: its number, conversation and command, then how it
+// A job's row, as ai /jobs lists it: its number, conversation and command, then how it
 // stands.
 std::string job_row(const Job &job, std::int64_t now) {
   const std::string head =

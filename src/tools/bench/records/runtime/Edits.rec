@@ -113,6 +113,7 @@ b moved before ui -> [node move b ui]
 light.tint gone and light.on set, in the lamp tool uses -> [param unset tool.light tint; param set tool.light on yes]
 presenting beside -> [connect present beside: screen.picture pane.picture]
 presenting no more -> [disconnect present]
+readers of the frame before, d plain between -> [node add d; connect fb c.out before a.back d.in before a.more]
 y before x -> [node set screen param=y=2 param=x=1]
 y set again, x as it was -> [param set screen y 3]
 
@@ -682,6 +683,19 @@ chain, connect ab a.out b.in -> unchanged
 chain, connect ab a.out c.in -> throws "c.in joins two connections, or one twice"; the view after: unchanged
 chain, connect ab a.out game: -> throws "connection ab is to game:, but a view's window only leaves it, for the view that hosts it"; the view after: unchanged
 chain, connect ab a.out zz.in -> throws "connection ab is to zz, which is no node"; the view after: unchanged
+
+## Edits.cpp/connect_ports, a reader of the frame before
+chain, a reads c before, connect ca c.more a.y -> throws "connection ca would close a cycle: a reads c, but a reads c the frame before; a reader of the frame before runs before its writer"
+chain, a reads c before, connect ca c.more before a.y -> +connection ca: c.more -> [before a.y]
+chain, connect fb a.more before a.x -> throws "connection fb: a would read itself the frame before, but before orders two nodes; a node keeps its own buffer from frame to frame, read and written as one port"
+chain, connect fb a.more before b.x -> throws "connection fb: b.x is read the frame before, but b also reads a this frame; a reader of the frame before runs before its writer"
+chain, connect fb a.more before c.x -> throws "connection fb: c.x is read the frame before, but c also reads a through b; a reader of the frame before runs before its writer"
+chain, connect fb c.out a.back -> throws "connection fb would close a cycle through a"
+chain, connect fb c.out a.back before a.back -> throws "a.back joins two connections, or one twice"
+chain, connect fb c.out before -> throws "before names no port after it, as fb c.out before <port>"
+chain, connect fb c.out before a.back -> +connection fb: c.out -> [before a.back]
+chain, connect fb c.out before a.back before a.back -> +connection fb: c.out -> [before a.back]
+chain, connect fb c.out before before a.back -> throws "before is given twice before a port"
 
 ## Edits.cpp/disconnect
 (view "chain" #756c4f17, "") -> throws runtime_error: "no connection is named "
@@ -2550,274 +2564,6 @@ holds: refused, it leaves the view as it was, over 246 rows
 ~(view "drawn" #ea07aa8a, "#", "tint") -> throws runtime_error: "no node is named #"
 ~(view "drawn" #eef33be7, "c", "light.tint") -> throws runtime_error: "node c sets no param light.tint"
 
-## Edits.cpp/reaches
-(view "chain" #756c4f17, "a", "a") -> true
-(view "chain" #756c4f17, "a", "a.") -> false
-(view "chain" #756c4f17, "a", "c") -> true
-(view "chain" #756c4f17, "a", "rects") -> false
-(view "chain" #756c4f17, "a", "shared") -> false
-(view "chain" #756c4f17, "a", "tool") -> false
-(view "chain" #756c4f17, "a.", "a") -> false
-(view "chain" #756c4f17, "c", "a") -> false
-(view "chain" #756c4f17, "rects", "a") -> false
-(view "chain" #756c4f17, "shared", "a") -> false
-(view "chain" #756c4f17, "tool", "a") -> false
-(view "empty" #983bd7a3, ".a", "a") -> false
-(view "empty" #983bd7a3, "a", ".a") -> false
-(view "empty" #983bd7a3, "a", "a") -> false
-(view "empty" #983bd7a3, "a", "ab") -> false
-(view "empty" #983bd7a3, "a", "b") -> false
-(view "empty" #983bd7a3, "a", "contracts") -> false
-(view "empty" #983bd7a3, "a", "probe") -> false
-(view "empty" #983bd7a3, "ab", "a") -> false
-(view "empty" #983bd7a3, "b", "a") -> false
-(view "empty" #983bd7a3, "contracts", "a") -> false
-(view "empty" #983bd7a3, "probe", "a") -> false
-(view "hosting" #bb4b71a1, "a", "a") -> false
-(view "hosting" #bb4b71a1, "a", "a..b") -> false
-(view "hosting" #bb4b71a1, "a", "game") -> false
-(view "hosting" #bb4b71a1, "a", "root") -> false
-(view "hosting" #bb4b71a1, "a", "ui.panel.text") -> false
-(view "hosting" #bb4b71a1, "a..b", "a") -> false
-(view "hosting" #bb4b71a1, "game", "a") -> false
-(view "hosting" #bb4b71a1, "root", "a") -> false
-(view "hosting" #bb4b71a1, "ui.panel.text", "a") -> false
-(view "nested" #45098330, "", "a") -> false
-(view "nested" #45098330, "#", "a") -> false
-(view "nested" #45098330, "a", "") -> false
-(view "nested" #45098330, "a", "#") -> false
-(view "nested" #45098330, "a", "a") -> false
-(view "nested" #45098330, "a", "tool.light") -> false
-(view "nested" #45098330, "a", "ui") -> false
-(view "nested" #45098330, "a", "window") -> false
-(view "nested" #45098330, "tool.light", "a") -> false
-(view "nested" #45098330, "ui", "a") -> false
-(view "nested" #45098330, "window", "a") -> false
-(view "one" #ea05330d, "", "") -> false
-(view "one" #ea05330d, "", "#") -> false
-(view "one" #ea05330d, "", "a") -> false
-(view "one" #ea05330d, "", "tool.light") -> false
-(view "one" #ea05330d, "", "ui") -> false
-(view "one" #ea05330d, "", "window") -> false
-(view "one" #ea05330d, "#", "") -> false
-(view "one" #ea05330d, "#", "#") -> false
-(view "one" #ea05330d, "#", "a") -> false
-(view "one" #ea05330d, "#", "tool.light") -> false
-(view "one" #ea05330d, "#", "ui") -> false
-(view "one" #ea05330d, "#", "window") -> false
-(view "one" #ea05330d, ".a", ".a") -> false
-(view "one" #ea05330d, ".a", "a") -> false
-(view "one" #ea05330d, ".a", "ab") -> false
-(view "one" #ea05330d, ".a", "b") -> false
-(view "one" #ea05330d, ".a", "contracts") -> false
-(view "one" #ea05330d, ".a", "probe") -> false
-(view "one" #ea05330d, "1a", "1a") -> false
-(view "one" #ea05330d, "1a", "a b") -> false
-(view "one" #ea05330d, "1a", "a") -> false
-(view "one" #ea05330d, "1a", "show") -> false
-(view "one" #ea05330d, "1a", "ui.panel") -> false
-(view "one" #ea05330d, "1a", "zz") -> false
-(view "one" #ea05330d, "a b", "1a") -> false
-(view "one" #ea05330d, "a b", "a b") -> false
-(view "one" #ea05330d, "a b", "a") -> false
-(view "one" #ea05330d, "a b", "show") -> false
-(view "one" #ea05330d, "a b", "ui.panel") -> false
-(view "one" #ea05330d, "a b", "zz") -> false
-(view "one" #ea05330d, "a", "") -> false
-(view "one" #ea05330d, "a", "#") -> false
-(view "one" #ea05330d, "a", ".a") -> false
-(view "one" #ea05330d, "a", "1a") -> false
-(view "one" #ea05330d, "a", "a b") -> false
-(view "one" #ea05330d, "a", "a") -> false
-(view "one" #ea05330d, "a", "a.") -> false
-(view "one" #ea05330d, "a", "a..b") -> false
-(view "one" #ea05330d, "a", "ab") -> false
-(view "one" #ea05330d, "a", "b") -> false
-(view "one" #ea05330d, "a", "c") -> false
-(view "one" #ea05330d, "a", "contracts") -> false
-(view "one" #ea05330d, "a", "game") -> false
-(view "one" #ea05330d, "a", "probe") -> false
-(view "one" #ea05330d, "a", "rects") -> false
-(view "one" #ea05330d, "a", "root") -> false
-(view "one" #ea05330d, "a", "shared") -> false
-(view "one" #ea05330d, "a", "show") -> false
-(view "one" #ea05330d, "a", "tool") -> false
-(view "one" #ea05330d, "a", "tool.light") -> false
-(view "one" #ea05330d, "a", "ui") -> false
-(view "one" #ea05330d, "a", "ui.panel") -> false
-(view "one" #ea05330d, "a", "ui.panel.text") -> false
-(view "one" #ea05330d, "a", "window") -> false
-(view "one" #ea05330d, "a", "zz") -> false
-(view "one" #ea05330d, "a.", "a") -> false
-(view "one" #ea05330d, "a.", "a.") -> false
-(view "one" #ea05330d, "a.", "c") -> false
-(view "one" #ea05330d, "a.", "rects") -> false
-(view "one" #ea05330d, "a.", "shared") -> false
-(view "one" #ea05330d, "a.", "tool") -> false
-(view "one" #ea05330d, "a..b", "a") -> false
-(view "one" #ea05330d, "a..b", "a..b") -> false
-(view "one" #ea05330d, "a..b", "game") -> false
-(view "one" #ea05330d, "a..b", "root") -> false
-(view "one" #ea05330d, "a..b", "ui.panel.text") -> false
-(view "one" #ea05330d, "ab", ".a") -> false
-(view "one" #ea05330d, "ab", "a") -> false
-(view "one" #ea05330d, "ab", "ab") -> false
-(view "one" #ea05330d, "ab", "b") -> false
-(view "one" #ea05330d, "ab", "contracts") -> false
-(view "one" #ea05330d, "ab", "probe") -> false
-(view "one" #ea05330d, "b", ".a") -> false
-(view "one" #ea05330d, "b", "a") -> false
-(view "one" #ea05330d, "b", "ab") -> false
-(view "one" #ea05330d, "b", "b") -> false
-(view "one" #ea05330d, "b", "contracts") -> false
-(view "one" #ea05330d, "b", "probe") -> false
-(view "one" #ea05330d, "c", "a") -> false
-(view "one" #ea05330d, "c", "a.") -> false
-(view "one" #ea05330d, "c", "c") -> false
-(view "one" #ea05330d, "c", "rects") -> false
-(view "one" #ea05330d, "c", "shared") -> false
-(view "one" #ea05330d, "c", "tool") -> false
-(view "one" #ea05330d, "contracts", ".a") -> false
-(view "one" #ea05330d, "contracts", "a") -> false
-(view "one" #ea05330d, "contracts", "ab") -> false
-(view "one" #ea05330d, "contracts", "b") -> false
-(view "one" #ea05330d, "contracts", "contracts") -> false
-(view "one" #ea05330d, "contracts", "probe") -> false
-(view "one" #ea05330d, "game", "a") -> false
-(view "one" #ea05330d, "game", "a..b") -> false
-(view "one" #ea05330d, "game", "game") -> false
-(view "one" #ea05330d, "game", "root") -> false
-(view "one" #ea05330d, "game", "ui.panel.text") -> false
-(view "one" #ea05330d, "probe", ".a") -> false
-(view "one" #ea05330d, "probe", "a") -> false
-(view "one" #ea05330d, "probe", "ab") -> false
-(view "one" #ea05330d, "probe", "b") -> false
-(view "one" #ea05330d, "probe", "contracts") -> false
-(view "one" #ea05330d, "probe", "probe") -> false
-(view "one" #ea05330d, "rects", "a") -> false
-(view "one" #ea05330d, "rects", "a.") -> false
-(view "one" #ea05330d, "rects", "c") -> false
-(view "one" #ea05330d, "rects", "rects") -> false
-(view "one" #ea05330d, "rects", "shared") -> false
-(view "one" #ea05330d, "rects", "tool") -> false
-(view "one" #ea05330d, "root", "a") -> false
-(view "one" #ea05330d, "root", "a..b") -> false
-(view "one" #ea05330d, "root", "game") -> false
-(view "one" #ea05330d, "root", "root") -> false
-(view "one" #ea05330d, "root", "ui.panel.text") -> false
-(view "one" #ea05330d, "shared", "a") -> false
-(view "one" #ea05330d, "shared", "a.") -> false
-(view "one" #ea05330d, "shared", "c") -> false
-(view "one" #ea05330d, "shared", "rects") -> false
-(view "one" #ea05330d, "shared", "shared") -> false
-(view "one" #ea05330d, "shared", "tool") -> false
-(view "one" #ea05330d, "show", "1a") -> false
-(view "one" #ea05330d, "show", "a b") -> false
-(view "one" #ea05330d, "show", "a") -> false
-(view "one" #ea05330d, "show", "show") -> false
-(view "one" #ea05330d, "show", "ui.panel") -> false
-(view "one" #ea05330d, "show", "zz") -> false
-(view "one" #ea05330d, "tool", "a") -> false
-(view "one" #ea05330d, "tool", "a.") -> false
-(view "one" #ea05330d, "tool", "c") -> false
-(view "one" #ea05330d, "tool", "rects") -> false
-(view "one" #ea05330d, "tool", "shared") -> false
-(view "one" #ea05330d, "tool", "tool") -> false
-(view "one" #ea05330d, "tool.light", "") -> false
-(view "one" #ea05330d, "tool.light", "#") -> false
-(view "one" #ea05330d, "tool.light", "a") -> false
-(view "one" #ea05330d, "tool.light", "tool.light") -> false
-(view "one" #ea05330d, "tool.light", "ui") -> false
-(view "one" #ea05330d, "tool.light", "window") -> false
-(view "one" #ea05330d, "ui", "") -> false
-(view "one" #ea05330d, "ui", "#") -> false
-(view "one" #ea05330d, "ui", "a") -> false
-(view "one" #ea05330d, "ui", "tool.light") -> false
-(view "one" #ea05330d, "ui", "ui") -> false
-(view "one" #ea05330d, "ui", "window") -> false
-(view "one" #ea05330d, "ui.panel", "1a") -> false
-(view "one" #ea05330d, "ui.panel", "a b") -> false
-(view "one" #ea05330d, "ui.panel", "a") -> false
-(view "one" #ea05330d, "ui.panel", "show") -> false
-(view "one" #ea05330d, "ui.panel", "ui.panel") -> false
-(view "one" #ea05330d, "ui.panel", "zz") -> false
-(view "one" #ea05330d, "ui.panel.text", "a") -> false
-(view "one" #ea05330d, "ui.panel.text", "a..b") -> false
-(view "one" #ea05330d, "ui.panel.text", "game") -> false
-(view "one" #ea05330d, "ui.panel.text", "root") -> false
-(view "one" #ea05330d, "ui.panel.text", "ui.panel.text") -> false
-(view "one" #ea05330d, "window", "") -> false
-(view "one" #ea05330d, "window", "#") -> false
-(view "one" #ea05330d, "window", "a") -> false
-(view "one" #ea05330d, "window", "tool.light") -> false
-(view "one" #ea05330d, "window", "ui") -> false
-(view "one" #ea05330d, "window", "window") -> false
-(view "one" #ea05330d, "zz", "1a") -> false
-(view "one" #ea05330d, "zz", "a b") -> false
-(view "one" #ea05330d, "zz", "a") -> false
-(view "one" #ea05330d, "zz", "show") -> false
-(view "one" #ea05330d, "zz", "ui.panel") -> false
-(view "one" #ea05330d, "zz", "zz") -> false
-(view "uses" #3db38939, "1a", "a") -> false
-(view "uses" #3db38939, "a b", "a") -> false
-(view "uses" #3db38939, "a", "1a") -> false
-(view "uses" #3db38939, "a", "a b") -> false
-(view "uses" #3db38939, "a", "a") -> false
-(view "uses" #3db38939, "a", "show") -> false
-(view "uses" #3db38939, "a", "ui.panel") -> false
-(view "uses" #3db38939, "a", "zz") -> false
-(view "uses" #3db38939, "show", "a") -> false
-(view "uses" #3db38939, "ui.panel", "a") -> false
-(view "uses" #3db38939, "zz", "a") -> false
-~(view "drawn" #1bfab1d4, "b", "root") -> false
-~(view "drawn" #270f2aa1, "game", "shared") -> false
-~(view "drawn" #28cc2a78, "a b", "show") -> false
-~(view "drawn" #2fbf2a78, "a b", "window") -> false
-~(view "drawn" #2fbf2a78, "a.", "a.") -> false
-~(view "drawn" #2fbf2a78, "a..b", "show") -> false
-~(view "drawn" #2fbf2a78, "game", "1a") -> false
-~(view "drawn" #2fbf2a78, "tool.light", ".a") -> false
-~(view "drawn" #2fbf2a78, "ui.panel", "tool.light") -> false
-~(view "drawn" #2fbf2a78, "window", "1a") -> false
-~(view "drawn" #2fbf2a78, "zz", "shared") -> false
-~(view "drawn" #32f58775, "", "1a") -> false
-~(view "drawn" #32f58775, "", "shared") -> false
-~(view "drawn" #32f58775, ".a", "a") -> false
-~(view "drawn" #32f58775, "show", "a..b") -> false
-~(view "drawn" #32f58775, "tool", "ui.panel.text") -> false
-~(view "drawn" #32f58775, "tool.light", "a") -> false
-~(view "drawn" #32f58775, "ui.panel.text", "ui") -> false
-~(view "drawn" #4316cbd3, "game", "shared") -> false
-~(view "drawn" #556deb3e, "", "a") -> false
-~(view "drawn" #58c8fc3f, "window", "root") -> false
-~(view "drawn" #6e825710, "#", "a b") -> false
-~(view "drawn" #74da7d92, ".a", "rects") -> false
-~(view "drawn" #7ad8844c, "tool", "a b") -> false
-~(view "drawn" #7fcfa6ab, ".a", "contracts") -> false
-~(view "drawn" #7fcfa6ab, "contracts", "show") -> false
-~(view "drawn" #7fcfa6ab, "probe", "zz") -> false
-~(view "drawn" #7fcfa6ab, "root", "ui.panel.text") -> false
-~(view "drawn" #7fcfa6ab, "root", "window") -> false
-~(view "drawn" #7fcfa6ab, "show", "zz") -> false
-~(view "drawn" #7fcfa6ab, "tool.light", "contracts") -> false
-~(view "drawn" #7fcfa6ab, "window", "b") -> false
-~(view "drawn" #7fcfa6ab, "window", "root") -> false
-~(view "drawn" #86778d7a, "window", "c") -> false
-~(view "drawn" #a5d84ba3, "probe", "c") -> false
-~(view "drawn" #b29546ae, "1a", "ab") -> false
-~(view "drawn" #b33cbead, "", "window") -> false
-~(view "drawn" #b4bda048, "contracts", "ui") -> false
-~(view "drawn" #b4bda048, "shared", "tool.light") -> false
-~(view "drawn" #b4bda048, "ui.panel", "shared") -> false
-~(view "drawn" #ba55975e, "", "ui.panel.text") -> false
-~(view "drawn" #d63159bf, "probe", "tool") -> false
-~(view "drawn" #df97438e, "a..b", "b") -> false
-~(view "drawn" #e292116f, "a b", "#") -> false
-~(view "drawn" #e2d31f86, "tool", "ui.panel") -> false
-~(view "drawn" #ea07aa8a, "zz", "ui.panel.text") -> false
-~(view "drawn" #eef33be7, "a..b", "") -> false
-~(view "drawn" #eef33be7, "b", "zz") -> false
-
 ## Edits.cpp/view_add
 (view "chain" #756c4f17, "") -> throws runtime_error: "view  is not a name: a name holds letters, digits, _ and -"
 (view "chain" #756c4f17, "#") -> throws runtime_error: "view # is not a name: a name holds letters, digits, _ and -"
@@ -3213,6 +2959,274 @@ holds: refused, it leaves the view as it was, over 196 rows
 ~(view "drawn" #eef33be7, "ab") -> throws runtime_error: "this view hosts no view named ab; view list lists them"
 ~(view "drawn" #eef33be7, "game") -> throws runtime_error: "this view hosts no view named game; view list lists them"
 ~(view "drawn" #eef33be7, "tool.light") -> throws runtime_error: "this view hosts no view named tool.light; view list lists them"
+
+## Edits.cpp/way
+(view "chain" #756c4f17, "a", "a") -> "none"
+(view "chain" #756c4f17, "a", "a.") -> "none"
+(view "chain" #756c4f17, "a", "c") -> "b reads a, c reads b"
+(view "chain" #756c4f17, "a", "rects") -> "none"
+(view "chain" #756c4f17, "a", "shared") -> "none"
+(view "chain" #756c4f17, "a", "tool") -> "none"
+(view "chain" #756c4f17, "a.", "a") -> "none"
+(view "chain" #756c4f17, "c", "a") -> "none"
+(view "chain" #756c4f17, "rects", "a") -> "none"
+(view "chain" #756c4f17, "shared", "a") -> "none"
+(view "chain" #756c4f17, "tool", "a") -> "none"
+(view "empty" #983bd7a3, ".a", "a") -> "none"
+(view "empty" #983bd7a3, "a", ".a") -> "none"
+(view "empty" #983bd7a3, "a", "a") -> "none"
+(view "empty" #983bd7a3, "a", "ab") -> "none"
+(view "empty" #983bd7a3, "a", "b") -> "none"
+(view "empty" #983bd7a3, "a", "contracts") -> "none"
+(view "empty" #983bd7a3, "a", "probe") -> "none"
+(view "empty" #983bd7a3, "ab", "a") -> "none"
+(view "empty" #983bd7a3, "b", "a") -> "none"
+(view "empty" #983bd7a3, "contracts", "a") -> "none"
+(view "empty" #983bd7a3, "probe", "a") -> "none"
+(view "hosting" #bb4b71a1, "a", "a") -> "none"
+(view "hosting" #bb4b71a1, "a", "a..b") -> "none"
+(view "hosting" #bb4b71a1, "a", "game") -> "none"
+(view "hosting" #bb4b71a1, "a", "root") -> "none"
+(view "hosting" #bb4b71a1, "a", "ui.panel.text") -> "none"
+(view "hosting" #bb4b71a1, "a..b", "a") -> "none"
+(view "hosting" #bb4b71a1, "game", "a") -> "none"
+(view "hosting" #bb4b71a1, "root", "a") -> "none"
+(view "hosting" #bb4b71a1, "ui.panel.text", "a") -> "none"
+(view "nested" #45098330, "", "a") -> "none"
+(view "nested" #45098330, "#", "a") -> "none"
+(view "nested" #45098330, "a", "") -> "none"
+(view "nested" #45098330, "a", "#") -> "none"
+(view "nested" #45098330, "a", "a") -> "none"
+(view "nested" #45098330, "a", "tool.light") -> "none"
+(view "nested" #45098330, "a", "ui") -> "none"
+(view "nested" #45098330, "a", "window") -> "none"
+(view "nested" #45098330, "tool.light", "a") -> "none"
+(view "nested" #45098330, "ui", "a") -> "none"
+(view "nested" #45098330, "window", "a") -> "none"
+(view "one" #ea05330d, "", "") -> "none"
+(view "one" #ea05330d, "", "#") -> "none"
+(view "one" #ea05330d, "", "a") -> "none"
+(view "one" #ea05330d, "", "tool.light") -> "none"
+(view "one" #ea05330d, "", "ui") -> "none"
+(view "one" #ea05330d, "", "window") -> "none"
+(view "one" #ea05330d, "#", "") -> "none"
+(view "one" #ea05330d, "#", "#") -> "none"
+(view "one" #ea05330d, "#", "a") -> "none"
+(view "one" #ea05330d, "#", "tool.light") -> "none"
+(view "one" #ea05330d, "#", "ui") -> "none"
+(view "one" #ea05330d, "#", "window") -> "none"
+(view "one" #ea05330d, ".a", ".a") -> "none"
+(view "one" #ea05330d, ".a", "a") -> "none"
+(view "one" #ea05330d, ".a", "ab") -> "none"
+(view "one" #ea05330d, ".a", "b") -> "none"
+(view "one" #ea05330d, ".a", "contracts") -> "none"
+(view "one" #ea05330d, ".a", "probe") -> "none"
+(view "one" #ea05330d, "1a", "1a") -> "none"
+(view "one" #ea05330d, "1a", "a b") -> "none"
+(view "one" #ea05330d, "1a", "a") -> "none"
+(view "one" #ea05330d, "1a", "show") -> "none"
+(view "one" #ea05330d, "1a", "ui.panel") -> "none"
+(view "one" #ea05330d, "1a", "zz") -> "none"
+(view "one" #ea05330d, "a b", "1a") -> "none"
+(view "one" #ea05330d, "a b", "a b") -> "none"
+(view "one" #ea05330d, "a b", "a") -> "none"
+(view "one" #ea05330d, "a b", "show") -> "none"
+(view "one" #ea05330d, "a b", "ui.panel") -> "none"
+(view "one" #ea05330d, "a b", "zz") -> "none"
+(view "one" #ea05330d, "a", "") -> "none"
+(view "one" #ea05330d, "a", "#") -> "none"
+(view "one" #ea05330d, "a", ".a") -> "none"
+(view "one" #ea05330d, "a", "1a") -> "none"
+(view "one" #ea05330d, "a", "a b") -> "none"
+(view "one" #ea05330d, "a", "a") -> "none"
+(view "one" #ea05330d, "a", "a.") -> "none"
+(view "one" #ea05330d, "a", "a..b") -> "none"
+(view "one" #ea05330d, "a", "ab") -> "none"
+(view "one" #ea05330d, "a", "b") -> "none"
+(view "one" #ea05330d, "a", "c") -> "none"
+(view "one" #ea05330d, "a", "contracts") -> "none"
+(view "one" #ea05330d, "a", "game") -> "none"
+(view "one" #ea05330d, "a", "probe") -> "none"
+(view "one" #ea05330d, "a", "rects") -> "none"
+(view "one" #ea05330d, "a", "root") -> "none"
+(view "one" #ea05330d, "a", "shared") -> "none"
+(view "one" #ea05330d, "a", "show") -> "none"
+(view "one" #ea05330d, "a", "tool") -> "none"
+(view "one" #ea05330d, "a", "tool.light") -> "none"
+(view "one" #ea05330d, "a", "ui") -> "none"
+(view "one" #ea05330d, "a", "ui.panel") -> "none"
+(view "one" #ea05330d, "a", "ui.panel.text") -> "none"
+(view "one" #ea05330d, "a", "window") -> "none"
+(view "one" #ea05330d, "a", "zz") -> "none"
+(view "one" #ea05330d, "a.", "a") -> "none"
+(view "one" #ea05330d, "a.", "a.") -> "none"
+(view "one" #ea05330d, "a.", "c") -> "none"
+(view "one" #ea05330d, "a.", "rects") -> "none"
+(view "one" #ea05330d, "a.", "shared") -> "none"
+(view "one" #ea05330d, "a.", "tool") -> "none"
+(view "one" #ea05330d, "a..b", "a") -> "none"
+(view "one" #ea05330d, "a..b", "a..b") -> "none"
+(view "one" #ea05330d, "a..b", "game") -> "none"
+(view "one" #ea05330d, "a..b", "root") -> "none"
+(view "one" #ea05330d, "a..b", "ui.panel.text") -> "none"
+(view "one" #ea05330d, "ab", ".a") -> "none"
+(view "one" #ea05330d, "ab", "a") -> "none"
+(view "one" #ea05330d, "ab", "ab") -> "none"
+(view "one" #ea05330d, "ab", "b") -> "none"
+(view "one" #ea05330d, "ab", "contracts") -> "none"
+(view "one" #ea05330d, "ab", "probe") -> "none"
+(view "one" #ea05330d, "b", ".a") -> "none"
+(view "one" #ea05330d, "b", "a") -> "none"
+(view "one" #ea05330d, "b", "ab") -> "none"
+(view "one" #ea05330d, "b", "b") -> "none"
+(view "one" #ea05330d, "b", "contracts") -> "none"
+(view "one" #ea05330d, "b", "probe") -> "none"
+(view "one" #ea05330d, "c", "a") -> "none"
+(view "one" #ea05330d, "c", "a.") -> "none"
+(view "one" #ea05330d, "c", "c") -> "none"
+(view "one" #ea05330d, "c", "rects") -> "none"
+(view "one" #ea05330d, "c", "shared") -> "none"
+(view "one" #ea05330d, "c", "tool") -> "none"
+(view "one" #ea05330d, "contracts", ".a") -> "none"
+(view "one" #ea05330d, "contracts", "a") -> "none"
+(view "one" #ea05330d, "contracts", "ab") -> "none"
+(view "one" #ea05330d, "contracts", "b") -> "none"
+(view "one" #ea05330d, "contracts", "contracts") -> "none"
+(view "one" #ea05330d, "contracts", "probe") -> "none"
+(view "one" #ea05330d, "game", "a") -> "none"
+(view "one" #ea05330d, "game", "a..b") -> "none"
+(view "one" #ea05330d, "game", "game") -> "none"
+(view "one" #ea05330d, "game", "root") -> "none"
+(view "one" #ea05330d, "game", "ui.panel.text") -> "none"
+(view "one" #ea05330d, "probe", ".a") -> "none"
+(view "one" #ea05330d, "probe", "a") -> "none"
+(view "one" #ea05330d, "probe", "ab") -> "none"
+(view "one" #ea05330d, "probe", "b") -> "none"
+(view "one" #ea05330d, "probe", "contracts") -> "none"
+(view "one" #ea05330d, "probe", "probe") -> "none"
+(view "one" #ea05330d, "rects", "a") -> "none"
+(view "one" #ea05330d, "rects", "a.") -> "none"
+(view "one" #ea05330d, "rects", "c") -> "none"
+(view "one" #ea05330d, "rects", "rects") -> "none"
+(view "one" #ea05330d, "rects", "shared") -> "none"
+(view "one" #ea05330d, "rects", "tool") -> "none"
+(view "one" #ea05330d, "root", "a") -> "none"
+(view "one" #ea05330d, "root", "a..b") -> "none"
+(view "one" #ea05330d, "root", "game") -> "none"
+(view "one" #ea05330d, "root", "root") -> "none"
+(view "one" #ea05330d, "root", "ui.panel.text") -> "none"
+(view "one" #ea05330d, "shared", "a") -> "none"
+(view "one" #ea05330d, "shared", "a.") -> "none"
+(view "one" #ea05330d, "shared", "c") -> "none"
+(view "one" #ea05330d, "shared", "rects") -> "none"
+(view "one" #ea05330d, "shared", "shared") -> "none"
+(view "one" #ea05330d, "shared", "tool") -> "none"
+(view "one" #ea05330d, "show", "1a") -> "none"
+(view "one" #ea05330d, "show", "a b") -> "none"
+(view "one" #ea05330d, "show", "a") -> "none"
+(view "one" #ea05330d, "show", "show") -> "none"
+(view "one" #ea05330d, "show", "ui.panel") -> "none"
+(view "one" #ea05330d, "show", "zz") -> "none"
+(view "one" #ea05330d, "tool", "a") -> "none"
+(view "one" #ea05330d, "tool", "a.") -> "none"
+(view "one" #ea05330d, "tool", "c") -> "none"
+(view "one" #ea05330d, "tool", "rects") -> "none"
+(view "one" #ea05330d, "tool", "shared") -> "none"
+(view "one" #ea05330d, "tool", "tool") -> "none"
+(view "one" #ea05330d, "tool.light", "") -> "none"
+(view "one" #ea05330d, "tool.light", "#") -> "none"
+(view "one" #ea05330d, "tool.light", "a") -> "none"
+(view "one" #ea05330d, "tool.light", "tool.light") -> "none"
+(view "one" #ea05330d, "tool.light", "ui") -> "none"
+(view "one" #ea05330d, "tool.light", "window") -> "none"
+(view "one" #ea05330d, "ui", "") -> "none"
+(view "one" #ea05330d, "ui", "#") -> "none"
+(view "one" #ea05330d, "ui", "a") -> "none"
+(view "one" #ea05330d, "ui", "tool.light") -> "none"
+(view "one" #ea05330d, "ui", "ui") -> "none"
+(view "one" #ea05330d, "ui", "window") -> "none"
+(view "one" #ea05330d, "ui.panel", "1a") -> "none"
+(view "one" #ea05330d, "ui.panel", "a b") -> "none"
+(view "one" #ea05330d, "ui.panel", "a") -> "none"
+(view "one" #ea05330d, "ui.panel", "show") -> "none"
+(view "one" #ea05330d, "ui.panel", "ui.panel") -> "none"
+(view "one" #ea05330d, "ui.panel", "zz") -> "none"
+(view "one" #ea05330d, "ui.panel.text", "a") -> "none"
+(view "one" #ea05330d, "ui.panel.text", "a..b") -> "none"
+(view "one" #ea05330d, "ui.panel.text", "game") -> "none"
+(view "one" #ea05330d, "ui.panel.text", "root") -> "none"
+(view "one" #ea05330d, "ui.panel.text", "ui.panel.text") -> "none"
+(view "one" #ea05330d, "window", "") -> "none"
+(view "one" #ea05330d, "window", "#") -> "none"
+(view "one" #ea05330d, "window", "a") -> "none"
+(view "one" #ea05330d, "window", "tool.light") -> "none"
+(view "one" #ea05330d, "window", "ui") -> "none"
+(view "one" #ea05330d, "window", "window") -> "none"
+(view "one" #ea05330d, "zz", "1a") -> "none"
+(view "one" #ea05330d, "zz", "a b") -> "none"
+(view "one" #ea05330d, "zz", "a") -> "none"
+(view "one" #ea05330d, "zz", "show") -> "none"
+(view "one" #ea05330d, "zz", "ui.panel") -> "none"
+(view "one" #ea05330d, "zz", "zz") -> "none"
+(view "uses" #3db38939, "1a", "a") -> "none"
+(view "uses" #3db38939, "a b", "a") -> "none"
+(view "uses" #3db38939, "a", "1a") -> "none"
+(view "uses" #3db38939, "a", "a b") -> "none"
+(view "uses" #3db38939, "a", "a") -> "none"
+(view "uses" #3db38939, "a", "show") -> "none"
+(view "uses" #3db38939, "a", "ui.panel") -> "none"
+(view "uses" #3db38939, "a", "zz") -> "none"
+(view "uses" #3db38939, "show", "a") -> "none"
+(view "uses" #3db38939, "ui.panel", "a") -> "none"
+(view "uses" #3db38939, "zz", "a") -> "none"
+~(view "drawn" #022561e9, "a b", "show") -> "none"
+~(view "drawn" #086fc47e, "ab", "c") -> "none"
+~(view "drawn" #1bfab1d4, "window", "ab") -> "none"
+~(view "drawn" #270f2aa1, "shared", "ab") -> "none"
+~(view "drawn" #2bfedbc2, "#", "ui") -> "none"
+~(view "drawn" #2bfedbc2, "a b", "window") -> "none"
+~(view "drawn" #2fbf2a78, ".a", "") -> "none"
+~(view "drawn" #2fbf2a78, ".a", "tool.light") -> "none"
+~(view "drawn" #2fbf2a78, "c", "root") -> "none"
+~(view "drawn" #2fbf2a78, "probe", "a b") -> "none"
+~(view "drawn" #2fbf2a78, "root", "rects") -> "none"
+~(view "drawn" #2fbf2a78, "show", "1a") -> "none"
+~(view "drawn" #2fbf2a78, "tool.light", "ui.panel.text") -> "none"
+~(view "drawn" #2fbf2a78, "ui.panel", "ui.panel.text") -> "none"
+~(view "drawn" #32f58775, ".a", "1a") -> "none"
+~(view "drawn" #32f58775, "a..b", "zz") -> "none"
+~(view "drawn" #32f58775, "game", "rects") -> "none"
+~(view "drawn" #32f58775, "rects", "a.") -> "none"
+~(view "drawn" #32f58775, "root", "contracts") -> "none"
+~(view "drawn" #3fd73edb, "probe", "ui") -> "none"
+~(view "drawn" #6e825710, "tool.light", "ab") -> "none"
+~(view "drawn" #7ad8844c, "ui.panel", "show") -> "none"
+~(view "drawn" #7fcfa6ab, "#", "ui.panel") -> "none"
+~(view "drawn" #7fcfa6ab, "contracts", "root") -> "none"
+~(view "drawn" #7fcfa6ab, "game", "a.") -> "none"
+~(view "drawn" #7fcfa6ab, "rects", "contracts") -> "none"
+~(view "drawn" #7fcfa6ab, "shared", "a") -> "none"
+~(view "drawn" #7fcfa6ab, "tool.light", "zz") -> "none"
+~(view "drawn" #7fcfa6ab, "ui", "zz") -> "none"
+~(view "drawn" #86085d8a, "show", "ui") -> "none"
+~(view "drawn" #91222de0, "1a", "1a") -> "none"
+~(view "drawn" #91222de0, "a.", "#") -> "none"
+~(view "drawn" #91222de0, "a.", "a") -> "none"
+~(view "drawn" #94dfaa50, "show", "a") -> "none"
+~(view "drawn" #9c1e95bc, "c", "rects") -> "none"
+~(view "drawn" #9c814e07, "#", "c") -> "none"
+~(view "drawn" #9c814e07, "ui", "ab") -> "none"
+~(view "drawn" #9f505dbb, "1a", "tool.light") -> "none"
+~(view "drawn" #ac050126, "1a", "1a") -> "none"
+~(view "drawn" #adc25525, "a.", "rects") -> "none"
+~(view "drawn" #adc25525, "shared", "a") -> "none"
+~(view "drawn" #af1a02cb, ".a", "root") -> "none"
+~(view "drawn" #b4bda048, "show", "a..b") -> "none"
+~(view "drawn" #e9c8d7b7, "game", "b") -> "none"
+~(view "drawn" #e9c8d7b7, "root", "1a") -> "none"
+~(view "drawn" #ea07aa8a, "root", "a..b") -> "none"
+~(view "drawn" #ea07aa8a, "zz", "contracts") -> "none"
+~(view "drawn" #eef33be7, "shared", "ui") -> "none"
 
 ## Edits.cpp/whole_number
 (" 1") -> throws runtime_error: " 1 is not a whole number"

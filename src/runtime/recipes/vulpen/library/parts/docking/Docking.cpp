@@ -1,16 +1,14 @@
 // The docking part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
-// the panels' moves, hides, stacks, editors, marks and divider all read the docks it
-// seats.
+// the panels' moves, hides, stacks and editors all read the docks it seats.
 #include "contracts/Dockings.h"
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
 #include "contracts/Graphs.h"
 #include "contracts/Item.h"
-#include "contracts/Label.h"
-#include "contracts/Palette.h"
 #include "contracts/Place.h"
 #include "contracts/Rect.h"
+#include "contracts/Seats.h"
 #include "contracts/Terminals.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
@@ -18,11 +16,8 @@
 #include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/Halves.h"
-#include "shared/Labels.h"
 #include "shared/Panels.h"
 #include "shared/Presented.h"
-
-#include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <array>
@@ -59,11 +54,13 @@ constexpr std::string_view list_usage = "panel list";
 constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
 constexpr std::uint64_t shut_cooks =
     4; // after a press shut a list, its button's line came
-constexpr std::array<std::string_view, 4> sides{"left", "right", "top", "bottom"};
-// Into a panel, which then holds both under one strip of their tabs.
-constexpr std::string_view middle = "middle";
-// How far in from a panel's edges, as a share of it, a drop goes into it.
-constexpr float middle_from = 0.25f;
+// The sides a panel moves to, and into a panel, which then holds both under one strip of
+// their tabs; and the share of a dock's room the one moved takes, half beside a panel
+// and a quarter beside a dock: as the node following the pointer shows a drop (Seats.h).
+using VP_VIEW::edge_share;
+using VP_VIEW::even;
+using VP_VIEW::middle;
+using VP_VIEW::sides;
 // The ports a panel takes its content's room and tabs at, and the nodes of a stack: its
 // switch, which hands one content the room, and its tabs, which joins theirs.
 constexpr std::string_view rest_port = "rest";
@@ -124,90 +121,12 @@ constexpr std::string_view own_tab_line = "type begin";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
-constexpr float even = 0.5f; // a moved dock's ratio: half its place for each panel
-// The share of a dock's room a panel moved beside it takes, as one beside every panel at
-// a side of the docks' area does: a quarter, as the ide's tree panel beside its editor.
-constexpr float edge_share = 0.25f;
-// How near an edge of the docks' area, in rows of text, a drop goes beside the outermost
-// dock, so beside every panel at that side, rather than beside the panel there.
-constexpr std::uint32_t edge_rows = 2;
-constexpr float drag_from = 8.0f; // pixels the pointer goes from a press before it drags
-constexpr std::int32_t ring = 2;  // how wide the frame where a drop puts a panel is
-// How clear the accent filling that frame is: a fifth of it tints the panels under it,
-// which show through, so the place reads at a glance and what it covers still reads.
-constexpr float drop_clear = 0.8f;
-constexpr std::uint32_t frame_rects = 4;
-// The frame round the panel holding the node in focus: two pixels wide, inside the panel,
-// so it never covers the seams between panels, in the text's color faded halfway toward
-// the ground, a light grey, so it marks the panel without drawing the eye from what the
-// panel shows, nor reading as a thing selected, which the accent marks. Every other panel
-// shown has the same frame in the border's color, near the panel's own, so where each
-// panel ends shows too, quieter than the one in focus.
-constexpr std::int32_t focus_ring = 2;
-constexpr float focus_fade = 0.5f;
-// A panel with no strip has no frame, as what it holds draws its own: the one holding the
-// node in focus, while another shows, gets a line this many pixels high in the accent
-// along its top instead, as of two desks beside each other the current one, along the
-// menubar's lower edge.
-constexpr std::uint32_t top_line = 2;
 // A panel's close mark, in the cells at the end of its tab strip that its tabs leave
 // free, as the panel component's list param end does, which a press hides the panel by;
 // and before it, on a panel taking a new tab of its kind, its plus, which adds one.
 constexpr std::uint32_t close_cells = 2;
-constexpr std::string_view close_text = "x";
-constexpr std::string_view plus_text = "+";
-constexpr std::uint32_t close_room = 32; // panels seated whose marks show, at most
-constexpr std::uint32_t mark_room = 2 * close_room; // a close mark and a plus each
-// The pointer at rest over a mark this long, 0.8 s at the run's default 60 a second,
-// counted in frames, so a replay shows it alike (C01), shows below the mark the line a
-// press there sends, as a strip's tabs show theirs: in a frame and its fill, a margin
-// round the line, which has room for a long panel's name.
-constexpr std::uint64_t rest_frames = 48;
-constexpr std::uint32_t tip_rects = 2;
-constexpr std::int32_t tip_margin = 3;
-constexpr std::int32_t tip_frame = 1;
-constexpr std::uint32_t tip_room = 256; // characters
-// The sides of its area a seam's width is left free on, as bars past which its seats'
-// area comes leave it, which it draws in the border's role, as the divider: joined by
-// commas, as left,right,bottom, so the panels under a menubar are framed alike on each
-// side; none while it names none.
-constexpr std::string_view frame_param = "frame";
-constexpr std::array<std::string_view, 4> frame_sides{"top", "bottom", "left", "right"};
-// A divider and the frame's sides, then a frame round each panel shown, as many as show
-// marks, the one in focus taking its top line in its frame's place where it has no strip,
-// then a drop's, and its fill, then a tip's.
-constexpr std::uint32_t rect_room = 1 + static_cast<std::uint32_t>(frame_sides.size()) +
-                                    (close_room + 1) * frame_rects + 1 + tip_rects;
 
-// A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
-// where the view lists its bar, which orders the buttons; and what kind it holds, so a
-// drag offers a drop into it only to a panel of that kind.
-struct Seated {
-  std::string panel;
-  VP_VIEW::Rect area;
-  VP_VIEW::Rect strip;
-  std::size_t listed = 0;
-  std::string kind;
-  bool adds = false; // whether its plus adds a tab of its kind
-  bool bare = false; // whether its bar leaves it no strip, as the desks' panel's
-};
-
-// Where a drag would drop the panel taken: the panel or the dock it goes beside or into,
-// at which side, and the place it would take there.
-struct Drop {
-  std::string_view target;
-  std::string_view side;
-  VP_VIEW::Rect place;
-};
-
-// The bar the docking part's area is the rest of, as the menubar's, when a seam parts its
-// strip from that rest: where the seam is, which a drag hides the bar by and shows it
-// again, the bar's size now, in rows, and the size it shows at.
-struct Divider {
-  std::string bar;
-  VP_VIEW::Rect seam;
-  std::uint32_t size = 0;
-};
+using VP_VIEW::Seated;
 
 // A dock's split as the docks lay it out: where its area is, the whole its ratio counts
 // in, a desk's room, or its area, its axis and its ratio, and so its seam, which a drag
@@ -639,17 +558,6 @@ bool has_kind(std::string_view kinds, std::string_view kind) {
   return false;
 }
 
-// The part of a place a panel dropped at a side takes, the share given, or all of it, as
-// a drop into a panel's middle shares it.
-VP_VIEW::Rect part_at(const VP_VIEW::Rect &area, std::string_view side, float share) {
-  if (side == middle)
-    return area;
-  const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
-  const bool first = side == "left" || side == "top";
-  const Halves split = halves(area, along, first ? share : 1.0f - share);
-  return first ? split.first : split.second;
-}
-
 // Whether a node of the view is a dock, which seats a panel or a dock in each half.
 bool dock_named(const VP::View &view, std::string_view name) {
   const auto node = std::ranges::find(view.nodes, name, &VP::Node::name);
@@ -711,13 +619,15 @@ using Kinds = std::vector<std::pair<std::string, VP_VIEW::Items>>;
 // which its host also hands the outermost dock. A docking inside a node inside the
 // view's top node, as a desk's, which lines add with its panels, seats the panels inside
 // that node, which it names them from; what adds that node brings them back, as a desk's
-// desk.log does. Dockings chain as graphs do, one a desk: the last
-// registers the panel commands and hands each line to the docking seating the panel it
-// names, or for a kind or none, to the one holding the keys, and its buttons are theirs.
-// What a person's press or drag changes, a panel moved, hidden or added and the divider
-// let go, it sends as a person's line, so undo in its view, as `ide: undo` in the ide,
-// takes each back as one step; a maximize, which hides the others only for a while,
-// stays a plain line, as where a person looks.
+// desk.log does. Dockings chain as graphs do, one a desk: the last registers the panel
+// commands and hands each line to the docking seating the panel it names, or for a kind
+// or none, to the one holding the keys, and its buttons are theirs. It hands out its
+// seats (RV11): a docking-pointer part follows the pointer over them and sends what a
+// press or drag changes as a person's line, so undo takes each back as one step, while a
+// maximize, which hides the others only for a while, stays a plain line, as where a
+// person looks; and a docking-marks part draws what marks them. Of the pointer it
+// follows itself only a seam held, which moves its panels as it goes, and a press, which
+// shuts its list.
 class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void bind(VP::Bind &node) override {
     ++_binds;
@@ -771,17 +681,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                   node.sets(panels_param)
                       ? split_names(node.param<std::string>(panels_param))
                       : _kinds);
-    _frame = node.sets(frame_param) ? split_names(node.param<std::string>(frame_param))
-                                    : std::vector<std::string>();
-    for (const std::string &side : _frame)
-      if (std::ranges::find(frame_sides, side) == frame_sides.end())
-        throw std::runtime_error(
-            std::format("frame side {} is none of top, bottom, left or right", side));
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>(font_port);
-    _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
-    _labels = node.upload<VP_VIEW::Label>("labels", mark_room + 1);
-    _characters = node.upload<VP_VIEW::Character>("characters", mark_room + tip_room);
+    _seats = &node.output<VP_VIEW::Seats>("seats"); // which its next cook lays out
     _laid_out.reset(); // a rebuild may have moved every panel
     _swept = false;    // and changed what a deck holds
     _slid.reset();     // its ratio set, as the drag let go of it sent it
@@ -803,14 +705,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "the graph; of a terminal showing a conversation's tab, as ai "
                          "#3, that tab alone, into a panel "
                          "beside that holds conversations' tabs alone and closes once "
-                         "it holds none, a terminal's own tab being its one; of an "
+                         "it holds none, and of one showing its own tab a terminal "
+                         "more, which takes the keys, as cli new adds one; of an "
                          "output panel showing a pin, that pin, into one of its own "
                          "beside; of a deck, the view it shows, which keeps its pane; "
                          "beside itself, an output panel showing its project alone, or "
                          "its one pin, gets an empty one beside it, which graph pin "
                          "fills; into its own middle, as its plus, a panel gets a new "
                          "tab: a graph's a copy, a terminal's a new conversation's, as "
-                         "ai new starts one, an "
+                         "ai /new starts one, an "
                          "editor's a file with no name yet, an "
                          "output panel empty pins; given a node a panel holds, as a "
                          "desk, moves that node, out of its stack too, shown or not, "
@@ -957,7 +860,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (const Laid laid{_area->offset, _area->extent, cell}; _laid_out != laid) {
       _laid_out = laid;
       seat_all(frame.view(), cell);
-      find_divider(frame.view());
+      find_divider(frame.view(), cell);
       read_manifest(frame);
       follow_shown(frame);
       give_empty_none(frame);
@@ -987,46 +890,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _fronting.reset();
     }
     sweep(frame);
-    const bool tipped = tip_at(frame, cell);
-    const std::span<VP_VIEW::Rect> rects = frame.write(_rects);
-    std::uint32_t written = 0;
-    if (_divider && _divider->seam.extent.x != 0)
-      rects[written++] = divider_at(cell);
-    for (const std::string &side : _frame)
-      rects[written++] = frame_side(side);
-    const std::optional<std::size_t> framed = focused(frame.view());
-    std::uint32_t ringed = 0;
-    for (std::size_t at = 0; at < _seated.size() && ringed + 1 < close_room; ++at) {
-      const VP_VIEW::Rect &area = _seated[at].area;
-      if (at == framed || area.extent.x == 0 || area.extent.y == 0 ||
-          _seated[at].strip.extent.y == 0)
-        continue;
-      ++ringed;
-      written += ring_round(
-          rects.subspan(written), area, focus_ring, {.role = VP_VIEW::role("border")});
-    }
-    if (framed && _seated[*framed].strip.extent.y != 0)
-      written += ring_round(rects.subspan(written),
-                            _seated[*framed].area,
-                            focus_ring,
-                            {.role = VP_VIEW::role("text"),
-                             .blend_role = VP_VIEW::role("background"),
-                             .blend = focus_fade});
-    else if (framed && std::ranges::count_if(_seated, [](const Seated &seated) {
-                         return seated.area.extent.x != 0 && seated.area.extent.y != 0;
-                       }) > 1)
-      rects[written++] = {.offset = _seated[*framed].area.offset,
-                          .extent = {_seated[*framed].area.extent.x, top_line},
-                          .role = VP_VIEW::role("accent")};
-    if (const std::optional<Drop> drop = dropped(cell))
-      written += drop_at(rects.subspan(written), drop->place);
-    if (tipped) {
-      rects[written++] =
-          around(_tip_row, tip_margin + tip_frame, VP_VIEW::role("border"));
-      rects[written++] = around(_tip_row, tip_margin, VP_VIEW::role("panel"));
-    }
-    frame.write(_rects, written);
-    write_marks(frame, cell, tipped);
+    hand_out(frame, cell);
   }
 
   // A panel whose content the docking part added, an editor or a deck, goes once that
@@ -1232,13 +1096,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
   }
 
-
   // The bar its area is the rest of, when that bar parts its strip from the rest by a
-  // seam: the seam, just above the area, its size, and the size it showed at last; from
-  // the view as it runs, the bar's own node holding its params. The docking seating the
-  // desks finds the menubar's, as its area is that bar's rest.
-  void find_divider(const VP::View &view) {
-    _divider.reset();
+  // seam, which a drag hides the bar by and shows it again: the seam, just above the
+  // area, the bar's size now, in rows, and the size it showed at last, into its seats;
+  // from the view as it runs, the bar's own node holding its params. The docking seating
+  // the desks finds the menubar's, as its area is that bar's rest.
+  void find_divider(const VP::View &view, glm::uvec2 cell) {
+    VP_VIEW::Parting &parting = _seats->parting;
+    parting = {};
     const VP::Connection *const root = feeding(view, _name);
     if (!root || root->from.port != rest_port || !root->from.node.ends_with(bar_node))
       return;
@@ -1246,49 +1111,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (node == view.nodes.end() || param_value(*node, "seam") != "yes")
       return;
     const std::string_view size = param_value(*node, "size");
-    _divider = Divider{.bar = root->from.node,
-                       .seam = {.offset = _area->offset - glm::ivec2(0, seam_width),
-                                .extent = {_area->extent.x,
-                                           _area->extent.x == 0
-                                               ? 0u
-                                               : static_cast<std::uint32_t>(seam_width)}},
-                       .size = size.empty() ? 1u : number<std::uint32_t>(size)};
-    if (_divider->size != 0)
-      _shown_size = _divider->size;
-  }
-
-  // The divider, in the border's role, or the accent's under the pointer and while it is
-  // dragged, which it follows, between the bar's top and where the strip ends shown.
-  VP_VIEW::Rect divider_at(glm::uvec2 cell) const {
-    VP_VIEW::Rect seam = _divider->seam;
-    if (_dividing) {
-      const std::int32_t top = seam.offset.y - strip_length(_divider->size, cell);
-      seam.offset.y = std::clamp(static_cast<std::int32_t>(_pointer.y) - seam_width / 2,
-                                 top,
-                                 top + strip_length(_shown_size, cell));
-    }
-    seam.role = _dividing || VP_VIEW::contains(seam, _pointer) ? VP_VIEW::role("accent")
-                                                               : VP_VIEW::role("border");
-    return seam;
-  }
-
-  // A side of the frame, a seam's width along that edge of its area, in the border's
-  // role, as the divider at rest.
-  VP_VIEW::Rect frame_side(std::string_view side) const {
-    const glm::ivec2 size(_area->extent);
-    const std::int32_t width = std::min({seam_width, size.x, size.y});
-    VP_VIEW::Rect edge{.offset = _area->offset,
-                       .extent = _area->extent,
-                       .role = VP_VIEW::role("border")};
-    if (side == "top" || side == "bottom")
-      edge.extent.y = static_cast<std::uint32_t>(width);
-    else
-      edge.extent.x = static_cast<std::uint32_t>(width);
-    if (side == "bottom")
-      edge.offset.y += size.y - width;
-    else if (side == "right")
-      edge.offset.x += size.x - width;
-    return edge;
+    parting.rows = size.empty() ? 1u : number<std::uint32_t>(size);
+    if (parting.rows != 0)
+      _shown_size = parting.rows;
+    parting.shown_rows = _shown_size;
+    parting.bar = root->from.node;
+    parting.seam = {
+        .offset = _area->offset - glm::ivec2(0, seam_width),
+        .extent = {_area->extent.x,
+                   _area->extent.x == 0 ? 0u : static_cast<std::uint32_t>(seam_width)}};
+    parting.strip = strip_length(parting.rows, cell);
+    parting.shown = strip_length(_shown_size, cell);
   }
 
   // How long a bar's strip of so many rows is, as the bar lays it out.
@@ -1296,24 +1129,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return static_cast<std::int32_t>(bar_length(rows, cell.y, ~0u));
   }
 
-  // Let go above the middle of the strip shown, the bar hides; below it, it shows.
-  void let_go_divider(VP::Cook &frame, glm::uvec2 cell) {
-    _dividing = false;
-    const std::int32_t top = _divider->seam.offset.y - strip_length(_divider->size, cell);
-    const std::uint32_t wanted =
-        _pointer.y < static_cast<float>(top + strip_length(_shown_size, cell) / 2)
-            ? 0
-            : _shown_size;
-    if (wanted != _divider->size)
-      frame.commands().send_typed(
-          std::format("{}: param set {} size {}", _view, _divider->bar, wanted), {});
-  }
-
   // Where a panel's close mark is: the cells at the end of its strip; none while the
   // strip has no room.
-  static VP_VIEW::Rect close_of(const Seated &seated, glm::uvec2 cell) {
+  static VP_VIEW::Rect close_of(const VP_VIEW::Rect &strip, glm::uvec2 cell) {
     const std::uint32_t wide = close_cells * cell.x;
-    const VP_VIEW::Rect &strip = seated.strip;
     if (strip.extent.y == 0 || strip.extent.x < wide)
       return {};
     return {.offset = strip.offset +
@@ -1323,89 +1142,26 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // The plus of a panel taking a new tab of its kind, in the cells before its close
   // mark's; none for one taking none, or with no room for both.
-  static VP_VIEW::Rect plus_of(const Seated &seated, glm::uvec2 cell) {
-    VP_VIEW::Rect plus = close_of(seated, cell);
-    if (!seated.adds || seated.strip.extent.x < 2 * plus.extent.x)
+  static VP_VIEW::Rect plus_of(const VP_VIEW::Rect &strip, glm::uvec2 cell, bool adds) {
+    VP_VIEW::Rect plus = close_of(strip, cell);
+    if (!adds || strip.extent.x < 2 * plus.extent.x)
       return {};
     plus.offset.x -= static_cast<std::int32_t>(plus.extent.x);
     return plus;
   }
 
-  // The line a press on a panel's close mark sends, or on its plus, written into line,
-  // so a tip reuses its room each frame (CPP10).
-  void mark_line(std::string &line, const Seated &seated, bool closes) const {
-    line.clear();
-    if (closes)
-      std::format_to(std::back_inserter(line), "{}: panel hide {}", _view, seated.panel);
-    else
-      std::format_to(std::back_inserter(line),
-                     "{}: panel move {} {} {}",
-                     _view,
-                     seated.panel,
-                     seated.panel,
-                     middle);
-  }
-
-  // With the pointer at rest over a mark, rest_frames since it last moved or pressed, the
-  // line a press there sends, in _tip, and where it shows: below the mark, its end under
-  // the mark's, moved in to keep its frame inside the window. Whether one shows.
-  bool tip_at(VP::Cook &frame, glm::uvec2 cell) {
-    if (!_moved_at || frame.index() < *_moved_at + rest_frames || _dragging || _dividing)
-      return false;
-    for (const Seated &seated : _seated)
-      for (const bool closes : {true, false}) {
-        const VP_VIEW::Rect mark =
-            closes ? close_of(seated, cell) : plus_of(seated, cell);
-        if (mark.extent.x == 0 || !VP_VIEW::contains(mark, _pointer))
-          continue;
-        mark_line(_tip, seated, closes);
-        constexpr std::int32_t edge = tip_margin + tip_frame;
-        const auto wide = static_cast<std::int32_t>(_tip.size() * cell.x);
-        const std::int32_t right =
-            mark.offset.x + static_cast<std::int32_t>(mark.extent.x);
-        _tip_row = {
-            .offset = {std::max(right - edge - wide, edge),
-                       mark.offset.y + static_cast<std::int32_t>(mark.extent.y) + edge},
-            .extent = {static_cast<std::uint32_t>(wide), cell.y}};
-        return true;
-      }
-    return false;
-  }
-
-  // A Rect by pixels larger each way than another, in a role, as a tip's frame and fill.
-  static VP_VIEW::Rect
-  around(const VP_VIEW::Rect &rect, std::int32_t by, std::uint32_t role) {
-    return {.offset = rect.offset - by,
-            .extent = rect.extent + glm::uvec2(static_cast<std::uint32_t>(2 * by)),
-            .role = role};
-  }
-
-  // An x a panel shown, in the middle of its close mark's cells, and a plus before it,
-  // muted, or in the text's color under the pointer; and a tip's line, as tip_at found
-  // it.
-  void write_marks(VP::Cook &frame, glm::uvec2 cell, bool tipped) {
-    Labels written{frame.write(_labels),
-                   frame.write(_characters),
-                   static_cast<float>(_font->font.cell.x)};
-    const auto mark = [&](const VP_VIEW::Rect &at, std::string_view text) {
-      if (at.extent.x > 0)
-        written.add({.offset = at.offset + glm::ivec2((at.extent - cell) / 2u),
-                     .extent = cell,
-                     .role = VP_VIEW::contains(at, _pointer) ? VP_VIEW::role("text")
-                                                             : VP_VIEW::role("muted")},
-                    text);
-    };
-    for (const Seated &seated : _seated) {
-      mark(close_of(seated, cell), close_text);
-      mark(plus_of(seated, cell), plus_text);
-    }
-    if (tipped)
-      written.add({.offset = _tip_row.offset,
-                   .extent = _tip_row.extent,
-                   .role = VP_VIEW::role("text")},
-                  _tip);
-    frame.write(_labels, written.label_count);
-    frame.write(_characters, written.character_count); // the used length glyphs draws
+  // What the node following the pointer and the one drawing over its panels read beside
+  // its seats and the seams between them, which seat_all hands out as it lays them out,
+  // and the seam above the area, which find_divider does: the area and the cell, the
+  // panel holding the node in focus, whether its list shows, the node a line gave the
+  // pointer, and how often it cooked (RV11).
+  void hand_out(VP::Cook &frame, glm::uvec2 cell) {
+    _seats->area = *_area;
+    _seats->cell = cell;
+    _seats->framed = focused(frame.view());
+    _seats->listing = !_list->empty();
+    _seats->grab = _given;
+    _seats->cooks = _cooks;
   }
 
   // From the dock its area's connection hands the same Rect, the outermost, as far down
@@ -1424,6 +1180,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           seat(view, to, *_area, cell);
         }
     std::ranges::stable_sort(_seated, {}, &Seated::listed);
+    _seats->seated = _seated;
+    _seats->outermost = _outermost;
+    _seats->seams.clear();
+    for (const Seam &each : _seams)
+      _seats->seams.push_back(halves(each.area, each.whole, each.along, each.ratio).seam);
     write_buttons(view);
   }
 
@@ -1840,31 +1601,30 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       strip.extent.y = bar_length(rows, cell.y, area.extent.y);
       const std::string_view panel =
           std::string_view(end.node).substr(0, end.node.size() - bar_node.size());
+      const bool adds = adds_tab(view, panel);
       _seated.push_back({.panel = std::string(panel),
                          .area = area,
                          .strip = strip,
+                         .close = close_of(strip, cell),
+                         .plus = plus_of(strip, cell, adds),
                          .listed = static_cast<std::size_t>(node - view.nodes.begin()),
                          .kind = VP::joined(kinds_of(view, panel)),
-                         .adds = adds_tab(view, panel),
+                         .adds = adds,
                          .bare = rows == 0});
     }
   }
 
-  // A press on a strip grabs its panel, a drag past a few pixels takes it, and letting go
-  // on another panel moves it there, or near an edge of the docks' area beside every
-  // panel at that side; a press on its close mark hides it, as its button does, and one
-  // on its plus adds a tab of its kind, as panel move into its own middle. A double
-  // click on a strip, as on one of its tabs, maximizes its panel, and another gives the
-  // others their room back. A seam pressed, which its split's drag moves, moves the
-  // panels beside it as it goes, their strips and marks with them, as the split works out
-  // its ratio, which it sets as it is let go.
+  // What of the pointer the docking part follows itself, the rest being the
+  // docking-pointer part's, which sends it lines: a seam between panels pressed, which
+  // its split's drag moves, moves the panels beside it as it goes, their strips and marks
+  // with them, as the split works out its ratio, which it sets as it is let go; a press
+  // while its list shows shuts that; and a press on a panel's strip finds what the node
+  // following the pointer reads of that panel in its seats: what to give the keys, and
+  // whether a move to its own edge splits it, as what the panel holds is then.
   void follow(VP::Cook &frame, const VP::Event &event, glm::uvec2 cell) {
-    if (event.kind == VP::Event::Kind::pointer || event.kind == VP::Event::Kind::button)
-      _moved_at = frame.index();
+    using On = VP_VIEW::Pressed::On;
     if (event.kind == VP::Event::Kind::pointer) {
       _pointer = event.at;
-      _dragging =
-          _dragging || (!_grabbed.empty() && glm::distance(_pointer, _from) > drag_from);
       if (_slid && _slid->held) {
         // As the split keeps it, so a desk beside another dragged shut keeps its way
         // back, which its project tab shows but gives no room, and a desk's seam stops
@@ -1891,121 +1651,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _list_pressed = true;
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
       _pressing = event.down;
-      const auto closing = std::ranges::find_if(_seated, [&](const Seated &seated) {
-        return VP_VIEW::contains(close_of(seated, cell), _pointer);
-      });
-      const auto adding = std::ranges::find_if(_seated, [&](const Seated &seated) {
-        return VP_VIEW::contains(plus_of(seated, cell), _pointer);
-      });
-      const auto seam = std::ranges::find_if(_seams, [&](const Seam &each) {
-        return VP_VIEW::contains(
-            halves(each.area, each.whole, each.along, each.ratio).seam, _pointer);
-      });
-      if (event.down && _divider && VP_VIEW::contains(_divider->seam, _pointer)) {
-        _dividing = true;
-        _grabbed.clear();
-      } else if (!event.down && _dividing) {
-        let_go_divider(frame, cell);
-      } else if (event.down && closing != _seated.end()) {
-        mark_line(_tip, *closing, true);
-        frame.commands().send_typed(_tip, {});
-        _grabbed.clear();
-      } else if (event.down && adding != _seated.end()) {
-        mark_line(_tip, *adding, false);
-        frame.commands().send_typed(_tip, {});
-        _grabbed.clear();
-      } else if (event.down && seam != _seams.end()) {
-        _slid = Slid{*seam};
-        _grabbed.clear();
-      } else if (!event.down && _slid && _slid->held) {
+      const VP_VIEW::Pressed pressed =
+          event.down ? VP_VIEW::pressed(*_seats, _pointer) : VP_VIEW::Pressed{};
+      if (!event.down && _slid) {
         _slid->held = false;
-      } else if (event.down) {
-        const auto pressed = std::ranges::find_if(_seated, [&](const Seated &seated) {
-          return VP_VIEW::contains(seated.strip, _pointer);
-        });
-        _grabbed = pressed == _seated.end() ? std::string() : pressed->panel;
-        _gripped.clear();
-        _splits = !_grabbed.empty() && splits(frame.view(), *frame.view(""), _grabbed);
-        _from = _pointer;
-        if (pressed != _seated.end())
-          give_keys(frame, pressed->panel);
-        if (pressed != _seated.end() && event.presses == 2)
-          frame.commands().send(
-              std::format("{}: panel maximize {}", _view, pressed->panel));
-      } else {
-        if (const std::optional<Drop> drop = dropped(cell))
-          frame.commands().send_typed(std::format("{}: panel move {} {} {}",
-                                                  _view,
-                                                  _gripped.empty() ? _grabbed : _gripped,
-                                                  drop->target,
-                                                  drop->side),
-                                      {});
-        _grabbed.clear();
-        _gripped.clear();
-        _dragging = false;
+      } else if (pressed.on == On::seam) {
+        _slid = Slid{_seams[pressed.at]};
+      } else if (pressed.on == On::strip) {
+        Seated &seated = _seated[pressed.at];
+        seated.reader = keys_for(frame.view(), seated.panel);
+        seated.splits = splits(frame.view(), *frame.view(""), seated.panel);
+        _seats->seated[pressed.at].reader = seated.reader;
+        _seats->seated[pressed.at].splits = seated.splits;
       }
     }
-  }
-
-  // Where a drag would drop the panel taken: near an edge of the docks' area, beside the
-  // outermost dock, so beside every panel at that side, in edge_share of the room; else
-  // on the panel under the pointer, by the edge of it the pointer is nearest, in half its
-  // place; onto itself only at an edge, of a panel that splits there, but never on its
-  // own strip, where a tab let go on another moves among them; into another's middle only
-  // one of its kind, as panel move refuses the rest. A tab grabbed outside the area, as a
-  // project tab, let go there again, as along the menubar, drops nowhere.
-  std::optional<Drop> dropped(glm::uvec2 cell) const {
-    const auto grabbed = std::ranges::find(_seated, _grabbed, &Seated::panel);
-    if (!_dragging || grabbed == _seated.end() ||
-        (!_gripped.empty() && _pointer.y < static_cast<float>(_area->offset.y)))
-      return std::nullopt;
-    if (const std::optional<std::string_view> side = edge_near(cell))
-      return Drop{.target = _outermost,
-                  .side = *side,
-                  .place = part_at(*_area, *side, edge_share)};
-    for (std::size_t at = 0; at < _seated.size(); ++at) {
-      const VP_VIEW::Rect &area = _seated[at].area;
-      if (!VP_VIEW::contains(area, _pointer))
-        continue;
-      const glm::vec2 in = (_pointer - glm::vec2(area.offset)) / glm::vec2(area.extent);
-      const std::array<float, 4> near{in.x, 1.0f - in.x, in.y, 1.0f - in.y};
-      const auto nearest = std::ranges::min_element(near);
-      const std::string_view side =
-          *nearest > middle_from ? middle : sides[nearest - near.begin()];
-      if (_seated[at].panel == _grabbed &&
-          (!_splits || side == middle || VP_VIEW::contains(_seated[at].strip, _pointer)))
-        return std::nullopt;
-      if (side == middle && _seated[at].kind != grabbed->kind)
-        return std::nullopt;
-      return Drop{
-          .target = _seated[at].panel, .side = side, .place = part_at(area, side, even)};
-    }
-    return std::nullopt;
-  }
-
-  // The edge of the docks' area the pointer is within edge_rows of, the nearest: inside
-  // the area, or at its top over the bar above it too, as that bar's top is the window's;
-  // none over a panel's strip, where a drop goes beside or into that panel, and none
-  // without an outermost dock.
-  std::optional<std::string_view> edge_near(glm::uvec2 cell) const {
-    const VP_VIEW::Rect &area = *_area;
-    const std::uint32_t band = edge_rows * cell.y;
-    VP_VIEW::Rect reach = area;
-    reach.offset.y -= static_cast<std::int32_t>(band);
-    reach.extent.y += band;
-    const auto on_strip = [&](const Seated &seated) {
-      return VP_VIEW::contains(seated.strip, _pointer);
-    };
-    if (_outermost.empty() || !VP_VIEW::contains(reach, _pointer) ||
-        std::ranges::any_of(_seated, on_strip))
-      return std::nullopt;
-    const glm::vec2 low = _pointer - glm::vec2(area.offset);
-    const glm::vec2 high = glm::vec2(area.extent) - low;
-    const std::array<float, 4> near{low.x, high.x, low.y, high.y};
-    const auto nearest = std::ranges::min_element(near);
-    if (*nearest >= static_cast<float>(band))
-      return std::nullopt;
-    return sides[nearest - near.begin()];
   }
 
   // Whether panel move splits a panel at its own edge, as a drag then offers: one holding
@@ -2092,41 +1751,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           hosted, [&](const VP::Child &child) { return child.name == name; });
     });
     return views;
-  }
-
-  // A frame round a Rect, width pixels wide, inside it, in the colors given. Returns how
-  // many Rects it took.
-  static std::uint32_t ring_round(std::span<VP_VIEW::Rect> rects,
-                                  const VP_VIEW::Rect &at,
-                                  std::int32_t width,
-                                  const VP_VIEW::Rect &colors) {
-    const glm::ivec2 low = at.offset;
-    const glm::uvec2 size = at.extent;
-    const auto wide = static_cast<std::uint32_t>(width);
-    rects[0] = {.offset = low, .extent = {size.x, wide}};
-    rects[1] = {.offset = low + glm::ivec2(0, static_cast<std::int32_t>(size.y) - width),
-                .extent = {size.x, wide}};
-    rects[2] = {.offset = low, .extent = {wide, size.y}};
-    rects[3] = {.offset = low + glm::ivec2(static_cast<std::int32_t>(size.x) - width, 0),
-                .extent = {wide, size.y}};
-    for (VP_VIEW::Rect &edge : rects.first(frame_rects)) {
-      edge.role = colors.role;
-      edge.blend_role = colors.blend_role;
-      edge.blend = colors.blend;
-    }
-    return frame_rects;
-  }
-
-  // Where a drop would put the panel dragged: filled faintly in the accent, and framed in
-  // it. Returns how many Rects it took.
-  static std::uint32_t drop_at(std::span<VP_VIEW::Rect> rects,
-                               const VP_VIEW::Rect &place) {
-    rects[0] = {.offset = place.offset,
-                .extent = place.extent,
-                .role = VP_VIEW::role("accent"),
-                .clear = drop_clear};
-    return 1 +
-           ring_round(rects.subspan(1), place, ring, {.role = VP_VIEW::role("accent")});
   }
 
   // The panel shown whose content holds the node in focus, found again only as the focus
@@ -2454,15 +2078,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                : 0;
   }
 
-  // A press on a panel's strip gives what it shows the keys first, as a press into it
-  // does, unless the panel holds them already, so a tab's line, which the hit part runs
-  // at its next cook, acts there: a graph's words go up its own folders, not the folders
-  // of the graph in focus before.
-  void give_keys(VP::Cook &frame, std::string_view panel) {
-    if (!_typed || holds(frame.view(), panel, _typed->focus))
-      return;
-    if (const std::string reader = reader_of(frame.view(), panel); !reader.empty())
-      frame.commands().send(std::format("{}: focus {}", _view, reader));
+  // What a press on a panel's strip gives the keys first, as a press into it does: what
+  // reads them in what the panel shows, none while the panel holds them already; so a
+  // tab's line, which the hit part runs at its next cook, acts there: a graph's words go
+  // up its own folders, not the folders of the graph in focus before.
+  std::string keys_for(const VP::View &view, std::string_view panel) const {
+    if (!_typed || holds(view, panel, _typed->focus))
+      return {};
+    return reader_of(view, panel);
   }
 
   // The keys go with a stack's half as it shows, when the half it hid had them, as a
@@ -2611,7 +2234,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                  glm::length_t along,
                  float share,
                  bool held = false) const {
-    const auto [low, high] = shown_place(view, seat, along, held);
+    return share_in(shown_place(view, seat, along, held), share);
+  }
+
+  // A share of a place, as a ratio of the whole, in the steps param set keeps.
+  static float share_in(std::pair<float, float> place, float share) {
+    const auto [low, high] = place;
     const float step = 1.0f / ratio_steps;
     return std::clamp(std::round((low + share * (high - low)) * ratio_steps) /
                           ratio_steps,
@@ -3300,11 +2928,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } sharing{_share};
     if (call.arguments().size() > 3)
       _share = share_of(call.arguments()[3], side);
+    // A node named beside the panel holding it is that node, whatever tab its panel
+    // shows: a terminal so named gains one more, as cli new sends, where its panel so
+    // named hands over the conversation's tab it shows.
+    bool named = false;
     if (const std::optional<Holder> holder = holding(*call.view(_view), panel)) {
       if (side == middle && holder->panel == target)
         return; // there already
       if (!holder->halves.empty())
         return move_held(call, *holder, target, side);
+      named = holder->panel == target;
       panel = holder->panel;
     }
     // Before a deck's view moves too, which seats a panel in the target's place.
@@ -3331,14 +2964,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // A conversation's tab shown goes alone; but a terminal holding one alone, which it
     // would leave empty, moves whole.
     const bool chat_shown =
-        terminal && terminal->shown() > 0 &&
+        !named && terminal && terminal->shown() > 0 &&
         !(holds_chats_alone(view, *terminal) && chats_held(view, *terminal).size() == 1);
-    if (panel == target && !graph && !chat_shown && alone)
+    // A terminal alone in its panel with no conversation's tab to hand over gains one
+    // more beside it, as a graph gains a copy.
+    const bool more = terminal && panel == target && !chat_shown && alone;
+    if (panel == target && !graph && !terminal && alone)
       throw std::runtime_error(std::format(
           "{} splits beside itself only holding several, the one it shows leaving it, "
-          "holding a graph, a copy of it coming beside it, or showing a conversation's "
-          "tab, as ai #3, which goes beside it, or holding a deck or pins; a terminal's "
-          "own tab is its one",
+          "holding a graph or a terminal, one more coming beside it, a terminal showing "
+          "a conversation's tab, as ai #3, handing that over, or holding a deck or pins",
           panel));
     if (!into || !into->from.node.ends_with(split_node) || !held)
       throw std::runtime_error(
@@ -3349,6 +2984,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       split(call, graph->name(), panel, side);
     } else if (chat_shown) {
       move_chat(call, *terminal, panel, target, side);
+    } else if (more) {
+      split_terminal(call, *terminal, panel, side);
     } else if (!stack_of(view, *held).empty()) {
       seat_new(call, unstack(call, panel), panel, target, side);
     } else {
@@ -3451,7 +3088,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // A tab of the panel's kind, as its plus adds one, showing, stacked with what it holds:
   // a copy of the graph it shows; in a terminal a new
-  // conversation's, as its line starting one, ai new, makes, never a second terminal, so
+  // conversation's, as its line starting one, ai /new, makes, never a second terminal, so
   // a tab is in one place; in an editor a file with no name yet; each taking the keys;
   // in an output panel empty pins, which graph pin fills.
   void add_tab(VP::Call &call, const std::string &panel) {
@@ -3620,13 +3257,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::size_t chat = terminal.shown();
     const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
     const VP::View &view = *call.view(_view);
-    std::vector<std::string> chats = chats_held(view, taking);
+    const std::vector<std::string> had = chats_held(view, taking);
+    std::vector<std::string> chats = had;
     for (std::string &each : chats_held(view, terminal))
       if (std::ranges::find(chats, each) == chats.end())
         chats.push_back(std::move(each));
     const bool typed_here = _typed && _typed->focus == leaving;
     hand_drafts(call, terminal, taking, chats_held(view, terminal));
-    send(call, chats_line(took, chats));
+    if (chats != had) // one holding no conversation's tab, as cli new adds, hands none
+      send(call, chats_line(took, chats));
     remove_copy(call, leaving, terminals_port);
     if (chat > 0)
       _showing = {.line = showing, .binds = _binds};
@@ -3716,11 +3355,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // takes the target's place, its halves the two, so every dock stays listed before the
   // panels whose ground it draws first, and a connection is named for what it seats, as
   // the manifest's own are. Beside the dock seating it, the panel goes beside what that
-  // dock seats beside it, in the share beside a dock. The share is of the place the
-  // target has once every panel shows, so a seam seated while a neighbour hides lands
-  // where it means once it shows; in the room a maximize holds, of the place the target
-  // has now, so each half gets its share there, and the maximize's restore moves the
-  // seam to the same share of the place that room has once every panel shows (F-366).
+  // dock seats beside it, in the share beside a dock. The share is of a place once every
+  // panel shows, so a seam seated while a neighbour hides lands where it means once it
+  // shows; in the room a maximize holds, of the place as it is now, and the maximize's
+  // restore moves the seam to the same share of that room once every panel shows
+  // (F-366). A share the line gives is of the dock's place after the move, as the desks'
+  // lines count it; with none, as a drop sends, of the target's before it, where the
+  // drop's preview lit, so the room the panel leaves goes to the target, not to both.
   // What the target holds keeps its shares of the place left it, and each panel a cell.
   void move_beside(VP::Call &call,
                    const std::string &panel,
@@ -3750,6 +3391,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const bool across = side == "left" || side == "right";
     const bool held = held_room(view, seat);
     const std::pair<float, float> was = shown_place(view, seat, across ? 0 : 1, held);
+    const std::pair<float, float> lit =
+        shown_place(view, seat_of(view, target), across ? 0 : 1, held);
     // Copied first: each edit replaces the view these point into.
     const VP::Connection into_panel = *into, into_target = *feeding(view, seat),
                          into_rest = *rest, into_split = *above;
@@ -3764,15 +3407,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     seat_halves(call, split, panel, beside, side);
     send(call, std::format("param set {} axis {}", split, across ? "x" : "y"));
-    // In a whole, the share of the place the dock now has once every panel shows, read
-    // as the lines left it.
+    // In a whole, of the place once every panel shows, read as the lines left it.
     const VP::View &moved = *call.view(_view);
     send(call,
          std::format("param set {} ratio {:.3f}",
                      split,
-                     connected(moved, split, whole_port)
-                         ? in_shown(moved, split, across ? 0 : 1, ratio, held)
-                         : ratio));
+                     !connected(moved, split, whole_port) ? ratio
+                     : _share ? in_shown(moved, split, across ? 0 : 1, ratio, held)
+                              : share_in(lit, ratio)));
     keep_outermost(call, outermost);
     rescale_beside(call, panel, across ? 0 : 1, was, held);
     hold_seated(*call.view(_view), panel, across ? 0 : 1, held);
@@ -3966,8 +3608,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // The pointer takes the panel holding the node, as a press on its strip would, while
   // the press that sent the line still holds, and a drop moves the node, so a project
-  // tab dragged off the menubar moves its desk. Refused for a node no panel it seats
-  // holds; nothing for a press let go already, as in the frame that sent it.
+  // tab dragged off the menubar moves its desk: asked of the node following the pointer,
+  // in its seats. Refused for a node no panel it seats holds; nothing for a press let go
+  // already, as in the frame that sent it.
   void grab(VP::Call &call, const std::string &node) override {
     const VP::View &view = *call.view(_view);
     const std::optional<Holder> holder = holding(view, node);
@@ -3978,10 +3621,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
           std::format("{} is in no panel {} seats; ls lists the nodes", node, _name));
     if (!_pressing)
       return;
-    _grabbed = seated->panel;
-    _gripped = node;
-    _splits = splits(view, *call.view(""), seated->panel);
-    _dragging = true;
+    _given = {.panel = seated->panel,
+              .node = node,
+              .splits = splits(view, *call.view(""), seated->panel),
+              .count = _given.count + 1,
+              .after = _cooks};
+    _seats->grab = _given;
   }
 
   // The share of its room a dock's first half takes as a panel moves beside a target: as
@@ -4895,6 +4540,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return copy.node;
   }
 
+  // A terminal splits beside itself into one more, its own tab alone, which takes the
+  // keys, as cli new asks for one. A copy of one holding conversations' tabs alone took
+  // that word with its params, and shows its own tab, as it holds no other.
+  void split_terminal(VP::Call &call,
+                      const VP_VIEW::Terminal &terminal,
+                      const std::string &panel,
+                      std::string_view side) {
+    const bool alone = holds_chats_alone(*call.view(_view), terminal);
+    const std::string took = add_terminal(call, terminal, panel, panel, side);
+    if (alone)
+      send(call, std::format("param set {} {} {}", took, on_param, on_window));
+    send(call, std::format("focus {}", took));
+  }
+
   // The param of a terminal's content naming the conversations its terminal holds a tab
   // of, as command-line.chats, which a copy leaves out, so a conversation has one tab.
   static std::string chats_of(std::string_view terminal) {
@@ -5193,10 +4852,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // Where each hidden panel lay once every panel showed, in the order they hid.
   std::vector<OldPlace> _old_places;
   const VP_VIEW::Metrics *_font = nullptr;
-  VP::Upload<VP_VIEW::Rect> _rects;
-  VP::Upload<VP_VIEW::Label> _labels; // the marks', and a tip's
-  VP::Upload<VP_VIEW::Character> _characters;
   std::vector<Seated> _seated; // as the docks lay them out now
+  // What it hands the nodes drawing over its panels: its seats, and what the pointer
+  // does over them.
+  VP_VIEW::Seats *_seats = nullptr;
   std::vector<Seam> _seams;    // and the seams between them
   // The kinds of panel its kinds param lists, and those its panels param does, all of
   // them while it lists none; the kinds gained, whose panels show once seated; the binds
@@ -5205,7 +4864,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::vector<std::string> _kinds;
   std::vector<std::string> _panels;
   std::vector<std::string> _gained;
-  std::vector<std::string> _frame; // the sides its frame param names
   std::uint32_t _gaining = 0;
   std::vector<std::string> _inside;
   // The dock its area's connection seats, which a drop near an edge goes beside; none
@@ -5226,25 +4884,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     bool operator==(const Laid &) const = default;
   };
   std::optional<Laid> _laid_out;
-  std::optional<Divider> _divider; // the bar above the area, when a seam parts it from it
-  std::uint32_t _shown_size = 1;   // the bar's size while it showed last, in rows
-  bool _dividing = false;          // its divider was pressed, and is not let go yet
+  std::uint32_t _shown_size = 1; // the bar above the area: its size while it showed last
   glm::vec2 _pointer{};
-  // The frame the pointer last moved or pressed in, none until it first does, so a run
-  // that never points shows no tip; and the line a mark it rests over sends, and where
-  // that shows.
-  std::optional<std::uint64_t> _moved_at;
-  std::string _tip;
-  VP_VIEW::Rect _tip_row{};
-  glm::vec2 _from{}; // where the press that grabbed a panel was
-  // The panel whose strip was pressed, by name, as a rebuild while the drag holds seats
-  // the panels anew; and the node a grab gave it, as a desk.
-  std::string _grabbed;
-  std::string _gripped;
   bool _pressing = false;      // the left button is down, as events said
+  VP_VIEW::Grabbed _given;     // the node a line gave the pointer last
   std::optional<float> _share; // the room a line moving one beside gives it
-  bool _splits = false;        // it holds several, so a drop on itself splits it
-  bool _dragging = false;      // it went far enough from the press to drag
 };
 
 } // namespace

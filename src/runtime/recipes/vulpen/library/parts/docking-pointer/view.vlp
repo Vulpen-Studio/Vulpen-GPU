@@ -1,0 +1,19 @@
+# The docking-pointer part: one node whose operator is DockingPointer; it follows the
+# pointer over the panels a docking part seats, and changes them only by the lines it
+# sends, each as a person's. Its host connects that docking's seats to its seats, and its
+# pointed to a docking-marks part's pointed, and lists it right after the docking. A
+# press on a panel's tab strip grabs the panel and gives what it shows the keys, a drag
+# past a few pixels takes it, and letting go sends panel move: onto another panel, or
+# near an edge of the docks' area beside the outermost dock, so beside every panel at
+# that side; a press on a panel's x sends panel hide, and one on its plus panel move
+# into its own middle, which adds a tab of its kind; the seam above the area, dragged
+# and let go, sends the bar above it its size, none or as it showed. A node panel move
+# grab gave the pointer it drags as a panel pressed. It registers no command, reads no
+# view and draws nothing.
+[manifest]
+version = 1
+
+# "Jesus saith unto him, If I will that he tarry till I come, what is that to thee? follow
+# thou me." John 21:22
+
+[node "docking-pointer"]

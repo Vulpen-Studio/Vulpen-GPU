@@ -37,15 +37,21 @@ constexpr auto held_for = std::chrono::days(30);
 // each view goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
 // changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
-// which go with it; and where it was last asked in, as <number>.where.
+// which go with it; where it was last asked in, as <number>.where; and, while it goes
+// on remotely, what brings it back, as <number>.remote, a key and its value a line.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
 constexpr std::string_view diff_extension = ".diff";
 constexpr std::string_view settings_extension = ".settings";
 constexpr std::string_view where_extension = ".where";
-constexpr std::array<std::string_view, 5> held_extensions{
-    log_extension, diff_extension, ".turns", settings_extension, where_extension};
+constexpr std::string_view remote_extension = ".remote";
+constexpr std::array<std::string_view, 6> held_extensions{log_extension,
+                                                          diff_extension,
+                                                          ".turns",
+                                                          settings_extension,
+                                                          where_extension,
+                                                          remote_extension};
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
@@ -174,16 +180,22 @@ std::string ago(std::int64_t moment) {
 }
 
 // The card's rows of the conversations held, the current one marked: the newest a row
-// each, their columns as wide whatever they hold and their first words last, so as the
-// terminal narrows only they wrap, under themselves; the rest by their numbers. The file
-// counts the turns that ended, so a turn that answers now counts too, said so, as the
-// card's state rows above say claude answers in it.
+// each, their columns as wide whatever they hold and their first words last, after the
+// name ai /name gave one, as names holds it for each listed, so as the terminal narrows
+// only they wrap, under themselves; the rest by their numbers. The file counts the turns
+// that ended, so a turn that answers now counts too, said so, as the card's state rows
+// above say claude answers in it.
 std::vector<std::string> rows_of(std::span<const Conversation> held,
                                  std::size_t current,
-                                 std::span<const std::size_t> answering) {
+                                 std::span<const std::size_t> answering,
+                                 std::span<const std::string> names) {
   std::vector<std::string> rows;
   const std::size_t listed = std::min(held.size(), listed_most);
-  for (const Conversation &each : held.first(listed)) {
+  for (std::size_t at = 0; at < listed; ++at) {
+    const Conversation &each = held[at];
+    const std::string named = at < names.size() && !names[at].empty()
+                                  ? std::format("{}: ", names[at])
+                                  : std::string();
     // Cut where a character starts, so none shows half.
     std::size_t shown = std::min(each.words.size(), words_shown);
     while (shown > 0 && shown < each.words.size() && continues(each.words[shown]))
@@ -191,12 +203,13 @@ std::vector<std::string> rows_of(std::span<const Conversation> held,
     const bool answers = std::ranges::find(answering, each.number) != answering.end();
     const std::size_t turns = each.turns + (answers ? 1 : 0);
     rows.push_back(std::format(
-        "{} #{:<3} {:<12}{:<9}{}{}",
+        "{} #{:<3} {:<12}{:<9}{}{}{}",
         each.number == current ? '*' : ' ',
         each.number,
         ago(each.used),
         std::format(
             "{} turn{}{}", turns, turns == 1 ? "" : "s", answers ? ", answering " : ""),
+        named,
         std::string_view(each.words).substr(0, shown),
         shown < each.words.size() ? "..." : ""));
   }
@@ -289,13 +302,15 @@ public:
   }
 
   // A conversation as it is asked in or answered goes first, newest; a turn more once an
-  // answer ends; the words that began it stay its first.
+  // answer ends; the words that began it stay its first, those first asked in one ai /new
+  // started with none.
   void remember(VP::FilePort &files, Conversation now, bool turned) const {
     std::vector<Conversation> held = this->held(files);
     if (const auto found = std::ranges::find(held, now.number, &Conversation::number);
         found != held.end()) {
       now.turns = found->turns;
-      now.words = found->words;
+      if (!found->words.empty())
+        now.words = found->words;
       held.erase(found);
     }
     now.used = seconds_now();
@@ -365,7 +380,7 @@ public:
     return currents;
   }
 
-  // A setting a conversation took of its own, as ai model set in it, a row of its
+  // A setting a conversation took of its own, as ai /model set in it, a row of its
   // settings file each, as model opus; empty for one it took none of.
   std::string
   setting(VP::FilePort &files, std::size_t number, std::string_view key) const {

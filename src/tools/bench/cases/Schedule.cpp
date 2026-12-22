@@ -18,6 +18,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -254,6 +255,53 @@ void cases(Bench &bench) {
             rows.quiet([&] { return scheduled(*stage, debug_mirror(rows), manifest); });
         for (const std::string &line : said)
           rows.row(here(std::format("{}: {}", name, line), folder));
+      }
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  // Readers of the frame before, in copies keeping their folders' names: wave's probe
+  // and fail-loud's sum, each running before the dispatch whose buffer it reads, zeroed
+  // in the first frame; and those refused, saying why: fail-loud's C++ object and image,
+  // triangle-wire's draw, and ray-cubes' camera, which C++ fills, its rays' rows alone.
+  bench.check("Schedule.cpp/readers of the frame before", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const auto copied = [&](const std::filesystem::path &from,
+                            std::string_view name,
+                            const std::vector<std::string_view> &readers) {
+      copy_built(rows.repo() / from, folder / name);
+      const std::filesystem::path manifest = folder / name / "view.vlp";
+      std::string text = Files::text(manifest);
+      for (const std::string_view reader : readers)
+        if (const std::size_t at = text.find(std::format("to   = {}\n", reader));
+            at != std::string::npos)
+          text.replace(at, 7, "before = ");
+      Files::save(manifest, text);
+      return manifest;
+    };
+    const std::vector<std::tuple<std::string, std::filesystem::path, std::string>> views{
+        {"wave", copied("projects/wave", "wave", {"probe.values"}), ""},
+        {"mistakes",
+         copied("src/tools/tests/mistakes",
+                "mistakes",
+                {"sum.values", "take.count", "look.painted"}),
+         ""},
+        {"triangle-wire",
+         copied("projects/triangles/triangle-wire", "triangle-wire", {"face.angles"}),
+         ""},
+        {"ray-cubes",
+         copied("projects/ray-cubes", "ray-cubes", {"rays.camera"}),
+         "node rays:"}};
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      for (const auto &[name, manifest, only] : views) {
+        const std::vector<std::string> said =
+            rows.quiet([&] { return scheduled(*stage, debug_mirror(rows), manifest); });
+        for (const std::string &line : said)
+          if (line.find(only) != std::string::npos)
+            rows.row(here(std::format("{}: {}", name, line), folder));
       }
       rows.quiet([&] {
         stage.reset();

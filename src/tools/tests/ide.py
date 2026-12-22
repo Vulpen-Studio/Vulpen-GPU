@@ -519,7 +519,9 @@ OUTERMOST = [SPLIT[0], f"ide: panel show {DESK}.terminal-panel",
              f"ide: panel move {DESK}.terminal-panel {DESK}.graph-panel right",
              f"ide: panel show {DESK}.tree-panel", f"ide: panel show {DESK}.output-panel"]
 # The editor maximized, the tree shown, its tab dropped on the editor's right edge, the
-# room given back: the tree's dock, which the maximize listed, now seats both, half each.
+# room given back: the tree's dock, which the maximize listed, now seats both, the tree
+# the right half of the editor's place as the drop lit it, the room the tree left the
+# editor's: 0.5625 of the room the maximize held, 0.282 once given back.
 REUSED = [f"ide: panel maximize {DESK}.editor-panel", f"ide: panel show {DESK}.tree-panel",
           f"ide: panel move {DESK}.tree-panel {DESK}.editor-panel right",
           f"ide: panel maximize {DESK}.editor-panel"]
@@ -608,7 +610,7 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("split redone", REDONE, None, {"top": 0.5, "dock2": 0.75}),
           # The two docks swapped: top now seats the graph and the terminal.
           ("outermost moved", OUTERMOST, 5, {"top": 0.75, "dock": 0.5, "side": 0.325}),
-          ("dock reused", REUSED, 5, {**LAID, "left": 0.25}),
+          ("dock reused", REUSED, 5, {**LAID, "left": 0.282}),
           ("dock relisted", RELISTED, 6, {**LAID, "dock2": 0.163}),
           ("maximized left", LEFT_HELD, 6, {**LAID, "dock2": 0.75}),
           ("left the desk's dock", LEFT_DESK, None, {"dock2": 0.75}),

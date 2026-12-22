@@ -1,7 +1,7 @@
 # The agent part: one node whose operator is Agent, which owns ai. Its program param names
 # what runs its bridge; its bridge param the bridge, from this folder: the Claude Code
 # plugin's agent.py, which runs the person's own Claude Code; its mode param the
-# permission mode Claude Code works in, whose questions come here, for ai yes or ai no;
+# permission mode Claude Code works in, whose questions come here, for ai /yes or ai /no;
 # its effort and model params how hard Claude thinks and which model answers: default,
 # which leaves either to Claude Code and to what the person set there, a model's own
 # effort being medium, as xhigh and max spend a person's usage limits fastest; its tools

@@ -464,11 +464,24 @@ private:
     const Held *const held = connection ? _schedule.held(connection->name) : nullptr;
     const Bound *const writer =
         connection ? _schedule.find(connection->from.node) : nullptr;
+    // Its reader binds before the writer that makes it, as it runs before it.
+    const bool before =
+        connection && std::ranges::any_of(connection->to, [&](const Endpoint &to) {
+          return to.before && to.node == _bound.node->name && to.port == port;
+        });
     if (!connection)
       _bound.errors.push_back(
           std::format("the operator reads {}, which no connection reaches: connect "
                       "another node's output to it",
                       port));
+    else if (before)
+      _bound.errors.push_back(
+          std::format("connection {}: {} reads a C++ object the frame before, which its "
+                      "writer makes only as it binds, after its readers of the frame "
+                      "before; only a dispatch reads the frame before, from a buffer a "
+                      "shader writes",
+                      connection->name,
+                      _bound.node->name));
     else if (!held && writer && writer->unbuilt) // check_connections says it waits
       return stand_in(kind);
     else if (!held)

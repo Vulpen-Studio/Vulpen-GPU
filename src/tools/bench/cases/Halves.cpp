@@ -1,3 +1,4 @@
+// Longer than a file should be (CPP12): one shared file's cases, which one bench builds.
 #include "shared/Halves.h"
 
 #include "tools/bench/Bench.h"
@@ -658,8 +659,8 @@ void cases(Bench &bench) {
          desk(0.65f, 0.5f, 0.704f, 1.0f),
          "graph",
          {{{0.5f, 1.0f}, {0.0f, 0.325f}}},
-         "graph and output hid, the tree's seam dragged to 0.704: the editor keeps its "
-         "size, the tree gives");
+         "graph and output hid, the tree's seam dragged to 0.704: the editor and the "
+         "tree halve what is left");
     const auto copied = [](float left, float copy) {
       return docks({{"dock", "y", 0.65f, {"top.split", "terminal-panel.bar"}},
                     {"top", "x", 0.5f, {"left.split", "side.split"}},
@@ -743,7 +744,28 @@ void cases(Bench &bench) {
          "terminal",
          {all, {0.3f, 1.0f}},
          "the terminal's place reaching past the graph's seam: the graph, which took it, "
-         "keeps a cell, the output in the way gives the rest");
+         "and the output in the way halve what is left");
+    const auto beside = [](float dock, float pair) {
+      return docks({{"dock", "x", dock, {"editor-panel.bar", "pair.split"}},
+                    {"pair", "x", pair, {"terminal-panel.bar", "copy-panel.bar"}}});
+    };
+    push(beside(0.0f, 0.455f),
+         beside(0.5f, 0.455f),
+         "editor",
+         {{{0.0f, 0.5f}, all}},
+         "a file opened, the editor hid, two terminals sharing the desk: they halve what "
+         "is left");
+    const auto three = [](float dock, float pair, float rest) {
+      return docks({{"dock", "x", dock, {"editor-panel.bar", "pair.split"}},
+                    {"pair", "x", pair, {"terminal-panel.bar", "rest.split"}},
+                    {"rest", "x", rest, {"copy-panel.bar", "notes-panel.bar"}}});
+    };
+    push(three(0.0f, 0.2f, 0.4f),
+         three(0.5f, 0.2f, 0.4f),
+         "editor",
+         {{{0.0f, 0.5f}, all}},
+         "the editor hid, two panels in the way and a third giving: the two shrink "
+         "alike to half of what is left");
   });
 
   bench.sweep("Halves.h/ratio_at", ratio_at, domain::Type{}, domain::Axis{});

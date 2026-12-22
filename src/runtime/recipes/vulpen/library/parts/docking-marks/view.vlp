@@ -1,0 +1,19 @@
+# The docking-marks part: one node whose operator is DockingMarks; it draws what a docking
+# part marks its panels with, over them. Its host connects that docking's seats to its
+# seats and a docking-pointer part's pointed to its pointed, its font the font's metrics,
+# and draws its rects over the panels: a frame round each panel shown, the one holding
+# the node in focus in the text's color, but round a panel whose bar leaves no strip,
+# which gets a line in the accent along its top while another shows; a frame round where
+# a drop would put the panel dragged, filled faintly in the accent; the seam above the
+# area, in the accent under the pointer and while it is held; and its labels and
+# characters, an x at the end of each panel's tab strip and a plus before it, and below
+# one the pointer rests on the line a press there sends. Its frame param, joined by
+# commas, as left,right,bottom, names the sides of the area it draws a seam's width
+# along, in the border's role. It reads no input and no view, and registers no command.
+[manifest]
+version = 1
+
+# "And when he had so said, he shewed unto them his hands and his side. Then were the
+# disciples glad, when they saw the Lord." John 20:20
+
+[node "docking-marks"]

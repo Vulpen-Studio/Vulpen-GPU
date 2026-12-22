@@ -1,36 +1,39 @@
 # The docking part: one node whose operator is Docking; it registers panel move, which
-# moves a panel of a dock beside another, or beside a dock, every panel it seats, as edits
-# of the docks that seat them, and which a drag of a panel's tab strip sends: onto another
-# panel, or near an edge of its area, beside the outermost dock, so beside every panel at
-# that side. Its host hands its area the Rect it gives its outermost dock, on the same
-# connection, its font the font's metrics, and draws its rects over the panels: a frame
-# round where a drop would put the panel dragged, filled faintly in the accent, and, while
-# it connects the keys part's typed to its typed, a fainter one a pixel inside the panel
-# that holds the node in focus, but round a panel whose bar leaves no strip, which is its
-# content alone: that one gets a line in the accent along its top while another shows, as
-# of two desks beside each other the current one; and its labels and characters, an x at
-# the end of each panel's tab strip, whose press hides the panel. panel move also moves a
-# node a panel holds, as a desk, beside or into the panel holding another, taking the
-# share of the room a last word gives; panel move grab gives such a node to the pointer,
-# as a project tab dragged off the menubar sends it; and panel lines answers the lines
-# that lay out what the panels beside a panel hold, as hosted.log keeps the desks. A panel whose content holds a deck splits as one holding
-# several, the view the deck shows going into a deck and a panel of its own, and goes once
-# a deck it added holds nothing. A docking inside a node inside its view's top node, as a
-# desk's in ide.desks.cli, seats that node's panels, which lines add with it, and names
-# what it adds for that node; it keeps no file of them, as what adds the node brings them
-# back, as a desk's desk.log does. Dockings chain as graphs do, a desk
-# each, by its dockings into the next one's before: the last registers the panel commands,
-# hands each line to the docking whose node it names, the most specific, as a desk's
-# before one seating the desks, or for a kind or none to the most specific shown whose
-# node has the keys, though the panel holding it hides, else the most specific shown, and
-# puts out that one's buttons, a button a panel but one with no strip. Its kinds param,
-# joined by commas, lists the kinds of panel the lines adding its node can add, as tree,
-# and its panels param those its node comes with at its next build, all of them while it
-# names none: a hide or a show leaves it naming the kinds that show, so a kind whose
-# panels all hid is left out next, not while a panel is maximized. A kind no panel holds
-# gets a button after the others that adds it back, by a param set of panels naming it
-# too, as panel show of its panel and panel focus of the kind send; its panel shows once
-# it comes, and a dock's half that seats no panel gets no room.
+# moves a panel of a dock beside another, or beside a dock, every panel it seats, as
+# edits of the docks that seat them. Its host hands its area the Rect it gives its
+# outermost dock, on the same connection, its font the font's metrics, and connects its
+# seats to a docking-pointer part, which follows the pointer over the panels and sends
+# the lines, as a drag of a panel's tab strip sends panel move: onto another panel, or
+# near an edge of its area, beside the outermost dock, so beside every panel at that
+# side; and to a docking-marks part, which draws over the panels what it marks them
+# with: a frame round where a drop would put the panel dragged, filled faintly in the
+# accent, and, while the host connects the keys part's typed to its typed, a fainter one
+# a pixel inside the panel that holds the node in focus, but round a panel whose bar
+# leaves no strip, which is its content alone: that one gets a line in the accent along
+# its top while another shows, as of two desks beside each other the current one; and an
+# x at the end of each panel's tab strip, whose press hides the panel. panel move also
+# moves a node a panel holds, as a desk, beside or into the panel holding another,
+# taking the share of the room a last word gives; panel move grab gives such a node to
+# the pointer, as a project tab dragged off the menubar sends it; and panel lines
+# answers the lines that lay out what the panels beside a panel hold, as hosted.log
+# keeps the desks. A panel whose content holds a deck splits as one holding several, the
+# view the deck shows going into a deck and a panel of its own, and goes once a deck it
+# added holds nothing. A docking inside a node inside its view's top node, as a desk's
+# in ide.desks.cli, seats that node's panels, which lines add with it, and names what it
+# adds for that node; it keeps no file of them, as what adds the node brings them back,
+# as a desk's desk.log does. Dockings chain as graphs do, a desk each, by its dockings
+# into the next one's before: the last registers the panel commands, hands each line to
+# the docking whose node it names, the most specific, as a desk's before one seating the
+# desks, or for a kind or none to the most specific shown whose node has the keys,
+# though the panel holding it hides, else the most specific shown, and puts out that
+# one's buttons, a button a panel but one with no strip. Its kinds param, joined by
+# commas, lists the kinds of panel the lines adding its node can add, as tree, and its
+# panels param those its node comes with at its next build, all of them while it names
+# none: a hide or a show leaves it naming the kinds that show, so a kind whose panels
+# all hid is left out next, not while a panel is maximized. A kind no panel holds gets a
+# button after the others that adds it back, by a param set of panels naming it too, as
+# panel show of its panel and panel focus of the kind send; its panel shows once it
+# comes, and a dock's half that seats no panel gets no room.
 # Its rules for a chain of editors, graphs or terminals hold for the panels of the kind
 # the chain's last says, by its kind param, as its app names it: a panel of the editors'
 # kind stays while one holds unsaved files, one of the terminals' shows a terminal's own

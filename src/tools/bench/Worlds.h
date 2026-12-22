@@ -26,7 +26,7 @@ namespace VP::bench {
 
 template <> struct Shown<Endpoint> {
   static std::string text(const Endpoint &end, Names &) {
-    return end.text();
+    return end.reader_text();
   }
 };
 
@@ -127,13 +127,18 @@ inline Node node(std::string name, std::vector<Param> params = {}) {
   return {.name = std::move(name), .params = std::move(params)};
 }
 
+// A reader given as "before b.in" reads the frame before.
 inline Connection
 connection(std::string name, std::string from, std::vector<std::string> to) {
   Connection made{.name = std::move(name)};
-  const auto end = [](const std::string &text) {
+  const auto end = [](std::string text) {
+    const bool before = text.starts_with(std::string(before_word) + ' ');
+    if (before)
+      text.erase(0, before_word.size() + 1);
     const std::size_t dot = text.rfind('.');
-    return text.ends_with(':') ? Endpoint{text.substr(0, text.size() - 1), {}}
-                               : Endpoint{text.substr(0, dot), text.substr(dot + 1)};
+    return text.ends_with(':')
+               ? Endpoint{text.substr(0, text.size() - 1), {}}
+               : Endpoint{text.substr(0, dot), text.substr(dot + 1), before};
   };
   made.from = end(from);
   for (const std::string &each : to)

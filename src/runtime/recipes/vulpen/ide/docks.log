@@ -22,8 +22,12 @@ node add ide.desks.{desk}.side recipe=dock param=split.axis=y param=split.ratio=
 # tree.log adds the tree; its panels param those the desk holds: panel close lets a kind
 # go, nodes and all, and its button adds it back, while a hidden panel keeps its kind.
 node add ide.desks.{desk}.docking recipe=docking param=kinds=terminal,editor,tree,graph,output
+# What follows the pointer over its panels and sends the docking its lines: a strip
+# dragged moves its panel, an x pressed hides it and a plus adds a tab of its kind.
+node add ide.desks.{desk}.docking-pointer recipe=docking-pointer
 # The frame round the panel holding the node in focus, and where a drop of a panel
 # dragged would put it; a close mark at the end of each panel's strip, which hides it.
+node add ide.desks.{desk}.docking-marks recipe=docking-marks
 node add ide.desks.{desk}.docking-rects recipe=rects
 node add ide.desks.{desk}.docking-glyphs recipe=glyphs
 # The outermost dock's Rect, the desk's room, which the desks part connects as the desk
@@ -33,13 +37,15 @@ connect {desk}.whole ide.desks.{desk}.whole.first ide.desks.{desk}.dock.split.wh
 connect {desk}.top ide.desks.{desk}.dock.split.first ide.desks.{desk}.top.split.area
 connect {desk}.left ide.desks.{desk}.top.split.first ide.desks.{desk}.left.split.area
 connect {desk}.side ide.desks.{desk}.top.split.second ide.desks.{desk}.side.split.area
-connect {desk}.docking ide.desks.{desk}.docking.rects ide.desks.{desk}.docking-rects.rects
-connect {desk}.docking-labels ide.desks.{desk}.docking.labels ide.desks.{desk}.docking-glyphs.labels
-connect {desk}.docking-characters ide.desks.{desk}.docking.characters ide.desks.{desk}.docking-glyphs.characters
+connect {desk}.docking-seats ide.desks.{desk}.docking.seats ide.desks.{desk}.docking-pointer.seats ide.desks.{desk}.docking-marks.seats
+connect {desk}.docking-pointed ide.desks.{desk}.docking-pointer.pointed ide.desks.{desk}.docking-marks.pointed
+connect {desk}.docking ide.desks.{desk}.docking-marks.rects ide.desks.{desk}.docking-rects.rects
+connect {desk}.docking-labels ide.desks.{desk}.docking-marks.labels ide.desks.{desk}.docking-glyphs.labels
+connect {desk}.docking-characters ide.desks.{desk}.docking-marks.characters ide.desks.{desk}.docking-glyphs.characters
 # Which node has the keys, so the docking frames the panel holding it.
 connect typed ide.keys.typed ide.desks.{desk}.docking.typed
 connect palette ide.palette.palette ide.desks.{desk}.dock.rects.palette ide.desks.{desk}.top.rects.palette ide.desks.{desk}.side.rects.palette ide.desks.{desk}.left.rects.palette ide.desks.{desk}.docking-rects.palette ide.desks.{desk}.docking-glyphs.palette
 connect font ide.font.font ide.desks.{desk}.docking-glyphs.font
 connect atlas ide.font.atlas ide.desks.{desk}.docking-glyphs.atlas
 # The font's metrics: the docking's cell, and each split's, whose drag leaves a cell.
-connect metrics ide.font.metrics ide.desks.{desk}.docking.font ide.desks.{desk}.dock.split.font ide.desks.{desk}.top.split.font ide.desks.{desk}.left.split.font ide.desks.{desk}.side.split.font
+connect metrics ide.font.metrics ide.desks.{desk}.docking.font ide.desks.{desk}.docking-marks.font ide.desks.{desk}.dock.split.font ide.desks.{desk}.top.split.font ide.desks.{desk}.left.split.font ide.desks.{desk}.side.split.font

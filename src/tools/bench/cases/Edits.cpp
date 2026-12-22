@@ -1,3 +1,5 @@
+// Longer than a file should be (CPP12): one engine file's cases, which one bench
+// builds, and a split would be a bench of its own.
 #include "runtime/Edits.cpp"
 
 #include "tools/bench/Bench.h"
@@ -464,6 +466,42 @@ void cases(Bench &bench) {
     }
   });
 
+  // Readers of the frame before, on the chain a, b, c, and on it with c's out read by a
+  // the frame before: one that closes a loop, a plain reader in its place, one that also
+  // reads its writer this frame, directly and through b, itself, the word misplaced and
+  // given twice, and a plain line closing a loop through one of the frame before.
+  bench.check("Edits.cpp/connect_ports, a reader of the frame before", [](Rows &rows) {
+    const View chain = worlds::first_hour()[2];
+    View looped = chain;
+    looped.connections.push_back(worlds::connection("fb", "c.out", {"before a.back"}));
+    const std::vector<std::pair<const View *, std::vector<std::string_view>>> lines{
+        {&chain, {"fb", "c.out", "before", "a.back"}},
+        {&chain, {"fb", "c.out", "a.back"}},
+        {&chain, {"fb", "a.more", "before", "b.x"}},
+        {&chain, {"fb", "a.more", "before", "c.x"}},
+        {&chain, {"fb", "a.more", "before", "a.x"}},
+        {&chain, {"fb", "c.out", "before"}},
+        {&chain, {"fb", "c.out", "before", "before", "a.back"}},
+        {&chain, {"fb", "c.out", "before", "a.back", "before", "a.back"}},
+        {&chain, {"fb", "c.out", "a.back", "before", "a.back"}},
+        {&looped, {"ca", "c.more", "a.y"}},
+        {&looped, {"ca", "c.more", "before", "a.y"}}};
+    for (const auto &[view, line] : lines) {
+      View copy = *view;
+      std::string said;
+      try {
+        connect_ports(copy, line, {.where = "case:1"});
+        said = worlds::changes(*view, copy);
+      } catch (const std::runtime_error &refused) {
+        said = std::format("throws {}", escaped(refused.what()));
+      }
+      rows.row(std::format("{}, connect {} -> {}",
+                           view == &chain ? "chain" : "chain, a reads c before",
+                           joined(line, " "),
+                           said));
+    }
+  });
+
   bench.sweep(
       "Edits.cpp/param_set",
       [](const View &view,
@@ -554,10 +592,14 @@ void cases(Bench &bench) {
       },
       domain::NodeKey{},
       domain::NodeValue{});
+  // The way from one node to another in the order the connections give, step by step.
   bench.sweep(
-      "Edits.cpp/reaches",
-      [](const View &view, std::string_view writer, std::string_view reader) {
-        return reaches(view, writer, reader);
+      "Edits.cpp/way",
+      [](const View &view, std::string_view first, std::string_view last) {
+        std::vector<std::string> steps;
+        for (const Step &step : way(view, first, last))
+          steps.push_back(described(step));
+        return steps.empty() ? std::string("none") : listed(steps);
       },
       domain::Type{},
       domain::NodeName{},
@@ -734,7 +776,8 @@ void cases(Bench &bench) {
   // taken; a connection named as its port, which a restart connects by its name; and a
   // node inside another placed before it, with one between, which moving the other to
   // its place takes along; params a key each, and as one node set where the keys alone
-  // leave them in another order; dotted ones, on the node in the recipe a node uses.
+  // leave them in another order; dotted ones, on the node in the recipe a node uses;
+  // readers of the frame before, each with its word.
   bench.check("Edits.cpp/Edits::lines by hand", [](Rows &rows) {
     using worlds::connection;
     using worlds::node;
@@ -777,6 +820,10 @@ void cases(Bench &bench) {
     const View lamp = worlds::first_hour()[4];
     View lit = lamp;
     lit.nodes[1].params = {{"light.on", "yes"}};
+    View looped = chain;
+    looped.nodes.push_back(node("d"));
+    looped.connections.push_back(
+        connection("fb", "c.out", {"before a.back", "d.in", "before a.more"}));
     for (const auto &[what, from, to] :
          std::vector<std::tuple<std::string_view, View, View>>{
              {"presenting beside", shows, presenting},
@@ -792,7 +839,8 @@ void cases(Bench &bench) {
              {"a.b before its own a, y between", four, before},
              {"y set again, x as it was", keyed, rekeyed},
              {"y before x", keyed, reordered},
-             {"light.tint gone and light.on set, in the lamp tool uses", lamp, lit}})
+             {"light.tint gone and light.on set, in the lamp tool uses", lamp, lit},
+             {"readers of the frame before, d plain between", chain, looped}})
       rows.row(std::format("{} -> {}", what, lines_shown(from, to)));
   });
 }

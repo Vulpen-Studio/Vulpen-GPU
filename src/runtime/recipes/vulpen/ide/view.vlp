@@ -79,14 +79,16 @@ param  = switch=ide.desks.cli.output
 # filled in the accent's color while it shows, as edit is while on, else its name blue,
 # whose press switches to it. It hands the rest to the desks, past a seam, the divider
 # the docking part draws, which a drag hides the menubar by and shows it again. No close
-# mark ends it, as a desk's panels have, so its tabs run to the window's right edge. The
-# line a press on a tab sends, shown below it as the pointer rests there, it hands to
-# the menubar's tooltip, which draws over the desk.
+# mark ends it, as a desk's panels have, so its tabs run to the window's right edge, and
+# a double click on one maximizes nothing, as no dock seats the menubar. The line a press
+# on a tab sends, shown below it as the pointer rests there, it hands to the menubar's
+# tooltip, which draws over the desk.
 [node "ide.menubar"]
 recipe = panel
 param  = bar.seam=yes
 param  = tabs.end=0
 param  = tabs.tip=out
+param  = hit.twice=none
 param  = tabs.edge=yes
 
 [node "ide.tabs"]
@@ -163,7 +165,7 @@ param  = chains=graph.graph:graphs,editor.text:editors,terminal.command-line:ter
 param  = before=ide.room
 param  = seat=ide.room.desks-panel
 param  = room=dock.split.area,docking.area,whole.area
-param  = last=docking,docking-rects,docking-glyphs
+param  = last=docking,docking-pointer,docking-marks,docking-rects,docking-glyphs
 param  = focus=terminal.command-line
 param  = leave=still-image
 param  = safe=graph.graph.previews,graph.graph.interact,pins.holds,pins.shown
@@ -227,6 +229,12 @@ param  = bar.size=0
 
 [node "ide.room.docking"]
 recipe = docking
+
+[node "ide.room.docking-pointer"]
+recipe = docking-pointer
+
+[node "ide.room.docking-marks"]
+recipe = docking-marks
 param  = frame=left,right,bottom
 
 [node "ide.room.docking-rects"]
@@ -334,16 +342,25 @@ to   = ide.room.bottom.area
 from = ide.room.bottom.rest
 to   = ide.room.desks-panel.bar.area
 
+[connection "desks-docking-seats"]
+from = ide.room.docking.seats
+to   = ide.room.docking-pointer.seats
+to   = ide.room.docking-marks.seats
+
+[connection "desks-docking-pointed"]
+from = ide.room.docking-pointer.pointed
+to   = ide.room.docking-marks.pointed
+
 [connection "desks-docking"]
-from = ide.room.docking.rects
+from = ide.room.docking-marks.rects
 to   = ide.room.docking-rects.rects
 
 [connection "desks-docking-labels"]
-from = ide.room.docking.labels
+from = ide.room.docking-marks.labels
 to   = ide.room.docking-glyphs.labels
 
 [connection "desks-docking-characters"]
-from = ide.room.docking.characters
+from = ide.room.docking-marks.characters
 to   = ide.room.docking-glyphs.characters
 
 [connection "buttons"]
@@ -473,3 +490,4 @@ to   = ide.menu.third.font
 to   = ide.room.desks-panel.bar.font
 to   = ide.room.desks-panel.tabs.font
 to   = ide.room.docking.font
+to   = ide.room.docking-marks.font

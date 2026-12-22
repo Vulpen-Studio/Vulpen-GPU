@@ -513,7 +513,8 @@ bool connection_head(std::string_view line,
   return true;
 }
 
-// A key of a connection's section: its writer, with the line naming it, or a reader.
+// A key of a connection's section: its writer, with the line naming it, or a reader, of
+// this frame or the frame before.
 void connection_key(std::string_view line, std::uint32_t number, Wired &wired) {
   const std::size_t equals = line.find('=');
   if (equals == std::string_view::npos)
@@ -523,7 +524,7 @@ void connection_key(std::string_view line, std::uint32_t number, Wired &wired) {
   if (key == "from") {
     wired.from = value;
     wired.line = number;
-  } else if (key == "to") {
+  } else if (key == "to" || key == VP::before_word) {
     wired.to.emplace_back(value);
   }
 }
