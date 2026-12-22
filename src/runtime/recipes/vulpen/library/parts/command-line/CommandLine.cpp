@@ -149,7 +149,8 @@ constexpr std::string_view new_side = "right";
 constexpr std::string_view focus_command = "focus";
 // After a conversation's tab while rows came to it behind another, as ai #3*, as an
 // editor's tab marks a file changed since saved; it goes once the tab shows. And after
-// one whose claude asks the person, as type asks names it, while it asks.
+// one whose claude asks the person, as type asks names it, while it asks, which lights
+// the mark of rows unseen as a turn done does.
 constexpr std::string_view unseen_mark = "*";
 constexpr std::string_view asks_mark = " (asks)";
 // Past the most bytes the line a problem's fix label begins takes, its rows are cut.
@@ -2103,8 +2104,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         .menu = std::format(
                             "menu {} for {}{}", chat_menu, conversation_mark, tab.chat),
                         .role = sticky_role,
-                        .lit = tab.done ? unseen_mark.size() : 0});
+                        .lit = calls(tab) ? unseen_mark.size() : 0});
     }
+  }
+
+  // Whether a conversation's tab calls the person to it, its unseen mark lit: its turn
+  // was done behind another tab, or its claude asks there, which waits on the person as
+  // a turn done does.
+  bool calls(const Tab &tab) const {
+    return tab.chat != 0 && (tab.done || (tab.unseen && asks(tab.chat)));
+  }
+
+  bool asks(std::size_t chat) const {
+    return std::ranges::find(_asking, chat) != _asking.end();
   }
 
   // The own tab's, as name_tab tells it.
@@ -2132,15 +2144,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                               "menu {} for {}{}", chat_menu, conversation_mark, own.chat)
                         : std::format("menu {} for {}", _kind, _name),
             .role = own.chat != 0 ? std::optional(sticky_role) : std::nullopt,
-            .lit = own.chat != 0 && own.done ? unseen_mark.size() : 0};
+            .lit = calls(own) ? unseen_mark.size() : 0};
   }
 
   // A conversation's tab's label, as ai #3, marked while its claude asks the person, and
-  // while rows came to it behind another tab, that mark last, which its turn done lights.
+  // while rows came to it behind another tab, that mark last, which its turn done lights,
+  // and its claude asking.
   std::string chat_label(std::size_t chat, bool unseen) const {
     return std::format("{}{}{}",
                        chat_line(chat),
-                       std::ranges::find(_asking, chat) != _asking.end() ? asks_mark : "",
+                       asks(chat) ? asks_mark : "",
                        unseen ? unseen_mark : "");
   }
 
