@@ -652,11 +652,19 @@ class Copy:
         if coded & set(SANDBOX):
             self.stale = True
         if self.stale and build:
+            # A build of Visual Studio's has its folders checked first, as Live.cpp's
+            # folders_checked says: else it still builds a project that went, and fails.
+            made = self.tree / "out/build/debug/CMakeFiles"
+            if (made / "generate.stamp.list").exists():
+                subprocess.run(["cmake", "-P", made / "VerifyGlobs.cmake"], cwd=self.tree,
+                               capture_output=True)
             done = subprocess.run(["cmake", "--build", "--preset", "debug", "-j", JOBS],
                                   cwd=self.tree, capture_output=True, text=True)
             if done.returncode != 0:  # the next put_back tries again
+                # The errors, as side by side builds print them far from the end.
+                said = (done.stdout + done.stderr).splitlines()
                 self.find("put back", "the copy did not build as put back", "cmake --build",
-                          (done.stdout[-3000:] + done.stderr[-3000:]).splitlines())
+                          [line for line in said if "error" in line.lower()][:20] or said[-20:])
             else:
                 self.stale = False
         return self.stale
