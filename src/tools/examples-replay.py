@@ -1041,10 +1041,13 @@ STARTED = "a file changed; building"
 # A live build builds each view vulpen hosts by itself, naming those that failed.
 FAILED = re.compile(r"live: the build of .+ failed")
 TAGGED = re.compile(r"\{[^}]*\}")
-# What a compiler says of a file a line removed or renamed while the build read it: the
-# build failed on the lines, not on the code (the report's open call on what the live
-# build builds).
-VANISHED = re.compile(r"No such file|unable to open input file|No rule to make target")
+# What a compiler, make or cmake says of a file a line removed or renamed while the build
+# read it: the build failed on the lines, not on the code (the report's open call on what
+# the live build builds).
+VANISHED = re.compile(r"No such file|unable to open input file|No rule to make target"
+                      r"|Cannot find source file")
+# The head of an error cmake names over the lines under it, which hold its words.
+CMAKE_HEAD = re.compile(r"^CMake Error at .*:$")
 # What vulpen says once the modules were built against other engine headers than its own:
 # none swaps in, so the run would only wait for builds that never take.
 STALE = re.compile(r"built against other engine headers|cannot load into this vulpen")
@@ -1120,14 +1123,19 @@ class Run:
         return lines
 
     def failed(self, after: list[str]) -> None:
-        """A live build that failed, by what the compilers said, which follows untagged."""
+        """A live build that failed, by what the compilers said, which follows untagged.
+        One that says a file is gone, and names no error beside that, failed on the lines
+        that moved the file: a compiler says it in an error of its own, make in a line
+        that is none, and cmake under an error's head."""
         said = []
         for line in after:
             if TAGGED.search(line):
                 break
             said.append(line.strip())
-        errors = [line for line in said if "error" in line.lower() and "***" not in line]
-        if not errors or not all(VANISHED.search(line) for line in errors):
+        errors = [line for line in said if "error" in line.lower() and "***" not in line
+                  and not CMAKE_HEAD.search(line)]
+        vanished = any(VANISHED.search(line) for line in said)
+        if not vanished or not all(VANISHED.search(line) for line in errors):
             self.problems.append(("the live build failed", errors[:8] or said[-8:]))
 
     def send(self, step: Step) -> list[str]:
@@ -1181,8 +1189,12 @@ class Run:
 
 
 def refusals(lines: list[str]) -> list[str]:
-    """The refusals of the lines run: problems no binding node met."""
-    return [line.strip() for line in lines if ERROR in line and not BOUND.search(line)]
+    """The refusals of the lines run: problems no binding node met. A live build's
+    failure is none of them: it ends when it ends, beside whatever line came last, and
+    Run.failed judges it by what the compilers said, so one that lost a file a line
+    removed is no refusal of the line after it."""
+    return [line.strip() for line in lines
+            if ERROR in line and not BOUND.search(line) and not FAILED.search(line)]
 
 
 def bound(lines: list[str], view: str) -> list[str]:
