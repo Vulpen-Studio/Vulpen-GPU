@@ -142,6 +142,9 @@ constexpr std::string_view tag_start = " #"; // a #tag after a sticky word
 constexpr std::string_view number_end = ".";
 // What gives a hidden panel its room again, where a docking seats it.
 constexpr std::string_view panel_show = "panel show";
+// What splits a panel beside itself there, and the side a terminal more comes at.
+constexpr std::string_view panel_move = "panel move";
+constexpr std::string_view new_side = "right";
 // What gives a node the keys, where the keys part reads them.
 constexpr std::string_view focus_command = "focus";
 // After a conversation's tab while rows came to it behind another, as ai #3*, as an
@@ -1018,6 +1021,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         "terminal holding it, as a node sends once the conversation "
                         "went, and as the tab's close does; a terminal's own tab talking "
                         "in it stays, its terminal again");
+    _new = node.command("cli new",
+                        "adds a terminal, a command line more, at the right of the one "
+                        "a line typed goes to, its rows and its line its own, and gives "
+                        "it the keys, as that one's panel moved to its own right edge "
+                        "does; its tab's x lets it go, and ai new starts a conversation "
+                        "in a tab instead");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -5089,6 +5098,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       show_status(call);
     } else if (call.is(_end)) {
       end_chat(call);
+    } else if (call.is(_new)) {
+      const auto view_of = [&](std::string_view name) { return call.view(name); };
+      add_beside(call, target(view_of, call.commands().current()).name());
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       VP_VIEW::Terminal &here = target(view_of, call.commands().current());
@@ -5162,6 +5174,30 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (offers(focus_command))
       call.commands().send(
           std::format("{}: {} {}", _own_view, focus_command, terminal.name()));
+  }
+
+  // cli new: the docking seating a terminal splits its panel beside itself, by the line a
+  // drag of it there sends, as a panel's seat has one owner (A01); refused, naming why,
+  // where no docking seats one. A panel holds a node its view's manifest lists, which a
+  // component's terminal is inside, so that node is named, copied before the line binds
+  // the terminals anew.
+  void add_beside(VP::Call &call, std::string_view terminal) const {
+    const std::vector<VP::Usage> usages = call.commands().usages();
+    if (std::ranges::none_of(usages, [](const VP::Usage &usage) {
+          return usage.usage.starts_with(panel_move);
+        }))
+      throw std::runtime_error(std::format(
+          "no panel seats {}, so none comes beside it: cli new adds a terminal where a "
+          "docking seats them, as in the ide",
+          terminal));
+    const VP::View *const view = call.view(_own_view);
+    std::string held(terminal);
+    while (view && held.find('.') != std::string::npos &&
+           std::ranges::find(view->nodes, held, &VP::Node::name) == view->nodes.end())
+      held.erase(held.rfind('.'));
+    call.commands().send(
+        std::format("{}: {} {} {} {}", _own_view, panel_move, held, held, new_side));
+    call.reply(std::format("added a terminal at the {} of {}", new_side, held));
   }
 
   // type end: each terminal holding the conversation's tab names the rest in its chats
@@ -5472,6 +5508,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _asks;
   VP::Command _status;
   VP::Command _end;
+  VP::Command _new;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
   bool _head = false;             // it answers the terminal's commands for all of them

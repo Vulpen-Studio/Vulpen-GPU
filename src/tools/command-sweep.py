@@ -806,6 +806,8 @@ VALID = {
     "view switch [<view>]": "view switch {view}",
     "arrange": "arrange",
     "cd [<folder>]": "cd {group}",
+    # The terminal it adds closed again, so a walk never fills the desk's ten.
+    "cli new": "cli new ;; panel close {desk}.terminal2-panel",
     "close [<file>]": "open {file} ;; close {file}",
     "close all [<file>]": "open {file} ;; close all",
     "close force [<file>]": "open {file} ;; close force {file}",

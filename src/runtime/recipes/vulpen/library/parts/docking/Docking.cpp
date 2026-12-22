@@ -803,7 +803,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "the graph; of a terminal showing a conversation's tab, as ai "
                          "#3, that tab alone, into a panel "
                          "beside that holds conversations' tabs alone and closes once "
-                         "it holds none, a terminal's own tab being its one; of an "
+                         "it holds none, and of one showing its own tab a terminal "
+                         "more, which takes the keys, as cli new adds one; of an "
                          "output panel showing a pin, that pin, into one of its own "
                          "beside; of a deck, the view it shows, which keeps its pane; "
                          "beside itself, an output panel showing its project alone, or "
@@ -3302,11 +3303,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     } sharing{_share};
     if (call.arguments().size() > 3)
       _share = share_of(call.arguments()[3], side);
+    // A node named beside the panel holding it is that node, whatever tab its panel
+    // shows: a terminal so named gains one more, as cli new sends, where its panel so
+    // named hands over the conversation's tab it shows.
+    bool named = false;
     if (const std::optional<Holder> holder = holding(*call.view(_view), panel)) {
       if (side == middle && holder->panel == target)
         return; // there already
       if (!holder->halves.empty())
         return move_held(call, *holder, target, side);
+      named = holder->panel == target;
       panel = holder->panel;
     }
     // Before a deck's view moves too, which seats a panel in the target's place.
@@ -3333,14 +3339,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // A conversation's tab shown goes alone; but a terminal holding one alone, which it
     // would leave empty, moves whole.
     const bool chat_shown =
-        terminal && terminal->shown() > 0 &&
+        !named && terminal && terminal->shown() > 0 &&
         !(holds_chats_alone(view, *terminal) && chats_held(view, *terminal).size() == 1);
-    if (panel == target && !graph && !chat_shown && alone)
+    // A terminal alone in its panel with no conversation's tab to hand over gains one
+    // more beside it, as a graph gains a copy.
+    const bool more = terminal && panel == target && !chat_shown && alone;
+    if (panel == target && !graph && !terminal && alone)
       throw std::runtime_error(std::format(
           "{} splits beside itself only holding several, the one it shows leaving it, "
-          "holding a graph, a copy of it coming beside it, or showing a conversation's "
-          "tab, as ai #3, which goes beside it, or holding a deck or pins; a terminal's "
-          "own tab is its one",
+          "holding a graph or a terminal, one more coming beside it, a terminal showing "
+          "a conversation's tab, as ai #3, handing that over, or holding a deck or pins",
           panel));
     if (!into || !into->from.node.ends_with(split_node) || !held)
       throw std::runtime_error(
@@ -3351,6 +3359,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       split(call, graph->name(), panel, side);
     } else if (chat_shown) {
       move_chat(call, *terminal, panel, target, side);
+    } else if (more) {
+      split_terminal(call, *terminal, panel, side);
     } else if (!stack_of(view, *held).empty()) {
       seat_new(call, unstack(call, panel), panel, target, side);
     } else {
@@ -3622,13 +3632,15 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::size_t chat = terminal.shown();
     const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
     const VP::View &view = *call.view(_view);
-    std::vector<std::string> chats = chats_held(view, taking);
+    const std::vector<std::string> had = chats_held(view, taking);
+    std::vector<std::string> chats = had;
     for (std::string &each : chats_held(view, terminal))
       if (std::ranges::find(chats, each) == chats.end())
         chats.push_back(std::move(each));
     const bool typed_here = _typed && _typed->focus == leaving;
     hand_drafts(call, terminal, taking, chats_held(view, terminal));
-    send(call, chats_line(took, chats));
+    if (chats != had) // one holding no conversation's tab, as cli new adds, hands none
+      send(call, chats_line(took, chats));
     remove_copy(call, leaving, terminals_port);
     if (chat > 0)
       _showing = {.line = showing, .binds = _binds};
@@ -4898,6 +4910,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       connect(call, *placed);
     }
     return copy.node;
+  }
+
+  // A terminal splits beside itself into one more, its own tab alone, which takes the
+  // keys, as cli new asks for one. A copy of one holding conversations' tabs alone took
+  // that word with its params, and shows its own tab, as it holds no other.
+  void split_terminal(VP::Call &call,
+                      const VP_VIEW::Terminal &terminal,
+                      const std::string &panel,
+                      std::string_view side) {
+    const bool alone = holds_chats_alone(*call.view(_view), terminal);
+    const std::string took = add_terminal(call, terminal, panel, panel, side);
+    if (alone)
+      send(call, std::format("param set {} {} {}", took, on_param, on_window));
+    send(call, std::format("focus {}", took));
   }
 
   // The param of a terminal's content naming the conversations its terminal holds a tab
