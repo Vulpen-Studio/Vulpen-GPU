@@ -873,7 +873,8 @@ class Desks final : public VP::Operator {
       return false;
     std::vector<const Record *> left;
     const std::size_t number = refused_at(kept, [&](std::string_view line) {
-      return lay(frame, without_left(line, safe, left), desk, mark, laying);
+      const std::string stays = without_left(line, safe, left);
+      return stays.empty() || lay(frame, stays, desk, mark, laying);
     });
     if (number == 0) {
       if (!left.empty())
@@ -947,38 +948,51 @@ class Desks final : public VP::Operator {
 
   // A line of a desk's file without the params the fresh param names, and the safe
   // param's too when safe, each a word of the node add of that node of the desk or of a
-  // copy a split numbered, as graph2, as param=graph.previews=tone.picture; left gains
-  // each safe one that went.
+  // copy a split numbered, as graph2, as param=graph.previews=tone.picture, and none of a
+  // line setting one, as kept_text writes one holding a blank; left gains each safe one
+  // that went.
   std::string without_left(std::string_view line,
                            bool safe,
                            std::vector<const Record *> &left) const {
-    constexpr std::string_view add = "node add ";
     constexpr std::string_view param = "param=";
     const std::string inside = std::format("{}.{}.", _name, desk_mark);
-    if (!line.starts_with(add) || !line.substr(add.size()).starts_with(inside))
+    const std::vector<std::string_view> words = VP::words_in(line);
+    const bool adds = words.size() > 2 && words[0] == "node" && words[1] == "add";
+    const bool sets = words.size() == 5 && words[0] == "param" && words[1] == "set";
+    if ((!adds && !sets) || !words[2].starts_with(inside))
       return std::string(line);
-    std::string_view node = line.substr(add.size() + inside.size());
-    node = node.substr(0, node.find(' '));
-    std::string kept;
-    for (const auto part : std::views::split(line, ' ')) {
-      const std::string_view word(part.begin(), part.end());
-      const std::string_view set =
-          word.starts_with(param) ? word.substr(param.size()) : std::string_view();
+    // Whether a param of a node of the desk, by its name there, is left off.
+    const auto goes = [&](std::string_view node, std::string_view key) {
       const auto named = [&](const Record &each) {
         const std::string_view number =
             node.substr(std::min(each.node.size(), node.size()));
-        return node.starts_with(each.node) &&
-               number.find_first_not_of("0123456789") == std::string_view::npos &&
-               set.starts_with(each.key) && set.substr(each.key.size()).starts_with('=');
+        return node.starts_with(each.node) && key == each.key &&
+               number.find_first_not_of("0123456789") == std::string_view::npos;
       };
       if (std::ranges::any_of(_fresh, named))
+        return true;
+      const auto off = std::ranges::find_if(_safe, named);
+      if (!safe || off == _safe.end())
+        return false;
+      if (std::ranges::find(left, &*off) == left.end())
+        left.push_back(&*off);
+      return true;
+    };
+    const std::string_view node = words[2].substr(inside.size());
+    if (sets) {
+      const std::size_t dot = std::min(node.find('.'), node.size());
+      const std::string key =
+          std::format("{}.{}", node.substr(std::min(dot + 1, node.size())), words[3]);
+      return goes(node.substr(0, dot), dot == node.size() ? words[3] : key)
+                 ? std::string()
+                 : std::string(line);
+    }
+    std::string kept;
+    for (const std::string_view word : words) {
+      const std::size_t equals = word.find('=', param.size());
+      if (word.starts_with(param) && equals != std::string_view::npos &&
+          goes(node, word.substr(param.size(), equals - param.size())))
         continue;
-      if (const auto off = std::ranges::find_if(_safe, named);
-          safe && off != _safe.end()) {
-        if (std::ranges::find(left, &*off) == left.end())
-          left.push_back(&*off);
-        continue;
-      }
       kept.append(kept.empty() ? "" : " ").append(word);
     }
     return kept;
