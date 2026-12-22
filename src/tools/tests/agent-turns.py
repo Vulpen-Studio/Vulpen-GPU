@@ -811,8 +811,27 @@ def remote_without_link(scratch: Scratch) -> None:
         expect("nothing left", claude.left(), [])
 
 
+def limit_said_once(scratch: Scratch) -> None:
+    """At a usage limit Claude Code says so and fails with the same words: the terminal
+    shows them once. A turn that fails for another reason, or says nothing, says why."""
+    limit = "You've hit your 5-hour limit \u00b7 resets 6pm (Europe/Amsterdam)"
+    told = agent.Telling(scratch.box, "1", str(scratch.top), str(scratch.top))
+    seen = {"turn": "1"}
+    agent.shown({"type": "assistant", "message": {"id": "one", "content": [
+        {"type": "text", "text": limit}]}}, told, seen)
+    failed = agent.shown({"type": "result", "is_error": True, "result": limit}, told, seen)
+    told.flush()
+    expect("claude's own row", said(scratch), [limit.translate(agent.ASCII)])
+    expect("no second row", agent.failure(failed, False, [], 1, seen["said"]), "")
+    expect("another reason", agent.failure({"is_error": True, "result": "no network"},
+                                           False, [], 1, seen["said"]),
+           "\nclaude failed: no network")
+    expect("nothing said", agent.failure(None, False, [], 1),
+           "\nclaude failed: Claude Code ended with 1")
+
+
 CASES = [works_in_the_repository, fence_refuses, fork_starts_from_its_parent,
-         remote_and_back, remote_without_link,
+         remote_and_back, remote_without_link, limit_said_once,
          different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,

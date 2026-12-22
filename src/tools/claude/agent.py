@@ -2091,7 +2091,8 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
             post(box, "effort", f"{turn}\n{effort}")
     changed = turn_end(box, turn, fields, before)
     ran = f", on {seen['model']}" if seen.get("model") else ""
-    return (changed + failure(result, stopped.is_set(), errors, process.returncode),
+    return (changed + failure(result, stopped.is_set(), errors, process.returncode,
+                              seen.get("said", "")),
             ending(result, stopped.is_set(), time.monotonic() - began,
                    ran + held(result, seen)))
 
@@ -2389,6 +2390,7 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
                 # as that changes, where a break made here would stay.
                 lines += telling.whole(event.get("message", {}).get("id", ""),
                                        block.get("text", ""))
+                seen["said"] = block.get("text", "")
             elif block.get("type") == "tool_use" and block.get("name") == "Read":
                 if lines:
                     telling.say(lines)
@@ -2730,13 +2732,17 @@ def ending(result: dict | None, stopped: bool, seconds: float, context: str = ""
     return ""
 
 
-def failure(result: dict | None, stopped: bool, errors: list[str], code: int) -> str:
+def failure(result: dict | None, stopped: bool, errors: list[str], code: int,
+            last: str = "") -> str:
     """Why a turn failed, past a blank line, so it stands apart; nothing for one done or
-    stopped, whose end says so."""
+    stopped, whose end says so, or where the last words Claude Code said are the reason,
+    as at a usage limit, so the person reads it once."""
     if stopped or (result and not result.get("is_error")):
         return ""
     said = (result or {}).get("errors") or [(result or {}).get("result") or ""]
     said = [line for line in said if line] or [line.strip() for line in errors[-3:]]
+    if last.strip() and "; ".join(said).strip() == last.strip():
+        return ""
     return "\nclaude failed: " + ("; ".join(said) or f"Claude Code ended with {code}")
 
 
