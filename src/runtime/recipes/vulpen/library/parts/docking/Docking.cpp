@@ -4393,8 +4393,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       _showing = {.line = std::format("{}: tab new {}", _view, text), .binds = _binds};
       return;
     }
-    send(call, std::format("param set {} file {}", text, file));
-    send(call, std::format("close {}", file));
+    send(call, std::format("param set {} file {}", text, VP::quoted(file)));
+    send(call, std::format("close {}", VP::quoted(file)));
   }
 
   // A text-area like the editor's, in a panel of its own beside the target. Returns its
@@ -4500,16 +4500,38 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (more.to.size() != connection.to.size())
         grown.push_back(std::move(more));
     }
+    // A value holding a blank, as the folder a graph shows may, is no part of a word of
+    // node add, so a line of its own sets it, as the desks keep one (F-378).
     std::string add =
         std::format("node add {} recipe={}", fresh, node_in(view, like)->recipe);
+    std::vector<std::string> sets;
     for (const VP::Param &param : params)
-      add += std::format(" param={}={}", param.key, param.value);
+      if (param.value.find_first_of(VP::blanks) == std::string::npos)
+        add += std::format(" param={}={}", param.key, param.value);
+      else
+        sets.push_back(set_line(fresh, param.key, VP::quoted(param.value)));
     send(call, add);
+    for (const std::string &line : sets)
+      send(call, line);
     send(call, std::format("node move {} {}", fresh, _name));
     for (const VP::Connection &connection : grown) {
       send(call, std::format("disconnect {}", connection.name));
       connect(call, connection);
     }
+  }
+
+  // The line setting a param of a node, which a param of one inside its recipe names by
+  // that one, as relations.folder is folder of the node's relations.
+  static std::string
+  set_line(std::string_view node, std::string_view key, std::string_view value) {
+    const std::size_t dot = key.rfind('.');
+    return dot == std::string_view::npos
+               ? std::format("param set {} {} {}", node, key, value)
+               : std::format("param set {}.{} {} {}",
+                             node,
+                             key.substr(0, dot),
+                             key.substr(dot + 1),
+                             value);
   }
 
   // A node name free for a copy, numbered as the one copied but for its own number, as
