@@ -6,8 +6,10 @@
 // those names, and GLSL nothing. It names a buffer of the struct as any contract does,
 // with GpuLayout.glsl's VP_READS, VP_WRITES or VP_BUFFER, which tell C++ here that the
 // struct is its shaders' own text. The loader then holds the two to one size (RA03): C++
-// and GLSL lay out a vec3, a mat3 and a bool unlike, and each such difference changes the
-// size, so a struct of both holds a vec4 or a uint in their place.
+// and GLSL lay out a vec3 unlike, and each such difference changes the size, so a struct
+// of both holds a vec4 in its place. A bool is the one member no size tells: one byte to
+// C++ and four to a shader, in a struct that may be as large to both, so the build's
+// code rules refuse one here, and a uint holds it.
 //
 // "There is neither Jew nor Greek, there is neither bond nor free, there is neither male
 // nor female: for ye are all one in Christ Jesus." Galatians 3:28

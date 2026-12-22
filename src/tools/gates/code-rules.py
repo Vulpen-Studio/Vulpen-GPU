@@ -14,6 +14,10 @@
   itself or by VP_BOTH_BEGIN when GLSL includes it too, which the build names per view,
   so two views' copies of it stay two types in one release binary; without it the linker
   keeps one definition for both (live code, rule 1);
+- RA03: a contract both languages include holds no bool. C++ writes it as one byte and a
+  shader reads four, yet a struct of a bool and a float is eight bytes to both, so the
+  loader's check of the size passes it; every other member the two lay out unlike makes
+  the struct another size, which the loader refuses;
 - RV09: shared code, a header or its .cpp in a shared/ folder, opens the unnamed
   namespace, so each part that includes it holds its own copy, and two views' copies
   never become one definition in a release binary;
@@ -65,6 +69,10 @@ OS_TESTS = re.compile(r"\b(?:_WIN32|_WIN64|__linux__|__APPLE__|__unix__|__ANDROI
 CONTRACTS = "contracts"
 # VP_BOTH_BEGIN opens it for a contract both languages include (baseclasses/Both.h).
 VIEW_NAMESPACE = re.compile(r"\bnamespace\s+VP_VIEW\b|^\s*VP_BOTH_BEGIN\b", re.M)
+# What such a contract holds, between its two marks, and the member C++ and a shader give
+# unlike bytes in a struct of one size.
+BOTH_BODY = re.compile(r"^\s*VP_BOTH_BEGIN\b(.*?)^\s*VP_BOTH_END\b", re.M | re.S)
+BOOL = re.compile(r"\bbool\b")
 SHARED_CODE = "shared"
 UNNAMED_NAMESPACE = re.compile(r"\bnamespace\s*\{")
 DOCS = ROOT / "docs" / "architecture"
@@ -212,6 +220,11 @@ def problems(file: Path) -> list[str]:
     if file.parent.name == CONTRACTS and file.suffix == ".h" and not VIEW_NAMESPACE.search(code):
         found.append(f"{name}: a C++ contract opens namespace VP_VIEW, so two views' copies "
                      "of it stay two types (RV05)")
+    for body in BOTH_BODY.finditer(code):
+        found += [f"{name}:{code.count(chr(10), 0, body.start(1) + held.start()) + 1}: a "
+                  "contract both languages include holds a bool, which C++ writes as one "
+                  "byte and a shader reads as four: a uint holds it in both (RA03)"
+                  for held in BOOL.finditer(body.group(1))]
     if file.parent.name == SHARED_CODE and not UNNAMED_NAMESPACE.search(code):
         found.append(f"{name}: shared code opens the unnamed namespace, so each part holds its "
                      "own copy (RV09)")
