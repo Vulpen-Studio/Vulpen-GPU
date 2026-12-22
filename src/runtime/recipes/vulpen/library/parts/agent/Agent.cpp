@@ -200,6 +200,20 @@ std::vector<std::string_view> answer_rows(std::span<const std::string> rows) {
   return kept;
 }
 
+// How the row ai /clear leaves starts, after its step_mark and before the number.
+constexpr std::string_view cleared_words = "cleared ";
+
+// The rows of a conversation's log claude still knows: those after the last clear's, all
+// where none cleared it.
+std::vector<std::string> rows_known(std::span<const std::string> rows) {
+  const std::string cleared =
+      std::format("{}{}{}", step_mark, cleared_words, conversation_mark);
+  std::size_t from = rows.size();
+  while (from > 0 && !rows[from - 1].starts_with(cleared))
+    --from;
+  return {rows.begin() + static_cast<std::ptrdiff_t>(from), rows.end()};
+}
+
 // The rows between the last pair of fences an answer holds; none where it fences none.
 std::span<const std::string_view> last_code(std::span<const std::string_view> answer) {
   std::span<const std::string_view> code;
@@ -320,8 +334,10 @@ class Agent final : public VP::Operator {
       return come_back(call, only);
     if (rest.empty() && word == status_word)
       return fetch_usage(call);
-    if (rest.empty() && (word == "new" || head == "/clear"))
-      return forget(call);
+    if (rest.empty() && word == "new")
+      return begin_new(call);
+    if (rest.empty() && word == "clear")
+      return clear(call, only);
     if (rest.empty() && word == "fork")
       return fork(call, only);
     if (word == "remove" && !rest.empty() &&
@@ -996,7 +1012,7 @@ class Agent final : public VP::Operator {
       throw std::runtime_error(
           number == 0 ? std::string("no conversation goes on here; ai /remote takes "
                                     "one claude answered in")
-                      : std::format("claude has answered nothing in #{} yet; `ai #{} "
+                      : std::format("claude holds nothing of #{} yet; `ai #{} "
                                     "<words>` asks in it first",
                                     number,
                                     number));
@@ -1304,7 +1320,7 @@ class Agent final : public VP::Operator {
   // of its own beside the one before, though that has no words yet; one that answers
   // goes on answering beside it. It is held from now, as one asked in is, so ai /remove
   // takes it and its log stays.
-  void forget(VP::Call &call) {
+  void begin_new(VP::Call &call) {
     const std::size_t number = _chats.next(_held.next(call.files()));
     remember(call.files(),
              go_on(call.files(), call.commands(), number, {}, view_of(call)),
@@ -1312,6 +1328,51 @@ class Agent final : public VP::Operator {
     show_name(call.files(), call.commands(), number); // none, whatever its number had
     begin(call.commands(), number);
     call.reply(std::format("started #{}; `ai <words>` asks in it", number));
+  }
+
+  // ai /clear: claude forgets the conversation, the one named or the one the view goes on
+  // in, as Claude Code's own /clear does, and its next turn starts a session anew, so one
+  // tab takes one job after another and none pays for the context of those before. Its
+  // number, its tab, its own name, its settings and what its turns changed stay, for ai
+  // /diff and ai /revert, and its rows, under which one says claude knows them no more
+  // and what still goes on with them. The words asked next name it where ai /name did
+  // not. Not while claude answers in it or it goes on remotely, as either goes on in the
+  // session; what a turn stopped before still sends is no turn's of it any more.
+  void clear(VP::Call &call, std::size_t only) {
+    const std::size_t number = only > 0 ? only : current(call);
+    Chat *const chat = _chats.find(number);
+    if (!chat)
+      throw std::runtime_error(
+          "no conversation goes on here to clear; `ai <words>` starts one");
+    if (chat->answering)
+      throw std::runtime_error(std::format(
+          "claude answers in #{}; `ai #{} /stop` ends it first", number, number));
+    refuse_remote(call.files(), number);
+    const std::string session = // a fork not asked in yet holds what its parent held
+        chat->session.empty() ? _held.setting(call.files(), number, fork_setting)
+                              : std::exchange(chat->session, {});
+    if (session.empty())
+      throw std::runtime_error(std::format(
+          "claude holds nothing of #{} yet, so there is nothing to clear; `ai #{} "
+          "<words>` asks in it",
+          number,
+          number));
+    chat->turn.clear();
+    chat->asked.clear();
+    _held.begin_anew(call.files(), number);
+    _held.keep_setting(call.files(), number, fork_setting, {});
+    show_name(call.files(), call.commands(), number);
+    begin(call.commands(), number);
+    receipt(call,
+            *chat,
+            std::format("{}{}{}{} at {}: claude forgot all above; `claude --resume {}` "
+                        "goes on with it in a shell",
+                        step_mark,
+                        cleared_words,
+                        conversation_mark,
+                        number,
+                        clock_now(),
+                        session));
   }
 
   // ai /fork: a new conversation, held as ai /new holds one, whose first turn starts from
@@ -1331,13 +1392,13 @@ class Agent final : public VP::Operator {
     refuse_remote(call.files(), from);
     if (parent->session.empty())
       throw std::runtime_error(std::format(
-          "claude has answered nothing in #{} yet, so a fork of it would start empty; "
+          "claude holds nothing of #{} yet, so a fork of it would start empty; "
           "`ai #{} <words>` asks in it first, and `ai /new` starts an empty one",
           from,
           from));
     const std::string session = parent->session;
     const std::size_t number = _chats.next(_held.next(call.files()));
-    std::vector<std::string> rows(parent->said.rows().begin(), parent->said.rows().end());
+    std::vector<std::string> rows = rows_known(parent->said.rows());
     if (!rows.empty() && !rows.back().empty())
       rows.emplace_back();
     rows.push_back(std::format("{}forked from #{} at {}: claude holds all above here too",
@@ -1499,8 +1560,8 @@ class Agent final : public VP::Operator {
       frame.files().save(reply(stem, ".saved"), saves(frame.commands()));
     else if (kind == ".ask")
       asked(frame, stem, text);
-    else if (kind == ".session" && chat) {
-      chat->session = first_line(after_first(text));
+    else if (kind == ".session" && chat && chat->turn == first_line(text)) {
+      chat->session = first_line(after_first(text)); // its newest turn's, none cleared
       remember(frame.files(), *chat, false);
       if (!_held.setting(frame.files(), chat->number, fork_setting).empty())
         _held.keep_setting(frame.files(), chat->number, fork_setting, {});

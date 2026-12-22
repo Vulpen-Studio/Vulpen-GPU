@@ -24,6 +24,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai` | says what Claude does now in each conversation it works in, every way to use it, its settings, and the conversations held |
 | `ai #<n> [<words>]` | asks in conversation n, or starts it where none is held; alone, goes back to it and shows the card, as `ai` alone does, with the `claude --resume <session>` line that goes on in it in a shell outside Vulpen |
 | `ai /new` | starts a new conversation, which the next `ai` asks in; one that still answers goes on beside it |
+| `ai /clear` | clears Claude's context of the conversation, as `ai #<n> /clear` clears n's, so one tab takes one job after another and none pays for those before: Claude knows nothing said before, while the tab, its rows, its number, the name `ai /name` gave it, its model, effort and mode stay, and `ai /diff` and `ai /revert` still reach what it changed. The row it leaves names the `claude --resume <session>` line that goes on with what was cleared, in a shell outside Vulpen |
 | `ai /remove <n>...` | removes conversations and their logs, as `ai /remove #3 5`, or each held in a range, as `ai /remove 1-20` |
 | `ai /stop` | ends the answer that runs, as `ai #<n> /stop` ends n's; the conversation keeps what it said so far |
 | `ai /diff` | opens what the conversation's newest turn that changed files changed, as a diff, as `ai #<n> /diff` opens n's; the step after each such turn names the ref whose `git log` holds them all |
