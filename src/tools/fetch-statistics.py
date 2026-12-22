@@ -4,15 +4,21 @@
 Every build runs it; a release build passes its binary, so the timings come from the
 code as built. Building from here instead would nest a build inside the one running it.
 The timings keep a row per system, so each OS and GPU the code runs on stays on the page.
+Beside them it times the ide: an idle frame, an edit of its view and a panel's move (C03).
 
 Usage: python3 src/tools/fetch-statistics.py [--binary PATH]
 """
 import argparse
+import importlib.util
+import os
 import platform
+import queue
 import re
 import statistics
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from collections import Counter
 from pathlib import Path, PurePosixPath
@@ -30,6 +36,29 @@ HEADLESS = ROOT / "projects" / "wave" / "view.vlp"
 TIMINGS = ("| System | CPU | GPU | Build | Startup to exit, median | Startup to exit, fastest "
            "| Binary size |")
 SYSTEM_CELLS = 3  # a row's first cells name its system: a run there rewrites the row
+# The ide's costs, a table of their own: an edit builds the ide's view anew, which holds a
+# desk more a project loaded, so each cost is taken with no project and with three.
+IDE = ("| System | CPU | GPU | Build | Idle frame, CPU | Idle frame, GPU | Edit "
+       "| Edit, three projects | Panel move | Panel move, three projects |")
+IDE_SIZE = "1920x1080"  # the image the ide draws into
+DESK = "ide.desks.cli"  # the start view's desk, named for its folder
+EDIT = (f"ide: param set {DESK}.graph.graph manhattan no",
+        f"ide: param unset {DESK}.graph.graph manhattan")
+MOVE = tuple(f"ide: panel move {DESK}.output-panel {DESK}.terminal-panel right {share}"
+             for share in ("0.34", "0.4"))
+# Light to draw, on a slow device too: a project counts here by the desk it adds alone.
+PROJECTS = ("triangle", "triangle-wire", "wave")
+ROUNDS = 40    # the lines, or the readings, a cost is the median of
+FRAMES = 3     # a line is timed until this many frames began after it
+SETTLE = 300   # frames before a state is timed: the graph reads the tree over about 160
+ANSWER_S = 60  # for a line's answer, or the run's end
+# A frame's mark, as command-sweep.py's: help refuses a word no command starts with, so a
+# run that took marks ends with 1, its last line naming one.
+MARK = "help zz-{}"
+MARKED = "no command starts with zz-{};"
+MARKS_REFUSED = "the run ends with 1: a piped line was refused"
+ERROR = "{!!!}"
+IN_ALL = re.compile(r"in all: ([\d.]+) ms on the CPU(?:, ([\d.]+) ms on the GPU)?")
 
 # Comment markers: line comment, block comment open, block comment close.
 C_STYLE = ("//", "/*", "*/")
@@ -208,14 +237,160 @@ def cpu_model() -> str:
     return platform.processor() or "unknown"
 
 
-def timing_rows() -> list[list[str]]:
-    """The rows performance.md holds, as cells; none while it has another layout."""
+def tool(name: str):
+    """A tool beside this one, loaded by its file, as its name is no module's."""
+    spec = importlib.util.spec_from_file_location(Path(name).stem.replace("-", "_"),
+                                                  Path(__file__).with_name(name))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # a dataclass looks its module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+class Ide:
+    """The cli hosting the ide with no window, run from a copy of this tree as
+    update-readme-images.py takes its pictures: the run keeps its session beside the copy,
+    so a person's own, running from this tree, stays as it is. Lines go in on standard
+    input, and a mark's refusal read back says a frame took them."""
+
+    def __init__(self, binary: Path, into: Path):
+        readme = tool("update-readme-images.py")
+        tree = into / readme.NAME
+        readme.copy_tree(tree)
+        (into / "setup.txt").write_text(readme.SETUP, encoding="utf-8")
+        # No display, so nothing opens on the person's screen, and no Claude Code, whose
+        # answers would come by the clock.
+        env = {key: value for key, value in os.environ.items()
+               if key not in ("DISPLAY", "WAYLAND_DISPLAY")} | {"VULPEN_CLAUDE": ""}
+        self.run = subprocess.Popen(
+            [binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--size", IDE_SIZE, "--fps",
+             "0", "--source", into / "setup.txt"], cwd=tree, env=env, text=True,
+            errors="replace", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        self.said: list[str] = []
+        self.lines: queue.Queue = queue.Queue()  # each line said, then None as the run ends
+        self.marks = 0
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
+
+    def read(self) -> None:
+        for line in self.run.stdout:
+            self.said.append(line.rstrip("\n"))
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def failed(self, why: str) -> None:
+        self.run.kill()
+        sys.exit(f"the ide's costs: {why}:\n" + "\n".join(self.said[-40:]))
+
+    def type(self, line: str) -> None:
+        self.run.stdin.write(f"{line}\n")
+        self.run.stdin.flush()
+
+    def wait_for(self, words: str) -> str:
+        deadline = time.monotonic() + ANSWER_S
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                line = None
+            if line is None:
+                self.failed(f"the run never said {words!r}")
+            if words in line:
+                return line
+
+    def frame(self) -> None:
+        self.marks += 1
+        self.type(MARK.format(self.marks))
+        self.wait_for(MARKED.format(self.marks))
+
+    def settle(self) -> None:
+        for _ in range(SETTLE):
+            self.frame()
+
+    def idle(self) -> list[str]:
+        """What an idle frame costs on the CPU and on the GPU, as probe stats sums the
+        ide's nodes: the median of ROUNDS readings, as one frame's differs from the
+        next's; a dash for a GPU that times no pass."""
+        read = []
+        for _ in range(ROUNDS):
+            self.type("ide: probe stats")
+            read.append(IN_ALL.search(self.wait_for("in all:")).groups())
+            self.frame()
+        cpu, gpu = ([float(cost) for cost in costs if cost] for costs in zip(*read))
+        return [f"{statistics.median(cpu):.3f} ms",
+                f"{statistics.median(gpu):.3f} ms" if gpu else "-"]
+
+    def cost(self, lines: tuple[str, ...]) -> str:
+        """What one of the lines costs, taken in turn: the median time from the line to
+        the last of FRAMES frames after it, less that of the frames alone, so the frames
+        the edit's rebuild lands in are counted and the pipe's own time is not."""
+        def timed(line: str) -> float:
+            start = time.perf_counter()
+            if line:
+                self.run.stdin.write(f"{line}\n")
+            for _ in range(FRAMES):
+                self.frame()
+            return (time.perf_counter() - start) * MS_PER_S
+        alone = statistics.median(timed("") for _ in range(ROUNDS))
+        taken = statistics.median(timed(lines[at % len(lines)]) for at in range(ROUNDS))
+        return f"{taken - alone:.2f} ms"
+
+    def end(self) -> None:
+        """Ends the run, and fails on any error it said but its marks' refusals: a node
+        in error or a line refused would have timed something else (A02)."""
+        self.type("quit force")
+        self.run.stdin.close()
+        try:
+            code = self.run.wait(ANSWER_S)
+        except subprocess.TimeoutExpired:
+            self.failed("the run did not end after quit force")
+        self.reader.join(ANSWER_S)
+        wrong = [line for line in self.said if ERROR in line and MARKS_REFUSED not in line
+                 and MARKED.format("")[:-1] not in line]
+        if code != 1 or wrong:
+            self.failed(f"the run ended with {code}, saying {len(wrong)} errors of its own")
+
+
+def ide_costs(binary: Path) -> list[str]:
+    """The cells of the ide's row after its build's: IDE names them."""
+    with tempfile.TemporaryDirectory() as temporary:
+        ide = Ide(binary.resolve(), Path(temporary))
+        try:
+            ide.settle()
+            idle, edit, move = ide.idle(), ide.cost(EDIT), ide.cost(MOVE)
+            for project in PROJECTS:
+                ide.type(f"view load {project}")
+                ide.settle()
+            cells = [*idle, edit, ide.cost(EDIT), move, ide.cost(MOVE)]
+            ide.end()
+        finally:
+            if ide.run.poll() is None:  # not left running on the copy and the GPU
+                ide.run.kill()
+                ide.run.wait()
+    return cells
+
+
+def table_rows(header: str) -> list[list[str]]:
+    """The rows performance.md holds under a header, as cells; none while it has none."""
     path = STATISTICS / "performance.md"
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-    if TIMINGS not in lines:
-        return []
-    return [[cell.strip() for cell in line.strip("|").split("|")]
-            for line in lines[lines.index(TIMINGS) + 2:] if line.startswith("|")]
+    rows = []
+    for line in lines[lines.index(header) + 2:] if header in lines else []:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.strip("|").split("|")])
+    return rows
+
+
+def with_row(header: str, row: list[str]) -> list[str]:
+    """The table under a header as lines, the system's row rewritten or added."""
+    rows = [row if old[:SYSTEM_CELLS] == row[:SYSTEM_CELLS] else old
+            for old in table_rows(header)]
+    if row not in rows:
+        rows.append(row)
+    return [header, "| --- | --- | --- | --- |" + " --: |" * (len(row) - SYSTEM_CELLS - 1),
+            *(f"| {' | '.join(cells)} |" for cells in rows)]
 
 
 # Peak memory is left out: a child's ru_maxrss starts at the RSS of the Python
@@ -226,20 +401,30 @@ def write_performance(binary: Path) -> None:
     build = re.search(r"\{run\} (.+)", said).group(1)
     gpu = re.search(r"\{gpu\} runs on (.+): ", said).group(1)
     times = [timed_run(binary) * MS_PER_S for _ in range(RUNS)]
-    row = [platform.system(), cpu_model(), gpu, f"`{build}`",
-           f"{statistics.median(times):.2f} ms", f"{min(times):.2f} ms",
-           f"{binary.stat().st_size / KIB:.1f} KiB"]
-    rows = [row if old[:SYSTEM_CELLS] == row[:SYSTEM_CELLS] else old for old in timing_rows()]
-    if row not in rows:
-        rows.append(row)
+    system = [platform.system(), cpu_model(), gpu, f"`{build}`"]
+    timings = with_row(TIMINGS, [*system, f"{statistics.median(times):.2f} ms",
+                                 f"{min(times):.2f} ms",
+                                 f"{binary.stat().st_size / KIB:.1f} KiB"])
+    ide = with_row(IDE, [*system, *ide_costs(binary)])
     save("performance.md", ["# Performance", "",
                             f"{GENERATED} Times run from spawn to exit, over {RUNS} runs of the "
                             f"`{PRESET}` build after one warm-up run, so they include the OS "
                             "starting a process: compare them only within one system. Each "
                             f"system, CPU and GPU keeps one row, which its next `{PRESET}` build "
                             "rewrites.", "",
-                            TIMINGS, "| --- | --- | --- | --- | --: | --: | --: |",
-                            *(f"| {' | '.join(cells)} |" for cells in rows)])
+                            *timings, "",
+                            "## The ide", "",
+                            f"The `{PRESET}` build runs the cli hosting the ide from a copy of "
+                            f"this tree, drawn into an image of {IDE_SIZE.replace('x', ' by ')} "
+                            "pixels with no window. An idle frame is what `ide: probe stats` "
+                            f"says its nodes cost in all, the median of {ROUNDS} readings. An "
+                            "edit is an `ide: param set` of a graph's param, and a panel move "
+                            f"an `ide: panel move`: each the median of {ROUNDS} lines, a line a "
+                            f"frame, timed from the line to the last of {FRAMES} frames after "
+                            "it, less those frames with no line. An edit builds the ide's view "
+                            "anew, which holds a desk more for each project loaded, so both "
+                            f"are taken with no project and with {len(PROJECTS)} loaded.", "",
+                            *ide])
 
 
 def main() -> None:
