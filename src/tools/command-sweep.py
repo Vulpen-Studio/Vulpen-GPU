@@ -92,8 +92,8 @@ WALK_FRAMES = 4
 SETTLE_S = 0.4         # between looks at whether the live build is idle
 SETTLE_ROUNDS = 150
 QUIT_S = 5
-# For the build a run ends in to end, the live build or quit restart's, as the run ends
-# once it does, and says so in either's words.
+# A run that ends while its live build or quit restart's runs ends once the build does:
+# seconds for that, and what the run says of either.
 BUILD_S = 600
 WAITS_FOR_BUILD = "a build runs: "
 TAIL_LINES = 12
@@ -458,9 +458,9 @@ class Vulpen:
 
     def ends(self, timeout: float = QUIT_S) -> None:
         """Waits until it ended, timeout at most, or as long as a build may take where it
-        says it waits for a build of its: killed then, it would leave that build running
-        alone, which holds its log, so on Windows the next run's build of the copy fails
-        on it, and on any system builds beside it."""
+        says it waits for one of its own. Killed then, it would leave that build running
+        alone with its log held: on Windows the next run's build of the copy fails on that
+        file, and on any system the two build side by side."""
         try:
             self.process.wait(timeout)
         except subprocess.TimeoutExpired:
@@ -610,9 +610,9 @@ class Copy:
         # git stops at the name it listed. Nor does a folder git empties stay empty while
         # one runs, as the agent writes its conversations' files into its .vulpen/ as it
         # goes: git then fails to remove the folder, so it cleans once more, a moment on.
-        # Nor the lock a vulpen still running holds open, which Windows deletes for no
-        # one meanwhile, so git would fail on it every time: it holds nothing, and the
-        # next run takes it as it finds it.
+        # Nor the lock a vulpen still running holds open: Windows deletes it for no one
+        # meanwhile, so git would fail on it every time. It holds nothing, and the next
+        # run takes it as it finds it.
         clean = ["git", "clean", "-fdxq", "-e", "/out", "-e", "/projects/bf-*",
                  "-e", "*.vulpen-tmp", "-e", RUN_LOCK]
         for tries_left in (2, 1, 0):
@@ -703,9 +703,10 @@ def held(folder: Path) -> dict[str, str]:
 
 def copy_place() -> Path:
     """A new folder for a copy of the tree: in the system's temporary folder, but on
-    Windows under this tree's out/, as MSBuild tracks no file under the temporary folder
-    (its warning MSB8029), so every build of a copy there ran each project's rules again,
-    some seventy for a view's, and took twice the time of a build of this tree."""
+    Windows under this tree's out/. MSBuild's file tracker counts no file under the
+    temporary folder (MSB8029), so each build of a copy there ran every project's rules
+    again, some seventy for a view's. A build with nothing to do took near twice as long
+    there as in this tree."""
     if os.name != "nt":
         return Path(tempfile.mkdtemp(prefix="command-sweep-"))
     place = ROOT / "out" / "sweep"

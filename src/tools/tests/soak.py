@@ -49,8 +49,8 @@ SWAP_TIMEOUT = 300  # seconds for one build and swap
 QUIT_S = 10  # seconds for quit force to end a run, before a stop from outside does
 # What a run says as it ends while a build of its runs, the live build or quit restart's:
 # it ends once the build does. Stopped from outside before that, it leaves the build
-# running alone with its log held, and on Windows the next run's build fails on that file
-# in use; a build takes Visual Studio's minutes once it wrote its projects anew.
+# running alone with its log held. On Windows the next run's build then fails on that
+# file in use. Visual Studio's build takes minutes once cmake wrote its projects anew.
 BUILDS_ON = "a build runs: "
 BUILD_S = 600
 WAVE = EXAMPLES / "wave"

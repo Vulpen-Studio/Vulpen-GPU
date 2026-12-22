@@ -100,9 +100,9 @@ if(VULPEN_LIVE)
   set(ide_live --live)
 endif()
 vulpen_test(ide ${python} ${tests}/ide.py ${vulpen_file} ${ide_live})
-# Each of its runs ends once its live build does, which takes Visual Studio's ten seconds
-# with nothing to build: ten minutes in all there, and near three times that beside
-# check.py full's sweep, past the 1500 seconds ctest gives a test that names none.
+# Each of its runs ends once its live build does. Together they took near half an hour
+# beside check.py full's sweep on a laptop, past the 1500 seconds ctest gives a test that
+# names none.
 set_tests_properties(ide PROPERTIES SKIP_REGULAR_EXPRESSION "no display" TIMEOUT 3600)
 # A person typing at the CLI's terminal, in a pseudo-terminal, which Windows has not.
 if(NOT WIN32)

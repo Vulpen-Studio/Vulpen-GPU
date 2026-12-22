@@ -296,11 +296,10 @@ inline std::filesystem::path planted(const Rows &rows,
   return folder;
 }
 
-// Whether this system makes a link, as the one bench.py plants in the sandbox's loop
-// shows, in the root or above it, as two threads at once each get a folder of the root;
-// else one row saying it makes none, which bench.py counts as not run here, for a check
-// whose every row is of a link: Windows makes one only with the right to, as its
-// Developer Mode gives.
+// Whether this system makes a link, which the one bench.py plants in the sandbox's loop
+// shows; else one row saying it makes none, which bench.py counts as not run here. The
+// loop is in the root or above it, as two threads at once each get a folder of the root.
+// For a check whose every row is of a link, as Windows makes none without the right.
 inline bool links(Rows &rows) {
   std::error_code missing;
   for (const std::filesystem::path &top : {rows.root(), rows.root().parent_path()})

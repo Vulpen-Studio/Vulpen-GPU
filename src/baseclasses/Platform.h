@@ -98,9 +98,8 @@ private:
 // The shell that runs a command line, as std::system does.
 class Shell {
 public:
-  // Waits for the command; 0 when it succeeded. It names where what it says goes, as a
-  // build its log: on Windows its streams are the null device, as it holds none of this
-  // process's files.
+  // Waits for the command; 0 when it succeeded. What it says shows only where it names a
+  // file for it, as a build its log: on Windows it has none of this process's streams.
   static int run(const std::string &command);
   // Starts a program the PATH holds, each argument one word whatever it holds, and does
   // not wait for it. Throws naming a program the PATH lacks (A02).

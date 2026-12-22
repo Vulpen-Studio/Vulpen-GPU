@@ -79,8 +79,8 @@ STAMP = re.compile(r"\{run\} vulpen (\S+)")  # the commit a vulpen says it was b
 # changed. The machine's threads, near what Ninja starts by default.
 JOBS = str(os.cpu_count() or 1)
 # full's sweep: copies of the tree side by side (command-sweep.py --jobs), which runs
-# fewer where the machine's memory holds fewer. Six on 16 threads and fewer on fewer, as
-# each copy builds its tree and runs vulpen beside this tree's own runs: six on 8 threads
+# fewer where the machine's memory holds fewer. Six on 16 threads and fewer on fewer:
+# each copy builds its tree and runs vulpen beside this tree's own runs. Six on 8 threads
 # held a run's build past what the sweep and the tests wait for one.
 COPIES = str(max(1, min(6, 3 * (os.cpu_count() or 1) // 8)))
 # A build beside the sweep's copies, which share the machine's threads among them: a

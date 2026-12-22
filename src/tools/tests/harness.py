@@ -49,9 +49,9 @@ def run(vulpen: str, arguments: list, headless: bool = True,
         timeout: float = 600, env: dict[str, str] | None = None,
         typed: str = "") -> tuple[int, str]:
     """The exit code and everything the run printed; typed is its standard input. The
-    timeout is for a run that never ends: one in a live build ends once its build does,
-    which Visual Studio's takes ten seconds for with nothing to build, and over two
-    minutes beside check.py full's sweep as its copies build."""
+    timeout is for a run that never ends. One in a live build ends once its build does:
+    ten seconds of Visual Studio's with nothing to build, and over two minutes beside
+    check.py full's sweep."""
     done = subprocess.run([vulpen, *map(str, arguments)], capture_output=True, text=True,
                           errors="replace", timeout=timeout, input=typed,
                           env=env if env is not None else environment(headless))

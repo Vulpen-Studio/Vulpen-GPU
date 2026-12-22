@@ -640,16 +640,16 @@ def run_all(chosen: list[Bench], preset: str,
 
 def not_here(rows: list[str]) -> str | None:
     """Why a function did not run on this machine, as a GPU case says where it can make no
-    device on lavapipe (bench/Gpu.h): its rows all start with ??, one from each of its
-    checks, as a sweep and a claim under one name each write their own."""
+    device on lavapipe (bench/Gpu.h): its rows all start with ??. Each of its checks
+    writes one, as a sweep and a claim under one name do."""
     if rows and all(row.startswith(NOT_HERE) for row in rows):
         return rows[0][len(NOT_HERE):]
     return None
 
 
 def links() -> bool:
-    """Whether this system makes a link, as Windows does only with the right to, which its
-    Developer Mode gives: tried in a folder of its own under out/bench/, which goes again."""
+    """Whether this system makes a link, as Windows does only with the right to: tried in
+    a folder of its own under out/bench/, which goes again."""
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         try:

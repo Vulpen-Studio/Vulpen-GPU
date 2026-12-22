@@ -790,12 +790,12 @@ bool executable(const std::filesystem::path &file) {
   return extension == L".exe" || extension == L".com";
 }
 
-// A process started by CreateProcessW with its streams on nul, the one handle it
-// inherits, so it holds none of the files this process has open; whether it started,
-// with the system's error left where not. std::system and cmd's start hand a process
-// every handle that can be inherited, and the C runtime opens each file so: one a thread
-// was saving as another started a build stayed open in the build till it ended, and the
-// save failed on a file in use.
+// Starts a process by CreateProcessW with its streams on nul, the one handle it inherits;
+// whether it started, the system's error left where not. So it holds none of the files
+// this process has open. std::system and cmd's start hand a process every handle that can
+// be inherited, and the C runtime opens each file so. One a thread was saving as another
+// started a build stayed open in the build till it ended, and the save's rename failed on
+// a file in use.
 bool spawned(const std::filesystem::path &file,
              std::wstring line,
              DWORD flags,
@@ -850,11 +850,9 @@ bool spawned(const std::filesystem::path &file,
 
 } // namespace
 
-// cmd /c strips the first and the last quote from a line that starts with one. Through
-// spawned(), so the command holds none of this process's files open while it runs, a
-// build for minutes; in this process's console where it has one, so Ctrl+C ends the
-// command with it, as under std::system. What the command says goes nowhere unless it
-// names a file, as a build names its log. -1 where cmd cannot start.
+// cmd /c strips the first and the last quote from a line that starts with one. The
+// command runs in this process's console where it has one, so Ctrl+C ends both, as under
+// std::system.
 int Shell::run(const std::string &command) {
   std::filesystem::path shell = environment(L"ComSpec");
   if (shell.empty())
@@ -876,10 +874,9 @@ int Shell::run(const std::string &command) {
 // start, each a process of its own, held the frame of each start a third of a second,
 // and git marks starts one every two seconds. It opens no window, a console program's
 // included, and is deaf to Ctrl+C, as a background job on Linux is; its streams go to
-// nul, as there to /dev/null, the one handle it inherits, so it holds none of vulpen's
-// open. A script, as code.cmd, runs only through cmd: start runs it so, whose first
-// quoted word is a title, so an empty one comes first, and every word is in quotes, as
-// cmd reads none of what they hold as its own.
+// nul, as there to /dev/null. A script, as code.cmd, runs only through cmd: start runs it
+// so, whose first quoted word is a title, so an empty one comes first, and every word is
+// in quotes, as cmd reads none of what they hold as its own.
 void Shell::start(const std::string &program, std::span<const std::string> arguments) {
   const std::filesystem::path file = on_path(program);
   if (file.empty())

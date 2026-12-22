@@ -206,7 +206,7 @@ template <class Body> void on_gpu(Rows &rows, Body &&body) {
 }
 
 // Whether bench.py gave a display of its own, the only one a bench opens a window on;
-// else one row saying it gave none, for a check that opens its window itself, as a run.
+// else one row saying it gave none. For a check that opens its window itself, as a run.
 inline bool on_display(Rows &rows) {
   const char *const screen = std::getenv("DISPLAY");
   if (screen != nullptr && *screen != '\0')
