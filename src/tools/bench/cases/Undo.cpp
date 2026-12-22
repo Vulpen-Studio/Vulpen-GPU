@@ -830,7 +830,7 @@ void cases(Bench &bench) {
           "wave> ide: undo"}},
         {"a line to the ide while it is current stays the ide's",
          {"ide> ide: set d1.split ratio=0.3", "wave> wave: undo", "ide> ide: undo"}},
-        {"a node whose log a step set comes back whole, the params since with it",
+        {"a node whose log a step set gets it back, the params since kept (V08, F-373)",
          {"wave> ide: log d1.split debug",
           "tri> look set d1.split ratio=0.9",
           "wave> ide: undo",
