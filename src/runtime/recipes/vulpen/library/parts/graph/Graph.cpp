@@ -1583,7 +1583,7 @@ void Graph::select_after(VP::CommandPort &commands,
 // Of what the pointer is on: a box, or a row of it naming a file or a folder; a curve, a
 // connection's or a relation's, which names the files at its ends; or the ground. A box
 // selected among others names every box selected of its kind, whose lines run once for
-// each. A name a line cannot carry, as one holding a blank, opens the ground's instead.
+// each. A name holding a blank goes in quotes (F-374).
 bool Graph::context(VP::Cook &frame) {
   std::string kind;
   std::vector<std::string> names;

@@ -91,10 +91,6 @@ std::optional<std::pair<std::string, glm::ivec2>> numbered(std::string_view key,
                    glm::ivec2(std::lround(numbers[0]), std::lround(numbers[1]))};
 }
 
-// Each line as save writes it, place <box> = x y or size <box> = width height; # starts
-// a comment. Throws naming the first line that is none, a pan or a zoom an older graph
-// kept as no longer kept, since the graph starts at home, and a color an older graph
-// kept, as the theme now colors every box (A02).
 // The places and sizes kept under a name, and under the names of the boxes inside it and
 // of its files, as probe.inner, probe/Probe.cpp and probe outside left, under the new
 // name; whether any was.
@@ -120,38 +116,60 @@ bool renamed(Arranged &arranged, std::string_view from, std::string_view to) {
   return any;
 }
 
+// A row's key and its value, either side of the first = that two numbers follow, up to a
+// # or the row's end, since a box's name may hold either sign, as a=b.txt; else of its
+// first =, or the row whole without one.
+std::pair<std::string_view, std::string_view> parted(std::string_view row) {
+  for (std::size_t equals = row.find('='); equals != std::string_view::npos;
+       equals = row.find('=', equals + 1)) {
+    const std::string_view after = row.substr(equals + 1);
+    const std::string_view value = trim(after.substr(0, after.find('#')));
+    if (numbers_of(value).size() == 2)
+      return {trim(row.substr(0, equals)), value};
+  }
+  return key_value(row).value_or(std::pair{row, std::string_view{}});
+}
+
+// Each line as save writes it, place <box> = x y or size <box> = width height; a line
+// that starts with # is a comment, and so is what follows a line's numbers after one.
+// Throws naming the first line that is none, a pan or a zoom an older graph kept as no
+// longer kept, since the graph starts at home, and a color an older graph kept, as the
+// theme now colors every box (A02).
 Arranged arranged_of(std::string_view text) {
   Arranged arranged;
-  for (const Row &row : rows_of(text)) {
-    const auto pair = key_value(row.text);
-    const std::string_view key = pair ? pair->first : row.text;
-    const std::string_view value = pair ? pair->second : std::string_view{};
+  for (std::size_t line = 1; !text.empty(); ++line) {
+    const std::size_t end = std::min(text.find('\n'), text.size());
+    const std::string_view row = trim(text.substr(0, end));
+    text.remove_prefix(std::min(end + 1, text.size()));
+    if (row.empty() || row.starts_with('#'))
+      continue;
+    const auto [key, value] = parted(row);
     if (key == "pan" || key == "zoom")
       throw std::runtime_error(
           std::format("{}:{}: {}: the graph keeps no pan or zoom, as it starts at home; "
                       "delete the line",
                       kept_file,
-                      row.line,
-                      row.text));
+                      line,
+                      row));
     if (key.starts_with(color_key))
       throw std::runtime_error(
           std::format("{}:{}: {}: what a box is colors it, as theme.ini names a role "
                       "for each kind of box; delete the line",
                       kept_file,
-                      row.line,
-                      row.text));
-    const auto line = numbered(key, value);
-    if (!line)
+                      line,
+                      row));
+    const auto kept = numbered(key, value);
+    if (!kept)
       throw std::runtime_error(
           std::format("{}:{}: {} is no place <box> = x y, size <box> = width height nor "
                       "preview <box> = rows height",
                       kept_file,
-                      row.line,
-                      row.text));
+                      line,
+                      row));
     (key.starts_with(size_key)      ? arranged.sizes
      : key.starts_with(preview_key) ? arranged.previews
                                     : arranged.places)
-        .insert_or_assign(line->first, line->second);
+        .insert_or_assign(kept->first, kept->second);
   }
   return arranged;
 }
