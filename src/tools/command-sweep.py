@@ -728,6 +728,16 @@ def copy_place() -> Path:
     return Path(tempfile.mkdtemp(prefix="", dir=place))
 
 
+def drop(folder: Path) -> None:
+    """Removes a copy's folder whole. git keeps its objects read-only, which Windows deletes
+    for no one, so what a first try leaves is made writable for a second."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        for path in folder.glob("*/.git/objects/**/*"):
+            path.chmod(0o700)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def copy_tree(to: Path, jobs: str = JOBS) -> None:
     """The tree's files as they are, committed or not, but what it ignores, as a git
     repository of their own, which the build stamps its commit from and the graph finds
@@ -1820,7 +1830,7 @@ def side_by_side(made: list[Piece], copies: int, report: Path, keep: bool) -> No
             if keep:
                 print(f"copy {k + 1} stays in {tree}", flush=True)
             else:
-                shutil.rmtree(tree.parent, ignore_errors=True)
+                drop(tree.parent)
 
     workers = [threading.Thread(target=work, args=(k,), daemon=True) for k in range(copies)]
     for worker in workers:
@@ -1976,7 +1986,7 @@ def main() -> None:
         if arguments.keep or arguments.tree:
             print(f"the copy stays in {tree}")
         else:
-            shutil.rmtree(tree.parent, ignore_errors=True)
+            drop(tree.parent)
     print(f"{len(copy.tried)} lines, {len(copy.findings)} findings; the report is "
           f"{report}, every line in {report.with_suffix('.tsv')}, what vulpen said in "
           f"{copy.said}")
