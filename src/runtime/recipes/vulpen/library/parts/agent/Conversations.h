@@ -319,6 +319,16 @@ public:
     keep(files, std::move(held));
   }
 
+  // A conversation ai /clear emptied stays held, newest, with no session, no turns and no
+  // words, so those asked next are its first, as in one ai /new started.
+  void begin_anew(VP::FilePort &files, std::size_t number) const {
+    std::vector<Conversation> held = this->held(files);
+    std::erase_if(held,
+                  [number](const Conversation &each) { return each.number == number; });
+    held.insert(held.begin(), {.number = number, .used = seconds_now()});
+    keep(files, std::move(held));
+  }
+
   // The rows given, but those last asked in 30 days ago; a log goes with its row, as ai
   // remove takes one away or as it ages, and a log of none, as a hand removed its row;
   // its turns and their changes with it.

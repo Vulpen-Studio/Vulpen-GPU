@@ -24,6 +24,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai` | says what Claude does now in each conversation it works in, every way to use it, its settings, and the conversations held |
 | `ai #<n> [<words>]` | asks in conversation n, or starts it where none is held; alone, goes back to it and shows the card, as `ai` alone does, with the `claude --resume <session>` line that goes on in it in a shell outside Vulpen |
 | `ai /new` | starts a new conversation, which the next `ai` asks in; one that still answers goes on beside it |
+| `ai /clear` | clears Claude's context of the conversation, as `ai #<n> /clear` clears n's, so one tab takes one job after another and none pays for those before: Claude knows nothing said before, while the tab, its rows, its number, the name `ai /name` gave it, its model, effort and mode stay, and `ai /diff` and `ai /revert` still reach what it changed. The row it leaves names the `claude --resume <session>` line that goes on with what was cleared, in a shell outside Vulpen |
 | `ai /remove <n>...` | removes conversations and their logs, as `ai /remove #3 5`, or each held in a range, as `ai /remove 1-20` |
 | `ai /stop` | ends the answer that runs, as `ai #<n> /stop` ends n's; the conversation keeps what it said so far |
 | `ai /diff` | opens what the conversation's newest turn that changed files changed, as a diff, as `ai #<n> /diff` opens n's; the step after each such turn names the ref whose `git log` holds them all |
@@ -42,7 +43,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai /mode <mode>` | keeps Claude Code's permission mode as the conversation's own for every turn after, as `ai #<n> /mode plan` does n's: `plan`, `manual`, `acceptEdits` or `auto`; `default` gives it the agent node's `mode` param again. Its tab shows it at the right of the line |
 | `ai /<command>` | any other of Claude Code's own commands, as typed |
 
-Each option follows a `/`, as in Claude Code, so any other words are words for Claude: `ai copy the file` asks it to, `ai /copy` copies its answer. An option that could ask nothing works without the `/` too: its word alone, as `ai stop`, a value Tab offers, as `ai model sonnet`, and numbers after `remove`.
+Each option follows a `/`, as in Claude Code, so any other words are words for Claude: `ai copy the file` asks it to, `ai /copy` copies its answer. An option that could ask nothing works without the `/` too: its word alone, as `ai stop`, a value Tab offers, as `ai model sonnet`, one word after `name`, as `ai name docking`, and numbers after `remove`.
 
 Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them. Each question takes along what you point at: the nodes the graph has selected, as `selected` answers, and the file, caret and selected rows of the editor in focus, as `caret` answers, so "this" in a question means what you selected. In a window, an error or a warning in the terminal shows `ai fix` at its right while the pointer is over it: a press begins `ai fix: <the problem>` in the field, which asks once you send it, as it is or with words added.
 
