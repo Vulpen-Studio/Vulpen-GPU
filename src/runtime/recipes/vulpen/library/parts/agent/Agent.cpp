@@ -135,6 +135,11 @@ bool names(char each) {
          name_marks.find(each) != std::string_view::npos;
 }
 
+// Whether a word is one ai /name takes: letters, digits and name_marks, name_most at most.
+bool is_name(std::string_view word) {
+  return !word.empty() && word.size() <= name_most && std::ranges::all_of(word, names);
+}
+
 // The name a conversation has of the words that began it: their first, each run of any
 // other character a blank, cut at a word's end within name_most bytes; none of none.
 std::string name_from(std::string_view words) {
@@ -282,9 +287,10 @@ class Agent final : public VP::Operator {
   // What the words after ai ask, in the conversation the view goes on in unless they
   // name one: none the card; an option after its /, as Claude Code spells its own, and
   // without it too where the words could ask claude nothing, as ai stop alone, a setting
-  // before a value Tab offers, as ai model sonnet, and remove before numbers or ranges
-  // of them, as 1-20, so ai copy the file, ai name the files and ai remove and words ask
-  // claude; a conversation by its number, and what the words after it ask there, a yes,
+  // before a value Tab offers, as ai model sonnet, name before the one word that is the
+  // name, as ai name docking, and remove before numbers or ranges of them, as 1-20, so ai
+  // copy the file, ai name the files and ai remove and words ask claude; a conversation
+  // by its number, and what the words after it ask there, a yes,
   // a no or a stop in it alone; jobs alone, before a number or before stop and a number;
   // any other of Claude Code's commands after a /; else claude, the words.
   void
@@ -338,7 +344,8 @@ class Agent final : public VP::Operator {
           word,
           word,
           word));
-    const bool sets = rest.size() == 1 && (own || offered(word, rest.front()));
+    const bool sets = rest.size() == 1 && (own || offered(word, rest.front()) ||
+                                           (word == name_setting && is_name(rest[0])));
     if (sets && word == name_setting)
       return give_name(call, rest.front(), only);
     if (sets && std::ranges::find(kept_settings, word) != kept_settings.end())
@@ -1247,8 +1254,7 @@ class Agent final : public VP::Operator {
     if (number == 0)
       throw std::runtime_error(
           "no conversation goes on here to name; `ai <words>` starts one");
-    if (value != left_default &&
-        (value.size() > name_most || !std::ranges::all_of(value, names)))
+    if (!is_name(value)) // default is one too
       throw std::runtime_error(std::format(
           "a name is a word of at most {} letters, digits and {}, as reddit-post, not {}",
           name_most,

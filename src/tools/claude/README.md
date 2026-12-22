@@ -42,7 +42,7 @@ That is all `ai` needs. The bridge leaves `ANTHROPIC_API_KEY` and `ANTHROPIC_AUT
 | `ai /mode <mode>` | keeps Claude Code's permission mode as the conversation's own for every turn after, as `ai #<n> /mode plan` does n's: `plan`, `manual`, `acceptEdits` or `auto`; `default` gives it the agent node's `mode` param again. Its tab shows it at the right of the line |
 | `ai /<command>` | any other of Claude Code's own commands, as typed |
 
-Each option follows a `/`, as in Claude Code, so any other words are words for Claude: `ai copy the file` asks it to, `ai /copy` copies its answer. An option that could ask nothing works without the `/` too: its word alone, as `ai stop`, a value Tab offers, as `ai model sonnet`, and numbers after `remove`.
+Each option follows a `/`, as in Claude Code, so any other words are words for Claude: `ai copy the file` asks it to, `ai /copy` copies its answer. An option that could ask nothing works without the `/` too: its word alone, as `ai stop`, a value Tab offers, as `ai model sonnet`, one word after `name`, as `ai name docking`, and numbers after `remove`.
 
 Tab completes these after `ai`, and after `ai #<n>` too, and `help ai` lists them. Each question takes along what you point at: the nodes the graph has selected, as `selected` answers, and the file, caret and selected rows of the editor in focus, as `caret` answers, so "this" in a question means what you selected. In a window, an error or a warning in the terminal shows `ai fix` at its right while the pointer is over it: a press begins `ai fix: <the problem>` in the field, which asks once you send it, as it is or with words added.
 
