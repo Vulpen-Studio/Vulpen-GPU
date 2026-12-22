@@ -2608,7 +2608,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                  glm::length_t along,
                  float share,
                  bool held = false) const {
-    const auto [low, high] = shown_place(view, seat, along, held);
+    return share_in(shown_place(view, seat, along, held), share);
+  }
+
+  // A share of a place, as a ratio of the whole, in the steps param set keeps.
+  static float share_in(std::pair<float, float> place, float share) {
+    const auto [low, high] = place;
     const float step = 1.0f / ratio_steps;
     return std::clamp(std::round((low + share * (high - low)) * ratio_steps) /
                           ratio_steps,
@@ -3713,11 +3718,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // takes the target's place, its halves the two, so every dock stays listed before the
   // panels whose ground it draws first, and a connection is named for what it seats, as
   // the manifest's own are. Beside the dock seating it, the panel goes beside what that
-  // dock seats beside it, in the share beside a dock. The share is of the place the
-  // target has once every panel shows, so a seam seated while a neighbour hides lands
-  // where it means once it shows; in the room a maximize holds, of the place the target
-  // has now, so each half gets its share there, and the maximize's restore moves the
-  // seam to the same share of the place that room has once every panel shows (F-366).
+  // dock seats beside it, in the share beside a dock. The share is of a place once every
+  // panel shows, so a seam seated while a neighbour hides lands where it means once it
+  // shows; in the room a maximize holds, of the place as it is now, and the maximize's
+  // restore moves the seam to the same share of that room once every panel shows
+  // (F-366). A share the line gives is of the dock's place after the move, as the desks'
+  // lines count it; with none, as a drop sends, of the target's before it, where the
+  // drop's preview lit, so the room the panel leaves goes to the target, not to both.
   // What the target holds keeps its shares of the place left it, and each panel a cell.
   void move_beside(VP::Call &call,
                    const std::string &panel,
@@ -3747,6 +3754,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const bool across = side == "left" || side == "right";
     const bool held = held_room(view, seat);
     const std::pair<float, float> was = shown_place(view, seat, across ? 0 : 1, held);
+    const std::pair<float, float> lit =
+        shown_place(view, seat_of(view, target), across ? 0 : 1, held);
     // Copied first: each edit replaces the view these point into.
     const VP::Connection into_panel = *into, into_target = *feeding(view, seat),
                          into_rest = *rest, into_split = *above;
@@ -3761,15 +3770,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     seat_halves(call, split, panel, beside, side);
     send(call, std::format("param set {} axis {}", split, across ? "x" : "y"));
-    // In a whole, the share of the place the dock now has once every panel shows, read
-    // as the lines left it.
+    // In a whole, of the place once every panel shows, read as the lines left it.
     const VP::View &moved = *call.view(_view);
     send(call,
          std::format("param set {} ratio {:.3f}",
                      split,
-                     connected(moved, split, whole_port)
-                         ? in_shown(moved, split, across ? 0 : 1, ratio, held)
-                         : ratio));
+                     !connected(moved, split, whole_port) ? ratio
+                     : _share ? in_shown(moved, split, across ? 0 : 1, ratio, held)
+                              : share_in(lit, ratio)));
     keep_outermost(call, outermost);
     rescale_beside(call, panel, across ? 0 : 1, was, held);
     hold_seated(*call.view(_view), panel, across ? 0 : 1, held);
