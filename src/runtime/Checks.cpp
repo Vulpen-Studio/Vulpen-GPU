@@ -206,32 +206,46 @@ std::string varying_type(const Varying &varying) {
 // holding it the other way round: an image reaches a Texture, whatever its format, and an
 // object one of its type, as a connection checks them.
 void join_alike(std::vector<NodePort> &ports) {
-  const auto takes = [](const NodePort &from, const NodePort &to) {
-    if (from.kind != to.kind || from.node == to.node || to.joined || to.writes)
-      return false;
-    if (from.kind == "image")
-      return to.holds == texture_type;
-    return from.kind != "buffer" && !from.holds.empty() && from.holds == to.holds;
+  // A port that may join one alike: a buffer's are found as its fields are weighed, and
+  // nothing but an image joins what holds no name.
+  const auto joins = [](const NodePort &port) {
+    return !port.joined && port.kind != "buffer" &&
+           (port.kind == "image" || !port.holds.empty());
   };
+  // What both ends of a join share: their kind, and what the reader holds.
+  using Shared = std::pair<std::string_view, std::string_view>;
+  const auto shared = [](const NodePort &port) {
+    return Shared(port.kind,
+                  port.writes && port.kind == "image" ? texture_type
+                                                      : std::string_view(port.holds));
+  };
+  // The loose ports by what they share, in the ports' order, so each looks among those
+  // alike alone, however many ports the view holds.
+  std::map<Shared, std::vector<const NodePort *>> written;
+  std::map<Shared, std::vector<const NodePort *>> read;
+  for (const NodePort &port : ports)
+    if (joins(port))
+      (port.writes ? written : read)[shared(port)].push_back(&port);
   for (NodePort &port : ports) {
-    if (port.joined || port.kind == "buffer")
+    if (!joins(port))
       continue;
-    for (const NodePort &other : ports)
-      if (port.writes ? takes(port, other)
-                      : other.writes && !other.joined && takes(other, port))
-        port.alike.push_back(std::format("{}.{}", other.node, other.name));
+    const auto &others = port.writes ? read : written;
+    if (const auto found = others.find(shared(port)); found != others.end())
+      for (const NodePort *const other : found->second)
+        if (other->node != port.node)
+          port.alike.push_back(std::format("{}.{}", other->node, other->name));
   }
 }
 
 // After the ports, of a kind of their own, so a part listing ports leaves them out by it:
-// each value a param may set, joined while the node sets it.
+// each value a param may set, joined while the node sets it. A node's values follow one
+// another, so a name is looked for among them alone, whatever the view's size.
 void list_values(std::span<const Bound> bounds, std::vector<NodePort> &ports) {
   for (const Bound &bound : bounds) {
+    const std::size_t first = ports.size();
     const auto add = [&](std::string_view name, std::string_view holds) {
-      if (std::ranges::none_of(ports, [&](const NodePort &port) {
-            return port.node == bound.node->name && port.kind == "value" &&
-                   port.name == name;
-          }))
+      if (std::ranges::none_of(std::span(ports).subspan(first),
+                               [&](const NodePort &port) { return port.name == name; }))
         ports.push_back(NodePort{.node = bound.node->name,
                                  .name = name,
                                  .kind = "value",
