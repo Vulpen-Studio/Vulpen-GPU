@@ -752,7 +752,7 @@ def remote_and_back(scratch: Scratch) -> None:
         server = json.loads(next(word for word in started if word.startswith("--mcp-config="))
                             .removeprefix("--mcp-config="))
         expect("the tools find the run", server["mcpServers"]["vulpen"]["env"],
-               {"VULPEN_WORK": str(scratch.top)})
+               {"VULPEN_WORK": scratch.top.as_posix()})  # with /, as git names it
         expect("its records", claude.left(), ["1.remote", "remote-1.told"])
         # On the phone: a question, an edit its guard notes, and the person's own change.
         claude.note({"type": "user", "message": {"role": "user", "content": [
