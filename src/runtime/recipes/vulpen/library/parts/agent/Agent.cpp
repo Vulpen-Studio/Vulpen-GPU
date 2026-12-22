@@ -745,13 +745,15 @@ class Agent final : public VP::Operator {
     waits(call.commands());
     if (!retyped)
       record_asked(chat, words);
+    const bool fresh = chat.session.empty() && // a fork holds what its parent held
+                       _held.setting(call.files(), chat.number, fork_setting).empty();
     receipt(call,
             chat,
             std::format("{}asked claude in #{} at {}{}",
                         step_mark,
                         chat.number,
                         clock_now(),
-                        chat.session.empty() ? ", a new conversation" : ""));
+                        fresh ? ", a new conversation" : ""));
   }
 
   // Words typed while claude answers, a file each, which the bridge hands Claude Code as
@@ -977,8 +979,9 @@ class Agent final : public VP::Operator {
 
   // ai /remote: the conversation goes on in a Claude Code of its own in the background,
   // with Remote Control, which the Claude app reaches while this run ends or not; its
-  // bridge says here once it is up, with its link, or why not. Not while claude answers
-  // in it, nor before it holds a session to go on in.
+  // bridge says here once it is up, with its link, or why not. It works where the prompt
+  // is now, as a turn asked now would, so a cd before it moves it. Not while claude
+  // answers in it, nor before it holds a session to go on in.
   void go_remote(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     Chat *const chat = _chats.find(number);
@@ -1306,9 +1309,11 @@ class Agent final : public VP::Operator {
   // ai /fork: a new conversation, held as ai /new holds one, whose first turn starts from
   // all the one it forks held till now, the one named or the one the view goes on in,
   // as Claude Code's own fork of a session does, with that one's model, effort and mode.
-  // Neither hears of the other after, so a side job fills no context but its own. One
-  // claude answered no turn in holds nothing to fork, and one going on remotely is
-  // another Claude Code's until ai /back.
+  // Its log starts as that one's, with a row saying where it parted, so a tab in a window
+  // shows what claude knows there; on the CLI those rows show above already. Neither
+  // hears of the other after, so a side job fills no context but its own. One claude
+  // answered no turn in holds nothing to fork, and one going on remotely is another
+  // Claude Code's until ai /back.
   void fork(VP::Call &call, std::size_t only) {
     const std::size_t from = only > 0 ? only : current(call);
     const Chat *const parent = _chats.find(from);
@@ -1324,9 +1329,19 @@ class Agent final : public VP::Operator {
           from));
     const std::string session = parent->session;
     const std::size_t number = _chats.next(_held.next(call.files()));
-    remember(call.files(),
-             go_on(call.files(), call.commands(), number, {}, view_of(call)),
-             false);
+    std::vector<std::string> rows(parent->said.rows().begin(), parent->said.rows().end());
+    if (!rows.empty() && !rows.back().empty())
+      rows.emplace_back();
+    rows.push_back(std::format("{}forked from #{} at {}: claude holds all above here too",
+                               step_mark,
+                               from,
+                               clock_now()));
+    rows.emplace_back();
+    _held.keep_log(call.files(), number, rows); // which go_on reads and shows
+    Chat &chat = go_on(call.files(), call.commands(), number, {}, view_of(call));
+    if (!takes(call.commands(), begin_usage))
+      chat.replay = 0;
+    remember(call.files(), chat, false);
     _held.keep_setting(call.files(), number, fork_setting, session);
     for (const std::string_view key : forked_settings)
       if (const std::string own = _held.setting(call.files(), from, key); !own.empty())
