@@ -1552,6 +1552,27 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return true;
   }
 
+  // The folding terminal goes before it could let its tabs go for hand_parked, so they
+  // change hands here. Its own tab stays, handing on only the conversation it talks in,
+  // which gets a tab here. A fold refused after this gives them back: the params name
+  // them there still, so this terminal lets them go again.
+  void take_tabs(VP_VIEW::Terminal &folding) override {
+    auto *const from = dynamic_cast<CommandLine *>(&folding);
+    if (!from || from == this)
+      return;
+    Tab &own = from->_kept_tabs.own();
+    from->show_tab(own); // so each tab holds its rows, and the members the own tab's
+    if (own.chat != 0 && !_kept_tabs.of(own.chat)) {
+      Tab tab = new_tab(own.chat);
+      tab.asked = own.asked;
+      std::swap(tab.rows, from->_rows);
+      std::swap(tab.field, from->_field);
+      _kept_tabs.add(std::move(tab));
+    }
+    _kept_tabs.take(from->_kept_tabs);
+    name_tab();
+  }
+
   // A conversation's tab, its line begun as the conversation's: its sticky word, the tab
   // naming the conversation.
   Tab new_tab(std::size_t chat) const {

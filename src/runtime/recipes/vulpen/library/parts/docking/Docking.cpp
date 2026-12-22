@@ -3359,8 +3359,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       send(call, std::format("node remove keep {}", panel));
       return fill(call, going, target);
     }
-    const VP_VIEW::Terminal *const terminal = terminal_in(*held);
-    if (const VP_VIEW::Terminal *const taking = terminal_in(*there); terminal && taking) {
+    VP_VIEW::Terminal *const terminal = terminal_in(*held);
+    if (VP_VIEW::Terminal *const taking = terminal_in(*there); terminal && taking) {
       if (added(terminal->name()))
         return fold_terminal(call, *terminal, *taking);
       if (added(taking->name()))
@@ -3423,10 +3423,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A terminal a split added goes, the terminal taking its conversations' tabs after its
-  // own and showing the one it showed, and the keys going there if it had them.
-  void fold_terminal(VP::Call &call,
-                     const VP_VIEW::Terminal &terminal,
-                     const VP_VIEW::Terminal &taking) {
+  // own, with what they show, and showing the one it showed, and the keys going there if
+  // it had them.
+  void
+  fold_terminal(VP::Call &call, VP_VIEW::Terminal &terminal, VP_VIEW::Terminal &taking) {
     // Copied first: each edit replaces the view, and binds the terminals anew.
     const std::string leaving = terminal.name();
     const std::string took = taking.name();
@@ -3440,6 +3440,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         chats.push_back(std::move(each));
     const bool typed_here = _typed && _typed->focus == leaving;
     hand_drafts(call, terminal, taking, chats_held(view, terminal));
+    taking.take_tabs(terminal);
     if (chats != had) // one holding no conversation's tab, as cli new adds, hands none
       send(call, chats_line(took, chats));
     remove_copy(call, leaving, terminals_port);
@@ -4758,7 +4759,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The terminal whose tabs a panel's content hands on; none for none.
-  const VP_VIEW::Terminal *terminal_in(const Content &content) const {
+  VP_VIEW::Terminal *terminal_in(const Content &content) const {
     if (!_terminals)
       return nullptr;
     const auto found =
