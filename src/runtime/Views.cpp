@@ -764,15 +764,20 @@ std::string Views::unsaved(const std::filesystem::path &folder, bool since_saved
          _port.session().after(inside, folder);
 }
 
-// The lines from its manifest to the view, each refused as a replay would refuse it, as
-// for one that leaves the view unable to unfold; none for one its manifest does not load
-// or no lines make, which then comes back as its manifest holds it, the log saying why.
+// The lines from its manifest, as it held the view when last read or saved, to the view,
+// each refused as a replay would refuse it, as for one that leaves the view unable to
+// unfold; none for one no lines make, which then comes back as its manifest holds it, the
+// log saying why. Not from the manifest as it is now: one changed on disk since, which a
+// run with the engine's headers changed reads no more, holds what the view lacks, as a
+// node a pull added, and lines from it would take that out again in the new vulpen (V08).
+// As a read again carries them, so what the file changed beside the view's edits stays.
 std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted) {
   std::string why;
   try {
-    View file = Manifest::load(hosted.current().file);
-    Manifest::refresh(file);
-    return _lines(file, hosted.current(), beside(hosted), this);
+    return _lines(*hosted.as_read,
+                  alike_first(*hosted.as_read, hosted.current()),
+                  beside(hosted),
+                  this);
   } catch (const std::runtime_error &failure) {
     why = failure.what();
   }
