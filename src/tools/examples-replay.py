@@ -50,7 +50,11 @@ from harness import PROBLEM  # noqa: E402 (the tests' folder is no package)
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "projects"
 COPY = "re-"           # a copy's name: re-<example>
-TIMEOUT_S = 120        # for a frame, or the run's end
+# For a frame, or the run's end. A line waits while the ide makes a new project's desk, a
+# command a frame and some 150 of them: 100 seconds on a laptop's GPU that hosts ten
+# projects beside check.py full's sweep, and more than the two minutes this was once
+# anything else runs there too.
+TIMEOUT_S = 600
 POLL_S = 0.01
 FRAMES_A_LINE = 3      # at least, from one line to the next
 SETTLE_FRAMES = 30     # a window of frames, as the live build goes on beside them
