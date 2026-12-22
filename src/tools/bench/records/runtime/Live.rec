@@ -1,5 +1,9 @@
 # The rows of src/runtime/Live.h and src/runtime/Live.cpp, a call each (src/tools/bench/bench.py).
 
+## Live.cpp/Builder, the folders checked first
+1. a build with no list of stamps -> checked false
+2. a build with Visual Studio's list of stamps -> checked true
+
 ## Live.cpp/Builder::mount
 1. a hosted -> "<here>/a\n"
 2. b hosted, a still there -> "<here>/a\n<here>/b\n"

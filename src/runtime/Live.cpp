@@ -188,8 +188,11 @@ public:
             for (const std::string &target : targets) {
               if (mount(target, roots))
                 Shell::run(command(library, std::exchange(first, false)));
-              if (built(target) &&
-                  Shell::run(command(target, std::exchange(first, false))) != 0)
+              if (!built(target))
+                continue;
+              if (folders_checked(first))
+                first = false;
+              if (Shell::run(command(target, std::exchange(first, false))) != 0)
                 _failed.push_back(target);
             }
           } catch (const std::exception &failure) {
@@ -270,6 +273,28 @@ private:
     for (const std::filesystem::path &line : kept)
       text.append(line.generic_string()).append("\n");
     Files::save(_mounted_file, text);
+    return true;
+  }
+
+  // The build's own check of the folders it lists, run before a build of Visual Studio's;
+  // whether it ran, and so wrote to the log. That build reads its build files first and
+  // checks the folders as it runs, so the one that finds a file made or gone there writes
+  // them anew and still builds what they held: nothing of a node made, and a node gone
+  // still, which fails. Checked before it, cmake writes them anew as the build starts.
+  // Only Visual Studio's generators write the list of stamps; the others read their
+  // files again once written, so they check as they build.
+  bool folders_checked(bool first) const {
+    const std::filesystem::path files = _build / "CMakeFiles";
+    const std::filesystem::path check = files / "VerifyGlobs.cmake";
+    std::error_code unread;
+    if (!std::filesystem::exists(files / "generate.stamp.list", unread) ||
+        !std::filesystem::exists(check, unread))
+      return false;
+    Shell::run(std::format(R"("{}" -P "{}" {} "{}" 2>&1)",
+                           VP_CMAKE_COMMAND,
+                           check.string(),
+                           first ? ">" : ">>",
+                           _log_file.string()));
     return true;
   }
 
