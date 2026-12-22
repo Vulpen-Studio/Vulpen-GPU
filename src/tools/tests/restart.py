@@ -63,8 +63,8 @@ REPLAYED = [re.compile(r"^view add wave .*wave/view\.vlp$"),
             re.compile(r"^view add extra .*extra/view\.vlp$"),
             re.compile(r"^extra: view close extra$"),
             re.compile(r"^view switch wave$")]
-# At 60 a second, time for the build before the run ends: with nothing to build, a second
-# of Makefiles' or Ninja's, and ten to twenty of Visual Studio's on a laptop.
+# At 60 a second, time for the build before the run ends. With nothing to build, Visual
+# Studio's takes ten to twenty seconds on a laptop, so Windows has a minute.
 FRAMES = 3600 if os.name == "nt" else 600
 STARTED = re.compile(r"\{run\} vulpen ")
 FRAME = re.compile(r"probe: frame +(\d+):")

@@ -276,13 +276,12 @@ private:
     return true;
   }
 
-  // The build's own check of the folders it lists, run before a build of Visual Studio's;
-  // whether it ran, and so wrote to the log. That build reads its build files first and
-  // checks the folders as it runs, so the one that finds a file made or gone there writes
-  // them anew and still builds what they held: nothing of a node made, and a node gone
-  // still, which fails. Checked before it, cmake writes them anew as the build starts.
-  // Only Visual Studio's generators write the list of stamps; the others read their
-  // files again once written, so they check as they build.
+  // Runs cmake's check of the folders it lists before a build of Visual Studio's; whether
+  // it ran, and so wrote to the log. MSBuild has read its projects by the time the check
+  // runs inside the build. So the build that finds a node made builds nothing of it, and
+  // the one that finds a node gone still builds it, and fails. Checked first, cmake
+  // writes the projects anew as the build starts. Only Visual Studio's generators write
+  // the list of stamps: Ninja and make read their files again once cmake rewrote them.
   bool folders_checked(bool first) const {
     const std::filesystem::path files = _build / "CMakeFiles";
     const std::filesystem::path check = files / "VerifyGlobs.cmake";

@@ -17,12 +17,12 @@
 
 // runtime/Live.cpp: the live build off the frame thread. A build folder of the sandbox
 // stands in for the build tree, its lists naming the views and the engine's files as the
-// build writes them; cmake, finding a cache there that names no generator, fails at once,
-// in the same words whatever its version, which its words for no cache at all are not:
-// so the scan, a build's end and quit restart's run as in a session, building nothing. A
-// row says what the polls gave, each result but none, as how many polls a step takes
-// follows the clock. What a failed build said reads as a person reads it: first_errors,
-// over compilers' lines.
+// build writes them. cmake, finding a cache there that names no generator, fails at once,
+// so the scan, a build's end and quit restart's run as in a session, building nothing.
+// The cache is empty rather than none, as cmake's words for none changed with its
+// version. A row says what the polls gave, each result but none, as how many polls a step
+// takes follows the clock. What a failed build said reads as a person reads it:
+// first_errors, over compilers' lines.
 
 namespace VP::bench {
 
@@ -443,10 +443,10 @@ void cases(Bench &bench) {
   });
 
   // A build of Visual Studio's has its folders checked before it starts, by the script
-  // cmake writes for that, as it checks them itself only once it read its build files:
-  // the one planted here writes a file, so a row shows whether it ran. A build without
-  // the list of stamps that Visual Studio's generators alone write runs none. The cache
-  // is tree_of's, empty: a build of a folder with none removes the script.
+  // cmake writes for that. The one planted here writes a file, so a row shows whether it
+  // ran. A build without the list of stamps, which Visual Studio's generators alone
+  // write, runs none. The cache is empty, as tree_of's: a build of a folder with none
+  // removes the script.
   bench.check("Live.cpp/Builder, the folders checked first", [](Rows &rows) {
     const std::filesystem::path build = planted(rows, {}) / "build";
     const std::filesystem::path files = build / "CMakeFiles";

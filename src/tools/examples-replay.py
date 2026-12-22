@@ -50,10 +50,9 @@ from harness import PROBLEM  # noqa: E402 (the tests' folder is no package)
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "projects"
 COPY = "re-"           # a copy's name: re-<example>
-# For a frame, or the run's end. A line waits while the ide makes a new project's desk, a
-# command a frame and some 150 of them: 100 seconds on a laptop's GPU that hosts ten
-# projects beside check.py full's sweep, and more than the two minutes this was once
-# anything else runs there too.
+# For a frame, or the run's end. A line waits while the ide makes a new project's desk,
+# some 150 commands at one a frame. That took 100 seconds on a laptop's GPU hosting ten
+# projects beside check.py full's sweep, and two minutes with more running there.
 TIMEOUT_S = 600
 POLL_S = 0.01
 FRAMES_A_LINE = 3      # at least, from one line to the next
@@ -68,7 +67,7 @@ STAGES = {"v": ".vert", "c": ".tesc", "e": ".tese", "g": ".geom", "f": ".frag"}
 # What the ide keeps of a person's session: the file each desk keeps of itself beside
 # its view's, which it would come by; the projects it left hosted, which the start
 # view's keeps, and it would host again; and its font's zoom, which the library's part
-# keeps, as lines typed into a terminal zoomed far in did not all run.
+# keeps. Lines typed into a terminal zoomed far in did not all run.
 SESSION_FILES = ("desk.log", "hosted.log", "font.ini")
 SETUP = f"""view add ide {ROOT}/src/runtime/recipes/vulpen/ide/view.vlp
 node add cli.snapshot recipe=snapshot
