@@ -1,6 +1,7 @@
 #include "runtime/Runtime.cpp"
 
 #include "tools/bench/Bench.h"
+#include "tools/bench/Gpu.h"
 #include "tools/bench/Worlds.h"
 
 #include <algorithm>
@@ -379,8 +380,11 @@ void cases(Bench &bench) {
   // says it crashed while its process is gone, and so while it names this very process,
   // as quit restart's vulpen runs in the old one's place on Linux; one naming no process,
   // whatever number another key holds, says nothing. Each run takes the mark over and
-  // takes it away as it ends.
+  // takes it away as it ends. Each run makes its device as vulpen does, so on lavapipe
+  // alone, and never on this machine's own GPU and screen.
   bench.check("Runtime.cpp/a run", [](Rows &rows) {
+    if (!on_lavapipe(rows) || !on_display(rows))
+      return;
     struct Scenario {
       std::string_view said;
       std::vector<std::string> projects; // copied into the folder, by their paths
