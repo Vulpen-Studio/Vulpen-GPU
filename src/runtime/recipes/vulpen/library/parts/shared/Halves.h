@@ -638,6 +638,34 @@ inside_room(const VP::View &view,
   return inside;
 }
 
+// The share of their size the panels in the way keep as a panel's seam moves out to an
+// edge: all, or what takes half of the room left past it, up to the next seam not inside
+// or the whole's end, so the panel giving the room is never left a sliver (F-366).
+inline float kept_share(const VP::View &view,
+                        std::span<const std::pair<float, std::string>> inside,
+                        glm::length_t along,
+                        std::size_t side,
+                        std::pair<float, float> was_edge,
+                        CutReader read) {
+  float share = 1.0f;
+  for (const auto &[lay, seam] : inside) {
+    std::vector<std::string> past = bounds_of(view, seam, along, side, read);
+    if (const VP::Connection *const seats = connection_from(view, seam, half_ports[side]))
+      for (const VP::Endpoint &to : seats->to)
+        if (to.port == area_port)
+          seams_along(view, to.node, along, read, past);
+    const auto [was, edge] = was_edge;
+    float left = side == 1 ? 1.0f - edge : edge;
+    for (const std::string &split : past)
+      if (std::ranges::find(inside, split, [](const auto &in) { return in.second; }) ==
+          inside.end())
+        left = std::min(left, (read(view, split)->ratio - edge) * (side == 1 ? 1 : -1));
+    if (left > 0.0f)
+      share = std::min(share, left / 2 / std::abs(lay - was));
+  }
+  return share;
+}
+
 // A seam a push moved in a room with no size, inside the room a panel got back past a
 // bound that cut no seam before, at the room's end: once a room has size, it moves on to
 // the ratio it was pushed toward and the share of that room the bound's new seam takes,
@@ -650,16 +678,16 @@ struct Owed {
   float left = 0.0f; // where the push left it
 };
 
-// On one side of a panel along an axis, 1 its high one, the seam bounding it moves out
-// to the edge given; first each seam past it that lay inside the room the panel gets
-// back, as one dragged into it while the panel hid, moves out as far as that bound did,
-// so the panels between keep their size, in the way, and the one past that seam, which
-// took the room, gives it back (F-366, the lead's pick). The farthest first, each as far
-// as a drag would go, so where the room is too small the panel that took it keeps a
-// cell. A seam in the way lies past the panel's own once the line set that back, so its
-// drag may stop short of a cell from it: the fit after the push gives each panel in the
-// way its cell. A seam past it that lay outside that room stays, as one neither taking
-// it nor in the way. Given owed, the room has no size: the seam's share is owed (Owed).
+// On one side of a panel along an axis, 1 its high one, the seam bounding it moves out to
+// the edge given; first each seam past it that lay inside the room the panel gets back,
+// as one dragged into it while the panel hid, moves out as far as that bound did, so the
+// panels between keep their size, in the way, and the one past that seam, which took the
+// room, gives it back (F-366, the lead's pick), to half of what is left (kept_share). The
+// farthest first, each as far as a drag would go, so where the room is too small the
+// panel that took it keeps a cell. A seam in the way lies past the panel's own once the
+// line set that back, so its drag may stop short of a cell from it: the fit after the
+// push gives each panel in the way its cell. A seam past it that lay outside that room
+// stays. Given owed, the room has no size: the seam's share is owed (Owed).
 inline void push_side(VP::View &view,
                       std::string_view bar,
                       std::pair<glm::length_t, std::size_t> along_side,
@@ -689,13 +717,16 @@ inline void push_side(VP::View &view,
           ? static_cast<float>(seam_width) / static_cast<float>(wide - seam_width)
           : 0.0f;
   const float shift = edge - was + (side == 1 ? seam : -seam);
-  if (side == 1 ? edge > was : edge < was)
-    for (const auto &[lay, taken] :
-         inside_room(view, bounds, along, side, {was, edge}, before, read)) {
-      push_seam(view, taken, lay + shift, side, room, cell, read, write, pushed);
+  if (side == 1 ? edge > was : edge < was) {
+    const auto inside = inside_room(view, bounds, along, side, {was, edge}, before, read);
+    const float lost = 1.0f - kept_share(view, inside, along, side, {was, edge}, read);
+    for (const auto &[lay, taken] : inside) {
+      const float to = lay + shift - (lay - was) * lost;
+      push_seam(view, taken, to, side, room, cell, read, write, pushed);
       if (const std::optional<Cut> cut = read(view, taken); owes && owed && cut)
-        owed->push_back({taken, along, side, lay + shift, cut->ratio});
+        owed->push_back({taken, along, side, to, cut->ratio});
     }
+  }
   push_seam(view, bounds.front(), edge, side, room, cell, read, write, pushed);
 }
 
