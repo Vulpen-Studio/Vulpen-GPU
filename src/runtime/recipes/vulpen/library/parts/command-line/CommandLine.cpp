@@ -2528,7 +2528,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // typed one by one.
   void submit(VP::Cook &frame) {
     ++_sent;
-    const std::string line = typed_over(frame, std::exchange(_field.line, {}));
+    const std::string line =
+        typed_over(frame, asked_whole(std::exchange(_field.line, {})));
     _field.caret = 0;
     _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
     if (line.find_first_not_of(" \n") == std::string::npos)
@@ -2577,6 +2578,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _field.line = untagged(ran.substr(0, head) + ' ', talks());
       _field.caret = _field.line.size();
     }
+  }
+
+  // A line of a sticky word as it is sent: without the blanks and breaks after its last
+  // word, so breaks alone after the head ask nothing, as the head alone does, rather than
+  // a turn of claude with no words; and a blank after a head a break follows, as the port
+  // parts words at blanks alone, so ai #3 goes to #3 whatever row its words start on.
+  std::string asked_whole(std::string line) const {
+    if (sticky_head(line) == 0)
+      return line;
+    line.resize(line.find_last_not_of(" \n") + 1);
+    if (const std::size_t head = sticky_head(line);
+        head < line.size() && line[head] != ' ')
+      line.insert(head, 1, ' ');
+    return line;
   }
 
   // A line whose kept sticky head, as ai #2, a person typed a command of the sticky word

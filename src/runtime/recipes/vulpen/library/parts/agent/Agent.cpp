@@ -1704,15 +1704,15 @@ class Agent final : public VP::Operator {
   // whose enter runs the line as theirs, past this guard (F-333), and never ends the
   // person's run or sources a file of lines unless they allowed it, as the bridge asks
   // them first (A00). Its words part as the engine parts them, and type, which runs the
-  // rest of a line as typed, is looked past, so neither a tab nor type hides what a line
-  // does.
+  // rest of a line as typed, is looked past, and so is an empty word, which type leaves
+  // out, so neither a tab nor type nor "" hides what a line does (F-386).
   std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (const Chat *const chat = _chats.of_turn(turn);
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
       return "that turn was stopped";
     bool first = true;
     for (const std::string_view word : VP::words_in(line)) {
-      if (first && (word.ends_with(':') || word == "type"))
+      if (first && (word.ends_with(':') || word == "type" || VP::unquoted(word).empty()))
         continue;
       if (word == _name ||
           (first && (word == "ai" || word == "input" ||

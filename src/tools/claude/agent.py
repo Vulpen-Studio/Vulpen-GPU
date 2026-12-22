@@ -2965,10 +2965,11 @@ def mailbox() -> Path:
 
 def command_words(line: str) -> list[str]:
     """A line's words from its command on: parted where the engine parts them
-    (runtime/Text.h's words_in), the views it names and type, which runs the rest of the
-    line as typed, looked past, as the part's guard looks past them."""
+    (runtime/Text.h's words_in), the views it names, type, which runs the rest of the
+    line as typed, and "", an empty word type leaves out, looked past, as the part's
+    guard looks past them."""
     words = [word for word in re.split(r"[ \t\r]+", line) if word]
-    while words and (words[0].endswith(":") or words[0] == "type"):
+    while words and (words[0].endswith(":") or words[0] in ("type", '""')):
         words = words[1:]
     return words
 
