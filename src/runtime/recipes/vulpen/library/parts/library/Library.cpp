@@ -287,8 +287,6 @@ class Library final : public VP::Operator {
     return folder;
   }
 
-  // A new node's name: free in the view, inside a node the view has when it holds a dot,
-  // and naming a folder that is not there yet, since the node's folder is its own.
   // A drop's name when the line gives none: the recipe's, as its word or its path ends,
   // numbered on while the view has a node or a folder of it, as camera2.
   static std::string
@@ -337,6 +335,8 @@ class Library final : public VP::Operator {
     }
   }
 
+  // A new node's name: free in the view, inside a node the view has when it holds a dot,
+  // and naming a folder that is not there yet, since the node's folder is its own.
   static void
   check_new(VP::Call &call, const std::filesystem::path &view, std::string_view name) {
     if (!VP::is_path(name))
@@ -555,19 +555,18 @@ class Library final : public VP::Operator {
                                  const Inner &inner,
                                  std::string_view recipe) {
     if (inner.name.empty())
-      return recipe.empty() ? std::string() : sendable("recipe", recipe);
+      return recipe.empty() ? std::string() : std::format(" recipe={}", recipe);
     const std::string_view used =
         std::string_view(inner.node.recipe)
             .substr(0, inner.node.recipe.find(fingerprint_mark));
     if (used.empty())
       return {};
     if (used.size() < inner.node.recipe.size())
-      return sendable("recipe", inner.node.recipe);
-    return sendable("recipe",
-                    std::format("{}{}{}",
-                                used,
-                                fingerprint_mark,
-                                fingerprint(files, copy_inside(copy, inner.name))));
+      return std::format(" recipe={}", inner.node.recipe);
+    return std::format(" recipe={}{}{}",
+                       used,
+                       fingerprint_mark,
+                       fingerprint(files, copy_inside(copy, inner.name)));
   }
 
   // The edits that add a copy's nodes under root, each with its recipe word, and join the
@@ -577,11 +576,14 @@ class Library final : public VP::Operator {
                                        std::string_view root,
                                        std::string_view recipe) {
     std::vector<std::string> lines;
-    for (const Inner &inner : copy.nodes)
+    for (const Inner &inner : copy.nodes) {
+      const std::string node = outer_name(root, inner.name);
       lines.push_back(std::format("node add {}{}{}",
-                                  outer_name(root, inner.name),
+                                  node,
                                   recipe_word(files, copy, inner, recipe),
                                   words_of(inner.node, inner.node.params, false)));
+      std::ranges::move(set_lines(node, inner.node.params), std::back_inserter(lines));
+    }
     for (const VP::Connection &connection : copy.connections)
       lines.push_back(connect_line(root, connection));
     return lines;
@@ -797,14 +799,15 @@ class Library final : public VP::Operator {
       lines.push_back(std::format("node remove keep {}", outer_name(root, inner->name)));
     for (const Inner &inner : fresh.nodes) {
       const Inner *const before = mine.find(inner.name);
-      lines.push_back(std::format(
-          "node {} {}{}{}",
-          before ? "set" : "add",
-          outer_name(root, inner.name),
-          recipe_word(files, fresh, inner, recipe),
-          words_of(inner.node,
-                   before ? kept_params(inner.node, before->node) : inner.node.params,
-                   before != nullptr)));
+      const std::string node = outer_name(root, inner.name);
+      const std::vector<VP::Param> params =
+          before ? kept_params(inner.node, before->node) : inner.node.params;
+      lines.push_back(std::format("node {} {}{}{}",
+                                  before ? "set" : "add",
+                                  node,
+                                  recipe_word(files, fresh, inner, recipe),
+                                  words_of(inner.node, params, before != nullptr)));
+      std::ranges::move(set_lines(node, params), std::back_inserter(lines));
     }
     for (const VP::Connection &connection : fresh.connections) {
       std::string line = connect_line(root, connection);

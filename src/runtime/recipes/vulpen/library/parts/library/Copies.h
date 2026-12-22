@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <format>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -266,17 +267,37 @@ std::string fingerprint(VP::FilePort &files, const Copy &copy) {
   return std::format("{:08x}", static_cast<std::uint32_t>(hash ^ (hash >> half_bits)));
 }
 
-// A command's words carry no blanks, so a value holding one cannot be sent.
-std::string sendable(std::string_view key, std::string_view value) {
-  if (value.find_first_of(" \t") != std::string_view::npos)
-    throw std::runtime_error(std::format(
-        "{} {} holds a blank, which a command's word cannot carry", key, value));
-  return std::format(" {}={}", key, value);
+// Whether a word of node add or node set holds the value: none with a blank, which parts
+// the words.
+bool one_word(std::string_view value) {
+  return value.find_first_of(VP::blanks) == std::string_view::npos;
 }
 
-// A node's words as node add or node set takes them, with these params, but its recipe,
-// which a drop and a sync name themselves, and its log, which is the view's to set (V02).
-// Set gives each word the node lacks empty, so it clears it.
+// The lines setting the params no word of node add holds, in quotes, which param set
+// takes off (F-387); one of a node inside the recipe the node uses is set on that node.
+std::vector<std::string> set_lines(std::string_view node,
+                                   std::span<const VP::Param> params) {
+  std::vector<std::string> lines;
+  for (const VP::Param &param : params) {
+    if (one_word(param.value))
+      continue;
+    const std::string_view key = param.key;
+    const std::size_t dot = key.rfind('.');
+    lines.push_back(dot == std::string_view::npos
+                        ? std::format("param set {} {} \"{}\"", node, key, param.value)
+                        : std::format("param set {}.{} {} \"{}\"",
+                                      node,
+                                      key.substr(0, dot),
+                                      key.substr(dot + 1),
+                                      param.value));
+  }
+  return lines;
+}
+
+// A node's words as node add or node set takes them, with these params but those
+// set_lines sets, and without its recipe, which a drop and a sync name themselves, and
+// its log, which is the view's to set (V02). Set gives each word the node lacks empty, so
+// it clears it.
 std::string words_of(VP::Node node, std::vector<VP::Param> params, bool set) {
   node.params = std::move(params);
   const std::vector<VP::Word> given = VP::words_of(node);
@@ -286,8 +307,8 @@ std::string words_of(VP::Node node, std::vector<VP::Param> params, bool set) {
       continue;
     bool any = false;
     for (const VP::Word &word : given)
-      if (word.key == key) {
-        words += sendable(key, word.value);
+      if (word.key == key && one_word(word.value)) {
+        words += std::format(" {}={}", key, word.value);
         any = true;
       }
     if (set && !any)
