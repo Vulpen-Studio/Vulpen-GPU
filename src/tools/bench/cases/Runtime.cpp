@@ -1,6 +1,7 @@
 #include "runtime/Runtime.cpp"
 
 #include "tools/bench/Bench.h"
+#include "tools/bench/Gpu.h"
 #include "tools/bench/Worlds.h"
 
 #include <chrono>
@@ -342,8 +343,11 @@ void cases(Bench &bench) {
   // on bench.py's own display where a view draws into one: what each logs, numbered in
   // order, and how it exits. A script's lines run before the first frame and a restart's
   // after them, a failing one ending no run; the view vulpen starts with fails loud on
-  // any error, as a gpu.ini naming no kind stops the run.
+  // any error, as a gpu.ini naming no kind stops the run. Each run makes its device as
+  // vulpen does, so on lavapipe alone, and never on this machine's own GPU and screen.
   bench.check("Runtime.cpp/a run", [](Rows &rows) {
+    if (!on_lavapipe(rows) || !on_display(rows))
+      return;
     struct Scenario {
       std::string_view said;
       std::vector<std::string> projects; // copied into the folder, by their paths

@@ -205,15 +205,22 @@ template <class Body> void on_gpu(Rows &rows, Body &&body) {
   });
 }
 
+// Whether bench.py gave a display of its own, the only one a bench opens a window on;
+// else one row saying it gave none, for a check that opens its window itself, as a run.
+inline bool on_display(Rows &rows) {
+  const char *const screen = std::getenv("DISPLAY");
+  if (screen != nullptr && *screen != '\0')
+    return true;
+  rows.row("?? needs a display: bench.py starts Xvfb where it is installed");
+  return false;
+}
+
 // Body's rows with a window on the display bench.py's Xvfb gives, which no person sees,
 // on the check's device, which presents to it on lavapipe; or none, with one row saying
 // why, as where Xvfb is not installed.
 template <class Body> void on_window(Rows &rows, Body &&body) {
-  const char *const screen = std::getenv("DISPLAY");
-  if (screen == nullptr || *screen == '\0') {
-    rows.row("?? needs a display: bench.py starts Xvfb where it is installed");
+  if (!on_display(rows))
     return;
-  }
   on_gpu(rows, [&](Gpu &gpu) {
     constexpr VkExtent2D size{640, 480};
     std::unique_ptr<Desktop> desktop;
