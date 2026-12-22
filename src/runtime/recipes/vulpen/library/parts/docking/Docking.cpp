@@ -80,6 +80,9 @@ constexpr std::string_view shown_switch = "switch.shown";
 constexpr std::string_view stack_recipe = "stack";
 constexpr std::string_view panel_recipe = "panel";
 constexpr std::string_view dock_recipe = "dock";
+// The recipe of a bar, which between a docking's area and what it seats leaves a side of
+// that room free, as the seams the desks are framed by.
+constexpr std::string_view bar_recipe = "bar";
 // An editor's param naming the file it shows.
 constexpr std::string_view file_param = "file";
 // The previews drawing pins a move added, in an output panel of their own, as a pin's
@@ -1167,7 +1170,64 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _seats->cooks = _cooks;
   }
 
-  // From the dock its area's connection hands the same Rect, the outermost, as far down
+  // The connection handing on the room its seats sit in: its area's own, or, past each
+  // bar that leaves a side of that room free, as the seams framing the desks, the last
+  // one's rest; and, given where to, that room's Rect, each bar's rest of it. A panel's
+  // own bar, named for its panel, is a seat, no frame. None for a docking with no area.
+  const VP::Connection *room_of(const VP::View &view,
+                                VP_VIEW::Rect *area = nullptr,
+                                glm::uvec2 cell = {}) const {
+    const VP::Connection *room = feeding(view, _name);
+    for (std::size_t past = 0; room && past < view.nodes.size(); ++past) {
+      const VP::Node *framing = nullptr;
+      for (const VP::Endpoint &to : room->to)
+        if (const VP::Node *const node = node_in(view, to.node);
+            node && to.port == area_port && node->recipe == bar_recipe &&
+            !to.node.ends_with(bar_node))
+          framing = node;
+      const VP::Connection *const rest =
+          framing ? connection_from(view, framing->name, rest_port) : nullptr;
+      if (!rest)
+        break;
+      if (area)
+        *area = rest_of(*framing, *area, cell);
+      room = rest;
+    }
+    return room;
+  }
+
+  // What a bar leaves of an area as its rest, as the bar part lays it out (RV09): past
+  // its strip, size text cells along its edge's axis, a size under 1 that share of a
+  // one-cell bar, and past a seam's width where it parts the two; by its params, or the
+  // bar recipe's own where it sets none. A size that is no count, which the bar itself
+  // refuses, is none here, since a cast of it is undefined.
+  static VP_VIEW::Rect rest_of(const VP::Node &bar, VP_VIEW::Rect area, glm::uvec2 cell) {
+    const std::string_view edge = param_value(bar, "edge");
+    const std::string_view written = param_value(bar, "size");
+    const glm::length_t along = edge == "left" || edge == "right" ? 0 : 1;
+    const float asked = written.empty() ? 1.0f : number<float>(written);
+    const float size = asked >= 0.0f ? asked : 0.0f;
+    const std::uint32_t whole = area.extent[along];
+    const std::uint32_t one = bar_length(1, cell[along], whole);
+    const std::uint32_t length =
+        size < 1.0f
+            ? std::min(
+                  whole,
+                  static_cast<std::uint32_t>(std::lround(size * static_cast<float>(one))))
+            : bar_length(size >= 4294967296.0f ? ~0u : static_cast<std::uint32_t>(size),
+                         cell[along],
+                         whole);
+    const std::uint32_t parted =
+        param_value(bar, "seam") == "yes"
+            ? std::min(whole - length, static_cast<std::uint32_t>(seam_width))
+            : 0u;
+    area.extent[along] = whole - length - parted;
+    if (edge != "bottom" && edge != "right")
+      area.offset[along] += static_cast<std::int32_t>(length + parted);
+    return area;
+  }
+
+  // From the dock its room's connection hands the same Rect, the outermost, as far down
   // as docks go; then the buttons, in the order the view lists the panels, as they
   // changed.
   void seat_all(const VP::View &view, glm::uvec2 cell) {
@@ -1175,12 +1235,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _seams.clear();
     _framed_for.reset();
     _outermost.clear();
-    if (const VP::Connection *const root = feeding(view, _name))
+    VP_VIEW::Rect area = *_area;
+    if (const VP::Connection *const root = room_of(view, &area, cell))
       for (const VP::Endpoint &to : root->to)
         if (to.node != _name) {
           if (to.port == area_port && to.node.ends_with(split_node))
             _outermost = seated_by(to.node);
-          seat(view, to, *_area, cell);
+          seat(view, to, area, cell);
         }
     std::ranges::stable_sort(_seated, {}, &Seated::listed);
     _seats->seated = _seated;
@@ -3421,7 +3482,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::View &view = *call.view(_view);
     std::vector<std::string> docks;
     std::size_t first_panel = view.nodes.size();
-    if (const VP::Connection *const root = feeding(view, _name))
+    if (const VP::Connection *const root = room_of(view))
       for (const VP::Endpoint &to : root->to)
         if (to.node != _name)
           nest(view, to, docks, first_panel);
@@ -3540,7 +3601,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::string room;
   };
   Outermost outermost_of(const VP::View &view) const {
-    if (const VP::Connection *const room = feeding(view, _name))
+    if (const VP::Connection *const room = room_of(view))
       for (const VP::Endpoint &to : room->to)
         if (to.port == area_port && to.node.ends_with(split_node))
           return {.split = to.node, .room = room->name};
@@ -3583,7 +3644,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       axes[at] = axis.empty() ? "x" : axis;
       ratios[at] = ratio.empty() ? "0.5" : ratio;
     }
-    const std::string room = feeding(view, _name)->name;
+    const std::string room = room_of(view)->name;
     for (const VP::Connection &connection : moving)
       send(call, std::format("disconnect {}", connection.name));
     for (VP::Connection connection : moving) {
@@ -3761,7 +3822,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::string panel = holder ? holder->panel : named;
     const VP::Node *const own = node_in(view, panel);
     const VP::Endpoint start{panel + std::string(bar_node), std::string(area_port)};
-    const VP::Connection *const root = feeding(view, _name);
+    const VP::Connection *const root = room_of(view);
     if (!own || own->recipe != panel_recipe || !feeding(view, start.node) || !root)
       throw std::runtime_error(
           std::format("{} is no panel {} seats, nor a node one holds; ls lists the nodes",
