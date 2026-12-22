@@ -1,0 +1,279 @@
+# The rows on Windows of src/runtime/recipes/vulpen/library/parts/shared/Words.h, where they differ from Words.rec's (src/tools/bench/bench.py).
+
+## Words.h/wrap_end
+"\xc3\xa9\xc3\xa9" from 0, room 3 -> 2
+"\xe2\x82\xac" from 0, room 1 -> 3
+"a\xc3\xa9" from 0, room 1 -> 1
+"a\xc3\xa9" from 0, room 2 -> 1
+"a\xe2\x82\xac" from 0, room 2 -> 1
+"a\xe2\x82\xac" from 0, room 3 -> 1
+"ab\xc3\xa9" from 1, room 2 -> 2
+(" ", 1, 0) -> 1
+(" ", 1, 1) -> 1
+(" ", 1, 18446744073709551614) -> 1
+(" ", 1, 65536) -> 1
+(" ", 256, 1) -> throws out_of_range: "invalid string_view position"
+(" ", 7, 1) -> throws out_of_range: "invalid string_view position"
+(" a", 0, 1) -> 1
+(" a", 1, 1) -> 2
+(" a", 1, 256) -> 2
+(" a", 1, 7) -> 2
+(" a", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+(" a", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("", 0, 1) -> 0
+("", 1, 1) -> throws out_of_range: "invalid string_view position"
+("", 1, 256) -> throws out_of_range: "invalid string_view position"
+("", 1, 7) -> throws out_of_range: "invalid string_view position"
+("", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("#", 1, 0) -> 1
+("#", 1, 1) -> 1
+("#", 1, 18446744073709551614) -> 1
+("#", 1, 65536) -> 1
+("#", 256, 1) -> throws out_of_range: "invalid string_view position"
+("#", 7, 1) -> throws out_of_range: "invalid string_view position"
+(",", 0, 1) -> 1
+(",", 1, 1) -> 1
+(",", 1, 256) -> 1
+(",", 1, 7) -> 1
+(",", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+(",", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("-1", 0, 1) -> 1
+("-1", 1, 1) -> 2
+("-1", 1, 256) -> 2
+("-1", 1, 7) -> 2
+("-1", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("-1", 65536, 1) -> throws out_of_range: "invalid string_view position"
+(".", 1, 0) -> 1
+(".", 1, 1) -> 1
+(".", 1, 18446744073709551614) -> 1
+(".", 1, 65536) -> 1
+(".", 256, 1) -> throws out_of_range: "invalid string_view position"
+(".", 7, 1) -> throws out_of_range: "invalid string_view position"
+("..", 0, 1) -> 1
+("..", 1, 1) -> 2
+("..", 1, 256) -> 2
+("..", 1, 7) -> 2
+("..", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("..", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("/", 1, 0) -> 1
+("/", 1, 1) -> 1
+("/", 1, 18446744073709551614) -> 1
+("/", 1, 65536) -> 1
+("/", 256, 1) -> throws out_of_range: "invalid string_view position"
+("/", 7, 1) -> throws out_of_range: "invalid string_view position"
+("1", 1, 0) -> 1
+("1", 1, 1) -> 1
+("1", 1, 18446744073709551614) -> 1
+("1", 1, 65536) -> 1
+("1", 256, 1) -> throws out_of_range: "invalid string_view position"
+("1", 7, 1) -> throws out_of_range: "invalid string_view position"
+("\"", 0, 1) -> 1
+("\"", 1, 1) -> 1
+("\"", 1, 256) -> 1
+("\"", 1, 7) -> 1
+("\"", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("\"", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("\\", 1, 0) -> 1
+("\\", 1, 1) -> 1
+("\\", 1, 18446744073709551614) -> 1
+("\\", 1, 65536) -> 1
+("\\", 256, 1) -> throws out_of_range: "invalid string_view position"
+("\\", 7, 1) -> throws out_of_range: "invalid string_view position"
+("\n", 0, 1) -> 1
+("\n", 1, 1) -> 1
+("\n", 1, 256) -> 1
+("\n", 1, 7) -> 1
+("\n", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("\n", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("\na", 1, 0) -> 1
+("\na", 1, 1) -> 2
+("\na", 1, 18446744073709551614) -> 2
+("\na", 1, 65536) -> 2
+("\na", 256, 1) -> throws out_of_range: "invalid string_view position"
+("\na", 7, 1) -> throws out_of_range: "invalid string_view position"
+("\r", 1, 0) -> 1
+("\r", 1, 1) -> 1
+("\r", 1, 18446744073709551614) -> 1
+("\r", 1, 65536) -> 1
+("\r", 256, 1) -> throws out_of_range: "invalid string_view position"
+("\r", 7, 1) -> throws out_of_range: "invalid string_view position"
+("\t", 0, 1) -> 1
+("\t", 1, 1) -> 1
+("\t", 1, 256) -> 1
+("\t", 1, 7) -> 1
+("\t", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("\t", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("\x00", 1, 0) -> 1
+("\x00", 1, 1) -> 1
+("\x00", 1, 18446744073709551614) -> 1
+("\x00", 1, 65536) -> 1
+("\x00", 256, 1) -> throws out_of_range: "invalid string_view position"
+("\x00", 7, 1) -> throws out_of_range: "invalid string_view position"
+("\xc3\xa9", 1, 0) -> 2
+("\xc3\xa9", 1, 1) -> 2
+("\xc3\xa9", 1, 18446744073709551614) -> 2
+("\xc3\xa9", 1, 65536) -> 2
+("\xc3\xa9", 256, 1) -> throws out_of_range: "invalid string_view position"
+("\xc3\xa9", 7, 1) -> throws out_of_range: "invalid string_view position"
+("\xff", 0, 1) -> 1
+("\xff", 1, 1) -> 1
+("\xff", 1, 256) -> 1
+("\xff", 1, 7) -> 1
+("\xff", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("\xff", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("a ", 1, 0) -> 1
+("a ", 1, 1) -> 2
+("a ", 1, 18446744073709551614) -> 2
+("a ", 1, 65536) -> 2
+("a ", 256, 1) -> throws out_of_range: "invalid string_view position"
+("a ", 7, 1) -> throws out_of_range: "invalid string_view position"
+("a b", 1, 0) -> 1
+("a b", 1, 1) -> 2
+("a b", 1, 18446744073709551614) -> 3
+("a b", 1, 65536) -> 3
+("a b", 256, 1) -> throws out_of_range: "invalid string_view position"
+("a b", 7, 1) -> throws out_of_range: "invalid string_view position"
+("a", 0, 0) -> 0
+("a", 0, 1) -> 1
+("a", 0, 18446744073709551614) -> 1
+("a", 0, 65536) -> 1
+("a", 1, 0) -> 1
+("a", 1, 1) -> 1
+("a", 1, 18446744073709551614) -> 1
+("a", 1, 18446744073709551615) -> 0
+("a", 1, 2) -> 1
+("a", 1, 255) -> 1
+("a", 1, 256) -> 1
+("a", 1, 4294967296) -> 1
+("a", 1, 65535) -> 1
+("a", 1, 65536) -> 1
+("a", 1, 7) -> 1
+("a", 18446744073709551614, 0) -> throws out_of_range: "invalid string_view position"
+("a", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("a", 18446744073709551614, 18446744073709551614) -> throws out_of_range: "invalid string_view position"
+("a", 18446744073709551614, 65536) -> throws out_of_range: "invalid string_view position"
+("a", 18446744073709551615, 1) -> throws out_of_range: "invalid string_view position"
+("a", 18446744073709551615, 256) -> throws out_of_range: "invalid string_view position"
+("a", 18446744073709551615, 7) -> throws out_of_range: "invalid string_view position"
+("a", 2, 1) -> throws out_of_range: "invalid string_view position"
+("a", 2, 256) -> throws out_of_range: "invalid string_view position"
+("a", 2, 7) -> throws out_of_range: "invalid string_view position"
+("a", 255, 1) -> throws out_of_range: "invalid string_view position"
+("a", 255, 256) -> throws out_of_range: "invalid string_view position"
+("a", 255, 7) -> throws out_of_range: "invalid string_view position"
+("a", 256, 0) -> throws out_of_range: "invalid string_view position"
+("a", 256, 1) -> throws out_of_range: "invalid string_view position"
+("a", 256, 18446744073709551614) -> throws out_of_range: "invalid string_view position"
+("a", 256, 65536) -> throws out_of_range: "invalid string_view position"
+("a", 4294967296, 1) -> throws out_of_range: "invalid string_view position"
+("a", 4294967296, 256) -> throws out_of_range: "invalid string_view position"
+("a", 4294967296, 7) -> throws out_of_range: "invalid string_view position"
+("a", 65535, 1) -> throws out_of_range: "invalid string_view position"
+("a", 65535, 256) -> throws out_of_range: "invalid string_view position"
+("a", 65535, 7) -> throws out_of_range: "invalid string_view position"
+("a", 65536, 0) -> throws out_of_range: "invalid string_view position"
+("a", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("a", 65536, 18446744073709551614) -> throws out_of_range: "invalid string_view position"
+("a", 65536, 65536) -> throws out_of_range: "invalid string_view position"
+("a", 7, 0) -> throws out_of_range: "invalid string_view position"
+("a", 7, 1) -> throws out_of_range: "invalid string_view position"
+("a", 7, 18446744073709551614) -> throws out_of_range: "invalid string_view position"
+("a", 7, 65536) -> throws out_of_range: "invalid string_view position"
+("a.b", 1, 0) -> 1
+("a.b", 1, 1) -> 2
+("a.b", 1, 18446744073709551614) -> 3
+("a.b", 1, 65536) -> 3
+("a.b", 256, 1) -> throws out_of_range: "invalid string_view position"
+("a.b", 7, 1) -> throws out_of_range: "invalid string_view position"
+("a=b", 0, 1) -> 1
+("a=b", 1, 1) -> 2
+("a=b", 1, 256) -> 3
+("a=b", 1, 7) -> 3
+("a=b", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("a=b", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("a\n", 1, 0) -> 1
+("a\n", 1, 1) -> 2
+("a\n", 1, 18446744073709551614) -> 2
+("a\n", 1, 65536) -> 2
+("a\n", 256, 1) -> throws out_of_range: "invalid string_view position"
+("a\n", 7, 1) -> throws out_of_range: "invalid string_view position"
+("a\nb", 0, 1) -> 1
+("a\nb", 1, 1) -> 2
+("a\nb", 1, 256) -> 3
+("a\nb", 1, 7) -> 3
+("a\nb", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("a\nb", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("a\r\n", 0, 1) -> 1
+("a\r\n", 1, 1) -> 2
+("a\r\n", 1, 256) -> 3
+("a\r\n", 1, 7) -> 3
+("a\r\n", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("a\r\n", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("a\x00b", 0, 1) -> 1
+("a\x00b", 1, 1) -> 2
+("a\x00b", 1, 256) -> 3
+("a\x00b", 1, 7) -> 3
+("a\x00b", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("a\x00b", 65536, 1) -> throws out_of_range: "invalid string_view position"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), 0, 1) -> 1
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), 1, 1) -> 2
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), 1, 256) -> 257
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), 1, 7) -> 8
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), 65536, 1) -> throws out_of_range: "invalid string_view position"
+("ab", 0, 1) -> 1
+("ab", 1, 1) -> 2
+("ab", 1, 256) -> 2
+("ab", 1, 7) -> 2
+("ab", 18446744073709551614, 1) -> throws out_of_range: "invalid string_view position"
+("ab", 65536, 1) -> throws out_of_range: "invalid string_view position"
+holds: a row wrapped from a character on ends past it, within the text; cut where no blank is, at a character's start, within its room but for a character wider than it, over 268 rows
+~("", 13601932485896896357, 3) -> throws out_of_range: "invalid string_view position"
+~("", 5, 6572700917289733183) -> throws out_of_range: "invalid string_view position"
+~("", 6679578297448273579, 2) -> throws out_of_range: "invalid string_view position"
+~("", 7289558646227742168, 10381940134222950256) -> throws out_of_range: "invalid string_view position"
+~("", 864259163829258639, 18446744073709551602) -> throws out_of_range: "invalid string_view position"
+~("", 9, 13938433795623476111) -> throws out_of_range: "invalid string_view position"
+~("#-,", 17694273524072272185, 15) -> throws out_of_range: "invalid string_view position"
+~("#\xa9=,\\\t\xff", 4, 5) -> 7
+~("-\xff\rz\xc3\xa9=\x00A-", 18446744073709551603, 18446744073709551611) -> throws out_of_range: "invalid string_view position"
+~(".0A\xff/\x00.", 12812888265919085436, 16227035295113894055) -> throws out_of_range: "invalid string_view position"
+~("/\n_\n\n\r##", 11, 8) -> throws out_of_range: "invalid string_view position"
+~("/\t\n.A-,\xff\xff", 17038630360335520981, 10) -> throws out_of_range: "invalid string_view position"
+~("0.\\\t\n\r\"\t=,", 2, 5) -> 7
+~("9/A\x00=", 18446744073709551602, 14) -> throws out_of_range: "invalid string_view position"
+~("9\xff\x000A9\xff", 6, 7219386303232341248) -> 7
+~("=\r0\xc3 A\n\x00#\r\xff", 18446744073709551605, 15312602545136763538) -> throws out_of_range: "invalid string_view position"
+~("A=z z\n\n0./\t", 18446744073709551600, 12) -> throws out_of_range: "invalid string_view position"
+~("A\n", 15101231391618149320, 18446744073709551601) -> throws out_of_range: "invalid string_view position"
+~("\"", 3415020952583255254, 18446744073709551602) -> throws out_of_range: "invalid string_view position"
+~("\"\n_\xff\xa9\"", 18446744073709551603, 18235435591834705257) -> throws out_of_range: "invalid string_view position"
+~("\"\xc39", 7158640358823568137, 8793155324369462243) -> throws out_of_range: "invalid string_view position"
+~("\"\xff,", 6, 12435360223612136146) -> throws out_of_range: "invalid string_view position"
+~("\\Az\xa99_", 4026424131423762919, 18446744073709551613) -> throws out_of_range: "invalid string_view position"
+~("\\\xa9 \n\xa9 \t", 12873893584830994846, 18446744073709551613) -> throws out_of_range: "invalid string_view position"
+~("\\a0a \\,#9", 15653226111123088260, 10) -> throws out_of_range: "invalid string_view position"
+~("\n", 15693425424824437870, 18446744073709551602) -> throws out_of_range: "invalid string_view position"
+~("\n\"\xc3\r\xff\xa9_a", 6924778627230791353, 2549233630353178842) -> throws out_of_range: "invalid string_view position"
+~("\n\x00\xff\\.\nz0\\9", 6, 3) -> 9
+~("\n\xc3,", 12, 14) -> throws out_of_range: "invalid string_view position"
+~("\r##=\xff9#", 6, 18446744073709551604) -> 7
+~("\raz", 8, 1) -> throws out_of_range: "invalid string_view position"
+~("\t/a\t/0\\ a\xff", 14, 7271870592266165664) -> throws out_of_range: "invalid string_view position"
+~("\t\"/z.A=\t\x00_", 0, 12) -> 10
+~("\t_0Az.", 18446744073709551611, 11022775488631297898) -> throws out_of_range: "invalid string_view position"
+~("\x00\\_0z\\\xc3", 18446744073709551606, 6296934180923607906) -> throws out_of_range: "invalid string_view position"
+~("\xc3\"/  0\n", 18446744073709551601, 10) -> throws out_of_range: "invalid string_view position"
+~("\xc3\"a--_-\n", 5005076835040933510, 13) -> throws out_of_range: "invalid string_view position"
+~("\xc3a\xa9z\x000", 18446744073709551602, 18446744073709551601) -> throws out_of_range: "invalid string_view position"
+~("\xc3z\rz\x00", 18446744073709551603, 18446744073709551600) -> throws out_of_range: "invalid string_view position"
+~("\xff\"A,\r\xc3", 18446744073709551613, 18446744073709551609) -> throws out_of_range: "invalid string_view position"
+~("\xffa\x00\xa9A/\"\xa9\x00,,", 2492617120546528441, 15012292294788255467) -> throws out_of_range: "invalid string_view position"
+~("_#.9\xc3/ \t,", 7667189126678219300, 9192215899723291791) -> throws out_of_range: "invalid string_view position"
+~("_,#", 12, 2) -> throws out_of_range: "invalid string_view position"
+~("_.a\t9a\r_", 5460313356695085992, 14) -> throws out_of_range: "invalid string_view position"
+~("_\\\t.", 15, 16194220577289290641) -> throws out_of_range: "invalid string_view position"
+~("a0\\\x00-", 18446744073709551602, 2827898270084986482) -> throws out_of_range: "invalid string_view position"
+~("a0\xc3", 954057380765983938, 6707459185588454603) -> throws out_of_range: "invalid string_view position"
+~("z-\xff\r_#\x009", 12741169637797641566, 12) -> throws out_of_range: "invalid string_view position"
