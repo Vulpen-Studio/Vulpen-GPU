@@ -92,10 +92,10 @@ WALK_FRAMES = 4
 SETTLE_S = 0.4         # between looks at whether the live build is idle
 SETTLE_ROUNDS = 150
 QUIT_S = 5
-# For the live build a run ends in to end, as a run with no window ends once it does, and
-# says so.
+# For the build a run ends in to end, the live build or quit restart's, as the run ends
+# once it does, and says so in either's words.
 BUILD_S = 600
-WAITS_FOR_BUILD = "a build runs: vulpen ends once it does"
+WAITS_FOR_BUILD = "a build runs: "
 TAIL_LINES = 12
 # Of a restart's or a replay's finding: the answers shown that differ, the lines of each
 # that differ, and the lines the report keeps of a finding.
@@ -458,7 +458,7 @@ class Vulpen:
 
     def ends(self, timeout: float = QUIT_S) -> None:
         """Waits until it ended, timeout at most, or as long as a build may take where it
-        says it waits for its live build: killed then, it would leave that build running
+        says it waits for a build of its: killed then, it would leave that build running
         alone, which holds its log, so on Windows the next run's build of the copy fails
         on it, and on any system builds beside it."""
         try:
