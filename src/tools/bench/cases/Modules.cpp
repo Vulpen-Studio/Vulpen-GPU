@@ -77,7 +77,7 @@ void cases(Bench &bench) {
   bench.check("Modules.cpp/a module the build writes again", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::filesystem::path module =
-        debug_mirror(rows) / "wave" / "wave" / "module.so";
+        debug_mirror(rows) / "wave" / "wave" / module_file;
     if (!std::filesystem::exists(module)) {
       rows.row("no wave module: the debug build makes it");
       return;
@@ -86,7 +86,7 @@ void cases(Bench &bench) {
       Modules modules;
       Names names;
       std::string text;
-      Files::copy(module, folder / "m" / "module.so");
+      Files::copy(module, folder / "m" / module_file);
       text += std::format("before a make: built_at set {}, rewritten {}\n",
                           modules.built_at("copy/m").has_value(),
                           show(modules.rewritten(), names));
@@ -98,9 +98,9 @@ void cases(Bench &bench) {
       text += std::format("after it: built_at set {}, rewritten {}\n",
                           modules.built_at("copy/m").has_value(),
                           show(modules.rewritten(), names));
-      Files::remove(folder / "m" / "module.so");
-      Files::copy(module, folder / "m" / "module.so");
-      std::filesystem::last_write_time(folder / "m" / "module.so",
+      Files::remove(folder / "m" / module_file);
+      Files::copy(module, folder / "m" / module_file);
+      std::filesystem::last_write_time(folder / "m" / module_file,
                                        std::filesystem::file_time_type::clock::now() +
                                            std::chrono::seconds(5));
       text +=
@@ -130,7 +130,7 @@ void cases(Bench &bench) {
   bench.check("Modules.cpp/a module built against other headers", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     const std::filesystem::path module =
-        debug_mirror(rows) / "wave" / "wave" / "module.so";
+        debug_mirror(rows) / "wave" / "wave" / module_file;
     if (!std::filesystem::exists(module)) {
       rows.row("no wave module: the debug build makes it");
       return;
@@ -141,7 +141,7 @@ void cases(Bench &bench) {
     for (std::size_t at = bytes.find(entry); at != std::string::npos;
          at = bytes.find(entry))
       bytes.replace(at, entry.size(), other);
-    Files::save(folder / "old" / "module.so", bytes);
+    Files::save(folder / "old" / module_file, bytes);
     const std::string made = rows.quiet([&] {
       Modules modules;
       return said([&] {
