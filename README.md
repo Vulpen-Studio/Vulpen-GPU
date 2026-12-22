@@ -148,7 +148,8 @@ A project is a view: one manifest, `view.vlp`, and a folder for each node. A nod
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
 - **Data stays on the GPU** from node to node, until C++ reads it back.
-- **Contracts, not copies.** What two nodes share is a contract in `contracts/`: a GLSL struct, or a C++ header both languages read.
+- **C++ runs its own compute.** In `cook`, a node's C++ can call `frame.dispatch(n)` to run its compute shader over `n` invocations: once for each call, so several times in a frame, or not at all. Vulpen places the barriers between the runs.
+- **Contracts, not copies.** What two nodes share is a contract in `contracts/`: a struct that can be written once, in a header both C++ and GLSL include. Vulpen checks that the two agree on it before the first frame.
 - **A small manifest language.** A few words, each with a closed set of values.
 - **Recipes grow by addition.** In the library, the smallest recipes are parts, and a bigger recipe uses smaller ones and connects them, never copying their code.
 
@@ -164,7 +165,7 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 | `triangle-compute` | a wire carrying an image a compute shader fills | image processing, ray tracing as in ray-cubes |
 | `triangle` | C++ in a node, writing a buffer its shaders draw | app or game logic on the CPU |
 | `triangle-points` | nodes inside a node, which the graph shows as one box | a large graph kept readable |
-| `triangle-files` | every file a node of its own: a C++ object between C++ nodes, a contract between C++ and GLSL, a varying between a vertex and a fragment node | parts to swap and reuse |
+| `triangle-files` | every file a node of its own: a C++ object between C++ nodes, a contract C++ and GLSL read from one header, a varying between a vertex and a fragment node | parts to swap and reuse |
 | `triangle-twin` | one header that both C++ and GLSL include | tables and math the CPU and GPU share |
 
 </details>
