@@ -2884,7 +2884,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // The copies a split or a plus added of the kinds a close lets go, each with what it
-  // came with, as a graph's terminal.
+  // came with, as pins' previews.
   void remove_copies(VP::Call &call, std::span<const std::string> going) {
     const auto copies = [&](const auto *chain) {
       std::vector<std::string> names;
@@ -2901,6 +2901,18 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     for (const std::string &terminal : copies(_terminals))
       if (node_in(*call.view(_view), terminal))
         remove_copy(call, terminal, terminals_port);
+    // Pins and decks chain by nothing, so by the kind each was given as it came (F-382).
+    std::vector<VP::Node> outputs;
+    for (const VP::Node &node : call.view(_view)->nodes)
+      if ((node.recipe == pins_recipe || node.recipe == deck_recipe) && owns(node.name) &&
+          _written_read && !node_in(_written, node.name) &&
+          std::ranges::find(going, param_value(node, kind_param)) != going.end())
+        outputs.push_back(node);
+    for (const VP::Node &node : outputs)
+      if (node.recipe == pins_recipe)
+        remove_pins(call, node.name);
+      else
+        remove_deck(call, node.name);
   }
 
   // A terminal's own tab leaves its strip while conversations' tabs stay beside it, as
