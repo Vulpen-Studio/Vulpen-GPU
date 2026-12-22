@@ -999,6 +999,8 @@ class Agent final : public VP::Operator {
     refuse_remote(call.files(), number);
     refuse_missing_bridge();
     const std::string turn = std::format("{}{}-{}", aside_name, remote_word, ++_asides);
+    chat->folder = std::filesystem::path(call.resolved(".")).lexically_normal().string();
+    _held.keep_where(call.files(), number, {.view = chat->view, .folder = chat->folder});
     start(call, turn, *chat, {}, remote_word);
     _chats.started(turn, number);
     receipt(

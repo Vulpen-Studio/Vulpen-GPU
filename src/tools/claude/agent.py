@@ -1327,13 +1327,20 @@ def went_remote(box: Path, turn: str) -> str:
     """The conversation's Claude Code started in the background, on its session, with
     what a turn's is given and Remote Control, but its vulpen tools find the Vulpen
     running from its folder, as a person's own Claude Code does, so a later run's too,
-    and the phone answers what it asks. Its record is kept once the transcript notes the
-    link, with the tree as it found it; else it ends again."""
+    and the phone answers what it asks. Where the folder the person's prompt shows is in
+    no repository, as their home folder, in which Claude Code starts no background
+    session, it works in the tree Vulpen runs from, where those tools find the run too.
+    Its record is kept once the transcript notes the link, with the tree as it found it;
+    else it ends again."""
     fields, blocks = read_turn(box / ".agent" / f"{turn}.turn")
     chat, session = fields.get("chat", "0"), fields.get("session", "")
     transcript = transcript_of(session)
     if transcript is None:
         return f"· claude code keeps no conversation {session} here: #{chat} goes on here"
+    prompt = fields.get("folder", "")
+    moved = "" if top_of(prompt) else top_of(str(box))
+    if moved:  # its hooks, its fence and its tools count from there too
+        fields = {**fields, "folder": moved}
     program, work = claude_program(), work_folder(fields)
     mark, before = transcript.stat().st_size, snapshot(work)
     name, hooked = REMOTE_NAME.format(chat, Path(work).name), REMOTE_TURN.format(chat)
@@ -1363,7 +1370,8 @@ def went_remote(box: Path, turn: str) -> str:
               "top": before[0] if before else "", "tree": before[1] if before else ""}
     written(box.parent / f"{chat}{REMOTE}",
             "".join(f"{key} {value}\n" for key, value in record.items()))
-    return (f"· #{chat} goes on remotely, as {name} in the Claude app, or at {link}; "
+    where = f"; it works in {moved}, as {prompt} is in no git repository" if moved else ""
+    return (f"· #{chat} goes on remotely, as {name} in the Claude app, or at {link}{where}; "
             f"`ai #{chat} /back` brings it here, with what it did there")
 
 
