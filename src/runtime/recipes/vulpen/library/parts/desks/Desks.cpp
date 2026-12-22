@@ -82,6 +82,12 @@ class Desks final : public VP::Operator {
     std::filesystem::path folder;
     std::string focus;
     std::string saved;
+    // The fingerprint of the files of lines it was laid from, which its kept file names:
+    // theirs as they are now would name files changed on disk since, as a pull changes
+    // them under a run, whose lines the desk lacks, and the next start would then take
+    // the kept desk for one laid from them. Empty for a desk a replay brought back, until
+    // its first keep.
+    std::string laid;
     bool unkept = false;
     std::vector<std::string> held;
     std::vector<Part> waiting;
@@ -693,7 +699,8 @@ class Desks final : public VP::Operator {
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
     const std::filesystem::path folder = folder_of(frame, view);
     std::string kept = read ? read_kept(frame, folder) : std::string();
-    const bool current = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
+    std::string laid = fingerprint_of(frame, view);
+    const bool current = !kept.empty() && kept_for(kept) == laid;
     // One holding no line of the desk, as a run wrote it while its view held none, would
     // bring back no node to seat.
     const bool fresh = current && holds_line(kept);
@@ -734,6 +741,7 @@ class Desks final : public VP::Operator {
                 .view = view,
                 .folder = folder,
                 .saved = std::move(kept),
+                .laid = std::move(laid),
                 .held = std::move(laying.held),
                 .waiting = std::move(laying.waiting),
                 .checking = from_kept};
@@ -1062,12 +1070,24 @@ class Desks final : public VP::Operator {
       std::vector<std::string> placed;
       for (const Record &room : _room)
         placed.push_back(std::format("{}.{}.{}", node, room.node, room.key));
-      std::string text =
-          kept_text(own, marks, _leave_recipes, placed, fingerprint_of(frame, desk.view));
-      if (!desk.waiting.empty())
-        text.append(waiting_head);
-      for (const Part &part : desk.waiting)
-        text.append(part.line).append(1, '\n');
+      const auto under = [&](std::string_view print) {
+        std::string text = kept_text(own, marks, _leave_recipes, placed, print);
+        if (!desk.waiting.empty())
+          text.append(waiting_head);
+        for (const Part &part : desk.waiting)
+          text.append(part.line).append(1, '\n');
+        return text;
+      };
+      // A desk a replay brought back another run laid: from the files its kept file
+      // names where that file holds this very desk, as a restart's does; else, as a
+      // log's, from the files as they are.
+      if (desk.laid.empty()) {
+        const std::string kept(kept_for(desk.saved));
+        desk.laid = !kept.empty() && under(kept) == desk.saved
+                        ? kept
+                        : fingerprint_of(frame, desk.view);
+      }
+      std::string text = under(desk.laid);
       if (text == desk.saved)
         continue;
       try {
