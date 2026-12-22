@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
@@ -48,6 +49,12 @@ class Hit final : public VP::Operator {
     const std::string waits = node.param<std::string>("waits");
     check_word("waits", waits, {"yes", "no"});
     _waits = waits == "yes";
+    const std::string twice = node.param<std::string>("twice");
+    check_word("twice", twice, {"maximize", "none"});
+    const std::string name = node.name();
+    _twice = twice == "maximize"
+                 ? std::format("panel maximize {}", name.substr(0, name.rfind('.')))
+                 : std::string();
     _items = &node.input<VP_VIEW::Items>("items");
     _rects = &node.input<VP_VIEW::Rects>("rects");
     _marks = &node.input<VP_VIEW::Rects>("marks");
@@ -72,7 +79,7 @@ class Hit final : public VP::Operator {
         drag_out(frame);
       } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
         if (event.down)
-          press(frame);
+          press(frame, event.presses);
         else
           release(frame);
       } else if (event.kind == VP::Event::Kind::button && event.name == "right" &&
@@ -121,7 +128,7 @@ class Hit final : public VP::Operator {
 
   // The command and the move are copied first, since what it runs may change the Items.
   // A press on a close mark drags nothing.
-  void press(VP::Cook &frame) {
+  void press(VP::Cook &frame, std::uint32_t presses) {
     const std::optional<std::size_t> at = under();
     _moving.clear();
     _grabbing.clear();
@@ -137,7 +144,12 @@ class Hit final : public VP::Operator {
       _moving = item.move;
       _grabbing = item.grab;
     }
-    std::string command = marked ? item.close : item.command;
+    // With twice=maximize, a double click's second press on an Item maximizes the panel
+    // the hit is in, but on its close mark, which sends its close alone, so tab after tab
+    // closed at one place maximizes nothing.
+    std::string command = marked                            ? item.close
+                          : presses == 2 && !_twice.empty() ? _twice
+                                                            : item.command;
     if (command.empty())
       return;
     *_sent_at = (*_rects)[*at];
@@ -196,6 +208,7 @@ class Hit final : public VP::Operator {
   const VP_VIEW::Rects *_rects = nullptr;
   const VP_VIEW::Rects *_marks = nullptr;
   VP_VIEW::Rect *_sent_at = nullptr;   // where the Item whose line it sent last shows
+  std::string _twice;                  // a double click's line, the node after it
   bool _typed = true;                  // a press goes through the terminal's type
   bool _hold = false;                  // it holds the pointer while its Rects show
   bool _waits = false;                 // a press's line waits for a let-go undragged

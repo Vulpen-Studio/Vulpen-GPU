@@ -1853,9 +1853,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // A press on a strip grabs its panel, a drag past a few pixels takes it, and letting go
   // on another panel moves it there, or near an edge of the docks' area beside every
   // panel at that side; a press on its close mark hides it, as its button does, and one
-  // on its plus adds a tab of its kind, as panel move into its own middle. A double
-  // click on a strip, as on one of its tabs, maximizes its panel, and another gives the
-  // others their room back. A seam pressed, which its split's drag moves, moves the
+  // on its plus adds a tab of its kind, as panel move into its own middle; a double click
+  // on a tab maximizes its panel, which the panel's hit sends, as it alone knows a tab's
+  // close mark from the tab. A seam pressed, which its split's drag moves, moves the
   // panels beside it as it goes, their strips and marks with them, as the split works out
   // its ratio, which it sets as it is let go.
   void follow(VP::Cook &frame, const VP::Event &event, glm::uvec2 cell) {
@@ -1929,9 +1929,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         _from = _pointer;
         if (pressed != _seated.end())
           give_keys(frame, pressed->panel);
-        if (pressed != _seated.end() && event.presses == 2)
-          frame.commands().send(
-              std::format("{}: panel maximize {}", _view, pressed->panel));
       } else {
         if (const std::optional<Drop> drop = dropped(cell))
           frame.commands().send_typed(std::format("{}: panel move {} {} {}",

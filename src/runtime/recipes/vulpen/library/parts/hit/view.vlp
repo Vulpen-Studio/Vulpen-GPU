@@ -5,6 +5,8 @@
 # type; with typed=no it sends it as it is. With hold=yes, while its Rects show, presses
 # reach only the nodes inside the one it is in, as for a list dropped over panels. With
 # waits=yes a press's line runs only as it is let go where it was, so a drag runs none.
+# With twice=maximize a double click on an Item, but on its close mark, sends panel
+# maximize of the node the hit is in, as a panel's tab maximizes its panel.
 [manifest]
 version = 1
 
@@ -14,3 +16,4 @@ version = 1
 param = typed=yes
 param = hold=no
 param = waits=no
+param = twice=none

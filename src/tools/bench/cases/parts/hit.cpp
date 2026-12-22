@@ -5,8 +5,10 @@
 #include "tools/bench/Fakes.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,9 +18,10 @@
 // command of the Item shown in it, or its close command on its close mark; the pointer
 // coming onto an Item not current sends its hover; an Item dragged onto another of the
 // same move sends its move with the other's last word, and one pulled off them all its
-// grab, once; a right press sends its menu. A press goes through the terminal's type,
-// where one is registered, at the cook after the press, unless typed=no, which sends it
-// at once.
+// grab, once; a right press sends its menu; with twice=maximize, a double click's second
+// press on an Item, but on its close mark, maximizes the panel the hit is in. A press
+// goes through the terminal's type, where one is registered, at the cook after the press,
+// unless typed=no, which sends it at once.
 
 namespace VP::bench {
 
@@ -29,8 +32,11 @@ using Params = std::vector<std::pair<std::string, std::string>>;
 Event pointer(glm::vec2 at) {
   return {.kind = Event::Kind::pointer, .at = at};
 }
-Event button(std::string name, bool down) {
-  return {.kind = Event::Kind::button, .down = down, .name = std::move(name)};
+Event button(std::string name, bool down, std::uint32_t presses = 1) {
+  return {.kind = Event::Kind::button,
+          .down = down,
+          .name = std::move(name),
+          .presses = down ? presses : 0};
 }
 
 // Four tabs in a row, 20 high: a, with a close mark, a move, a menu and a hover, 0 to 50;
@@ -41,7 +47,9 @@ struct Framed {
   FakeInput input;
   FakeCommands commands;
 
-  explicit Framed(Params params) : node(std::move(params)) {
+  explicit Framed(Params params, std::string name = {}) : node(std::move(params)) {
+    if (!name.empty())
+      node.bind.node_name = std::move(name);
     node.bound();
     node.cook.input_port = &input;
     node.cook.command_port = &commands;
@@ -134,6 +142,34 @@ void cases(Bench &bench) {
     step({pointer({46, 10}), left(true), pointer({54, 10}), left(false)},
          "a pressed and moved 8 pixels onto b");
     step({left(true), left(false)}, "b pressed, current");
+  });
+
+  // A double click's presses in a row, the second and a third, on a tab and on its close
+  // mark, as a person closing tab after tab at one place: with twice=maximize in a panel,
+  // only the second press on the tab itself maximizes the panel; with twice=none none
+  // does; and twice of another word is refused. typed=no, so each line goes at once.
+  bench.check("Hit.cpp/Hit::press, a double click", [](Rows &rows) {
+    for (const std::string_view twice : {"maximize", "none", "half"}) {
+      std::optional<Framed> frame;
+      try {
+        frame.emplace(Params{{"typed", "no"}, {"twice", std::string(twice)}},
+                      "ide.desks.cli.graph-panel.hit");
+      } catch (...) {
+        rows.row(std::format("twice {} -> {}", twice, thrown()));
+        continue;
+      }
+      for (const auto &[x, what] : std::vector<std::pair<float, std::string_view>>{
+               {10.0f, "a"}, {40.0f, "a's close mark"}})
+        for (const std::uint32_t presses : {1u, 2u, 3u})
+          rows.row(std::format("twice {}, {} pressed, presses {} -> {}",
+                               twice,
+                               what,
+                               presses,
+                               frame->cooked({pointer({x, 10.0f}),
+                                              button("left", true, presses),
+                                              button("left", false)},
+                                             rows)));
+    }
   });
 
   // hold=yes, as a list dropped over panels: held at each cook its Rects show, not once

@@ -43,6 +43,21 @@ on further, off them still -> sent []
 on to 15 pixels from the press -> sent ["desk grab a"]
 pulled off every tab -> sent ["desk grab a"]
 
+## Hit.cpp/Hit::press, a double click
+twice half -> throws runtime_error: "param twice = half: maximize or none"
+twice maximize, a pressed, presses 1 -> sent ["peek a", "open a"]
+twice maximize, a pressed, presses 2 -> sent ["panel maximize ide.desks.cli.graph-panel"]
+twice maximize, a pressed, presses 3 -> sent ["open a"]
+twice maximize, a's close mark pressed, presses 1 -> sent ["close a"]
+twice maximize, a's close mark pressed, presses 2 -> sent ["close a"]
+twice maximize, a's close mark pressed, presses 3 -> sent ["close a"]
+twice none, a pressed, presses 1 -> sent ["peek a", "open a"]
+twice none, a pressed, presses 2 -> sent ["open a"]
+twice none, a pressed, presses 3 -> sent ["open a"]
+twice none, a's close mark pressed, presses 1 -> sent ["close a"]
+twice none, a's close mark pressed, presses 2 -> sent ["close a"]
+twice none, a's close mark pressed, presses 3 -> sent ["close a"]
+
 ## Hit.cpp/Hit::release, the Items changed under a press
 c pressed -> sent []; c gone, dragged onto a and let go -> sent ["tab move c a"]
 c's close mark pressed -> sent ["close c"]; c gone, dragged onto a and let go -> sent []
