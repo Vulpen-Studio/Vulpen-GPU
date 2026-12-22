@@ -61,6 +61,9 @@ using VP_VIEW::edge_share;
 using VP_VIEW::even;
 using VP_VIEW::middle;
 using VP_VIEW::sides;
+// The least share of the desk a panel seated beside another leaves of one it covers in
+// part: one it would leave less moves past it whole, so none is left a sliver.
+constexpr float least_left = 1.0f / 16;
 // The ports a panel takes its content's room and tabs at, and the nodes of a stack: its
 // switch, which hands one content the room, and its tabs, which joins theirs.
 constexpr std::string_view rest_port = "rest";
@@ -2226,6 +2229,23 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return place;
   }
 
+  // Where a seat that shows lies along an axis now, as ratios of the whole, a dock that
+  // gives it all bounding nothing: the place a drop's preview lights a share of.
+  static std::pair<float, float>
+  place_now(const VP::View &view, std::string_view seat, glm::length_t along) {
+    std::pair<float, float> place{0.0f, 1.0f};
+    for (std::optional<Seating> seating = seating_of(view, seat); seating;
+         seating = seating_of(view, seating->split))
+      if (const std::optional<Cut> cut = cut_written(view, seating->split);
+          cut && cut->along == along && !seating->gives_none(1 - seating->half)) {
+        if (seating->half == 0)
+          place.second = std::min(place.second, cut->ratio);
+        else
+          place.first = std::max(place.first, cut->ratio);
+      }
+    return place;
+  }
+
   // A share of a seat's place once every panel shows, along an axis, as a ratio of the
   // whole, in the steps param set keeps, so a dock put there divides that place as the
   // share asks; held, of its place in the room a maximize holds, as shown_place says.
@@ -2478,31 +2498,122 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::erase_if(_old_places, [&](const OldPlace &old) { return old.panel == panel; });
   }
 
-  // After a move seated a panel beside a target, the target's seams along the axis, as
-  // shares of the room, move from the place the target had to the one it has now, each
-  // once every panel shows, so what it holds keeps its shares of it, as before a desk
-  // counted in a whole (F-366); held, each in the room a maximize holds, as it is now.
-  void rescale_beside(VP::Call &call,
-                      const std::string &panel,
-                      glm::length_t along,
-                      std::pair<float, float> was,
-                      bool held = false) {
+  // After a line seated a panel beside a target, its dock's seam where its place ends,
+  // the panels under that place alone give it the room, as they give a shown panel its
+  // own back (push_side): one it covers in part gives that part, one it covers whole, or
+  // but for least_left, moves past it at its size, to half of the room left there, which
+  // the next one gives (moved_past), and every other panel keeps its size (F-366). What
+  // hides beside it gives way too (clear_hidden). The fit then gives each panel it moved
+  // a cell.
+  void make_room(VP::Call &call, const std::string &panel) {
     const VP::View &view = *call.view(_view);
-    const std::optional<Seating> seating =
-        seating_of(view, panel + std::string(bar_node));
-    const VP::Connection *const other =
-        seating ? connection_from(view, seating->split, half_ports[1 - seating->half])
-                : nullptr;
-    std::vector<std::pair<std::string, float>> lines;
-    if (other)
+    const std::string bar = panel + std::string(bar_node);
+    const std::optional<Seating> seating = seating_of(view, bar);
+    if (!seating || !connected(view, seating->split, whole_port))
+      return fit(call, {panel}, {});
+    const std::string &split = seating->split;
+    const glm::length_t along = cut_written(view, split)->along;
+    // As the desk lay without the panel: the target in all of its dock's place.
+    VP::View without = view;
+    set_ratio(without, split, seating->half == 0 ? 0.0f : 1.0f);
+    Spots before = spots_of(without);
+    clear_hidden(view, *seating, along);
+    const std::size_t side = 1 - seating->half; // the panel's end its seam is at
+    const bool sized = _room.extent.x > 0 && _room.extent.y > 0;
+    VP::View pushed = view;
+    std::vector<std::pair<std::string, float>> ratios;
+    push_side(pushed,
+              bar,
+              {along, side},
+              seating->ratio,
+              before,
+              sized ? _room : shares_room,
+              sized ? _font->font.cell : glm::uvec2{0, 0},
+              {cut_written, set_ratio},
+              ratios,
+              sized ? nullptr : &_due.owed,
+              moved_past(view, bar, {along, side}, seating->ratio, before));
+    for (const auto &[moved, ratio] : ratios) {
+      send(call, std::format("param set {} ratio {:.3f}", moved, ratio));
+      if (!sized && std::ranges::find(_due.moved, moved) == _due.moved.end())
+        _due.moved.push_back(moved);
+    }
+    fit(call, {panel}, {}, std::move(before));
+  }
+
+  // How far past the edge of a panel's place a seam may lie and move with those under it:
+  // least_left, or, where a panel moved past the edge would keep under half its size, as
+  // far as the next seam that leaves it more, so a small panel beside it moves on too
+  // and one farther out, with more to give, gives the room (F-366).
+  static float moved_past(const VP::View &view,
+                          std::string_view bar,
+                          std::pair<glm::length_t, std::size_t> along_side,
+                          float edge,
+                          const Spots &before) {
+    const auto [along, side] = along_side;
+    const std::vector<std::string> bounds =
+        bounds_of(view, bar, along, side, cut_written);
+    const Spot *const own = bounds.empty() ? nullptr : spot_of(before, bounds.front());
+    if (!own)
+      return least_left;
+    const float way = side == 1 ? 1.0f : -1.0f;
+    const auto inside = [&](float past) {
+      return inside_room(
+          view, bounds, along, side, {own->at, edge + way * past}, before, cut_written);
+    };
+    const auto kept = [&](float past) {
+      return kept_share(view, inside(past), along, side, {own->at, edge}, cut_written);
+    };
+    float past = least_left, best = kept(past);
+    const auto seams = inside(1.0f);
+    for (auto seam = seams.rbegin(); seam != seams.rend() && best < even; ++seam) {
+      const float next = way * (seam->first - edge) + 0.5f / ratio_steps;
+      if (const float share = next > past ? kept(next) : 0.0f; share > best) {
+        past = next;
+        best = share;
+      }
+    }
+    return past;
+  }
+
+  // What hides in the half beside a panel a line seated there: the ratio each dock keeps
+  // and the place each hidden panel had, moved clear of the panel's place, as far as it
+  // is long where that covers them whole, so a show gives the panel back its size. One
+  // it covers in part moves as far as it covers, but gives that part while a maximize
+  // holds, whose end shows them all at once, as if they showed as the line ran (F-366).
+  void clear_hidden(const VP::View &view, const Seating &seated, glm::length_t along) {
+    const auto [low, high] = place_now(view, seated.split, along);
+    const float edge = seated.ratio;
+    const bool first = seated.half == 0;
+    const float past = first ? edge - low : edge - high; // the way the panel pushes
+    const bool all_at_once = maximize_holds(view);
+    // How much of what ends at a point past the panel's place it leaves.
+    const auto left = [&](float at) { return first ? at - edge : edge - at; };
+    Spots docks;
+    std::vector<std::string> panels;
+    if (const VP::Connection *const other =
+            connection_from(view, seated.split, half_ports[1 - seated.half]))
       for (const VP::Endpoint &to : other->to)
-        if (to.port == area_port)
-          std::ranges::move(
-              rescale_seat(
-                  view, to.node, along, was, shown_place(view, to.node, along, held)),
-              std::back_inserter(lines));
-    for (const auto &[split, ratio] : lines)
-      send(call, std::format("param set {} ratio {:.3f}", split, ratio));
+        if (to.port == area_port) {
+          spots_in(view, to.node, whole_place, cut_written, docks);
+          panels_in(view, to.node, panels);
+        }
+    for (const Spot &dock : docks)
+      if (const auto kept = _ratios.find(dock.split);
+          !dock.cuts && kept != _ratios.end() && left(kept->second) <= least_left &&
+          cut_written(view, dock.split)->along == along)
+        kept->second = share_in({0.0f, 1.0f}, kept->second + past);
+    for (OldPlace &old : _old_places) {
+      auto &[from, to] = old.spans[along];
+      float &near = first ? from : to; // its end at the panel, and the other
+      float &far = first ? to : from;
+      if (left(near) >= 0.0f || std::ranges::find(panels, old.panel) == panels.end())
+        continue;
+      const bool whole = left(far) <= least_left;
+      const float moves = whole ? past : all_at_once ? 0.0f : edge - near;
+      far = std::clamp(far + moves, low, high);
+      near = whole ? near + past : edge;
+    }
   }
 
   // The seams along an axis a seat holds, counting in the whole, moved in proportion from
@@ -3355,14 +3466,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // takes the target's place, its halves the two, so every dock stays listed before the
   // panels whose ground it draws first, and a connection is named for what it seats, as
   // the manifest's own are. Beside the dock seating it, the panel goes beside what that
-  // dock seats beside it, in the share beside a dock. The share is of a place once every
-  // panel shows, so a seam seated while a neighbour hides lands where it means once it
-  // shows; in the room a maximize holds, of the place as it is now, and the maximize's
-  // restore moves the seam to the same share of that room once every panel shows
-  // (F-366). A share the line gives is of the dock's place after the move, as the desks'
-  // lines count it; with none, as a drop sends, of the target's before it, where the
-  // drop's preview lit, so the room the panel leaves goes to the target, not to both.
-  // What the target holds keeps its shares of the place left it, and each panel a cell.
+  // dock seats beside it, in the share beside a dock. A share the line gives is of the
+  // dock's place after the move once every panel shows, as the desks' lines count it;
+  // with none, as a drop sends, the panel is as long as the drop's preview lit, a share
+  // of the target's place as it lay before, so the room the panel leaves goes to the
+  // target, not to both. In the room a maximize holds each is of the place as it is now,
+  // and the maximize's restore moves the seam to the same share of that room once every
+  // panel shows (F-366). Only the panels under its place give it the room (make_room).
   void move_beside(VP::Call &call,
                    const std::string &panel,
                    const std::string &target,
@@ -3389,10 +3499,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         split == seat_of(view, target) ? seated_by(rest->to.front().node) : target;
     const std::string seat = seat_of(view, beside);
     const bool across = side == "left" || side == "right";
+    const glm::length_t along = across ? 0 : 1;
     const bool held = held_room(view, seat);
-    const std::pair<float, float> was = shown_place(view, seat, across ? 0 : 1, held);
-    const std::pair<float, float> lit =
-        shown_place(view, seat_of(view, target), across ? 0 : 1, held);
+    const bool first = side == "left" || side == "top";
+    const auto [low, high] = place_now(view, seat_of(view, target), along);
+    const float lit = (first ? ratio : 1.0f - ratio) * (high - low);
     // Copied first: each edit replaces the view these point into.
     const VP::Connection into_panel = *into, into_target = *feeding(view, seat),
                          into_rest = *rest, into_split = *above;
@@ -3407,20 +3518,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     seat_halves(call, split, panel, beside, side);
     send(call, std::format("param set {} axis {}", split, across ? "x" : "y"));
-    // In a whole, of the place once every panel shows, read as the lines left it.
+    // In a whole, of its place read as the lines left it.
     const VP::View &moved = *call.view(_view);
+    const auto [from, to] = place_now(moved, split, along);
     send(call,
          std::format("param set {} ratio {:.3f}",
                      split,
                      !connected(moved, split, whole_port) ? ratio
-                     : _share ? in_shown(moved, split, across ? 0 : 1, ratio, held)
-                              : share_in(lit, ratio)));
+                     : _share ? in_shown(moved, split, along, ratio, held)
+                              : share_in({0.0f, 1.0f}, first ? from + lit : to - lit)));
     keep_outermost(call, outermost);
-    rescale_beside(call, panel, across ? 0 : 1, was, held);
-    hold_seated(*call.view(_view), panel, across ? 0 : 1, held);
+    hold_seated(*call.view(_view), panel, along, held);
     if (!heir.empty() && !maximize_holds(*call.view(_view)))
       _maximized.panel = heir;
-    fit(call, {panel}, {});
+    make_room(call, panel);
   }
 
   // The split the docking's room feeds, its outermost dock's, and that room's name.
@@ -3879,9 +3990,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // as the docking does. It is named for the kind it holds, numbered while a panel has
   // that name, as ide.output2-panel, not for the node its content is, as ide.output-bar,
   // so its button reads as the manifest's panels' do and panel focus finds it by its
-  // kind. Its share is of the target's place once every panel shows, or as it is now in
-  // the room a maximize holds, as a move's is, and what the target holds keeps its
-  // shares of the place left it, and each panel a cell.
+  // kind. A share the line gives is of the target's place once every panel shows, or as
+  // it is now in the room a maximize holds; with none it is as it is now, as a drop's
+  // preview lights it, and only the panels under it give it the room, as a move's.
   void seat_new(VP::Call &call,
                 const Content &content,
                 const std::string &source,
@@ -3923,7 +4034,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
     still_maximized(view);
     const bool held = held_room(view, seat);
-    const std::pair<float, float> was = shown_place(view, seat, along, held);
     const VP::Connection seats = *feeding(view, seat);
     // The new dock counts in the whole the dock it goes into counts in, the outermost
     // for a target it seats, as a desk's docks do.
@@ -3931,7 +4041,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::Connection *const whole =
         connection_into(view, above ? above->split : outermost.split, whole_port);
     const float share = ratio_for(view, target, side);
-    const float ratio = whole ? in_shown(view, seat, along, share, held) : share;
+    const float ratio = !whole   ? share
+                        : _share ? in_shown(view, seat, along, share, held)
+                                 : share_in(place_now(view, seat, along), share);
     const std::optional<VP::Connection> wholes =
         whole ? std::optional(VP::Connection{.name = whole->name, .from = whole->from})
               : std::nullopt;
@@ -3972,9 +4084,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
              .to = {{panel + std::string(tabs_node), std::string(items_port)},
                     {panel + std::string(hit_node), std::string(items_port)}}});
     keep_outermost(call, outermost);
-    rescale_beside(call, panel, along, was, held);
     hold_seated(*call.view(_view), panel, along, held);
-    fit(call, {panel}, {});
+    make_room(call, panel);
   }
 
   // The view a deck shows goes into a deck of its own, in a new panel beside the target,

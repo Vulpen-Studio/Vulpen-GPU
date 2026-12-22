@@ -1013,6 +1013,7 @@ the editor hid, the copy's seam dragged to 0.2, the editor's own seam starting a
 the editor hid, two panels in the way and a third giving: the two shrink alike to half of what is left: pushed [ide.desks.cli.rest.split 0.753, ide.desks.cli.pair.split 0.628], fitted [] editor (0,24)+(638,696), terminal (642,24)+(159,696), copy (805,24)+(156,696), notes (965,24)+(315,696)
 the graph hid, the dock dragged up to 0.2: the output keeps its size, the terminal gives: pushed [ide.desks.cli.dock.split 0.531], fitted [] tree (0,24)+(160,367), editor (164,24)+(474,367), graph (642,24)+(638,225), output (642,253)+(638,138), terminal (0,395)+(1280,325)
 the graph's seam dragged to 0.6, outside the terminal's place: it stays: pushed [], fitted [] tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,415), output (642,443)+(638,31), terminal (0,478)+(1280,242)
+the graph's seam dragged to 0.65, where the terminal's place starts: the output, all in the way, keeps its size, to half of what is left: pushed [ide.desks.cli.side.split 0.319], fitted [] tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,221), output (642,249)+(638,225), terminal (0,478)+(1280,242)
 the output hid, the notes' seam above it dragged to 0.5, the output's own seam ending at the dock's: the notes keep their size, the graph gives: pushed [ide.desks.cli.pair.split 0.175], fitted [] tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,121), notes (642,149)+(638,100), output (642,253)+(638,221), terminal (0,478)+(1280,242)
 the room too small: the push stops where a drag would, the fit then gives the graph and the output a cell each: pushed [ide.desks.cli.side.split 0.479], fitted [ide.desks.cli.side.split 0.286] tree (0,24)+(160,36), editor (164,24)+(474,36), graph (642,24)+(638,16), output (642,44)+(638,16), terminal (0,64)+(1280,20)
 the terminal hid, the graph's seam dragged to 0.9: the output keeps its size, the graph gives: pushed [ide.desks.cli.side.split 0.544], fitted [] tree (0,24)+(160,450), editor (164,24)+(474,450), graph (642,24)+(638,376), output (642,404)+(638,70), terminal (0,478)+(1280,242)
@@ -1020,6 +1021,10 @@ the terminal's place reaching past the graph's seam: the graph, which took it, a
 the tree hid, the editor's seam with its copy dragged to 0.05: the editor keeps its size, the copy gives: pushed [ide.desks.cli.pair.split 0.178], fitted [] tree (0,24)+(160,450), editor (164,24)+(63,450), copy (231,24)+(407,450), graph (642,24)+(638,225), output (642,253)+(638,221), terminal (0,478)+(1280,242)
 the tree hid, the side's seam dragged to 0.049: the editor keeps its size, the side gives: pushed [ide.desks.cli.top.split 0.177], fitted [] tree (0,24)+(160,450), editor (164,24)+(62,450), graph (230,24)+(1050,225), output (230,253)+(1050,221), terminal (0,478)+(1280,242)
 two panels in the way, a seam between them: both keep their size: pushed [ide.desks.cli.dock.split 0.531, ide.desks.cli.rest.split 0.431], fitted [] tree (0,24)+(160,367), editor (164,24)+(474,367), graph (642,24)+(638,225), output (642,253)+(638,69), notes (642,326)+(638,65), terminal (0,395)+(1280,325)
+
+## Halves.h/push_side
+a sliver of 0.01: pushed []
+a sliver of 0.0625: pushed [ ide.desks.cli.dock.split 0.444]
 
 ## Halves.h/ratio_at
 ((-50,-50)+(100,100), 0, -1, 1) -> 0.49

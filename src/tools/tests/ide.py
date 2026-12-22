@@ -460,7 +460,27 @@ COLUMN = [f"ide: panel hide {DESK}.graph-panel",
           f"ide: param set {DESK}.dock.split ratio 0.041",
           f"ide: panel show {DESK}.graph-panel",
           f"ide: panel show {DESK}.output-panel"]
-LEFT = [f"ide: panel move {DESK}.terminal-panel {DESK}.dock left"]  # beside the desk
+# The terminal dropped at the desk's left edge, over the tree and part of the editor: the
+# tree moves past it at its size, the editor gives the room, the seams off it stay.
+LEFT = [f"ide: panel move {DESK}.terminal-panel {DESK}.dock left"]
+# The graph dropped there, then the output, over all of the graph: the graph keeps its
+# size, as the tree beside it, too small to give the room, moves on too.
+LEFT_TWICE = [f"ide: panel move {DESK}.graph-panel {DESK}.dock left",
+              f"ide: panel move {DESK}.output-panel {DESK}.dock left"]
+# The terminal hidden, the output dropped on the editor's lower half: half of the editor
+# as it shows, not as it would with the terminal.
+LOWER = [f"ide: panel hide {DESK}.terminal-panel",
+         f"ide: panel move {DESK}.output-panel {DESK}.editor-panel bottom"]
+# The tree dropped on the editor's left half, which takes its old room too: the tree gets
+# half of what the editor had, not that and its own old room.
+NEXT_TO = [f"ide: panel move {DESK}.tree-panel {DESK}.editor-panel left"]
+# The graph maximized and split, the copy dropped at the desk's left edge, the graph
+# maximized again and given back: what hid gives way as if it showed, so the seams off
+# the copy stay.
+LEFT_MAXIMIZED = [f"ide: panel maximize {DESK}.graph-panel",
+                  f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel right",
+                  f"ide: panel move {DESK}.graph2-panel {DESK}.dock left",
+                  *[f"ide: panel maximize {DESK}.graph-panel"] * 2]
 # The editor given the room by its seams, as a maximize leaves it with no ratio kept, as
 # after a restart, then the room given back by a maximize.
 GIVEN = [f"ide: param set {DESK}.left.split ratio 0",
@@ -560,7 +580,8 @@ MOVED_OUT = [f"ide: panel maximize {DESK}.graph-panel",
              f"ide: panel move {DESK}.graph-panel {DESK}.terminal-panel right",
              f"ide: panel show {DESK}.output-panel"]
 # The tree's seam set, the tree hidden, the output moved right of the editor, the tree
-# shown: the output's seam halves the editor's place as it is with the tree shown.
+# shown: the output takes half of the editor as it shows, then the tree its place back,
+# the two halving what is left, their seam the width of the tree's further on.
 BESIDE = [f"ide: param set {DESK}.left.split ratio 0.3",
           f"ide: panel hide {DESK}.tree-panel",
           f"ide: panel move {DESK}.output-panel {DESK}.editor-panel right",
@@ -593,7 +614,11 @@ UNDONE = "ide: undo"
 # again.
 DOCKED = [("restored", RESTORED, 5, LAID),
           ("column", COLUMN, 5, LAID),
-          ("terminal left", LEFT, 5, {}),
+          ("terminal left", LEFT, 5, {"top": 0.5, "side": 0.325}),
+          ("left twice", LEFT_TWICE, 5, {}),
+          ("lower half", LOWER, None, {"side": 0.5}),
+          ("next to it", NEXT_TO, 5, {**LAID, "left": 0.188}),
+          ("left maximized", LEFT_MAXIMIZED, 6, {"top": 0.5, "left": 0.375, "side": 0.325}),
           ("given back", GIVEN, 5, {}),
           # The output hidden again, the dock where the graph's show pushed it.
           ("column undone", [*COLUMN, UNDONE], None, {"dock": 0.325, "side": 1}),
@@ -615,7 +640,7 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("maximized left", LEFT_HELD, 6, {**LAID, "dock2": 0.75}),
           ("left the desk's dock", LEFT_DESK, None, {"dock2": 0.75}),
           ("maximized moved out", MOVED_OUT, None, {"dock2": 0.163}),
-          ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
+          ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.403}),
           ("kept rescaled", KEPT, 5, {}),
           ("typed away", TYPED, None, {"left": 0.001}),
           ("opened away", OPENED, None, {})]
@@ -627,6 +652,10 @@ DOCKED = [("restored", RESTORED, 5, LAID),
 BELOW = {"shown past": ("output-panel", 0.9), "shown past twice": ("output-panel", 0.8)}
 BELOW_NEAR = 2
 CELLED = {"opened away": "editor-panel"}
+# And those whose panel, moved past the one dropped, must keep its width, a share of the
+# room, within a hundredth of it, as the seams take some.
+WIDE = {"terminal left": ("tree-panel", 0.125), "left twice": ("graph-panel", 0.25)}
+WIDE_NEAR = 0.01
 # Lines typed before the desk's first room, each a step of its own: the terminal hidden,
 # the graph's seam set low and the terminal shown, whose fit waits for room; then the tree
 # hidden and that undone, so the fit comes in the frames after an undo, as the answer to
@@ -1025,6 +1054,13 @@ def test() -> None:
                     sys.exit(f"ide: expected the {name} run to leave {panel} {had} pixels "
                              f"high, within {BELOW_NEAR}, as below the seam at {ratio}, got "
                              f"{shown} from the desk\n{laid}\nand:\n{said}")
+            if name in WIDE:
+                panel, share = WIDE[name]
+                had = shown.get(panel, [0, 0])[0] / room_of(width, height)[1][0]
+                if abs(had - share) > WIDE_NEAR:
+                    sys.exit(f"ide: expected the {name} run to leave {panel} {share} of the "
+                             f"room wide, within {WIDE_NEAR}, got {had:.3f}: {shown} from "
+                             f"the desk\n{laid}\nand:\n{said}")
             if name in CELLED and shown.get(CELLED[name], [0, 0])[0] < CELL_WIDE:
                 sys.exit(f"ide: expected the {name} run to leave {CELLED[name]} a cell "
                          f"wide, got {shown} from the desk\n{laid}\nand:\n{said}")

@@ -685,6 +685,13 @@ void cases(Bench &bench) {
          "terminal",
          {all, {0.65f, 1.0f}},
          "the graph's seam dragged to 0.6, outside the terminal's place: it stays");
+    push(desk(1.0f, 0.5f, 0.125f, 0.65f),
+         desk(0.65f, 0.5f, 0.125f, 0.65f),
+         "terminal",
+         {all, {0.65f, 1.0f}},
+         "the graph's seam dragged to 0.65, where the terminal's place starts: the "
+         "output, "
+         "all in the way, keeps its size, to half of what is left");
     const auto stacked = [](float side, float notes) {
       return docks({{"dock", "y", 0.2f, {"top.split", "terminal-panel.bar"}},
                     {"top", "x", 0.5f, {"left.split", "side.split"}},
@@ -766,6 +773,39 @@ void cases(Bench &bench) {
          {{{0.0f, 0.5f}, all}},
          "the editor hid, two panels in the way and a third giving: the two shrink "
          "alike to half of what is left");
+  });
+
+  // A panel dropped at the desk's bottom, a quarter of it, over the terminal: the
+  // terminal, left a twentieth of the desk, moves past it at its size once a sliver is
+  // more than that, and gives what the panel covers while it is less.
+  bench.check("Halves.h/push_side", [](Rows &rows) {
+    const auto dropped = [](float drop) {
+      return docks({{"drop", "y", drop, {"dock.split", "notes-panel.bar"}},
+                    {"dock", "y", 0.7f, {"top.split", "terminal-panel.bar"}},
+                    {"top", "x", 0.5f, {"editor-panel.bar", "graph-panel.bar"}}});
+    };
+    const std::string root = "ide.desks.cli.drop.split";
+    Spots spots;
+    spots_in(dropped(1.0f), root, whole_place, cut_of, spots);
+    for (const float sliver : {1.0f / 16, 0.01f}) {
+      View view = dropped(0.75f);
+      std::vector<std::pair<std::string, float>> pushed;
+      push_side(view,
+                "ide.desks.cli.notes-panel.bar",
+                {1, 0},
+                0.75f,
+                spots,
+                desk_room,
+                desk_cell,
+                {cut_of, write_ratio},
+                pushed,
+                nullptr,
+                sliver);
+      std::string text;
+      for (const auto &[split, ratio] : pushed)
+        text += std::format(" {} {}", split, ratio);
+      rows.row(std::format("a sliver of {}: pushed [{}]", sliver, text));
+    }
   });
 
   bench.sweep("Halves.h/ratio_at", ratio_at, domain::Type{}, domain::Axis{});

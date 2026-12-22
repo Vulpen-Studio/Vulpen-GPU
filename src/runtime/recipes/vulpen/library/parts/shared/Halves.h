@@ -604,7 +604,7 @@ inline std::vector<std::string> bounds_of(const VP::View &view,
 }
 
 // The seams past a panel's own on a side that lay inside the room it gets back, before
-// the line, up to the edge it moves to, each cutting a seam that showed, as one a person
+// the line, as far as the edge given, each cutting a seam that showed, as one a person
 // dragged there: each bound past its own, and each seam along the axis the bounds' other
 // halves hold. Where each lay, from where the panel's own lay out, the farthest first.
 inline std::vector<std::pair<float, std::string>>
@@ -680,14 +680,12 @@ struct Owed {
 
 // On one side of a panel along an axis, 1 its high one, the seam bounding it moves out to
 // the edge given; first each seam past it that lay inside the room the panel gets back,
-// as one dragged into it while the panel hid, moves out as far as that bound did, so the
-// panels between keep their size, in the way, and the one past that seam, which took the
-// room, gives it back (F-366, the lead's pick), to half of what is left (kept_share). The
-// farthest first, each as far as a drag would go, so where the room is too small the
-// panel that took it keeps a cell. A seam in the way lies past the panel's own once the
-// line set that back, so its drag may stop short of a cell from it: the fit after the
-// push gives each panel in the way its cell. A seam past it that lay outside that room
-// stays. Given owed, the room has no size: the seam's share is owed (Owed).
+// or past it by a sliver, all its panel would keep, moves out as far as that bound did,
+// so the panels between keep their size, in the way, and the one past that seam gives the
+// room back (F-366, the lead's pick), to half of what is left (kept_share). The farthest
+// first, each as far as a drag would go, so where the room is too small the panel that
+// took it keeps a cell; the fit after the push gives those in the way theirs. Any other
+// seam past it stays. Given owed, the room has no size: the seam's share is owed (Owed).
 inline void push_side(VP::View &view,
                       std::string_view bar,
                       std::pair<glm::length_t, std::size_t> along_side,
@@ -697,7 +695,8 @@ inline void push_side(VP::View &view,
                       glm::uvec2 cell,
                       std::pair<CutReader, CutWriter> read_write,
                       std::vector<std::pair<std::string, float>> &pushed,
-                      std::vector<Owed> *owed = nullptr) {
+                      std::vector<Owed> *owed = nullptr,
+                      float sliver = 0.5f / ratio_steps) {
   const auto [along, side] = along_side;
   const auto [read, write] = read_write;
   const std::vector<std::string> bounds = bounds_of(view, bar, along, side, read);
@@ -718,7 +717,8 @@ inline void push_side(VP::View &view,
           : 0.0f;
   const float shift = edge - was + (side == 1 ? seam : -seam);
   if (side == 1 ? edge > was : edge < was) {
-    const auto inside = inside_room(view, bounds, along, side, {was, edge}, before, read);
+    const float past = edge + (side == 1 ? sliver : -sliver);
+    const auto inside = inside_room(view, bounds, along, side, {was, past}, before, read);
     const float lost = 1.0f - kept_share(view, inside, along, side, {was, edge}, read);
     for (const auto &[lay, taken] : inside) {
       const float to = lay + shift - (lay - was) * lost;
