@@ -2,8 +2,9 @@
 """Fail when two conversations' turns in one tree write over each other's lines, when ai
 revert loses what changed beside a turn's lines or hides that git pruned a turn's
 snapshot, when a conversation's history holds another's, when a turn may change what its
-conversation runs through, or when ai remote or ai back leaves a background Claude Code
-or its records behind, or loses what it changed (A00, A01, A02).
+conversation runs through, when a forked conversation's first turn starts from another
+session than the one it forks, or when ai remote or ai back leaves a background Claude
+Code or its records behind, or loses what it changed (A00, A01, A02).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
@@ -654,6 +655,22 @@ def works_in_the_repository(scratch: Scratch) -> None:
         {"folder": str(scratch.box), "start": str(scratch.chats)}), str(scratch.chats))
 
 
+def fork_starts_from_its_parent(scratch: Scratch) -> None:
+    """A forked conversation's first turn resumes the session it forks under an id of its
+    own; once it has one, its turns resume that, as any conversation's do."""
+    def resumed(**fields: str) -> list[str]:
+        command = agent.claude_command(
+            "claude", {"turn": "turn-1", "words": "go on", "start": str(scratch.top),
+                       "folder": str(scratch.top), **fields},
+            scratch.box, [], scratch.box / "told")
+        return [word for word in command if word.startswith(("--resume", "--fork-session"))]
+
+    expect("the first turn", resumed(session="", fork="parent"),
+           ["--resume=parent", "--fork-session"])
+    expect("the turns after", resumed(session="own", fork="parent"), ["--resume=own"])
+    expect("no fork", resumed(session="", fork=""), [])
+
+
 class Background:
     """Claude Code as ai remote and ai back drive it, in place of claude_says: a
     background session on the conversation's session, which notes Remote Control's
@@ -773,7 +790,8 @@ def remote_without_link(scratch: Scratch) -> None:
         expect("nothing left", claude.left(), [])
 
 
-CASES = [works_in_the_repository, fence_refuses, remote_and_back, remote_without_link,
+CASES = [works_in_the_repository, fence_refuses, fork_starts_from_its_parent,
+         remote_and_back, remote_without_link,
          different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,

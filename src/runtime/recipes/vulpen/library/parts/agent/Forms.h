@@ -34,8 +34,11 @@ constexpr std::array<Form, 2> forms{
       "asks in conversation n; alone, goes back to it and shows the card, as ai "
       "alone does, its log after it where this view showed none of it; a number none "
       "holds starts one"}}};
-constexpr std::array<Form, 18> options{
+constexpr std::array<Form, 19> options{
     {{"ai new", "starts a new conversation, as /clear does in claude code"},
+     {"ai fork",
+      "starts a new conversation that holds all this one held till now, with its model "
+      "and effort, as a twin for a side job; neither hears of the other after"},
      {"ai end",
       "turns the terminal tab talking in the conversation back into the terminal, its "
       "rows kept, or closes a tab ai new opened; ai #<n> goes back to it"},

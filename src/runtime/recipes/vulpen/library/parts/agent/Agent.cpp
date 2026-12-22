@@ -73,6 +73,11 @@ constexpr std::string_view status_word = "status"; // ai status, which fetches i
 // read it from Claude Code's own record of the session, kept with the conversation's
 // settings, so its tab names it in place of default after a restart too.
 constexpr std::string_view ran_effort = "ran-effort";
+// The session a forked conversation starts from, as ai fork kept it with its settings,
+// until Claude Code names the fork's own at its first turn; and the settings of the one
+// forked it takes with it.
+constexpr std::string_view fork_setting = "fork";
+constexpr std::array<std::string_view, 2> forked_settings{"model", "effort"};
 // What a conversation with no log yet shows as a terminal in a window first shows it, its
 // number after the first row's ai, so an empty tab says what it is for; the log keeps
 // none of it, as it is no turn's. Each row after Printed.h's welcome_mark, so the
@@ -277,6 +282,8 @@ class Agent final : public VP::Operator {
       return fetch_usage(call);
     if (rest.empty() && (word == "new" || head == "/clear"))
       return forget(call);
+    if (rest.empty() && word == "fork")
+      return fork(call, only);
     if (word == "remove" && !rest.empty() &&
         std::ranges::all_of(
             rest, [](std::string_view each) { return range_named(each).has_value(); }))
@@ -807,25 +814,31 @@ class Agent final : public VP::Operator {
           selected.append("\n");
       }
     const auto [model, effort] = settings(call.files(), chat.number);
-    return std::format("session {}\nchat {}\nmode {}\neffort {}\nmodel {}\ntools "
-                       "{}\nstart {}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}selected "
-                       "{}\n{}words\n{}",
-                       chat.session,
-                       chat.number,
-                       _mode,
-                       effort,
-                       model,
-                       _tools,
-                       std::filesystem::current_path().string(),
-                       chat.folder,
-                       call.view().file.string(),
-                       std::ranges::count(log, '\n'),
-                       log,
-                       std::ranges::count(help, '\n'),
-                       help,
-                       std::ranges::count(selected, '\n'),
-                       selected,
-                       words);
+    // The session a fork starts from, only until it has its own.
+    const std::string fork = chat.session.empty() && chat.number != 0
+                                 ? _held.setting(call.files(), chat.number, fork_setting)
+                                 : std::string();
+    return std::format(
+        "session {}\nfork {}\nchat {}\nmode {}\neffort {}\nmodel {}\ntools "
+        "{}\nstart {}\nfolder {}\nview {}\nlog {}\n{}help {}\n{}selected "
+        "{}\n{}words\n{}",
+        chat.session,
+        fork,
+        chat.number,
+        _mode,
+        effort,
+        model,
+        _tools,
+        std::filesystem::current_path().string(),
+        chat.folder,
+        call.view().file.string(),
+        std::ranges::count(log, '\n'),
+        log,
+        std::ranges::count(help, '\n'),
+        help,
+        std::ranges::count(selected, '\n'),
+        selected,
+        words);
   }
 
   // ai copy: the newest answer of the conversation, the one named or the one the view
@@ -1156,6 +1169,41 @@ class Agent final : public VP::Operator {
     call.reply(std::format("started #{}; `ai <words>` asks in it", number));
   }
 
+  // ai fork: a new conversation, held as ai new holds one, whose first turn starts from
+  // all the one it forks held till now, the one named or the one the view goes on in,
+  // as Claude Code's own fork of a session does, and takes that one's model and effort.
+  // Neither hears of the other after, so a side job fills no context but its own. One
+  // claude answered no turn in holds nothing to fork, and one going on remotely is
+  // another Claude Code's until ai back.
+  void fork(VP::Call &call, std::size_t only) {
+    const std::size_t from = only > 0 ? only : current(call);
+    const Chat *const parent = _chats.find(from);
+    if (!parent)
+      throw std::runtime_error(
+          "no conversation goes on here to fork; `ai <words>` starts one");
+    refuse_remote(call.files(), from);
+    if (parent->session.empty())
+      throw std::runtime_error(std::format(
+          "#{} holds nothing to fork yet, as claude answered no turn in it; `ai new` "
+          "starts an empty one",
+          from));
+    const std::string session = parent->session;
+    const std::size_t number = _chats.next(_held.next(call.files()));
+    remember(call.files(),
+             go_on(call.files(), call.commands(), number, {}, view_of(call)),
+             false);
+    _held.keep_setting(call.files(), number, fork_setting, session);
+    for (const std::string_view key : forked_settings)
+      if (const std::string own = _held.setting(call.files(), from, key); !own.empty())
+        _held.keep_setting(call.files(), number, key, own);
+    show_settings(call.files(), call.commands(), number);
+    begin(call.commands(), number);
+    call.reply(std::format("started #{} from #{}, holding all it held till now; `ai "
+                           "<words>` asks in it",
+                           number,
+                           from));
+  }
+
   // The words after no go to Claude, as what to do instead; Claude Code's yes takes none.
   void answer(VP::Call &call, Chat &chat, std::span<const std::string_view> words) {
     // The option as the bridge reads it, without the / act reads it alike after (F-332).
@@ -1295,6 +1343,8 @@ class Agent final : public VP::Operator {
     else if (kind == ".session" && chat) {
       chat->session = first_line(after_first(text));
       remember(frame.files(), *chat, false);
+      if (!_held.setting(frame.files(), chat->number, fork_setting).empty())
+        _held.keep_setting(frame.files(), chat->number, fork_setting, {});
     } else if (kind == ".end") {
       drop_stop(frame.files(), first_line(text));
       ended(frame, first_line(text), after_first(text));

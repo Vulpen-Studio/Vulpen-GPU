@@ -546,13 +546,17 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
                f"--permission-prompt-tool={TOOL_PREFIX}ask"]
     if fields.get("session"):
         command.append(f"--resume={fields['session']}")
+    elif fields.get("fork"):
+        # A forked conversation's first turn: all the one it forks held, under an id of
+        # its own, which the part takes from then on.
+        command += [f"--resume={fields['fork']}", "--fork-session"]
     if not OWN_COMMAND.match(fields.get("words", "")):
         command.append("--include-partial-messages")  # Claude's text as it writes it
     if fields.get("turn", "").startswith(ASIDE):
         command.append("--no-session-persistence")
         if fields.get("session"):
             command.append("--fork-session")
-    return command
+    return command  # an aside of a fork not asked in yet forks as its first turn will
 
 
 def given(fields: dict[str, str], server: dict[str, str], settings: dict,
