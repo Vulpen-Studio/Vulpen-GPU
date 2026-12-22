@@ -631,8 +631,10 @@ void Relations::bind(VP::Bind &node) {
   // As open names it, a / after it or not.
   std::string folder;
   if (node.sets("folder")) {
+    // In quotes where it holds a blank, as cd gives it (F-374).
     const std::filesystem::path named =
-        std::filesystem::path(node.param<std::string>("folder")).lexically_normal();
+        std::filesystem::path(VP::unquoted(node.param<std::string>("folder")))
+            .lexically_normal();
     folder = (named.filename().empty() ? named.parent_path() : named).string();
   }
   std::string docs =
