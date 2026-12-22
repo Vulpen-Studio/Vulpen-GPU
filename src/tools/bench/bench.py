@@ -117,11 +117,11 @@ MACHINE_SHOWN = "{run} <machine>"
 QUOTED = re.compile(r'"((?:\\.|[^"\\])*)"')
 QUOTED_WHOLE, QUOTED_HEAD, QUOTED_TAIL = 160, 64, 16
 # On Windows a path the engine wrote joins its parts with \: from a folder's name, as
-# <root>, or a drive's, as D:, to the first of :;," or a line's end, a path's text, whose
-# runs of \ read as one / as on Linux. A module's file is module.dll there and module.so
-# here.
-PATH_TEXT = re.compile(r'(?:<(?:root|cwd|sandbox|sandboxes|build|repo|home|temp|here)>'
-                       r'|\b[A-Z]:(?=\\))[^:;,"\n]*')
+# <root>, to the first of :;," or a line's end, a path's text, whose runs of \ read as one
+# / as on Linux. Not from a drive's, as C:, which a row's own text may name, as Live's
+# compiler lines do. A module's file is module.dll there and module.so here.
+PATH_TEXT = re.compile(r'<(?:root|cwd|sandbox|sandboxes|build|repo|home|temp|here|there)>'
+                       r'[^:;,"\n]*')
 ESCAPE = re.compile(r'\\(x[0-9a-f]{2}|.)', re.DOTALL)
 # What a bench process may take, so a damaged input that asks for gigabytes fails in the
 # process, never on the machine: the memory it writes, and under a sanitizer, which maps
