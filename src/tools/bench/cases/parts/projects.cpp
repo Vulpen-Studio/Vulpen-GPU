@@ -389,8 +389,11 @@ void cases(Bench &bench) {
       std::string said = frame.ran(exported, {to}, addressed, rows);
       if (twice)
         said += " | again: " + frame.ran(exported, {to}, addressed, rows);
-      const std::string results =
-          (std::filesystem::temp_directory_path() / "vulpen-exports").string();
+      // Its folder first, in each spelling here() knows, as a row quotes a Windows path.
+      constexpr std::string_view results = "<results>";
+      said = here(std::move(said),
+                  std::filesystem::temp_directory_path() / "vulpen-exports",
+                  results);
       for (std::size_t at = said.find(results); at != std::string::npos;
            at = said.find(results, at)) {
         const std::size_t end = said.find(".txt", at);
