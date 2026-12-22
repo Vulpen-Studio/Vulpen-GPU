@@ -814,7 +814,7 @@ class Library final : public VP::Operator {
       for (const VP::Connection &outside : joined)
         if (outside.name == outer_name(root, connection.name))
           for (const VP::Endpoint &to : outside.to)
-            line += ' ' + to.text();
+            line += ' ' + to.reader_text();
       lines.push_back(std::move(line));
     }
     return lines;

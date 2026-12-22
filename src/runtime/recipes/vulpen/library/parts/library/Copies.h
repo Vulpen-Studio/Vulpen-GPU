@@ -261,8 +261,9 @@ std::string fingerprint(VP::FilePort &files, const Copy &copy) {
   for (const VP::Connection *const connection : connections) {
     hash_in(hash, connection->name);
     hash_in(hash, connection->from.node + '.' + connection->from.port);
+    // With before only where given, so a drop made without it keeps its fingerprint.
     for (const VP::Endpoint &to : connection->to)
-      hash_in(hash, to.node + '.' + to.port);
+      hash_in(hash, to.reader_text());
   }
   return std::format("{:08x}", static_cast<std::uint32_t>(hash ^ (hash >> half_bits)));
 }
@@ -322,8 +323,12 @@ std::string connect_line(std::string_view root, const VP::Connection &connection
                                  outer_name(root, connection.name),
                                  outer_name(root, connection.from.node),
                                  connection.from.port);
-  for (const VP::Endpoint &to : connection.to)
-    line += std::format(" {}.{}", outer_name(root, to.node), to.port);
+  // A reader of the frame before with its word, without which its loop is refused
+  // (F-389).
+  for (VP::Endpoint to : connection.to) {
+    to.node = outer_name(root, to.node);
+    line += ' ' + to.reader_text();
+  }
   return line;
 }
 

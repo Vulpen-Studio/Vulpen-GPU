@@ -171,10 +171,12 @@ renames(const VP::View &view, const std::string &from, const std::string &to) {
       return std::nullopt;
     return std::format("{}{}", to, name.substr(from.size()));
   };
+  // A reader of the frame before with its word, without which its loop is refused
+  // (F-389).
   const auto end = [&](VP::Endpoint endpoint) {
     if (!endpoint.view())
       endpoint.node = moved(endpoint.node).value_or(endpoint.node);
-    return endpoint.text();
+    return endpoint.reader_text();
   };
   std::vector<std::string> lines;
   std::vector<const VP::Connection *> reaching;
