@@ -61,6 +61,15 @@ int main() {
       {"after a store",
        {{stores()}, {pass({}, {})}, {pass({}, {})}},
        {false, true, false}},
+      // A pass run again in its frame, as its node's C++ asks (Cook::dispatch): each
+      // further run waits where the pass writes or stores, and one that only reads never.
+      {"runs in place",
+       {{pass({x}, {x})}, {pass({x}, {x})}, {pass({x}, {x})}},
+       {false, true, true}},
+      {"runs storing", {{stores()}, {stores()}, {stores()}}, {false, true, true}},
+      {"runs reading",
+       {{pass({x}, {})}, {pass({x}, {})}, {pass({x}, {})}},
+       {false, false, false}},
   };
   int failed = 0;
   VP::Hazards hazards;
