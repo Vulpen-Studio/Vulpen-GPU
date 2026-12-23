@@ -79,7 +79,9 @@ SIZE = "1280x720"
 # The ide's window taken as an image, from the start or the frame it comes back, as no
 # display is here to open it on.
 SNAPSHOT = "connect snapshot ide: cli.snapshot.picture"
-TIMEOUT_S = 90         # for a frame to pass, or a restart's build
+# For a frame to pass, or a restart's build. A line's frames wait while the ide makes a new
+# view's desk, as examples-replay.py's do: 84 seconds on a laptop's GPU hosting ten views.
+TIMEOUT_S = 600
 JOBS = str(os.cpu_count() or 1)  # a build's count of jobs, as check.py's
 POLL_S = 0.005
 FRAMES_A_LINE = 2      # at least, from one line to the next
@@ -387,6 +389,8 @@ class Vulpen:
                     break
                 if not self.alive() or time.monotonic() > deadline:
                     if self.alive():
+                        # Said here, as Windows gives a killed run exit 1, as a failed one's.
+                        self.killed = f"vulpen passed no frame in {timeout:.0f} s"
                         self.process.kill()
                         self.process.wait()
                     self.notice(said)
@@ -648,11 +652,19 @@ class Copy:
         if coded & set(SANDBOX):
             self.stale = True
         if self.stale and build:
+            # A build of Visual Studio's has its folders checked first, as Live.cpp's
+            # folders_checked says: else it still builds a project that went, and fails.
+            made = self.tree / "out/build/debug/CMakeFiles"
+            if (made / "generate.stamp.list").exists():
+                subprocess.run(["cmake", "-P", made / "VerifyGlobs.cmake"], cwd=self.tree,
+                               capture_output=True)
             done = subprocess.run(["cmake", "--build", "--preset", "debug", "-j", JOBS],
                                   cwd=self.tree, capture_output=True, text=True)
             if done.returncode != 0:  # the next put_back tries again
+                # The errors, as side by side builds print them far from the end.
+                said = (done.stdout + done.stderr).splitlines()
                 self.find("put back", "the copy did not build as put back", "cmake --build",
-                          (done.stdout[-3000:] + done.stderr[-3000:]).splitlines())
+                          [line for line in said if "error" in line.lower()][:20] or said[-20:])
             else:
                 self.stale = False
         return self.stale
@@ -714,6 +726,16 @@ def copy_place() -> Path:
     place = ROOT / "out" / "sweep"
     place.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(prefix="", dir=place))
+
+
+def drop(folder: Path) -> None:
+    """Removes a copy's folder whole. git keeps its objects read-only, which Windows deletes
+    for no one, so what a first try leaves is made writable for a second."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        for path in folder.glob("*/.git/objects/**/*"):
+            path.chmod(0o700)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def copy_tree(to: Path, jobs: str = JOBS) -> None:
@@ -1808,7 +1830,7 @@ def side_by_side(made: list[Piece], copies: int, report: Path, keep: bool) -> No
             if keep:
                 print(f"copy {k + 1} stays in {tree}", flush=True)
             else:
-                shutil.rmtree(tree.parent, ignore_errors=True)
+                drop(tree.parent)
 
     workers = [threading.Thread(target=work, args=(k,), daemon=True) for k in range(copies)]
     for worker in workers:
@@ -1964,7 +1986,7 @@ def main() -> None:
         if arguments.keep or arguments.tree:
             print(f"the copy stays in {tree}")
         else:
-            shutil.rmtree(tree.parent, ignore_errors=True)
+            drop(tree.parent)
     print(f"{len(copy.tried)} lines, {len(copy.findings)} findings; the report is "
           f"{report}, every line in {report.with_suffix('.tsv')}, what vulpen said in "
           f"{copy.said}")
