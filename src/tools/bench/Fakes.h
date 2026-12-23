@@ -659,6 +659,7 @@ public:
   std::vector<std::string> kept;
   View addressed;
   std::vector<Cost> addressed_costs;
+  std::vector<NodePort> addressed_ports; // none set, a view that binds no port
   View unfolded_view;
   std::map<std::string, View, std::less<>> views;
   CommandPort *command_port = nullptr;
@@ -709,7 +710,7 @@ public:
     return from.empty() ? std::string(path) : (from / path).lexically_normal().string();
   }
   std::span<const NodePort> ports() const override {
-    return {};
+    return addressed_ports;
   }
   void keep_name(std::size_t at, std::string_view name) override {
     kept.push_back(std::format("{} at {}", name, at));

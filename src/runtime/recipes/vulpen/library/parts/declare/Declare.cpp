@@ -368,15 +368,19 @@ Rows declaring(VP::FilePort &files, const Source &source, std::string_view type)
 }
 
 // The rows of a contract a shader may include: a .glsl's, or those of a header both
-// languages read, which opens with VP_BOTH_BEGIN (baseclasses/Both.h); none for a
-// header that is C++ alone, a .glsl's twin.
+// languages read, a row of which opens with VP_BOTH_BEGIN (baseclasses/Both.h), alone or
+// before a comment; none for a header that is C++ alone, a .glsl's twin.
 Rows shader_contract(VP::FilePort &files, const std::filesystem::path &file) {
   const std::string name = file.filename().string();
   if (!name.ends_with(".glsl") && !name.ends_with(header_extension))
     return {};
   Rows rows = rows_of_code(files.read(file.string()));
-  const bool both = std::ranges::any_of(
-      rows, [](const std::string &row) { return trim(row) == both_open; });
+  const bool both = std::ranges::any_of(rows, [](const std::string &row) {
+    const std::string_view code = trim(row);
+    return code.starts_with(both_open) &&
+           (code.size() == both_open.size() || code[both_open.size()] == ' ' ||
+            code[both_open.size()] == '/');
+  });
   return name.ends_with(".glsl") || both ? rows : Rows();
 }
 

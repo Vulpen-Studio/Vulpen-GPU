@@ -28,13 +28,26 @@ enum Line : std::uint32_t { param_declared, connect_declared };
 // on one row, which the engine reads (Fields.h's live_fields), whose node wave's holds a
 // field on each brace row of a block over rows, a commented hint between, and whose node
 // tide's opens its block's { on the row after its layout; a draw node corner whose .vert
-// declares a struct and its buffer type itself, and whose .frag holds a block alike.
+// declares a struct and its buffer type itself, and whose .frag holds a block alike; a
+// node mesh, and three contracts for it: a header both languages read, one whose opening
+// row holds a comment too, and a header that is C++ alone and only names the word.
 std::filesystem::path tree(const Rows &rows) {
   return planted(
       rows,
       {"recipes/vulpen/library/parts/declare/view.vlp=[manifest]\nversion = 1\n",
        "projects/p/view.vlp=[manifest]\nversion = 1\n\n[node \"glow\"]\ninvocations = "
-       "64\n\n[node \"wave\"]\ninvocations = 64\n\n[node \"tide\"]\ninvocations = 64\n",
+       "64\n\n[node \"wave\"]\ninvocations = 64\n\n[node \"tide\"]\ninvocations = 64\n\n"
+       "[node \"mesh\"]\ninvocations = 64\n",
+       "projects/p/mesh/mesh.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
+       "Pass {\n  float speed;\n} pass;\n\nvoid main() {\n}\n",
+       "projects/p/contracts/Corner.h=#include \"baseclasses/Both.h\"\nVP_BOTH_BEGIN\n"
+       "struct Corner {\n  vec4 at;\n};\nVP_READS(Corners, Corner);\nVP_BOTH_END\n",
+       "projects/p/contracts/Edge.h=#include \"baseclasses/Both.h\"\nVP_BOTH_BEGIN // "
+       "both "
+       "read it\nstruct Edge {\n  vec4 at;\n};\nVP_READS(Edges, Edge);\nVP_BOTH_END\n",
+       "projects/p/contracts/Face.h=// No VP_BOTH_BEGIN: C++ alone.\nnamespace VP_VIEW "
+       "{\n"
+       "struct Face {\n  glm::vec4 at;\n};\n} // namespace VP_VIEW\n",
        "projects/p/glow/glow.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
        "Pass { float speed; } pass;\n\nvoid main() {\n  float s = pass.speed;\n}\n",
        "projects/p/wave/wave.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform "
@@ -58,6 +71,7 @@ struct Framed {
   std::filesystem::path place;
   std::filesystem::path project;
   View view;
+  std::vector<NodePort> ports; // what the view's nodes write, as a call names them
 
   explicit Framed(const Rows &rows)
       : place(tree(rows)), project(place / "projects" / "p"),
@@ -77,6 +91,7 @@ struct Framed {
     call.running = {static_cast<std::uint32_t>(line)};
     call.words = std::move(words);
     call.addressed = view;
+    call.addressed_ports = ports;
     call.from = project;
     call.command_port = &commands;
     call.file_port = &files;
@@ -150,6 +165,34 @@ void cases(Bench &bench) {
                        {frame.at("corner/corner.vert"), "Corners", "corners"},
                        "projects/p/corner",
                        rows));
+  });
+  // A port of structs is read by the type its contract declares, where a shader may
+  // include the contract: a .glsl, or a header both languages read (baseclasses/Both.h),
+  // also one whose opening row holds a comment, which was taken for C++ alone and
+  // refused as declared in no contract; a header that is C++ alone still is.
+  bench.check("Declare.cpp/shader_contract", [](Rows &rows) {
+    Framed frame(rows);
+    const auto writes = [](std::string_view name, std::string holds) {
+      return NodePort{.node = "give",
+                      .name = name,
+                      .kind = "buffer",
+                      .writes = true,
+                      .holds = std::move(holds)};
+    };
+    frame.ports = {
+        writes("corners", "Corner"), writes("edges", "Edge"), writes("faces", "Face")};
+    const std::string shader = frame.at("mesh/mesh.comp");
+    rows.row(
+        "1 connect declare give.corners mesh.comp a, a header both read -> " +
+        frame.ran(
+            connect_declared, {"give.corners", shader, "a"}, "projects/p/mesh", rows));
+    rows.row(
+        "2 connect declare give.edges mesh.comp b, a comment on its opening row -> " +
+        frame.ran(
+            connect_declared, {"give.edges", shader, "b"}, "projects/p/mesh", rows));
+    rows.row("3 connect declare give.faces mesh.comp c, a header of C++ alone -> " +
+             frame.ran(
+                 connect_declared, {"give.faces", shader, "c"}, "projects/p/mesh", rows));
   });
   // A C++ param goes into the class VP_OPERATOR names, read by its braces: but a brace in
   // a character literal counted, so the class read as closing at the namespace's } and
