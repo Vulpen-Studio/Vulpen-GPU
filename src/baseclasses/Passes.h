@@ -22,6 +22,14 @@ struct Offscreen {
   bool depth = false; // whether its render pass clears a depth image too
 };
 
+// The runs of a dispatch its node's C++ asked for in a frame: the workgroups of each, in
+// their order. Unasked, the dispatch runs once, over its pass's groups; asked for none,
+// it runs none.
+struct Runs {
+  std::vector<std::uint32_t> groups;
+  bool asked = false;
+};
+
 // One dispatch or draw and the buffers it touches, as its shaders' qualifiers declare
 // them.
 struct Pass {
@@ -29,6 +37,10 @@ struct Pass {
   VkPipeline pipeline = VK_NULL_HANDLE;
   VkDescriptorSet block = VK_NULL_HANDLE;
   std::uint32_t groups = 0;       // a dispatch's
+  // When set, the dispatch's runs, which the CPU sets each frame as the node's C++ asks
+  // for them: each a dispatch of its own, after a barrier where it reads or writes what
+  // the one before wrote (V10).
+  const Runs *runs = nullptr;
   std::uint32_t vertex_count = 0; // a draw's, of each instance
   std::uint32_t instance_count = 1;
   // When set, the instance count, which the CPU sets each frame as it writes a buffer.

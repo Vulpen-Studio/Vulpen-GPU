@@ -488,9 +488,10 @@ void note_held(std::vector<std::string> &down, const Event &event) {
 // What a node reads of the input but all of it as the window gave it, from one of the
 // lists frame() fills: while a node outside the one it is in holds the pointer,
 // everything but the presses and the wheel, so nothing under an open menu takes them,
-// and in a view drawn into an image not the moves either, its pointer nowhere, nor the
-// keys pressed and the text typed, which a person types into the GUI beside it; and in a
-// view handed the pointer, everything, the pointer over its window as the GUI shows it.
+// and in another view drawn into an image not the moves either, its pointer nowhere, nor
+// the keys pressed and the text typed, which a person types into the GUI beside it; and
+// in a view handed the pointer, everything, the pointer over its window as the GUI shows
+// it.
 class Ports::Filtered final : public InputPort {
 public:
   enum class Pointer : std::uint8_t { window, none, handed };
@@ -620,12 +621,17 @@ void Ports::frame() {
     }
 }
 
+// The holder's own view is the GUI a person types into, drawn into an image too, as a run
+// with no window draws it: its nodes outside the holder's lose the presses and the wheel
+// alone, as in a window. Kept from the keys there, the node that hands them on read no
+// escape while a menu inside a node of its own held the pointer, so the menu never shut,
+// and all typed after it went nowhere, unsaid (V07).
 InputPort &Ports::input(std::string_view view, std::string_view node, bool windowed) {
   if (!_held.handed.empty() && view == _held.handed)
     return *_handed_input;
   if (!_held.holds || (view == _held.view && node.starts_with(_held.inside)))
     return *this;
-  return windowed ? *_unheld_input : *_unpointed_input;
+  return windowed || view == _held.view ? *_unheld_input : *_unpointed_input;
 }
 
 // The node's own name up to its last dot, so the nodes beside it inside the one it is in

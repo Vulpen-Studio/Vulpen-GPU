@@ -70,10 +70,10 @@ constexpr std::string_view editors_port = "editors";
 // The param naming the file to show, as open sets it.
 constexpr std::string_view file_param = "file";
 // The param naming the files it holds, in their tabs' order, joined by commas, which it
-// sets itself as they change; a path holding a comma, a blank or a # stays out of it, as
-// no value holds those.
+// sets itself as they change; a path holding a # stays out of it, as no
+// value holds one.
 constexpr std::string_view files_param = "files";
-constexpr std::string_view unnamable = ", #";
+constexpr std::string_view unnamable = "#";
 // The name of a file tab new opens with no name yet, numbered from 1, the first no file
 // of its folder has and no editor holds; write <file> gives it its name.
 constexpr std::string_view unnamed_name = "untitled-";
@@ -89,8 +89,22 @@ constexpr std::size_t source_room = 128;
 // counts the rest.
 constexpr std::size_t caret_rows_most = 40;
 constexpr std::size_t source_largest = 1 << 19;
+// Whether most of a text's lines end in \r\n, as Windows writes them: a file of both is
+// written with the end most of its lines have, so a save changes the fewest (F-370).
+bool crlf_in(std::string_view text) {
+  std::size_t breaks = 0;
+  std::size_t crlf = 0;
+  for (std::size_t at = text.find('\n'); at != std::string_view::npos;
+       at = text.find('\n', at + 1)) {
+    ++breaks;
+    crlf += at > 0 && text[at - 1] == '\r' ? 1 : 0;
+  }
+  return 2 * crlf > breaks;
+}
+
 // Each line without its break, \n or Windows' \r\n, so joined with the file's breaks they
-// give back the text, a last break included: a file changes only where it was edited.
+// give back the text, a last break included: a file of one kind of break changes only
+// where it was edited.
 std::vector<std::string> lines_of(std::string_view text) {
   std::vector<std::string> lines;
   for (std::size_t at = 0;;) {
@@ -215,6 +229,11 @@ void keep(Document &document, Change change, std::size_t rows, std::string_view 
   change.anchor_after = document.anchor;
   change.typed = !typed.empty();
   std::vector<Change> &undone = document.undone;
+  // An edit lets go of those taken back before it, one typed on to a word too, or making
+  // one again would write over it (F-369); and of the file as saved, where it was one.
+  if (document.saved && *document.saved > undone.size())
+    document.saved.reset();
+  document.redone.clear();
   if (change.typed && !undone.empty() && undone.back().typed && typed.front() != ' ' &&
       undone.back().caret_after == change.caret_before &&
       undone.back().first == change.first &&
@@ -225,10 +244,7 @@ void keep(Document &document, Change change, std::size_t rows, std::string_view 
     undone.back().anchor_after = change.anchor_after;
     return;
   }
-  if (document.saved && *document.saved > undone.size())
-    document.saved.reset();
   undone.push_back(std::move(change));
-  document.redone.clear();
   if (undone.size() > undo_room) {
     undone.erase(undone.begin());
     document.saved = document.saved && *document.saved > 0
@@ -377,7 +393,8 @@ bool commented(Document &document) {
     if (text_start(line) == line.size())
       continue;
     const std::size_t at = comments ? text_start(line) : least;
-    const bool blank = line.compare(at + mark.size(), 1, " ") == 0;
+    // Only a row that is a comment reaches past the mark: a lone } may not (F-368).
+    const bool blank = comments && line.compare(at + mark.size(), 1, " ") == 0;
     const std::size_t taken = comments ? mark.size() + (blank ? 1 : 0) : 0;
     const std::string put = comments ? std::string() : std::string(mark) + ' ';
     line.replace(at, taken, put);
@@ -1611,7 +1628,7 @@ void Text::open(VP::FilePort &files, std::string_view path, VP::File watched) {
     std::string text = files.read(path);
     _documents.push_back({.path = std::string(path),
                           .lines = lines_of(text),
-                          .crlf = text.find("\r\n") != std::string::npos,
+                          .crlf = crlf_in(text),
                           .syntax = syntax_of(path),
                           .wraps = path.ends_with(prose),
                           .disk = std::move(text),
@@ -1651,7 +1668,7 @@ void Text::reread(VP::Cook &frame, Document &document) {
   if (text.empty() || text == document.disk)
     return;
   document.lines = lines_of(text);
-  document.crlf = text.find("\r\n") != std::string_view::npos;
+  document.crlf = crlf_in(text);
   document.disk = text;
   document.restyle = true;
   document.undone.clear();
@@ -2061,21 +2078,21 @@ void Text::name_tabs() {
   for (std::size_t at = 0; at < _documents.size(); ++at) {
     // open refuses a path that names nothing, so a file gone is shown as open shows it,
     // and one with no name yet as tab show does.
+    // Each line holds the path as one word, whatever blanks it holds (F-376).
+    const std::string path = VP::quoted(_documents[at].path);
     const std::string shows =
-        _documents[at].unnamed ? std::format("tab show {}", _documents[at].path)
-        : _documents[at].gone  ? std::format("{}: param set {} file {}",
-                                            _view,
-                                            _name,
-                                            VP::quoted(_documents[at].path))
-                               : std::format("open {}", VP::quoted(_documents[at].path));
+        _documents[at].unnamed ? std::format("tab show {}", path)
+        : _documents[at].gone
+            ? std::format("{}: param set {} file {}", _view, _name, path)
+            : std::format("open {}", path);
     _tabs->push_back({.label = label_of(_documents[at]),
                       .command = shows,
                       .current = at == _shown,
-                      .close = std::format("close {}", _documents[at].path),
-                      .move = std::format("tab move {}", _documents[at].path),
+                      .close = std::format("close {}", path),
+                      .move = std::format("tab move {}", path),
                       // Whole: the menus name it as the terminal takes it, from where
                       // its prompt is, in the lines they hand it.
-                      .menu = std::format("menu tab for {}", _documents[at].path)});
+                      .menu = std::format("menu tab for {}", path)});
     if (!_documents[at].changed)
       continue;
     nameless = nameless || _documents[at].unnamed;

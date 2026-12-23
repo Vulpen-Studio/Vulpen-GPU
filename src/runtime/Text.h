@@ -44,8 +44,9 @@ inline std::string_view view_said(std::string_view view) {
 // tab parts words alike everywhere. A word in quotes is one with its blanks, as a path
 // holding one: from a quote that starts a word to the next a blank or the line's end
 // follows, the quotes kept, as a part handing the line on keeps them, and unquoted takes
-// them off where a word names a path (F-237). A quote anywhere else is a letter as
-// any, and nothing escapes, so a Windows path's \ stays as typed.
+// them off where a word names a path (F-237) or is a param's value (F-388). A quote
+// anywhere else is a letter as any, and nothing escapes, so a Windows path's \ stays as
+// typed.
 inline std::vector<std::string_view> words_in(std::string_view line) {
   std::vector<std::string_view> words;
   for (std::size_t at = line.find_first_not_of(blanks); at != std::string_view::npos;) {

@@ -198,7 +198,7 @@ class Inspect final : public VP::Operator {
     else if (call.is(_ls))
       here(call);
     else if (call.is(_info) && !call.arguments().empty())
-      info(call, call.view(), call.arguments().front());
+      info(call, call.view(), VP::unquoted(call.arguments().front()));
     else if (call.is(_info))
       info_selected(call);
   }
@@ -402,7 +402,10 @@ class Inspect final : public VP::Operator {
         call.reply(std::format("writes {} as {}", connection.from.port, connection.name));
       for (const VP::Endpoint &end : connection.to)
         if (end.node == name)
-          call.reply(std::format("reads {} from {}", end.port, connection.from.text()));
+          call.reply(std::format("reads {} from {}{}",
+                                 end.port,
+                                 connection.from.text(),
+                                 end.before ? ", the frame before" : ""));
     }
   }
 
@@ -411,7 +414,7 @@ class Inspect final : public VP::Operator {
   static void info_connection(VP::Call &call, const VP::Connection &connection) {
     Rows words{{"from", connection.from.text()}};
     for (const VP::Endpoint &end : connection.to)
-      words.emplace_back("to", end.text());
+      words.emplace_back(end.before ? VP::before_word : "to", end.text());
     reply_words(call, words);
   }
 

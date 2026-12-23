@@ -45,6 +45,8 @@ constexpr std::string_view switch_line = "view switch";
 // The port handing a desk's tab, named for the desk, which the panel it sits in takes,
 // as a panel takes its content's tabs.
 constexpr std::string_view tabs_suffix = "-tabs";
+// The port of a panel a dock's half hands its Rect, which seats the panel there.
+constexpr std::string_view panel_seat = "-panel.bar.area";
 
 // "And he will shew you a large upper room furnished and prepared: there make ready for
 // us." Mark 14:15
@@ -82,6 +84,12 @@ class Desks final : public VP::Operator {
     std::filesystem::path folder;
     std::string focus;
     std::string saved;
+    // The fingerprint of the files of lines it was laid from, which its kept file names:
+    // theirs as they are now would name files changed on disk since, as a pull changes
+    // them under a run, whose lines the desk lacks, and the next start would then take
+    // the kept desk for one laid from them. Empty for a desk a replay brought back, until
+    // its first keep.
+    std::string laid;
     bool unkept = false;
     std::vector<std::string> held;
     std::vector<Part> waiting;
@@ -481,11 +489,27 @@ class Desks final : public VP::Operator {
         going.push_back(std::move(part.line));
     desk.waiting = std::move(still);
     for (const std::string &line : going)
-      if (send(frame, marked(line, desk.name, mark)).empty())
+      if (place_taken(*frame.view(_view), marked(line, desk.name, mark)))
+        continue; // the docking part finds the panel another as it shows it
+      else if (send(frame, marked(line, desk.name, mark)).empty())
         frame.log(VP::Level::warn,
                   std::format(
                       "desk {}: {} was refused as its panel came back", desk.name, line));
     return !going.empty();
+  }
+
+  // Whether a line seats a panel in a dock's half that another panel took while its kind
+  // was gone, or in a dock that went, which would be refused (F-380).
+  static bool place_taken(const VP::View &own, std::string_view line) {
+    const std::vector<std::string_view> words = VP::words_in(line);
+    if (words.size() != 4 || words[0] != "connect" || !words[3].ends_with(panel_seat))
+      return false;
+    const std::string_view split = VP::port_node(words[2]);
+    const std::string_view dock = split.substr(0, split.rfind('.'));
+    return std::ranges::find(own.nodes, dock, &VP::Node::name) == own.nodes.end() ||
+           std::ranges::any_of(own.connections, [&](const VP::Connection &each) {
+             return each.name != words[1] && each.from.text() == words[2];
+           });
   }
 
   // The desks the views want come, and a project's whose project closed goes, its
@@ -693,7 +717,8 @@ class Desks final : public VP::Operator {
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
     const std::filesystem::path folder = folder_of(frame, view);
     std::string kept = read ? read_kept(frame, folder) : std::string();
-    const bool current = !kept.empty() && kept_for(kept) == fingerprint_of(frame, view);
+    std::string laid = fingerprint_of(frame, view);
+    const bool current = !kept.empty() && kept_for(kept) == laid;
     // One holding no line of the desk, as a run wrote it while its view held none, would
     // bring back no node to seat.
     const bool fresh = current && holds_line(kept);
@@ -734,6 +759,7 @@ class Desks final : public VP::Operator {
                 .view = view,
                 .folder = folder,
                 .saved = std::move(kept),
+                .laid = std::move(laid),
                 .held = std::move(laying.held),
                 .waiting = std::move(laying.waiting),
                 .checking = from_kept};
@@ -865,7 +891,8 @@ class Desks final : public VP::Operator {
       return false;
     std::vector<const Record *> left;
     const std::size_t number = refused_at(kept, [&](std::string_view line) {
-      return lay(frame, without_left(line, safe, left), desk, mark, laying);
+      const std::string stays = without_left(line, safe, left);
+      return stays.empty() || lay(frame, stays, desk, mark, laying);
     });
     if (number == 0) {
       if (!left.empty())
@@ -939,38 +966,51 @@ class Desks final : public VP::Operator {
 
   // A line of a desk's file without the params the fresh param names, and the safe
   // param's too when safe, each a word of the node add of that node of the desk or of a
-  // copy a split numbered, as graph2, as param=graph.previews=tone.picture; left gains
-  // each safe one that went.
+  // copy a split numbered, as graph2, as param=graph.previews=tone.picture, and none of a
+  // line setting one, as kept_text writes one holding a blank; left gains each safe one
+  // that went.
   std::string without_left(std::string_view line,
                            bool safe,
                            std::vector<const Record *> &left) const {
-    constexpr std::string_view add = "node add ";
     constexpr std::string_view param = "param=";
     const std::string inside = std::format("{}.{}.", _name, desk_mark);
-    if (!line.starts_with(add) || !line.substr(add.size()).starts_with(inside))
+    const std::vector<std::string_view> words = VP::words_in(line);
+    const bool adds = words.size() > 2 && words[0] == "node" && words[1] == "add";
+    const bool sets = words.size() == 5 && words[0] == "param" && words[1] == "set";
+    if ((!adds && !sets) || !words[2].starts_with(inside))
       return std::string(line);
-    std::string_view node = line.substr(add.size() + inside.size());
-    node = node.substr(0, node.find(' '));
-    std::string kept;
-    for (const auto part : std::views::split(line, ' ')) {
-      const std::string_view word(part.begin(), part.end());
-      const std::string_view set =
-          word.starts_with(param) ? word.substr(param.size()) : std::string_view();
+    // Whether a param of a node of the desk, by its name there, is left off.
+    const auto goes = [&](std::string_view node, std::string_view key) {
       const auto named = [&](const Record &each) {
         const std::string_view number =
             node.substr(std::min(each.node.size(), node.size()));
-        return node.starts_with(each.node) &&
-               number.find_first_not_of("0123456789") == std::string_view::npos &&
-               set.starts_with(each.key) && set.substr(each.key.size()).starts_with('=');
+        return node.starts_with(each.node) && key == each.key &&
+               number.find_first_not_of("0123456789") == std::string_view::npos;
       };
       if (std::ranges::any_of(_fresh, named))
+        return true;
+      const auto off = std::ranges::find_if(_safe, named);
+      if (!safe || off == _safe.end())
+        return false;
+      if (std::ranges::find(left, &*off) == left.end())
+        left.push_back(&*off);
+      return true;
+    };
+    const std::string_view node = words[2].substr(inside.size());
+    if (sets) {
+      const std::size_t dot = std::min(node.find('.'), node.size());
+      const std::string key =
+          std::format("{}.{}", node.substr(std::min(dot + 1, node.size())), words[3]);
+      return goes(node.substr(0, dot), dot == node.size() ? words[3] : key)
+                 ? std::string()
+                 : std::string(line);
+    }
+    std::string kept;
+    for (const std::string_view word : words) {
+      const std::size_t equals = word.find('=', param.size());
+      if (word.starts_with(param) && equals != std::string_view::npos &&
+          goes(node, word.substr(param.size(), equals - param.size())))
         continue;
-      if (const auto off = std::ranges::find_if(_safe, named);
-          safe && off != _safe.end()) {
-        if (std::ranges::find(left, &*off) == left.end())
-          left.push_back(&*off);
-        continue;
-      }
       kept.append(kept.empty() ? "" : " ").append(word);
     }
     return kept;
@@ -1062,12 +1102,24 @@ class Desks final : public VP::Operator {
       std::vector<std::string> placed;
       for (const Record &room : _room)
         placed.push_back(std::format("{}.{}.{}", node, room.node, room.key));
-      std::string text =
-          kept_text(own, marks, _leave_recipes, placed, fingerprint_of(frame, desk.view));
-      if (!desk.waiting.empty())
-        text.append(waiting_head);
-      for (const Part &part : desk.waiting)
-        text.append(part.line).append(1, '\n');
+      const auto under = [&](std::string_view print) {
+        std::string text = kept_text(own, marks, _leave_recipes, placed, print);
+        if (!desk.waiting.empty())
+          text.append(waiting_head);
+        for (const Part &part : desk.waiting)
+          text.append(part.line).append(1, '\n');
+        return text;
+      };
+      // A desk a replay brought back another run laid: from the files its kept file
+      // names where that file holds this very desk, as a restart's does; else, as a
+      // log's, from the files as they are.
+      if (desk.laid.empty()) {
+        const std::string kept(kept_for(desk.saved));
+        desk.laid = !kept.empty() && under(kept) == desk.saved
+                        ? kept
+                        : fingerprint_of(frame, desk.view);
+      }
+      std::string text = under(desk.laid);
       if (text == desk.saved)
         continue;
       try {

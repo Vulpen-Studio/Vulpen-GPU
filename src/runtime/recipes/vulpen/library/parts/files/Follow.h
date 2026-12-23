@@ -140,19 +140,30 @@ bool follow_class(VP::FilePort &files,
   return true;
 }
 
-// A command's words carry no blanks, so a value holding one cannot be sent.
-std::string sendable(std::string_view key, std::string_view value) {
-  if (value.find_first_of(" \t") != std::string_view::npos)
-    throw std::runtime_error(std::format(
-        "{} {} holds a blank, which a command's word cannot carry", key, value));
-  return std::format(" {}={}", key, value);
+// Whether a word of node add holds the value: none with a blank, which parts the words.
+bool one_word(std::string_view value) {
+  return value.find_first_of(VP::blanks) == std::string_view::npos;
+}
+
+// The line setting a param no word of node add holds, in quotes, which param set takes
+// off (F-387); one of a node inside the recipe the node uses is set on that node.
+std::string set_line(std::string_view node, const VP::Param &param) {
+  const std::string_view key = param.key;
+  const std::size_t dot = key.rfind('.');
+  return dot == std::string_view::npos
+             ? std::format("param set {} {} \"{}\"", node, key, param.value)
+             : std::format("param set {}.{} {} \"{}\"",
+                           node,
+                           key.substr(0, dot),
+                           key.substr(dot + 1),
+                           param.value);
 }
 
 // The graph's side of a node's rename, as the edits a person would type, so a replay
 // renames it alike (V08): the connections reaching the node or the nodes inside it out,
 // the node out, and each of them back under the new name with the words it had, in the
-// order they were, back where the node was among the others, and the connections back,
-// those named inside it renamed too.
+// order they were, its params holding a blank each by a line of its own, back where the
+// node was among the others, and the connections back, those named inside it renamed too.
 std::vector<std::string>
 renames(const VP::View &view, const std::string &from, const std::string &to) {
   const auto moved = [&](std::string_view name) -> std::optional<std::string> {
@@ -160,10 +171,12 @@ renames(const VP::View &view, const std::string &from, const std::string &to) {
       return std::nullopt;
     return std::format("{}{}", to, name.substr(from.size()));
   };
+  // A reader of the frame before with its word, without which its loop is refused
+  // (F-389).
   const auto end = [&](VP::Endpoint endpoint) {
     if (!endpoint.view())
       endpoint.node = moved(endpoint.node).value_or(endpoint.node);
-    return endpoint.text();
+    return endpoint.reader_text();
   };
   std::vector<std::string> lines;
   std::vector<const VP::Connection *> reaching;
@@ -184,8 +197,12 @@ renames(const VP::View &view, const std::string &from, const std::string &to) {
       past = true;
       std::string line = std::format("node add {}", *name);
       for (const VP::Word &word : VP::words_of(node))
-        line += sendable(word.key, word.value);
+        if (one_word(word.value))
+          line += std::format(" {}={}", word.key, word.value);
       lines.push_back(std::move(line));
+      for (const VP::Param &param : node.params)
+        if (!one_word(param.value))
+          lines.push_back(set_line(*name, param));
     } else if (past && !after) {
       after = node.name;
     }

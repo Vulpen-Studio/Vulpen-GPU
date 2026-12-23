@@ -2791,6 +2791,11 @@ def started_job(box: Path, arguments: dict) -> tuple[str, bool]:
     command = str(arguments.get("command", "")).strip()
     if not command:
         return "no command given", True
+    # As a Bash line of the turn: no hook stands before a job's (F-392).
+    if name := fenced(command):
+        return (f"refused: this command names {name}, which the conversation you answer "
+                "in runs through; Read and Grep read there, and changes there are the "
+                "person's"), True
     folder = box.parent / JOBS
     folder.mkdir(parents=True, exist_ok=True)
     pruned(folder)
@@ -2965,10 +2970,11 @@ def mailbox() -> Path:
 
 def command_words(line: str) -> list[str]:
     """A line's words from its command on: parted where the engine parts them
-    (runtime/Text.h's words_in), the views it names and type, which runs the rest of the
-    line as typed, looked past, as the part's guard looks past them."""
+    (runtime/Text.h's words_in), the views it names, type, which runs the rest of the
+    line as typed, and "", an empty word type leaves out, looked past, as the part's
+    guard looks past them."""
     words = [word for word in re.split(r"[ \t\r]+", line) if word]
-    while words and (words[0].endswith(":") or words[0] == "type"):
+    while words and (words[0].endswith(":") or words[0] in ("type", '""')):
         words = words[1:]
     return words
 
@@ -2977,10 +2983,11 @@ def asks_first(line: str) -> bool:
     """A line that ends or restarts the run, closes a view, or goes past what a refusal
     keeps, as force does: each may lose what a node holds unsaved, as an editor's
     changes, or end what the person works in, so the person allows it first (A00). So
-    does a source, whose lines pass no ask of their own."""
+    does a source, whose lines pass no ask of their own, and a view remove, which closes
+    its project by force and removes its folder by force (F-390)."""
     words = command_words(line)
-    return (words[:1] in (["quit"], ["source"]) or words[:2] == ["view", "close"]
-            or "force" in words)
+    return (words[:1] in (["quit"], ["source"])
+            or words[:2] in (["view", "close"], ["view", "remove"]) or "force" in words)
 
 
 # A git line run through Vulpen would pass by the person's permissions for Bash, which
@@ -2988,6 +2995,11 @@ def asks_first(line: str) -> bool:
 GIT_BY_BASH = ("refused: git runs through your Bash tool, where the person's permissions "
                "decide; run takes Vulpen's own lines. Hand the person a git line to type "
                "only where they asked to run it themselves")
+# A menu's line runs in the terminal as the person's own, so one pressed from here would
+# pass what a line of claude's is asked or refused: a view close, or an ai line that
+# answers its own question (F-390). The line itself, sent here, is judged as any.
+MENU_BY_LINE = ("refused: menu press runs a menu's line as the person's own, past what "
+                "they are asked first; run the line the menu holds instead")
 
 
 def run_lines(box: Path, lines: str) -> tuple[str, bool]:
@@ -2998,6 +3010,8 @@ def run_lines(box: Path, lines: str) -> tuple[str, bool]:
             continue
         if command_words(line)[:1] == ["git"]:
             return "\n".join(said + [f"> {line}", GIT_BY_BASH]), True
+        if command_words(line)[:2] == ["menu", "press"]:
+            return "\n".join(said + [f"> {line}", MENU_BY_LINE]), True
         allowed = ""
         # Only under ai: a person's own Claude Code asks them in its own terminal.
         if os.environ.get("VULPEN_TURN") and asks_first(line):

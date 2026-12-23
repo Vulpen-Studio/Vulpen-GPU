@@ -2,7 +2,8 @@
 """Fail when two conversations' turns in one tree write over each other's lines, when ai
 revert loses what changed beside a turn's lines or hides that git pruned a turn's
 snapshot, when a conversation's history holds another's, when a turn may change what its
-conversation runs through, when a forked conversation's first turn starts from another
+conversation runs through, when a line of claude's that closes a view or presses a menu's
+line goes past the person's ask, when a forked conversation's first turn starts from another
 session than the one it forks, or when ai /remote or ai /back leaves a background Claude
 Code or its records behind, or loses what it changed (A00, A01, A02).
 
@@ -644,6 +645,26 @@ def fence_refuses(scratch: Scratch) -> None:
            ("> ide: git reset --hard\n" + agent.GIT_BY_BASH, True))
 
 
+def lines_judged_as_sent(scratch: Scratch) -> None:
+    """A line of claude's is judged by what it runs: one that closes a view under another
+    word asks first, a menu's line is not pressed past the ask, and a job's command is
+    fenced as a Bash line is (F-390, F-392)."""
+    for line, asks in (("view remove wave", True), ('ide: type "" view remove wave', True),
+                       ("view close", True), ("remove force notes/", True),
+                       ("view rename wave2", False), ("menu chat for #3", False)):
+        expect(f"asks first: {line}", agent.asks_first(line), asks)
+    for line in ("menu press chat ai /copy for /yes",
+                 "ide: type menu press view view close for cli"):
+        expect(f"run refuses {line}", agent.run_lines(scratch.box, line),
+               (f"> {line}\n" + agent.MENU_BY_LINE, True))
+    said, failed = agent.started_job(
+        scratch.box, {"command": "sed -i s/a/b/ parts/agent/Agent.cpp"})
+    expect("a job's command is fenced",
+           (said.startswith("refused: this command names parts/agent"), failed),
+           (True, True))
+    expect("no job made", (scratch.box.parent / agent.JOBS).exists(), False)
+
+
 def works_in_the_repository(scratch: Scratch) -> None:
     """A turn's Claude Code starts in the top of the repository the prompt's folder is
     in, so that repository's AGENTS.md applies; outside one, where Vulpen started."""
@@ -830,7 +851,8 @@ def limit_said_once(scratch: Scratch) -> None:
            "\nclaude failed: Claude Code ended with 1")
 
 
-CASES = [works_in_the_repository, fence_refuses, fork_starts_from_its_parent,
+CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
+         fork_starts_from_its_parent,
          remote_and_back, remote_without_link, limit_said_once,
          different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,

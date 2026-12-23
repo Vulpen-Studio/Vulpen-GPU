@@ -159,7 +159,7 @@ the device goes -> done
 the device goes -> done
 
 ## Schedule.cpp/a mistake said once until its node changes
-1 started: says 20, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
+1 started: says 21, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
 2 loaded again as it was, as a build swaps in: says 0
 3 its draws made again, as for new window samples: says 0
 4 node set paint log=warn: says 0
@@ -215,6 +215,8 @@ wave built: three frames -> done
 wave built: views that waited []
 
 ## Schedule.cpp/a rebuild keeps what it can
+mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} both: both.sums of 16 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} fill: values of 256 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
@@ -224,14 +226,20 @@ mistakes 1 started, a frame at 64 by 64: {mem} paint: paint.color: 64 by 64 pixe
 mistakes 1 started, a frame at 64 by 64: {mem} pairs: pairs.pairs of 512 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} picture: picture.picture: 4 by 2 pixels of R8_UNORM
 mistakes 1 started, a frame at 64 by 64: {mem} picture: picture.texels of 32 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} runs: runs.counts of 256 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} shape: shape.shapes of 128 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} shape: shape.sums of 16 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.characters of 1548 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.labels of 80 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.rects of 96 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} skew: skew.skews of 128 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} skew: skew.sums of 16 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 mistakes 1 started, a frame at 64 by 64: {mem} sum: sum.sums of 256 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} wrong: wrong.values of 256 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {nod} both: new operator Both
+mistakes 1 started, a frame at 64 by 64: {nod} both: pass block of 16 bytes: readonly Pair[] pairs at 0, writeonly float[] sums at 8
+mistakes 1 started, a frame at 64 by 64: {nod} both: pipeline from Both.comp
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pass block of 16 bytes: float[] values at 0
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pipeline from Draw.frag and Draw.vert
 mistakes 1 started, a frame at 64 by 64: {nod} fill: pass block of 16 bytes: float amount at 0, writeonly float[] values at 8
@@ -251,12 +259,18 @@ mistakes 1 started, a frame at 64 by 64: {nod} pairs: pipeline from Pairs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} picture: new operator Picture
 mistakes 1 started, a frame at 64 by 64: {nod} picture: pass block of 32 bytes: Texture picture at 0, writeonly float[] texels at 16
 mistakes 1 started, a frame at 64 by 64: {nod} picture: pipeline from Picture.comp
+mistakes 1 started, a frame at 64 by 64: {nod} runs: new operator Runs
+mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0
+mistakes 1 started, a frame at 64 by 64: {nod} runs: pipeline from Runs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} scene: pipeline from Scene.frag and Scene.vert
 mistakes 1 started, a frame at 64 by 64: {nod} scratch: new operator Scratch
 mistakes 1 started, a frame at 64 by 64: {nod} shape: new operator Shapes
 mistakes 1 started, a frame at 64 by 64: {nod} shape: pass block of 16 bytes: readonly Shape[] shapes at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} shape: pipeline from Shape.comp
 mistakes 1 started, a frame at 64 by 64: {nod} sign: new operator Sign
+mistakes 1 started, a frame at 64 by 64: {nod} skew: new operator Skew
+mistakes 1 started, a frame at 64 by 64: {nod} skew: pass block of 16 bytes: readonly Skewed[] skews at 0, writeonly float[] sums at 8
+mistakes 1 started, a frame at 64 by 64: {nod} skew: pipeline from Skew.comp
 mistakes 1 started, a frame at 64 by 64: {nod} stamp: pass block of 16 bytes: Image canvas at 0
 mistakes 1 started, a frame at 64 by 64: {nod} stamp: pipeline from Stamp.comp
 mistakes 1 started, a frame at 64 by 64: {nod} sum: pass block of 16 bytes: readonly float[] values at 0, writeonly float[] sums at 8
@@ -265,6 +279,8 @@ mistakes 1 started, a frame at 64 by 64: {nod} take: new operator Take
 mistakes 1 started, a frame at 64 by 64: {nod} twin: new operator Twin
 mistakes 1 started, a frame at 64 by 64: {nod} wrong: pass block of 16 bytes: float amount at 0, writeonly float[] values at 8
 mistakes 1 started, a frame at 64 by 64: {nod} wrong: pipeline from Wrong.comp
+mistakes 2 node set paint log=warn: {mem} both: keeps both.pairs and what it holds
+mistakes 2 node set paint log=warn: {mem} both: keeps both.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} draw: keeps draw.values and what it holds
 mistakes 2 node set paint log=warn: {mem} fill: keeps values and what it holds
 mistakes 2 node set paint log=warn: {mem} frame: keeps frame.seen and what it holds
@@ -272,13 +288,18 @@ mistakes 2 node set paint log=warn: {mem} look: keeps look.texels and what it ho
 mistakes 2 node set paint log=warn: {mem} maker: keeps maker.shapes and what it holds
 mistakes 2 node set paint log=warn: {mem} pairs: keeps pairs.pairs and what it holds
 mistakes 2 node set paint log=warn: {mem} picture: keeps picture.texels and what it holds
+mistakes 2 node set paint log=warn: {mem} runs: keeps runs.counts and what it holds
 mistakes 2 node set paint log=warn: {mem} shape: keeps shape.shapes and what it holds
 mistakes 2 node set paint log=warn: {mem} shape: keeps shape.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} sign: keeps sign.characters and what it holds
 mistakes 2 node set paint log=warn: {mem} sign: keeps sign.labels and what it holds
 mistakes 2 node set paint log=warn: {mem} sign: keeps sign.rects and what it holds
+mistakes 2 node set paint log=warn: {mem} skew: keeps skew.skews and what it holds
+mistakes 2 node set paint log=warn: {mem} skew: keeps skew.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} sum: keeps sum.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} wrong: keeps wrong.values and what it holds
+mistakes 2 node set paint log=warn: {nod} both: keeps its operator
+mistakes 2 node set paint log=warn: {nod} both: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} draw: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} fill: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} frame: keeps its operator
@@ -291,16 +312,22 @@ mistakes 2 node set paint log=warn: {nod} maker: keeps its operator
 mistakes 2 node set paint log=warn: {nod} pairs: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} picture: keeps its operator
 mistakes 2 node set paint log=warn: {nod} picture: keeps its pipeline
+mistakes 2 node set paint log=warn: {nod} runs: keeps its operator
+mistakes 2 node set paint log=warn: {nod} runs: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} scene: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} scratch: keeps its operator
 mistakes 2 node set paint log=warn: {nod} shape: keeps its operator
 mistakes 2 node set paint log=warn: {nod} shape: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} sign: keeps its operator
+mistakes 2 node set paint log=warn: {nod} skew: keeps its operator
+mistakes 2 node set paint log=warn: {nod} skew: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} stamp: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} sum: keeps its pipeline
 mistakes 2 node set paint log=warn: {nod} take: keeps its operator
 mistakes 2 node set paint log=warn: {nod} twin: keeps its operator
 mistakes 2 node set paint log=warn: {nod} wrong: keeps its pipeline
+mistakes 3 a frame at no size: {mem} both: keeps both.pairs and what it holds
+mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
 mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
 mistakes 3 a frame at no size: {mem} fill: keeps values and what it holds
 mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
@@ -308,13 +335,18 @@ mistakes 3 a frame at no size: {mem} look: keeps look.texels and what it holds
 mistakes 3 a frame at no size: {mem} maker: keeps maker.shapes and what it holds
 mistakes 3 a frame at no size: {mem} pairs: keeps pairs.pairs and what it holds
 mistakes 3 a frame at no size: {mem} picture: keeps picture.texels and what it holds
+mistakes 3 a frame at no size: {mem} runs: keeps runs.counts and what it holds
 mistakes 3 a frame at no size: {mem} shape: keeps shape.shapes and what it holds
 mistakes 3 a frame at no size: {mem} shape: keeps shape.sums and what it holds
 mistakes 3 a frame at no size: {mem} sign: keeps sign.characters and what it holds
 mistakes 3 a frame at no size: {mem} sign: keeps sign.labels and what it holds
 mistakes 3 a frame at no size: {mem} sign: keeps sign.rects and what it holds
+mistakes 3 a frame at no size: {mem} skew: keeps skew.skews and what it holds
+mistakes 3 a frame at no size: {mem} skew: keeps skew.sums and what it holds
 mistakes 3 a frame at no size: {mem} sum: keeps sum.sums and what it holds
 mistakes 3 a frame at no size: {mem} wrong: keeps wrong.values and what it holds
+mistakes 3 a frame at no size: {nod} both: keeps its operator
+mistakes 3 a frame at no size: {nod} both: keeps its pipeline
 mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
 mistakes 3 a frame at no size: {nod} fill: keeps its pipeline
 mistakes 3 a frame at no size: {nod} frame: keeps its operator
@@ -327,11 +359,15 @@ mistakes 3 a frame at no size: {nod} maker: keeps its operator
 mistakes 3 a frame at no size: {nod} pairs: keeps its pipeline
 mistakes 3 a frame at no size: {nod} picture: keeps its operator
 mistakes 3 a frame at no size: {nod} picture: keeps its pipeline
+mistakes 3 a frame at no size: {nod} runs: keeps its operator
+mistakes 3 a frame at no size: {nod} runs: keeps its pipeline
 mistakes 3 a frame at no size: {nod} scene: keeps its pipeline
 mistakes 3 a frame at no size: {nod} scratch: keeps its operator
 mistakes 3 a frame at no size: {nod} shape: keeps its operator
 mistakes 3 a frame at no size: {nod} shape: keeps its pipeline
 mistakes 3 a frame at no size: {nod} sign: keeps its operator
+mistakes 3 a frame at no size: {nod} skew: keeps its operator
+mistakes 3 a frame at no size: {nod} skew: keeps its pipeline
 mistakes 3 a frame at no size: {nod} stamp: keeps its pipeline
 mistakes 3 a frame at no size: {nod} sum: keeps its pipeline
 mistakes 3 a frame at no size: {nod} take: keeps its operator
@@ -632,7 +668,7 @@ projects/triangles/triangle-files/view.vlp: port blend.color: varying read vec3 
 projects/triangles/triangle-files/view.vlp: port blend.pixel: image written -
 projects/triangles/triangle-files/view.vlp: port clock.frames_per_turn: value read uint, joined
 projects/triangles/triangle-files/view.vlp: port clock.spin: object written vp_triangle_files::Spin, joined
-projects/triangles/triangle-files/view.vlp: port corners.corners: buffer written -, joined
+projects/triangles/triangle-files/view.vlp: port corners.corners: buffer written Corner, joined
 projects/triangles/triangle-files/view.vlp: port corners.spin: object read vp_triangle_files::Spin, joined
 projects/triangles/triangle-files/view.vlp: port face.color: varying written vec3 at 0, joined
 projects/triangles/triangle-files/view.vlp: port face.corners: buffer read Corner, joined
@@ -726,8 +762,9 @@ projects/wave/view.vlp: three frames -> done
 the device goes -> done
 
 ## Schedule.cpp/readers of the frame before
-mistakes: a schedule, ok false, 26 nodes
+mistakes: a schedule, ok false, 29 nodes
 mistakes: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+mistakes: after them, node both: cooks true, runs true
 mistakes: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes: after them, node fill: cooks false, runs true
@@ -741,11 +778,13 @@ mistakes: after them, node paint: cooks false, runs true
 mistakes: after them, node pairs: cooks false, runs true
 mistakes: after them, node picture: cooks true, runs true
 mistakes: after them, node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+mistakes: after them, node runs: cooks true, runs true
 mistakes: after them, node scene: cooks false, runs true
 mistakes: after them, node scratch: cooks true, runs false
 mistakes: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes: after them, node shape: cooks true, runs true
 mistakes: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+mistakes: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
 mistakes: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes: after them, node spare: cooks false, runs false
@@ -755,6 +794,7 @@ mistakes: after them, node take: left out, "connection count: take reads a C++ o
 mistakes: after them, node twin: cooks true, runs false
 mistakes: after them, node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290)
 mistakes: node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+mistakes: node both: cooks false, runs true
 mistakes: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes: node fill: cooks false, runs true
@@ -768,11 +808,13 @@ mistakes: node paint: cooks false, runs true
 mistakes: node pairs: cooks false, runs true
 mistakes: node picture: cooks false, runs true
 mistakes: node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+mistakes: node runs: cooks false, runs true
 mistakes: node scene: cooks false, runs true
 mistakes: node scratch: cooks false, runs false
 mistakes: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes: node shape: cooks false, runs true
 mistakes: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+mistakes: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
 mistakes: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes: node stamp: cooks false, runs true
@@ -786,9 +828,13 @@ mistakes: pass dispatch of 1 groups, reads 0, writes 1
 mistakes: pass dispatch of 1 groups, reads 0, writes 1
 mistakes: pass dispatch of 1 groups, reads 1, writes 1
 mistakes: pass dispatch of 1 groups, reads 1, writes 1
+mistakes: pass dispatch of 1 groups, reads 1, writes 1
 mistakes: pass dispatch of 2 groups, reads 0, writes 1
+mistakes: pass dispatch of 2 groups, reads 1, writes 1
 mistakes: pass draw of 3 vertices, 1 instances, into an image
 mistakes: pass draw of 6 vertices, 1 instances, into the window
+mistakes: port both.pairs: buffer read Pair, joined
+mistakes: port both.sums: buffer written float
 mistakes: port brush.shade: varying written float at 1, alike ink.shade
 mistakes: port brush.uv: varying written vec2 at 0, alike ink.uv
 mistakes: port draw.color: image written -, alike picture.picture
@@ -809,12 +855,15 @@ mistakes: port paint.color: image written R8G8B8A8_UNORM, joined
 mistakes: port pairs.pairs: buffer written vec2
 mistakes: port picture.picture: image read Texture, alike draw.color, stamp.canvas, scene.color
 mistakes: port picture.texels: buffer written float
+mistakes: port runs.counts: buffer written float
 mistakes: port scene.color: image written -, alike picture.picture
 mistakes: port shape.shapes: buffer read Shape, joined
 mistakes: port shape.sums: buffer written float
 mistakes: port sign.characters: buffer written -
 mistakes: port sign.labels: buffer written -
 mistakes: port sign.rects: buffer written -
+mistakes: port skew.skews: buffer read Skewed, joined
+mistakes: port skew.sums: buffer written float
 mistakes: port smudge.shade: varying read float at 2
 mistakes: port smudge.uv: varying read vec3 at 0
 mistakes: port stamp.canvas: image written Image, alike picture.picture
@@ -855,8 +904,9 @@ wave: port wave.values: buffer written float, joined
 wave: three frames -> done
 
 ## Schedule.cpp/the fail-loud view
-src/tools/tests/mistakes/view.vlp: a schedule, ok false, 26 nodes
+src/tools/tests/mistakes/view.vlp: a schedule, ok false, 29 nodes
 src/tools/tests/mistakes/view.vlp: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+src/tools/tests/mistakes/view.vlp: after them, node both: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 src/tools/tests/mistakes/view.vlp: after them, node fill: cooks false, runs true
@@ -870,11 +920,13 @@ src/tools/tests/mistakes/view.vlp: after them, node paint: cooks false, runs tru
 src/tools/tests/mistakes/view.vlp: after them, node pairs: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: after them, node picture: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+src/tools/tests/mistakes/view.vlp: after them, node runs: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node scene: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: after them, node scratch: cooks true, runs false
 src/tools/tests/mistakes/view.vlp: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 src/tools/tests/mistakes/view.vlp: after them, node shape: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+src/tools/tests/mistakes/view.vlp: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
 src/tools/tests/mistakes/view.vlp: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 src/tools/tests/mistakes/view.vlp: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 src/tools/tests/mistakes/view.vlp: after them, node spare: cooks false, runs false
@@ -884,6 +936,7 @@ src/tools/tests/mistakes/view.vlp: after them, node take: cooks true, runs false
 src/tools/tests/mistakes/view.vlp: after them, node twin: cooks true, runs false
 src/tools/tests/mistakes/view.vlp: after them, node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290)
 src/tools/tests/mistakes/view.vlp: node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+src/tools/tests/mistakes/view.vlp: node both: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 src/tools/tests/mistakes/view.vlp: node fill: cooks false, runs true
@@ -897,11 +950,13 @@ src/tools/tests/mistakes/view.vlp: node paint: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node pairs: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node picture: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+src/tools/tests/mistakes/view.vlp: node runs: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node scene: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node scratch: cooks false, runs false
 src/tools/tests/mistakes/view.vlp: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 src/tools/tests/mistakes/view.vlp: node shape: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+src/tools/tests/mistakes/view.vlp: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
 src/tools/tests/mistakes/view.vlp: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 src/tools/tests/mistakes/view.vlp: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 src/tools/tests/mistakes/view.vlp: node stamp: cooks false, runs true
@@ -916,9 +971,13 @@ src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
+src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 2 groups, reads 0, writes 1
+src/tools/tests/mistakes/view.vlp: pass dispatch of 2 groups, reads 1, writes 1
 src/tools/tests/mistakes/view.vlp: pass draw of 3 vertices, 1 instances, into an image
 src/tools/tests/mistakes/view.vlp: pass draw of 6 vertices, 1 instances, into the window
+src/tools/tests/mistakes/view.vlp: port both.pairs: buffer read Pair, joined
+src/tools/tests/mistakes/view.vlp: port both.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port brush.shade: varying written float at 1, alike ink.shade
 src/tools/tests/mistakes/view.vlp: port brush.uv: varying written vec2 at 0, alike ink.uv
 src/tools/tests/mistakes/view.vlp: port draw.color: image written -, alike picture.picture
@@ -939,12 +998,15 @@ src/tools/tests/mistakes/view.vlp: port paint.color: image written R8G8B8A8_UNOR
 src/tools/tests/mistakes/view.vlp: port pairs.pairs: buffer written vec2
 src/tools/tests/mistakes/view.vlp: port picture.picture: image read Texture, alike draw.color, stamp.canvas, scene.color
 src/tools/tests/mistakes/view.vlp: port picture.texels: buffer written float
+src/tools/tests/mistakes/view.vlp: port runs.counts: buffer written float
 src/tools/tests/mistakes/view.vlp: port scene.color: image written -, alike picture.picture
 src/tools/tests/mistakes/view.vlp: port shape.shapes: buffer read Shape, joined
 src/tools/tests/mistakes/view.vlp: port shape.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port sign.characters: buffer written -
 src/tools/tests/mistakes/view.vlp: port sign.labels: buffer written -
 src/tools/tests/mistakes/view.vlp: port sign.rects: buffer written -
+src/tools/tests/mistakes/view.vlp: port skew.skews: buffer read Skewed, joined
+src/tools/tests/mistakes/view.vlp: port skew.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port smudge.shade: varying read float at 2
 src/tools/tests/mistakes/view.vlp: port smudge.uv: varying read vec3 at 0
 src/tools/tests/mistakes/view.vlp: port stamp.canvas: image written Image, alike picture.picture
@@ -957,8 +1019,9 @@ src/tools/tests/mistakes/view.vlp: three frames -> done
 the device goes -> done
 
 ## Schedule.cpp/the fail-loud view, more mistakes
-mistakes+: a schedule, ok false, 26 nodes
+mistakes+: a schedule, ok false, 29 nodes
 mistakes+: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+mistakes+: after them, node both: cooks true, runs true
 mistakes+: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes+: after them, node fill: cooks false, runs true
@@ -972,11 +1035,13 @@ mistakes+: after them, node paint: cooks false, runs true
 mistakes+: after them, node pairs: left out, "image extra=R8_UNORM: neither its operator fills, its draw renders nor its dispatch stores an image extra"
 mistakes+: after them, node picture: left out, "picture is filled both by the operator and through connection filled-twice"
 mistakes+: after them, node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+mistakes+: after them, node runs: cooks true, runs true
 mistakes+: after them, node scene: cooks false, runs true
 mistakes+: after them, node scratch: cooks true, runs false
 mistakes+: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes+: after them, node shape: cooks true, runs true
 mistakes+: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+mistakes+: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
 mistakes+: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes+: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes+: after them, node stamp: cooks false, runs true
@@ -985,6 +1050,7 @@ mistakes+: after them, node take: cooks true, runs false
 mistakes+: after them, node twin: cooks true, runs false
 mistakes+: after them, node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290)
 mistakes+: node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
+mistakes+: node both: cooks false, runs true
 mistakes+: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes+: node fill: cooks false, runs true
@@ -998,11 +1064,13 @@ mistakes+: node paint: cooks false, runs true
 mistakes+: node pairs: left out, "image extra=R8_UNORM: neither its operator fills, its draw renders nor its dispatch stores an image extra"
 mistakes+: node picture: left out, "picture is filled both by the operator and through connection filled-twice"
 mistakes+: node rub: left out, "tint: its .frag reads a vec3 at location 1, which its .vert writes nothing to"
+mistakes+: node runs: cooks false, runs true
 mistakes+: node scene: cooks false, runs true
 mistakes+: node scratch: cooks false, runs false
 mistakes+: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes+: node shape: cooks false, runs true
 mistakes+: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
+mistakes+: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
 mistakes+: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes+: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes+: node stamp: cooks false, runs true
@@ -1013,9 +1081,13 @@ mistakes+: node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHel
 mistakes+: pass dispatch of 1 groups, reads 0, writes 0, stores
 mistakes+: pass dispatch of 1 groups, reads 0, writes 1
 mistakes+: pass dispatch of 1 groups, reads 1, writes 1
+mistakes+: pass dispatch of 1 groups, reads 1, writes 1
 mistakes+: pass dispatch of 2 groups, reads 0, writes 1
+mistakes+: pass dispatch of 2 groups, reads 1, writes 1
 mistakes+: pass draw of 3 vertices, 1 instances, into an image
 mistakes+: pass draw of 6 vertices, 1 instances, into an image
+mistakes+: port both.pairs: buffer read Pair, joined
+mistakes+: port both.sums: buffer written float
 mistakes+: port brush.shade: varying written float at 1, alike ink.shade
 mistakes+: port brush.uv: varying written vec2 at 0, alike ink.uv
 mistakes+: port draw.color: image written -
@@ -1036,12 +1108,15 @@ mistakes+: port paint.color: image written R8G8B8A8_UNORM, joined
 mistakes+: port pairs.pairs: buffer written vec2
 mistakes+: port picture.picture: image read Texture, joined
 mistakes+: port picture.texels: buffer written float
+mistakes+: port runs.counts: buffer written float
 mistakes+: port scene.color: image written R8G8B8A8_UNORM, joined
 mistakes+: port shape.shapes: buffer read Shape, joined
 mistakes+: port shape.sums: buffer written float
 mistakes+: port sign.characters: buffer written -
 mistakes+: port sign.labels: buffer written -
 mistakes+: port sign.rects: buffer written -
+mistakes+: port skew.skews: buffer read Skewed, joined
+mistakes+: port skew.sums: buffer written float
 mistakes+: port smudge.shade: varying read float at 2
 mistakes+: port smudge.uv: varying read vec3 at 0
 mistakes+: port stamp.canvas: image written Image, joined

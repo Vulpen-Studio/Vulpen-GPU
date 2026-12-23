@@ -90,6 +90,10 @@ public:
   // taking its tab, which reads it as the tab comes, so the words go where the tab goes.
   virtual const std::filesystem::path &drafts() const = 0;
   virtual std::filesystem::path draft(std::size_t chat) const = 0;
+  // Takes the conversations' tabs of a terminal folding into it, their rows and the words
+  // typed with them, but of one it holds a tab of already: before the lines that name
+  // them here and remove that one, as its rows go with it.
+  virtual void take_tabs(Terminal &) {}
   // What it drew this frame, as Drawn holds it; read after it cooked, before it cooks
   // again.
   virtual Drawn drawn() const = 0;

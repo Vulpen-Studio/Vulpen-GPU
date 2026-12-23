@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <limits>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace VP {
@@ -202,6 +203,7 @@ struct Engine::Gpu {
 
   void place_frames(std::span<const Pass> passes);
   void record(VkCommandBuffer commands, std::span<const Pass> passes);
+  void dispatch_runs(VkCommandBuffer commands, std::span<const Pass> pass);
   void draw(VkCommandBuffer commands,
             const Target &target,
             std::span<const Pass> passes) const;
@@ -397,7 +399,10 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
     first = end;
     if (draw && !pass.offscreen)
       continue;
-    const bool records = !draw || pass.offscreen->framebuffer;
+    // A dispatch its node's C++ asked no run of records nothing, as a draw given nothing.
+    const bool asked = !draw && pass.runs && pass.runs->asked;
+    const bool records = draw ? pass.offscreen->framebuffer != VK_NULL_HANDLE
+                              : !asked || !pass.runs->groups.empty();
     if (records && hazards.before(run))
       barrier(commands,
               shader_stages,
@@ -412,7 +417,9 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
       if (records && run[each].pipeline && (!draw || draws(run[each]))) {
         stamp(commands, at + each, false);
         bind(commands, pipelines, run[each], pipelines.frame(slots[at + each]));
-        if (!draw)
+        if (asked)
+          dispatch_runs(commands, run);
+        else if (!draw)
           vkCmdDispatch(commands, run[each].groups, 1, 1);
         else
           VP::draw(commands, run[each]);
@@ -421,6 +428,22 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
     }
     if (records && draw)
       vkCmdEndRenderPass(commands);
+  }
+}
+
+// A dispatch as often as its node's C++ asked this frame, bound once: each run after the
+// first waits where it reads or writes what a run before it wrote, as a pass of its own
+// would (V10).
+void Engine::Gpu::dispatch_runs(VkCommandBuffer commands, std::span<const Pass> pass) {
+  bool first = true;
+  for (const std::uint32_t groups : pass.front().runs->groups) {
+    if (!std::exchange(first, false) && hazards.before(pass))
+      barrier(commands,
+              shader_stages,
+              VK_ACCESS_SHADER_WRITE_BIT,
+              shader_stages,
+              VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+    vkCmdDispatch(commands, groups, 1, 1);
   }
 }
 

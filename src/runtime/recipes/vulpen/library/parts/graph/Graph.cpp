@@ -1287,7 +1287,7 @@ void Graph::show_folder(VP::CommandPort &commands,
   commands.send(std::format("{}: param set {} folder {}",
                             _relations->view,
                             _relations->node,
-                            folder.generic_string()));
+                            VP::quoted(folder.generic_string())));
 }
 
 // The tab names where the graph is, a word a level, joined as one tab, a press on a word
@@ -1583,7 +1583,7 @@ void Graph::select_after(VP::CommandPort &commands,
 // Of what the pointer is on: a box, or a row of it naming a file or a folder; a curve, a
 // connection's or a relation's, which names the files at its ends; or the ground. A box
 // selected among others names every box selected of its kind, whose lines run once for
-// each. A name a line cannot carry, as one holding a blank, opens the ground's instead.
+// each. A name holding a blank goes in quotes (F-374).
 bool Graph::context(VP::Cook &frame) {
   std::string kind;
   std::vector<std::string> names;
@@ -1622,11 +1622,10 @@ bool Graph::context(VP::Cook &frame) {
           names.push_back(typed_path(opens));
     }
   }
-  std::erase_if(names, [](const std::string &name) { return !nameable(name); });
   if (names.empty()) {
     std::string name;
     std::tie(kind, name) = ground(frame);
-    if (name.empty() || !nameable(name))
+    if (name.empty())
       return false;
     names.push_back(std::move(name));
   }
@@ -1634,7 +1633,7 @@ bool Graph::context(VP::Cook &frame) {
   std::string line =
       std::format("menu {}{} for", kind, background(kind) ? " project" : "");
   for (const std::string &name : names)
-    line.append(" ").append(name);
+    line.append(" ").append(VP::quoted(name));
   frame.commands().send(line);
   return true;
 }
@@ -2488,7 +2487,7 @@ void Graph::erase(VP::Cook &frame, bool force) {
       continue;
     const auto [kind, named] =
         menu_of(frame, static_cast<std::size_t>(box - _boxes.boxes.begin()), false);
-    if (kind.empty() || background(kind) || kind == "manifest" || !nameable(named))
+    if (kind.empty() || background(kind) || kind == "manifest")
       continue;
     auto found = std::ranges::find(
         kinds, kind, &std::pair<std::string, std::vector<std::string>>::first);
@@ -2509,7 +2508,7 @@ void Graph::erase(VP::Cook &frame, bool force) {
                     : force && kind != "file" ? "remove force"
                                               : "remove");
     for (const std::string &name : names)
-      line.append(" ").append(name);
+      line.append(" ").append(VP::quoted(name));
     frame.commands().send(line);
   }
   _closing = std::move(closing);

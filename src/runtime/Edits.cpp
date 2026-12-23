@@ -55,8 +55,8 @@ void check_path(std::string_view what, std::string_view path) {
 }
 
 // A manifest reads # as the start of a comment and a line break as the end of a line, so
-// a value that holds either would not survive a save. Blanks never reach a value: they
-// split the words of a command, and a manifest trims them.
+// a value that holds either would not survive a save. Blanks around a value never reach
+// it: they split the words of a command, and a manifest trims them.
 void check_value(std::string_view key, std::string_view value) {
   if (value.find_first_of("#\n") != std::string_view::npos)
     fail("{} {}: a value holds no # and no line break, which a manifest reads as a "
@@ -582,17 +582,25 @@ void disconnect(View &view, Arguments arguments, const Around &) {
 
 // A node inside a recipe a node uses keeps its params in that node, as the manifest
 // writes them.
+// A value in quotes, as one holding a blank, is what they hold, as a manifest gives it,
+// so whatever reads the param reads it alike from either (F-388).
 void param_set(View &view, Arguments arguments, const Around &around) {
+  const std::string_view value = trim(unquoted(arguments[2]));
   check_name("param", arguments[1]);
-  check_value(arguments[1], arguments[2]);
+  check_value(arguments[1], value);
+  if (value.empty())
+    fail("param {} has no value; param unset {} {} takes it away",
+         arguments[1],
+         arguments[0],
+         arguments[1]);
   if (!node_named(view, arguments[0]) && user_of(view, arguments[0])) {
     auto [user, key] = user_param(view, arguments[0], arguments[1]);
-    set_param(user.params, key, arguments[2]);
+    set_param(user.params, key, value);
     user.where = around.where;
     return;
   }
   Node &node = existing(view, arguments[0]);
-  set_param(node.params, arguments[1], arguments[2]);
+  set_param(node.params, arguments[1], value);
   node.where = around.where;
 }
 
@@ -1093,11 +1101,21 @@ void Edits::connect(View &view,
 
 namespace {
 
-// A word a line carries as it is: the command port splits a line at its blanks, and a
-// file of lines at its ends, so a word holding either, or none, would arrive otherwise.
+// A word a line carries as it is: the command port splits a line at its blanks but those
+// in quotes, and a file of lines at its ends, so a word holding either, or none, would
+// arrive otherwise.
 bool carried(std::string_view word) {
-  return !word.empty() && word.find_first_of(blanks) == std::string_view::npos &&
+  const std::vector<std::string_view> words = words_in(word);
+  return words.size() == 1 && words.front() == word &&
          word.find('\n') == std::string_view::npos;
+}
+
+// A param's value as param set takes it, which takes off the quotes around one: in quotes
+// where it holds a blank, or quotes of its own.
+std::string value_word(std::string_view value) {
+  return value.find_first_of(blanks) == std::string_view::npos && unquoted(value) == value
+             ? std::string(value)
+             : std::format("\"{}\"", value);
 }
 
 // What a node gives one of its words, in its words' order: a param or an image a value
@@ -1232,7 +1250,7 @@ std::vector<std::string> Edits::lines(const View &from,
       if (const auto at = std::ranges::find(was, param.key, &Param::key);
           at == was.end() || at->value != param.value) {
         std::vector<std::string> setting = keyed(node, param.key);
-        setting.push_back(param.value);
+        setting.push_back(value_word(param.value));
         run(param_set, "param set", setting);
       }
     const std::vector<std::string> is = values_of(node, "param");
@@ -1278,10 +1296,22 @@ std::vector<std::string> Edits::lines(const View &from,
       set(node, *had);
   for (const Node &node : to.nodes)
     if (!named(made, node.name)) {
+      // From the first param no word of node add carries, as one with a blank, each by a
+      // line of its own, so the params keep their order.
+      const auto apart = std::ranges::find_if_not(node.params, [](const Param &param) {
+        return carried(std::format("{}={}", param.key, param.value));
+      });
+      Node first = node;
+      first.params.assign(node.params.begin(), apart);
       std::vector<std::string> arguments{node.name};
-      for (const Word &word : words_of(node))
+      for (const Word &word : words_of(first))
         arguments.push_back(std::format("{}={}", word.key, word.value));
       run(node_add, "node add", arguments);
+      for (const Param &param : std::ranges::subrange(apart, node.params.end())) {
+        std::vector<std::string> setting = keyed(node, param.key);
+        setting.push_back(value_word(param.value));
+        run(param_set, "param set", setting);
+      }
     }
   if (made.nodes.size() != to.nodes.size())
     fail("the lines make {} nodes where the view has {}",

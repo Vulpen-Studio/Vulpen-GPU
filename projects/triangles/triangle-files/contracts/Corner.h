@@ -1,20 +1,21 @@
-#pragma once
+// A corner of the triangle as the face draws it: where it is in clip space, y pointing
+// down, and its color, which the rasterizer blends across the face toward the others'.
+// One file for both languages: corners/Corners.cpp writes Corners and face/Face.vert
+// reads them from this struct, so the two cannot drift apart (C02).
+#ifndef CONTRACTS_CORNER_H
+#define CONTRACTS_CORNER_H
 
-#include "runtime/Operator.h"
+#include "baseclasses/Both.h"
 
-#include <array>
+VP_BOTH_BEGIN
 
-namespace VP_VIEW {
-
-// contracts/Corner.glsl's Corner, member for member, as C++ writes it; the loader holds
-// it to the shader's (RA03). Two vec4s, so std430 and C++ lay it out alike.
 struct Corner {
-  glm::vec4 position{};
-  glm::vec4 color{};
-
-  static constexpr auto members() {
-    return std::array{VP_MEMBER(Corner, position), VP_MEMBER(Corner, color)};
-  }
+  vec4 position;
+  vec4 color;
 };
 
-} // namespace VP_VIEW
+VP_READS(Corners, Corner);
+
+VP_BOTH_END
+
+#endif

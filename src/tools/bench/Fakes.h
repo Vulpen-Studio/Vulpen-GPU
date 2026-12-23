@@ -527,6 +527,13 @@ private:
   File file(std::string_view path) override {
     throw std::logic_error(std::format("the bench's cook opens no file, as {}", path));
   }
+  // Kept as asked: the engine's own Cooker holds each to its node's count.
+  void dispatch(std::uint32_t invocations) override {
+    dispatched.push_back(invocations);
+  }
+
+public:
+  std::vector<std::uint32_t> dispatched; // each run a cook asked for, in order
 };
 
 // The file port over the files themselves, by absolute path, as Ports gives a line them:

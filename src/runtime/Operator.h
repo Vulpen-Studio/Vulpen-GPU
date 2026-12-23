@@ -158,11 +158,16 @@ template <class T> constexpr Member member(std::string_view name, std::size_t of
   return {name, glsl_type<T>, offset};
 }
 
-// What a buffer's element is in C++: its size, and its GLSL type, or a struct's members.
+// What a buffer's element is in C++: its size, and its GLSL type, or a struct's members;
+// or, for a struct both languages read from one header (baseclasses/Both.h), its name.
+// Such a struct's members are the shader's by the text itself, so only where each
+// language lays them can differ, and every such difference changes the size: the loader
+// compares the name and the size.
 struct Element {
   std::size_t size = 0;
   std::string_view type;
   std::span<const Member> members;
+  const char *named = nullptr; // as typeid names a struct both languages read
 };
 
 template <class T> Element element_of() {
@@ -170,10 +175,13 @@ template <class T> Element element_of() {
   if constexpr (requires { T::members(); }) {
     static constexpr auto members = T::members();
     return {sizeof(T), {}, members};
+  } else if constexpr (requires(const T *element) { vp_both_read(element); }) {
+    return {sizeof(T), {}, {}, typeid(T).name()};
   } else {
     static_assert(!glsl_type<T>.empty(),
-                  "a buffer holds floats, ints, uints, glm vectors of them, or structs "
-                  "whose members() names their members with VP_MEMBER");
+                  "a buffer holds floats, ints, uints, glm vectors of them, or structs: "
+                  "one a header both languages include declares (baseclasses/Both.h), or "
+                  "one whose members() names its members with VP_MEMBER");
     return {sizeof(T), glsl_type<T>, {}};
   }
 }
@@ -761,7 +769,18 @@ public:
   // same path gives the same file, which lasts while the node runs. Throws naming a file
   // that is there but cannot be read.
   virtual File file(std::string_view path) = 0;
+  // Runs the node's compute over that many invocations this frame, once for each call
+  // and in their order, in place of the one run of as many as its node counts: with 0
+  // alone it runs none. Every run reads the pass block as cook leaves it, and waits for
+  // what the run before wrote (V10). What the node counts sized its buffers, so a run
+  // takes at most as many, in whole workgroups. Throws for more, for a part of a
+  // workgroup, past most_dispatches a frame, and in a node that runs no compute.
+  virtual void dispatch(std::uint32_t invocations) = 0;
 };
+
+// The most runs of its compute a node's C++ asks for in a frame, so a count gone wrong
+// is the node's error and no frame that never ends (A03).
+inline constexpr std::size_t most_dispatches = 256;
 
 // One run of a command the node registered: its arguments, the text it answers, and the
 // commands it sends, which the log keeps in one group with it.

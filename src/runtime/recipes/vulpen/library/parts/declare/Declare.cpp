@@ -29,6 +29,8 @@ constexpr std::string_view block_close = "} pass;";
 constexpr std::string_view field_indent = "  ";
 // Where a view keeps what two of its nodes share (RV05), as an include names it.
 constexpr std::string_view contracts = "contracts";
+// What opens a contract's header that C++ and GLSL both include (baseclasses/Both.h).
+constexpr std::string_view both_open = "VP_BOTH_BEGIN";
 // A buffer type made for a reader is named for its element, as a class names it, plural,
 // and this after it: Vec4sIn of vec4, as GpuLayout's FloatsIn of float.
 constexpr std::string_view reads_suffix = "sIn";
@@ -365,6 +367,19 @@ Rows declaring(VP::FilePort &files, const Source &source, std::string_view type)
   return {};
 }
 
+// The rows of a contract a shader may include: a .glsl's, or those of a header both
+// languages read, which opens with VP_BOTH_BEGIN (baseclasses/Both.h); none for a
+// header that is C++ alone, a .glsl's twin.
+Rows shader_contract(VP::FilePort &files, const std::filesystem::path &file) {
+  const std::string name = file.filename().string();
+  if (!name.ends_with(".glsl") && !name.ends_with(header_extension))
+    return {};
+  Rows rows = rows_of_code(files.read(file.string()));
+  const bool both = std::ranges::any_of(
+      rows, [](const std::string &row) { return trim(row) == both_open; });
+  return name.ends_with(".glsl") || both ? rows : Rows();
+}
+
 // The contract declaring a struct: in the contracts/ of the nearest folder above the
 // shader whose contracts/ declares it, as a view's top holds its own (RV05).
 std::optional<std::filesystem::path> contract_of(VP::FilePort &files,
@@ -372,10 +387,7 @@ std::optional<std::filesystem::path> contract_of(VP::FilePort &files,
                                                  std::string_view type) {
   for (std::filesystem::path at = file.parent_path();; at = at.parent_path()) {
     for (const std::string &name : files.list((at / contracts).string()))
-      for (const std::string &row :
-           name.ends_with(".glsl")
-               ? rows_of_code(files.read((at / contracts / name).string()))
-               : Rows())
+      for (const std::string &row : shader_contract(files, at / contracts / name))
         if (declares_struct(row, type))
           return at / contracts / name;
     if (at == at.parent_path())

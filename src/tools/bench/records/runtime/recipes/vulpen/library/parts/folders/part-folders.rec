@@ -74,7 +74,7 @@ a press on docs/a.md, the keys here -> sent []; rows "  + .git/" (hidden) | "  -
 a press on the down track -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file, selected)
 a right press on .git -> sent ["menu tree-folder for <here>/.git"]; rows "  + .git/" (hidden, selected) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file)
 a right press on LICENSE -> sent ["menu tree-file for <here>/LICENSE"]; rows "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file, selected)
-a right press on a file whose name holds a blank -> sent []; rows "    a b.txt" (file, selected)
+a right press on a file whose name holds a blank -> sent ["menu tree-file for \"<here>/spaced/a b.txt\""]; rows "    a b.txt" (file, selected)
 its double click's second -> sent ["type open <here>/docs/a.md"]; rows "  + .git/" (hidden) | "  - docs/" (folder) | "      a.md" (markdown, selected) | "  + src/" (folder)
 its double click's second -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder, selected) | "  + src/" (folder) | "    LICENSE" (file)
 let go -> sent []; rows "  + .git/" (hidden) | "  + docs/" (folder) | "  + src/" (folder) | "    LICENSE" (file, selected)

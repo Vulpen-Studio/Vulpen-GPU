@@ -155,11 +155,14 @@ std::string item_of(const Connection &connection) {
 }
 
 // The node as now has it, but as was has it where the step changed it: each param it
-// set or took, or all of it when the step changed more than its params; a param a later
-// line changed stays as it left it.
+// set or took, and the rest of it when the step changed that; a param a later line
+// changed stays as it left it, as the log keeps that line (V08, F-373).
 Node merged(Node now, const Node &was, const Node &is, const Later &later) {
-  if (rest_of(was) != rest_of(is))
-    return was;
+  if (rest_of(was) != rest_of(is)) {
+    std::vector<Param> params = std::move(now.params);
+    now = was;
+    now.params = std::move(params);
+  }
   const auto changed_since = [&](std::string_view key) {
     return later(std::format("param {} {}", now.name, key));
   };

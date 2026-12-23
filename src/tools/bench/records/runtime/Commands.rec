@@ -89,7 +89,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("file open /abs/x") -> "answers \"ran\\n\"; handed [\"/abs/x\"]; asked nothing; log \"\""
 ("file open \"\"") -> "throws \"file open \\\"\\\" does not fit the usage `file open <path>`: \\\"\\\" names no path\"; handed nothing; asked nothing; log \"\""
 ("file open \"a b/c.txt\"") -> "answers \"ran\\n\"; handed [\"<here>/a b/c.txt\"]; asked nothing; log \"\""
-("file open a b") -> "throws \"file open a b does not fit the usage `file open <path>`: b is one word too many, as a path holds no blank\"; handed nothing; asked nothing; log \"\""
+("file open a b") -> "throws \"file open a b does not fit the usage `file open <path>`...othing; log \"\"" (170 characters, hash 4424b490c874a7ba)
 ("file open a/b.txt") -> "answers \"ran\\n\"; handed [\"<here>/a/b.txt\"]; asked nothing; log \"\""
 ("files copy \"my a\" \"d/my b\"") -> "answers \"ran\\n\"; handed [\"my a\", \"<here>/d/my b\"]; asked nothing; log \"files copy \\\"my a\\\" \\\"d/my b\\\"\\n\""
 ("files copy a b/c") -> "answers \"ran\\n\"; handed [\"a\", \"<here>/b/c\"]; asked nothing; log \"files copy a b/c\\n\""
@@ -128,7 +128,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("echo a b c    ") -> "answers \"ran\\n\"; handed [\"a\", \"b\", \"c\"]; asked nothing; log \"\""
 ~("echo a\"b c\" node add a lamp more") -> "answers \"ran\\n\"; handed [\"a\\\"b\", \"c\\\"\", \"node\", \"add\", \"a\", \"lamp\", \"more\"]; asked nothing; log \"\""
 ~("echo say \"hi nest nope") -> "answers \"ran\\n\"; handed [\"say\", \"\\\"hi\", \"nest\", \"nope\"]; asked nothing; log \"\""
-~("file open ../x node add lamp") -> "throws \"file open ../x node add lamp does not fit the usage `fi...othing; log \"\"" (184 characters, hash 5aa76fbc7d34252c)
+~("file open ../x node add lamp") -> "throws \"file open ../x node add lamp does not fit the usage `fi...othing; log \"\"" (197 characters, hash fa9f22b46fb31d06)
 ~("game: echo hi game:") -> "answers \"ran\\n\"; handed [\"hi\", \"game:\"]; asked nothing; log \"\""
 ~("game: nogame: echo hi") -> "throws \"unknown command nogame:; the commands are quit, quit fo...othing; log \"\"" (418 characters, hash 325b88ae2b882c36)
 ~("nest echo inner file open ../x") -> "answers \"nested: ran\\nran\\n\"; handed [\"inner\", \"file\", \...e open ../x\\n\"" (192 characters, hash 25d3ad7c0f681cae)
@@ -141,8 +141,8 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("node set a x=1 y=2 connect a.out b.in") -> "answers \"ran\\n\"; handed [\"a\", \"x=1\", \"y=2\", \"connect\", \"a.out\", \"b.in\"]; asked nothing; log \"node set a x=1 y=2 connect a.out b.in\\n\""
 ~("nogame: echo hi refuse now") -> "throws \"no view is named nogame; view list lists those a view hosts\"; handed nothing; asked nothing; log \"\""
 ~("nope view switch") -> "throws \"unknown command nope; did you mean node?\"; handed nothing; asked nothing; log \"\""
-~("shared x file open \"a b/c.txt\"") -> "throws \"shared x file open \\\"a b/c.txt\\\" does not fit the u...othing; log \"\"" (178 characters, hash 8dc3861e576d242a)
-~("shared x view switch game") -> "throws \"shared x view switch game does not fit the usage `shared <value>`: view switch game are 3 words too many\"; handed nothing; asked nothing; log \"\""
+~("shared x file open \"a b/c.txt\"") -> "throws \"shared x file open \\\"a b/c.txt\\\" does not fit the u...othing; log \"\"" (218 characters, hash 6633f109aeefb345)
+~("shared x view switch game") -> "throws \"shared x view switch game does not fit the usage `share...othing; log \"\"" (196 characters, hash cf1db86ebb4eb3a9)
 ~("view save connect ab a.out b.in c.in") -> "throws \"view save connect ab a.out b.in c.in does not fit the u...othing; log \"\"" (176 characters, hash e0ea40a524c5a085)
 ~("view save node add a lamp more") -> "throws \"view save node add a lamp more does not fit the usage `...othing; log \"\"" (167 characters, hash 10fe9818c7261561)
 ~("view save view save") -> "throws \"view save view save does not fit the usage `view save [<project>]`: save is one word too many\"; handed nothing; asked nothing; log \"\""
@@ -172,7 +172,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("file open /abs/x") -> "answers \"ran\\n\"; handed [\"/abs/x\"]; asked nothing; log \"\""
 ("file open \"\"") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...path\"; log \"\"" (164 characters, hash d3f0275ed255b58b)
 ("file open \"a b/c.txt\"") -> "answers \"ran\\n\"; handed [\"<cwd>/a b/c.txt\"]; asked nothing; log \"\""
-("file open a b") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (185 characters, hash 266959356547aa1e)
+("file open a b") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (198 characters, hash 417274f8650b6238)
 ("file open a/b.txt") -> "answers \"ran\\n\"; handed [\"<cwd>/a/b.txt\"]; asked nothing; log \"\""
 ("files copy \"my a\" \"d/my b\"") -> "answers \"ran\\n\"; handed [\"my a\", \"<cwd>/d/my b\"]; asked nothing; log \"files copy \\\"my a\\\" \\\"d/my b\\\"\\n\""
 ("files copy a b/c") -> "answers \"ran\\n\"; handed [\"a\", \"<cwd>/b/c\"]; asked nothing; log \"files copy a b/c\\n\""
@@ -210,13 +210,13 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("echo connect ab a.out b.in c.in") -> "answers \"ran\\n\"; handed [\"connect\", \"ab\", \"a.out\", \"b.in\", \"c.in\"]; asked nothing; log \"\""
 ~("echo hi\r x=1") -> "answers \"ran\\n\"; handed [\"hi\", \"x=1\"]; asked nothing; log \"\""
 ~("echo-x file open a b") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!!!} unknown command echo-x; did you mean echo?\"; log \"\""
-~("file open ../x game: shared x") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (214 characters, hash bd41fb41bd2b18b8)
-~("file open /abs/x view save") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (206 characters, hash bdd052cac996c4b2)
-~("file open \"a b/c.txt\" echo hi\r") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (213 characters, hash d9e00f2f9e897c8f)
-~("file open \"a b/c.txt\" file open a b") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (225 characters, hash 86770bac617d9a2b)
-~("file open a b ") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (185 characters, hash 266959356547aa1e)
-~("game: shared x file open ../x") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...many\"; log \"\"" (180 characters, hash f125fdbb5894e318)
-~("log save connect game: show.picture") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lank\"; log \"\"" (223 characters, hash 35cf3be26bf67eef)
+~("file open ../x game: shared x") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (227 characters, hash 3a952159a9421152)
+~("file open /abs/x view save") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (219 characters, hash 0de282c5b4a5a30c)
+~("file open \"a b/c.txt\" echo hi\r") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (226 characters, hash 717ecd7341bc9f2f)
+~("file open \"a b/c.txt\" file open a b") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (238 characters, hash e6340b757d4c98bb)
+~("file open a b ") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (198 characters, hash 417274f8650b6238)
+~("game: shared x file open ../x") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (220 characters, hash 65861e0d36a762ed)
+~("log save connect game: show.picture") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...otes\"; log \"\"" (236 characters, hash ae7019135b2b870f)
 ~("node file open \"a b/c.txt\"") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...>...\"; log \"\"" (218 characters, hash fb59be60c0a0e6b4)
 ~("node files copy a b/c") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...>...\"; log \"\"" (207 characters, hash dda8dd5fc1b5b9c6)
 ~("node node set a x=1 y=2") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...>...\"; log \"\"" (209 characters, hash b911ca12618dfccc)
@@ -255,7 +255,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("file open /abs/x") -> "answers \"ran\\n\"; handed [\"/abs/x\"]; asked begin step \"file open /abs/x\"; end step, nothing kept; log \"\""
 ("file open \"\"") -> "answers \"\"; handed nothing; asked begin step \"file open \\\"\...path\"; log \"\"" (214 characters, hash cc95a1b403990c08)
 ("file open \"a b/c.txt\"") -> "answers \"ran\\n\"; handed [\"<here>/a b/c.txt\"]; asked begin step \"file open \\\"a b/c.txt\\\"\"; end step, nothing kept; log \"\""
-("file open a b") -> "answers \"\"; handed nothing; asked begin step \"file open a b\"...lank\"; log \"\"" (230 characters, hash 5611669c002b53a2)
+("file open a b") -> "answers \"\"; handed nothing; asked begin step \"file open a b\"...otes\"; log \"\"" (243 characters, hash 8de111d051c22ddc)
 ("file open a/b.txt") -> "answers \"ran\\n\"; handed [\"<here>/a/b.txt\"]; asked begin step \"file open a/b.txt\"; end step, nothing kept; log \"\""
 ("files copy \"my a\" \"d/my b\"") -> "answers \"ran\\n\"; handed [\"my a\", \"<here>/d/my b\"]; asked ..."d/my b\\\"\\n\"" (209 characters, hash 3d200ca9d5dd1325)
 ("files copy a b/c") -> "answers \"ran\\n\"; handed [\"a\", \"<here>/b/c\"]; asked begin step \"files copy a b/c\"; write the start view; end step, group 0; log \"files copy a b/c\\n\""
@@ -293,13 +293,13 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("connect game: show.picture file open \"\"") -> "answers \"ran\\n\"; handed [\"\", \"game:\", \"show.picture\", \...en \\\"\\\"\\n\"" (270 characters, hash 140a9837154ba163)
 ~("echo a\"b c\" files copy a b/c") -> "answers \"ran\\n\"; handed [\"a\\\"b\", \"c\\\"\", \"files\", \"...g kept; log \"\"" (178 characters, hash 501abfa0a79b6e83)
 ~("echo a\"b c\" nest refuse") -> "answers \"ran\\n\"; handed [\"a\\\"b\", \"c\\\"\", \"nest\", \"refuse\"]; asked begin step \"echo a\\\"b c\\\" nest refuse\"; end step, nothing kept; log \"\""
-~("file open ../x connect ab a.out b.in c.in") -> "answers \"\"; handed nothing; asked begin step \"file open ../x ...lank\"; log \"\"" (311 characters, hash 58ac19b6c949ec9b)
-~("file open ../x node set a x=1 y=2") -> "answers \"\"; handed nothing; asked begin step \"file open ../x ...lank\"; log \"\"" (287 characters, hash b02656dd7cc384e9)
-~("file open /abs/x view switch") -> "answers \"\"; handed nothing; asked begin step \"file open /abs/...lank\"; log \"\"" (270 characters, hash f028ce4f28b21e36)
-~("file open \"a b/c.txt\" file open \"a b/c.txt\"") -> "answers \"\"; handed nothing; asked begin step \"file open \\\"a...lank\"; log \"\"" (340 characters, hash 9e4a72e9a2a6f40f)
-~("file open a b :") -> "answers \"\"; handed nothing; asked begin step \"file open a b :...lank\"; log \"\"" (236 characters, hash e5b0733893aea697)
-~("file open a/b.txt node add a lamp more") -> "answers \"\"; handed nothing; asked begin step \"file open a/b.t...lank\"; log \"\"" (299 characters, hash 808eb2814db653c7)
-~("files copy a b/c node add lamp") -> "answers \"\"; handed nothing; asked begin step \"files copy a b/...lank\"; log \"\"" (286 characters, hash 92b7fd35a10d3e7f)
+~("file open ../x connect ab a.out b.in c.in") -> "answers \"\"; handed nothing; asked begin step \"file open ../x ...otes\"; log \"\"" (324 characters, hash d999b46fa8f8578b)
+~("file open ../x node set a x=1 y=2") -> "answers \"\"; handed nothing; asked begin step \"file open ../x ...otes\"; log \"\"" (300 characters, hash 4b09e69a85b13cb9)
+~("file open /abs/x view switch") -> "answers \"\"; handed nothing; asked begin step \"file open /abs/...otes\"; log \"\"" (283 characters, hash eb0b0a8072b57040)
+~("file open \"a b/c.txt\" file open \"a b/c.txt\"") -> "answers \"\"; handed nothing; asked begin step \"file open \\\"a...otes\"; log \"\"" (353 characters, hash cd0e342b8a64a5af)
+~("file open a b :") -> "answers \"\"; handed nothing; asked begin step \"file open a b :...otes\"; log \"\"" (249 characters, hash 0a1c6d3a6c927927)
+~("file open a/b.txt node add a lamp more") -> "answers \"\"; handed nothing; asked begin step \"file open a/b.t...otes\"; log \"\"" (312 characters, hash 3eb1f5df83d988b7)
+~("files copy a b/c node add lamp") -> "answers \"\"; handed nothing; asked begin step \"files copy a b/...otes\"; log \"\"" (299 characters, hash 1422c4e16b4d377f)
 ~("game: echo hi view save p/q") -> "answers \"ran\\n\"; handed [\"hi\", \"view\", \"save\", \"p/q\"]; asked begin step \"game: echo hi view save p/q\" in game; end step, nothing kept; log \"\""
 ~("node add a.b lamp nope") -> "answers \"\"; handed nothing; asked begin step \"node add a.b la...many\"; log \"\"" (240 characters, hash aa4e7e26524820bd)
 ~("node node add a lamp") -> "answers \"\"; handed nothing; asked begin step \"node node add a...>...\"; log \"\"" (258 characters, hash 110eeb590c965ada)

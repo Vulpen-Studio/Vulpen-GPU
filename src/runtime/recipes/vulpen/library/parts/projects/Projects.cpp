@@ -545,7 +545,8 @@ class Projects final : public VP::Operator {
   // By a project's name alone, so no path reaches an app's folder or one elsewhere.
   // Closed first, as a folder holding a view that runs is never deleted, then deleted by
   // the files part's line, which refuses a folder holding another view that runs, naming
-  // it.
+  // it; its path in quotes where it holds a blank, as the lines hosting a view write
+  // theirs, or the line would be refused once the view had closed (F-393).
   void remove(VP::Call &call) const {
     const std::string_view name = call.arguments().front();
     if (!VP::is_name(name))
@@ -563,7 +564,8 @@ class Projects final : public VP::Operator {
         hosted &&
         hosted->file.lexically_normal() == (folder / manifest).lexically_normal())
       call.commands().send(std::format(": view close force {}", name));
-    call.reply(call.commands().send(std::format("remove force {}/", folder.string())));
+    call.reply(call.commands().send(
+        std::format("remove force {}", VP::quoted(folder.string() + '/'))));
   }
 
   std::filesystem::path _folder;

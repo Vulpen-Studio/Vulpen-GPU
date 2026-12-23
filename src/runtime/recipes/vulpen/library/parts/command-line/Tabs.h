@@ -230,6 +230,18 @@ public:
     _parked.splice(_parked.end(), tabs);
   }
 
+  // The conversations' tabs of a terminal folding into this one, whole, but of one held
+  // here already.
+  void take(Tabs &folding) {
+    for (auto tab = folding._kept.begin(); tab != folding._kept.end();)
+      if (const auto each = tab++; !each->own && !of(each->chat))
+        _kept.splice(_kept.end(), folding._kept, each);
+  }
+
+  void add(Tab &&tab) {
+    _kept.push_back(std::move(tab));
+  }
+
   // The conversations whose tab went with its words kept in a file since asked last.
   std::vector<std::size_t> undrafted() {
     return std::exchange(_undrafted, {});

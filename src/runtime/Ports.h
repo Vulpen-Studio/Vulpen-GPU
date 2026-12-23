@@ -54,9 +54,10 @@ public:
 
   // The input as a node of a view reads it this frame: all of it, unless a node outside
   // the one it is in held the pointer the frame before (Cook::hold_pointer); then the
-  // pointer's moves but nothing pressed, let go or turned, and for a view drawn into an
-  // image, no wheel, press or move of it at all, as the GUI holding it shows the view
-  // somewhere else than under the pointer. A view handed the pointer reads it whole,
+  // pointer's moves but nothing pressed, let go or turned, and for another view than the
+  // holder's drawn into an image, no wheel, press or move of it at all, nor a key pressed
+  // or text typed, as the GUI holding it shows the view somewhere else than under the
+  // pointer and is what a person types into. A view handed the pointer reads it whole,
   // over its own window, as the GUI shows it. windowed: whether the view draws into the
   // window, rather than into an image or nowhere.
   InputPort &input(std::string_view view, std::string_view node, bool windowed);

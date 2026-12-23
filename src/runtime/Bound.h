@@ -220,20 +220,29 @@ inline Field element_field(std::string_view port, const Element &element) {
 }
 
 // Where C++ and a shader disagree on a buffer's element, each naming both sides; none
-// when a struct agrees member for member, by name, type and offset (A02, RA03).
+// when a struct agrees member for member, by name, type and offset (A02, RA03). A struct
+// both read from one header names no member, only itself: its text is the shader's, so
+// it agrees when its name and its size do, as a vec3, a mat3 or a bool, which the two
+// languages lay out unlike, each make it another size.
 inline std::vector<std::string>
 disagreements(const Field &cpp, const Field &glsl, std::string_view verb) {
   const bool members = !cpp.members.empty();
+  const bool both = !members && !glsl.members.empty() && cpp.type == glsl.type;
   if (cpp.stride != glsl.stride || (!members && cpp.type != glsl.type) ||
-      members != !glsl.members.empty())
+      (members && glsl.members.empty()))
     return {
-        std::format("the operator {} {} as {}-byte {}, but the shader holds {}-byte {}",
+        std::format("the operator {} {} as {}-byte {}, but the shader holds {}-byte {}{}",
                     verb,
                     glsl.name,
                     cpp.stride,
                     members ? "structs" : cpp.type,
                     glsl.stride,
-                    glsl.type)};
+                    glsl.type,
+                    both ? ": C++ and GLSL lay out a vec3, a mat3 and a bool unlike, so "
+                           "a header both include holds a vec4 or a uint in their place"
+                         : "")};
+  if (!members)
+    return {};
   std::vector<std::string> found;
   for (const Field &member : glsl.members) {
     const auto named = std::ranges::find(cpp.members, member.name, &Field::name);
@@ -274,6 +283,8 @@ inline void smooth(float &smoothed, float &last, bool &known, float took) {
   smoothed = known ? smoothed + (took - smoothed) * smoothing : took;
   known = true;
 }
+
+struct Runs; // baseclasses/Passes.h
 
 struct Bound {
   const Node *node = nullptr;
@@ -360,6 +371,9 @@ struct Bound {
   bool rebuilding = false;
   // A dispatch's threads, as its word gives them or the buffer at its port counts them.
   std::uint32_t invocations = 0;
+  // The runs its C++ asks for each frame, which its dispatch's pass reads; the schedule
+  // owns them (A01). Null for a node that runs no dispatch, or no C++.
+  Runs *runs = nullptr;
   // Its operator's bind ended in a throw, so what it would have asked for after is
   // unknown.
   bool cut_short = false;

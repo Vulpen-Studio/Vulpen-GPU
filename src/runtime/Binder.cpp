@@ -6,6 +6,7 @@
 #include "runtime/Bound.h"
 
 #include "baseclasses/Fail.h"
+#include "baseclasses/Passes.h"
 #include "baseclasses/Platform.h"
 #include "runtime/Commands.h"
 #include "runtime/Modules.h"
@@ -28,6 +29,26 @@ namespace {
 // Views own their copies (V03), so the build names a node's module "view/folder".
 std::string module_of(const View &view, const Node &node) {
   return std::format("{}/{}", view.name, node.module.generic_string());
+}
+
+// What its C++ asked of its dispatch goes, so it runs once, over its invocations.
+void forget_runs(Bound &bound) {
+  if (!bound.runs)
+    return;
+  bound.runs->groups.clear();
+  bound.runs->asked = false;
+}
+
+// A buffer's element as the node's C++ holds it. A struct both languages read from one
+// header goes by its name alone, the last word code spells it by, as its shader names
+// it, so another struct of the same size is refused too.
+Field written_field(std::string_view port, const Element &element) {
+  Field field = element_field(port, element);
+  if (element.named) {
+    const std::string spelled = type_name(element.named);
+    field.type = spelled.substr(spelled.rfind(':') + 1);
+  }
+  return field;
 }
 
 // The node whose log word holds for a node (V09): the loudest of its own and those of the
@@ -334,7 +355,7 @@ private:
                              const Element &element,
                              std::uint32_t count) override {
     const Field *const field = _bound.field(name);
-    Field written = element_field(name, element);
+    Field written = written_field(name, element);
     if (!field && count == 0 && !shaders_unread())
       _bound.errors.push_back(
           std::format("the operator writes {}, which no shader of its node holds; give "
@@ -386,7 +407,7 @@ private:
 
   void check_element(const Field &field, std::string_view verb, const Element &element) {
     for (std::string &disagreement :
-         disagreements(element_field(field.name, element), field, verb))
+         disagreements(written_field(field.name, element), field, verb))
       _bound.errors.push_back(std::move(disagreement));
   }
 
@@ -616,6 +637,28 @@ private:
       if (_schedule._wiring.ports.opened_path(each) == whole)
         return each;
     return _bound.files.emplace_back(_schedule._wiring.ports.open(whole));
+  }
+  // In whole workgroups of the invocations its node counts, which sized its buffers; a
+  // run of none is asked for and left out.
+  void dispatch(std::uint32_t invocations) override {
+    if (!_bound.runs)
+      fail("the operator dispatches, but its node runs no .comp");
+    const std::uint32_t size = _bound.shaders.front().workgroup_size()[0];
+    if (invocations > _bound.invocations)
+      fail("the operator dispatches {} invocations, more than the {} its node counts, "
+           "which sized its buffers",
+           invocations,
+           _bound.invocations);
+    if (invocations % size != 0)
+      fail("the operator dispatches {} invocations, which is not a multiple of "
+           "local_size_x = {}",
+           invocations,
+           size);
+    if (_bound.runs->groups.size() == most_dispatches)
+      fail("the operator dispatches more than {} times in a frame", most_dispatches);
+    _bound.runs->asked = true;
+    if (invocations != 0)
+      _bound.runs->groups.push_back(invocations / size);
   }
   std::span<std::byte> block() override {
     return _bound.block->bytes();
@@ -907,6 +950,8 @@ void Schedule::cook(std::uint64_t frame, double seconds, VkExtent2D resolution) 
   for (std::size_t at = 0; at < _bound.size() && !_retired; ++at) {
     Bound &bound = _bound[at];
     Cost &cost = _costs[at];
+    // Each frame anew: a node whose cook asks for no run, or does not cook, runs its one.
+    forget_runs(bound);
     if (!bound.errors.empty() || !bound.op) {
       cost.cooks = false;
       continue;
@@ -926,6 +971,7 @@ void Schedule::cook(std::uint64_t frame, double seconds, VkExtent2D resolution) 
                  .count());
     } catch (const std::exception &failure) {
       bound.errors.emplace_back(failure.what());
+      forget_runs(bound);
       drop_commands(bound);
       _wiring.log.write(Level::error,
                         Tag::nod,

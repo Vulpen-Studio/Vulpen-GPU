@@ -793,6 +793,11 @@ void cases(Bench &bench) {
     std::swap(swapped.nodes[1], swapped.nodes[2]);
     View blank = shows;
     blank.nodes[0].params = {{"title", "a b"}};
+    View named = blank;
+    named.nodes[0].params[0].value = "\"a b\"";
+    View grown = shows;
+    grown.nodes.push_back(node("photo"));
+    grown.nodes.back().params = {{"k", "1"}, {"file", "my photo.png"}, {"m", "2"}};
     const View chain = worlds::first_hour()[2];
     View again = chain;
     std::swap(again.connections[0], again.connections[1]);
@@ -832,6 +837,8 @@ void cases(Bench &bench) {
              {"a.c moved before a.b", inside, swapped},
              {"a value with a blank", shows, blank},
              {"a value with a blank kept, a param more", blank, more},
+             {"a value in quotes of its own", shows, named},
+             {"a node new, a value with a blank between two", shows, grown},
              {"ab after bc, a reader more", chain, again},
              {"b gone, a reads into c", chain, skipped},
              {"a view hosted, its window taken", shows, kid},

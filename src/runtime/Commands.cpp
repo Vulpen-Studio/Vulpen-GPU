@@ -519,7 +519,7 @@ struct Commands::Spec {
   }
 
   // What a refusal adds for the words past the usage's last placeholder: which they
-  // are, and after a path, that it holds no blank, as a path a blank split reads (A02).
+  // are, and after a path or a value, that one holding a blank goes in quotes (A02).
   std::string too_many(std::span<const std::string_view> arguments) const {
     if (more || arguments.size() <= placeholders.size())
       return {};
@@ -531,8 +531,9 @@ struct Commands::Spec {
                        past.size() == 1 ? std::string("one word")
                                         : std::format("{} words", past.size()),
                        last == "file" || last == "path" || last == "folder"
-                           ? ", as a path holds no blank"
-                           : "");
+                           ? "; a path holding a blank goes in quotes"
+                       : last == "value" ? "; a value holding a blank goes in quotes"
+                                         : "");
   }
 
   // What a refusal adds for the placeholders a line stops short of: which they are, as

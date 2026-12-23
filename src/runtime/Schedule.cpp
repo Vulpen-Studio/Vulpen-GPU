@@ -870,10 +870,13 @@ void Schedule::size_stored(Stored &stored, VkExtent2D frame) {
 }
 
 void Schedule::make_passes() {
-  for (const Bound &bound : _bound) {
+  for (Bound &bound : _bound) {
     if (!bound.errors.empty() || !bound.pipeline)
       continue;
     const bool draw = is_draw(*bound.node);
+    // Only C++ asks for runs, so a dispatch with none keeps its one.
+    bound.runs =
+        !draw && bound.op ? _runs.emplace_back(std::make_unique<Runs>()).get() : nullptr;
     Pass pass{.bind_point =
                   draw ? VK_PIPELINE_BIND_POINT_GRAPHICS : VK_PIPELINE_BIND_POINT_COMPUTE,
               .pipeline = bound.pipeline->handle(),
@@ -881,6 +884,7 @@ void Schedule::make_passes() {
               .groups =
                   draw ? 0
                        : bound.invocations / bound.shaders.front().workgroup_size()[0],
+              .runs = bound.runs,
               .vertex_count = draw ? bound.node->vertex_count : 0,
               .instance_count = instance_number(*bound.node).value_or(0),
               .stores = std::ranges::any_of(bound.fields, &Field::image)};
