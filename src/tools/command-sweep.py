@@ -1823,11 +1823,10 @@ SEEN = [
     Seen("a project closed, then the ide's manifest written by hand",
          State("two", loads=("bf-one", "bf-two"), current="bf-one"),
          ["view close force bf-one", "@hand"], ("ide", "bf-two")),
-    # From a folder of a plain name: quit restart drops a view the ide hosts from a
-    # path holding a blank (F-401), so the odd folder's project waits here for its fix.
+    # From the odd folder: the restart's line carries its file in quotes (F-401).
     Seen("a project the ide hosts, edited, then quit restart", State("ide"),
-         ["ide: view add kid {tree}/projects/bf-two/view.vlp",
-          "kid: param set engine frames_per_generation 5", "@restart"], ("ide", "kid")),
+         ['ide: view add kid "{three}/view.vlp"',
+          "kid: param set wave amplitude 2", "@restart"], ("ide", "kid")),
     Seen("quit restart inside a node", State("inside", loads=("bf-one",),
                                              current="bf-one", then=("cd corners",)),
          ["@restart"], ("ide", "bf-one")),

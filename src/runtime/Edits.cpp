@@ -626,20 +626,21 @@ bool hosts_already(const View &view, Arguments arguments) {
   std::error_code unread;
   return held != view.children.end() &&
          std::filesystem::weakly_canonical(held->file, unread) ==
-             std::filesystem::weakly_canonical(std::filesystem::path(arguments[1]),
-                                               unread);
+             std::filesystem::weakly_canonical(
+                 std::filesystem::path(unquoted(arguments[1])), unread);
 }
 
-// The file arrives absolute, as the command port resolves a <file>. The view hosted
-// already by that name from that manifest changes nothing, so a session's log, which
-// begins with the view add of each view the run hosted from its start, as the ide, plays
-// again into a run that hosts them from its start too (V08).
+// The file arrives absolute, as the command port resolves a <file>, or as a view holds
+// it, in quotes where it holds a blank, as Edits::lines carries it (F-401). The view
+// hosted already by that name from that manifest changes nothing, so a session's log,
+// which begins with the view add of each view the run hosted from its start, as the ide,
+// plays again into a run that hosts them from its start too (V08).
 void view_add(View &view, Arguments arguments, const Around &around) {
   if (hosts_already(view, arguments))
     return;
   Edits::child(view,
                Child{.name = std::string(arguments[0]),
-                     .file = std::filesystem::path(arguments[1]),
+                     .file = std::filesystem::path(unquoted(arguments[1])),
                      .where = std::string(around.where)});
 }
 
@@ -1272,7 +1273,7 @@ std::vector<std::string> Edits::lines(const View &from,
       run(view_close, "view close", {child.name});
   for (const Child &child : to.children)
     if (!hosts(made, child))
-      run(view_add, "view add", {child.name, child.file.generic_string()});
+      run(view_add, "view add", {child.name, VP::quoted(child.file.generic_string())});
   std::size_t kept = 0;
   for (auto held = made.connections.begin(); kept < to.connections.size(); ++kept) {
     held = std::ranges::find(held, made.connections.end(), to.connections[kept]);

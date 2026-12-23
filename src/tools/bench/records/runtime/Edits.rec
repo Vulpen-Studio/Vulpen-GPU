@@ -106,6 +106,8 @@ a node new, a value with a blank between two -> [node add photo param=k=1; param
 a value in quotes of its own -> [param set screen title ""a b""]
 a value with a blank -> [param set screen title "a b"]
 a value with a blank kept, a param more -> [param set screen k 2]
+a view hosted from a folder with a blank -> [view add kid "my kids, a=b/kid/view.vlp"]
+a view hosted from a folder with a blank, its line replayed -> the view
 a view hosted, its window taken -> [view add kid kids/kid/view.vlp; connect seen kid: screen.picture]
 a.b before its own a, y between -> [node move a.b x; node move y x; node move a x; node move a.b y]
 a.c moved before a.b -> [node move a.c a.b]
