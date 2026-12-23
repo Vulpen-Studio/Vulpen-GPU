@@ -128,6 +128,13 @@ struct Boxes {
   // The node or the folder whose inside shows, by name, which the tab names and no box
   // shows; empty at the top.
   std::string scope;
+  // The node holding that node, by name, whose inside going up a level shows; empty where
+  // that is the top.
+  std::string above;
+  // The connections of the view the boxes were built from, by a flow End's wire, which a
+  // curve's tip and its menu name. A copy, as the boxes outlive that view: the frame
+  // after an edit frees it, before the graph builds them anew (F-400, A01).
+  std::vector<VP::Connection> connections;
 };
 
 // A box's rows, as its first and count give them.
@@ -170,22 +177,6 @@ outside_row(Ports &ports, bool left, std::string_view name, std::string_view pat
   ports.opens.resize(std::max(ports.opens.size(), row + 1));
   ports.opens[row] = path;
   return row;
-}
-
-// The node its parent's name names, by the longest name of a node it is inside: the
-// names of a view's nodes join their folders by dots (RV08), and those of a folder's by
-// /.
-std::size_t
-parent_of(const std::vector<VP::Node> &nodes, std::string_view name, char joins = '.') {
-  for (std::size_t dot = name.rfind(joins); dot != std::string_view::npos;
-       dot = name.rfind(joins, dot - 1)) {
-    const auto found = std::ranges::find(nodes, name.substr(0, dot), &VP::Node::name);
-    if (found != nodes.end())
-      return static_cast<std::size_t>(found - nodes.begin());
-    if (dot == 0)
-      break;
-  }
-  return no_box;
 }
 
 // What the graph knows of the view's nodes while it builds the boxes: whether they are a
@@ -746,8 +737,12 @@ Boxes boxes_of(const VP::View &edited,
   for (std::size_t at = 0; at < flat.nodes.size(); ++at)
     building.nodes_in.emplace(flat.nodes[at].folder.generic_string(), at);
   const std::size_t inside = scope_of(flat, scope);
-  if (inside != no_box)
+  if (inside != no_box) {
     boxes.scope = flat.nodes[inside].name;
+    if (const std::size_t holder = building.parents[inside]; !folders && holder != no_box)
+      boxes.above = flat.nodes[holder].name;
+  }
+  boxes.connections = flat.connections;
   node_boxes(boxes, building, flat, inside);
   if (inside != no_box)
     file_boxes(boxes, building, flat.nodes[inside]);

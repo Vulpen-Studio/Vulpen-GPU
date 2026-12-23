@@ -425,8 +425,11 @@ private:
   // change, which each edit replaces, and laid out again only then, as the font's cell
   // changes, or as a box is dragged, so a frame allocates nothing for them.
   Boxes _boxes;
-  const VP::View *_built_edited = nullptr;
-  const VP::View *_built_flat = nullptr;
+  // Those views, told apart by where they are and never read: the frame after an edit
+  // frees them, before the graph cooks, so what a later line or key needs of them the
+  // boxes hold (F-400, A01).
+  const void *_built_edited = nullptr;
+  const void *_built_flat = nullptr;
   // The views the view shown hosts, as this frame reads them and as the boxes were built
   // from, each view's box listing its top nodes.
   std::vector<const VP::View *> _hosted;

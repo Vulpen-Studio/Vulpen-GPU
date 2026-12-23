@@ -1606,11 +1606,11 @@ bool Graph::context(VP::Cook &frame) {
       return std::ranges::find(_selection, each) - _selection.begin();
     });
     kind = kind_of_several(kind, names.size());
-  } else if (!_hovered_curves.empty() && _built_flat) {
+  } else if (!_hovered_curves.empty()) {
     const End &end = _boxes.ends[_hovered_curves.front().second];
-    if (end.layer == VP_VIEW::Layer::flow && end.wire < _built_flat->connections.size()) {
+    if (end.layer == VP_VIEW::Layer::flow && end.wire < _boxes.connections.size()) {
       kind = "connection";
-      names.push_back(_built_flat->connections[end.wire].name);
+      names.push_back(_boxes.connections[end.wire].name);
     } else if (end.layer != VP_VIEW::Layer::flow) {
       kind = "relation";
       for (const auto &[box, row] :
@@ -2170,8 +2170,7 @@ template <class Port> void Graph::leave(Port &port) {
   if (_inside != _boxes.scope)
     return;
   _left = _boxes.scope;
-  const std::size_t holder = parent_of(_built_flat->nodes, _left);
-  _inside = holder == no_box ? std::string() : _built_flat->nodes[holder].name;
+  _inside = _boxes.above;
   port.commands().send(
       _inside.empty() ? std::format("{}: param unset {} inside", _view, _name)
                       : std::format("{}: param set {} inside {}", _view, _name, _inside));
@@ -3657,16 +3656,11 @@ void Graph::write_tip() {
               _heating.weights[_hovered.box],
               static_cast<std::size_t>(std::max(
                   static_cast<std::int32_t>(_area->extent.x) / cell.x - tip_margin, 1)));
-  else if (_hovered_curves.size() == 1 && _built_flat)
-    tell(*_tip,
-         _boxes,
-         _hovered_curves.front().second,
-         *_built_flat,
-         _relations->relations,
-         _base);
-  else if (_built_flat)
+  else if (_hovered_curves.size() == 1)
+    tell(*_tip, _boxes, _hovered_curves.front().second, _relations->relations, _base);
+  else
     for (const auto &[near, end] : _hovered_curves)
-      if (std::string joined = joins(_boxes, end, *_built_flat); !joined.empty())
+      if (std::string joined = joins(_boxes, end); !joined.empty())
         _tip->push_back({.label = std::move(joined)});
   if (_tip->empty() || cell.y <= 0)
     return;

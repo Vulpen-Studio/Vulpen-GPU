@@ -113,13 +113,13 @@ void cut_tip(VP_VIEW::Items &tip, std::size_t room) {
 // What the curve of an end joins, on a row: a connection's name and its writer, or a
 // relation's layer and the rows it joins, from what is used to what uses it, as the row
 // of a header to the box of a file including it.
-std::string joins(const Boxes &boxes, std::size_t end, const VP::View &flat) {
+std::string joins(const Boxes &boxes, std::size_t end) {
   const End &told = boxes.ends[end];
   if (told.layer == VP_VIEW::Layer::flow)
-    return told.wire < flat.connections.size()
+    return told.wire < boxes.connections.size()
                ? std::format("connection {} from {}",
-                             flat.connections[told.wire].name,
-                             flat.connections[told.wire].from.text())
+                             boxes.connections[told.wire].name,
+                             boxes.connections[told.wire].from.text())
                : std::string();
   const auto title = [&](std::size_t box, std::size_t row) {
     return row == title_row
@@ -139,21 +139,20 @@ std::string joins(const Boxes &boxes, std::size_t end, const VP::View &flat) {
 void tell(VP_VIEW::Items &tip,
           const Boxes &boxes,
           std::size_t end,
-          const VP::View &flat,
           std::span<const VP_VIEW::Relation> relations,
           const std::filesystem::path &base) {
   const End &told = boxes.ends[end];
   if (told.layer == VP_VIEW::Layer::flow) {
-    if (told.wire >= flat.connections.size())
+    if (told.wire >= boxes.connections.size())
       return;
-    const VP::Connection &connection = flat.connections[told.wire];
+    const VP::Connection &connection = boxes.connections[told.wire];
     tip.push_back({.label = std::format("connection {}", connection.name)});
     tip.push_back({.label = std::format("from {}", connection.from.text())});
     for (const VP::Endpoint &reader : connection.to)
       tip.push_back({.label = std::format("to {}", reader.text())});
     return;
   }
-  tip.push_back({.label = joins(boxes, end, flat)});
+  tip.push_back({.label = joins(boxes, end)});
   for (const std::size_t at : boxes.told[end])
     if (at < relations.size())
       tip.push_back({.label = std::format("{}:{} {}",
