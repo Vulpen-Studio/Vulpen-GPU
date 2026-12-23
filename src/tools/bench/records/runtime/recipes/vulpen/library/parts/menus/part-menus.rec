@@ -109,7 +109,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 08 menu press node, too few words 01: throws runtime_error: "menu press takes a section and its words, while a menu shows"
 09 menu press node info, none showing 01: throws runtime_error: "menu press takes a section and its words, while a menu shows"
 10 menu node for a 1 line 01: answered "opened the menu of node for a"
-10 menu node for a 2 frame 01: sent ["focus ide.menus"]
+10 menu node for a 2 frame 01: sent ["focus ide.menu.menus"]
 10 menu node for a 2 frame 02: first connect > menu press node connect, hover menu point node connect
 10 menu node for a 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 10 menu node for a 2 frame 04: first param > menu press node param, hover menu point node param
@@ -131,7 +131,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::completed
 01 the ground 1 line 01: answered "opened the menu of ground for <here>/proj"
-01 the ground 2 frame 01: sent ["focus ide.menus"]
+01 the ground 2 frame 01: sent ["focus ide.menu.menus"]
 01 the ground 2 frame 02: first new > menu press ground new, hover menu point ground new
 01 the ground 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 01 the ground 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -149,7 +149,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 03 the frame after 09: third components/ > menu press ground recipe drop components/
 03 the frame after 10: at (40,50)+(1,0), held 1
 04 the ground, nothing completing 1 line 01: answered "opened the menu of ground for <here>/proj"
-04 the ground, nothing completing 2 frame 01: sent ["focus ide.menus"]
+04 the ground, nothing completing 2 frame 01: sent ["focus ide.menu.menus"]
 04 the ground, nothing completing 2 frame 02: first new > menu press ground new, hover menu point ground new
 04 the ground, nothing completing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 04 the ground, nothing completing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -169,7 +169,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 06 the frame after 11: second list > menu press ground view list, hover menu point ground view list
 06 the frame after 12: at (40,50)+(1,0), held 1
 07 the start view's ground 1 line 01: answered "opened the menu of ground for <here>/proj"
-07 the start view's ground 2 frame 01: sent ["focus ide.menus"]
+07 the start view's ground 2 frame 01: sent ["focus ide.menu.menus"]
 07 the start view's ground 2 frame 02: first new > menu press ground new, hover menu point ground new
 07 the start view's ground 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 07 the start view's ground 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -187,7 +187,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 09 the frame after 09: third components/ > menu press ground recipe drop components/
 09 the frame after 10: at (40,50)+(1,0), held 1
 10 sixteen recipes, the ground for nothing 1 line 01: answered "opened the menu of ground project"
-10 sixteen recipes, the ground for nothing 2 frame 01: sent ["focus ide.menus"]
+10 sixteen recipes, the ground for nothing 2 frame 01: sent ["focus ide.menu.menus"]
 10 sixteen recipes, the ground for nothing 2 frame 02: first new > menu press ground new, hover menu point ground new
 10 sixteen recipes, the ground for nothing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 10 sixteen recipes, the ground for nothing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -224,7 +224,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 12 the frame after 25: third r16 > menu press ground recipe drop r16
 12 the frame after 26: at (5,6)+(1,0), held 1
 13 seventeen recipes, the ground for nothing 1 line 01: answered "opened the menu of ground project"
-13 seventeen recipes, the ground for nothing 2 frame 01: sent ["focus ide.menus"]
+13 seventeen recipes, the ground for nothing 2 frame 01: sent ["focus ide.menu.menus"]
 13 seventeen recipes, the ground for nothing 2 frame 02: first new > menu press ground new, hover menu point ground new
 13 seventeen recipes, the ground for nothing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 13 seventeen recipes, the ground for nothing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -247,7 +247,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 15 the frame after 11: at (5,6)+(1,0), held 1
 16 press recipe drop <recipe> 01: sent ["type list recipe drop \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 17 menu nodes for a d, seventeen nodes 1 line 01: answered "opened the menu of nodes for a d"
-17 menu nodes for a d, seventeen nodes 2 frame 01: sent ["focus ide.menus"]
+17 menu nodes for a d, seventeen nodes 2 frame 01: sent ["focus ide.menu.menus"]
 17 menu nodes for a d, seventeen nodes 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
 17 menu nodes for a d, seventeen nodes 2 frame 03: first |
 17 menu nodes for a d, seventeen nodes 2 frame 04: first node > menu press nodes node, hover menu point nodes node
@@ -268,7 +268,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::declarable
 01 D.cpp's fields 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.cpp"
-01 D.cpp's fields 1 2 frame 01: sent ["focus ide.menus"]
+01 D.cpp's fields 1 2 frame 01: sent ["focus ide.menu.menus"]
 01 D.cpp's fields 1 2 frame 02: first new > menu press file new, hover menu point file new
 01 D.cpp's fields 1 2 frame 03: first param > menu press file param, hover menu point file param
 01 D.cpp's fields 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
@@ -308,7 +308,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 01 D.cpp's fields 3 25: third gain > menu press file param declare gain
 01 D.cpp's fields 3 26: at (40,50)+(1,0), held 1
 02 D.cpp's writers 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.cpp"
-02 D.cpp's writers 1 2 frame 01: sent ["focus ide.menus"]
+02 D.cpp's writers 1 2 frame 01: sent ["focus ide.menu.menus"]
 02 D.cpp's writers 1 2 frame 02: first new > menu press file new, hover menu point file new
 02 D.cpp's writers 1 2 frame 03: first param > menu press file param, hover menu point file param
 02 D.cpp's writers 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
@@ -335,7 +335,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 02 D.cpp's writers 3 12: third a.state > menu press file connect declare a.state
 02 D.cpp's writers 3 13: at (40,50)+(1,0), held 1
 03 D.comp's writers 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.comp"
-03 D.comp's writers 1 2 frame 01: sent ["focus ide.menus"]
+03 D.comp's writers 1 2 frame 01: sent ["focus ide.menu.menus"]
 03 D.comp's writers 1 2 frame 02: first new > menu press file new, hover menu point file new
 03 D.comp's writers 1 2 frame 03: first param > menu press file param, hover menu point file param
 03 D.comp's writers 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
@@ -365,7 +365,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 03 D.comp's writers 3 15: third b.sub.loose > menu press file connect declare b.sub.loose
 03 D.comp's writers 3 16: at (40,50)+(1,0), held 1
 04 a shader no node holds 1 1 line 01: answered "opened the menu of file for <here>/proj/stray/S.comp"
-04 a shader no node holds 1 2 frame 01: sent ["focus ide.menus"]
+04 a shader no node holds 1 2 frame 01: sent ["focus ide.menu.menus"]
 04 a shader no node holds 1 2 frame 02: first new > menu press file new, hover menu point file new
 04 a shader no node holds 1 2 frame 03: first param > menu press file param, hover menu point file param
 04 a shader no node holds 1 2 frame 04: first open > menu press file open, hover menu point file open
@@ -390,7 +390,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::follow
 01 menu node for a 01: answered "opened the menu of node for a"
-02 the frame it opens in, the press that opened it 01: sent ["focus ide.menus"]
+02 the frame it opens in, the press that opened it 01: sent ["focus ide.menu.menus"]
 02 the frame it opens in, the press that opened it 02: first connect > menu press node connect, hover menu point node connect
 02 the frame it opens in, the press that opened it 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 02 the frame it opens in, the press that opened it 04: first param > menu press node param, hover menu point node param
@@ -424,7 +424,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 04 the frame after 01: sent ["focus ide.graph"]
 04 the frame after 02: at (0,0)+(0,0), held 0
 05 menu node for a 01: answered "opened the menu of node for a"
-06 the frame it opens in 01: sent ["focus ide.menus"]
+06 the frame it opens in 01: sent ["focus ide.menu.menus"]
 06 the frame it opens in 02: first connect > menu press node connect, hover menu point node connect
 06 the frame it opens in 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 06 the frame it opens in 04: first param > menu press node param, hover menu point node param
@@ -464,7 +464,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::found
 01 b, a lone vertex shader 1 1 line 01: answered "opened the menu of node for b"
-01 b, a lone vertex shader 1 2 frame 01: sent ["focus ide.menus"]
+01 b, a lone vertex shader 1 2 frame 01: sent ["focus ide.menu.menus"]
 01 b, a lone vertex shader 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 01 b, a lone vertex shader 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 01 b, a lone vertex shader 1 2 frame 04: first open > menu press node open, hover menu point node open
@@ -510,7 +510,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 01 b, a lone vertex shader 5 14: at (40,50)+(1,0), held 1
 01 b, a lone vertex shader 6 press open on the first file listed 01: throws runtime_error: "A.comp is no word the menu lists after open; it lists B.vert"
 02 a.inner, a node inside a, no ports yet 1 1 line 01: answered "opened the menu of node for a.inner"
-02 a.inner, a node inside a, no ports yet 1 2 frame 01: sent ["focus ide.menus"]
+02 a.inner, a node inside a, no ports yet 1 2 frame 01: sent ["focus ide.menu.menus"]
 02 a.inner, a node inside a, no ports yet 1 2 frame 02: first open > menu press node open, hover menu point node open
 02 a.inner, a node inside a, no ports yet 1 2 frame 03: first new > menu press node new, hover menu point node new
 02 a.inner, a node inside a, no ports yet 1 2 frame 04: first probe > menu press node probe, hover menu point node probe
@@ -549,7 +549,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 02 a.inner, a node inside a, no ports yet 5 11: at (40,50)+(1,0), held 1
 02 a.inner, a node inside a, no ports yet 6 press open on the first file listed 01: throws runtime_error: "A.comp is no word the menu lists after open; it lists I.comp"
 03 c, a node that uses a recipe 1 1 line 01: answered "opened the menu of node for c"
-03 c, a node that uses a recipe 1 2 frame 01: sent ["focus ide.menus"]
+03 c, a node that uses a recipe 1 2 frame 01: sent ["focus ide.menu.menus"]
 03 c, a node that uses a recipe 1 2 frame 02: first new > menu press node new, hover menu point node new
 03 c, a node that uses a recipe 1 2 frame 03: first probe > menu press node probe, hover menu point node probe
 03 c, a node that uses a recipe 1 2 frame 04: first cd > menu press node cd, hover menu point node cd
@@ -584,7 +584,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 03 c, a node that uses a recipe 5 10: at (40,50)+(1,0), held 1
 03 c, a node that uses a recipe 6 press open on the first file listed 01: throws runtime_error: "A.comp is no word the menu lists after open; it lists none"
 04 the ground of the project, by its folder's path 1 line 01: answered "opened the menu of ground project for <here>/proj"
-04 the ground of the project, by its folder's path 2 frame 01: sent ["focus ide.menus"]
+04 the ground of the project, by its folder's path 2 frame 01: sent ["focus ide.menu.menus"]
 04 the ground of the project, by its folder's path 2 frame 02: first new > menu press ground new, hover menu point ground new
 04 the ground of the project, by its folder's path 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 04 the ground of the project, by its folder's path 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -603,7 +603,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 06 the frame after 07: first help > menu press project help, muted, hover menu point project help
 06 the frame after 08: at (40,50)+(1,0), held 1
 07 a's A.comp, by its path 1 line 01: answered "opened the menu of file for <here>/proj/a/A.comp"
-07 a's A.comp, by its path 2 frame 01: sent ["focus ide.menus"]
+07 a's A.comp, by its path 2 frame 01: sent ["focus ide.menu.menus"]
 07 a's A.comp, by its path 2 frame 02: first new > menu press file new, hover menu point file new
 07 a's A.comp, by its path 2 frame 03: first param > menu press file param, hover menu point file param
 07 a's A.comp, by its path 2 frame 04: first connect > menu press file connect, hover menu point file connect
@@ -648,7 +648,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::links_of
 01 menu pair for a d 1 line 01: answered "opened the menu of pair for a d"
-01 menu pair for a d 2 frame 01: sent ["focus ide.menus"]
+01 menu pair for a d 2 frame 01: sent ["focus ide.menu.menus"]
 01 menu pair for a d 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
 01 menu pair for a d 2 frame 03: first node > menu press pair node, hover menu point pair node
 01 menu pair for a d 2 frame 04: first |
@@ -658,7 +658,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 01 menu pair for a d 2 frame 08: at (40,50)+(1,0), held 1
 02 press connect loose 01: sent ["type connect loose a.loose d.in"]
 03 menu pair for a d 1 line 01: answered "opened the menu of pair for a d"
-03 menu pair for a d 2 frame 01: sent ["focus ide.menus"]
+03 menu pair for a d 2 frame 01: sent ["focus ide.menu.menus"]
 03 menu pair for a d 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
 03 menu pair for a d 2 frame 03: first node > menu press pair node, hover menu point pair node
 03 menu pair for a d 2 frame 04: first |
@@ -668,7 +668,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 03 menu pair for a d 2 frame 08: at (40,50)+(1,0), held 1
 04 press node move 01: sent ["type node move a d"]
 05 menu pair for a d 1 line 01: answered "opened the menu of pair for a d"
-05 menu pair for a d 2 frame 01: sent ["focus ide.menus"]
+05 menu pair for a d 2 frame 01: sent ["focus ide.menu.menus"]
 05 menu pair for a d 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
 05 menu pair for a d 2 frame 03: first node > menu press pair node, hover menu point pair node
 05 menu pair for a d 2 frame 04: first |
@@ -678,7 +678,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 05 menu pair for a d 2 frame 08: at (40,50)+(1,0), held 1
 06 press info 01: sent ["type info a", "type info d"]
 07 menu nodes for a b d 1 line 01: answered "opened the menu of nodes for a b d"
-07 menu nodes for a b d 2 frame 01: sent ["focus ide.menus"]
+07 menu nodes for a b d 2 frame 01: sent ["focus ide.menu.menus"]
 07 menu nodes for a b d 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
 07 menu nodes for a b d 2 frame 03: first |
 07 menu nodes for a b d 2 frame 04: first node > menu press nodes node, hover menu point nodes node
@@ -688,7 +688,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 07 menu nodes for a b d 2 frame 08: at (40,50)+(1,0), held 1
 08 press connect loose 01: sent ["type connect loose a.loose b.in2"]
 09 menu nodes for a b d 1 line 01: answered "opened the menu of nodes for a b d"
-09 menu nodes for a b d 2 frame 01: sent ["focus ide.menus"]
+09 menu nodes for a b d 2 frame 01: sent ["focus ide.menu.menus"]
 09 menu nodes for a b d 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
 09 menu nodes for a b d 2 frame 03: first |
 09 menu nodes for a b d 2 frame 04: first node > menu press nodes node, hover menu point nodes node
@@ -708,7 +708,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 11 the frame after 09: at (40,50)+(1,0), held 1
 12 press node move <node> 01: sent ["type list node move a \"\"", "type list node move b \"\"", "type list node move d \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 13 menu pair for a d, loose taken 1 line 01: answered "opened the menu of pair for a d"
-13 menu pair for a d, loose taken 2 frame 01: sent ["focus ide.menus"]
+13 menu pair for a d, loose taken 2 frame 01: sent ["focus ide.menu.menus"]
 13 menu pair for a d, loose taken 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
 13 menu pair for a d, loose taken 2 frame 03: first node > menu press pair node, hover menu point pair node
 13 menu pair for a d, loose taken 2 frame 04: first |
@@ -718,7 +718,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 13 menu pair for a d, loose taken 2 frame 08: at (40,50)+(1,0), held 1
 14 press connect a-loose 01: sent ["type connect a-loose a.loose d.in"]
 15 menu pair for b.sub d, loose taken 1 line 01: answered "opened the menu of pair for b.sub d"
-15 menu pair for b.sub d, loose taken 2 frame 01: sent ["focus ide.menus"]
+15 menu pair for b.sub d, loose taken 2 frame 01: sent ["focus ide.menu.menus"]
 15 menu pair for b.sub d, loose taken 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
 15 menu pair for b.sub d, loose taken 2 frame 03: first node > menu press pair node, hover menu point pair node
 15 menu pair for b.sub d, loose taken 2 frame 04: first |
@@ -730,7 +730,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::open
 01 menu node for a 1 line 01: answered "opened the menu of node for a"
-01 menu node for a 2 frame 01: sent ["focus ide.menus"]
+01 menu node for a 2 frame 01: sent ["focus ide.menu.menus"]
 01 menu node for a 2 frame 02: first connect > menu press node connect, hover menu point node connect
 01 menu node for a 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 01 menu node for a 2 frame 04: first param > menu press node param, hover menu point node param
@@ -841,7 +841,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::press
 01 info 1 1 line 01: answered "opened the menu of node for a"
-01 info 1 2 frame 01: sent ["focus ide.menus"]
+01 info 1 2 frame 01: sent ["focus ide.menu.menus"]
 01 info 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 01 info 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 01 info 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -861,7 +861,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 01 info 3 the frame after 01: sent ["focus ide.graph"]
 01 info 3 the frame after 02: at (0,0)+(0,0), held 0
 02 open A.comp 1 1 line 01: answered "opened the menu of node for a"
-02 open A.comp 1 2 frame 01: sent ["focus ide.menus"]
+02 open A.comp 1 2 frame 01: sent ["focus ide.menu.menus"]
 02 open A.comp 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 02 open A.comp 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 02 open A.comp 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -881,7 +881,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 02 open A.comp 3 the frame after 01: sent ["focus ide.graph"]
 02 open A.comp 3 the frame after 02: at (0,0)+(0,0), held 0
 03 open gone.txt, no file listed 1 1 line 01: answered "opened the menu of node for a"
-03 open gone.txt, no file listed 1 2 frame 01: sent ["focus ide.menus"]
+03 open gone.txt, no file listed 1 2 frame 01: sent ["focus ide.menu.menus"]
 03 open gone.txt, no file listed 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 03 open gone.txt, no file listed 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 03 open gone.txt, no file listed 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -914,7 +914,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 03 open gone.txt, no file listed 3 the frame after 14: first recipe > menu press node recipe, hover menu point node recipe
 03 open gone.txt, no file listed 3 the frame after 15: at (40,50)+(1,0), held 1
 04 connect loose d.in 1 1 line 01: answered "opened the menu of node for a"
-04 connect loose d.in 1 2 frame 01: sent ["focus ide.menus"]
+04 connect loose d.in 1 2 frame 01: sent ["focus ide.menu.menus"]
 04 connect loose d.in 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 04 connect loose d.in 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 04 connect loose d.in 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -934,7 +934,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 04 connect loose d.in 3 the frame after 01: sent ["focus ide.graph"]
 04 connect loose d.in 3 the frame after 02: at (0,0)+(0,0), held 0
 05 param set speed, a value wanted 1 1 line 01: answered "opened the menu of node for a"
-05 param set speed, a value wanted 1 2 frame 01: sent ["focus ide.menus"]
+05 param set speed, a value wanted 1 2 frame 01: sent ["focus ide.menu.menus"]
 05 param set speed, a value wanted 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 05 param set speed, a value wanted 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 05 param set speed, a value wanted 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -953,7 +953,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 05 param set speed, a value wanted 2 press 01: sent ["type begin param set a speed \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 05 param set speed, a value wanted 3 the frame after 01: at (0,0)+(0,0), held 0
 06 param, which ends no line 1 1 line 01: answered "opened the menu of node for a"
-06 param, which ends no line 1 2 frame 01: sent ["focus ide.menus"]
+06 param, which ends no line 1 2 frame 01: sent ["focus ide.menu.menus"]
 06 param, which ends no line 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 06 param, which ends no line 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 06 param, which ends no line 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -987,7 +987,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 06 param, which ends no line 3 the frame after 15: second set > menu press node param set, hover menu point node param set
 06 param, which ends no line 3 the frame after 16: at (40,50)+(1,0), held 1
 07 view show on a's picture 1 1 line 01: answered "opened the menu of port for a.picture"
-07 view show on a's picture 1 2 frame 01: sent ["focus ide.menus"]
+07 view show on a's picture 1 2 frame 01: sent ["focus ide.menu.menus"]
 07 view show on a's picture 1 2 frame 02: first view > menu press port view, hover menu point port view
 07 view show on a's picture 1 2 frame 03: first graph > menu press port graph, hover menu point port graph
 07 view show on a's picture 1 2 frame 04: first open > menu press port open, hover menu point port open
@@ -998,7 +998,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 07 view show on a's picture 3 the frame after 01: sent ["focus ide.graph"]
 07 view show on a's picture 3 the frame after 02: at (0,0)+(0,0), held 0
 08 connect b.in2 on a's loose port 1 1 line 01: answered "opened the menu of port for a.loose"
-08 connect b.in2 on a's loose port 1 2 frame 01: sent ["focus ide.menus"]
+08 connect b.in2 on a's loose port 1 2 frame 01: sent ["focus ide.menu.menus"]
 08 connect b.in2 on a's loose port 1 2 frame 02: first connect > menu press port connect, hover menu point port connect
 08 connect b.in2 on a's loose port 1 2 frame 03: first open > menu press port open, hover menu point port open
 08 connect b.in2 on a's loose port 1 2 frame 04: first tree > menu press port tree, hover menu point port tree
@@ -1008,7 +1008,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 08 connect b.in2 on a's loose port 3 the frame after 01: sent ["focus ide.graph"]
 08 connect b.in2 on a's loose port 3 the frame after 02: at (0,0)+(0,0), held 0
 09 view save of the view shown 1 1 line 01: answered "opened the menu of view for shown"
-09 view save of the view shown 1 2 frame 01: sent ["focus ide.menus"]
+09 view save of the view shown 1 2 frame 01: sent ["focus ide.menu.menus"]
 09 view save of the view shown 1 2 frame 02: first new > menu press view new, hover menu point view new
 09 view save of the view shown 1 2 frame 03: first view > menu press view view, hover menu point view view
 09 view save of the view shown 1 2 frame 04: first tree > menu press view tree, hover menu point view tree
@@ -1018,7 +1018,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 09 view save of the view shown 3 the frame after 01: sent ["focus ide.graph"]
 09 view save of the view shown 3 the frame after 02: at (0,0)+(0,0), held 0
 10 view close of the manifest 1 1 line 01: answered "opened the menu of manifest for <here>/proj/view.vlp"
-10 view close of the manifest 1 2 frame 01: sent ["focus ide.menus"]
+10 view close of the manifest 1 2 frame 01: sent ["focus ide.menu.menus"]
 10 view close of the manifest 1 2 frame 02: first open > menu press manifest open, hover menu point manifest open
 10 view close of the manifest 1 2 frame 03: first tree > menu press manifest tree, hover menu point manifest tree
 10 view close of the manifest 1 2 frame 04: first info > menu press manifest info, hover menu point manifest info
@@ -1029,7 +1029,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 10 view close of the manifest 3 the frame after 01: sent ["focus ide.graph"]
 10 view close of the manifest 3 the frame after 02: at (0,0)+(0,0), held 0
 11 recipe drop components/, a folder 1 1 line 01: answered "opened the menu of ground project for <here>/proj"
-11 recipe drop components/, a folder 1 2 frame 01: sent ["focus ide.menus"]
+11 recipe drop components/, a folder 1 2 frame 01: sent ["focus ide.menu.menus"]
 11 recipe drop components/, a folder 1 2 frame 02: first new > menu press ground new, hover menu point ground new
 11 recipe drop components/, a folder 1 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 11 recipe drop components/, a folder 1 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -1041,7 +1041,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 11 recipe drop components/, a folder 2 press 01: sent ["type list recipe drop components/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 11 recipe drop components/, a folder 3 the frame after 01: at (0,0)+(0,0), held 0
 12 view switch shown 1 1 line 01: answered "opened the menu of ground project for <here>/proj"
-12 view switch shown 1 2 frame 01: sent ["focus ide.menus"]
+12 view switch shown 1 2 frame 01: sent ["focus ide.menu.menus"]
 12 view switch shown 1 2 frame 02: first new > menu press ground new, hover menu point ground new
 12 view switch shown 1 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 12 view switch shown 1 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -1054,7 +1054,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 12 view switch shown 3 the frame after 01: sent ["focus ide.graph"]
 12 view switch shown 3 the frame after 02: at (0,0)+(0,0), held 0
 13 zoom in, muted 1 1 line 01: answered "opened the menu of ground project for <here>/proj"
-13 zoom in, muted 1 2 frame 01: sent ["focus ide.menus"]
+13 zoom in, muted 1 2 frame 01: sent ["focus ide.menu.menus"]
 13 zoom in, muted 1 2 frame 02: first new > menu press ground new, hover menu point ground new
 13 zoom in, muted 1 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 13 zoom in, muted 1 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -1067,7 +1067,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 13 zoom in, muted 3 the frame after 01: sent ["focus ide.graph"]
 13 zoom in, muted 3 the frame after 02: at (0,0)+(0,0), held 0
 14 new beside a file, begun in its folder 1 1 line 01: answered "opened the menu of file for <here>/proj/a/A.comp"
-14 new beside a file, begun in its folder 1 2 frame 01: sent ["focus ide.menus"]
+14 new beside a file, begun in its folder 1 2 frame 01: sent ["focus ide.menu.menus"]
 14 new beside a file, begun in its folder 1 2 frame 02: first new > menu press file new, hover menu point file new
 14 new beside a file, begun in its folder 1 2 frame 03: first param > menu press file param, hover menu point file param
 14 new beside a file, begun in its folder 1 2 frame 04: first connect > menu press file connect, hover menu point file connect
@@ -1082,7 +1082,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 14 new beside a file, begun in its folder 2 press 01: sent ["type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 14 new beside a file, begun in its folder 3 the frame after 01: at (0,0)+(0,0), held 0
 15 info of a folder no node names 1 1 line 01: answered "opened the menu of stray for stray"
-15 info of a folder no node names 1 2 frame 01: sent ["focus ide.menus"]
+15 info of a folder no node names 1 2 frame 01: sent ["focus ide.menu.menus"]
 15 info of a folder no node names 1 2 frame 02: first node > menu press stray node, hover menu point stray node
 15 info of a folder no node names 1 2 frame 03: first tree > menu press stray tree, hover menu point stray tree
 15 info of a folder no node names 1 2 frame 04: first info > menu press stray info, hover menu point stray info
@@ -1093,7 +1093,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 15 info of a folder no node names 3 the frame after 01: sent ["focus ide.graph"]
 15 info of a folder no node names 3 the frame after 02: at (0,0)+(0,0), held 0
 16 open A.comp, the graph showing nothing 1 1 line 01: answered "opened the menu of node for a"
-16 open A.comp, the graph showing nothing 1 2 frame 01: sent ["focus ide.menus"]
+16 open A.comp, the graph showing nothing 1 2 frame 01: sent ["focus ide.menu.menus"]
 16 open A.comp, the graph showing nothing 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 16 open A.comp, the graph showing nothing 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 16 open A.comp, the graph showing nothing 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1111,7 +1111,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 16 open A.comp, the graph showing nothing 1 2 frame 16: at (40,50)+(1,0), held 1
 16 open A.comp, the graph showing nothing 2 press 01: sent ["type open <here>/proj/a/A.comp"]
 17 new, begun, no panel named 1 1 line 01: answered "opened the menu of node for a"
-17 new, begun, no panel named 1 2 frame 01: sent ["focus ide.menus"]
+17 new, begun, no panel named 1 2 frame 01: sent ["focus ide.menu.menus"]
 17 new, begun, no panel named 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 17 new, begun, no panel named 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 17 new, begun, no panel named 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1129,7 +1129,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 17 new, begun, no panel named 1 2 frame 16: at (40,50)+(1,0), held 1
 17 new, begun, no panel named 2 press 01: sent ["type begin new a/", "focus ide.terminal.line"]
 18 new in c, which uses a recipe 1 1 line 01: answered "opened the menu of node for c"
-18 new in c, which uses a recipe 1 2 frame 01: sent ["focus ide.menus"]
+18 new in c, which uses a recipe 1 2 frame 01: sent ["focus ide.menu.menus"]
 18 new in c, which uses a recipe 1 2 frame 02: first new > menu press node new, hover menu point node new
 18 new in c, which uses a recipe 1 2 frame 03: first probe > menu press node probe, hover menu point node probe
 18 new in c, which uses a recipe 1 2 frame 04: first cd > menu press node cd, hover menu point node cd
@@ -1143,7 +1143,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 18 new in c, which uses a recipe 2 press 01: sent ["type begin new c/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 18 new in c, which uses a recipe 3 the frame after 01: at (0,0)+(0,0), held 0
 19 open A.comp on a's loose port 1 1 line 01: answered "opened the menu of port for a.loose"
-19 open A.comp on a's loose port 1 2 frame 01: sent ["focus ide.menus"]
+19 open A.comp on a's loose port 1 2 frame 01: sent ["focus ide.menu.menus"]
 19 open A.comp on a's loose port 1 2 frame 02: first connect > menu press port connect, hover menu point port connect
 19 open A.comp on a's loose port 1 2 frame 03: first open > menu press port open, hover menu point port open
 19 open A.comp on a's loose port 1 2 frame 04: first tree > menu press port tree, hover menu point port tree
@@ -1153,7 +1153,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 19 open A.comp on a's loose port 3 the frame after 01: sent ["focus ide.graph"]
 19 open A.comp on a's loose port 3 the frame after 02: at (0,0)+(0,0), held 0
 20 open, whose line lists the files 1 1 line 01: answered "opened the menu of node for a"
-20 open, whose line lists the files 1 2 frame 01: sent ["focus ide.menus"]
+20 open, whose line lists the files 1 2 frame 01: sent ["focus ide.menu.menus"]
 20 open, whose line lists the files 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 20 open, whose line lists the files 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 20 open, whose line lists the files 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1189,7 +1189,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 20 open, whose line lists the files 3 the frame after 17: second notes.txt > menu press node open notes.txt
 20 open, whose line lists the files 3 the frame after 18: at (40,50)+(1,0), held 1
 21 new, opened for nothing 1 1 line 01: answered "opened the menu of ground project"
-21 new, opened for nothing 1 2 frame 01: sent ["focus ide.menus"]
+21 new, opened for nothing 1 2 frame 01: sent ["focus ide.menu.menus"]
 21 new, opened for nothing 1 2 frame 02: first new > menu press ground new, hover menu point ground new
 21 new, opened for nothing 1 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 21 new, opened for nothing 1 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -1201,7 +1201,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 21 new, opened for nothing 2 press 01: sent ["type begin new \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 21 new, opened for nothing 3 the frame after 01: at (0,0)+(0,0), held 0
 22 info, no terminal 1 1 line 01: answered "opened the menu of node for a"
-22 info, no terminal 1 2 frame 01: sent ["focus ide.menus"]
+22 info, no terminal 1 2 frame 01: sent ["focus ide.menu.menus"]
 22 info, no terminal 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 22 info, no terminal 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 22 info, no terminal 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1219,7 +1219,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 22 info, no terminal 1 2 frame 16: at (40,50)+(1,0), held 1
 22 info, no terminal 2 press 01: sent ["proj: info a (typed at <here>/proj)"]
 23 new, begun, no terminal 1 1 line 01: answered "opened the menu of node for a"
-23 new, begun, no terminal 1 2 frame 01: sent ["focus ide.menus"]
+23 new, begun, no terminal 1 2 frame 01: sent ["focus ide.menu.menus"]
 23 new, begun, no terminal 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 23 new, begun, no terminal 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 23 new, begun, no terminal 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1237,7 +1237,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 23 new, begun, no terminal 1 2 frame 16: at (40,50)+(1,0), held 1
 23 new, begun, no terminal 2 press 01: throws runtime_error: "new a/ is begun for a terminal to finish, and none registers type"
 24 info, no terminal, no place 1 1 line 01: answered "opened the menu of node for a"
-24 info, no terminal, no place 1 2 frame 01: sent ["focus ide.menus"]
+24 info, no terminal, no place 1 2 frame 01: sent ["focus ide.menu.menus"]
 24 info, no terminal, no place 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
 24 info, no terminal, no place 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 24 info, no terminal, no place 1 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1265,7 +1265,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::read
 01 menu node for a 1 line 01: answered "opened the menu of node for a"
-01 menu node for a 2 frame 01: sent ["focus ide.menus"]
+01 menu node for a 2 frame 01: sent ["focus ide.menu.menus"]
 01 menu node for a 2 frame 02: first connect > menu press node connect, hover menu point node connect
 01 menu node for a 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 01 menu node for a 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1291,7 +1291,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 
 ## Menus.cpp/Menus::write
 01 menu node for a 1 line 01: answered "opened the menu of node for a"
-01 menu node for a 2 frame 01: sent ["focus ide.menus"]
+01 menu node for a 2 frame 01: sent ["focus ide.menu.menus"]
 01 menu node for a 2 frame 02: first connect > menu press node connect, hover menu point node connect
 01 menu node for a 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
 01 menu node for a 2 frame 04: first param > menu press node param, hover menu point node param
@@ -1339,7 +1339,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 04 a.loose joined, the node bound again, the frame after 13: first recipe > menu press node recipe, hover menu point node recipe
 04 a.loose joined, the node bound again, the frame after 14: at (40,50)+(1,0), held 1
 05 menu ground project, for nothing 1 line 01: answered "opened the menu of ground project"
-05 menu ground project, for nothing 2 frame 01: sent ["focus ide.menus"]
+05 menu ground project, for nothing 2 frame 01: sent ["focus ide.menu.menus"]
 05 menu ground project, for nothing 2 frame 02: first new > menu press ground new, hover menu point ground new
 05 menu ground project, for nothing 2 frame 03: first recipe > menu press ground recipe, hover menu point ground recipe
 05 menu ground project, for nothing 2 frame 04: first cd > menu press ground cd, hover menu point ground cd
@@ -1349,7 +1349,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 05 menu ground project, for nothing 2 frame 08: first help > menu press project help, muted, hover menu point project help
 05 menu ground project, for nothing 2 frame 09: at (5,6)+(1,0), held 1
 06 menu nodes project for a b d 1 line 01: answered "opened the menu of nodes project for a b d"
-06 menu nodes project for a b d 2 frame 01: sent ["focus ide.menus"]
+06 menu nodes project for a b d 2 frame 01: sent ["focus ide.menu.menus"]
 06 menu nodes project for a b d 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
 06 menu nodes project for a b d 2 frame 03: first |
 06 menu nodes project for a b d 2 frame 04: first node > menu press nodes node, hover menu point nodes node
@@ -1361,7 +1361,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 06 menu nodes project for a b d 2 frame 10: first help > menu press project help, muted, hover menu point project help
 06 menu nodes project for a b d 2 frame 11: at (40,50)+(1,0), held 1
 07 menu node for a d 1 line 01: answered "opened the menu of node for a d"
-07 menu node for a d 2 frame 01: sent ["focus ide.menus"]
+07 menu node for a d 2 frame 01: sent ["focus ide.menu.menus"]
 07 menu node for a d 2 frame 02: first connect > menu press node connect, hover menu point node connect
 07 menu node for a d 2 frame 03: first |
 07 menu node for a d 2 frame 04: first probe > menu press node probe, hover menu point node probe

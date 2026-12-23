@@ -87,10 +87,10 @@ std::vector<std::string> ide_usages() {
 std::vector<Connection> connected() {
   return {{.name = "area",
            .from = {.node = "bar", .port = "rest"},
-           .to = {{.node = "ide.menus", .port = "area"}}},
+           .to = {{.node = "ide.menu.menus", .port = "area"}}},
           {.name = "place",
            .from = {.node = "graph", .port = "place"},
-           .to = {{.node = "ide.menus", .port = "place"}}}};
+           .to = {{.node = "ide.menu.menus", .port = "place"}}}};
 }
 
 // A project: a node a with a compute shader, its C++, notes, a hidden file and a folder;
@@ -229,7 +229,7 @@ struct Framed {
                                    {"shows", "ide.terminal"}},
                   bool joined = true)
       : node(std::move(params)), place(tree(rows)), proj(place / "proj") {
-    node.bind.node_name = "ide.menus";
+    node.bind.node_name = "ide.menu.menus";
     node.bind.view_named = "ide";
     if (joined)
       node.bind.in_view.connections = connected();
@@ -352,7 +352,7 @@ void cases(Bench &bench) {
                                    Params{{"line", "t.line"}},
                                    Params{}}) {
         Running<Menus> node(params);
-        node.bind.node_name = "ide.menus";
+        node.bind.node_name = "ide.menu.menus";
         if (joined)
           node.bind.in_view.connections = connected();
         std::vector<std::string> lines;
@@ -694,7 +694,7 @@ void cases(Bench &bench) {
     frame.menu(rows, "01 menu node for a", {"node", "for", "a"});
     frame.frame(
         rows, "02 the frame it opens in, the press that opened it", {pressed_down()});
-    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menus";
+    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menu.menus";
     frame.frame(rows, "03 escape typed to it", {}, {key_down("escape")});
     frame.frame(rows, "04 the frame after");
     // As the keys part takes the line focus ide.graph, the frame after.
@@ -706,7 +706,7 @@ void cases(Bench &bench) {
     frame.frame(rows, "09 a press with none shown", {pressed_down()});
     // Shut, and the focus theirs still, as a refused line leaves it: they give it back
     // once, and not again.
-    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menus";
+    frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menu.menus";
     frame.frame(rows, "10 shut, the focus theirs");
     frame.frame(rows, "11 the frame after");
   });

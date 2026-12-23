@@ -124,7 +124,9 @@ recipe = git-status
 # their words handed to the menu's columns; a line a press ends goes to the terminal's
 # type, which runs it or, for a word the person adds, begins it, its panel shown: the
 # terminal of the graph the line is for, as the desk's terminals and graph connect them.
-[node "ide.menus"]
+# In ide.menu beside its columns, as it holds the pointer while they show: a press then
+# reaches only the nodes in ide.menu, never the graph, editor or tree under a column.
+[node "ide.menu.menus"]
 recipe = menus
 param  = file=menu.ini
 
@@ -328,7 +330,7 @@ to   = ide.buttons.second
 from = ide.menubar.bar.rest
 to   = ide.room.left.area
 to   = ide.room.docking.area
-to   = ide.menus.area
+to   = ide.menu.menus.area
 
 [connection "room-left"]
 from = ide.room.left.rest
@@ -402,21 +404,21 @@ to   = ide.room.panel-list-hit.marks
 
 # Each column's words, and where the menus opened, which the first column drops below.
 [connection "menu-at"]
-from = ide.menus.at
+from = ide.menu.menus.at
 to   = ide.menu.first.place
 
 [connection "menu-first"]
-from = ide.menus.first
+from = ide.menu.menus.first
 to   = ide.menu.first.items
 to   = ide.menu.first-hit.items
 
 [connection "menu-second"]
-from = ide.menus.second
+from = ide.menu.menus.second
 to   = ide.menu.second.items
 to   = ide.menu.second-hit.items
 
 [connection "menu-third"]
-from = ide.menus.third
+from = ide.menu.menus.third
 to   = ide.menu.third.items
 to   = ide.menu.third-hit.items
 
@@ -427,7 +429,7 @@ to   = ide.menu.third-hit.items
 [connection "typed"]
 from = ide.keys.typed
 to   = ide.modes.typed
-to   = ide.menus.typed
+to   = ide.menu.menus.typed
 to   = ide.desks.typed
 to   = ide.room.docking.typed
 to   = ide.panes.typed

@@ -13,5 +13,5 @@
 # desks, which answers the panel commands for all of them and hands on the buttons of
 # the desk shown along the menubar.
 connect desks-dockings ide.desks.{desk}.docking.dockings ide.room.docking.before
-connect {desk}.here ide.desks.{desk}.graph.graph.here ide.menus.place
-connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.menus.terminals
+connect {desk}.here ide.desks.{desk}.graph.graph.here ide.menu.menus.place
+connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.menu.menus.terminals
