@@ -8,7 +8,7 @@ How a person builds with Vulpen: nodes, their files, wires, the library and the 
 - **Node:** `[node "name"]` in the manifest, and the folder of its name; `corners.top` is `corners/top/`. The files in its folder are its code: a `.vert` and a `.frag` make a **draw**, a `.comp` a **compute**, and a `.cpp` its **operator**, C++ on the CPU. A node may hold any of them together. A node with only nodes inside is a group, one box in the graph.
 - **Param:** fills the pass block's field of its name, a vector's parts joined by commas; `param set <node> <key> <value>` changes it while it runs.
 - **Connection, or wire:** joins ports, a port being a field of a node's pass block, or what its C++ binds, by that name. `connect a.port b.port` wires it while it runs, and `disconnect <name>` unwires it.
-- **Contract:** what a wire carries when it is not floats or an image: a GLSL struct in the view's `contracts/X.glsl`, and its C++ twin in `contracts/X.h`. **Shared code:** a header in `shared/` that C++ and GLSL both include.
+- **Contract:** what a wire carries when it is not floats or an image: a struct in the view's `contracts/X.h`, written once, which C++ and GLSL both include; or a GLSL struct in `contracts/X.glsl`, and its C++ twin in `contracts/X.h`. **Shared code:** a header in `shared/` that C++ and GLSL both include.
 - **The library:** recipes in `src/runtime/recipes/vulpen/library/`. A part does one job, and a component is parts wired together. `recipe list` names them, and `recipe drop <recipe> [<name>]` copies one into the view as a node to edit. `info <node>` shows a node's words, folder, files and wires.
 
 ## The manifest
@@ -72,14 +72,16 @@ A node's class, as the starter below: `class Name final : public VP::Operator` w
 - In bind: `node.param<float>("speed")` (a number, a glm vector or a std::string), `node.sets("speed")` for a param it may go without, `node.value<float>("phase")` gives a `VP::Value<float>`, `node.upload<glm::vec4>("points", count)` a `VP::Upload`, `node.readback<float>("results")` a `VP::Readback`, `node.texture<glm::u8vec4>("picture")` a `VP::Texture`.
 - A C++ object over a wire, a contract in `contracts/X.h` as in projects/triangles/triangle-files/contracts/Spin.h: the writer keeps `_spin = &node.output<VP_VIEW::Spin>("spin");`, each reader `_spin = &node.input<VP_VIEW::Spin>("spin");`.
 - `node.command(usage, help)` registers a command the node answers in `void command(VP::Call &call) override`, through `call.is(_command)`, `call.arguments()` and `call.reply(text)`. Also `node.file(path)`, `node.folder()` and `node.name()`.
-- In cook: `frame.set(_phase, x)`; `frame.write(_points)`, a span of every element, or `frame.write(_points, count)`, the used length an instance_count port counts; `frame.read(_results)`, empty until the GPU wrote it, a frame late; `frame.upload(_picture, pixels, {width, height})` once, while `frame.empty(_picture)`; `frame.seconds()`, `frame.index()`, `frame.resolution()`; `frame.log(VP::Level::info, text)`; `frame.commands().send(line)` runs a line.
-- A struct a buffer carries, twin of its GLSL struct: glm members in `namespace VP_VIEW`, and `static constexpr auto members() { return std::array{VP_MEMBER(Corner, position), VP_MEMBER(Corner, color)}; }`, as in projects/triangles/triangle-files/contracts/Corner.h.
+- In cook: `frame.set(_phase, x)`; `frame.write(_points)`, a span of every element, or `frame.write(_points, count)`, the used length an instance_count port counts; `frame.read(_results)`, empty until the GPU wrote it, a frame late; `frame.dispatch(64)` runs the node's compute once a call this frame, in whole workgroups and at most its invocations, and `frame.dispatch(0)` alone not at all, while a node that never calls it runs once; `frame.upload(_picture, pixels, {width, height})` once, while `frame.empty(_picture)`; `frame.seconds()`, `frame.index()`, `frame.resolution()`; `frame.log(VP::Level::info, text)`; `frame.commands().send(line)` runs a line.
+- A struct a buffer carries, written once for both languages: `#include "baseclasses/Both.h"`, then between `VP_BOTH_BEGIN` and `VP_BOTH_END` the struct by GLSL's names and its `VP_READS(Corners, Corner);`, as in projects/triangles/triangle-files/contracts/Corner.h. It holds floats, ints, uints and vectors of them, and Vulpen checks before the first frame that both languages give it one size.
+- Or the twin of a `.glsl`'s struct: glm members in `namespace VP_VIEW`, and `static constexpr auto members()` returning a `std::array` of `VP_MEMBER(Camera, eye)` and one more for each member, as in projects/ray-cubes/contracts/Camera.h.
 
 ## How to
 
 - **A vertex shader's value as the fragment's color:** in the `.vert`, `layout(location = 0) out vec3 color;` and set it in `main`; in the `.frag`, `layout(location = 0) in vec3 color;` and `pixel = vec4(color, 1.0);`. Example: `projects/triangles/triangle-wire/face/`. With the two stages as two nodes, a wire joins them by the varying's name: `triangle-files` (`face.color` to `blend.color`).
-- **A C++ struct into a shader:** `contracts/Corner.glsl` holds `struct Corner { vec4 position; vec4 color; };` and `VP_READS(Corners, Corner);`, and `contracts/Corner.h` its twin, as the C++ card says. C++ binds `node.upload<VP_VIEW::Corner>("corners", count)` and fills it in cook; the shader declares `Corners corners;`. In one node they join by the name; in two, wire them. Example: `triangle-files`.
+- **A C++ struct into a shader:** `contracts/Corner.h` holds `struct Corner { vec4 position; vec4 color; };` and `VP_READS(Corners, Corner);` between `VP_BOTH_BEGIN` and `VP_BOTH_END`, as the C++ card says, and the node's `.cpp` and its shader both include it. C++ binds `node.upload<VP_VIEW::Corner>("corners", count)` and fills it in cook; the shader declares `Corners corners;`. In one node they join by the name; in two, wire them. Example: `triangle-files`.
 - **One node's image as another's texture:** the compute declares `Image canvas;` and stores into it, the draw declares `Texture picture;` and samples it, then `connect writer.canvas reader.picture`. Example: `triangle-compute`. A picture file comes from the `picture` part (`recipe drop picture`, then `param set picture file <path>`), and the `image` part shows an image in a rect.
+- **A compute run several times a frame:** in cook, `frame.dispatch(64)` once for each run, as the substeps of a simulation in place; Vulpen places the barriers between the runs, and every run reads the same pass block.
 - **A chain of passes:** nodes wired output to input; data stays on the GPU until C++ reads it back. The library has no effects such as blur: an effect is a node of your own, a compute with `Texture picture;` in and `Image canvas;` out. `view show <port>` shows an image port in the window.
 
 ## Learn from the triangles
@@ -91,7 +93,7 @@ Each project in `projects/triangles/` draws the same turning triangle, one idea 
 - `triangle-compute`: a wire carrying an image a compute fills
 - `triangle`: C++ writing a buffer its own shaders draw
 - `triangle-points`: nodes inside a node
-- `triangle-files`: a C++ object between C++ nodes, a contract between C++ and GLSL, and a varying between a vertex and a fragment node
+- `triangle-files`: a C++ object between C++ nodes, a contract C++ and GLSL read from one header, and a varying between a vertex and a fragment node
 - `triangle-twin`: one header both C++ and GLSL include
 
 `projects/wave` reads results back to C++, and `projects/ray-cubes` ray traces with a camera.
