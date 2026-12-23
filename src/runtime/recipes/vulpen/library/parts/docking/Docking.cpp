@@ -1416,6 +1416,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (!now)
         return;
       const bool first = seats(*now, seam.split, half_ports[0]);
+      // Listed while a half is empty, and until its panel, back, shows again, which
+      // show_panel reads: an undo of the close, both halves showing, drops it here.
+      if (first != seats(*now, seam.split, half_ports[1])) {
+        if (std::ranges::find(_emptied, seam.split) == _emptied.end())
+          _emptied.push_back(seam.split);
+      } else if (seam.ratio > 0.0f && seam.ratio < 1.0f) {
+        std::erase(_emptied, seam.split);
+      }
       if (first == seats(*now, seam.split, half_ports[1]) ||
           (first ? seam.ratio >= 1.0f : seam.ratio <= 0.0f))
         continue;
@@ -2282,7 +2290,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // a maximize leaves it, at the ratio a show gives it back. Ratios alone, as the lines
   // so far left them, so a line reads it before any frame laid the docks out. Held: a
   // seat in the room a maximize holds, read as it is now, each dock the maximize gave
-  // the room all of, or that gave it all before, bounding nothing (F-366).
+  // the room all of, or that gave it all before, bounding nothing (F-366). Nor does a
+  // dock whose other half seats no panel, as a kind its desk let go leaves it: the desk
+  // is as one that came without the kind, so a share of the place counts none of its
+  // room, and a line's share draws as it reads, after a restart too (V08).
   std::pair<float, float> shown_place(const VP::View &view,
                                       std::string_view seat,
                                       glm::length_t along,
@@ -2291,7 +2302,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     for (std::optional<Seating> seating = seating_of(view, seat); seating;
          seating = seating_of(view, seating->split))
       if (const std::optional<Cut> cut = cut_written(view, seating->split);
-          cut && cut->along == along && !(held && held_by(*seating))) {
+          cut && cut->along == along && !(held && held_by(*seating)) &&
+          !(seating->gives_none(1 - seating->half) &&
+            !seats(view, seating->split, half_ports[1 - seating->half]))) {
         const float ratio = cut->ratio > 0.0f && cut->ratio < 1.0f
                                 ? cut->ratio
                                 : kept_ratio(view, seating->split);
@@ -3089,10 +3102,73 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return up.gives_none(up.half);
       });
       const float ratio = above ? (seating->half == 0 ? 1.0f : 0.0f)
-                                : kept_ratio(*call.view(_view), seating->split);
+                          : std::erase(_emptied, seating->split) > 0
+                              ? back_ratio(*call.view(_view), *seating)
+                              : kept_ratio(*call.view(_view), seating->split);
       send(call, std::format("param set {} ratio {}", seating->split, ratio));
     }
     return panel;
+  }
+
+  // The ratio a dock takes as a kind its desk let go comes back into the half its close
+  // left empty: the one it kept, as a show gives a panel its size back. But the panel
+  // beside it had the half's room meanwhile, and a dock made or moved there since counted
+  // none of it for the kind (shown_place), so the old size may reach that panel's far
+  // seam: where it would leave the panel a sliver, as a drop counts one (least_left), the
+  // two halve that panel's room instead, and a kind back squashes none.
+  float back_ratio(const VP::View &view, const Seating &seating) const {
+    const float kept = kept_ratio(view, seating.split);
+    const std::optional<Cut> cut = cut_written(view, seating.split);
+    const VP::Connection *const beside =
+        connection_from(view, seating.split, half_ports[1 - seating.half]);
+    if (!cut || !beside || !connected(view, seating.split, whole_port))
+      return kept;
+    const bool low = seating.half == 0; // the panel comes back at the place's low end
+    const auto [from, to] = shown_place(view, seating.split, cut->along);
+    float seam = low ? to : from;
+    for (const VP::Endpoint &end : beside->to)
+      if (end.port == area_port) {
+        const float near = near_seam(view, end.node, cut->along, low, low ? to : from);
+        seam = low ? std::min(seam, near) : std::max(seam, near);
+      }
+    if ((low ? seam - kept : kept - seam) >= least_left)
+      return kept;
+    return std::round(((low ? from : to) + seam) / 2.0f * ratio_steps) / ratio_steps;
+  }
+
+  // Where the panel at a seat's low end, or at its high, stops along an axis: the
+  // nearest seam there of the docks the seat holds, as ratios of the whole they count
+  // in; the far end given where none lies between. Docks cut the other way have a panel
+  // each at that end, so the nearer of theirs; a dock giving a half none has no seam,
+  // and its other half is at the end.
+  float near_seam(const VP::View &view,
+                  std::string_view seat,
+                  glm::length_t along,
+                  bool low,
+                  float far,
+                  std::size_t depth = 0) const {
+    const std::optional<Cut> cut = cut_written(view, seat);
+    if (!cut || depth > view.connections.size())
+      return far;
+    const bool cuts = cut->along == along && cut->ratio > 0.0f && cut->ratio < 1.0f &&
+                      connected(view, seat, whole_port);
+    float near =
+        cuts ? (low ? std::min(far, cut->ratio) : std::max(far, cut->ratio)) : far;
+    for (std::size_t half = 0; half < half_ports.size(); ++half) {
+      // Along the axis only the half at that end is there, the one with room where the
+      // other has none; across it, both are.
+      if (cut->along == along && (cuts ? half != (low ? 0u : 1u)
+                                       : Seating{.ratio = cut->ratio}.gives_none(half)))
+        continue;
+      if (const VP::Connection *const seated =
+              connection_from(view, seat, half_ports[half]))
+        for (const VP::Endpoint &end : seated->to)
+          if (end.port == area_port) {
+            const float inner = near_seam(view, end.node, along, low, near, depth + 1);
+            near = low ? std::min(near, inner) : std::max(near, inner);
+          }
+    }
+    return near;
   }
 
   // The panels are its own view's, whichever view the line addressed, and every edit
@@ -5161,6 +5237,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // move listed, seated or swapped, and the kept ratios a swap of the outermost moved,
   // so a restore after may skip a dock or seat a half by the other's ratio (F-366).
   std::map<std::string, float, std::less<>> _ratios;
+  // The docks a half of which seats no panel, as a kind's close leaves it, each until
+  // its panel, back, shows again (back_ratio). Part memory, found again as it cooks.
+  std::vector<std::string> _emptied;
   struct HeldDock {
     std::string split;
     glm::length_t along = 0;
