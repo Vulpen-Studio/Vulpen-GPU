@@ -69,9 +69,10 @@ OS_TESTS = re.compile(r"\b(?:_WIN32|_WIN64|__linux__|__APPLE__|__unix__|__ANDROI
 CONTRACTS = "contracts"
 # VP_BOTH_BEGIN opens it for a contract both languages include (baseclasses/Both.h).
 VIEW_NAMESPACE = re.compile(r"\bnamespace\s+VP_VIEW\b|^\s*VP_BOTH_BEGIN\b", re.M)
-# What such a contract holds, between its two marks, and the member C++ and a shader give
-# unlike bytes in a struct of one size.
-BOTH_BODY = re.compile(r"^\s*VP_BOTH_BEGIN\b(.*?)^\s*VP_BOTH_END\b", re.M | re.S)
+# What such a contract holds, between its two marks, wherever in a row the closing one
+# stands, or to the file's end without one, and the member C++ and a shader give unlike
+# bytes in a struct of one size.
+BOTH_BODY = re.compile(r"^\s*VP_BOTH_BEGIN\b(.*?)(?:\bVP_BOTH_END\b|\Z)", re.M | re.S)
 BOOL = re.compile(r"\bbool\b")
 SHARED_CODE = "shared"
 UNNAMED_NAMESPACE = re.compile(r"\bnamespace\s*\{")
