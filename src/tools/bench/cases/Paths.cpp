@@ -143,6 +143,9 @@ void cases(Bench &bench) {
     Files::save((root / "library/.git").string(), "gitdir: elsewhere\n");
     for (const std::string_view folder : {"library/parts/image", "library", "projects/a"})
       rows.row(std::format("a file .git in library: {} -> {}", folder, top(folder)));
+    // Both taken back, so the case run again starts from the tree as planted.
+    Files::remove(root / "projects/a/.git");
+    Files::remove(root / "library/.git");
   });
 
   bench.check("Paths.h/Listed::Listed", [](Rows &rows) {
