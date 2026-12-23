@@ -177,15 +177,15 @@ std::vector<std::string_view> answer_rows(std::span<const std::string> rows) {
   std::size_t from = rows.size();
   while (from > 0 && !rows[from - 1].starts_with(asked))
     --from;
+  std::span<const std::string> since = rows.subspan(from);
   if (const auto receipt = std::ranges::find_if(
-          rows.subspan(from),
-          [](const std::string &row) { return row.starts_with(step_mark); });
-      receipt != rows.end())
-    from = static_cast<std::size_t>(receipt - rows.begin()) + 1;
+          since, [](const std::string &row) { return row.starts_with(step_mark); });
+      receipt != since.end())
+    since = since.subspan(static_cast<std::size_t>(receipt - since.begin()) + 1);
   std::vector<std::string_view> kept;
   bool fenced = false;
   bool ran = false; // within a line claude ran and its answer, which a blank row ends
-  for (const std::string &row : rows.subspan(from)) {
+  for (const std::string &row : since) {
     if (!fenced && !fences(row)) {
       ran = !row.empty() && (ran || row.starts_with(ran_mark));
       if (ran || row.starts_with(step_mark) || row.starts_with(result_mark) ||
