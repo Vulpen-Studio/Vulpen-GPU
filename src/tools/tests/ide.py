@@ -640,7 +640,7 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("maximized left", LEFT_HELD, 6, {**LAID, "dock2": 0.75}),
           ("left the desk's dock", LEFT_DESK, None, {"dock2": 0.75}),
           ("maximized moved out", MOVED_OUT, None, {"dock2": 0.163}),
-          ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.403}),
+          ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
           ("kept rescaled", KEPT, 5, {}),
           ("typed away", TYPED, None, {"left": 0.001}),
           ("opened away", OPENED, None, {})]
@@ -652,6 +652,9 @@ DOCKED = [("restored", RESTORED, 5, LAID),
 BELOW = {"shown past": ("output-panel", 0.9), "shown past twice": ("output-panel", 0.8)}
 BELOW_NEAR = 2
 CELLED = {"opened away": "editor-panel"}
+# And those with a dock whose ratio is a seam's width more, the smaller a share of the
+# room the wider the screen: 0.403 at 1280 pixels, 0.401 at 3840.
+SEAM_ON = {"beside hidden": "side"}
 # And those whose panel, moved past the one dropped, must keep its width, a share of the
 # room, within a hundredth of it, as the seams take some.
 WIDE = {"terminal left": ("tree-panel", 0.125), "left twice": ("graph-panel", 0.25)}
@@ -1028,6 +1031,10 @@ def test() -> None:
         # ratios its docks keep, to the thousandth param set writes.
         least = tuple(extent // 16 for extent in room_of(width, height)[1])
         for name, lines, count, ratios in DOCKED:
+            if name in SEAM_ON:
+                dock = SEAM_ON[name]
+                seam = SEAM_WIDE / room_of(width, height)[1][0]
+                ratios = {**ratios, dock: ratios[dock] + seam}
             # Not drive's own name.txt, which holds the lines that build the desk.
             script = folder / f"{name.replace(' ', '-')}-lines.txt"
             script.write_text("\n".join(lines) + "\n", encoding="utf-8")
