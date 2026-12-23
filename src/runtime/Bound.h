@@ -222,25 +222,27 @@ inline Field element_field(std::string_view port, const Element &element) {
 // Where C++ and a shader disagree on a buffer's element, each naming both sides; none
 // when a struct agrees member for member, by name, type and offset (A02, RA03). A struct
 // both read from one header names no member, only itself: its text is the shader's, so
-// it agrees when its name and its size do, as a vec3, a mat3 or a bool, which the two
-// languages lay out unlike, each make it another size.
+// it agrees when its name and its size do, as the padding a shader lays before a vector
+// and after the struct, and C++ does not, makes it another size.
 inline std::vector<std::string>
 disagreements(const Field &cpp, const Field &glsl, std::string_view verb) {
   const bool members = !cpp.members.empty();
   const bool both = !members && !glsl.members.empty() && cpp.type == glsl.type;
   if (cpp.stride != glsl.stride || (!members && cpp.type != glsl.type) ||
       (members && glsl.members.empty()))
-    return {
-        std::format("the operator {} {} as {}-byte {}, but the shader holds {}-byte {}{}",
-                    verb,
-                    glsl.name,
-                    cpp.stride,
-                    members ? "structs" : cpp.type,
-                    glsl.stride,
-                    glsl.type,
-                    both ? ": C++ and GLSL lay out a vec3, a mat3 and a bool unlike, so "
-                           "a header both include holds a vec4 or a uint in their place"
-                         : "")};
+    return {std::format(
+        "the operator {} {} as {}-byte {}, but the shader holds {}-byte {}{}",
+        verb,
+        glsl.name,
+        cpp.stride,
+        members ? "structs" : cpp.type,
+        glsl.stride,
+        glsl.type,
+        both ? ": a shader lays a vec2 at a multiple of 8 bytes and a vec3 or "
+               "vec4 at a multiple of 16, and rounds the struct up so, where "
+               "C++ packs them at 4; order and fill the members so that both "
+               "agree, as a vec4 in a vec3's place"
+             : "")};
   if (!members)
     return {};
   std::vector<std::string> found;

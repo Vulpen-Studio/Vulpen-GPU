@@ -201,7 +201,7 @@ CASES = {
                  "the operator writes 8 elements of shapes, which holds 4"),
     "both-laid-unlike": (HEAD + SKEW,
                          ("the operator writes skews as 16-byte Skewed, but the shader "
-                          "holds 32-byte Skewed", "lay out a vec3, a mat3 and a bool unlike")),
+                          "holds 32-byte Skewed", "a shader lays a vec2 at a multiple of 8 bytes")),
     "both-another": (HEAD + BOTH.replace("Both", "Mistaken"),
                      "the operator writes pairs as 16-byte Other, but the shader holds "
                      "16-byte Pair"),

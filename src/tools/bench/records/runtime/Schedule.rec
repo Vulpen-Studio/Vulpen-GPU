@@ -784,7 +784,7 @@ mistakes: after them, node scratch: cooks true, runs false
 mistakes: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes: after them, node shape: cooks true, runs true
 mistakes: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
-mistakes: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
+mistakes: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...n a vec3's place" (298 characters, hash f01a698240c586ae)
 mistakes: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes: after them, node spare: cooks false, runs false
@@ -814,7 +814,7 @@ mistakes: node scratch: cooks false, runs false
 mistakes: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes: node shape: cooks false, runs true
 mistakes: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
-mistakes: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
+mistakes: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...n a vec3's place" (298 characters, hash f01a698240c586ae)
 mistakes: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes: node stamp: cooks false, runs true
@@ -926,7 +926,7 @@ src/tools/tests/mistakes/view.vlp: after them, node scratch: cooks true, runs fa
 src/tools/tests/mistakes/view.vlp: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 src/tools/tests/mistakes/view.vlp: after them, node shape: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
-src/tools/tests/mistakes/view.vlp: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
+src/tools/tests/mistakes/view.vlp: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...n a vec3's place" (298 characters, hash f01a698240c586ae)
 src/tools/tests/mistakes/view.vlp: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 src/tools/tests/mistakes/view.vlp: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 src/tools/tests/mistakes/view.vlp: after them, node spare: cooks false, runs false
@@ -956,7 +956,7 @@ src/tools/tests/mistakes/view.vlp: node scratch: cooks false, runs false
 src/tools/tests/mistakes/view.vlp: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 src/tools/tests/mistakes/view.vlp: node shape: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
-src/tools/tests/mistakes/view.vlp: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
+src/tools/tests/mistakes/view.vlp: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...n a vec3's place" (298 characters, hash f01a698240c586ae)
 src/tools/tests/mistakes/view.vlp: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 src/tools/tests/mistakes/view.vlp: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 src/tools/tests/mistakes/view.vlp: node stamp: cooks false, runs true
@@ -1041,7 +1041,7 @@ mistakes+: after them, node scratch: cooks true, runs false
 mistakes+: after them, node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes+: after them, node shape: cooks true, runs true
 mistakes+: after them, node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
-mistakes+: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
+mistakes+: after them, node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...n a vec3's place" (298 characters, hash f01a698240c586ae)
 mistakes+: after them, node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes+: after them, node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes+: after them, node stamp: cooks false, runs true
@@ -1070,7 +1070,7 @@ mistakes+: node scratch: cooks false, runs false
 mistakes+: node scribble: left out, "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 mistakes+: node shape: cooks false, runs true
 mistakes+: node sign: left out, "the operator writes rects, which nothing reads: connect it to a buffer of another node's shader"
-mistakes+: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...t in their place" (199 characters, hash 0efd1f04370c4c58)
+mistakes+: node skew: left out, "the operator writes skews as 16-byte Skewed, but the shader hold...n a vec3's place" (298 characters, hash f01a698240c586ae)
 mistakes+: node smear: left out, "canvas: a draw's shaders store into no image, as that needs features past the Vulkan floor; a dispatch stores into one"
 mistakes+: node smudge: warns, "draws nothing yet, as its folder holds no .vert: new smudge/Smud...rt to its inputs" (162 characters, hash 54fdcae046a50b25)
 mistakes+: node stamp: cooks false, runs true
