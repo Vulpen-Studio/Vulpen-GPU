@@ -65,6 +65,9 @@ constexpr std::string_view start_node = "<node>";
 // the time it went, so undo brings it back and a person finds it there; git ignores it.
 constexpr std::string_view kept_folder = ".vulpen";
 constexpr std::string_view trash_folder = "trash";
+// What the top folder of a git repository holds, a folder, or a file in a worktree: a
+// remove of a path no view holds looks for its trash no further up (F-397).
+constexpr std::string_view repository_mark = ".git";
 // How long a trash keeps what a remove put there: as a remove fills it more, what went
 // earlier goes for good, so a trash holds at most a month of removes however long vulpen
 // runs (A03), where undo reaches only the last lines of this run.
@@ -1137,9 +1140,10 @@ class Files final : public VP::Operator {
   };
 
   // Where a remove keeps what it takes: in the trash of the view holding it, or of the
-  // nearest folder above it with a .vulpen/, else of the folder holding it, under the
-  // time it went, numbered on when that is taken, and its path from there; none for what
-  // is in that trash already.
+  // nearest folder above it with a .vulpen/, no further up than its repository's top,
+  // as one above that is another tree's, a home folder's too (F-397); else of the folder
+  // holding it. Under the time it went, numbered on when that is taken, and its path
+  // from there; none for what is in that trash already.
   static std::optional<Kept> trash_for(VP::Call &call,
                                        const std::optional<Held> &held,
                                        const std::filesystem::path &path) {
@@ -1149,7 +1153,8 @@ class Files final : public VP::Operator {
     else
       for (std::filesystem::path at = path.parent_path(); at != at.parent_path();
            at = at.parent_path())
-        if (listed(call.files(), at / kept_folder, "/")) {
+        if (listed(call.files(), at / kept_folder, "/") ||
+            there(call.files(), at / repository_mark)) {
           root = at;
           break;
         }
