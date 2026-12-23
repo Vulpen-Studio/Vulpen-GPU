@@ -28,6 +28,21 @@ inline std::vector<std::string> names_in(VP::FilePort &files, const std::string 
   }
 }
 
+// The top of the repository a folder is in: the nearest folder, from it up, that holds
+// .git, a folder or, as a worktree's, a file; none outside one. One rule for the parts
+// that stop there, as the graph going up and a tree showing a project's files (RV09).
+inline std::optional<std::filesystem::path> repository_top(VP::FilePort &files,
+                                                           std::filesystem::path folder) {
+  for (;; folder = folder.parent_path()) {
+    const std::vector<std::string> names = names_in(files, folder.string());
+    if (std::ranges::find(names, ".git/") != names.end() ||
+        std::ranges::find(names, ".git") != names.end())
+      return folder;
+    if (folder == folder.parent_path())
+      return std::nullopt;
+  }
+}
+
 // The names in each folder looked in, each folder listed once, kept by the part that
 // looks, as the relations part keeps them between the frames a reading takes, so where a
 // file's names lead is found alike by every part that follows them (RV09).

@@ -16,7 +16,9 @@
 # file the editor in focus shows. A git-status part's status, connected to its git, marks
 # each file and folder a remote lacks: its name in the mark's color, with M after it
 # while changed and U while untracked.
-#   root  the folder at the top, from this node's folder; unset, the folder of its view
+#   root  the folder at the top, from this node's folder; unset, the folder of its view.
+#         A desk's tree for a view outside it shows the top of the repository that view
+#         is in instead, or outside one the view's folder
 #   open  the folders open, from the root, joined by commas, in quotes where one holds
 #         a blank; unset, none
 #   project  the view a desk is for, : the start view alone, as the graph's: the last of

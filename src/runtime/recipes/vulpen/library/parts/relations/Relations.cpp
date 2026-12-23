@@ -578,17 +578,11 @@ VP::View tree_of(VP::FilePort &files,
 std::string top_of(VP::FilePort &files,
                    const std::filesystem::path &shown,
                    const std::filesystem::path &before) {
-  for (std::filesystem::path folder = shown;; folder = folder.parent_path()) {
-    const std::vector<std::string> names = names_in(files, folder.string());
-    if (std::ranges::find(names, ".git/") != names.end() ||
-        std::ranges::find(names, ".git") != names.end())
-      return folder.string();
-    if (folder != folder.parent_path())
-      continue;
-    const std::filesystem::path below = shown.lexically_relative(before);
-    return !before.empty() && !below.empty() && *below.begin() != ".." ? before.string()
-                                                                       : shown.string();
-  }
+  if (const std::optional<std::filesystem::path> top = repository_top(files, shown))
+    return top->string();
+  const std::filesystem::path below = shown.lexically_relative(before);
+  return !before.empty() && !below.empty() && *below.begin() != ".." ? before.string()
+                                                                     : shown.string();
 }
 
 // A folder a tool keeps its state in, as a build tree, which CMake marks with its cache,

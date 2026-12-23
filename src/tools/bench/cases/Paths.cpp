@@ -120,6 +120,31 @@ void cases(Bench &bench) {
           shown_names(names_in(files, (root / folder).string()), rows.names())));
   });
 
+  // The nearest folder up that holds .git, a folder or a worktree's file. A folder with
+  // none in the planted tree finds none there: what lies above the tree is the
+  // sandbox's own, a checkout's in one run and none in another.
+  bench.check("Paths.h/repository_top", [](Rows &rows) {
+    const std::filesystem::path root = planted_tree(rows);
+    Watched files;
+    const auto top = [&](std::string_view folder) {
+      const std::optional<std::filesystem::path> found =
+          repository_top(files, root / folder);
+      const std::filesystem::path below =
+          found ? found->lexically_relative(root) : std::filesystem::path();
+      return below.empty() || *below.begin() == ".." ? std::string("none in the tree")
+                                                     : below.generic_string();
+    };
+    Files::make((root / "projects/a/.git").string());
+    for (const std::string_view folder : {"projects/a",
+                                          "projects/a/node/inner",
+                                          "projects/a/gone",
+                                          "library/parts/image"})
+      rows.row(std::format("a folder .git in projects/a: {} -> {}", folder, top(folder)));
+    Files::save((root / "library/.git").string(), "gitdir: elsewhere\n");
+    for (const std::string_view folder : {"library/parts/image", "library", "projects/a"})
+      rows.row(std::format("a file .git in library: {} -> {}", folder, top(folder)));
+  });
+
   bench.check("Paths.h/Listed::Listed", [](Rows &rows) {
     Watched files;
     std::map<std::string, std::vector<std::string>> names;

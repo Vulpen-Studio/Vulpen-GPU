@@ -38,6 +38,15 @@ projects/a/view.vlp -> []
 "list" from projects/a -> "<here>/library/parts/list"
 "own" from projects/a -> "<here>/projects/a/parts/own"
 
+## Paths.h/repository_top
+a file .git in library: library -> library
+a file .git in library: library/parts/image -> library
+a file .git in library: projects/a -> projects/a
+a folder .git in projects/a: library/parts/image -> none in the tree
+a folder .git in projects/a: projects/a -> projects/a
+a folder .git in projects/a: projects/a/gone -> projects/a
+a folder .git in projects/a: projects/a/node/inner -> projects/a
+
 ## Paths.h/resolved
 "" -> ""
 "", climbing -> ""

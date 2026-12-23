@@ -1,3 +1,5 @@
+// The folders part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
+// namespace, so that two copies of the part never clash, keeps its methods to one file.
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
 #include "contracts/GitStatus.h"
@@ -105,6 +107,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const std::string name = node.name();
     const VP::View &view = node.view();
     _root = rooted(node);
+    _asked_root = _outside = false;
     _open = node.sets(open_param)
                 ? split_names(VP::unquoted(node.param<std::string>(open_param)))
                 : std::vector<std::string>();
@@ -148,8 +151,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
                        "opens the folders holding a file or a folder in the tree, by its "
                        "path, as presses on them do, and brings its row into view, "
                        "selected, showing the tree's panel");
-    node.output<VP_VIEW::Items>("tabs") = {
-        {.label = std::format("{}/", _root.filename().string()), .current = true}};
+    _tabs = &node.output<VP_VIEW::Items>("tabs");
+    *_tabs = {{.label = std::format("{}/", _root.filename().string()), .current = true}};
     // The open folders may differ, which a row's mark shows even where the rows are the
     // same: listed again, checked, and handed on.
     _listed_at.reset();
@@ -163,6 +166,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
 
   // The keys before the rows scroll, so a row a key selects comes into view in the frame.
   void cook(VP::Cook &frame) override {
+    root_outside(frame);
     if (_head && _typed && tree_named(_typed->focus))
       _last_tree = _typed->focus;
     if (!_listed_at || frame.index() - *_listed_at >= every ||
@@ -317,6 +321,27 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     return below;
   }
 
+  // A desk's tree for a view outside its root shows that view's own files: from the top
+  // of the repository the view is in, where the graph stops going up too, or outside one
+  // from the view's folder. The root its app names holds none of them, so a project in
+  // a repository of its own had the app's tree to look at, and tree show refused its
+  // files. Once a bind, which puts the root its params name back.
+  void root_outside(VP::Cook &frame) {
+    if (!_project || std::exchange(_asked_root, true))
+      return;
+    const VP::View *const view = frame.view(
+        *_project == start_project ? std::string_view() : std::string_view(*_project));
+    if (!view)
+      return;
+    const std::filesystem::path folder = view->file.parent_path().lexically_normal();
+    const std::filesystem::path below = folder.lexically_relative(_root);
+    if (!below.empty() && *below.begin() != "..")
+      return;
+    _root = repository_top(frame.files(), folder).value_or(folder);
+    _outside = true;
+    *_tabs = {{.label = std::format("{}/", _root.filename().string()), .current = true}};
+  }
+
   // The root param's folder, from the node's folder (RP02), or with none the folder of
   // the view the node runs in; whole, so its name names the tab.
   static std::filesystem::path rooted(VP::Bind &node) {
@@ -353,12 +378,14 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   // Once a bind, a root that shows nothing, and a folder the open param names anew that
-  // no row shows, are named, as a param set by hand may misspell one (A02). One it named
+  // no row shows, are named, as a param set by hand may misspell one (A02); not a root
+  // found for a view outside, as no param names it: a view no save wrote yet has a
+  // folder with nothing in it, or none. One it named
   // at the check before, or the tree opened itself, which a rename or a remove took
   // since, is no misspelling: a press on a folder's row, or tree show, sets the param
   // without it.
   void check(VP::Cook &frame) const {
-    if (_rows.empty())
+    if (_rows.empty() && !_outside)
       frame.log(VP::Level::warn,
                 std::format("{} holds no file and no folder to show: param {} names "
                             "the folder, from the node's folder",
@@ -731,6 +758,9 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   }
 
   std::filesystem::path _root;
+  bool _asked_root = false; // whether its desk's view was looked for outside the root
+  bool _outside = false;    // and found there, so the root is that view's, no param's
+  VP_VIEW::Items *_tabs = nullptr;
   std::vector<std::string> _open; // as the param names them, sorted
   VP::Command _show;
   const VP_VIEW::Trees *_before = nullptr; // a connection's; none for none
