@@ -161,8 +161,9 @@ template <class T> constexpr Member member(std::string_view name, std::size_t of
 // What a buffer's element is in C++: its size, and its GLSL type, or a struct's members;
 // or, for a struct both languages read from one header (baseclasses/Both.h), its name.
 // Such a struct's members are the shader's by the text itself, so only where each
-// language lays them can differ, and every such difference changes the size: the loader
-// compares the name and the size.
+// language lays them can differ. A shader only ever pads more than C++, so while C++
+// pads nothing itself every such difference changes the size: the loader compares the
+// name and the size, and element_of refuses a struct C++ aligns past 4 bytes.
 struct Element {
   std::size_t size = 0;
   std::string_view type;
@@ -176,6 +177,13 @@ template <class T> Element element_of() {
     static constexpr auto members = T::members();
     return {sizeof(T), {}, members};
   } else if constexpr (requires(const T *element) { vp_both_read(element); }) {
+    // The size tells the two layouts apart only while C++ pads nothing itself: before a
+    // member it aligns to 8 bytes it pads where a shader may not, and the sizes agree
+    // over members that lie apart (RA03).
+    static_assert(alignof(T) <= alignof(float),
+                  "a struct both languages read holds floats, ints, uints and vectors of "
+                  "them: a member C++ aligns to 8 bytes, as a double or a 64-bit int, "
+                  "hides a difference in layout from the loader's check of its size");
     return {sizeof(T), {}, {}, typeid(T).name()};
   } else {
     static_assert(!glsl_type<T>.empty(),

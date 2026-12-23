@@ -1,15 +1,14 @@
 // What a file needs to read alike in C++ and GLSL, so a contract's struct is written once
 // and both include it (C02), as contracts/Corner.h, in place of a .glsl and a .h held
-// equal. Such a file holds what the two languages share: a struct of floats, ints, uints
-// and vectors of them, by GLSL's names, which C++ reads through glm. It opens with
-// VP_BOTH_BEGIN and closes with VP_BOTH_END, which give C++ the view's namespace and
-// those names, and GLSL nothing. It names a buffer of the struct as any contract does,
-// with GpuLayout.glsl's VP_READS, VP_WRITES or VP_BUFFER, which tell C++ here that the
-// struct is its shaders' own text. The loader then holds the two to one size (RA03): C++
-// and GLSL lay out a vec3 unlike, and each such difference changes the size, so a struct
-// of both holds a vec4 in its place. A bool is the one member no size tells: one byte to
-// C++ and four to a shader, in a struct that may be as large to both, so the build's
-// code rules refuse one here, and a uint holds it.
+// equal: a struct of floats, ints, uints and vectors of them, by GLSL's names, which C++
+// reads through glm. VP_BOTH_BEGIN and VP_BOTH_END open and close it, giving C++ the
+// view's namespace and those names, and GLSL nothing; GpuLayout.glsl's VP_READS,
+// VP_WRITES or VP_BUFFER names its buffer, and tells C++ the struct is its shaders' text.
+// The loader holds the two to one size (RA03): a shader lays a vec2 at a multiple of 8
+// bytes and a vec3 or vec4 at a multiple of 16, and rounds the struct up so, where C++
+// packs them at 4, so the members are ordered and filled until both agree. Two members
+// no size tells, each refused at build: a bool, by the code rules, and one C++ aligns to
+// 8 bytes, as a double, by element_of.
 //
 // "There is neither Jew nor Greek, there is neither bond nor free, there is neither male
 // nor female: for ye are all one in Christ Jesus." Galatians 3:28
