@@ -196,6 +196,9 @@ void cases(Bench &bench) {
       text += std::format("held as the frame before cooked: a view drawn into an image, "
                           "outside the hold, reads {}\n",
                           rig.read("pane", "a", false));
+      text += std::format("held as the frame before cooked: the holder's own view drawn "
+                          "into an image, outside the hold, reads {}\n",
+                          rig.read("v", "other", false));
       rig.ports.hand_pointer("game", "v", "menu.items.a", Ports::Shown{});
       rig.commands.run("input button down right");
       frame("handed to game");
