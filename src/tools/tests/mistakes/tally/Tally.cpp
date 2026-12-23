@@ -22,8 +22,16 @@ class Tally final : public VP::Operator {
   }
 };
 
+// Asks for a run of its node, a draw, which runs no compute, so its operator must stop.
+class Runner final : public VP::Operator {
+  void cook(VP::Cook &frame) override {
+    frame.dispatch(64);
+  }
+};
+
 } // namespace
 
 VP_OPERATORS(registry) {
   registry.add<Tally>("Tally");
+  registry.add<Runner>("Runner");
 }
