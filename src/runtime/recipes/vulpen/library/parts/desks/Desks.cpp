@@ -1098,6 +1098,7 @@ class Desks final : public VP::Operator {
                       std::format("the projects are not kept: {}", failure.what()));
         }
     }
+    std::vector<std::string> stale;
     for (Desk &desk : _desks) {
       if (desk.folder.empty())
         continue;
@@ -1124,9 +1125,16 @@ class Desks final : public VP::Operator {
       // log's, from the files as they are.
       if (desk.laid.empty()) {
         const std::string kept(kept_for(desk.saved));
-        desk.laid = !kept.empty() && under(kept) == desk.saved
-                        ? kept
-                        : fingerprint_of(frame, desk.view);
+        const std::string now = fingerprint_of(frame, desk.view);
+        const bool same = !kept.empty() && under(kept) == desk.saved;
+        desk.laid = same ? kept : now;
+        // The run before laid this very desk from files that changed since, and a
+        // restart carried it as it ran: with the old lines' wiring, which the parts as
+        // they are now may not fit. It comes as the files have it, as a start lays it.
+        if (same && kept != now) {
+          stale.push_back(desk.name);
+          continue;
+        }
       }
       std::string text = under(desk.laid);
       if (text == desk.saved)
@@ -1140,6 +1148,15 @@ class Desks final : public VP::Operator {
                     std::format("desk {} is not kept: {}", desk.name, failure.what()));
       }
     }
+    for (const std::string &name : stale)
+      if (const auto desk = std::ranges::find(_desks, name, &Desk::name);
+          desk != _desks.end()) {
+        frame.log(VP::Level::info,
+                  std::format("desk {} was laid before the files of lines it comes from "
+                              "changed, so it comes as they have it, and is kept so",
+                              name));
+        relay(frame, *desk);
+      }
   }
 
   // A desk's name: the one wanted, or with the first number free after it, as cli2.
