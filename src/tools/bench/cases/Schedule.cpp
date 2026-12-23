@@ -923,6 +923,7 @@ void cases(Bench &bench) {
   // Its view holds no node's module, so the odd build runs it too.
   carries_layer(bench, "Schedule.cpp/a log level from the group down");
   takes_the_main_thread(bench, "Schedule.cpp/a log level from the group down");
+  takes_the_main_thread(bench, "Schedule.cpp/readers of the frame before");
   for (const char *const id : {"Schedule.cpp/every project",
                                "Schedule.cpp/Schedule::time",
                                "Schedule.cpp/a node whose module a build holds",
