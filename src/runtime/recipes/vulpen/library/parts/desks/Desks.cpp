@@ -397,17 +397,23 @@ class Desks final : public VP::Operator {
 
   // The parts of the desk's lines needing a kind it does not hold wait for it, those keep
   // picks, as the desk's file kept them, or as its files have them while those changed
-  // since.
+  // since. All that wait stay in the order those lines come in, whichever kind went
+  // first, as a desk laid anew runs them: a line joining two kinds, as the tree reading
+  // the editors, then goes after the lines adding the nodes of both, where sent in the
+  // order the kinds went it named a node not there yet, and was refused.
   template <class Keep>
   void wait(VP::Cook &frame,
             Desk &desk,
             std::span<const Member> members,
             const Keep &keep) const {
+    std::vector<std::string> order;
     const auto lines = [&](std::string_view text) {
       refused_at(text, [&](std::string_view line) {
-        for (Part &part : parts_of(line, members))
+        for (Part &part : parts_of(line, members)) {
+          order.push_back(part.line);
           if (!holds_all(desk.held, part.needs) && keep(part))
             desk.waiting.push_back(std::move(part));
+        }
         return true;
       });
     };
@@ -416,6 +422,9 @@ class Desks final : public VP::Operator {
     else
       each_file(desk.view,
                 [&](const Lines &file) { lines(frame.files().text(file.file)); });
+    std::ranges::stable_sort(desk.waiting, {}, [&](const Part &part) {
+      return std::ranges::find(order, part.line) - order.begin();
+    });
   }
 
   // Whether the nodes the file of a kind adds, as marked for the desk, are all in the
