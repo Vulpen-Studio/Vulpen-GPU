@@ -5,10 +5,13 @@ Try to break every command of the cli and the ide (V06), as a person might, and 
 person means to: each usage the command port lists, in each state a person reaches, with
 the words its help names, with none, with one too many, and with words no person means
 in each place; the words Tab offers for each placeholder; seeded walks of random lines,
-each then carried through quit restart, and every second one, of lines that only edit
-the graph, replayed from its log in a new vulpen, which must both come back to the same
+each with a part of the ide built again in its middle, then every line undone and done
+again, carried through quit restart, and each project saved, closed and loaded, and
+every second one, of lines that only edit the graph, undone to the projects it began
+with and replayed from its log in a new vulpen, which must all come back to the same
 views (V08); the lines the ide's menus and keys send; and sequences a person was seen
-to run.
+to run. One of its projects lives in a folder whose name holds a blank, a comma, a =
+and a letter past ASCII, so the lines naming its files carry them.
 
 The states: the cli alone; the ide hosted; a project loaded; two, the first current; the
 start view current, a project hosted; the graph inside a node; a file open
@@ -17,8 +20,9 @@ with changes; and a project carried through quit restart.
 A finding is vulpen ending or hanging; a validation message or sanitizer report (RVK00,
 A03); a refusal that only repeats what the standard library threw (A02, RC04); a warning
 no line asked for; a live build failing; a file changed outside the projects by a line
-that names nothing there (RA04); a view gone that no line closed; a restart or a replay
-that does not come back to the same views; a line its own usage refuses; Tab offering
+that names nothing there (RA04); a view gone that no line closed; a restart, a replay,
+a part built again, an undo of every line with its redo, or a save and load that does
+not come back to the same views; a line its own usage refuses; Tab offering
 nothing where its kind promises words, or words the command then refuses as naming
 nothing; a sequence a person ran not doing what they meant. Every line and its answer
 are kept in the report, by command and state, for a person to read what each refusal
@@ -181,7 +185,14 @@ class Project:
     reader: str
     files: tuple[str, ...]  # the project's own, from its folder
     shader: str            # one whose pass block may hold a field reading writer
+    within: str = ""       # the folder in projects/ that groups it with others, if one
 
+
+# A folder that groups projects, as triangles/ does the triangle's, named as a person's
+# own may be: a blank, a comma, a = and a letter past ASCII, so every line naming a file
+# of the project in it carries them, in quotes (F-393). On Windows the blank alone: no
+# MSBuild was tried on more.
+ODD = "odd group, a=b ñ" if os.name != "nt" else "odd group"
 
 SANDBOX = {
     "bf-one": Project("triangles/triangle-points",
@@ -197,8 +208,25 @@ SANDBOX = {
     "bf-three": Project("wave", ("wave", "probe"), "probe", "wave",
                         ("wave", "speed", "0.03"), "values", "wave.values",
                         "probe.values", ("wave/Wave.cpp", "probe/Probe.comp"),
-                        "probe/Probe.comp"),
+                        "probe/Probe.comp", within=ODD),
 }
+
+
+def place(name: str) -> Path:
+    """A sandbox project's folder, from the copy's top."""
+    return Path("projects") / SANDBOX[name].within / name
+
+
+def words_of(line: str) -> list[str]:
+    """A line's words as the command port reads them (words_in, runtime/Text.h): one
+    that starts with a quote runs to the quote before the next blank."""
+    return re.findall(r'".*?"(?=\s|$)|\S+', line)
+
+
+def quoted(word: str) -> str:
+    """A word as a line holds it: in quotes where it holds a blank."""
+    return f'"{word}"' if " " in word and not word.startswith('"') else word
+
 SCRAP = "scrap.txt"    # a file at each project's top, which no node holds
 
 
@@ -232,8 +260,9 @@ STATES = [
     State("editing", loads=("bf-two",), current="bf-two",
           then=("open engine/Engine.cpp", "focus ide.desks.bf-two.editor.text",
                 *TYPING)),
-    State("restarted", loads=("bf-one", "bf-three"), current="bf-one",
-          then=("param set face frames_per_turn 400",), restarted=True),
+    # The project in the odd folder current, so each usage's lines name its files.
+    State("restarted", loads=("bf-one", "bf-three"), current="bf-three",
+          then=("param set wave speed 0.05",), restarted=True),
 ]
 
 
@@ -620,31 +649,37 @@ class Copy:
         # meanwhile, so git would fail on it every time. It holds nothing, and the next
         # run takes it as it finds it.
         clean = ["git", "clean", "-fdxq", "-e", "/out", "-e", "/projects/bf-*",
-                 "-e", "*.vulpen-tmp", "-e", RUN_LOCK]
+                 "-e", f"/projects/{ODD}", "-e", "*.vulpen-tmp", "-e", RUN_LOCK]
         for tries_left in (2, 1, 0):
             if subprocess.run(clean, cwd=self.tree, check=tries_left == 0).returncode == 0:
                 break
             time.sleep(0.2)
         # A project a line renamed or removed may have had its code changed first: what
         # the build made of that is newer than its files put back, as for one changed.
-        coded = {name for name in SANDBOX if not (self.tree / "projects" / name).exists()}
+        coded = {name for name in SANDBOX if not (self.tree / place(name)).exists()}
+        # What a remove kept of a project of the odd folder, in the folder's own trash.
+        shutil.rmtree(self.tree / "projects" / ODD / ".vulpen", ignore_errors=True)
+        folders = [*(self.tree / "projects").glob("bf*"),
+                   *(self.tree / "projects" / ODD).glob("bf*")]
         # A desk a state left, as where its graph was, would come back in the next state
         # that hosts the project, which then starts elsewhere: kept by what git leaves.
-        for kept in [*(self.tree / "projects").glob("bf*/.vulpen/desk.log"),
-                     *self.decoy.glob(".vulpen/desk.log")]:
-            kept.unlink()
-        for folder in (self.tree / "projects").glob("bf*"):
+        for kept in [*(folder / ".vulpen/desk.log" for folder in folders),
+                     self.decoy / ".vulpen/desk.log"]:
+            kept.unlink(missing_ok=True)
+        for folder in folders:
             now, was = held(folder), held(self.pristine / folder.name)
-            if folder.name not in SANDBOX or now != was:
+            # One a line moved out of its place too, as a rename of the odd folder's.
+            if folder.name not in SANDBOX or now != was or \
+                    folder != self.tree / place(folder.name):
                 if any(path.endswith(CODE) and now.get(path) != was.get(path)
                        for path in now.keys() | was.keys()):
                     coded.add(folder.name)
                 shutil.rmtree(folder)
         for name in SANDBOX:
-            if not (self.tree / "projects" / name).exists():
+            if not (self.tree / place(name)).exists():
                 # A project whose code changed comes back with its files' times now, as
                 # git checkout gives them, so the build sees them newer than what it made.
-                shutil.copytree(self.pristine / name, self.tree / "projects" / name,
+                shutil.copytree(self.pristine / name, self.tree / place(name),
                                 copy_function=shutil.copy if name in coded else shutil.copy2)
         if held(self.decoy) != held(self.pristine / "decoy"):
             shutil.rmtree(self.decoy, ignore_errors=True)
@@ -772,9 +807,9 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
     (pristine / "decoy" / "folder" / "a.txt").write_text("a\n", newline="\n")
     (pristine / "decoy" / "script.txt").write_text("ls\nview list\n", newline="\n")
     (pristine / "decoy" / "binary.bin").write_bytes(random.Random(1).randbytes(1 << 20))
-    for name in [*SANDBOX, "decoy"]:
-        shutil.copytree(pristine / name, (to / "projects" if name != "decoy"
-                                          else to.parent) / name)
+    for name in SANDBOX:
+        shutil.copytree(pristine / name, to / place(name))
+    shutil.copytree(pristine / "decoy", to.parent / "decoy")
     for command in (["cmake", "--preset", "debug"],
                     ["cmake", "--build", "--preset", "debug", "-j", jobs]):
         done = subprocess.run(command, cwd=to, capture_output=True, text=True)
@@ -830,9 +865,8 @@ VALID = {
     "ls": "ls",
     "node add [<name>] [<word=value>...]": "node add {fresh} log=info",
     "node move <node> <node>": "node move {leaf} {group}",
-    "new [<file>...]": "new {tree}/projects/{home}/{fresh}/ "
-                       "{tree}/projects/{home}/{fresh}/Shape.vert "
-                       "{tree}/projects/{home}/{same}/Shape.frag",
+    "new [<file>...]": "new {here}/{fresh}/ {here}/{fresh}/Shape.vert "
+                       "{here}/{same}/Shape.frag",
     "remove <file>": "remove {scrap}",
     "remove force <file>": "remove force {tree}/../decoy/folder/",
     "node remove keep <node>": "node remove keep {leaf}",
@@ -909,39 +943,42 @@ VALID = {
 # Words no person means, by the kind of the placeholder they stand in: wrong case and
 # form, a name the engine or a view takes already, too long, punctuation the port reads
 # as its own, numbers past what fits; every path in the copy's folder, every count one a
-# GPU holds (no-memory-bombs).
+# GPU holds (no-memory-bombs); and words a folder or a param may well hold, which a
+# line reads as its own: a blank in quotes, a lone quote, a name but for its case.
 LONG = "x" * 300
 NASTY = {
     "name": ["Bad", "9lives", "-x", "a..b", "a.", ".a", "a/b", "contracts", "shared",
-             "cli", "ide", LONG, "ñame", "a:b", "{}", ".."],
-    "node": ["nobody", "cli", "ide", "{group}.nobody", ".", "..", "a..b", LONG],
+             "cli", "ide", LONG, "ñame", "a:b", "{}", "..", '"a b"', "a=b,c#d"],
+    "node": ["nobody", "cli", "ide", "{group}.nobody", ".", "..", "a..b", LONG,
+             '"{leaf} x"'],
     "port": ["nobody.out", "{leaf}.", ".top", "{leaf}", "ide:", "nobody:", "{leaf}.nothing",
              "{writer}.x"],
     "connection": ["nobody", LONG, "ide:"],
     "word=value": ["=", "x=", "=1", "invocations=-1", "invocations=0", "invocations=1.5",
                    "invocations=nan", "vertex_count=99999999999", "recipe=nothing",
                    "recipe=snapshot", "operator=X", "file=x", "log=loud", "param=a=b=c",
-                   "param==1", "instance_count=nobody", "image=x", LONG],
+                   "param==1", "instance_count=nobody", "image=x", LONG,
+                   '"param=a=b c"', "param=a=#"],
     "key": ["nokey", "a=b", "invocations", LONG],
     "type": ["nothing", "Float", "float;", "Texture[]", "{}", "image", "vec5", "Name",
              LONG],
     "value": ["nan", "inf", "-1", "1e30", "-0", "0x10", "1,2,3,4,5", LONG, "ñ", "{}", "#",
-              "=", ":"],
-    "file": ["{tree}/projects/{home}/nothing/x.txt", "{tree}/projects/{home}/view.vlp/x",
-             "{tree}/projects/", "./", "nothing/", "{tree}/projects/{home}/../bf-three/"
-             + SCRAP, "{tree}/projects/{home}/abs.txt", "{tree}/../decoy/binary.bin",
-             "{tree}/projects/{home}/" + LONG],
-    "view": ["nobody", "library", "cli", LONG, ":"],
+              "=", ":", '"a b"', '"'],
+    "file": ["{here}/nothing/x.txt", "{here}/view.vlp/x",
+             "{tree}/projects/", "./", "nothing/", "{other}/../{othername}/" + SCRAP,
+             "{here}/abs.txt", "{tree}/../decoy/binary.bin", "{here}/" + LONG,
+             "{here}/" + SCRAP.upper()],
+    "view": ["nobody", "library", "cli", LONG, ":", "BF-ONE"],
     "project": ["ide", "cli", "Bad", "nobody", "{tree}/../decoy",
-                "{tree}/src/runtime/recipes/vulpen/ide/", "{tree}/projects/{home}/view.vlp",
-                LONG],
+                "{tree}/src/runtime/recipes/vulpen/ide/", "{here}/view.vlp",
+                LONG, "BF-ONE"],
     "path": ["nobody.txt", "Point.comp", "{tree}/../decoy/binary.bin",
              "{tree}/../decoy/folder/", LONG],
     # Only what cd refuses: a folder it goes into would move the graph for every line
     # after it in the state.
-    "folder": ["nobody", "{leaf}.", ":", "{}", "{tree}/projects/{home}/nothing/",
-               "{tree}/projects/{home}/view.vlp", "{tree}/../decoy/binary.bin",
-               "{tree}/projects/{home}/" + LONG, LONG],
+    "folder": ["nobody", "{leaf}.", ":", "{}", "{here}/nothing/",
+               "{here}/view.vlp", "{tree}/../decoy/binary.bin",
+               "{here}/" + LONG, LONG],
     "recipe": ["nothing", "../parts", "library", "projects", LONG],
 }
 SLOT = re.compile(r"\{([a-z0-9]+)\}")
@@ -974,10 +1011,12 @@ class Words:
         node, key, value = project.params
         # Whole, as a path typed counts from the folder the prompt shows, which the
         # state's current view moves.
-        home = self.copy.tree / "projects" / self.state.home
+        home = self.copy.tree / place(self.state.home)
+        other = "bf-one" if self.state.home != "bf-one" else "bf-two"
         files = [str(home / path) for path in project.files]
         slots = {
-            "home": self.state.home, "tree": str(self.copy.tree),
+            "home": self.state.home, "tree": str(self.copy.tree), "here": str(home),
+            "other": str(self.copy.tree / place(other)), "othername": other,
             "scrap": str(home / SCRAP), "file": files[0], "file2": files[1],
             "leaf": project.leaf, "group": project.group, "connection": project.connection,
             "writer": project.writer, "reader": project.reader, "pnode": node,
@@ -992,10 +1031,13 @@ class Words:
             self.same = self.copy.name()
             text = (text.replace("{fresh}", self.same, 1)
                     .replace("{freshproject}", f"bf-{self.same}", 1)
-                    .replace("{newfile}", str(home / f"{self.same}.txt"), 1))
+                    .replace("{newfile}", f"{{here}}/{self.same}.txt", 1))
         slots["same"] = self.same
-        # Only the slots: a word no person means may hold braces of its own.
-        return SLOT.sub(lambda found: slots.get(found.group(1), found.group(0)), text)
+        # Only the slots: a word no person means may hold braces of its own. A word at
+        # a time, as a path a slot gives may hold a blank, which its word's quotes keep.
+        return " ".join(
+            quoted(SLOT.sub(lambda found: slots.get(found.group(1), found.group(0)), word))
+            for word in text.split(" "))
 
 
 PICKS = {"name": "{fresh}", "node": "{leaf}", "port": "{reader}", "value": "1",
@@ -1017,7 +1059,7 @@ def split_line(text: str) -> tuple[list[str], str]:
 
 def placed(usage: Usage, line: str) -> list[str]:
     """The line's arguments, after the command's words."""
-    return line.split()[len(usage.words):]
+    return words_of(line)[len(usage.words):]
 
 
 def variants(usage: Usage, words: Words) -> list[tuple[str, list[str], str]]:
@@ -1138,7 +1180,8 @@ def damage(copy: Copy, state: State, usage: Usage, lines: list[str],
     recipe make writes the recipe it names into the recipes' folder, and a view save force
     an app's view.vlp there, as their help says. held is what they held before the lines,
     as Copy.held gives it, where the copy was not put back since."""
-    named = [Path(word) for line in lines for word in line.split() if "/" in word]
+    named = [Path(word.strip('"')) for line in lines for word in words_of(line)
+             if "/" in word]
     if any(line.startswith(("recipe make ", "view save force")) for line in lines):
         named.append(RECIPES)
     held = held or {}
@@ -1393,7 +1436,7 @@ PRESSED = {
     "port": ("face.top", "{tree}/projects/bf-one/face", []),
     "joined": ("face.top", "{tree}/projects/bf-one/face", []),
     "manifest": ("{tree}/projects/bf-one/view.vlp", "{tree}/projects/bf-one", []),
-    "project-folder": ("{tree}/projects/bf-three", "{tree}/projects/bf-three", []),
+    "project-folder": ("{three}", "{three}", []),
     "pair": ("face", "{tree}/projects/bf-one/face", []),
     "nodes": ("face", "{tree}/projects/bf-one/face", []),
     "folders": ("{tree}/projects/bf-one/face", "{tree}/projects/bf-one", []),
@@ -1432,9 +1475,10 @@ def gui(copy: Copy, sections: list[str] | None = None, keys: bool = True) -> Non
     for section, lines in menu_lines(copy.tree).items():
         if sections is not None and section not in sections:
             continue
-        tree = str(copy.tree)
+        tree, three = str(copy.tree), str(copy.tree / place("bf-three"))
         name, folder, before = PRESSED.get(section, ("face", "{tree}/projects/bf-one", []))
-        name, folder = name.replace("{tree}", tree), folder.replace("{tree}", tree)
+        name, folder = (word.replace("{tree}", tree).replace("{three}", three)
+                        for word in (name, folder))
         before = [made.replace("{tree}", tree) for made in before]
         for line in lines:
             # A line naming {image} shows on an image a node writes alone, and bf-one's
@@ -1444,11 +1488,14 @@ def gui(copy: Copy, sections: list[str] | None = None, keys: bool = True) -> Non
             sent = line
             for found, word in (FOUND | FOUND_ON.get(section, {})).items():
                 sent = sent.replace(found, word)
-            sent = (sent.replace("{/}", folder).replace("{}", name)
-                    .replace("<name>", copy.name()).replace("<recipe>", "snapshot")
+            sent = (sent.replace("<name>", copy.name()).replace("<recipe>", "snapshot")
                     .replace("<file>", f"{tree}/projects/bf-one/{copy.name()}"
                              + ("" if section in FOLDERS else ".txt"))
                     .replace("<project>", "bf-three").replace("<view>", "bf-two"))
+            # A word at a time, in quotes where its path holds a blank, as the menus
+            # part puts it.
+            sent = " ".join(quoted(word.replace("{/}", folder).replace("{}", name))
+                            for word in sent.split(" "))
             usage = usage_of(f"menu [{section}] {line}")
             try:
                 said = try_line(copy, vulpen, state, usage, f"menu:{section}", before, sent)
@@ -1495,13 +1542,19 @@ def chords(copy: Copy, state: State, vulpen: Vulpen) -> Vulpen:
     return vulpen
 
 
-def signature(vulpen: Vulpen) -> dict[str, list[str]]:
+def signature(vulpen: Vulpen, only: tuple[str, ...] | None = None) -> dict[str, list[str]]:
     """The views hosted, and each one's folders, nodes and their words and connections,
-    as the lines that read them answer: what a replay must come back to."""
+    as the lines that read them answer: what a replay must come back to. With only, of
+    those views alone, as the projects among the ide's hundreds of nodes, in no order,
+    as a view loaded again is the last; and without their folders, which ls lists from
+    where cd left the graph, and a view loaded again from its top."""
     views = hosted(vulpen)
+    if only is not None:
+        views = sorted(view for view in views if view in only)
     found = {"views": views}
-    for view in ["", *views]:
-        found[f"{view}: ls"] = vulpen.answer(f"{view}: ls")
+    for view in ["", *views] if only is None else views:
+        if only is None:
+            found[f"{view}: ls"] = vulpen.answer(f"{view}: ls")
         nodes = [word.strip() for word in vulpen.answer(f'{view}: complete info ""')
                  if word.strip() and not word.startswith(ERROR)]
         for node in nodes:
@@ -1546,11 +1599,99 @@ WRITES = ("new", "remove", "rename", "recipe", "view new", "view save",
           "connect declare", "search", "diff", "git")
 
 
+# Parts of the ide and the cli whose nodes hold what a person did, one saved again in
+# the middle of each walk, by the walk's seed.
+REBUILT = ("docking/Docking.cpp", "graph/Graph.cpp", "desks/Desks.cpp",
+           "folders/Folders.cpp", "projects/Projects.cpp", "files/Files.cpp",
+           "editor/Editor.cpp", "menus/Menus.cpp")
+UNDONE_MOST = 400      # undos or redos a view takes before the walk gives up on its end
+
+
+def rebuilt(copy: Copy, state: State, vulpen: Vulpen, part: str) -> None:
+    """A part's code saved again while vulpen runs, as a person's editor saves it: the
+    live build swaps the part in, and every view must hold the nodes, words and
+    connections it held, with no warning."""
+    vulpen.idle()
+    before = signature(vulpen)
+    vulpen.problems.clear()
+    (copy.tree / RECIPES / "vulpen/library/parts" / part).touch()
+    said: list[str] = []
+    deadline = time.monotonic() + BUILD_S
+    while not any(BUILT.search(line) for line in said):
+        if time.monotonic() > deadline:
+            copy.find(state.name, "no live build of a part saved again", part, vulpen.tail())
+            return
+        time.sleep(0.05)
+        said += vulpen.frames(1)
+    vulpen.idle()
+    compare(copy, state.name, f"the live build of {part}", before, signature(vulpen))
+    for what, lines in vulpen.problems:
+        copy.find(state.name, f"{what} after the live build of {part}", part, lines)
+    vulpen.problems.clear()
+
+
+def unwound(vulpen: Vulpen, view: str, word: str) -> list[str]:
+    """undo or redo sent to a view until it takes no more: why the last was refused.
+    A node's own problem, as a port a line taken back or run again leaves unread, is
+    the view's, not the refusal."""
+    for _ in range(UNDONE_MOST):
+        said = vulpen.send(f"{view}: {word}", frames=WALK_FRAMES)
+        if errors := [error for error in refusals(said) if not BOUND.search(error)]:
+            return errors
+    return [f"{view}: {word} still ran after {UNDONE_MOST}"]
+
+
+def unwinds(copy: Copy, state: State, vulpen: Vulpen, began: dict | None) -> None:
+    """Every line of each project undone gives the project as it began, where the walk
+    only edited the graph (began), and every one done again gives the walk's end."""
+    projects = tuple(view for view in hosted(vulpen) if view in SANDBOX)
+    vulpen.idle()
+    ended = signature(vulpen, projects)
+    last = {view: unwound(vulpen, view, "undo") for view in projects}
+    vulpen.idle()
+    undone = signature(vulpen, projects)
+    if began is not None:
+        for view in projects:
+            mine = {key: said for key, said in undone.items() if key.startswith(f"{view}: ")}
+            first = {key: said for key, said in began.items() if key.startswith(f"{view}: ")}
+            if mine != first:
+                compare(copy, state.name, f"every undo of {view}", first, mine)
+                copy.find(state.name, f"the last undo of {view} said", f"{view}: undo",
+                          last[view])
+    for view in reversed(projects):
+        unwound(vulpen, view, "redo")
+    vulpen.idle()
+    compare(copy, state.name, "every undo, then every redo", ended,
+            signature(vulpen, projects))
+
+
+def saved_again(copy: Copy, state: State, vulpen: Vulpen) -> None:
+    """Each project saved, closed and loaded is the project it was: what its manifest
+    keeps is what the view held."""
+    for view in [view for view in hosted(vulpen) if view in SANDBOX]:
+        vulpen.idle()
+        before = signature(vulpen, (view,))
+        if refusals(vulpen.send(f"{view}: view save", frames=WALK_FRAMES)):
+            continue  # a view in error keeps what it has, and says so
+        said = vulpen.send(f"view close {view}", frames=WALK_FRAMES)
+        said += vulpen.send(f"view load {view}", frames=WALK_FRAMES)
+        if errors := [error for error in refusals(said) if not BOUND.search(error)]:
+            copy.find(state.name, f"{view} saved did not close and load again",
+                      f"view load {view}", errors)
+            continue
+        vulpen.idle()
+        compare(copy, state.name, f"view save, view close and view load of {view}",
+                before, signature(vulpen, (view,)))
+
+
 def walk(copy: Copy, seed: int, steps: int) -> None:
-    """Random lines, from the seed, in a project with two more hosted, then quit restart,
-    which must bring the same views back. Every second walk, of lines that only edit the
-    graph, has its log replayed in a new vulpen too, which must come back to the same
-    views and log the same lines (V08)."""
+    """Random lines, from the seed, in a project with two more hosted, one in a folder
+    of an odd name; a part of the ide saved again and built in the middle; then every
+    line undone and done again, and quit restart, which must bring the same views back;
+    then each project saved, closed and loaded. Every second walk, of lines that only
+    edit the graph, must undo to the projects it began with, and has its log replayed
+    in a new vulpen too, which must come back to the same views and log the same lines
+    (V08)."""
     chance = random.Random(seed)
     graph_only = seed % 2 == 0
     state = State(f"walk {seed}", loads=("bf-one", "bf-two", "bf-three"), current="bf-one")
@@ -1562,7 +1703,11 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
               and not (graph_only and any(usage.text.startswith(word) for word in WRITES))]
     current = state.current
     try:
-        for _ in range(steps):
+        vulpen.idle()
+        began = signature(vulpen, state.loads) if graph_only else None
+        for step in range(steps):
+            if step == steps // 2:
+                rebuilt(copy, state, vulpen, REBUILT[seed % len(REBUILT)])
             usage = chance.choice(walked)
             words = Words(copy, State(state.name, loads=state.loads,
                                       current=current if current in SANDBOX else ""))
@@ -1578,15 +1723,19 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
                             WALK_FRAMES)
             # node remove keep leaves the node's folder, as its help says, which every
             # read of the view since warns is no node's (RV08): what the line asked for.
-            if (words := line.split())[:3] == ["node", "remove", "keep"] and \
-                    len(words) == 4 and not refusals(said):
-                vulpen.asked.append(f"folder {words[3].replace('.', '/')}/ is no node's")
+            # Its answer tells, as a node that read from the one removed may refuse to
+            # bind in the same breath, and a line before the tried one may be the remove.
+            for text in said:
+                if found := re.search(r"removed node (\S+), keeping its folder", text):
+                    vulpen.asked.append(
+                        f"folder {found.group(1).replace('.', '/')}/ is no node's")
             for text in said:
                 if found := re.search(r"command: view switch ?(\S*)$", text):
                     current = found.group(1)
                 elif found := re.search(r"command: view close (\S+)$", text):
                     current = "" if found.group(1) == current else current
             damage(copy, state, usage, [*before, line], held)
+        unwinds(copy, state, vulpen, began)
         vulpen.idle()
         before = signature(vulpen)
         log = copy.said.parent / f"walk-{seed}.log"
@@ -1600,6 +1749,7 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
                       errors)
         vulpen.idle()
         compare(copy, state.name, "quit restart", before, signature(vulpen))
+        saved_again(copy, state, vulpen)
         vulpen.end(force=True)
     except Ended as why:
         copy.find(state.name, "vulpen ended or hung", vulpen.last, [str(why), *vulpen.tail()])
@@ -1632,15 +1782,22 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
 class Seen:
     """A sequence a person ran, in a state, and the views it should leave hosted, with
     the current one; a line @restart is quit restart, carried through, and @hand a
-    comment written into the ide's manifest, which it reads again."""
+    comment written into the ide's manifest, which it reads again. @swap and a part's
+    file saves it again and waits for its live build, @idle waits as a person's hands do
+    between two lines, and @same says the nodes of kept must read as they did at the
+    start, as info answers for each."""
     what: str
     state: State
     lines: list[str]
     views: tuple[str, ...]
     refused: str | None = None   # what a line of it should be refused for
+    kept: tuple[str, ...] = ()   # the nodes @same reads
 
 
 PROJECT = State("project", loads=("bf-one",), current="bf-one")
+# The start desk's docks, whose ratios are where its panels lie. Not its docking: a kind
+# let go and shown again leaves its panels param naming every kind, where it named none.
+DOCKS = tuple(f"ide: info ide.desks.cli.{node}" for node in ("dock", "side", "left", "top"))
 SEEN = [
     Seen("gpu toggle, then quit restart, as in your run 154552Z", PROJECT,
          ["gpu toggle", "@restart"], ("ide", "bf-one")),
@@ -1666,9 +1823,11 @@ SEEN = [
     Seen("a project closed, then the ide's manifest written by hand",
          State("two", loads=("bf-one", "bf-two"), current="bf-one"),
          ["view close force bf-one", "@hand"], ("ide", "bf-two")),
+    # From a folder of a plain name: quit restart drops a view the ide hosts from a
+    # path holding a blank (F-401), so the odd folder's project waits here for its fix.
     Seen("a project the ide hosts, edited, then quit restart", State("ide"),
-         ["ide: view add kid {tree}/projects/bf-three/view.vlp",
-          "kid: param set wave amplitude 2", "@restart"], ("ide", "kid")),
+         ["ide: view add kid {tree}/projects/bf-two/view.vlp",
+          "kid: param set engine frames_per_generation 5", "@restart"], ("ide", "kid")),
     Seen("quit restart inside a node", State("inside", loads=("bf-one",),
                                              current="bf-one", then=("cd corners",)),
          ["@restart"], ("ide", "bf-one")),
@@ -1700,18 +1859,49 @@ SEEN = [
           "panel close force ide.desks.cli.editor-panel",
           "panel move ide.desks.cli.terminal-panel ide.desks.cli.left right"],
          ("ide",), refused="holds no panel"),
+    # What the docking part must give back, each a way out of a state it holds in its
+    # own memory, not in the graph: a panel's room before it hid, across an undo and a
+    # redo; the room a maximize took; a kind let go; and an undo across the part's own
+    # live build, which forgets that memory. The show of the kind let go waits a moment:
+    # for two frames after the close the docking still counts the panel seated and
+    # refuses the show (F-402).
+    Seen("panels hidden, maximized and let go come back as they were", State("ide"),
+         ["ide: panel hide ide.desks.cli.terminal-panel", "ide: undo", "ide: redo",
+          "ide: panel show ide.desks.cli.terminal-panel", "@same",
+          "ide: panel hide ide.desks.cli.tree-panel",
+          "ide: panel maximize ide.desks.cli.graph-panel",
+          "ide: panel maximize ide.desks.cli.graph-panel",
+          "ide: panel show ide.desks.cli.tree-panel", "@same",
+          "ide: panel close ide.desks.cli.tree-panel", "@idle",
+          "ide: panel show ide.desks.cli.tree-panel", "@same",
+          "ide: panel hide ide.desks.cli.terminal-panel", "@swap docking/Docking.cpp",
+          "ide: undo", "@same"],
+         ("ide",), kept=DOCKS),
 ]
 
 
 def seen(copy: Copy) -> None:
     (copy.pristine / "decoy" / "host.txt").write_text(
-        "view add bf-x ../Vulpen/projects/bf-three/view.vlp\n")
+        f'view add bf-x "../Vulpen/{place("bf-three").as_posix()}/view.vlp"\n',
+        encoding="utf-8", newline="\n")
     for sequence in SEEN:
         print(f"seen: {sequence.what}", flush=True)
         vulpen = copy.start(sequence.state)
         said = []
         try:
-            for line in sequence.lines:
+            began = {read: vulpen.answer(read) for read in sequence.kept}
+            for at, line in enumerate(sequence.lines):
+                if line == "@same":
+                    vulpen.idle()
+                    compare(copy, sequence.what, sequence.lines[at - 1], began,
+                            {read: vulpen.answer(read) for read in sequence.kept})
+                    continue
+                if line.startswith("@swap "):
+                    rebuilt(copy, sequence.state, vulpen, line.split()[1])
+                    continue
+                if line == "@idle":
+                    vulpen.idle()
+                    continue
                 if line == "@restart":
                     # A restart brings back the views as they were, as a walk's must.
                     before = signature(vulpen)
@@ -1724,8 +1914,10 @@ def seen(copy: Copy) -> None:
                     compare(copy, sequence.what, "the ide's manifest written by hand",
                             before, signature(vulpen))
                 else:
-                    said += vulpen.send(*(part.strip().replace("{tree}", str(copy.tree))
-                                          for part in line.split(";;")))
+                    said += vulpen.send(*(
+                        part.strip().replace("{tree}", str(copy.tree))
+                        .replace("{three}", str(copy.tree / place("bf-three")))
+                        for part in line.split(";;")))
                 usage = usage_of({"@restart": "quit restart",
                                   "@hand": "written by hand"}.get(line, line))
                 copy.tried.append(Tried("seen", sequence.what, usage.text, "seen", line,
