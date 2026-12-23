@@ -1229,15 +1229,22 @@ class Agent final : public VP::Operator {
   // person's run or sources a file of lines unless they allowed it, as the bridge asks
   // them first (A00). Its words part as the engine parts them, and type, which runs the
   // rest of a line as typed, is looked past, so neither a tab nor type hides what a line
-  // does.
+  // does. Nor does a menu: menu press hands a menu's line to the terminal, which runs it
+  // as the person's own, as an ai line that answers claude's own question, so claude
+  // presses none and sends the line itself, which is judged here (F-390).
   std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (const Chat *const chat = _chats.of_turn(turn);
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
       return "that turn was stopped";
     bool first = true;
+    bool menu = false; // the word before was the command menu
     for (const std::string_view word : VP::words_in(line)) {
       if (first && (word.ends_with(':') || word == "type"))
         continue;
+      if (menu && word == "press")
+        return "claude presses no line of a menu, which the terminal runs as the "
+               "person's own; it runs the line the menu holds instead";
+      menu = first && word == "menu";
       if (word == _name ||
           (first && (word == "ai" || word == "input" ||
                      ((word == "quit" || word == "source") && !allowed))))
