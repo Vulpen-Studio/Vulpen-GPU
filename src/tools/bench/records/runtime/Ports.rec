@@ -230,6 +230,7 @@ handed with no picture, the pointer moved: menu.items.b reads [pointer (5,5)]; o
 held as the frame before cooked: a view drawn into an image, outside the hold, reads []
 held as the frame before cooked: menu.items.b reads [button up "left", button down "left" x1, wheel (0,1), key down "a"]; other reads [key down "a"]; game's reads [key down "a"]
 held as the frame before cooked: menu.items2, named alike but beside the menu, reads [key down "a"]
+held as the frame before cooked: the holder's own view drawn into an image, outside the hold, reads [key down "a"]
 let go: menu.items.b reads [button down "middle" x1]; other reads [button down "middle" x1]; game's reads [button down "middle" x1]
 the frame after: menu.items.b reads []; other reads []; game's reads []
 three moves around a press: menu.items.b reads [pointer (2,2), button down "left" x1, pointer (3,3)]; other reads [pointer (2,2), button down "left" x1, pointer (3,3)]; game's reads [pointer (2,2), button down "left" x1, pointer (3,3)]
