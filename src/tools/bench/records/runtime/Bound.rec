@@ -584,6 +584,17 @@
 ~("vec4", 15, "uvec2", 1302673572) -> ["the operator writes p as 15-byte vec4, but the shader holds 1302673572-byte uvec2"]
 ~("vec4", 4294967295, "uvec2", 4294967283) -> ["the operator writes p as 4294967295-byte vec4, but the shader holds 4294967283-byte uvec2"]
 
+## Bound.h/disagreements, structs
+1 one header, its name and size -> agrees
+2 one header, another size -> the operator writes p as 24-byte Corner, but the shader holds 32-byte Corner: a shader lays a vec2 at a multiple of 8 bytes and a vec3 or vec4 at a multiple of 16, and rounds the struct up so, where C++ packs them at 4; order and fill the members so that both agree, as a vec4 in a vec3's place
+3 one header, another struct as large -> the operator writes p as 32-byte Other, but the shader holds 32-byte Corner
+4 floats at a struct's port -> the operator writes p as 4-byte float, but the shader holds 32-byte Corner
+5 a twin -> agrees
+6 a twin, a member elsewhere -> p: member color is a vec4 at byte 12 in C++, but a vec4 at byte 16 in the shader
+7 a twin of another size -> the operator writes p as 28-byte structs, but the shader holds 32-byte Corner
+8 a twin at a port of floats -> the operator writes p as 32-byte structs, but the shader holds 4-byte float
+9 one header at a port of floats -> the operator writes p as 4-byte Corner, but the shader holds 4-byte float
+
 ## Bound.h/instance_number
 (" 1") -> none
 ("") -> 1

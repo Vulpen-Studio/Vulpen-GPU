@@ -211,6 +211,8 @@ CASES = {
     "dispatch-part": (HEAD + RUNS.replace("Runs", "Partial"),
                       "the operator dispatches 40 invocations, which is not a multiple of "
                       "local_size_x = 32"),
+    "dispatch-often": (HEAD + RUNS.replace("Runs", "Endless"),
+                       "the operator dispatches more than 256 times in a frame"),
     "dispatch-none": (HEAD + GIVE.replace("Give", "Dispatches"),
                       "the operator dispatches, but its node runs no .comp"),
     "images": (HEAD + PICTURE.replace("Picture", "Stray"),
@@ -287,7 +289,8 @@ CASES = {
 WINDOWED = {"draw-writes", "draw-counts", "depth-window"}
 # Break as they run, their C++ as it cooks, so they end with 1, as a script refused does;
 # every other case ends with 2, as its view never started.
-RAN = {"overflow", "pixels", "dispatch-more", "dispatch-part", "dispatch-none"}
+RAN = {"overflow", "pixels", "dispatch-more", "dispatch-part", "dispatch-often",
+       "dispatch-none"}
 NEVER_STARTED = 2
 
 # Recipes of manifests only, for the recipe cases: each runs as the view at its path from

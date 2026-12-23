@@ -72,6 +72,14 @@ class Partial final : public VP::Operator {
   }
 };
 
+// Asks for one run more than a frame takes, so its operator must stop.
+class Endless final : public VP::Operator {
+  void cook(VP::Cook &frame) override {
+    for (std::size_t run = 0; run <= VP::most_dispatches; ++run)
+      frame.dispatch(half);
+  }
+};
+
 } // namespace
 
 VP_OPERATORS(registry) {
@@ -79,4 +87,5 @@ VP_OPERATORS(registry) {
   registry.add<Rests>("Rests");
   registry.add<Greedy>("Greedy");
   registry.add<Partial>("Partial");
+  registry.add<Endless>("Endless");
 }

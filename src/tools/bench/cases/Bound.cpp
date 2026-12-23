@@ -165,6 +165,46 @@ void cases(Bench &bench) {
       domain::Type{},
       domain::GlslType{});
 
+  // A shader's struct at a buffer: a twin's members are held one by one, and a struct
+  // both languages read from one header (baseclasses/Both.h) by its name and its size.
+  bench.check("Bound.h/disagreements, structs", [](Rows &rows) {
+    const std::vector<Field> members{{.name = "position", .type = "vec4"},
+                                     {.name = "color", .type = "vec4", .offset = 16}};
+    const auto said = [&](std::string_view label, const Field &cpp, const Field &glsl) {
+      std::string all;
+      for (const std::string &each : disagreements(cpp, glsl, "writes"))
+        all.append(all.empty() ? "" : "; ").append(each);
+      rows.row(std::format("{} -> {}", label, all.empty() ? "agrees" : all));
+    };
+    const Field shader{.name = "p", .type = "Corner", .stride = 32, .members = members};
+    said("1 one header, its name and size",
+         {.name = "p", .type = "Corner", .stride = 32},
+         shader);
+    said("2 one header, another size",
+         {.name = "p", .type = "Corner", .stride = 24},
+         shader);
+    said("3 one header, another struct as large",
+         {.name = "p", .type = "Other", .stride = 32},
+         shader);
+    said("4 floats at a struct's port",
+         {.name = "p", .type = "float", .stride = 4},
+         shader);
+    const Field twin{.name = "p", .stride = 32, .members = members};
+    said("5 a twin", twin, shader);
+    Field moved = twin;
+    moved.members[1].offset = 12;
+    said("6 a twin, a member elsewhere", moved, shader);
+    Field short_twin = twin;
+    short_twin.stride = 28;
+    said("7 a twin of another size", short_twin, shader);
+    said("8 a twin at a port of floats",
+         twin,
+         {.name = "p", .type = "float", .stride = 4});
+    said("9 one header at a port of floats",
+         {.name = "p", .type = "Corner", .stride = 4},
+         {.name = "p", .type = "float", .stride = 4});
+  });
+
   // A connection of the view holds the port's name already, which the sweep's views never
   // do: the line names the writer's node too.
   bench.check("Bound.h/joining, its name taken", [](Rows &rows) {
