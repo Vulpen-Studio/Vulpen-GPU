@@ -2874,10 +2874,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // conversation's rows; that tab comes to the front only once the line was refused,
   // holding conversations' tabs alone too, its own tab kept behind them until then, so a
   // press on a button never takes the person from the conversation they look at (RV10).
+  // Whose it is, by the line alone: a search open in the tab shown makes it no other's,
+  // or a line for another conversation ran in the own tab and the tabs traded rows
+  // (F-404).
   void run_brought(VP::Cook &frame, std::string text, bool here) {
     if (switched(frame, text))
       return;
-    const bool apart = !here && !_kept_tabs.shown().own && sticky_head(text) == 0 &&
+    const bool apart = !here && !_kept_tabs.shown().own && line_head(text) == 0 &&
                        text != own_tab_line();
     Tab &before = _kept_tabs.shown();
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
