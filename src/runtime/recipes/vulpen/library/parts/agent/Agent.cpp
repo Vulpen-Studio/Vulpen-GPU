@@ -82,6 +82,9 @@ constexpr std::string_view fork_setting = "fork";
 // most bytes a name is, an own one or the first of the words that began it, so a row of
 // tabs stays short.
 constexpr std::string_view name_usage = "type name";
+// The lines this part alone sends a terminal, which claude may not (F-391).
+constexpr std::array tab_usages{
+    begin_usage, wait_usage, asks_usage, end_usage, status_usage, name_usage};
 constexpr std::string_view name_setting = "name";
 constexpr std::size_t name_most = 20;
 constexpr std::string_view name_marks = "-_.+";
@@ -1728,14 +1731,21 @@ class Agent final : public VP::Operator {
   // out, so neither a tab nor type nor "" hides what a line does (F-386). Nor does a
   // menu: menu press hands a menu's line to the terminal, which runs it as the person's
   // own, as an ai line that answers claude's own question, so claude presses none and
-  // sends the line itself, which is judged here (F-390).
+  // sends the line itself, which is judged here (F-390). Nor does it send the lines this
+  // part keeps a conversation's tab by, as type end, which takes one away (F-391).
   std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (const Chat *const chat = _chats.of_turn(turn);
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
       return "that turn was stopped";
     bool first = true;
     bool menu = false; // the word before was the command menu
+    bool type = false; // the word before was the command type
     for (const std::string_view word : VP::words_in(line)) {
+      if (type && std::ranges::find(tab_usages, std::format("type {}", word)) !=
+                      tab_usages.end())
+        return std::format("claude sends no type {}, by which a conversation's tab is kept",
+                           word);
+      type = first && word == "type";
       if (first && (word.ends_with(':') || word == "type" || VP::unquoted(word).empty()))
         continue;
       if (menu && word == "press")

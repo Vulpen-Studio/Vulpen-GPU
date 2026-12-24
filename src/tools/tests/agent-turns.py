@@ -647,12 +647,35 @@ def fence_refuses(scratch: Scratch) -> None:
 
 def lines_judged_as_sent(scratch: Scratch) -> None:
     """A line of claude's is judged by what it runs: one that closes a view under another
-    word asks first, a menu's line is not pressed past the ask, and a job's command is
-    fenced as a Bash line is (F-390, F-392)."""
+    word asks first, as one that reaches past the folder an edit may change unasked does,
+    or sets what a part runs (F-391); a menu's line is not pressed past the ask, and a
+    job's command is fenced as a Bash line is (F-390, F-392)."""
     for line, asks in (("view remove wave", True), ('ide: type "" view remove wave', True),
                        ("view close", True), ("remove force notes/", True),
                        ("view rename wave2", False), ("menu chat for #3", False)):
         expect(f"asks first: {line}", agent.asks_first(line), asks)
+    work, folder = scratch.top, scratch.top / "projects"
+    away = scratch.box.resolve()
+    for line, path in ((f"copy a.txt {away}/b.txt", away / "b.txt"),
+                       (f'wave: write "{away}/b.txt"', away / "b.txt"),
+                       (f"param set shot file {away}/shot.png", away / "shot.png"),
+                       (f"node add x recipe=snapshot param=file={away}/x.png", away / "x.png"),
+                       ("view load ../../elsewhere", work.resolve().parent / "elsewhere"),
+                       ("ide: type log save ~/a.log", Path.home().resolve() / "a.log"),
+                       ("copy a.txt ../b.txt", None), (f"open {work}/README.md", None),
+                       ("param set text words 1/2", None), ("view load wave", None),
+                       (f"search {away}/x", None)):
+        expect(f"outside: {line}", agent.outside(line, str(folder), str(work)),
+               str(path) if path else None)
+    for line, runs in (("param set search program /bin/sh", True),
+                       (": param set ide.changes script x.py", True),
+                       ("node set s param=tool.program=sh", True),
+                       ("param unset search program", False),
+                       ("param set program speed 2", False)):
+        expect(f"runs a program: {line}", agent.runs_program(line), runs)
+    expect("asks nothing", agent.asks_of("param set a b 2", str(folder), str(work)), [])
+    expect("asks of both", len(agent.asks_of(f"param set s script {away}/x.py", str(folder),
+                                             str(work))), 3)
     for line in ("menu press chat ai /copy for /yes",
                  "ide: type menu press view view close for cli"):
         expect(f"run refuses {line}", agent.run_lines(scratch.box, line),

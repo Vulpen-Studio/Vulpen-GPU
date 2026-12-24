@@ -260,9 +260,10 @@ never quit the run; notes that say to work in a worktree of your own are for ses
 beside the person. A swap of the agent, command-line or text part would end this answer, \
 clear the terminal or drop an editor's unsaved text, so edits of those parts and of any \
 .vulpen/ folder are refused, as is a Bash line naming one: read them with Read and Grep, \
-and say what to change. A line that ends the run, closes a view or forces past a refusal \
-asks the person first. Run git through Bash, as run refuses it; a git line for the \
-person to type is written as in a shell.
+and say what to change. A line that ends the run, closes a view, forces past a refusal, \
+names a path outside this tree or sets a part's program or script asks the person first. \
+Run git through Bash, as run refuses it; a git line for the person to type is written as \
+in a shell.
 
 An ask to use the interface, to show, hide, open, switch, zoom or turn something on or \
 off, wants one line: find it below or with `help <word>`, run it, and say what changed. \
@@ -539,7 +540,8 @@ def claude_command(program: str, fields: dict[str, str], box: Path, help_lines: 
     The plugin brings the skill; its server comes by --mcp-config alone, named vulpen,
     so the tool names hold whether or not the person installed the plugin too."""
     server = {"VULPEN_MAILBOX": str(box), "VULPEN_TURN": fields.get("turn", ""),
-              "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_WORK": work_folder(fields)}
+              "VULPEN_CHAT": fields.get("chat", "0"), "VULPEN_WORK": work_folder(fields),
+              "VULPEN_FOLDER": fields.get("folder", "")}
     command = [program, "-p", "--output-format=stream-json", "--verbose",
                "--input-format=stream-json", "--replay-user-messages",
                *given(fields, server, settings_of(box, fields), told_file),
@@ -2990,6 +2992,44 @@ def asks_first(line: str) -> bool:
             or words[:2] in (["view", "close"], ["view", "remove"]) or "force" in words)
 
 
+def outside(line: str, folder: str, work: str) -> str | None:
+    """A path the line names outside both work, where Claude Code works, and folder, which
+    the prompt shows and relative paths count from; None for none. An edit there asks the
+    person too, so a line is no way past that (F-391). Every word is looked at and each
+    value in it, as param=file=/tmp/a.png holds one, since a file, a folder, a project
+    and a param a part writes to each reach a path; but none that is text to find."""
+    words = command_words(line)
+    if words[:1] in (["find"], ["search"], ["help"]):
+        return None
+    tops = [Path(top).resolve() for top in (work, folder) if top]
+    for value in (value.strip("\"'") for word in words for value in re.split("[=,]", word)):
+        if re.search(r"[/\\]|^~|^\.\.$", value):
+            named = Path(folder or work, os.path.expanduser(value)).resolve()
+            if not any(named.is_relative_to(top) for top in tops):
+                return str(named)
+    return None
+
+
+def runs_program(line: str) -> bool:
+    """A line that sets a param by which a part names what it runs, as search's program
+    or changes' script, so the part would run it with the person's rights (F-391)."""
+    words = command_words(line)
+    keys = words[3:4] if words[:2] == ["param", "set"] else [
+        word.split("=")[1] for word in words if word.startswith("param=")]
+    return any(key.strip("\"'").rsplit(".", 1)[-1] in ("program", "script") for key in keys)
+
+
+def asks_of(line: str, folder: str, work: str) -> list[str]:
+    """What the person reads under the question of a line of claude's; none for one that
+    asks nothing."""
+    path = outside(line, folder, work)
+    return [*(ASKS_FIRST if asks_first(line) else []),
+            *([f"    It names {path}, outside {work or folder},",
+               "    where Claude Code works; an edit there would ask you too."] if path else []),
+            *(["    The node runs the program or script it names, as you."]
+              if runs_program(line) else [])]
+
+
 # A git line run through Vulpen would pass by the person's permissions for Bash, which
 # decide what git Claude runs, as a push or a reset, so run refuses one, naming Bash.
 GIT_BY_BASH = ("refused: git runs through your Bash tool, where the person's permissions "
@@ -3014,8 +3054,10 @@ def run_lines(box: Path, lines: str) -> tuple[str, bool]:
             return "\n".join(said + [f"> {line}", MENU_BY_LINE]), True
         allowed = ""
         # Only under ai: a person's own Claude Code asks them in its own terminal.
-        if os.environ.get("VULPEN_TURN") and asks_first(line):
-            yes, why = answer_of(box, f"run `{line}`", ASKS_FIRST)
+        asks = asks_of(line, os.environ.get("VULPEN_FOLDER", ""),
+                       os.environ.get("VULPEN_WORK", ""))
+        if os.environ.get("VULPEN_TURN") and asks:
+            yes, why = answer_of(box, f"run `{line}`", asks)
             if not yes:
                 return "\n".join(said + [f"> {line}", f"refused: {why}"]), True
             allowed = "\nallowed"
