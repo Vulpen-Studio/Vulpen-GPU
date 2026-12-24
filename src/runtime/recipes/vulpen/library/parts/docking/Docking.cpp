@@ -13,6 +13,7 @@
 #include "contracts/Terminals.h"
 #include "contracts/Typed.h"
 #include "Docks.h"
+#include "List.h"
 #include "Places.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
@@ -49,9 +50,6 @@ constexpr std::string_view font_port = "font";
 // What lists the panels of a kind the desk shown holds several of, as the menubar's
 // button for them sends it.
 constexpr std::string_view list_usage = "panel list";
-constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
-constexpr std::uint64_t shut_cooks =
-    4; // after a press shut a list, its button's line came
 // The recipe of a bar, which between a docking's area and what it seats leaves a side of
 // that room free, as the seams the desks are framed by.
 constexpr std::string_view bar_recipe = "bar";
@@ -144,7 +142,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _manifest = view.file.string();
     _manifest_file = node.file(_manifest);
     _buttons = &node.output<VP_VIEW::Items>("buttons");
-    _list = &node.output<VP_VIEW::Items>("list");
+    _list.bind(node.output<VP_VIEW::Items>("list"));
     _name = node.name();
     _parent = parent_of(_name);
     _view = node.view_name();
@@ -357,7 +355,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     if (_head) {
       hand_buttons();
-      follow_list(cell); // before this frame's press, which the list's hit takes first
+      // Before this frame's press, which the list's hit takes first.
+      _list.follow(cell, _pointer, _cooks);
     }
     for (const VP::Event &event : frame.input().events())
       follow(frame, event, cell);
@@ -606,7 +605,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     _seats->area = *_area;
     _seats->cell = cell;
     _seats->framed = focused(frame.view());
-    _seats->listing = !_list->empty();
+    _seats->listing = _list.shows();
     _seats->grab = _given;
     _seats->cooks = _cooks;
   }
@@ -1149,10 +1148,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                 : kept_open(at, slid.area.extent[slid.along], cell[slid.along]);
         seat_all(frame.view(), cell);
       }
-    } else if (event.kind == VP::Event::Kind::button && event.down && !_list->empty()) {
+    } else if (event.kind == VP::Event::Kind::button && event.down && _list.shows()) {
       // While the list shows, a press only shuts it, as a menu's does: a pick on it is
       // its hit's, and presses no mark, seam or strip of a panel under it.
-      _list_pressed = true;
+      _list.pressed();
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
       _pressing = event.down;
       const VP_VIEW::Pressed pressed =
@@ -1313,50 +1312,21 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // panel list: the buttons of a kind's panels, of the docking whose panels show, as a
   // column dropping right under the menubar's button for them, where its hit hands the
-  // place of the button whose hover sent the line to the list that shows them.
-  // The press on the button that sent it shut the list a cook or two before, as any press
-  // does: that list stays shut, so a second press on the button shuts what the first
-  // opened.
+  // place of the button whose hover sent the line to the list that shows them. The list
+  // the press on that button shut a cook or two before stays shut (List.h).
   void list_kind(VP::Call &call, const VP_VIEW::Docking &docking, std::string_view kind) {
     VP_VIEW::Items panels = docking.listed(kind);
     if (panels.empty())
       throw std::runtime_error(std::format(
           "the desk shown holds less than two {} panels; its button shows or hides one",
           kind));
-    if (kind == _shut_kind && _cooks <= _shut_at + shut_cooks) {
-      _shut_kind.clear();
-      return call.reply(std::format("shut the list of {} panels", kind));
-    }
-    _list_kind = kind;
     const std::size_t count = panels.size();
-    *_list = std::move(panels);
-    _list_at = {static_cast<std::int32_t>(_pointer.x), _area->offset.y};
-    _list_pressed = false;
+    if (!_list.open(kind,
+                    std::move(panels),
+                    {static_cast<std::int32_t>(_pointer.x), _area->offset.y},
+                    _cooks))
+      return call.reply(std::format("shut the list of {} panels", kind));
     call.reply(std::format("listed the {} {} panels", count, kind));
-  }
-
-  // The list shuts the frame after a press, which ran the line of one of it if on it, and
-  // as the pointer goes off it below the menubar, or along the menubar further from where
-  // it opened than the list is wide, either side, as the list drops from its button's
-  // left, which may lie left of the pointer by as much as the button is wide: as wide as
-  // its longest label and a few cells, as tall as its rows and one.
-  void follow_list(glm::uvec2 cell) {
-    if (_list->empty())
-      return;
-    std::size_t longest = 0;
-    for (const VP_VIEW::Item &item : *_list)
-      longest = std::max(longest, item.label.size());
-    const glm::vec2 from(_list_at);
-    const glm::vec2 room =
-        glm::vec2(cell) * glm::vec2(longest + list_cells, _list->size() + 1);
-    const bool along = _pointer.x >= from.x - room.x && _pointer.x <= from.x + room.x;
-    const bool pressed = std::exchange(_list_pressed, false);
-    if (pressed || !along || (_pointer.y >= from.y && _pointer.y > from.y + room.y)) {
-      _shut_kind = pressed ? _list_kind : std::string();
-      _shut_at = _cooks;
-      _list->clear();
-      _list_at = {};
-    }
   }
 
   // The docking a line is for: of those whose own the node it names is, the most
@@ -4270,18 +4240,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The node whose tabs each panel seated holds, by the panel, as its buttons were
   // written, so a list names a graph or a terminal by where it is.
   std::map<std::string, std::string, std::less<>> _held_by;
-  // The list panel list opened, as the last of the dockings hands it out, where it
-  // opened, the pointer along the menubar's bottom, and whether a press came since, which
-  // shuts it the next frame, once the press on one of it ran.
-  VP_VIEW::Items *_list = nullptr;
-  glm::ivec2 _list_at{};
-  std::string _list_kind; // the kind it lists
-  // The kind whose list a press shut, and the cook it did, which its button's line, from
-  // the same press, comes soon after.
-  std::string _shut_kind;
-  std::uint64_t _shut_at = 0;
+  // The list panel list opened, as the last of the dockings hands it out.
+  List _list;
   std::uint64_t _cooks = 0;
-  bool _list_pressed = false;
   // The dockings before it, as its host connects them, and those it hands on; whether it
   // is the last, which registers the panel commands.
   const VP_VIEW::Dockings *_before = nullptr;

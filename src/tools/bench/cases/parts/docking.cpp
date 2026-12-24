@@ -4,11 +4,14 @@
 #include "tools/bench/Contracts.h"
 #include "tools/bench/Worlds.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +22,7 @@
 // where a panel's marks lie, and the words a line's share and a panel's kind are read
 // from. The desk below is three panels in two docks, the editor's panel holding a stack
 // of an editor and a graph; its commands and its seats have no case yet.
+// The list of a kind's panels (List.h) is asked by stories of its own.
 
 namespace VP::bench {
 
@@ -133,6 +137,45 @@ constexpr std::string_view asked[] = {"ide.dock.split",
                                       "ide.graph",
                                       "ide.terminal",
                                       "ide.none"};
+
+// A list's story as one row, its steps apart by "; ", each said with what came of it:
+// "open graph 300 1" lists two graph panels at x 300 under a menubar 20 high at cook 1,
+// "at 300 30 2" is a frame with the pointer there at cook 2, and "press" a press. A cell
+// is 10 by 20, and a label 7 characters, so the list is 110 wide either side and 60 tall.
+std::string story(std::string_view steps) {
+  VP_VIEW::Items items;
+  ::List list;
+  list.bind(items);
+  std::string told;
+  for (std::size_t from = 0; from < steps.size();) {
+    const std::size_t end = std::min(steps.find("; ", from), steps.size());
+    const std::string step(steps.substr(from, end - from));
+    from = end + 2;
+    std::istringstream words(step);
+    std::string verb, kind;
+    words >> verb;
+    std::string came = "then";
+    if (verb == "open") {
+      std::int32_t x = 0;
+      std::uint64_t cook = 0;
+      words >> kind >> x >> cook;
+      VP_VIEW::Items panels(2);
+      panels[0].label = kind + " 1";
+      panels[1].label = kind + " 2";
+      came = list.open(kind, std::move(panels), {x, 20}, cook) ? "opened" : "stays shut";
+    } else if (verb == "at") {
+      float x = 0, y = 0;
+      std::uint64_t cook = 0;
+      words >> x >> y >> cook;
+      list.follow({10, 20}, {x, y}, cook);
+      came = list.shows() ? "shows " + items.front().label.substr(0, 5) : "shut";
+    } else if (verb == "press") {
+      list.pressed();
+    }
+    told += std::format("{}{}: {}", told.empty() ? "" : "; ", step, came);
+  }
+  return told;
+}
 
 } // namespace
 
@@ -256,6 +299,28 @@ void cases(Bench &bench) {
       if (const std::optional<::Holder> holder = ::holder_of(view, name))
         rows.row(std::format(
             "to bring {} to the front: {}", name, said(::fronts(view, *holder))));
+  });
+  bench.check("List.h/List", [](Rows &rows) {
+    for (const std::string_view steps :
+         {// The pointer on it, along the menubar, and off it either side and below.
+          "open graph 300 1; at 300 30 2; at 300 5 3",
+          "open graph 300 1; at 190 30 2; at 189 30 3",
+          "open graph 300 1; at 410 30 2; at 411 30 3",
+          "open graph 300 1; at 300 80 2; at 300 81 3",
+          "open graph 300 1; at 189 5 2",
+          // A press shuts it the next frame, and its button's line finds it shut.
+          "open graph 300 1; press; at 300 30 2; open graph 300 3; open graph 300 4",
+          "open graph 300 1; press; at 300 30 2; open graph 300 6; at 300 30 7",
+          "open graph 300 1; press; at 300 30 2; open graph 300 7",
+          "open graph 300 1; press; at 300 30 2; open notes 300 3; at 300 30 4",
+          // The pointer going off shuts it and holds no kind shut.
+          "open graph 300 1; at 600 30 2; open graph 300 3; at 300 30 4",
+          // A list opened over another, and a press before the line of the same frame.
+          "open graph 300 1; open notes 320 2; at 320 30 3",
+          "open graph 300 1; press; open graph 300 1; at 300 30 2",
+          // No list: a frame and a press do nothing.
+          "at 300 30 1; press; at 300 30 2; open graph 300 3; at 300 30 4"})
+      rows.row(story(steps));
   });
   bench.check("Places.h/held_under", [](Rows &rows) {
     const View view = desk();

@@ -1,4 +1,4 @@
-# The rows of src/runtime/recipes/vulpen/library/parts/docking/Docking.cpp and src/runtime/recipes/vulpen/library/parts/docking/Docks.h and src/runtime/recipes/vulpen/library/parts/docking/Places.h, a call each (src/tools/bench/bench.py).
+# The rows of src/runtime/recipes/vulpen/library/parts/docking/Docking.cpp and src/runtime/recipes/vulpen/library/parts/docking/Docks.h and src/runtime/recipes/vulpen/library/parts/docking/List.h and src/runtime/recipes/vulpen/library/parts/docking/Places.h, a call each (src/tools/bench/bench.py).
 
 ## Docks.h/content_of
 ide.dock.split holds: none
@@ -1071,6 +1071,21 @@ the outer dock at "1": ide.tree-panel.bar sits in ide.top.split half 0 at 0.3
 ~("a000", "9") -> "9"
 ~("a: /:a_-", "/.9.9a:") -> "9"
 ~("a:0.:0-", "9 --.Z.") -> "Z"
+
+## List.h/List
+at 300 30 1: shut; press: then; at 300 30 2: shut; open graph 300 3: opened; at 300 30 4: shows graph
+open graph 300 1: opened; at 189 5 2: shut
+open graph 300 1: opened; at 190 30 2: shows graph; at 189 30 3: shut
+open graph 300 1: opened; at 300 30 2: shows graph; at 300 5 3: shows graph
+open graph 300 1: opened; at 300 80 2: shows graph; at 300 81 3: shut
+open graph 300 1: opened; at 410 30 2: shows graph; at 411 30 3: shut
+open graph 300 1: opened; at 600 30 2: shut; open graph 300 3: opened; at 300 30 4: shows graph
+open graph 300 1: opened; open notes 320 2: opened; at 320 30 3: shows notes
+open graph 300 1: opened; press: then; at 300 30 2: shut; open graph 300 3: stays shut; open graph 300 4: opened
+open graph 300 1: opened; press: then; at 300 30 2: shut; open graph 300 6: stays shut; at 300 30 7: shut
+open graph 300 1: opened; press: then; at 300 30 2: shut; open graph 300 7: opened
+open graph 300 1: opened; press: then; at 300 30 2: shut; open notes 300 3: opened; at 300 30 4: shows notes
+open graph 300 1: opened; press: then; open graph 300 1: opened; at 300 30 2: shows graph
 
 ## Places.h/chats_line
 ("", ["", "a"]) -> "param set  chats a"
