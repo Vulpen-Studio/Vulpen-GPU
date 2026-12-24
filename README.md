@@ -88,6 +88,16 @@ In the ide's terminal, type `view load ray-cubes`, then double-click a file in t
 - <kbd>F1</kbd> gives the project the whole window. <kbd>F1</kbd> or <kbd>Shift</kbd>+<kbd>Esc</kbd> brings the ide back, since <kbd>Esc</kbd> alone goes to the project.
 - <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
 
+Ray-cubes casts 1920 by 1080 rays whatever the window's size, which an integrated GPU draws slowly. These five lines cast a quarter of them, about three times as fast and less sharp:
+
+```
+param set rays size 960,540
+node set rays invocations=518400
+param set smooth size 960,540
+param set tone size 960,540
+param set meter size 960,540
+```
+
 ### Your own node
 
 <img src="docs/images/strip-triangles.png" alt="The graphs of the seven triangle projects in projects/triangles, each one idea further than the last" width="100%" />

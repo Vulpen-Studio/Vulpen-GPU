@@ -10,6 +10,9 @@
 # The shared code is in shared/, what the connections carry in contracts/. Run
 # ./run.sh --ray-cubes, then type `param set spin speed 0` to hold the cubes, `param set
 # camera frames_per_turn 0` the camera, or `meter read` for the light at eight spots.
+# On a slow GPU, cast a quarter of the rays, in five lines: `param set rays size 960,540`,
+# `node set rays invocations=518400`, then `param set smooth size 960,540` and the same
+# for tone and meter, which read the picture by its size. About three times as fast.
 
 [manifest]
 version = 1
