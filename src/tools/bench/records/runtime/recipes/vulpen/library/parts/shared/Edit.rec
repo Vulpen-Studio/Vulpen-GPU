@@ -23,7 +23,7 @@ at the text's start and its end, nothing goes: "|one\ntwo" 0/0 / backspace -> "|
 ## Edit.h/insert
 a paste in place of the selection, each break a row, another system's too: "|one two" 0/0 / select "two" -> "one ^two|" 0/0 / paste "2\r\n3\n" -> "one 2\n3\n|" 1/0 changed / undo -> "one ^two|" 0/1 / again -> "one 2\n3\n|" 1/0 changed
 a paste is one edit, and what is typed after it another: "|one" 0/0 / caret to 0,3 -> "one|" 0/0 / paste " two\nthree" -> "one two\nthree|" 1/0 changed / type "!" -> "one two\nthree!|" 2/0 changed / type "?" -> "one two\nthree!?|" 2/0 changed / undo -> "one two\nthree|" 1/1 changed / undo -> "one|" 0/2
-a paste of nothing, or of a return alone, puts nothing in, and marks the text changed: "|ab" 0/0 / caret to 0,1 -> "a|b" 0/0 / paste "" -> "a|b" 0/0 changed / paste "\r" -> "a|b" 0/0 changed
+a paste of nothing, or of a return alone, puts nothing in and changes nothing: "|ab" 0/0 / caret to 0,1 -> "a|b" 0/0 / paste "" -> "a|b" 0/0 / paste "\r" -> "a|b" 0/0
 breaks alone: "|ab" 0/0 / caret to 0,1 -> "a|b" 0/0 / paste "\n\n" -> "a\n\n|b" 1/0 changed / undo -> "a|b" 0/1 / again -> "a\n\n|b" 1/0 changed
 
 ## Edit.h/keep

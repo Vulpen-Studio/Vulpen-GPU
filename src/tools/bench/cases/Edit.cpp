@@ -293,8 +293,8 @@ void cases(Bench &bench) {
     rows.row("a paste is one edit, and what is typed after it another: " +
              scenario("one", "caret 0 3; paste  two\nthree; type !; type ?; undo; undo"));
     rows.row("breaks alone: " + scenario("ab", "caret 0 1; paste \n\n; undo; again"));
-    rows.row("a paste of nothing, or of a return alone, puts nothing in, and marks the "
-             "text changed: " +
+    rows.row("a paste of nothing, or of a return alone, puts nothing in and changes "
+             "nothing: " +
              scenario("ab", "caret 0 1; paste ; paste \r"));
   });
 }

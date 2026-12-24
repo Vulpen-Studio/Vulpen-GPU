@@ -212,7 +212,8 @@ inline void break_row(Edited &document, std::size_t spaces) {
 }
 
 // Text typed or pasted at the caret, in place of the selection; each break in it, as a
-// file from another system ends a line too, starts a row.
+// file from another system ends a line too, starts a row. Text that puts nothing in, as
+// a return alone, changes nothing.
 inline void insert(Edited &document, std::string_view text) {
   const auto [from, to] = selection(document);
   erase(document, from, to);
@@ -222,13 +223,14 @@ inline void insert(Edited &document, std::string_view text) {
         line.ends_with('\r') ? line.substr(0, line.size() - 1) : line;
     document.lines[document.caret.row].insert(document.caret.column, kept);
     document.caret.column += kept.size();
+    if (!kept.empty())
+      document.changed = document.restyle = true;
     if (end == std::string_view::npos)
       break;
     break_row(document, 0);
     text.remove_prefix(end + 1);
   }
   document.anchor = document.caret;
-  document.changed = document.restyle = true;
 }
 
 // Enter: what follows the caret goes down a row, behind the spaces the row starts with,
