@@ -74,6 +74,10 @@ VIEW_NAMESPACE = re.compile(r"\bnamespace\s+VP_VIEW\b|^\s*VP_BOTH_BEGIN\b", re.M
 # bytes in a struct of one size.
 BOTH_BODY = re.compile(r"^\s*VP_BOTH_BEGIN\b(.*?)(?:\bVP_BOTH_END\b|\Z)", re.M | re.S)
 BOOL = re.compile(r"\bbool\b")
+# A row that gives one language other text than the other, so the one contract is two,
+# of one name and, where the members only change places, of one size.
+CONDITIONAL = re.compile(r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|else|elif|elifdef|elifndef)\b",
+                         re.M)
 SHARED_CODE = "shared"
 UNNAMED_NAMESPACE = re.compile(r"\bnamespace\s*\{")
 DOCS = ROOT / "docs" / "architecture"
@@ -226,6 +230,11 @@ def problems(file: Path) -> list[str]:
                   "contract both languages include holds a bool, which C++ writes as one "
                   "byte and a shader reads as four: a uint holds it in both (RA03)"
                   for held in BOOL.finditer(body.group(1))]
+        found += [f"{name}:{code.count(chr(10), 0, body.start(1) + held.start()) + 1}: a "
+                  "contract both languages include is one text for both: a conditional "
+                  "between VP_BOTH_BEGIN and VP_BOTH_END gives each its own, which the "
+                  "loader's check of the name and the size cannot tell apart (RA03, C02)"
+                  for held in CONDITIONAL.finditer(body.group(1))]
     if file.parent.name == SHARED_CODE and not UNNAMED_NAMESPACE.search(code):
         found.append(f"{name}: shared code opens the unnamed namespace, so each part holds its "
                      "own copy (RV09)")
