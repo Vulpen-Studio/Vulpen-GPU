@@ -2,6 +2,9 @@
 // and who made it, in its properties and Task Manager. GLFW gives its window the icon
 // named GLFW_ICON. CMakeLists.txt fills the names in, an export's its view's, and the
 // build's commit.h the version, as the run's first line names it.
+//
+// "Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and
+// bear a son, and shall call his name Immanuel." Isaiah 7:14
 #include <winver.h>
 #include "commit.h"
 
