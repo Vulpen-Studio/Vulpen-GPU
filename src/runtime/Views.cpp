@@ -458,17 +458,20 @@ void Views::gather(const Hosted &hosted,
   for (const std::unique_ptr<Hosted> &other : _hosted | std::views::reverse)
     if (!other->removed && std::ranges::find(gathered, other.get()) == gathered.end() &&
         ((!other->name.empty() && other->parent == hosted.name) ||
-         taker(*other) == &hosted || previewed(hosted.name, other->name)))
+         takes(hosted, *other) || previewed(hosted.name, other->name)))
       gather(*other, passes, gathered);
   // A view that draws nowhere still runs its work: its C++ cooks and its dispatches run.
   // One resting runs none, and its window keeps what it drew last, never cleared.
   if (!hosted.schedule || hosted.resting)
     return;
   hosted.schedule->work(passes);
-  // The view taking its window made the image as it made the connection that takes it.
-  if (const Hosted *const by = taker(hosted); by && by->schedule)
-    if (const Offscreen *const image = by->schedule->window_of(hosted.name))
-      draw_into(&hosted, image, passes);
+  // Each view taking its window made an image of its own as it made the connection that
+  // takes it, and each that runs gets the draws, so none shows a picture that stopped
+  // (F-413); one resting samples nothing, and is drawn for again as it wakes.
+  for (const std::unique_ptr<Hosted> &by : _hosted)
+    if (by->schedule && !by->resting && takes(*by, hosted))
+      if (const Offscreen *const image = by->schedule->window_of(hosted.name))
+        draw_into(&hosted, image, passes);
 }
 
 void Views::draw_into(const Hosted *into,
@@ -485,19 +488,19 @@ void Views::draw_into(const Hosted *into,
     Schedule::clears(passes, image);
 }
 
-// The host first, so a view its host and one beside it both take goes to its host.
 const Views::Hosted *Views::taker(const Hosted &hosted) const {
-  if (hosted.name.empty())
-    return nullptr;
   for (const std::unique_ptr<Hosted> &other : _hosted)
-    if (!other->removed && other.get() != &hosted &&
-        (other->name == hosted.parent ||
-         (!other->name.empty() && other->parent == hosted.parent)) &&
-        std::ranges::any_of(other->next().connections, [&](const Connection &connection) {
-          return connection.from.view() && connection.from.node == hosted.name;
-        }))
+    if (takes(*other, hosted))
       return other.get();
   return nullptr;
+}
+
+bool Views::takes(const Hosted &by, const Hosted &hosted) const {
+  return !hosted.name.empty() && !by.removed && &by != &hosted &&
+         (by.name == hosted.parent || (!by.name.empty() && by.parent == hosted.parent)) &&
+         std::ranges::any_of(by.next().connections, [&](const Connection &connection) {
+           return connection.from.view() && connection.from.node == hosted.name;
+         });
 }
 
 bool Views::pull(const Unread &unread, bool rebuilt, bool framed) {
@@ -1033,8 +1036,7 @@ void Views::asking(std::string_view from, std::string_view name) {
 }
 
 // Breadth first from then, each view once, in a list whose room is kept, so asking every
-// frame allocates nothing (CPP10). A connection from a view's window is looked for before
-// taker, which reads every view's.
+// frame allocates nothing (CPP10).
 bool Views::needs(const Hosted &then, const Hosted &first) {
   const auto asked =
       [](const Previews &pairs, std::string_view from, std::string_view to) {
@@ -1048,14 +1050,9 @@ bool Views::needs(const Hosted &then, const Hosted &first) {
     for (const std::unique_ptr<Hosted> &other : _hosted) {
       if (other->removed || std::ranges::find(_walked, other.get()) != _walked.end())
         continue;
-      const auto takes = [&](const Connection &connection) {
-        return connection.from.view() && connection.from.node == other->name;
-      };
       if ((!other->name.empty() && other->parent == view.name) ||
           asked(_previewed, view.name, other->name) ||
-          asked(_previewing, view.name, other->name) ||
-          (std::ranges::any_of(view.next().connections, takes) &&
-           taker(*other) == &view)) {
+          asked(_previewing, view.name, other->name) || takes(view, *other)) {
         if (other.get() == &first)
           return true;
         _walked.push_back(other.get());

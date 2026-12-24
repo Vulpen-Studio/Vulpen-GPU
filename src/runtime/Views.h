@@ -184,8 +184,11 @@ private:
   // A change of a project's save point that undo takes back with the line running.
   void moves_with_step(const std::string &name,
                        std::function<void(Hosted &, bool)> change);
-  // The view whose connections take the view's window: the view hosting it, or one
-  // beside it, hosted by the same view; null for none.
+  // Whether by's connections take the view's window: the view hosting it does, or one
+  // beside it, hosted by the same view. Each that does draws it into an image of its own.
+  bool takes(const Hosted &by, const Hosted &hosted) const;
+  // The first view that takes the view's window, its host before one beside it; null for
+  // none, where its draws go into its host's window, or nowhere.
   const Hosted *taker(const Hosted &hosted) const;
   // Whether the view takes the window of a view beside it, as a GUI presents a project.
   bool presents(const Hosted &hosted) const;
