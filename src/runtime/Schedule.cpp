@@ -338,7 +338,8 @@ Schedule::~Schedule() {
 }
 
 // A node whose SPIR-V the build did not rewrite keeps its reflection, and its pipeline
-// while the pipeline still fits what it draws into.
+// while the pipeline still fits what it draws into. One a running build rewrites keeps
+// them too till the build ends, as it keeps its operator (Modules::held).
 void Schedule::load_shaders(Bound &bound,
                             const std::filesystem::path &folder,
                             Bound *old) {
@@ -356,8 +357,10 @@ void Schedule::load_shaders(Bound &bound,
       return;
     }
   }
-  const bool unchanged =
-      old && old->loaded() && old->spirv == bound.spirv && old->built == bound.built;
+  const bool same = old && old->loaded() && old->spirv == bound.spirv;
+  if (same && bound.being_written)
+    bound.built = old->built;
+  const bool unchanged = same && old->built == bound.built;
   try {
     if (unchanged) {
       bound.shaders = std::move(old->shaders);

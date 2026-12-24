@@ -766,6 +766,17 @@ Bound Schedule::bind(const Node &node,
               "code from the same build");
     return bound;
   }
+  bound.being_written = std::ranges::any_of(node.files, [&](const std::string &file) {
+    return std::ranges::any_of(stages,
+                               [&](auto stage) { return file.ends_with(stage); }) &&
+           _wiring.modules.held(spirv_of(folder, file), _view.name);
+  });
+  if (bound.being_written && !(old && old->loaded())) {
+    bound.unbuilt = true;
+    bound.errors.emplace_back("waits for its view's build to end, which writes its "
+                              "shaders");
+    return bound;
+  }
   bound.invocations = counted(bound);
   load_shaders(bound, folder, old);
   // So an edit makes blocks only for the nodes it changed.

@@ -229,6 +229,13 @@ wave built: port wave.values: buffer written float, joined
 wave built: three frames -> done
 wave built: views that waited []
 
+## Schedule.cpp/a node whose shader a build writes
+bound, as a build writes it; wave: cooks false, runs true; probe: cooks false, runs true; views that waited [wave]
+not bound yet, as a build writes it; wave: waits, "waits for its view's build to end, which writes its shaders"; probe: waits, "connection values: waits for wave, which the live build builds"; views that waited [wave]
+that build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
+the build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
+the device goes -> done
+
 ## Schedule.cpp/a rebuild keeps what it can
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.sums of 16 bytes read back by the CPU

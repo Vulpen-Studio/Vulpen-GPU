@@ -167,9 +167,21 @@ bool Modules::held(const std::string &module,
   const std::optional<std::filesystem::file_time_type> time = written(module, folder);
   if (!since || !time || *time < *since)
     return false;
+  waits(view);
+  return true;
+}
+
+bool Modules::held(const std::filesystem::path &spirv, std::string_view view) {
+  std::error_code unread;
+  if (!_building || std::filesystem::last_write_time(spirv, unread) < _began || unread)
+    return false;
+  waits(view);
+  return true;
+}
+
+void Modules::waits(std::string_view view) {
   if (std::ranges::find(_waited, view) == _waited.end())
     _waited.emplace_back(view);
-  return true;
 }
 
 std::vector<std::string> Modules::waited() {

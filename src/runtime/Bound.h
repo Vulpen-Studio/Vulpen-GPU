@@ -364,6 +364,9 @@ struct Bound {
   // left out as by an error, but only waiting, so it says so quietly, as the build that
   // makes it says why if it cannot (A02).
   bool unbuilt = false;
+  // The running build writes a shader of it, or wrote it already: bound before, it runs
+  // the shaders it has till the build ends, as its operator does, else it waits.
+  bool being_written = false;
   // How many of its errors only wait for such a node, as a reader of what it writes: when
   // all of them, it says so quietly too.
   std::size_t waits = 0;

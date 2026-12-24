@@ -1,3 +1,5 @@
+// The schedule's cases. It runs past 1000 lines (CPP12): each case plants a view, runs it
+// and shows it by the same few functions above them, which a split would hand around.
 #include "runtime/Schedule.cpp"
 
 #include "baseclasses/Passes.h"
@@ -500,6 +502,70 @@ void cases(Bench &bench) {
       });
     });
   });
+  // A shader the running build writes, here cut to its first bytes, waits for the build's
+  // end: a node not bound yet says so, and one bound runs the shader it has, through a
+  // line that changes it too, till the build ended.
+  bench.check("Schedule.cpp/a node whose shader a build writes", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    copy_built(rows.repo() / "projects" / "wave", folder / "wave");
+    Files::copy(debug_mirror(rows) / "wave", folder / "views" / "wave");
+    const std::filesystem::path spirv =
+        folder / "views" / "wave" / "wave" / "Wave.comp.spv";
+    const std::string whole = Files::text(spirv);
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      const std::vector<std::string> said = rows.quiet([&] {
+        std::vector<std::string> lines;
+        std::optional<Session> session;
+        const auto step = [&](std::string_view what) {
+          stage->engine.wait();
+          if (session)
+            session->views->rebuild();
+          else
+            session.emplace(*stage, folder / "views")
+                .start(*stage, folder / "wave" / "view.vlp");
+          std::string costs;
+          for (const Schedule *const schedule : session->views->schedules())
+            for (const Cost &cost : schedule->costs())
+              costs.append("; ").append(shown_cost(cost));
+          lines.push_back(std::format("{}{}; views that waited [{}]",
+                                      what,
+                                      costs,
+                                      joined(stage->modules.waited())));
+        };
+        const auto writes = [&](bool runs, std::string_view text) {
+          stage->modules.building(runs);
+          Files::save(spirv, text);
+          std::filesystem::last_write_time(spirv,
+                                           std::filesystem::file_time_type::clock::now());
+        };
+        const std::vector<std::string> wave{"wave"};
+        writes(true, whole.substr(0, 8));
+        step("not bound yet, as a build writes it");
+        writes(false, whole);
+        session->views->reload(wave);
+        step("the build ended");
+        writes(true, whole.substr(0, 8));
+        session->commands.send_typed("param set wave speed 2",
+                                     (folder / "wave").string());
+        step("bound, as a build writes it");
+        writes(false, whole);
+        session->views->reload(wave);
+        step("that build ended");
+        stage->engine.wait();
+        return lines;
+      });
+      for (const std::string &line : said)
+        rows.row(here(line, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  bench.leaves_out("Schedule.cpp/a node whose shader a build writes",
+                   "release",
+                   "a release build links its nodes in, and runs no build");
   bench.leaves_out("Schedule.cpp/a node whose module a build holds",
                    "release",
                    "a release build links its nodes in, so no build holds them");
@@ -973,6 +1039,7 @@ void cases(Bench &bench) {
   for (const char *const id : {"Schedule.cpp/every project",
                                "Schedule.cpp/Schedule::time",
                                "Schedule.cpp/a node whose module a build holds",
+                               "Schedule.cpp/a node whose shader a build writes",
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
                                "Schedule.cpp/a mistake said once until its node changes",

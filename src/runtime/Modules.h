@@ -92,6 +92,9 @@ public:
   bool held(const std::string &module,
             const std::filesystem::path &folder,
             std::string_view view);
+  // The same for a shader's SPIR-V, which the running build wrote, or is writing still,
+  // so a node reading it now could read half of it.
+  bool held(const std::filesystem::path &spirv, std::string_view view);
   // The views whose nodes waited, given once, to bind again as the build ends.
   std::vector<std::string> waited();
 
@@ -107,6 +110,7 @@ private:
   const Registered &entered(const std::string &module,
                             const std::filesystem::path &folder);
   void enter(const std::string &module, const std::filesystem::path &folder);
+  void waits(std::string_view view);
   void load(Loaded &loaded);
   void run(const std::string &module, void (*entry)(Registry &));
 
