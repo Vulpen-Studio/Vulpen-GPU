@@ -13,6 +13,7 @@ then broken -> throws runtime_error: "theme.ini:9: 2 0 0 is no color: red, green
 -0 a channel -> 41 colors, background (-0 0 0 1)
 a channel nan -> throws runtime_error: "theme.ini:9: nan 0 0 is no color: red, green and blue from 0 to 1, with alpha after when it is not opaque"
 a channel past 1 -> throws runtime_error: "theme.ini:9: 1.5 0 0 is no color: red, green and blue from 0 to 1, with alpha after when it is not opaque"
+a comment after -> 41 colors, background (0 0 1 1)
 a role that is none -> throws runtime_error: "theme.ini:9: sky is no role; the roles are background, panel, bo...hell, ini, inset" (339 characters, hash 005943e34ce429b1)
 alpha after -> 41 colors, background (0 0 0 0.5)
 background twice -> throws runtime_error: "theme.ini:63: background is given twice"

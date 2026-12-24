@@ -29,6 +29,16 @@ bool inside(std::string_view part, std::string_view text) {
                           part.data() + part.size() <= text.data() + text.size());
 }
 
+// A # at a row's start or after a blank starts a comment; one inside a word is the
+// word's.
+bool holds_comment(std::string_view row) {
+  for (std::size_t at = row.find('#'); at != std::string_view::npos;
+       at = row.find('#', at + 1))
+    if (at == 0 || ini_blanks.find(row[at - 1]) != std::string_view::npos)
+      return true;
+  return false;
+}
+
 bool blank_at_an_end(std::string_view text) {
   return !text.empty() && (ini_blanks.find(text.front()) != std::string_view::npos ||
                            ini_blanks.find(text.back()) != std::string_view::npos);
@@ -67,8 +77,8 @@ void cases(Bench &bench) {
           const bool rises = row.line > line;
           line = row.line;
           return rises && !row.text.empty() && inside(row.text, text) &&
-                 row.text.find_first_of("#\n") == std::string_view::npos &&
-                 !blank_at_an_end(row.text);
+                 row.text.find('\n') == std::string_view::npos &&
+                 !holds_comment(row.text) && !blank_at_an_end(row.text);
         });
       },
       domain::FileText{});

@@ -40,6 +40,7 @@ control+f added, then control+f -> sent []; focus none; handed [key down "contro
 then a line with no = -> throws runtime_error: "keymap.ini:2: a line is a chord, = and the line it sends"
 
 ## Keys.cpp/chords_of
+# pressed, a comment after -> held 2 # = write
 + pressed -> held 2 + = zoom in
 = pressed -> held 2 = = zoom in
 a chord -> held 2 s = write

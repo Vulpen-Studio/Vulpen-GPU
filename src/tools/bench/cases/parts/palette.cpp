@@ -87,6 +87,7 @@ void cases(Bench &bench) {
     rows.row("the library's theme -> " + Framed(rows, theme).cooked(true));
     const std::vector<std::pair<std::string_view, std::string>> themes{
         {"alpha after", with_background(theme, "background = 0 0 0 0.5")},
+        {"a comment after", with_background(theme, "background = 0 0 1  # blue")},
         {"-0 a channel", with_background(theme, "background = -0 0 0")},
         {"no =", with_background(theme, "background 0 0 0")},
         {"two channels", with_background(theme, "background = 0 0")},

@@ -37,14 +37,19 @@ inline std::string_view trim(std::string_view text) {
 }
 
 // How every part's .ini reads, the palette's theme, the keys' keymap and the files the
-// font and the graph keep, so one rule holds for all of them (RV09): a row a line, # and
-// what follows a comment, and a row of nothing more left out. The part hands it the
-// text it read, and says itself what a row means.
+// font and the graph keep, so one rule holds for all of them (RV09): a row a line, a # at
+// its start or after a blank and what follows a comment, so a word may hold one, as the
+// keymap's control+#, and a row of nothing more left out. The part hands it the text it
+// read, and says itself what a row means.
 inline std::vector<Row> rows_of(std::string_view text) {
   std::vector<Row> rows;
   for (std::size_t line = 1; !text.empty(); ++line) {
     const std::size_t end = std::min(text.find('\n'), text.size());
-    const std::string_view row = trim(text.substr(0, std::min(text.find('#'), end)));
+    std::size_t comment = text.find('#');
+    while (comment < end && comment != 0 &&
+           ini_blanks.find(text[comment - 1]) == std::string_view::npos)
+      comment = text.find('#', comment + 1);
+    const std::string_view row = trim(text.substr(0, std::min(comment, end)));
     text.remove_prefix(std::min(end + 1, text.size()));
     if (!row.empty())
       rows.push_back({line, row});

@@ -26,8 +26,8 @@ namespace {
 
 // The keys the window names, and the usages the commands list: a terminal's type among
 // them.
-constexpr std::array<std::string_view, 11> named_keys{
-    "a", "s", "f", "=", "+", "escape", "enter", "shift", "control", "alt", "super"};
+constexpr std::array<std::string_view, 12> named_keys{
+    "a", "s", "f", "=", "+", "#", "escape", "enter", "shift", "control", "alt", "super"};
 constexpr std::array<std::string_view, 4> usages{
     "type <line>...", "write", "find", "zoom in"};
 
@@ -133,6 +133,7 @@ void cases(Bench &bench) {
         {"two held", "shift+control+s = write"},
         {"= pressed", "control+= = zoom in"},
         {"+ pressed", "control++ = zoom in"},
+        {"# pressed, a comment after", "control+# = write  # saves"},
         {"no key held", "f = find"},
         {"a key held that holds none", "hyper+s = write"},
         {"a key held alone", "control = write"},

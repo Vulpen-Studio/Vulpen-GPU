@@ -64,6 +64,7 @@ zoom 4, 20000 tall -> cell 310x682 base 310x682 atlas 4960x4092 columns 16 first
 "zoom = 1 2" -> throws runtime_error: ".vulpen/font.ini:1: zoom = 1 2 is no zoom = z from 0.5 to 4"
 "zoom = 1.5" -> 1.5
 "zoom = 1.5\nzoom = 3" -> 3
+"zoom = 2  # twice" -> 2
 "zoom = 4" -> 4
 "zoom = 4.5" -> throws runtime_error: ".vulpen/font.ini:1: zoom = 4.5 is no zoom = z from 0.5 to 4"
 "zoom = nan" -> throws runtime_error: ".vulpen/font.ini:1: zoom = nan is no zoom = z from 0.5 to 4"

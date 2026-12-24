@@ -134,6 +134,7 @@ void cases(Bench &bench) {
     for (const std::string_view text : {"",
                                         "zoom = 1.5",
                                         "# a comment\nzoom = 2\n",
+                                        "zoom = 2  # twice",
                                         "zoom = 1.5\nzoom = 3",
                                         "zoom = 0.5",
                                         "zoom = 4",
