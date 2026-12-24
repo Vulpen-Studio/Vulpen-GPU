@@ -481,13 +481,14 @@ void Engine::Gpu::begin_timing(VkCommandBuffer commands, std::size_t passes) {
   vkCmdResetQueryPool(commands, queries, 0, needed);
 }
 
-// The first as the GPU takes the pass up, the second once it and every command before it
-// are done.
+// Each once every command before it is done: the first as all before the pass is, the
+// second as the pass is. One at the top of the pipe is taken as the GPU takes the pass
+// up, which a GPU working behind its commands does long before, so each pass's time held
+// those still running before it and their sum counted that work again (bug 43).
 void Engine::Gpu::stamp(VkCommandBuffer commands, std::size_t pass, bool after) const {
   if (queried != 0)
     vkCmdWriteTimestamp(commands,
-                        after ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT
-                              : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                        VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                         queries,
                         static_cast<std::uint32_t>(2 * pass + (after ? 1 : 0)));
 }
