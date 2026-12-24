@@ -638,6 +638,10 @@ bool Views::rests(const Hosted &hosted, const Unread &unread) const {
     return false;
   if (const Hosted *const host = this->hosted(hosted.parent); host && host->resting)
     return true;
+  // What the window shows is shown: no connection takes the window of a view whose draws
+  // go into it, as the ide's, so no read of one could keep it awake (F-412).
+  if (hosted.into == Schedule::Into::window)
+    return false;
   const auto presenting = [&](const std::unique_ptr<Hosted> &other) {
     return other.get() != &hosted && !other->removed && other->parent == hosted.parent &&
            presents(*other);
