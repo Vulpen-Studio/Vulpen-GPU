@@ -74,6 +74,7 @@ VIEW_NAMESPACE = re.compile(r"\bnamespace\s+VP_VIEW\b|^\s*VP_BOTH_BEGIN\b", re.M
 # bytes in a struct of one size.
 BOTH_BODY = re.compile(r"^\s*VP_BOTH_BEGIN\b(.*?)(?:\bVP_BOTH_END\b|\Z)", re.M | re.S)
 BOOL = re.compile(r"\bbool\b")
+STRUCT = re.compile(r"\bstruct\s+(\w+)\s*\{")
 # A row that gives one language other text than the other, so the one contract is two,
 # of one name and, where the members only change places, of one size.
 CONDITIONAL = re.compile(r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|else|elif|elifdef|elifndef)\b",
@@ -254,6 +255,23 @@ def problems(file: Path) -> list[str]:
     return found
 
 
+def twice_declared(files: list[Path]) -> list[str]:
+    """A struct two one-file contracts of one folder declare. The loader holds such a
+    contract to its shader by the struct's name and size alone, so C++ including one file
+    and the shader the other pass as one where their members only change places."""
+    declared: dict[tuple[Path, str], list[Path]] = {}
+    for file in files:
+        if file.parent.name == CONTRACTS and file.suffix == ".h":
+            code = LITERALS.sub(blank, file.read_text(encoding="utf-8"))
+            for body in BOTH_BODY.finditer(code):
+                for struct in STRUCT.findall(body.group(1)):
+                    declared.setdefault((file.parent, struct), []).append(file)
+    return [f"{name_of(where[1])}: struct {struct} is declared in {name_of(where[0])} too: "
+            "a contract both languages include is held to its shader by its struct's name "
+            "and size alone, so one name is one file's (RA03, C02)"
+            for (_, struct), where in sorted(declared.items()) if len(where) > 1]
+
+
 def main() -> None:
     ids = set(DEFINED.findall("".join((DOCS / rules).read_text(encoding="utf-8")
                                       for rules in ("principles.md", "requirements.md"))))
@@ -270,6 +288,7 @@ def main() -> None:
         if file.suffix in (".h", ".cpp"):
             found += problems(file)
     found += split_classes(files)
+    found += twice_declared(files)
     if found:
         sys.exit("\n".join(found))
 
