@@ -26,6 +26,7 @@ constexpr std::string_view recipe_word = "recipe"; // beside a folder a recipe m
 constexpr std::size_t bar_room = 10;        // a bar's #, for the costliest beside it
 // Half a microsecond, in milliseconds: a time below it prints as 0.000, so it has no bar.
 constexpr float least_shown = 0.0005f;
+constexpr std::string_view barriers_heading = "barriers"; // a count stands under it
 constexpr std::size_t no_node = static_cast<std::size_t>(-1);
 
 // A row ls answers: a folder or a file, indented under the folder it is in, and what
@@ -188,7 +189,8 @@ class Inspect final : public VP::Operator {
                           "prints what each node costs a frame on the CPU and the GPU, "
                           "in milliseconds smoothed over about a second, as a tree, a "
                           "node holding others counting theirs, each bar to the "
-                          "costliest beside it; with a node, that node's");
+                          "costliest beside it, and the barriers placed before its pass "
+                          "and between its runs; with a node, that node's");
   }
 
   void command(VP::Call &call) override {
@@ -506,8 +508,9 @@ class Inspect final : public VP::Operator {
   }
 
   // The view as it runs, each node a row under the node it is inside, as ls lists them:
-  // its cost on the CPU and on the GPU, each with its bar, then the frame's. A node in
-  // a recipe a node uses is the using node's.
+  // its cost on the CPU and on the GPU, each with its bar, and the barriers Vulpen placed
+  // before its pass the last frame (V10), then the frame's. A node in a recipe a node
+  // uses is the using node's.
   static void stats(VP::Call &call, std::string_view under) {
     const std::span<const VP::Cost> costs = call.costs();
     if (costs.empty())
@@ -529,8 +532,14 @@ class Inspect final : public VP::Operator {
     std::size_t width = heading.size();
     for (const auto &[name, columns] : rows)
       width = std::max(width, name.size());
-    call.reply(
-        std::format("{:<{}}  {:<{}} {}", heading, width, "cpu", 8 + bar_room, "gpu"));
+    call.reply(std::format("{:<{}}  {:<{}} {:<{}} {}",
+                           heading,
+                           width,
+                           "cpu",
+                           8 + bar_room,
+                           "gpu",
+                           8 + bar_room,
+                           barriers_heading));
     for (const auto &[name, columns] : rows)
       call.reply(std::format("{:<{}}  {}", name, width, columns));
     Weight frame;
@@ -539,12 +548,17 @@ class Inspect final : public VP::Operator {
       frame.gpu += tree.sums[root].gpu;
       frame.runs = frame.runs || tree.sums[root].runs;
       frame.untimed = frame.untimed || tree.sums[root].untimed;
+      frame.barriers += tree.sums[root].barriers;
     }
-    call.reply(std::format(
-        "in all: {:.3f} ms on the CPU{}{}",
-        frame.cpu,
-        frame.runs ? std::format(", {:.3f} ms on the GPU", frame.gpu) : std::string(),
-        frame.untimed ? ", a ? marking a pass the GPU did not time" : ""));
+    call.reply(
+        std::format("in all: {:.3f} ms on the CPU{}{}",
+                    frame.cpu,
+                    frame.runs ? std::format(", {:.3f} ms on the GPU, {} {}",
+                                             frame.gpu,
+                                             frame.barriers,
+                                             frame.barriers == 1 ? "barrier" : "barriers")
+                               : std::string(),
+                    frame.untimed ? ", a ? marking a pass the GPU did not time" : ""));
   }
 
   // A node's row, then the rows of the nodes inside it, each bar to the costliest of
@@ -566,10 +580,13 @@ class Inspect final : public VP::Operator {
     }
     const std::string_view name = costs[at].node;
     const Weight &sum = tree.sums[at];
-    rows.emplace_back(std::string(2 * depth, ' ')
-                          .append(depth == 0 ? name : name.substr(name.rfind('.') + 1)),
-                      column(sum.cpu, most_cpu, sum.cooks, false) + ' ' +
-                          column(sum.gpu, most_gpu, sum.runs, sum.untimed));
+    rows.emplace_back(
+        std::string(2 * depth, ' ')
+            .append(depth == 0 ? name : name.substr(name.rfind('.') + 1)),
+        column(sum.cpu, most_cpu, sum.cooks, false) + ' ' +
+            column(sum.gpu, most_gpu, sum.runs, sum.untimed) +
+            (sum.runs ? std::format(" {:>{}}", sum.barriers, barriers_heading.size())
+                      : std::string()));
     for (const std::size_t inner : tree.inside[at])
       cost_rows(costs, tree, inner, tree.inside[at], depth + 1, rows);
   }

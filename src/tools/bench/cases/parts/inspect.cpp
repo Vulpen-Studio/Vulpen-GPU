@@ -404,9 +404,9 @@ void cases(Bench &bench) {
   });
 
   // What each node of the view costs, as a tree, each bar to the costliest beside it, a
-  // node holding others counting theirs; a node that neither cooks nor runs, nor holds
-  // one that does, has no row; with a node, that node's; refused before the view runs a
-  // node, or for a node it does not run.
+  // node holding others counting theirs, and the barriers before a node's pass; a node
+  // that neither cooks nor runs, nor holds one that does, has no row; with a node, that
+  // node's; refused before the view runs a node, or for a node it does not run.
   bench.check("Inspect.cpp/Inspect::stats", [](Rows &rows) {
     Framed frame(rows);
     frame.ran(rows, "none run yet", stats_line);
@@ -438,6 +438,16 @@ void cases(Bench &bench) {
               stats_line,
               {},
               {Cost{.node = "z", .cooks = true}, cost("y", 1.0f)});
+    // The barriers placed before a node's pass (V10): a node holding others counts
+    // theirs, the frame every node's, and one alone is a barrier.
+    std::vector<Cost> waiting{cost("s", 0.0f),
+                              cost("s.a", 0.5f, 1.0f),
+                              cost("s.b", 0.5f, 1.0f),
+                              cost("t", 1.0f)};
+    waiting[1].barriers = 1;
+    waiting[2].barriers = 2;
+    frame.ran(rows, "barriers before the passes of s.a and s.b", stats_line, {}, waiting);
+    frame.ran(rows, "probe stats s.a, its one barrier", stats_line, {"s.a"}, waiting);
   });
 }
 
