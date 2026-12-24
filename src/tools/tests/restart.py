@@ -30,6 +30,12 @@ nohup starts it, then SIGINT, once its probe printed, must say the stop, end by 
 before its next frame, take its mark away, and end as SIGINT ends a process, which the
 shell that started it reads a stop by.
 
+What no view save kept before a restart is not kept after it either (RA04; not on
+Windows): a wave the cli hosts is changed by a line typed, which writes its manifest,
+vulpen restarts, and the new one is sent SIGTERM. The stop must put the manifest back as
+it was hosted, and set the line aside in the cli's .vulpen folder. A save point lost with
+the restart would leave the change in the file and set nothing aside.
+
 Usage: python3 src/tools/tests/restart.py VULPEN
 """
 import contextlib
@@ -43,8 +49,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-from harness import EXAMPLES, environment, matches, problems, run
+from harness import EXAMPLES, ROOT, environment, matches, problems, run, unmark
 
+CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
 SCRIPT = """\
 view add wave wave/view.vlp
 wave: node add group
@@ -71,6 +78,9 @@ FRAME = re.compile(r"probe: frame +(\d+):")
 CRASHED = "did not end by itself"
 STOPPED = "stop asked by SIGINT: the run ends as quit force ends it"
 STOP_S = 60  # for the probe's first line and the stop's end, then the run is killed
+RESTART_S = 120  # for those twice, and a build with nothing to do between them
+TYPED = "wave: param set wave speed 0.04"
+ASIDE = re.compile(r"set aside what no view save kept: --source (\S+) replays it")
 
 
 @contextlib.contextmanager
@@ -118,6 +128,53 @@ def stopped(vulpen: str, view: Path) -> list[str]:
     return [f"{problem}:\n{output}" for problem in found]
 
 
+def carried(vulpen: str, folder: Path) -> list[str]:
+    """What a run did wrong with work typed before a restart, stopped after it."""
+    manifest = folder / "carried" / "wave" / "view.vlp"
+    shutil.copytree(EXAMPLES / "wave", manifest.parent,
+                    ignore=shutil.ignore_patterns(".vulpen"))
+    hosted = manifest.read_text(encoding="utf-8")
+    process = subprocess.Popen([vulpen, CLI, "--size", "64x64", "--log", "info"],
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace",
+                               env=environment())
+    stuck = threading.Timer(RESTART_S, process.kill)
+    stuck.start()
+    assert process.stdin is not None and process.stdout is not None
+    # Held open till the run ends, as an ended input would end it too.
+    process.stdin.write(f"view add wave {manifest}\n{TYPED}\nquit restart\n")
+    process.stdin.flush()
+    said, typed = [], ""
+    for line in process.stdout:
+        said.append(line)
+        if "restarted: replayed" in line:
+            typed = manifest.read_text(encoding="utf-8")
+        elif typed and FRAME.search(line):
+            process.terminate()  # not SIGINT, which a live build's shell keeps from it
+            break
+    said += process.stdout
+    process.wait()
+    process.stdin.close()
+    stuck.cancel()
+    output = "".join(said)
+    unmark(CLI, process.pid)
+    lines = ""
+    if aside := ASIDE.search(output):
+        log = Path(aside.group(1))
+        lines = log.read_text(encoding="utf-8")
+        log.unlink()
+        shutil.rmtree(log.with_suffix(""))  # the copies of the files beside it
+    found = []
+    if not typed or process.returncode != -signal.SIGTERM or problems(output):
+        found.append(f"a run with work typed ended with {process.returncode}, not by "
+                     f"SIGTERM after its restart")
+    if typed == hosted or manifest.read_text(encoding="utf-8") != hosted:
+        found.append("a stop after a restart did not put the manifest back as hosted")
+    if TYPED not in lines.splitlines():
+        found.append(f"a line typed before a restart was not set aside, but {lines!r}")
+    return [f"{problem}:\n{output}" for problem in found]
+
+
 def main() -> None:
     vulpen = sys.argv[1]
     with tempfile.TemporaryDirectory() as temporary:
@@ -150,7 +207,9 @@ def main() -> None:
                 _, said = run(vulpen, [folder / "host" / "view.vlp", "--frames", 2,
                                        "--log", "info"])
             found.append((CRASHED in said, mark.exists()))
-        stops = stopped(vulpen, folder / "wave" / "view.vlp") if os.name != "nt" else []
+        stops = []
+        if os.name != "nt":
+            stops = stopped(vulpen, folder / "wave" / "view.vlp") + carried(vulpen, folder)
     frames = [int(frame) for frame in matches(FRAME, output)]
     failures = []
     if code != 0 or problems(output) or "{!!!}" in output:

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdint>
 #include <format>
 #include <iterator>
@@ -195,6 +196,31 @@ void move_save_point(Kept &kept, const KeptMove &by, bool again) {
   kept.left = by.left[side];
 }
 
+// A text behind its length, as 5:hello, so one of any bytes, as a file's, is read back.
+void put(std::string &out, std::string_view text) {
+  std::format_to(std::back_inserter(out), "{}:{}", text.size(), text);
+}
+
+std::string_view take(std::string_view &rest) {
+  std::size_t size = 0;
+  const char *const last = rest.data() + rest.size();
+  const auto [end, failed] = std::from_chars(rest.data(), last, size);
+  if (failed != std::errc() || end == last || *end != ':' ||
+      size > static_cast<std::size_t>(last - end) - 1)
+    fail("no save points as a restart writes them");
+  const std::string_view text(end + 1, size);
+  rest = std::string_view(text.data() + size, last);
+  return text;
+}
+
+// A project as its save point keeps its manifest; empty where it keeps none, as of a
+// view that started with no file.
+View saved_view(const Kept &kept, const std::filesystem::path &file) {
+  const auto found = kept.files.find(file.filename().string());
+  return found == kept.files.end() ? Manifest::empty(file)
+                                   : Manifest::load(file, found->second);
+}
+
 // Throws naming what keeps it from running: a recipe the library lacks, or a cycle that
 // runs through the nodes of a recipe a node uses, which no single edit could show.
 std::unique_ptr<View> flat_of(const View &view, Recipes &recipes) {
@@ -253,9 +279,6 @@ struct Views::Hosted {
   // Its files as at its hosting or last save, which a forced close or quit puts back;
   // none for an app or a library view.
   Kept kept;
-  // How many primitives the log kept then: a project's edits since are what an ending
-  // nobody answered sets aside, which replay once its files are put back.
-  std::size_t saved = 0;
   // It has taken the window of a view beside it, so it keeps the window until it closes.
   bool presented = false;
   bool resting = false; // nothing showed it the frame before (pull)
@@ -568,10 +591,11 @@ bool Views::wake(const Schedule &next, const Unread &unread) {
 }
 
 // Of the view the line addresses, which a view taking its window shows: a project, not
-// the start view, whose window nothing takes.
+// the start view, whose window nothing takes. A view not built yet, as one a restart
+// hosts again, is asked for the image once it is (show).
 void Views::show_image(Call &call) {
   Hosted *const found = hosted(_port.addressed());
-  if (!found || found->name.empty() || !found->schedule)
+  if (!found || found->name.empty())
     throw std::runtime_error("view show shows an image of a hosted view in its window's "
                              "place: a line names the view, as `<view>: view show "
                              "<node.port>`, or goes to it while it is current");
@@ -580,7 +604,7 @@ void Views::show_image(Call &call) {
     return call.reply(std::format("{} shows its window again", found->name));
   }
   const std::string_view image = call.arguments().front();
-  if (!found->schedule->image_slot(image)) {
+  if (found->schedule && !found->schedule->image_slot(image)) {
     std::string names;
     for (const std::string &name : found->schedule->images())
       names.append(names.empty() ? "" : ", ").append(name);
@@ -731,13 +755,16 @@ std::string_view Views::nowhere(const Hosted &hosted) const {
 // lines, each after the lines of the app hosting it, as the views go in the order they
 // were hosted; then the edits of the views an app hosts, which its lines host again. One
 // no lines make comes back as its manifest holds it, with the views it hosts, which the
-// log says (C09).
+// log says (C09). A project set aside goes as an app's does, from its save point, which
+// a restart carries where the session begins anew. Last what each view shows in its
+// window's place (view show), which no manifest holds and no work set aside needs.
 std::string Views::unsaved(const std::filesystem::path &folder, bool since_saved) {
   std::vector<CommandLog::Mark> first;
   std::vector<CommandLog::Mark> inside;
   std::string made;
   std::vector<std::string> carried;
   std::vector<std::string> back;
+  std::string shows;
   const auto within = [&](const Hosted &hosted, const std::vector<std::string> &apps) {
     for (const Hosted *host = this->hosted(hosted.parent); host && !host->name.empty();
          host = this->hosted(host->parent))
@@ -757,18 +784,20 @@ std::string Views::unsaved(const std::filesystem::path &folder, bool since_saved
                                     hosted->name));
       continue;
     }
-    if (app(*hosted)) {
-      const std::optional<std::vector<std::string>> lines_of = as_it_is(*hosted);
+    if (!since_saved && !hosted->shows.empty())
+      shows += std::format("{}: view show {}\n", hosted->name, hosted->shows);
+    if (app(*hosted) || (since_saved && project(hosted->current()))) {
+      const std::optional<std::vector<std::string>> lines_of =
+          as_it_is(*hosted, since_saved);
       (lines_of ? carried : back).push_back(hosted->name);
       for (const std::string &line : lines_of.value_or(std::vector<std::string>()))
         made += std::format("{}: {}\n", hosted->name, line);
       continue;
     }
-    (within(*hosted, carried) ? inside : first)
-        .push_back({hosted->name, since_saved ? hosted->saved : hosted->marked});
+    (within(*hosted, carried) ? inside : first).push_back({hosted->name, hosted->marked});
   }
   return _port.session().after(first, folder) + made +
-         _port.session().after(inside, folder);
+         _port.session().after(inside, folder) + shows;
 }
 
 // The lines from its manifest, as it held the view when last read or saved, to the view,
@@ -778,21 +807,25 @@ std::string Views::unsaved(const std::filesystem::path &folder, bool since_saved
 // run with the engine's headers changed reads no more, holds what the view lacks, as a
 // node a pull added, and lines from it would take that out again in the new vulpen (V08).
 // As a read again carries them, so what the file changed beside the view's edits stays.
-std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted) {
+// since_saved, of a project: from its manifest as its save point keeps it.
+std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
+                                                        bool since_saved) {
+  const bool from_saved = since_saved && !app(hosted);
   std::string why;
   try {
-    return _lines(*hosted.as_read,
-                  alike_first(*hosted.as_read, hosted.current()),
-                  beside(hosted.name),
-                  this);
+    const View from =
+        from_saved ? saved_view(hosted.kept, hosted.current().file) : *hosted.as_read;
+    return _lines(from, alike_first(from, hosted.current()), beside(hosted.name), this);
   } catch (const std::runtime_error &failure) {
     why = failure.what();
   }
   _wiring.log.write(Level::warn,
                     Tag::run,
-                    std::format("quit restart: {} comes back as {} holds it: {}",
+                    std::format("{}: {} comes back as {} {} it: {}",
+                                since_saved ? "the lines set aside" : "quit restart",
                                 hosted.name,
                                 hosted.current().file.string(),
+                                from_saved ? "last held" : "holds",
                                 why));
   return std::nullopt;
 }
@@ -811,6 +844,60 @@ std::vector<std::string> Views::beside(std::string_view name) {
       if (child.name != name)
         names.push_back(child.name);
   return names;
+}
+
+// By what each project's save point keeps that its files do not hold alike, a record
+// each behind the project's own: a file as it was, or none by that name; a folder there
+// or not; and every file too large to keep. What a step of undo holds of a save (A03),
+// so it is as large as the work no view save kept, never as the project.
+std::string Views::save_points() {
+  std::string text;
+  const auto record = [&](std::string_view kind, std::string_view of) {
+    put(text, kind);
+    put(text, of);
+  };
+  for (const std::unique_ptr<Hosted> &hosted : _hosted) {
+    if (hosted->removed || !project(hosted->current()))
+      continue;
+    record("view", hosted->name);
+    const KeptMove by =
+        save_point_move(hosted->kept, kept_of(_port.files(), hosted->current()));
+    for (const std::string &path : by.left[0])
+      record("left", path);
+    for (const auto &[path, texts] : by.files) {
+      record(texts[0] ? "file" : "no file", path);
+      if (texts[0])
+        put(text, *texts[0]);
+    }
+    for (const auto &[folder, there] : by.folders)
+      record(there[0] ? "folder" : "no folder", folder);
+  }
+  return text;
+}
+
+void Views::take_save_points(std::string_view text) {
+  std::vector<std::pair<std::string, KeptMove>> moves;
+  while (!text.empty()) {
+    const std::string_view kind = take(text);
+    const std::string of(take(text));
+    if (kind == "view")
+      moves.emplace_back(of, KeptMove());
+    else if (moves.empty())
+      fail("no save points as a restart writes them: {} {} is of no view", kind, of);
+    else if (KeptMove &by = moves.back().second; kind == "left")
+      by.left[0].push_back(of);
+    else if (kind == "file")
+      by.files[of][0] = take(text);
+    else if (kind == "no file")
+      by.files[of] = {};
+    else if (kind == "folder" || kind == "no folder")
+      by.folders[of] = {kind == "folder", false};
+    else
+      fail("no save points as a restart writes them: {} {}", kind, of);
+  }
+  for (const auto &[name, by] : moves)
+    if (Hosted *const found = hosted(name); found && project(found->current()))
+      move_save_point(found->kept, by, false);
 }
 
 // Each once, as the apps share the recipes' folder.
@@ -1240,8 +1327,7 @@ void Views::host(const Child &child, const std::string &parent) {
                                       .read = stamp(child.file),
                                       .as_read = std::move(as_read),
                                       .marked = _port.session().size(),
-                                      .kept = std::move(kept),
-                                      .saved = _port.session().size()}));
+                                      .kept = std::move(kept)}));
   follow(hosted.name, hosted.current());
 }
 
@@ -1330,14 +1416,10 @@ void Views::save(Hosted &hosted) {
   write(hosted);
   Kept now = kept_of(_port.files(), hosted.current());
   moves_with_step(hosted.name,
-                  [by = save_point_move(hosted.kept, now),
-                   marks = std::array{hosted.saved, _port.session().size()}](Hosted &held,
-                                                                             bool again) {
+                  [by = save_point_move(hosted.kept, now)](Hosted &held, bool again) {
                     move_save_point(held.kept, by, again);
-                    held.saved = marks[again ? 1 : 0];
                   });
   hosted.kept = std::move(now);
-  hosted.saved = _port.session().size();
   _wiring.log.write(Level::info,
                     Tag::run,
                     std::format("view save: {}", hosted.current().file.string()));

@@ -17,6 +17,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -195,6 +196,7 @@ public:
   explicit Reader(const std::filesystem::path &file)
       : _file(std::filesystem::absolute(file).lexically_normal()) {}
   View read();
+  View read(std::istream &in);
   const Notes &notes() const {
     return _notes;
   }
@@ -257,6 +259,10 @@ View Reader::read() {
   std::ifstream in(_file);
   if (!in)
     fail("cannot be read");
+  return read(in);
+}
+
+View Reader::read(std::istream &in) {
   _view.file = _file;
   _view.name = name_of(_file);
   for (std::string line; std::getline(in, line);) {
@@ -741,6 +747,11 @@ void check_inside(const View &flat, const Names &names) {
 
 View Manifest::load(const std::filesystem::path &file) {
   return Reader(file).read();
+}
+
+View Manifest::load(const std::filesystem::path &file, const std::string &text) {
+  std::istringstream in(text);
+  return Reader(file).read(in);
 }
 
 View Manifest::empty(const std::filesystem::path &file) {

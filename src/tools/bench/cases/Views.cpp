@@ -41,6 +41,15 @@ std::string here_too(std::string text, const std::filesystem::path &folder) {
   return here(std::move(text), folder);
 }
 
+// The lines of a log in one row, whole.
+std::string listed(std::string_view lines) {
+  std::string text;
+  for (const auto line : std::views::split(lines, '\n'))
+    if (!line.empty())
+      text.append(text.empty() ? "" : " | ").append(line.begin(), line.end());
+  return text.empty() ? "nothing" : text;
+}
+
 // What a project's walk kept: its files' paths, its folders, and what it left out.
 std::string kept_text(const Kept &kept) {
   std::vector<std::string> files;
@@ -204,7 +213,7 @@ std::string framed_views(Views &views) {
 // reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
 // node of that view holds work, as an editor its unsaved file (Commands::hold), which
 // the next line sees, as a hold lasts the frame after the one it was made in; and
-// "#image", "#alone", "#connections" and "#connect", as each says
+// "#image", "#alone", "#connections", "#connect", "#restart" and "#aside", as each says
 // where it is read.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
@@ -281,7 +290,22 @@ void framed(Rows &rows,
                         .to = {Edits::endpoint(words[3])}},
                        lookup.names());
         lookup.replace(words[0], std::move(view));
-      } else if (line.starts_with("#connections ")) {
+      } else if (line == "#restart") {
+        // As a new vulpen goes on (Runtime::restarted): a session anew, which replays the
+        // lines answered and then takes the save points.
+        const std::string replayed = run->views->unsaved(folder);
+        const std::string saved = run->views->save_points();
+        Files::save(folder / "restart.log", replayed);
+        run.reset();
+        run = std::make_unique<Session>(*stage, debug_mirror(rows));
+        run->start(*stage, folder / "wave" / "view.vlp");
+        run->commands.source(folder / "restart.log", true);
+        run->views->take_save_points(saved);
+        return " -> " + listed(replayed);
+      } else if (line == "#aside")
+        // The lines an ending nobody answered sets aside (Runtime::set_aside).
+        return " -> " + listed(run->views->unsaved(folder, true));
+      else if (line.starts_with("#connections ")) {
         // "#connections view": a hosted view's connections, in its order.
         ViewLookup &lookup = *run->views;
         const View *const view = lookup.find(line.substr(13));
@@ -662,6 +686,34 @@ void cases(Bench &bench) {
             "#unread tc/screen/picture",
             "#wake tc/screen/picture"});
   });
+  // Work no view save kept, over a restart and a second one: what each project's files
+  // held at its last save stays its save point (F-414), so the lines set aside are the
+  // same after as before, view close refuses, and view close force puts the files back;
+  // a view saved between keeps what it saved. And the image a view shows in its window's
+  // place shows again (F-415), named to a view its schedule is not made of yet.
+  bench.check("Views.cpp/frames, unsaved work over a restart", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "view add tc ../triangle-compute/view.vlp",
+            "raster: param set triangle frames_per_turn 300",
+            "raster: view add inner ../triangle-points/view.vlp",
+            "#write triangle/made/new.txt by hand: 5:",
+            "tc: param set raster frames_per_turn 100",
+            "tc: view show raster.canvas",
+            "#aside",
+            "#restart",
+            "#aside",
+            "view close raster",
+            "tc: view save",
+            "tc: view show nothing.here",
+            "#restart",
+            "#aside",
+            "view close raster",
+            "view close force raster",
+            "view close tc"},
+           Level::warn);
+  });
   // view close refuses while a node of the view, or of a view it hosts however deep,
   // holds work, naming each hold (Edits::let_go); the hold of a view that does not go
   // with it, beside it or its host, keeps no close back.
@@ -829,6 +881,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, a view beside taking the window",
                                "Views.cpp/frames, a view woken as a frame cooks",
                                "Views.cpp/frames, views closed and where lines go",
+                               "Views.cpp/frames, unsaved work over a restart",
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, an app's manifest read again",

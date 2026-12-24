@@ -110,10 +110,16 @@ public:
   // as the log names it; but each app's view as the lines from its manifest to it make
   // it, or none, which then comes back as its manifest holds it, as the log says.
   // Replayed on the same manifests, they rebuild the views as they are (V08), as a
-  // restart does. since_saved: each project's edits since its hosting or last view save
-  // instead, which replay on its files put back, as an ending nobody answered sets them
-  // aside.
+  // restart does, and then the image each view shows in its window's place. since_saved:
+  // each project as the lines from its manifest as last hosted or saved instead, which
+  // replay on its files put back, as an ending nobody answered sets them aside.
   std::string unsaved(const std::filesystem::path &folder, bool since_saved = false);
+  // Each project's save point, as far as its files moved from it, so the views a restart
+  // replays keep theirs: what no view save kept before it is not kept after it either.
+  std::string save_points();
+  // Throws, having moved none, for a text save_points did not write whole; one of a
+  // project no longer hosted, as a line of the replay was refused, goes.
+  void take_save_points(std::string_view text);
   // A restart's, once a line of an app's view was refused: the view as its manifest
   // holds it, whole rather than replayed in part, as the log says; any other view keeps
   // the lines that ran before it, as its edits ran.
@@ -179,7 +185,8 @@ private:
   // An app's view: hosted, but no project, so no save of its own marks where its file
   // holds it.
   static bool app(const Hosted &hosted);
-  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted);
+  std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted,
+                                                   bool since_saved);
   // A change of a project's save point that undo takes back with the line running.
   void moves_with_step(const std::string &name,
                        std::function<void(Hosted &, bool)> change);

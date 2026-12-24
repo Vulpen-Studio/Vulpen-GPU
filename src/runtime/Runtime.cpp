@@ -82,6 +82,8 @@ std::size_t sound_frames(std::uint64_t frame, std::uint64_t fps) {
 constexpr VkExtent2D window_size{.width = 1280, .height = 720};
 // Beside vulpen, what quit restart hands the new vulpen to replay.
 constexpr const char *restart_file = "restart.log";
+// Beside that, each project's save point (Views::save_points).
+constexpr const char *restart_saved = "restart.saved";
 // In .vulpen/ beside the start view's manifest while a run runs (Running).
 constexpr std::string_view running_file = "running.ini";
 // The code of a run that never started, as its flags, its view or a node in it is wrong:
@@ -695,6 +697,18 @@ int Runtime::run() {
                    std::format("restart: {}; the views go on as replayed so far",
                                failure.what()));
       }
+    if (!_options.restart.empty())
+      try {
+        _views->take_save_points(
+            Files::text(_options.restart.parent_path() / restart_saved));
+      } catch (const std::runtime_error &failure) {
+        _log.write(
+            Level::error,
+            Tag::run,
+            std::format("restart: {}; each project's files, as they are now, count "
+                        "as its last view save left them",
+                        failure.what()));
+      }
     framing = true;
     loop();
     // The last frame's passes may still read the buffers a rebuild would destroy.
@@ -1225,11 +1239,12 @@ bool Runtime::ok() const {
 }
 
 // The start view alone, as the replay hosts the views the arguments named;
-// the replay in place of a script; the frames on from the next; the other options as
-// they were.
+// the replay in place of a script, the projects' save points beside it; the frames on
+// from the next; the other options as they were.
 Runtime::Relaunch Runtime::restarted(std::uint64_t ran) {
   const std::filesystem::path replay = _executable.parent_path() / restart_file;
   Files::save(replay, _views->unsaved(replay.parent_path()) + _commands.switch_back());
+  Files::save(replay.parent_path() / restart_saved, _views->save_points());
   std::vector<std::string> arguments{
       _views->view().file.string(),
       "--restart",
