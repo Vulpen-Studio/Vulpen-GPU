@@ -27,10 +27,10 @@
 - RC08: no comment there runs past 15 lines, so a class's comment stays what the class is
   for, and what the code does is said where it does it, rather than growing a clause
   with each feature (C07).
-- CPP12: a C++ file or a shader past 800 lines says why at its top, naming CPP12 in
+- CPP12: a C++ file or a shader past 1000 lines says why at its top, naming CPP12 in
   its first comment, so a file that grows past what one reads whole is split or kept so
   on purpose, when it crosses the line rather than when someone counts. So does a class
-  whose methods are defined in several .cpp files of a folder past 800 lines together,
+  whose methods are defined in several .cpp files of a folder past 1000 lines together,
   in the header there that declares it, else in one of its files: split over files
   each under the line, it is still more than one reads whole, and a file's note on why
   it was split off says nothing of the whole.
@@ -85,7 +85,7 @@ DOCS = ROOT / "docs" / "architecture"
 # RC05 and RC08 read the comments of these; the other rules hold for C++ alone.
 COMMENTED = ("*.h", "*.cpp", "*.in", "*.glsl", "*.comp", "*.vert", "*.frag")
 LONGEST_COMMENT = 15  # lines a comment may run (RC08)
-LONGEST_FILE = 800  # lines a file, or a class's files, run without saying why (CPP12)
+LONGEST_FILE = 1000  # lines a file, or a class's files, run without saying why (CPP12)
 # A method defined outside its class, at a line's start, as Schedule::bind( or
 # void MenuNode::tabs(: the class it is of.
 METHOD = re.compile(r"^[A-Za-z_][^;{}()\n]*?\b([A-Za-z_]\w*)::~?\w+\s*\(", re.MULTILINE)

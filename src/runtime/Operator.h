@@ -33,9 +33,6 @@
 // module built against an older copy of this header then still finds everything older
 // at its vtable slot or offset, as a dev build swaps modules into a running vulpen. So
 // some classes open public: again after private:.
-//
-// It runs past 800 lines (CPP12): every port a node reaches is here, so a node includes
-// one header, and a port split off would be one more include edge for every node.
 
 namespace VP {
 

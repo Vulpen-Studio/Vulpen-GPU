@@ -1,5 +1,3 @@
-// The folders part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
-// namespace, so that two copies of the part never clash, keeps its methods to one file.
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
 #include "contracts/GitStatus.h"

@@ -1,5 +1,3 @@
-// Longer than a file should be (CPP12): the cases of one class's three files, which one
-// bench builds, and a split would be a bench of its own.
 #include "runtime/Schedule.cpp"
 
 #include "baseclasses/Passes.h"

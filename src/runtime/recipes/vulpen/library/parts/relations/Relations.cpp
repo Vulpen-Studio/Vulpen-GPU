@@ -1,4 +1,4 @@
-// The relations part's operator. It runs past 800 lines (CPP12): the readers of each
+// The relations part's operator. It runs past 1000 lines (CPP12): the readers of each
 // language's lines and of the seams between files sit beside the reading that calls them,
 // in one file's unnamed namespace, so two copies of the part never clash; those needing
 // none of its state could move to a header beside it, as the graph part's do.

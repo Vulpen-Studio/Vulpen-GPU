@@ -20,7 +20,6 @@
 // wants; escape, or a press anywhere but on a word, shuts it and gives the focus back.
 // A step is a line or a frame; its rows are numbered, as the record sorts its rows, and
 // each step's name starts with its number, so the rows read in the order they ran.
-// It runs past 800 lines (CPP12), as the bench builds a part's cases from one file.
 
 namespace VP::bench {
 

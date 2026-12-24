@@ -1,4 +1,4 @@
-// The desks part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
+// The desks part's operator. It runs past 1000 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
 // the desks coming and going, the lines laying them, the panels they leave out and add
 // back, and the chains their members join all read the desks it keeps; what needs none

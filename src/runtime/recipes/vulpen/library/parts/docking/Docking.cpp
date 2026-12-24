@@ -1,4 +1,4 @@
-// The docking part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
+// The docking part's operator. It runs past 1000 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
 // the panels' moves, hides, stacks and editors all read the docks it seats. What reads a
 // view alone, and none of its state, is Docks.h's and Places.h's.

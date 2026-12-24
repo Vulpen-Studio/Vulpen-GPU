@@ -1,4 +1,4 @@
-// The text part's operator. It runs past 800 lines (CPP12): the caret and the selection,
+// The text part's operator. It runs past 1000 lines (CPP12): the caret and the selection,
 // scrolling, wrapping and the files an editor holds all change the documents one class
 // holds, in one file's unnamed namespace, so two copies of the part never clash. What a
 // key or typed text changes of a text, and its undo, is shared/Edit.h's; one model of

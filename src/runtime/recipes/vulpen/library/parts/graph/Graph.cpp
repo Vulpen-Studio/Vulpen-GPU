@@ -1,4 +1,4 @@
-// The graph part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
+// The graph part's operator. It runs past 1000 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file;
 // what needs none of its state lives in the headers beside it.
 #include "Graph.h"

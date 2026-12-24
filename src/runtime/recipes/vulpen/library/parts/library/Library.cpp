@@ -1,4 +1,4 @@
-// The library part's operator. It runs past 800 lines (CPP12), as a class in the unnamed
+// The library part's operator. It runs past 1000 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
 // list, drop, sync and make, and the drops each view names as it loads; what a drop
 // copies is in Copies.h beside it.

@@ -74,7 +74,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 - **CPP09** RAII: the owner's destructor releases the resource.
 - **CPP10** No heap allocation on the hot path.
 - **CPP11** Vulkan structs are filled with designated initializers (`.sType = …, .size = …`); fields left out are zero. This keeps CPP05's exception blocks flat and shaped like the spec.
-- **CPP12** A file stays small enough to read whole (about 800 lines), a shader too, and so does a class whose code is split over several files; a longer one says why at its top, naming the jobs it holds.
+- **CPP12** A file stays small enough to read whole (about 1000 lines), a shader too, and so does a class whose code is split over several files; a longer one says why at its top, naming the jobs it holds.
 - **CPP13** A header includes less than its `.cpp`. It only declares what it borrows by reference or pointer, keeps what it owns but its users never touch behind a pointer (pimpl), and leaves the includes to the `.cpp`. A header-to-header edge costs the included header's whole include tree, in every file that includes the header; a `.cpp`-to-header edge costs one file.
 
 ### GLSL

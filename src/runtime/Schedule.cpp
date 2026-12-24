@@ -1,4 +1,4 @@
-// A view's GPU work, built from its graph. It runs past 800 lines (CPP12): the order of
+// A view's GPU work, built from its graph. It runs past 1000 lines (CPP12): the order of
 // its nodes, the buffers and images their connections carry and the passes and
 // barriers between them are worked out together, from one view, by one owner (A01), as
 // are the draws of its nodes drawn alone for another view's boxes, which read them.

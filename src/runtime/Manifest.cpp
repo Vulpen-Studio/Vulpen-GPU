@@ -1,4 +1,4 @@
-// The .vlp text of a view, both ways. It runs past 800 lines (CPP12): the reader, the
+// The .vlp text of a view, both ways. The reader, the
 // writer that puts back what a person wrote around each line, and the unfolding of the
 // recipes a view uses each follow the same sections and words (V04), so a change to the
 // language changes them side by side.

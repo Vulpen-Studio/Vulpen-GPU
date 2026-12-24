@@ -1,6 +1,6 @@
-// The views this process runs. It runs past 800 lines (CPP12): hosting and the keep point
-// a save leaves change the same hosted views and the files of their folders, which one
-// owner holds (A01); the steps undo takes back of them are Undo.cpp's.
+// The views this process runs. It runs past 1000 lines (CPP12): hosting and the keep
+// point a save leaves change the same hosted views and the files of their folders, which
+// one owner holds (A01); the steps undo takes back of them are Undo.cpp's.
 #include "runtime/Views.h"
 
 #include "baseclasses/Fail.h"

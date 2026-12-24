@@ -1,7 +1,7 @@
 #pragma once
 
 // A view's schedule: its GPU work, and the operators it binds and cooks. Its code runs
-// past 800 lines over three files (CPP12), each holding one of its jobs whole:
+// past 1000 lines over three files (CPP12), each holding one of its jobs whole:
 // Schedule.cpp the order of the nodes and the buffers, images, passes and barriers
 // between them; Binder.cpp the Bind and the Cook an operator reaches; Checks.cpp the
 // checks of a view as it binds, each naming the line that fixes it (A02).
