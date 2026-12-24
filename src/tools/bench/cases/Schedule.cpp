@@ -85,9 +85,10 @@ std::string shown_port(const NodePort &port) {
                                         : ", alike " + joined(port.alike));
 }
 
-// The view's schedules as built, then after three frames cooked and run, a row each;
-// with a manifest beside, its view hosted too, as view add hosts a project, whose nodes
-// wait for a live build.
+// The view's schedules as built, then after three frames cooked and run, a row each, and
+// what the log said of a cook, as an operator that stops, which no cost holds; with a
+// manifest beside, its view hosted too, as view add hosts a project, whose nodes wait
+// for a live build.
 std::vector<std::string> scheduled(Stage &stage,
                                    const std::filesystem::path &mirror,
                                    const std::filesystem::path &manifest,
@@ -119,12 +120,22 @@ std::vector<std::string> scheduled(Stage &stage,
   for (const Pass &pass : passes)
     said.push_back("pass " + shown_pass(pass));
   std::string ran = "done";
+  // A frame holds what the log said since the one before: the first what the bind said,
+  // which the costs above show.
+  std::vector<std::string> cooked;
+  const auto heard = [&] {
+    for (const Logged &each : session.commands.log())
+      if (each.level <= Level::warn)
+        cooked.push_back("a cook said " + each.text);
+  };
   try {
     for (std::uint64_t frame = 0; frame < 3; ++frame) {
       stage.engine.wait();
       views->rebuild();
       session.ports.frame();
       session.commands.frame();
+      if (frame > 0)
+        heard();
       std::vector<VkBuffer> clears;
       std::vector<Copy> copies;
       for (Schedule *const schedule : views->schedules()) {
@@ -145,10 +156,13 @@ std::vector<std::string> scheduled(Stage &stage,
                        {64, 64});
     }
     stage.engine.wait();
+    session.commands.frame();
+    heard();
   } catch (...) {
     ran = thrown();
   }
   said.push_back("three frames -> " + ran);
+  said.insert(said.end(), cooked.begin(), cooked.end());
   for (const Schedule *const schedule : views->schedules())
     for (const Cost &cost : schedule->costs())
       said.push_back("after them, node " + shown_cost(cost));
@@ -329,6 +343,34 @@ void cases(Bench &bench) {
                 "[connection \"counts\"]\nfrom = count.drawn\nto = crowd.drawn\n"
                 "[connection \"crowded\"]\nfrom = crowd.color\nto = look.painted\n"
                 "[connection \"deep\"]\nfrom = crowd.depth\nto = seen.depth\n");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      const std::vector<std::string> said =
+          rows.quiet([&] { return scheduled(*stage, debug_mirror(rows), manifest); });
+      for (const std::string &line : said)
+        rows.row(here(line, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  // A draw whose C++ asks for a run of its node, which runs no compute: fail-loud's
+  // dispatch-draw, tally by its operator Runner, counted by count and drawn into the
+  // window, so its first cook stops it and says so (A02). A draw node with C++ that was
+  // given runs would cook on, unsaid.
+  bench.check("Schedule.cpp/a draw whose C++ asks for a run", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::filesystem::path view = folder / "mistakes";
+    for (const char *const node : {"count", "tally"})
+      copy_built(rows.repo() / "src/tools/tests/mistakes" / node, view / node);
+    const std::filesystem::path manifest = view / "view.vlp";
+    Files::save(manifest,
+                "[manifest]\nversion = 1\n"
+                "[node \"count\"]\ninvocations = 4\n"
+                "[node \"tally\"]\noperator = Runner\nvertex_count = 3\n"
+                "instance_count = drawn\n"
+                "[connection \"counts\"]\nfrom = count.drawn\nto = tally.drawn\n");
     on_window(rows, [&](Gpu &, const Window &window) {
       auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
       const std::vector<std::string> said =
@@ -939,6 +981,7 @@ void cases(Bench &bench) {
                                "Schedule.cpp/a cook's file and an end that throws",
                                "Schedule.cpp/the fail-loud view, more mistakes",
                                "Schedule.cpp/a draw counted on the GPU, its depth kept",
+                               "Schedule.cpp/a draw whose C++ asks for a run",
                                "Schedule.cpp/a lone stage drawn alone"}) {
     carries_layer(bench, id);
     takes_the_main_thread(bench, id);
