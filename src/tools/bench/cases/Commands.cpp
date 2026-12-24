@@ -195,6 +195,9 @@ public:
   std::optional<std::string> host_of(std::string_view name) override {
     return name == "game" ? std::optional<std::string>("") : std::nullopt;
   }
+  std::vector<std::string> beside(std::string_view) override {
+    return {};
+  }
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view line, std::string_view view) override {
     asked.push_back("begin step " + escaped(line) +

@@ -257,6 +257,9 @@ public:
   std::optional<std::string> host_of(std::string_view name) override {
     return name.empty() ? std::nullopt : std::optional<std::string>("");
   }
+  std::vector<std::string> beside(std::string_view) override {
+    return {};
+  }
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view, std::string_view) override {}
   // As the views end a step: a part's answer's, as the rows' own steps end by hand.

@@ -1080,10 +1080,13 @@ void Edits::connect(View &view,
   if (from.view() &&
       std::ranges::find(view.children, from.node, &Child::name) == view.children.end() &&
       std::ranges::find(beside, from.node) == beside.end())
-    fail("connection {} is from {}, but this view hosts no view {}, nor is one beside it",
+    fail("connection {} is from {}, but this view hosts no view {}{}",
          connection.name,
          from.text(),
-         from.node);
+         from.node,
+         beside.empty() ? "; view add hosts one, and a manifest keeps the "
+                          "window of no other view"
+                        : ", nor is one beside it");
   if (!from.view() && !has_node(view, from.node))
     fail("connection {} is from {}, which is no node", connection.name, from.node);
   for (const Endpoint &to : connection.to)
@@ -1259,7 +1262,8 @@ std::vector<std::string> Edits::lines(const View &from,
         run(param_set, "param set", setting);
       }
     const std::vector<std::string> is = values_of(node, "param");
-    if (values_of(*std::ranges::find(made.nodes, node.name, &Node::name), "param") == is ||
+    if (values_of(*std::ranges::find(made.nodes, node.name, &Node::name), "param") ==
+            is ||
         !std::ranges::all_of(is, carried))
       return;
     std::vector<std::string> all{node.name};
@@ -1425,11 +1429,7 @@ void Edits::command(Call &call) {
       call.keep_name(0, chosen);
     }
   _port.changes(address);
-  std::vector<std::string> beside;
-  if (const std::optional<std::string> host = _views.host_of(address))
-    for (const Child &child : _views.find(*host)->children)
-      if (child.name != address)
-        beside.push_back(child.name);
+  const std::vector<std::string> beside = _views.beside(address);
   for (std::size_t index = 0; index < edits.size(); ++index)
     if (call.is(_commands[index]) && edits[index].change == view_add)
       host_once(_views, arguments);

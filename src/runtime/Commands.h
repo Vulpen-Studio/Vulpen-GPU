@@ -60,6 +60,10 @@ public:
   // The name of the view whose manifest names the hosted view, empty for the start view;
   // none when no view of that name is hosted.
   virtual std::optional<std::string> host_of(std::string_view name) = 0;
+  // The views hosted beside an app's view, whose windows its connections may take, as a
+  // GUI presents a project; none for a project, whose manifest keeps no such connection
+  // (V03), so it takes the window of a view it hosts.
+  virtual std::vector<std::string> beside(std::string_view name) = 0;
   // Throws naming what the running schedule's next bind would refuse of the params and
   // connections of a view, as a line names them (Schedule::check); nothing before the
   // view runs.

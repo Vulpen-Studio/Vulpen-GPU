@@ -37,8 +37,9 @@ public:
   static Endpoint endpoint(std::string_view text);
   static void add(View &view, Node node);
   static void child(View &view, Child child);
-  // beside: the views hosted beside the view, whose windows a connection may take while
-  // both are hosted, as a GUI presents a project; a manifest names none of them (V03).
+  // beside: the views hosted beside an app's view, whose windows a connection may take
+  // while both are hosted, as a GUI presents a project; a manifest names none of them
+  // (V03), so a project has none (ViewLookup::beside).
   static void
   connect(View &view, Connection connection, std::span<const std::string> beside = {});
   // The edits, a line each, that make the view from into to, as a restart carries an

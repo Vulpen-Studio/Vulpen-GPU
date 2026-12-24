@@ -166,6 +166,7 @@ private:
   void replace(std::string_view name, View view) override;
   void unfolds(const View &view) override;
   std::optional<std::string> host_of(std::string_view name) override;
+  std::vector<std::string> beside(std::string_view name) override;
   void begin_step(std::string_view line, std::string_view view) override;
   void end_step(std::optional<Groups> groups) override;
   void drop_step() override;
@@ -178,8 +179,6 @@ private:
   // An app's view: hosted, but no project, so no save of its own marks where its file
   // holds it.
   static bool app(const Hosted &hosted);
-  // The views hosted beside it, whose windows its connections may take (V03).
-  std::vector<std::string> beside(const Hosted &hosted) const;
   std::optional<std::vector<std::string>> as_it_is(const Hosted &hosted);
   // A change of a project's save point that undo takes back with the line running.
   void moves_with_step(const std::string &name,
@@ -250,9 +249,9 @@ private:
   Previews _refusing;
   Previews _refused;
   std::vector<const Hosted *> _walked; // needs' views, its room kept (CPP10)
-  const Hosted *_owner = nullptr; // the window's, as the last rebuild chose it
-  bool _refit = false;            // since refit, till the next rebuild
-  std::unique_ptr<Undo> _steps;   // the lines undo takes back, and their file port
+  const Hosted *_owner = nullptr;      // the window's, as the last rebuild chose it
+  bool _refit = false;                 // since refit, till the next rebuild
+  std::unique_ptr<Undo> _steps;        // the lines undo takes back, and their file port
   // Registered once the views the host names are hosted, so a constructor that throws
   // leaves no command to a handler that is gone.
   Command _save;

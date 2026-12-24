@@ -203,9 +203,9 @@ std::string framed_views(Views &views) {
 // writes a file of the folder, as an editor does; "#reload view" is what a live build
 // reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
 // node of that view holds work, as an editor its unsaved file (Commands::hold), which
-// the next line sees, as a hold lasts the frame after the one it was made in; "#image"
-// and "#alone" ask another view for pictures, as each says where it is read;
-// "#connections view" answers a hosted view's connections, in its order.
+// the next line sees, as a hold lasts the frame after the one it was made in; and
+// "#image", "#alone", "#connections" and "#connect", as each says
+// where it is read.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
@@ -267,7 +267,22 @@ void framed(Rows &rows,
         unread.erase(std::string(line.substr(6)));
       else if (line.starts_with("#reload "))
         run->views->reload(std::vector<std::string>{std::string(line.substr(8))});
-      else if (line.starts_with("#connections ")) {
+      else if (line.starts_with("#connect ")) {
+        // "#connect view name from to": the window of a view beside it taken as an app's
+        // line takes it, which no line of a project may (Edits); its views run alike.
+        std::vector<std::string> words;
+        for (const auto word : std::views::split(line.substr(9), ' '))
+          words.emplace_back(word.begin(), word.end());
+        ViewLookup &lookup = *run->views;
+        View view = *lookup.find(words[0]);
+        Edits::connect(view,
+                       {.name = words[1],
+                        .from = Edits::endpoint(words[2]),
+                        .to = {Edits::endpoint(words[3])}},
+                       lookup.names());
+        lookup.replace(words[0], std::move(view));
+      } else if (line.starts_with("#connections ")) {
+        // "#connections view": a hosted view's connections, in its order.
         ViewLookup &lookup = *run->views;
         const View *const view = lookup.find(line.substr(13));
         if (!view)
@@ -282,8 +297,7 @@ void framed(Rows &rows,
             said.append(" ").append(end.text());
         }
         return said.empty() ? " -> none" : said;
-      }
-      else if (line.starts_with("#wake ")) {
+      } else if (line.starts_with("#wake ")) {
         unread.erase(std::string(line.substr(6)));
         Views &views = *run->views;
         ViewLookup &lookup = views;
@@ -574,7 +588,7 @@ void cases(Bench &bench) {
   // shows, so a connection from a node takes no view's window by its name alone. Then
   // the screen shows raster's window instead; raster rests while that goes unread, and
   // so does a view it hosts; and the view that presented it keeps the window once it
-  // no longer does, until it closes.
+  // no longer does, until it closes. A project's own line may not take it (F-416).
   bench.check("Views.cpp/frames, a view beside taking the window", [](Rows &rows) {
     framed(rows,
            {},
@@ -583,7 +597,8 @@ void cases(Bench &bench) {
             "tc: view show raster.canvas",
             "tc: view show",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "tc: connect refused raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "#unread tc/screen/picture",
             "raster: view add inner ../triangle-points/view.vlp",
             "#read tc/screen/picture",
@@ -592,7 +607,7 @@ void cases(Bench &bench) {
   });
   // What the window shows does not rest (F-412). tc presents raster and holds the window,
   // as the ide does with a project; then rc, beside both, takes raster's window too, as a
-  // project wired to show its neighbour. No connection takes tc's window, so no read of
+  // second app would. No connection takes tc's window, so no read of
   // one could keep it awake: it runs on, and so raster does, which tc reads.
   bench.check("Views.cpp/frames, what the window shows does not rest", [](Rows &rows) {
     framed(rows,
@@ -601,9 +616,9 @@ void cases(Bench &bench) {
             "view add raster ../triangle/view.vlp",
             "view add rc ../ray-cubes/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "rc: disconnect picture",
-            "rc: connect shown raster: screen.picture",
+            "#connect rc shown raster: screen.picture",
             "#unread rc/screen/picture",
             "#read rc/screen/picture"});
   });
@@ -618,9 +633,9 @@ void cases(Bench &bench) {
             "view add tc ../triangle-compute/view.vlp",
             "view add rc ../ray-cubes/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "rc: disconnect picture",
-            "rc: connect shown raster: screen.picture",
+            "#connect rc shown raster: screen.picture",
             "#image tc rc/tone.picture",
             "#image tc rc/tone.picture",
             "tc: disconnect show",
@@ -637,13 +652,13 @@ void cases(Bench &bench) {
             "view add raster ../triangle/view.vlp",
             "raster: view add inner ../triangle-points/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "#unread tc/screen/picture",
             "#wake tc/screen/picture",
             "view close force tc",
             "view add tc ../triangle-compute/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "#unread tc/screen/picture",
             "#wake tc/screen/picture"});
   });
@@ -679,7 +694,7 @@ void cases(Bench &bench) {
             "view add app ../recipes/custom/app/view.vlp",
             "view add tc ../triangle-compute/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "view add w3 ../none/view.vlp",
             "view close force w3",
             "app: view save",
@@ -753,7 +768,7 @@ void cases(Bench &bench) {
            {"view add raster ../triangle/view.vlp",
             "view add tc ../triangle-compute/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "view add rc ../ray-cubes/view.vlp",
             "#image tc rc/tone.picture",
             "#image tc rc/tone.picture, raster rc/tone.picture, tc rc/tone.picture",
@@ -774,7 +789,7 @@ void cases(Bench &bench) {
            {"view add raster ../triangle/view.vlp",
             "view add tc ../triangle-compute/view.vlp",
             "tc: disconnect canvas",
-            "tc: connect show raster: screen.picture",
+            "#connect tc show raster: screen.picture",
             "view add rc ../ray-cubes/view.vlp",
             "rc: view add inner ../mistakes/view.vlp",
             "#image inner rc/tone.picture",

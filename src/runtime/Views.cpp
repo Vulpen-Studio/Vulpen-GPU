@@ -783,7 +783,7 @@ std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted) {
   try {
     return _lines(*hosted.as_read,
                   alike_first(*hosted.as_read, hosted.current()),
-                  beside(hosted),
+                  beside(hosted.name),
                   this);
   } catch (const std::runtime_error &failure) {
     why = failure.what();
@@ -801,11 +801,14 @@ bool Views::app(const Hosted &hosted) {
   return !hosted.name.empty() && !project(hosted.current());
 }
 
-std::vector<std::string> Views::beside(const Hosted &hosted) const {
+std::vector<std::string> Views::beside(std::string_view name) {
   std::vector<std::string> names;
-  if (const Hosted *const host = this->hosted(hosted.parent))
+  const Hosted *const found = hosted(name);
+  if (!found || !app(*found))
+    return names;
+  if (const Hosted *const host = hosted(found->parent))
     for (const Child &child : host->current().children)
-      if (child.name != hosted.name)
+      if (child.name != name)
         names.push_back(child.name);
   return names;
 }
@@ -906,11 +909,10 @@ void Views::reread(Hosted &hosted) {
   }
   std::string carried;
   try {
-    for (const std::string &line :
-         _lines(*hosted.as_read,
-                alike_first(*hosted.as_read, hosted.current()),
-                beside(hosted),
-                this))
+    for (const std::string &line : _lines(*hosted.as_read,
+                                          alike_first(*hosted.as_read, hosted.current()),
+                                          beside(hosted.name),
+                                          this))
       carried += std::format("{}: {}\n", hosted.name, line);
   } catch (const std::runtime_error &failure) {
     _wiring.log.write(Level::warn,

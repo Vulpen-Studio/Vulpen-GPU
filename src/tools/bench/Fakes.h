@@ -762,6 +762,9 @@ public:
   std::optional<std::string> host_of(std::string_view) override {
     return std::nullopt;
   }
+  std::vector<std::string> beside(std::string_view) override {
+    return {};
+  }
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view, std::string_view) override {}
   void end_step(std::optional<Groups>) override {}

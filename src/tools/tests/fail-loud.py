@@ -643,21 +643,29 @@ def presented(vulpen: str, folder: Path, samples: int = 1) -> str | None:
 
 
 def beside(vulpen: str, folder: Path) -> str | None:
-    """Why the window of a view that a view beside it takes, hosted after it, did not
-    reach that view's dispatch, pixel for pixel and drawn that frame, or why a save of
-    the view taking it named the window, which its manifest does not host (V03), or
-    None. Both views' folders in the build tree are links to the fixture's."""
-    stage, watch = "mistakes-stage", "mistakes-watch"
-    host = view_in(folder, "beside", HEAD + f'[view "{stage}"]\n[view "{watch}"]\n')
-    for name, node, text in ((stage, "scene", '[node "scene"]\nvertex_count = 6\n'),
-                             (watch, "look", LOOK.replace("Look", "Watch"))):
-        (host.parent / name).mkdir()
-        link_folder(host.parent / name / node, FIXTURE / node)
-        (host.parent / name / "view.vlp").write_text(HEAD + text, encoding="utf-8")
+    """Why the window of a view that an app beside it takes, hosted after it, did not
+    reach the app's dispatch, pixel for pixel and drawn that frame, or why a save of the
+    app named the window, which its manifest does not host (V03), or None. The app is of
+    a group of its own beside a library, as the ide is, since a project takes no window
+    beside it. Both views' folders in the build tree are links to the fixture's."""
+    stage, watch, group = "mistakes-stage", "mistakes-watch", "mistakes-apps"
+    host = view_in(folder, "beside", HEAD + f'[view "{stage}"]\n[view "{watch}"]\n'
+                   f'file = recipes/{group}/{watch}/view.vlp\n')
+    recipes = host.parent / "recipes"
+    (recipes / "vulpen" / "library").mkdir(parents=True)
+    taker = recipes / group / watch / "view.vlp"
+    for view, node, inside, text in (
+            (host.parent / stage / "view.vlp", "scene", host.parent / stage,
+             '[node "scene"]\nvertex_count = 6\n'),
+            (taker, "look", recipes / group, LOOK.replace("Look", "Watch"))):
+        view.parent.mkdir(parents=True)
+        link_folder(inside / node, FIXTURE / node)
+        view.write_text(HEAD + text, encoding="utf-8")
     script = host.parent / "lines.txt"
-    script.write_text(f"{watch}: connect stage {stage}: look.painted\n{watch}: view save\n",
-                      encoding="utf-8")
-    built = [mirror(vulpen).parent / name for name in (stage, watch)]
+    script.write_text(f"{watch}: connect stage {stage}: look.painted\n"
+                      f"{watch}: view save force\n", encoding="utf-8")
+    views = mirror(vulpen).parent
+    built = [views / stage, views / "library" / group]
     try:
         for link in built:
             link_folder(link, mirror(vulpen))
@@ -666,7 +674,7 @@ def beside(vulpen: str, folder: Path) -> str | None:
     finally:
         for link in built:
             link.unlink(missing_ok=True)
-    saved = (host.parent / watch / "view.vlp").read_text(encoding="utf-8")
+    saved = taker.read_text(encoding="utf-8")
     if code != 0 or problems(output) or f"{stage}:" in saved:
         return f"beside: expected each pixel scene drew that frame, and a save without it, got exit {code}:\n{output}\n{saved}"
     return None
