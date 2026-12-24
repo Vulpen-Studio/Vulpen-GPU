@@ -1,3 +1,5 @@
+// Longer than a file should be (CPP12): one engine file's cases, which one bench
+// builds, and a split would be a bench of its own.
 #include "runtime/Views.cpp"
 
 #include "baseclasses/Passes.h"
@@ -589,6 +591,23 @@ void cases(Bench &bench) {
             "#read tc/screen/picture",
             "tc: disconnect show",
             "view close force tc"});
+  });
+  // What the window shows does not rest (F-412). tc presents raster and holds the window,
+  // as the ide does with a project; then rc, beside both, takes raster's window too, as a
+  // project wired to show its neighbour. No connection takes tc's window, so no read of
+  // one could keep it awake: it runs on, and so raster does, which tc reads.
+  bench.check("Views.cpp/frames, what the window shows does not rest", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add tc ../triangle-compute/view.vlp",
+            "view add raster ../triangle/view.vlp",
+            "view add rc ../ray-cubes/view.vlp",
+            "tc: disconnect canvas",
+            "tc: connect show raster: screen.picture",
+            "rc: disconnect picture",
+            "rc: connect shown raster: screen.picture",
+            "#unread rc/screen/picture",
+            "#read rc/screen/picture"});
   });
   // As a frame cooks, a view resting wakes before it cooks once a view that cooked before
   // it reads its window, as the ide's pane does a project's in the frame that shows its
