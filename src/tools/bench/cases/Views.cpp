@@ -609,6 +609,25 @@ void cases(Bench &bench) {
             "#unread rc/screen/picture",
             "#read rc/screen/picture"});
   });
+  // Every view that takes a view's window gets its draws (F-413). tc and rc both take
+  // raster's, each into an image of its own; rc, which rests beside tc, runs while a view
+  // asks for an image of it, and then raster's draw goes into both images, before the
+  // work of either.
+  bench.check("Views.cpp/frames, two views taking one window", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "view add tc ../triangle-compute/view.vlp",
+            "view add rc ../ray-cubes/view.vlp",
+            "tc: disconnect canvas",
+            "tc: connect show raster: screen.picture",
+            "rc: disconnect picture",
+            "rc: connect shown raster: screen.picture",
+            "#image tc rc/tone.picture",
+            "#image tc rc/tone.picture",
+            "tc: disconnect show",
+            "#image tc rc/tone.picture"});
+  });
   // As a frame cooks, a view resting wakes before it cooks once a view that cooked before
   // it reads its window, as the ide's pane does a project's in the frame that shows its
   // desk, and so does the view it hosts, which rested as it did. tc hosted again comes
