@@ -15,6 +15,10 @@
 // of the one file that builds the part, as the class does.
 namespace {
 
+// "And to the angel of the church in Philadelphia write; These things saith he that is
+// holy, he that is true, he that hath the key of David, he that openeth, and no man
+// shutteth; and shutteth, and no man openeth;" Revelation 3:7
+
 constexpr std::size_t list_cells = 4; // the list's width past its longest label, in cells
 // After a press shut a list, its button's line came this many cooks later at most.
 constexpr std::uint64_t shut_cooks = 4;
