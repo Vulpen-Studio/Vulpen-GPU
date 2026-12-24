@@ -31,12 +31,9 @@ constexpr const char *validation_layer = "VK_LAYER_KHRONOS_validation";
 // How the instance extension of every kind of surface ends: VK_KHR_surface, and each
 // platform's, such as VK_KHR_xcb_surface.
 constexpr std::string_view surface_extension = "_surface";
-#ifdef NDEBUG
-constexpr bool validate = false;
-#else
-// Debug runs are checked when the layer is installed (RVK00).
-constexpr bool validate = true;
-#endif
+// A run is checked when its build asks for it, as a debug build and the live preset do
+// (VULPEN_VALIDATION), and the layer is installed (RVK00).
+constexpr bool validate = VP_VALIDATION;
 
 // Best first: the fastest device that meets the floor runs the view (C03).
 constexpr std::array preference{VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU,

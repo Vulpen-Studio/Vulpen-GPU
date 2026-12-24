@@ -72,7 +72,7 @@ With the [prerequisites](#prerequisites) below installed, on Linux:
 ```bash
 git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
 cd Vulpen
-./run.sh                 # builds the debug preset and opens the ide
+./run.sh                 # builds the live preset and opens the ide
 ```
 
 On Windows, in PowerShell:
@@ -80,7 +80,7 @@ On Windows, in PowerShell:
 ```powershell
 git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
 cd Vulpen
-.\run.ps1                # builds the debug preset and opens the ide
+.\run.ps1                # builds the live preset and opens the ide
 ```
 
 In the ide's terminal, type `view load ray-cubes`, then double-click a file in the graph to open it. Save a C++ or GLSL file, and the running project swaps the change in.
@@ -124,7 +124,7 @@ sudo apt install build-essential cmake python3 libvulkan-dev glslang-tools spirv
                  libwayland-dev libxkbcommon-dev xorg-dev libpulse-dev
 ```
 
-`sudo apt install vulkan-validationlayers` adds Vulkan's validation, which a debug build turns on when it finds it.
+`sudo apt install vulkan-validationlayers` adds Vulkan's validation, which `./run.sh` and a debug build turn on when they find it.
 
 Older releases, such as Ubuntu 22.04 and Debian 12, need a newer GCC beside their own (Ubuntu 22.04 a newer CMake too), named when a build folder is first configured: `CC=gcc-13 CXX=g++-13 ./run.sh`. On Ubuntu 22.04, GCC 13 comes from the toolchain PPA, and CMake from pip, into `~/.local/bin`, which must come before `/usr/bin` on the `PATH`:
 
@@ -249,7 +249,8 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 | `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | mirror cubes ray traced in compute shaders, three bounces deep: the project in the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
-| `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, in place of `debug` |
+| `./run.sh --debug …` | `.\run.ps1 --debug …` | the `debug` preset, unoptimized, for a debugger and checked containers, in place of `live`, which is optimized and swaps a saved node in while it runs |
+| `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, as it ships: every node linked in, and none swapped |
 | `./run.sh --install-desktop` | `.\run.ps1 --install-desktop` | Vulpen in the launcher, by its name and icon, which the dock and alt+tab show too; on Windows a Start menu entry, as `vulpen.exe` carries its icon itself. It writes the files it names, and nothing else |
 | `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, while `./run.sh` builds only `vulpen` and the projects it opens |
 | `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, since lavapipe cannot run it), and on Linux `asan` and `tsan` |

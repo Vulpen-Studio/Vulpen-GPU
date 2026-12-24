@@ -15,6 +15,11 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "live",
+      "inherits": "release",
+      "cacheVariables": { "VULPEN_LIVE": "ON", "VULPEN_VALIDATION": "ON" }
+    },
+    {
       "name": "asan",
       "inherits": "debug",
       "cacheVariables": { "VULPEN_SANITIZERS": "address,undefined" }
@@ -45,6 +50,7 @@
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug", "configuration": "Debug" },
     { "name": "release", "configurePreset": "release", "configuration": "Release" },
+    { "name": "live", "configurePreset": "live", "configuration": "Release" },
     { "name": "asan", "configurePreset": "asan", "configuration": "Debug" },
     { "name": "tsan", "configurePreset": "tsan", "configuration": "Debug" },
     { "name": "odd", "configurePreset": "odd", "configuration": "Debug" },

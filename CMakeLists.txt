@@ -114,6 +114,12 @@ elseif(NOT WIN32)
   target_compile_definitions(baseclasses PRIVATE SOKOL_DUMMY_BACKEND)
 endif()
 set_target_properties(baseclasses PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+# Vulkan's validation checks a run where its layer is installed (RVK00): a debug build's,
+# and the live preset's, which names it, as its release flags alone would leave it out.
+string(COMPARE EQUAL "${CMAKE_BUILD_TYPE}" Debug validation_default)
+option(VULPEN_VALIDATION "Check a run with Vulkan's validation layer, where installed"
+       ${validation_default})
+target_compile_definitions(baseclasses PRIVATE VP_VALIDATION=$<BOOL:${VULPEN_VALIDATION}>)
 
 # The runtime, the rest of the engine, is a library of objects too, for the same reason;
 # vulpen's main() only runs it (A04).
@@ -266,12 +272,15 @@ if(NOT MSVC AND NOT VULPEN_EXPORT) # it reads the objects with objdump
   # build makes as modules vulpen does not wait for.
   add_dependencies(globals vulpen vulpen_modules baseclasses-triangle barriers)
 endif()
+# The release preset's vulpen, the one that ships, is the one timed and pictured; the live
+# preset's, of the same flags, is neither.
+set(shipped "$<AND:$<CONFIG:Release>,$<NOT:$<BOOL:${VULPEN_LIVE}>>>")
 # It lists the files with git, and keeps the repository's records, which a download has
 # no history to keep them in; so do the README's pictures, after the tests.
 if(NOT archived AND NOT VULPEN_EXPORT)
   add_custom_target(statistics ALL
     COMMAND ${Python3_EXECUTABLE} ${tools}/fetch-statistics.py
-            "$<$<CONFIG:Release>:--binary;$<TARGET_FILE:vulpen>>"
+            "$<${shipped}:--binary;$<TARGET_FILE:vulpen>>"
     COMMAND_EXPAND_LISTS VERBATIM)
   add_dependencies(statistics vulpen)
 endif()
@@ -395,7 +404,7 @@ if(NOT archived AND NOT VULPEN_EXPORT)
   add_custom_target(images ALL
     COMMAND ${CMAKE_COMMAND} -E env ${pictures_driver}
             ${Python3_EXECUTABLE} ${tools}/update-readme-images.py
-            "$<$<CONFIG:Release>:--binary;$<TARGET_FILE:vulpen>>"
+            "$<${shipped}:--binary;$<TARGET_FILE:vulpen>>"
     COMMAND_EXPAND_LISTS VERBATIM)
   add_dependencies(images statistics)
 endif()

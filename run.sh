@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Build and run Vulpen: ./run.sh [--release] [--cli | --ide | --<project> | view.vlp]
-#                                 [vulpen's options], or ./run.sh --install-desktop
+# Build and run Vulpen: ./run.sh [--debug | --release] [--cli | --ide | --<project> |
+#                                 view.vlp] [vulpen's options], or ./run.sh --install-desktop
 set -euo pipefail
 shopt -s lastpipe # a pipe's last command runs in this shell, so what it reads stays
 
 default=--ide # what runs when no view is named; --cli runs the cli alone
 
-preset=debug
-if [[ ${1:-} == --release ]]; then preset=release; shift; fi
+# live is release's flags with the nodes swapped while vulpen runs, and Vulkan's validation
+# on; --debug builds unoptimized, for a debugger and checked containers, and --release as
+# it ships, every node linked in.
+preset=live
+if [[ ${1:-} == --debug || ${1:-} == --release ]]; then preset=${1#--}; shift; fi
 # Absolute, so the paths vulpen logs read whole, never through ./ (as run.ps1's).
 root=$(cd "$(dirname "$0")" && pwd)
 recipes=$root/src/runtime/recipes/vulpen

@@ -1,12 +1,14 @@
-# Build and run Vulpen: .\run.ps1 [--release] [--cli | --ide | --<project> | view.vlp]
-#                                  [vulpen's options], or .\run.ps1 --install-desktop
+# Build and run Vulpen: .\run.ps1 [--debug | --release] [--cli | --ide | --<project> |
+#                                  view.vlp] [vulpen's options], or .\run.ps1 --install-desktop
 $ErrorActionPreference = 'Stop'
 
 $default = '--ide' # what runs when no view is named; --cli runs the cli alone
 
-$preset = 'debug'
+# As run.sh's: live is release's flags with live swaps and validation, --debug and
+# --release name the other two.
+$preset = 'live'
 $rest = @($args)
-if ($rest.Count -gt 0 -and $rest[0] -eq '--release') { $preset = 'release'; $rest = @($rest | Select-Object -Skip 1) }
+if ($rest.Count -gt 0 -and @('--debug', '--release') -contains $rest[0]) { $preset = $rest[0].Substring(2); $rest = @($rest | Select-Object -Skip 1) }
 $recipes = Join-Path $PSScriptRoot 'src\runtime\recipes\vulpen'
 $projects = Join-Path $PSScriptRoot 'projects'
 # --install-desktop gives this checkout a Start menu entry, Vulpen with its icon, which
