@@ -1792,9 +1792,13 @@ std::string Text::unnamed_path(VP::Call &call, const VP_VIEW::Editor &editor) co
   const VP::View *const view =
       call.view(!project || *project == start_project ? std::string_view()
                                                       : std::string_view(*project));
-  const std::filesystem::path folder =
-      (view ? view->file : call.view().file).parent_path();
-  const std::vector<std::string> names = call.files().list(folder.string());
+  return stand_in(call.files(), (view ? view->file : call.view().file).parent_path());
+}
+
+// untitled-1 on in a folder: the first that no file there has and no editor holds.
+std::string Text::stand_in(VP::FilePort &files,
+                           const std::filesystem::path &folder) const {
+  const std::vector<std::string> names = files.list(folder.string());
   for (std::size_t number = 1;; ++number) {
     const std::string name = std::format("{}{}", unnamed_name, number);
     const std::string path = (folder / name).string();
@@ -1949,7 +1953,8 @@ void Text::name_files(VP::Cook &frame) {
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes
 // on showing where it went, so write saves it there, the param naming it there too; one
 // deleted with nothing typed closes, and one with changes stays, its text kept and its
-// tab marked deleted, which write force makes the file of again, and close force drops.
+// tab marked deleted, which write force makes the file of again, and close force drops,
+// until a file moved to its path takes its name.
 void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
   for (const VP::Moved &moved : files.moved())
     for (std::size_t at = _documents.size(); at-- > 0;) {
@@ -1971,6 +1976,15 @@ void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
           inside == "."
               ? moved.to
               : (std::filesystem::path(moved.to) / inside).lexically_normal().string();
+      // A path names one tab (A01): a file deleted with changes that stays open at the
+      // path this one takes has no name from here on, its text kept for write <file>.
+      const auto held = std::ranges::find(_documents, to, &Document::path);
+      if (held != _documents.end() && &*held != &document) {
+        held->path = stand_in(files, std::filesystem::path(to).parent_path());
+        held->unnamed = true;
+        held->gone = false;
+        held->watched = {};
+      }
       if (document.path == _file) {
         _file = to;
         commands.send(
