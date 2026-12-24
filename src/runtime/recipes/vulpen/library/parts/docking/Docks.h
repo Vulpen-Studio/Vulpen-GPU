@@ -29,6 +29,9 @@
 // function of the view, which reads none of the docking's own state.
 namespace {
 
+// "To him that overcometh will I grant to sit with me in my throne, even as I also
+// overcame, and am set down with my Father in his throne." Revelation 3:21
+
 // The inner nodes of the dock and panel components that take the Rect they lay out at
 // their area (Halves.h): a dock's split, which divides it, and a panel's bar, which cuts
 // the panel's tab strip off its top.

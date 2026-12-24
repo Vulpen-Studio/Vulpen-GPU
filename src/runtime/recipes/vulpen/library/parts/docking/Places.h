@@ -24,6 +24,9 @@
 // of its state.
 namespace {
 
+// "He is not here: for he is risen, as he said. Come, see the place where the Lord lay."
+// Matthew 28:6
+
 // The least share of the desk a panel seated beside another leaves of one it covers in
 // part: one it would leave less moves past it whole, so none is left a sliver.
 constexpr float least_left = 1.0f / 16;

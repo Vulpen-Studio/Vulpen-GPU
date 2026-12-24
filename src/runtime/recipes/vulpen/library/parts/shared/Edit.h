@@ -13,6 +13,9 @@
 
 namespace {
 
+// "I, even I, am he that blotteth out thy transgressions for mine own sake, and will not
+// remember thy sins." Isaiah 43:25
+
 // Text as it is typed: its rows, the caret, the selection and the edits to take back,
 // and what a key or typed text changes of them, apart from where it shows and what file
 // it is, so the editing is written once (C02) and a case can drive it with no editor.
