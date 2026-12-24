@@ -17,10 +17,11 @@
 
 // baseclasses/Engine.cpp: one frame of passes, headless (V07), on lavapipe, with
 // synchronization validation on (bench.py's layer settings), so a barrier missing
-// between a frame's clears, copies, dispatches and render passes shows in the row of the
-// frame that recorded it. The dispatch is wave's, bound as the schedule binds it: its two
-// floats and its buffer's address in its pass block. The window's frames are Swapchain's
-// case, under Xvfb.
+// around a frame's clears, copies and render passes shows in the row of the frame that
+// recorded it. What a dispatch reads and writes through its pass block the layer does
+// not see, so the rows count the barriers the engine placed before each pass (V10). The
+// dispatch is wave's, bound as the schedule binds it: its two floats and its buffer's
+// address in its pass block. The window's frames are Swapchain's case, under Xvfb.
 
 namespace VP::bench {
 
