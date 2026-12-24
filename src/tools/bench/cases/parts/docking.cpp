@@ -269,7 +269,9 @@ void cases(Bench &bench) {
     // where no node holds both.
     for (const auto &[first, second] : {std::pair<std::string_view, std::string_view>{
                                             "ide.desk.left", "ide.desk.right"},
-                                        {"ide.desk.left", "ide.tree"}}) {
+                                        {"ide.desk.left", "ide.tree"},
+                                        {"ide.tree", "other.tree"},
+                                        {"left", "right"}}) {
       std::vector<std::string> held;
       ::held_in(view,
                 {.area = {{std::string(first), std::string(::area_port)},

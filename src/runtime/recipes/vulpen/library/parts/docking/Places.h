@@ -357,7 +357,9 @@ void nest(const VP::View &view,
 }
 
 // What a content is, by name: each half's of a stack, else the innermost node holding
-// every port its room goes to, as ide.desks.ray-cubes for a desk's two.
+// every port its room goes to, as ide.desks.ray-cubes for a desk's two; none where no
+// node holds them all, the walk up ending at a top node, which parent_of leaves as it
+// is (F-410).
 void held_in(const VP::View &view,
              const Content &content,
              std::vector<std::string> &held) {
@@ -370,7 +372,7 @@ void held_in(const VP::View &view,
   std::string_view node = content.area.front().node;
   for (const VP::Endpoint &to : content.area)
     while (!node.empty() && !VP::within(to.node, node))
-      node = parent_of(node);
+      node = node.substr(0, node.find('.') == node.npos ? 0 : node.rfind('.'));
   if (!node.empty())
     held.emplace_back(node);
 }
@@ -443,8 +445,7 @@ bool holds_chats_alone(const VP::View &view, const VP_VIEW::Terminal &terminal) 
 // The param of a terminal's content naming the conversations its terminal holds a tab
 // of, as command-line.chats, which a copy leaves out, so a conversation has one tab.
 std::string chats_of(std::string_view terminal) {
-  return std::format(
-      "{}.{}", terminal.substr(parent_of(terminal).size() + 1), chats_param);
+  return std::format("{}.{}", short_name(terminal), chats_param);
 }
 
 // The conversations a terminal holds a tab of, as its chats param names them in the

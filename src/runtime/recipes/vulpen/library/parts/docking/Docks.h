@@ -428,7 +428,8 @@ VP::View inside_of(const VP::View &view, std::string_view parent) {
   return inside;
 }
 
-// The node a node is inside, as ide of ide.editor-panel; empty at the top.
+// The node a node is inside, as ide of ide.editor-panel; a node at the top is its own,
+// so a walk up by it ends by hand (F-410).
 std::string_view parent_of(std::string_view node) {
   return node.substr(0, std::min(node.rfind('.'), node.size()));
 }
