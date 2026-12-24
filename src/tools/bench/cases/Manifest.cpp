@@ -351,6 +351,18 @@ void cases(Bench &bench) {
       },
       domain::ViewFile{});
 
+  bench.check("Manifest.cpp/Manifest::app", [](Rows &rows) {
+    for (const char *const folder : {"src/runtime/recipes/vulpen/cli",
+                                     "src/runtime/recipes/vulpen/ide",
+                                     "src/runtime/recipes/vulpen/library",
+                                     "src/runtime/recipes/vulpen/library/parts/mesh",
+                                     "src/runtime/recipes/custom/mine",
+                                     "projects/wave"})
+      rows.row(
+          std::format("{} -> {}",
+                      folder,
+                      Manifest::app(View{.file = rows.repo() / folder / manifest_file})));
+  });
   bench.sweep("Manifest.cpp/listed", listed, domain::Name{});
   bench.sweep("Manifest.cpp/runs", runs);
   bench.sweep(

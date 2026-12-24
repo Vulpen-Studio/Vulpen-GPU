@@ -219,7 +219,8 @@ void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
             Level level = Level::error,
-            const std::vector<std::string_view> &parts = {}) {
+            const std::vector<std::string_view> &parts = {},
+            std::string_view start = "wave/view.vlp") {
   on_window(rows, [&](Gpu &, const Window &window) {
     const std::filesystem::path folder = planted(rows, tree);
     // The library's parts named, as built, for an app's nodes of those recipes to bind.
@@ -239,7 +240,7 @@ void framed(Rows &rows,
         rows.quiet([&] { return std::make_unique<Session>(*stage, debug_mirror(rows)); });
     const std::string started = rows.quiet([&] {
       try {
-        run->start(*stage, folder / "wave" / "view.vlp");
+        run->start(*stage, folder / start);
         return std::string("started");
       } catch (...) {
         return thrown();
@@ -298,13 +299,15 @@ void framed(Rows &rows,
         Files::save(folder / "restart.log", replayed);
         run.reset();
         run = std::make_unique<Session>(*stage, debug_mirror(rows));
-        run->start(*stage, folder / "wave" / "view.vlp");
+        run->start(*stage, folder / start);
         run->commands.source(folder / "restart.log", true);
         run->views->take_save_points(saved);
         return " -> " + listed(replayed);
       } else if (line == "#aside")
         // The lines an ending nobody answered sets aside (Runtime::set_aside).
         return " -> " + listed(run->views->unsaved(folder, true));
+      else if (line == "#pictured")
+        return std::format(" -> {}", run->views->pictured());
       else if (line.starts_with("#connections ")) {
         // "#connections view": a hosted view's connections, in its order.
         ViewLookup &lookup = *run->views;
@@ -793,6 +796,32 @@ void cases(Bench &bench) {
            Level::warn,
            {"join"});
   });
+  // A picture of a person's shows while a view runs that is none of vulpen's own apps:
+  // not in the app started alone, nor beside a project resting as the panel that takes
+  // its window reads nothing; the project shown again, or a part run as a view, is one.
+  bench.check("Views.cpp/frames, apps alone and pictures of a person's", [](Rows &rows) {
+    const std::string head = "[manifest]\nversion = 1\n";
+    framed(rows,
+           {"recipes/vulpen/app/view.vlp=" + head,
+            "recipes/vulpen/panel/view.vlp=" + head + "\n[node \"b\"]\nrecipe = join\n"},
+           {"#pictured",
+            "view add panel ../recipes/vulpen/panel/view.vlp",
+            "#pictured",
+            "view add raster ../triangle/view.vlp",
+            "#connect panel show raster: b.first",
+            "#pictured",
+            "#unread panel/b/first",
+            "#pictured",
+            "#read panel/b/first",
+            "#pictured",
+            "view close raster",
+            "#pictured",
+            "view add part ../recipes/vulpen/library/parts/join/view.vlp",
+            "#pictured"},
+           Level::error,
+           {"join"},
+           "recipes/vulpen/app/view.vlp");
+  });
   // An image shown in a view's window's place runs only the nodes it needs, back along
   // the connections: ray-cubes' tone, which the rays' dispatches before it feed; the
   // fail-loud view's paint, a draw another node samples; and an image its C++ fills,
@@ -885,6 +914,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, an app's manifest read again",
+                               "Views.cpp/frames, apps alone and pictures of a person's",
                                "Views.cpp/frames, images shown and cleared",
                                "Views.cpp/frames, another view's image asked",
                                "Views.cpp/frames, an image asked round a cycle",

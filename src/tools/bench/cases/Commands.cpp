@@ -530,6 +530,28 @@ void cases(Bench &bench) {
                          escaped(here(tree_of(folder), folder))));
   });
 
+  // Whether a person's line ran this frame, refused or not, which keeps a window from
+  // idling; one a node sends does not.
+  bench.check("Commands.cpp/Commands::typed", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::string said = rows.quiet([&] {
+      Port port;
+      std::string text = std::format("before any: {}\n", port.port.typed());
+      port.port.send("node add a lamp");
+      text += std::format("a node's line: {}\n", port.port.typed());
+      port.port.send_typed("node add b lamp", folder.string());
+      text += std::format("a line typed: {}\n", port.port.typed());
+      port.port.frame();
+      text += std::format("the frame after: {}\n", port.port.typed());
+      port.port.send_typed("no such line", folder.string());
+      text += std::format("one refused: {}\n", port.port.typed());
+      return text;
+    });
+    for (const auto piece : std::views::split(said, '\n'))
+      if (const std::string row(piece.begin(), piece.end()); !row.empty())
+        rows.row(row);
+  });
+
   // What the log keeps: each line a group, a part's answer joining the line it answers
   // within three frames, an undo taking a group back and a redo bringing it again, but
   // for what it kept of a view its step leaves apart, unless that hosted a view or let

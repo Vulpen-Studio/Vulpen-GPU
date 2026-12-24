@@ -1345,10 +1345,13 @@ the first let go, the second holding it -> beside another
 colors -> false; columns -> 80
 
 ## Platform.cpp/Window
+closed as it waits -> the next poll says so true, the one after false
 copy, then clipboard -> "copied \xc3\xa9"
 made 640x480 -> size 640x480
 poll with nothing sent -> open true
 the device goes -> done
+wait with an event sent -> at once true
+wait with nothing sent -> as long as given true
 
 ## Platform.cpp/Window, its desktop calls
 fullscreen false -> done; on a monitor false, size 640x480

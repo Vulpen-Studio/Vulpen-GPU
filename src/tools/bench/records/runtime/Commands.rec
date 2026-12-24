@@ -326,6 +326,13 @@ none -> throws "<here>/s: cannot be read"; handed nothing; asked nothing; log ""
 quit in the middle -> answers ""; handed ["one"]; asked nothing; log ""
 two lines -> answers ""; handed ["one"] ["a", "lamp"]; asked nothing; log "node add a lamp\n"
 
+## Commands.cpp/Commands::typed
+a line typed: true
+a node's line: false
+before any: false
+one refused: true
+the frame after: false
+
 ## Commands.cpp/a command several nodes register
 : zoom x -> answers "ran for the app\n"; handed nothing; asked nothing; log ""
 an app's node's then an app's node's: the second throws "command `twice <value>` registers twice"

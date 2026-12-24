@@ -31,7 +31,7 @@ save the view twice -> done; then [game/, game/n/, game/n/N.comp=main, game/save
 10 the focus lost with nothing held: reads [focus up]
 
 ## Ports.cpp/axes, window lines and sound, with no window
-a frame of 4: 4 frames
+a frame of 4: 4 frames, silent true
 attached to no window, a title set: done
 input axis gamepad_a 0 0 -> refused: gamepad_a is no axis: an axis is gamepad_left or gamepad_right, a stick, or gamepad_left_trigger or gamepad_right_trigger
 input axis gamepad_left 0.5 -1 -> 
@@ -41,7 +41,7 @@ input axis gamepad_left_trigger 0.5 0.5 -> refused: gamepad_left_trigger 0.5 0.5
 input axis gamepad_right_trigger -0.1 0 -> refused: gamepad_right_trigger -0.1 0: a stick's x and y go from -1 to 1, a trigger's x from 0 to 1, its y 0
 input axis gamepad_right_trigger 1 0 -> 
 played, after the next frame started: 0.5 -0.25 1 -1 0 0 0.5 0.5; it holds 2 frames
-the frame after: game's a reads [axis "gamepad_left" (0.5,-1), axis "gamepad_right_trigger" (1,0)]
+the frame after: game's a reads [axis "gamepad_left" (0.5,-1), axis "gamepad_right_trigger" (1,0)]; heard true, before false
 the speakers said: nothing
 window fullscreen off -> refused: unknown command window fullscreen off; the commands window starts are window pointer free, window pointer ignore, window pointer lock, window title <value>...
 window fullscreen on -> refused: unknown command window fullscreen on; the commands window starts are window pointer free, window pointer ignore, window pointer lock, window title <value>...
@@ -49,6 +49,7 @@ window pointer free -> freed the pointer; no window is open, so it waits for one
 window pointer ignore -> made the window ignore the desktop's pointer; no window is open, so it waits for one
 window pointer lock -> locked the pointer in the window; no window is open, so it waits for one
 window title a  named window -> named the window a named window; no window is open, so it waits for one
+with sound added: silent false
 
 ## Ports.cpp/checked_button
 (" 1") -> throws runtime_error: " 1 is no button: a button is left, right or middle"

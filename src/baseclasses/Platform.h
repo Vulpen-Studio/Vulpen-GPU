@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <chrono>
 #include <cstddef>
 #include <ctime>
 #include <filesystem>
@@ -250,6 +251,10 @@ public:
   // Hands on the events since the last call; false when the window was asked to close
   // since then. It stays open, so the caller may refuse.
   bool poll(WindowInput &input) const;
+  // Waits until the desktop sends the window something, and hands it on, or most at
+  // most. A press of the close button stays for the next poll to answer, and a gamepad's
+  // move wakes nothing, as no desktop sends one.
+  void wait(WindowInput &input, std::chrono::nanoseconds most) const;
   // In pixels; zero while the window is minimized.
   VkExtent2D size() const;
   // The text the system's clipboard holds, empty when it holds none. Its owner may take

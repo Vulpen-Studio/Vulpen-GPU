@@ -561,6 +561,12 @@ bool Views::pull(const Unread &unread, bool rebuilt, bool framed) {
   return changed;
 }
 
+bool Views::pictured() const {
+  return std::ranges::any_of(_hosted, [](const std::unique_ptr<Hosted> &hosted) {
+    return !hosted->removed && !hosted->resting && !Manifest::app(hosted->current());
+  });
+}
+
 // As rests decides, with the reads of the views before it in the order hosted, whose
 // schedules cooked this frame before its own; a view after it read nothing yet. So a view
 // a host hosts, resting as its host did, wakes once the host woke before it.

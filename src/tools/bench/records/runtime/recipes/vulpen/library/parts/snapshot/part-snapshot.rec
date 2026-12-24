@@ -20,6 +20,12 @@ frame 13: shoots 0; logged ["info: saved <here>/a.png"]; files a.png 2 by 1: (25
 frame 14: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
 no file named: frame 20: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
 
+## Snapshot.cpp/Snapshot::cook, frames passed over
+frame 10: shoots 0; logged []; files none
+frame 22: shoots 1; logged []; files none
+frame 34: shoots 0; logged ["info: saved <here>/a.png"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+frame 46: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+
 ## Snapshot.cpp/Snapshot::cook, no file named
 frame 0: shoots 0; logged []; files none
 frame 1: shoots 0; logged []; files none

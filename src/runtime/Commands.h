@@ -239,6 +239,8 @@ public:
   // Before a frame cooks: what the log printed since the frame before is what nodes
   // read in this one, and the frame's holds start anew.
   void frame();
+  // Whether a line a person or an agent typed ran since; one a node sends is none.
+  bool typed() const;
   // A node's Cook::hold: work the end of the run would lose, which quit refuses for while
   // a node held it this frame or the one before, naming the node and what, as view close
   // does for a node of the view it closes.
@@ -381,6 +383,7 @@ private:
   std::optional<std::size_t> _answered;
   std::uint64_t _answered_frame = 0;
   std::uint64_t _frames = 0;
+  bool _typed = false;        // a typed line ran this frame
   bool _answers_undo = false; // the frames since are an undo's or a redo's
   bool _joining = false;      // the line about to run joins _answered's group
   bool _discarding = false;   // the line running keeps nothing

@@ -748,6 +748,14 @@ void Ports::start_sound(std::size_t frames) {
   _sound.assign(frames * channels, 0.0f);
 }
 
+bool Ports::heard() const {
+  return !_events.empty() || !_keys.empty();
+}
+
+bool Ports::silent() const {
+  return std::ranges::all_of(_sound, [](float sample) { return sample == 0.0f; });
+}
+
 // Clamped, as each GPU or sound card would wrap or clip a sum past 1 its own way; a
 // sample no number holds plays as silence (C01).
 void Ports::play_sound() {

@@ -1596,6 +1596,12 @@ bool Window::poll(WindowInput &input) const {
   return !asked;
 }
 
+void Window::wait(WindowInput &input, std::chrono::nanoseconds most) const {
+  glfwSetWindowUserPointer(_window, &input);
+  glfwWaitEventsTimeout(std::chrono::duration<double>(most).count());
+  glfwSetWindowUserPointer(_window, nullptr);
+}
+
 VkExtent2D Window::size() const {
   int width = 0;
   int height = 0;

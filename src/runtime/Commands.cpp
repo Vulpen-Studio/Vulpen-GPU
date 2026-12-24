@@ -816,11 +816,16 @@ void Commands::switch_to(std::string_view name) {
 
 void Commands::frame() {
   ++_frames;
+  _typed = false;
   _logged_count = _log.take(_logged);
   std::swap(_holds, _held);
   _holds.count = 0;
   std::swap(_reading, _read);
   _reading.count = 0;
+}
+
+bool Commands::typed() const {
+  return _typed;
 }
 
 void Commands::Holds::add(std::string_view first,
@@ -936,8 +941,10 @@ const std::optional<std::string> &Commands::refused_piped() const {
 // sets a run up, as a restart's does (V08).
 std::string Commands::answer(std::string_view line, std::string_view folder, bool typed) {
   const std::size_t from = _session.size();
-  if (typed)
+  if (typed) {
+    _typed = true;
     _log.apart();
+  }
   // A step of its own, refused or not, as a refused line may have run edits before the
   // one refused; a line a step's line runs is part of that step. It is the view's the
   // line names, as each view keeps its own.

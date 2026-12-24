@@ -95,6 +95,12 @@ constexpr auto press_interval = std::chrono::milliseconds(500);
 // How often the run's end looks whether the live build it waits for ended, which takes
 // seconds: often enough that the wait adds nothing a person notices.
 constexpr auto build_poll = std::chrono::milliseconds(50);
+// With no input this long, a window showing the apps' own panels alone, as the ide with
+// no project's picture in it, idles: a frame each idle period, so the GPU, the desktop
+// and a battery rest, and what comes by itself, as an answer or a build's end, still
+// shows as it comes. Longer than any glide the parts make.
+constexpr auto idles_after = std::chrono::seconds(10);
+constexpr auto idle_period = std::chrono::milliseconds(200);
 constexpr float press_reach = 6.0f; // pixels, either way
 
 // Width x height, as 1280x720; a refusal names the whole of it.
@@ -569,6 +575,7 @@ private:
   // Every view's, in the order a frame runs them; the passes are gathered only when a
   // schedule changed, so a frame allocates nothing for them (CPP10).
   std::vector<Pass> _passes;
+  bool _pictured = true; // Views::pictured, as gathered
   std::vector<VkBuffer> _clears;
   std::vector<Copy> _copies;
 };
@@ -858,6 +865,8 @@ void Runtime::loop() {
         return _ports.was_unread(view, node, port);
       };
   std::uint64_t frames = 0;
+  auto heard = started;     // when input came last, the start counting as some
+  std::uint64_t passed = 0; // the frames' numbers an idling window drew none for
   for (; !_commands.quitting() && (_options.frames == 0 || frames < _options.frames);
        ++frames) {
     // A stop from outside, as Ctrl+C or a shutdown asks one, ends the run as nobody
@@ -940,13 +949,27 @@ void Runtime::loop() {
     _engine->run(
         _clears, _copies, _passes, frame, seconds, {cursor.x, cursor.y}, _options.size);
     _ports.play_sound();
-    next = std::max(next + period, std::chrono::steady_clock::now());
+    const auto now = std::chrono::steady_clock::now();
+    if (_ports.heard() || _commands.typed())
+      heard = now;
+    next = std::max(next + period, now);
     std::this_thread::sleep_until(next);
+    // Whatever the desktop sends ends the wait. The frames' number goes on by those not
+    // drawn, so its seconds stay true; a run of --frames, unpaced or with no window
+    // never idles, so a replay's frames are as they were (C01, V08).
+    if (_window && !_pictured && _options.frames == 0 && period.count() > 0 &&
+        period < idle_period && now - heard >= idles_after && _ports.silent()) {
+      _window->wait(_feed, idle_period - period);
+      const std::int64_t over = (std::chrono::steady_clock::now() - next) / period;
+      next += over * period;
+      frames += static_cast<std::uint64_t>(over);
+      passed += static_cast<std::uint64_t>(over);
+    }
   }
   const std::chrono::duration<double> ran = std::chrono::steady_clock::now() - started;
   _log.write(Level::info,
              Tag::run,
-             std::format("ran {} frames in {:.2f} s", frames, ran.count()));
+             std::format("ran {} frames in {:.2f} s", frames - passed, ran.count()));
   // The run lasts the frames --frames asked, as asked: each project's files stay as the
   // session left them, but what a node held is lost, which the run names.
   if (_options.frames != 0 && frames == _options.frames && !_commands.quitting())
@@ -1229,6 +1252,7 @@ void Runtime::name_window() {
 void Runtime::gather() {
   _passes.clear();
   _views->gather(_passes);
+  _pictured = _views->pictured();
   if (_live)
     _live->watch(_views->roots());
 }

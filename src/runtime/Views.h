@@ -95,6 +95,10 @@ public:
   // more than once before the frame that follows cooks. True when what runs changed, so
   // the passes are gathered again.
   bool pull(const Unread &unread, bool rebuilt, bool framed);
+  // Whether what runs shows a picture of a person's: a view that does not rest and is
+  // none of vulpen's own apps, as a project, or a recipe run as a view, is. With none,
+  // the apps' panels are all a frame draws.
+  bool pictured() const;
   // As a frame cooks, before next cooks: its view, resting while its host runs, wakes
   // once a view that cooked before it this frame read its window, as the ide does a
   // project's in the frame that shows its desk, so that frame draws it anew rather than

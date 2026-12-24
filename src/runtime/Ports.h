@@ -103,6 +103,10 @@ public:
   // open as a node first adds to it while a window is open.
   void start_sound(std::size_t frames);
   void play_sound();
+  // Once the frame cooked: whether a person gave it input, in the window or a key at the
+  // terminal, or the input command did; and whether it makes no sound.
+  bool heard() const;
+  bool silent() const;
   std::size_t frames() const override;
   void add(std::span<const float> samples) override;
   std::span<const float> played() const override;

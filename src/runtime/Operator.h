@@ -661,6 +661,8 @@ public:
   template <class T> bool empty(Texture<T> texture) const {
     return image_empty(texture.index);
   }
+  // The frame's number. A node may miss some, as while its view rests or an idling window
+  // passes frames over, so one waits for a number by >=, never by ==.
   virtual std::uint64_t index() const = 0;
   // The window's size in pixels, or without one the size --size gives, which the frame
   // block's resolution follows, so C++ lays out what shaders draw; zero without either.

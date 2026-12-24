@@ -460,6 +460,28 @@ void cases(Bench &bench) {
       } input;
       const bool open = window.poll(input);
       rows.row(std::format("poll with nothing sent -> open {}", open));
+      // Until the desktop sends something, or the time it was given.
+      const auto waited = [&](std::chrono::milliseconds most) {
+        const auto from = std::chrono::steady_clock::now();
+        window.wait(input, most);
+        return std::chrono::steady_clock::now() - from;
+      };
+      constexpr std::chrono::milliseconds most(100);
+      bool whole = false;
+      for (int time = 0; time < 5 && !whole; ++time)
+        whole = waited(most) >= most;
+      rows.row(std::format("wait with nothing sent -> as long as given {}", whole));
+      glfwPostEmptyEvent();
+      rows.row(std::format("wait with an event sent -> at once {}",
+                           waited(std::chrono::seconds(20)) < std::chrono::seconds(10)));
+      glfwSetWindowShouldClose(window.*reach(WindowHandle{}), GLFW_TRUE);
+      waited(std::chrono::milliseconds(1));
+      const bool kept = !window.poll(input);
+      const bool after = !window.poll(input);
+      rows.row(std::format("closed as it waits -> the next poll says so {}, the one "
+                           "after {}",
+                           kept,
+                           after));
     });
   });
   takes_the_main_thread(bench, "Platform.cpp/Window");

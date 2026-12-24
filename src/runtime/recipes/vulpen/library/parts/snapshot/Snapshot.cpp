@@ -77,9 +77,9 @@ class Snapshot final : public VP::Operator {
       _due = frame.index() + _wait;
       _taken = 0;
     }
-    if (_shot && frame.index() == *_shot + 1)
+    if (_shot && frame.index() > *_shot)
       save(frame);
-    const bool shoots = _due == frame.index();
+    const bool shoots = _due && frame.index() >= *_due;
     frame.set(_shoot, static_cast<std::uint32_t>(shoots));
     if (shoots)
       shoot(frame);

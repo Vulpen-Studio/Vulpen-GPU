@@ -40,6 +40,8 @@ public:
   // The folder a view's files are in, which the live scan watches: the view's own, or
   // every recipe's, the library's and the apps', for a recipe or an app run as a view.
   static std::filesystem::path root(const View &view);
+  // Whether it is one of vulpen's own apps, as the cli or the ide.
+  static bool app(const View &view);
 };
 
 // The library's recipes as flatten unfolded them, each with the times its manifest, its

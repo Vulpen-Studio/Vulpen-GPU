@@ -139,6 +139,14 @@ void cases(Bench &bench) {
     rows.row("no file named: " + frame.cooked(20, rows));
   });
 
+  // The frames' numbers passed over, as a window idles: shot at the first frame past its
+  // wait, and saved at the next.
+  bench.check("Snapshot.cpp/Snapshot::cook, frames passed over", [](Rows &rows) {
+    Framed frame(rows, lone("a.png"));
+    for (const std::uint64_t index : {10, 22, 34, 46})
+      rows.row(frame.cooked(index, rows));
+  });
+
   // No file named, nothing shot, however many frames go by.
   bench.check("Snapshot.cpp/Snapshot::cook, no file named", [](Rows &rows) {
     Framed frame(rows, {{"frames", "1"}, {"wait", "1"}});

@@ -312,11 +312,16 @@ void cases(Bench &bench) {
         } catch (const std::exception &refused) {
           text += std::format("{} -> refused: {}\n", line, refused.what());
         }
+      const bool before = rig.ports.heard();
       rig.ports.frame();
-      text += std::format("the frame after: game's a reads {}\n", rig.read("game", "a"));
+      text += std::format("the frame after: game's a reads {}; heard {}, before {}\n",
+                          rig.read("game", "a"),
+                          rig.ports.heard(),
+                          before);
       SoundPort &sound = rig.ports;
       rig.ports.start_sound(4);
-      text += std::format("a frame of 4: {} frames\n", sound.frames());
+      text += std::format(
+          "a frame of 4: {} frames, silent {}\n", sound.frames(), rig.ports.silent());
       const std::array<float, 10> first{0.25f,
                                         -0.5f,
                                         2.0f,
@@ -329,6 +334,7 @@ void cases(Bench &bench) {
                                         9.0f};
       sound.add(first);
       sound.add(std::array<float, 2>{0.25f, 0.25f});
+      text += std::format("with sound added: silent {}\n", rig.ports.silent());
       rig.ports.play_sound();
       rig.ports.start_sound(2);
       std::string played;

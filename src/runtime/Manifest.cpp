@@ -837,6 +837,11 @@ std::filesystem::path Manifest::root(const View &view) {
   return library_of(view.file).value_or(view.file.parent_path());
 }
 
+bool Manifest::app(const View &view) {
+  return library_of(view.file) &&
+         view.file.parent_path().parent_path().filename() == vulpen_group;
+}
+
 Recipes::Recipes() = default;
 Recipes::~Recipes() = default;
 

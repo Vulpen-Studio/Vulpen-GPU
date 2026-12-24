@@ -1,5 +1,13 @@
 # The rows of src/runtime/Manifest.h and src/runtime/Manifest.cpp, a call each (src/tools/bench/bench.py).
 
+## Manifest.cpp/Manifest::app
+projects/wave -> false
+src/runtime/recipes/custom/mine -> false
+src/runtime/recipes/vulpen/cli -> true
+src/runtime/recipes/vulpen/ide -> true
+src/runtime/recipes/vulpen/library -> false
+src/runtime/recipes/vulpen/library/parts/mesh -> false
+
 ## Manifest.cpp/Manifest::empty
 (path "\xc3\xa9/view.vlp") -> "{view \"\\xc3\\xa9\" nodes [] connections [] children []}"
 (path "a b/view.vlp") -> "{view \"a b\" nodes [] connections [] children []}"
