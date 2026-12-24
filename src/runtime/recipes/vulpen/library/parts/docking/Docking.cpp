@@ -87,8 +87,8 @@ using VP_VIEW::Seated;
 // moves.
 struct Seam {
   std::string split;
-  VP_VIEW::Rect area;
-  VP_VIEW::Rect whole;
+  VP_VIEW::Rect area{};
+  VP_VIEW::Rect whole{};
   glm::length_t along = 0;
   float ratio = 0.0f;
   bool counts_whole = false; // its whole connected

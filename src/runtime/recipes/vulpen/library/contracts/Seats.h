@@ -36,10 +36,10 @@ inline constexpr float edge_share = 0.25f;
 // splits it.
 struct Seated {
   std::string panel;
-  Rect area;
-  Rect strip;
-  Rect close;
-  Rect plus;
+  Rect area{};
+  Rect strip{};
+  Rect close{};
+  Rect plus{};
   std::size_t listed = 0;
   std::string kind;
   std::string reader;
@@ -53,7 +53,7 @@ struct Seated {
 // long the bar's strip is now and while it shows, in pixels, between which a drag moves
 // the seam, and the bar with its size now and while it shows, in rows, as a line sets it.
 struct Parting {
-  Rect seam;
+  Rect seam{};
   std::int32_t strip = 0;
   std::int32_t shown = 0;
   std::string bar;
@@ -81,7 +81,7 @@ struct Grabbed {
 // above the area; whether its list shows, when a press only shuts that; the node a line
 // gave the pointer; and how often it cooked.
 struct Seats {
-  Rect area;
+  Rect area{};
   glm::uvec2 cell{};
   std::string outermost;
   std::vector<Seated> seated;

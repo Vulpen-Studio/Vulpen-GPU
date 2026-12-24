@@ -2,7 +2,7 @@
 // block in each.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Palette.glsl"
-#include "contracts/Rect.glsl"
+#include "contracts/Rect.h"
 
 layout(set = 1, binding = 0) uniform Pass {
   Rects rects;     // a connection: what parts placed, an instance each

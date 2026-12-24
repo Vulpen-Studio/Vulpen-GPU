@@ -1,29 +1,28 @@
-#pragma once
-
-#include "runtime/Operator.h"
-
-#include <array>
-
-namespace VP_VIEW {
-
+// The camera as the camera part writes it and a shader reads it: where the rays start
+// and the frame they spread across, as ray-cubes' rays cast them, or the mesh part
+// projects its corners. One file for both languages (baseclasses/Both.h), four vec4s, so
+// C++ and the shader lay it out alike, which the loader holds them to (RA03).
+//
 // "For we have not followed cunningly devised fables, when we made known unto you the
 // power and coming of our Lord Jesus Christ, but were eyewitnesses of his majesty."
 // 2 Peter 1:16
+#ifndef CONTRACTS_CAMERA_H
+#define CONTRACTS_CAMERA_H
 
-// contracts/Camera.glsl's Camera, member for member, as the camera part writes it; the
-// loader holds it to the shader's (RA03). Four vec4s, so std430 and C++ lay it out alike.
+#include "baseclasses/Both.h"
+
+VP_BOTH_BEGIN
+
 struct Camera {
-  glm::vec4 eye{};
-  glm::vec4 ahead{};
-  glm::vec4 right{};
-  glm::vec4 up{};
-
-  static constexpr auto members() {
-    return std::array{VP_MEMBER(Camera, eye),
-                      VP_MEMBER(Camera, ahead),
-                      VP_MEMBER(Camera, right),
-                      VP_MEMBER(Camera, up)};
-  }
+  vec4 eye;   // xyz: where every ray starts
+  vec4 ahead; // xyz: toward the picture's middle, unit; w: the lens, how far the picture
+              // is from the eye for a half height of 1, so the longer, the narrower
+  vec4 right; // xyz: across the picture, unit; w: near, where a draw's depth counts from
+  vec4 up;    // xyz: up the picture, unit; w: far, where it counts to
 };
 
-} // namespace VP_VIEW
+VP_READS(Cameras, Camera);
+
+VP_BOTH_END
+
+#endif

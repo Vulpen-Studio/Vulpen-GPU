@@ -43,9 +43,9 @@ constexpr std::array<std::string_view, 2> half_ports{"first", "second"};
 constexpr std::string_view whole_port = "whole";
 
 struct Halves {
-  VP_VIEW::Rect first;
-  VP_VIEW::Rect seam;
-  VP_VIEW::Rect second;
+  VP_VIEW::Rect first{};
+  VP_VIEW::Rect seam{};
+  VP_VIEW::Rect second{};
 };
 
 // The area from start along the axis, length long, and whole across it. Added in 64

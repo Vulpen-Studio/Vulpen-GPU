@@ -19,7 +19,7 @@ struct Pointed {
   bool parting = false;
   std::optional<Rect> drop;
   std::string tip;
-  Rect tipped;
+  Rect tipped{};
 };
 
 } // namespace VP_VIEW

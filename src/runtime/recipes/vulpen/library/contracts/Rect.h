@@ -1,37 +1,39 @@
-#pragma once
-
-#include "runtime/Operator.h"
-
-#include <array>
-#include <cstdint>
-#include <vector>
-
-namespace VP_VIEW {
-
+// A rectangle in pixels, offset and extent as VkRect2D names them, and the palette role
+// it is drawn in, or a blend of two, and how clear it is, so what lies under it shows
+// through. The part that places a thing writes its Rect once, and drawing and hit testing
+// read that same Rect, so what is drawn is what is clicked. One file for both languages
+// (baseclasses/Both.h): C++ writes this struct and the shaders read it, 32 bytes a Rect,
+// which the loader holds them to (RA03). So it names no values: Rect{} is the empty one,
+// and one declared bare holds whatever lay there.
+//
 // "Wherefore also it is contained in the scripture, Behold, I lay in Sion a chief corner
 // stone, elect, precious: and he that believeth on him shall not be confounded."
 // 1 Peter 2:6
+#ifndef CONTRACTS_RECT_H
+#define CONTRACTS_RECT_H
 
-// contracts/Rect.glsl's Rect, member for member, as C++ writes it; the loader holds it
-// to the shader's (RA03). std430 aligns it as its ivec2, so a list of them steps 32
-// bytes.
-struct alignas(8) Rect {
-  glm::ivec2 offset{};
-  glm::uvec2 extent{};
-  std::uint32_t role = 0;
-  std::uint32_t blend_role = 0;
-  float blend = 0.0f;
-  float clear = 0.0f;
+#include "baseclasses/Both.h"
 
-  static constexpr auto members() {
-    return std::array{VP_MEMBER(Rect, offset),
-                      VP_MEMBER(Rect, extent),
-                      VP_MEMBER(Rect, role),
-                      VP_MEMBER(Rect, blend_role),
-                      VP_MEMBER(Rect, blend),
-                      VP_MEMBER(Rect, clear)};
-  }
+VP_BOTH_BEGIN
+
+struct Rect {
+  ivec2 offset;    // its top left, in pixels from the window's top left
+  uvec2 extent;    // its width and height, in pixels
+  uint role;       // as contracts/Palette.h names the roles
+  uint blend_role; // a second role, which its color blends toward
+  float blend;     // how far: none at 0, all of it at 1
+  float clear;     // how much of what lies under it shows through: none at 0, all at 1
 };
+
+VP_READS(Rects, Rect);
+
+VP_BOTH_END
+
+#ifdef __cplusplus
+
+#include <vector>
+
+namespace VP_VIEW {
 
 // Rects one C++ node hands another, as a list hands hit the rows it shows.
 using Rects = std::vector<Rect>;
@@ -45,3 +47,7 @@ inline bool contains(const Rect &rect, glm::vec2 point) {
 }
 
 } // namespace VP_VIEW
+
+#endif
+
+#endif

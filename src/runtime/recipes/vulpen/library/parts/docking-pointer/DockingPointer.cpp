@@ -43,7 +43,7 @@ constexpr std::uint64_t rest_frames = 48;
 struct Drop {
   std::string_view target;
   std::string_view side;
-  VP_VIEW::Rect place;
+  VP_VIEW::Rect place{};
 };
 
 // The part of a place a panel dropped at a side takes, the share given, or all of it, as

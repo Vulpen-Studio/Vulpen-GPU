@@ -2,7 +2,7 @@
 // block in each.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Font.glsl"
-#include "contracts/Label.glsl"
+#include "contracts/Label.h"
 #include "contracts/Palette.glsl"
 
 layout(set = 1, binding = 0) uniform Pass {

@@ -2,7 +2,7 @@
 // block in each.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Palette.glsl"
-#include "contracts/Rect.glsl"
+#include "contracts/Rect.h"
 
 layout(set = 1, binding = 0) uniform Pass {
   Rects ground;    // from its C++: its area, in the role of the ground's lines, then

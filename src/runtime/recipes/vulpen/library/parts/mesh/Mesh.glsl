@@ -1,8 +1,8 @@
 // The pass block both of the mesh's shaders include, so the loader finds the same block
 // in each.
 #include "baseclasses/GpuLayout.glsl"
-#include "contracts/Camera.glsl"
-#include "contracts/Mesh.glsl"
+#include "contracts/Camera.h"
+#include "contracts/Mesh.h"
 
 layout(set = 1, binding = 0) uniform Pass {
   Triangles triangles; // a connection: a model's, an instance each

@@ -3,7 +3,7 @@
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Curve.glsl"
 #include "contracts/Palette.glsl"
-#include "contracts/Rect.glsl"
+#include "contracts/Rect.h"
 
 layout(set = 1, binding = 0) uniform Pass {
   Curves curves;   // a connection: the lines a part drew between points, an instance each
