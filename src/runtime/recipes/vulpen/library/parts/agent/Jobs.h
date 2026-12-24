@@ -95,6 +95,11 @@ std::string lasted(std::int64_t seconds) {
   return std::format("{} h {} min", seconds / (60 * 60), seconds % (60 * 60) / 60);
 }
 
+// Whether a job runs: not ended, and its runner heard of late.
+bool runs(const Job &job, std::int64_t now) {
+  return job.how.empty() && now - job.beat < job_left_seconds;
+}
+
 // A job's row, as ai /jobs lists it: its number, conversation and command, then how it
 // stands.
 std::string job_row(const Job &job, std::int64_t now) {
@@ -104,7 +109,7 @@ std::string job_row(const Job &job, std::int64_t now) {
   if (!job.how.empty())
     return std::format(
         "{}: ran {} and {}, at {}", head, lasted(job.ran), job.how, clock_at(job.ended));
-  if (now - job.beat < job_left_seconds)
+  if (runs(job, now))
     return std::format("{}: runs, for {} now", head, lasted(now - job.since));
   return std::format(
       "{}: its runner ended without its end, last heard at {}", head, clock_at(job.beat));

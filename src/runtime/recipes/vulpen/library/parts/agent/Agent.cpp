@@ -571,7 +571,9 @@ class Agent final : public VP::Operator {
 
   // ai /remove: each conversation numbered or held in a range, as 1-20, but one claude
   // answers in, with its log; a view that went on in one goes on in none, so its next ai
-  // starts a new one.
+  // starts a new one. Nor one a job of its still runs for: a job names its conversation
+  // by number, which the next new one may take, and its end would ask there what it was
+  // to ask then, as if the person typed it (F-406).
   void remove(VP::Call &call, std::span<const std::string_view> words) {
     const std::vector<std::size_t> numbers = _held.numbers(call.files(), words);
     for (const std::size_t number : numbers)
@@ -583,6 +585,15 @@ class Agent final : public VP::Operator {
             chat->asked,
             number,
             number));
+    for (const Job &job : jobs_in(call.files(), _mailbox.parent_path() / jobs_folder))
+      if (runs(job, seconds_now()) &&
+          std::ranges::find(numbers, job.chat) != numbers.end())
+        throw std::runtime_error(std::format(
+            "job {} of #{} still runs, and asks there once it ends; `ai /jobs "
+            "stop {}` stops it first",
+            job.number,
+            job.chat,
+            job.number));
     for (const std::size_t number : numbers)
       _chats.drop(number);
     _held.drop(call.files(), numbers);
