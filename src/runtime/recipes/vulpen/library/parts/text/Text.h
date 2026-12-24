@@ -8,6 +8,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "shared/Caret.h"
+#include "shared/Edit.h"
 #include "shared/Labels.h"
 #include "shared/Paths.h"
 #include "shared/Scroll.h"
@@ -32,14 +33,6 @@ namespace {
 // "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call
 // his name Emmanuel, which being interpreted is, God with us." Matthew 1:23
 
-// A place in a file: a row, and the byte of it where a character starts.
-struct Spot {
-  std::size_t row = 0;
-  std::size_t column = 0;
-
-  auto operator<=>(const Spot &) const = default;
-};
-
 // A row as the editor shows it: of a row of the file, the bytes it shows, how many cells
 // in from the text's left they start, and whether they end the row, as its last piece. A
 // file that wraps shows a row as one piece or more, as the terminal shows its rows; any
@@ -52,26 +45,11 @@ struct Piece {
   bool ends = true;
 };
 
-// An edit, as control with z takes it back and control with shift and z makes it again:
-// from the row first on, the rows it changed as they were and as it left them, and the
-// caret and the selection's start before it and after it; whether it is characters typed,
-// which the next typed at its end joins.
-struct Change {
-  std::size_t first = 0;
-  std::vector<std::string> before;
-  std::vector<std::string> after;
-  Spot caret_before;
-  Spot anchor_before;
-  Spot caret_after;
-  Spot anchor_after;
-  bool typed = false;
-};
-
-// A file open in the editor, as typed so far. It keeps its caret, the selection and the
-// part of it shown while another file shows, and its edits, to take back.
-struct Document {
-  std::string path; // absolute, as open was given it
-  std::vector<std::string> lines;
+// A file open in the editor, as typed so far: its text with the caret, the selection and
+// the edits to take back (shared/Edit.h), and the part of it shown while another file
+// shows. Its restyle says an edit came since inside, widest and pieces were found.
+struct Document : Edited {
+  std::string path;  // absolute, as open was given it
   bool crlf = false; // its lines end in \r\n, as Windows writes them, which write keeps
   Syntax syntax = Syntax::plain;
   bool wraps = false;       // its rows wrap to the columns shown, as prose's
@@ -80,12 +58,8 @@ struct Document {
   // Its rows as they show, from the file's top, and the columns they were wrapped to.
   std::vector<Piece> pieces;
   std::size_t wrapped_to = 0;
-  bool restyle = true; // an edit came since inside, widest and pieces were found
-  Spot caret;
-  Spot anchor;   // where the selection starts; the caret itself for none
   Scroll scroll; // the rows shown
   Scroll columns{Scroll::Axis::across};
-  bool changed = false; // since it was opened or last written
   // A line deleted its file while it held changes, which it keeps until written or
   // closed.
   bool gone = false;
@@ -99,11 +73,6 @@ struct Document {
   // The file port's watch of it, from the bind it was opened in or the one after; none
   // before, or once it moved.
   VP::File watched;
-  std::vector<Change> undone; // the edits so far, the newest last
-  std::vector<Change> redone; // those taken back since, the newest last
-  // How many edits undone held as the file was read or last written, so changed says
-  // whether the text differs from the file; none once that text can come back no more.
-  std::optional<std::size_t> saved = 0;
 };
 
 // A file its files param names that it held not as it bound, to open as the last of its
