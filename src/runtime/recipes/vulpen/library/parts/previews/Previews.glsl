@@ -1,7 +1,7 @@
 // The pass block both of the previews' shaders include, so the loader finds the same
 // block in each.
 #include "baseclasses/GpuLayout.glsl"
-#include "contracts/Preview.glsl"
+#include "contracts/Preview.h"
 
 layout(set = 1, binding = 0) uniform Pass {
   Previews previews; // a connection: what shows where, an instance each

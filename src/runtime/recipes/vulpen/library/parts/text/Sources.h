@@ -97,7 +97,7 @@ std::string_view last_name(std::string_view text) {
 }
 
 // The text before a name, past the qualifiers it is defined under, as Text:: of
-// Text::cook, and past an alignas, as a contract's struct alignas(8) Rect holds;
+// Text::cook, and past an alignas, as struct alignas(8) Name holds;
 // whether a qualifier was passed.
 std::pair<std::string_view, bool> lead_of(std::string_view code, std::size_t at) {
   std::size_t before = at;

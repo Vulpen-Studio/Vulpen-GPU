@@ -1,6 +1,35 @@
-#pragma once
+// A font as glyphs reads it: its cell, and how the atlas image lays its glyphs out,
+// kept together so text is measured with the font it is drawn in. Every glyph has a cell
+// of the widest one's width, on screen as in the atlas; where each starts its writer says
+// (Character's x), as letters are as wide as they are drawn. One file for both languages
+// (baseclasses/Both.h): C++ writes this struct and the glyphs' shaders read it, 40 bytes
+// a Font, which the loader holds them to (RA03). After it, what only C++ reads.
+//
+// "I am Alpha and Omega, the beginning and the end, the first and the last."
+// Revelation 22:13
+#ifndef CONTRACTS_FONT_H
+#define CONTRACTS_FONT_H
 
-#include "runtime/Operator.h"
+#include "baseclasses/Both.h"
+
+VP_BOTH_BEGIN
+
+struct Font {
+  uvec2 cell;   // a glyph's room: the widest one's width, and the height, in pixels
+  uvec2 base;   // the cell at zoom 1, which a layout that keeps its size whatever the
+                // zoom counts in, as the graph's boxes on its ground
+  uvec2 atlas;  // the atlas image's width and height, in pixels
+  uint columns; // of cells in a row of the atlas
+  uint first;   // the code of its first glyph
+  uint count;   // how many glyphs follow from it, row by row
+  uint spare;   // nothing: a shader steps a list of them by 40 bytes, which this fills
+};
+
+VP_READS(Fonts, Font);
+
+VP_BOTH_END
+
+#ifdef __cplusplus
 
 #include <array>
 #include <cstddef>
@@ -8,35 +37,11 @@
 
 namespace VP_VIEW {
 
-// "I am Alpha and Omega, the beginning and the end, the first and the last."
-// Revelation 22:13
-
 // The characters a font bakes, printable ASCII from the space to the tilde. The glyphs
 // part draws each byte past them as ?, so a part that takes typed text may keep a
 // character past ASCII, as a path holds one, and show it so (F-270).
 inline constexpr char first_printable = ' ';
 inline constexpr char last_printable = '~';
-
-// contracts/Font.glsl's Font, member for member, as C++ writes it; the loader holds it
-// to the shader's (RA03). std430 aligns it as its uvec2, so a list of them steps 40
-// bytes.
-struct alignas(8) Font {
-  glm::uvec2 cell{};
-  glm::uvec2 base{};
-  glm::uvec2 atlas{};
-  std::uint32_t columns = 0;
-  std::uint32_t first = 0;
-  std::uint32_t count = 0;
-
-  static constexpr auto members() {
-    return std::array{VP_MEMBER(Font, cell),
-                      VP_MEMBER(Font, base),
-                      VP_MEMBER(Font, atlas),
-                      VP_MEMBER(Font, columns),
-                      VP_MEMBER(Font, first),
-                      VP_MEMBER(Font, count)};
-  }
-};
 
 inline constexpr std::size_t printable_count = last_printable - first_printable + 1;
 
@@ -45,7 +50,7 @@ inline constexpr std::size_t printable_count = last_printable - first_printable 
 // proportional face's letters are as wide as they are drawn, so text is measured with
 // the font that draws it. A monospace layout counts in cells and reads only the Font.
 struct Metrics {
-  Font font;
+  Font font{};
   std::array<std::uint32_t, printable_count> advance{};
 };
 
@@ -62,3 +67,7 @@ inline std::int32_t row_on_grid(std::int32_t y, std::uint32_t cell, bool up = fa
 }
 
 } // namespace VP_VIEW
+
+#endif
+
+#endif
