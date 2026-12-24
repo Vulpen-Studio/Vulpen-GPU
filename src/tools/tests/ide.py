@@ -679,6 +679,10 @@ SWITCHED = "view switch"
 # move while a show's fit waits, whose seams the fit then reads by their new names.
 AS_TYPED = {"restored after a show": [*PAST, *[f"ide: panel maximize {DESK}.graph-panel"] * 2],
             "outermost moved": OUTERMOST}
+# The tree closed and shown again by one script, so in one frame, with room: the show
+# reads the close before it and the kind stays, where it answered and the panel went a
+# frame later (F-402); the log replays to the same docks (V08).
+RESHOWN = [f"ide: panel close {DESK}.tree-panel", f"ide: panel show {DESK}.tree-panel"]
 LATER = 4  # frames at least before each later line, so a fit that waited came
 FRAME_S = 60  # seconds a frame may take, a log save showing it ran
 # The replay's docks may land a thousandth apart from the run's, as each ratio is sent
@@ -1094,6 +1098,15 @@ def test() -> None:
                 sys.exit(f"ide: expected the lines of the {name} run, given before the "
                          f"desk's first room, to leave the docks as typed with room, "
                          f"{typed_in}, got {scripted}")
+        script = folder / "reshown-lines.txt"
+        script.write_text("\n".join(RESHOWN) + "\n", encoding="utf-8")
+        laid, saved = lived(folder, "reshown", [], [], [f"source {script}"])
+        again = replayed("reshown", saved)
+        if abs(laid.get("left", 0) - LAID["left"]) > NEAR or not alike(laid, again):
+            sys.exit(f"ide: expected the tree's panel closed and shown in one frame to "
+                     f"stay, its dock at {LAID['left']}, and the log to replay so, got "
+                     f"{laid} and, replayed, {again} from the log\n"
+                     f"{saved.read_text(encoding='utf-8')}")
         saved = folder / "shared.log"
         script = folder / "shared-lines.txt"
         script.write_text(f"{SHARED}\nlog save {saved}\n", encoding="utf-8")

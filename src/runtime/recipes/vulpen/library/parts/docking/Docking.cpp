@@ -806,7 +806,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         if (std::ranges::find(_panels, kind) == _panels.end()) {
           if (std::ranges::find(_gained, kind) == _gained.end())
             _gained.push_back(kind);
-          _gaining = 2;
+          // No node comes for one whose panels stand, as a show right after its close
+          // kept them (F-402).
+          if (left_out(view, kind))
+            _gaining = 2;
         }
     _panels = std::move(panels);
     if (!nested() || !_written_read)
@@ -1307,7 +1310,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (left_out(kind))
         kinds.push_back(
             {kind,
-             {{.label = kind, .command = std::format("{}: {}", _view, adding(kind))}}});
+             {{.label = kind,
+               .command = std::format("{}: {}", _view, adding(_panels, kind))}}});
     std::ranges::stable_sort(kinds, {}, [&](const auto &group) {
       return std::ranges::find(_kinds, group.first) - _kinds.begin();
     });
@@ -1392,12 +1396,42 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            });
   }
 
-  // The line adding a kind back: its panels param naming it beside those it names, in
-  // the order its kinds param lists them.
-  std::string adding(std::string_view kind) const {
+  // The kinds its panels param names in the view as the lines so far left it, which its
+  // own list follows at the bind after.
+  std::vector<std::string> panels_named(const VP::View &view) const {
+    const std::string_view named = held_param(view, _name, panels_param);
+    return named.empty() ? _kinds : split_names(named);
+  }
+
+  // Whether a close let a kind go, by that view: its panels param names it no longer,
+  // while its desk takes the kind's nodes only at its next cook (F-402).
+  bool closed(const VP::View &view, std::string_view kind) const {
+    const std::vector<std::string> panels = panels_named(view);
+    return std::ranges::find(_kinds, kind) != _kinds.end() &&
+           std::ranges::find(panels, kind) == panels.end();
+  }
+
+  // Whether a line finds a kind left out: closed, or held by no panel a dock seats in
+  // that view, which the panels its last cook seated are a frame or two behind (F-402).
+  bool left_out(const VP::View &view, std::string_view kind) const {
+    const auto holds = [&](const VP::Node &node) {
+      const std::string_view bar = node.name;
+      if (!bar.ends_with(bar_node) || !owns(bar) || !feeding(view, bar))
+        return false;
+      const std::vector<std::string> kinds =
+          kinds_of(view, bar.substr(0, bar.size() - bar_node.size()));
+      return std::ranges::find(kinds, kind) != kinds.end();
+    };
+    return closed(view, kind) || (std::ranges::find(_kinds, kind) != _kinds.end() &&
+                                  std::ranges::none_of(view.nodes, holds));
+  }
+
+  // The line adding a kind back: its panels param naming it beside those given, in the
+  // order its kinds param lists them.
+  std::string adding(std::span<const std::string> panels, std::string_view kind) const {
     std::string listed;
     for (const std::string &each : _kinds)
-      if (each == kind || std::ranges::find(_panels, each) != _panels.end())
+      if (each == kind || std::ranges::find(panels, each) != panels.end())
         listed.append(listed.empty() ? "" : ",").append(each);
     return std::format("param set {} {} {}", _name, panels_param, listed);
   }
@@ -2052,8 +2086,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     // A kind added back is a step, as panel show's is: with none, an undo of a line
     // before it would meet nodes and connections no step holds, and be refused (F-379).
-    if (kind.empty() && left_out(word)) {
-      const std::string line = adding(word);
+    if (kind.empty() ? left_out(view, word) : closed(view, word)) {
+      const std::string line = adding(panels_named(view), word);
       send(call, line);
       call.reply(std::format("added the {} panel back, as {} does: panel focus {} gives it "
                              "the keys once it shows",
@@ -2204,8 +2238,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          seating = seating_of(view, seating->split))
       way.push_back(*seating);
     if (const std::string_view kind = kind_of(top_of(_parent, panel));
-        way.empty() && nested() && owns(panel) && left_out(kind)) {
-      const std::string line = adding(kind);
+        nested() && owns(panel) &&
+        (way.empty() ? left_out(view, kind) : closed(view, kind))) {
+      const std::string line = adding(panels_named(view), kind);
       send(call, line);
       return call.reply(std::format("added the {} panel back, as {} does: panel maximize "
                                     "{} gives it the room once it shows",
@@ -2770,10 +2805,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       return call.reply(std::format("closed {}, a copy alone: its kind stays", panel));
     }
     const std::vector<std::string> going = kinds_closing(call, panel);
+    // Those the view names now, so a close before it in its frame holds (F-402).
+    const std::vector<std::string> panels = panels_named(*call.view(_view));
     std::string listed;
     for (const std::string &kind : _kinds)
       if (std::ranges::find(going, kind) == going.end() &&
-          std::ranges::find(_panels, kind) != _panels.end())
+          std::ranges::find(panels, kind) != panels.end())
         listed.append(listed.empty() ? "" : ",").append(kind);
     if (listed.empty())
       throw std::runtime_error(
@@ -3087,10 +3124,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
     if (way.empty() && unseated(view, panel) && find_place(call, panel))
       return show_panel(call, panel);
+    // A close this frame, or the one before, left the panel standing till its desk's
+    // next cook: its kind named again, it stays, and shows as any other (F-402).
     if (const std::string_view kind = kind_of(top_of(_parent, panel));
-        way.empty() && nested() && owns(panel) && left_out(kind)) {
-      send(call, adding(kind));
-      return panel;
+        nested() && owns(panel) &&
+        (way.empty() ? left_out(view, kind) : closed(view, kind))) {
+      send(call, adding(panels_named(view), kind));
+      if (way.empty())
+        return panel;
     }
     if (way.empty())
       throw std::runtime_error(

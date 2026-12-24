@@ -1790,9 +1790,8 @@ class Seen:
     """A sequence a person ran, in a state, and the views it should leave hosted, with
     the current one; a line @restart is quit restart, carried through, and @hand a
     comment written into the ide's manifest, which it reads again. @swap and a part's
-    file saves it again and waits for its live build, @idle waits as a person's hands do
-    between two lines, and @same says the nodes of kept must read as they did at the
-    start, as info answers for each."""
+    file saves it again and waits for its live build, and @same says the nodes of kept
+    must read as they did at the start, as info answers for each."""
     what: str
     state: State
     lines: list[str]
@@ -1868,9 +1867,8 @@ SEEN = [
     # What the docking part must give back, each a way out of a state it holds in its
     # own memory, not in the graph: a panel's room before it hid, across an undo and a
     # redo; the room a maximize took; a kind let go; and an undo across the part's own
-    # live build, which forgets that memory. The show of the kind let go waits a moment:
-    # for two frames after the close the docking still counts the panel seated and
-    # refuses the show (F-402).
+    # live build, which forgets that memory. The show of the kind let go follows its
+    # close at once, while the docking still counts the panel seated (F-402).
     Seen("panels hidden, maximized and let go come back as they were", State("ide"),
          ["ide: panel hide ide.desks.cli.terminal-panel", "ide: undo", "ide: redo",
           "ide: panel show ide.desks.cli.terminal-panel", "@same",
@@ -1878,7 +1876,7 @@ SEEN = [
           "ide: panel maximize ide.desks.cli.graph-panel",
           "ide: panel maximize ide.desks.cli.graph-panel",
           "ide: panel show ide.desks.cli.tree-panel", "@same",
-          "ide: panel close ide.desks.cli.tree-panel", "@idle",
+          "ide: panel close ide.desks.cli.tree-panel",
           "ide: panel show ide.desks.cli.tree-panel", "@same",
           "ide: panel hide ide.desks.cli.terminal-panel", "@swap docking/Docking.cpp",
           "ide: undo", "@same"],
@@ -1904,9 +1902,6 @@ def seen(copy: Copy) -> None:
                     continue
                 if line.startswith("@swap "):
                     rebuilt(copy, sequence.state, vulpen, line.split()[1])
-                    continue
-                if line == "@idle":
-                    vulpen.idle()
                     continue
                 if line == "@restart":
                     # A restart brings back the views as they were, as a walk's must.
