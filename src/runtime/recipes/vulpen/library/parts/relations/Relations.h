@@ -4,6 +4,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Paths.h"
+#include "shared/Poll.h"
 
 #include <chrono>
 #include <cstddef>
@@ -88,7 +89,7 @@ struct Known {
 // it writes, C++ loading a shader by its SPIR-V's name, and in a folder shown, a
 // manifest's connection between the files of its nodes. No compiler is asked: it reads
 // the lines that say so, as they are on disk, a little a frame, again as what is shown
-// changes and every two seconds while it is small. A folder read lately shows what was
+// changes and as Poll says while it is small. A folder read lately shows what was
 // found then at once, while it is read again.
 class Relations final : public VP::Operator {
 public:
@@ -121,8 +122,9 @@ private:
   // edits between cooks (F-188).
   VP::View _read_nodes;
   bool _stale = true;
-  std::uint64_t _frames = 0; // since the last reading, or the reading under way took
+  std::uint64_t _frames = 0; // the reading under way took
   std::size_t _bytes = 0;    // the last reading read
+  Poll _poll;                // when the next is due
   // A reading under way, which may take frames: the folder's tree and its top, the
   // folders below it to walk and the next of them, the files to read and the next of
   // them, the folders listed, the ids the documents define, the relations found so far,

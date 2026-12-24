@@ -12,6 +12,7 @@
 #include "shared/Ini.h"
 #include "shared/Kinds.h"
 #include "shared/Paths.h"
+#include "shared/Poll.h"
 #include "shared/Presented.h"
 #include "shared/Scroll.h"
 
@@ -50,9 +51,6 @@ constexpr std::size_t git_cells = 2;
 // The ports a tree node chains by, the trees before it and those it hands on.
 constexpr std::string_view before_port = "before";
 constexpr std::string_view trees_port = "trees";
-// Frames between listings of the folders shown, so a file another program makes or
-// removes shows within two seconds at 60 a second, as the relations part reads anew.
-constexpr std::uint64_t every = 120;
 // Rows listed at most, so a folder of many thousand files keeps the part bounded (A03).
 constexpr std::size_t row_room = 4096;
 // Pixels the rows keep from the area's edges, so the text does not touch them.
@@ -95,7 +93,7 @@ std::size_t cells_of(const Entry &row) {
 // file sends open, whose owner hands it to the editor or to an image's preview (V06). A
 // right press selects the row and opens the menu menu.ini gives a file or a folder of the
 // tree. The keys then move the selection and send the lines a press would. It lists the
-// folders shown again every two seconds, and as a line moves or removes a file, so what
+// folders shown again as Poll says, and as a line moves or removes a file, so what
 // another program changes shows too. The wheel scrolls it, as do the thumbs of a bar down
 // its right edge and one across its bottom, which show while a row, or a row's end, does
 // not; it hands the list the rows in view alone. The file the editor in focus shows is
@@ -153,7 +151,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     *_tabs = {{.label = std::format("{}/", _root.filename().string()), .current = true}};
     // The open folders may differ, which a row's mark shows even where the rows are the
     // same: listed again, checked, and handed on.
-    _listed_at.reset();
+    _listed = false;
     _asked_open.reset();
     _checked = false;
     _dirty = true;
@@ -167,8 +165,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     root_outside(frame);
     if (_head && _typed && tree_named(_typed->focus))
       _last_tree = _typed->focus;
-    if (!_listed_at || frame.index() - *_listed_at >= every ||
-        !frame.files().moved().empty())
+    _poll.hear(frame.input(), frame.seconds());
+    if (!_listed || _poll.due(frame.seconds()) || !frame.files().moved().empty())
       relist(frame);
     follow(frame);
     if (_typed)
@@ -353,7 +351,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
 
   // The rows as the folders hold them now, and the cells the widest takes.
   void relist(VP::Cook &frame) {
-    _listed_at = frame.index();
+    _listed = true;
+    _poll.read(frame.seconds());
     // A row the listing after its folders opened still lacks never shows, as one past
     // row_room: its ask goes.
     if (!_revealing.empty() && std::exchange(_revealing_listed, true))
@@ -727,7 +726,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   // bind, so a second press or reveal in a frame adds to the first; before a bind's first
   // listing, the param's; else the listing's.
   const std::vector<std::string> &open_now() const {
-    return _asked_open ? *_asked_open : _listed_at ? _listed_open : _open;
+    return _asked_open ? *_asked_open : _listed ? _listed_open : _open;
   }
 
   // Open, whose owner hands the file to the editor holding it, or to the preview of an
@@ -790,7 +789,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   std::vector<Entry> _drawn; // those in view as it handed them on, which a press lands on
   std::size_t _widest = 0;   // cells
   std::vector<std::string> _listed_open;
-  std::optional<std::uint64_t> _listed_at;
+  bool _listed = false; // since the bind
+  Poll _poll;           // when the next listing is due
   // The open folders a reveal's param set line asks for, sorted, till a bind; none for
   // none sent since.
   std::optional<std::vector<std::string>> _asked_open;

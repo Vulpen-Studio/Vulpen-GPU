@@ -2,9 +2,9 @@
 # status, what git says of the files and folders a remote lacks in the repositories
 # holding the views vulpen hosts, to the parts that mark them, as a file tree's rows and a
 # graph's boxes: changed, as edited or committed since a remote took it, or untracked. git
-# runs apart every two seconds, and as git marks asks; its program param names what runs
-# its script, and its script param the script, from this folder, which writes what git
-# said beside this manifest.
+# runs apart every two seconds, every 30 once no input came for a minute, and as git marks
+# asks; its program param names what runs its script, and its script param the script,
+# from this folder, which writes what git said beside this manifest.
 [manifest]
 version = 1
 

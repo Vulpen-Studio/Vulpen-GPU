@@ -32,7 +32,6 @@ namespace {
 // "Then said they unto him, Where is thy Father? Jesus answered, Ye neither know me, nor
 // my Father: if ye had known me, ye should have known my Father also." John 8:19
 
-constexpr std::uint64_t every = 120;     // frames between readings of what is small
 constexpr std::size_t largest = 1 << 19; // bytes of a file read for its lines, at most
 // What a frame spends on a reading, at most, past its first, so no frame waits on a
 // reading whole (VK02), however fast the build reads, and the first, so a small reading's
@@ -42,7 +41,7 @@ constexpr std::chrono::microseconds frame_time{4000};
 constexpr std::chrono::microseconds first_time{8000};
 constexpr std::size_t slice = 1 << 16;
 // What a reading costs, in bytes of files read, a folder listed counting as a page's:
-// what one reads to be small, read again every two seconds, and what one reads at all,
+// what one reads to be small, read again as Poll says, and what one reads at all,
 // so its memory stays bounded (A03).
 constexpr std::size_t listing = 1 << 12;
 constexpr std::size_t small = 1 << 20;
@@ -649,12 +648,13 @@ void Relations::bind(VP::Bind &node) {
 // first_time reads at once, so a small reading's relations come with the boxes, and the
 // rest frame_time a frame; a folder shows with its relations once they are read, for
 // hold frames at most, and then alone, as a view's boxes show at once and its curves as
-// they come; and again every so often while the last reading was small, a little a
+// they come; and again once Poll says, while the last reading was small, a little a
 // frame, so a file changed on disk shows. No frame waits on a large reading whole
 // (VK02). Only how many frames a reading takes depends on the time; what it finds does
 // not (C01).
 void Relations::cook(VP::Cook &frame) {
   const auto now = std::chrono::steady_clock::now();
+  _poll.hear(frame.input(), frame.seconds());
   // As its project param says, so a hidden desk's graph keeps what it read.
   const std::string shown(
       desk_view([&](std::string_view name) { return frame.view(name); },
@@ -678,7 +678,7 @@ void Relations::cook(VP::Cook &frame) {
       publish_tree();
     return;
   }
-  if (!_reading && (++_frames < every || _bytes > small))
+  if (!_reading && (_bytes > small || !_poll.due(frame.seconds())))
     return;
   if (!_reading)
     start(frame.files(), view);
@@ -864,7 +864,7 @@ void Relations::publish(VP::Cook &frame) {
                         _read >> 10,
                         _frames + 1,
                         _found.size()));
-  _frames = 0;
+  _poll.read(frame.seconds());
   _bytes = _read;
   if (!_folder.empty()) {
     std::erase_if(_known, [&](const Known &known) { return known.folder == _folder; });

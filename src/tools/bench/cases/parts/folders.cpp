@@ -241,6 +241,7 @@ void cases(Bench &bench) {
                           std::vector<Event> events = {}) {
       frame.input.given = std::move(events);
       frame.node.cook.frame = at;
+      frame.node.cook.clock = static_cast<double>(at) / 60.0;
       frame.node.cook.said.clear();
       frame.node.cooked();
       rows.row(
