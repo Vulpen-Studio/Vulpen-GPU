@@ -45,9 +45,11 @@ find_package(Vulkan REQUIRED)
 # refuses a name that hides another (C4456, C4459), which -Wall leaves out: -Wshadow
 # refuses most of them on Linux too (RP00, RP01). GCC misses a variable of a namespace
 # around the function's own, an unnamed one's included; src/tools/hidden-names.py names
-# those (check.py quick).
+# those (check.py quick). -Wconversion refuses a number that would lose its fraction or
+# its high bits unsaid, as int count = 2.9f does, in a project's nodes too; a sign alone
+# it lets by, as GCC's does and Clang's would not.
 set(warnings
-    "$<IF:$<BOOL:${MSVC}>,/W4;/wd4324,-Wall;-Wextra;-Wpedantic;-Wshadow;-Wno-missing-field-initializers>")
+    "$<IF:$<BOOL:${MSVC}>,/W4;/wd4324,-Wall;-Wextra;-Wpedantic;-Wshadow;-Wconversion;-Wno-sign-conversion;-Wno-missing-field-initializers>")
 # The same input gives the same bits on every machine (C01, C10). GCC fuses a*b+c into
 # one rounding wherever the CPU has FMA, as ARM64 always does, so release would differ
 # from debug and from x86; MSVC does not fuse by default.

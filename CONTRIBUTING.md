@@ -33,7 +33,7 @@ python3 src/tools/check.py quick   # configure, build, test, and the names MSVC 
 - **Every action is a command (V06)**, which declares its usage, help and completion in one place (RV04).
 - **Fail early and loud (A02).** A mistake shows at load or build and names its cause.
 - **Small enough to read (A00).** One change a pull request, small enough to read before it lands.
-- **No warnings (RP01)**, on Linux and on Windows: GCC and Clang with `-Wall -Wextra -Wpedantic -Wshadow`, MSVC with `/W4`, each warning an error.
+- **No warnings (RP01)**, on Linux and on Windows: GCC and Clang with `-Wall -Wextra -Wpedantic -Wshadow -Wconversion`, MSVC with `/W4`, each warning an error.
 
 ## Style
 
