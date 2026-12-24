@@ -1245,7 +1245,7 @@ void Commands::quit(bool force) {
          "no undo brings back, as the run ends; the window's close button "
          "pressed again does that too:\n{}",
          joined(lost, "\n"));
-  if (!played)
+  if (!played && _views)
     put_back(*_views, _log, unkept);
   _quitting = true;
   _log.write(Level::info,
