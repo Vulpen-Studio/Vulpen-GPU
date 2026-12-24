@@ -258,7 +258,7 @@ void cases(Bench &bench) {
              scenario("  one\n  two", "select 0 4 1 3; key enter; undo"));
     rows.row("tab types to the next stop: " +
              scenario("a", "key tab; key tab; caret 0 3; key tab; undo"));
-    rows.row("tab in place of a selection, its spaces counted from the caret: " +
+    rows.row("tab in place of a selection types to the stop after its start: " +
              scenario("   a", "select 0 0 0 3; key tab; undo; select 0 3 0 0; key tab"));
     rows.row("control takes a word, the blanks before it or after: " +
              scenario("one  two.three",

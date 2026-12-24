@@ -11,7 +11,7 @@ control at a row's start or end takes the break: "|one\ntwo" 0/0 / caret to 1,0 
 control takes a word, the blanks before it or after: "|one  two.three" 0/0 / caret to 0,8 -> "one  two|.three" 0/0 / control backspace -> "one  |.three" 1/0 changed / control backspace -> "|.three" 2/0 changed / control delete -> "|" 3/0 changed / control delete -> "|" 3/0 changed / undo -> "|.three" 2/1 changed / undo -> "one  |.three" 1/2 changed
 enter in place of a selection: "|  one\n  two" 0/0 / select "e\n  t" -> "  on^e\n  t|wo" 0/0 / enter -> "  on\n  |wo" 1/0 changed / undo -> "  on^e\n  t|wo" 0/1
 enter keeps the row's indent, as far as the caret: "|    if (one) two" 0/0 / caret to 0,12 -> "    if (one)| two" 0/0 / enter -> "    if (one)\n    | two" 1/0 changed / caret to 0,2 -> "  |  if (one)\n     two" 1/0 changed / enter -> "  \n  |  if (one)\n     two" 2/0 changed / undo -> "  |  if (one)\n     two" 1/1 changed / undo -> "    if (one)| two" 0/2
-tab in place of a selection, its spaces counted from the caret: "|   a" 0/0 / select "   " -> "^   |a" 0/0 / tab -> " |a" 1/0 changed / undo -> "^   |a" 0/1 / select "   " -> "|   ^a" 0/1 / tab -> "  |a" 1/0 changed
+tab in place of a selection types to the stop after its start: "|   a" 0/0 / select "   " -> "^   |a" 0/0 / tab -> "  |a" 1/0 changed / undo -> "^   |a" 0/1 / select "   " -> "|   ^a" 0/1 / tab -> "  |a" 1/0 changed
 tab types to the next stop: "|a" 0/0 / tab -> "  |a" 1/0 changed / tab -> "    |a" 2/0 changed / caret to 0,3 -> "   | a" 2/0 changed / tab -> "    | a" 3/0 changed / undo -> "   | a" 2/1 changed
 
 ## Edit.h/erase

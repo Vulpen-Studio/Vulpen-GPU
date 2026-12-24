@@ -250,7 +250,7 @@ inline bool changed_by(Edited &document, std::string_view key, bool control) {
   if (key == "enter")
     split(document);
   else if (key == "tab")
-    insert(document, std::string(indent - caret.column % indent, ' '));
+    insert(document, std::string(indent - from.column % indent, ' '));
   else if ((key == "backspace" || key == "delete") && from != to)
     erase(document, from, to);
   else if (key == "backspace" && control && caret.column > 0)
