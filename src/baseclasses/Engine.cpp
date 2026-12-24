@@ -204,11 +204,9 @@ struct Engine::Gpu {
   void place_frames(std::span<const Pass> passes);
   void record(VkCommandBuffer commands, std::span<const Pass> passes);
   std::uint32_t dispatch_runs(VkCommandBuffer commands, std::span<const Pass> pass);
-  void draw(VkCommandBuffer commands,
-            const Target &target,
-            std::span<const Pass> passes) const;
+  void draw(VkCommandBuffer commands, const Target &target, std::span<const Pass> passes);
   void begin_timing(VkCommandBuffer commands, std::size_t passes);
-  void stamp(VkCommandBuffer commands, std::size_t pass, bool after) const;
+  void stamp(VkCommandBuffer commands, std::size_t pass, bool after);
   void read_times();
 
   const Log &log;
@@ -220,14 +218,15 @@ struct Engine::Gpu {
   VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
   bool vsync = false;
   Hazards hazards;
-  // Two timestamps a pass, read back once the frame's fence passed (VK02); none where
-  // the queue keeps no time.
+  // A timestamp a pass and one before the first, read back once the frame's fence
+  // passed (VK02); none where the queue keeps no time.
   const double tick;         // milliseconds a timestamp's tick is
   const std::uint64_t valid; // the bits of a timestamp that count
   Owned<VkQueryPool, vkDestroyQueryPool, VkDevice> queries;
   std::uint32_t query_room = 0; // timestamps the pool holds
   std::uint32_t queried = 0;    // passes the last run timed, until they are read
   // Kept between frames, so a frame allocates nothing for them (CPP10).
+  std::vector<std::uint32_t> stamped; // the passes that wrote one, as recorded
   std::vector<std::uint64_t> stamps;
   std::vector<float> times;
   std::vector<std::uint32_t> barriers; // placed before each pass of the last run
@@ -387,8 +386,8 @@ void Engine::Gpu::place_frames(std::span<const Pass> passes) {
 // instances, so the image is cleared and ready to sample, and a draw with no pipeline
 // or nothing to draw only clears it, binding nothing, as one into the window does; draws
 // into the window wait for the window's. Draws into an image with no size yet record
-// nothing, which takes no time. Only a pass that binds writes its timestamps: one that
-// binds nothing costs no wait for them, which on a GPU that runs on the CPU, as
+// nothing, which takes no time. Only a pass that binds writes its timestamp: one that
+// binds nothing costs no wait for it, which on a GPU that runs on the CPU, as
 // lavapipe, stops its threads, and probe stats shows it untimed.
 void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes) {
   hazards.clear();
@@ -460,13 +459,14 @@ std::uint32_t Engine::Gpu::dispatch_runs(VkCommandBuffer commands,
   return placed;
 }
 
-// Room for two timestamps a pass, made anew when the passes outgrow it, which the
-// frame's fence made safe, and reset before the frame writes them.
+// Room for a timestamp a pass and one before the first, made anew when the passes
+// outgrow it, which the frame's fence made safe, and reset before the frame writes them.
 void Engine::Gpu::begin_timing(VkCommandBuffer commands, std::size_t passes) {
   queried = tick == 0.0 ? 0 : static_cast<std::uint32_t>(passes);
-  const std::uint32_t needed = 2 * queried;
-  if (needed == 0)
+  stamped.clear();
+  if (queried == 0)
     return;
+  const std::uint32_t needed = queried + 1;
   if (needed > query_room) {
     queries = {};
     const VkQueryPoolCreateInfo info{.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
@@ -481,52 +481,58 @@ void Engine::Gpu::begin_timing(VkCommandBuffer commands, std::size_t passes) {
   vkCmdResetQueryPool(commands, queries, 0, needed);
 }
 
-// Each once every command before it is done: the first as all before the pass is, the
-// second as the pass is. One at the top of the pipe is taken as the GPU takes the pass
-// up, which a GPU working behind its commands does long before, so each pass's time held
-// those still running before it and their sum counted that work again (bug 43).
-void Engine::Gpu::stamp(VkCommandBuffer commands, std::size_t pass, bool after) const {
-  if (queried != 0)
-    vkCmdWriteTimestamp(commands,
-                        VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                        queries,
-                        static_cast<std::uint32_t>(2 * pass + (after ? 1 : 0)));
+// One once all before the first pass timed is done, then one as each pass is, in the
+// order recorded, so a pass took from the one before its own to its own. One at the top
+// of the pipe before each is taken as the GPU takes the pass up, which a GPU working
+// behind its commands does long before, so each pass's time held those still running
+// before it and their sum counted that work again (bug 43); a second at the bottom
+// stops a GPU that runs on the CPU once more a pass.
+void Engine::Gpu::stamp(VkCommandBuffer commands, std::size_t pass, bool after) {
+  if (queried == 0 || (!after && !stamped.empty()))
+    return;
+  if (after)
+    stamped.push_back(static_cast<std::uint32_t>(pass));
+  vkCmdWriteTimestamp(commands,
+                      VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                      queries,
+                      static_cast<std::uint32_t>(stamped.size()));
 }
 
 // Once the frame's fence passed, so no read waits (VK02): a pass took the time between
-// its two timestamps where both are there, the tick's bits that count wrapping round.
+// the timestamp before its own and its own where both are there, the tick's bits that
+// count wrapping round.
 void Engine::Gpu::read_times() {
   times.assign(queried, std::numeric_limits<float>::quiet_NaN());
-  if (queried == 0)
+  if (std::exchange(queried, 0) == 0 || stamped.empty())
     return;
-  stamps.resize(2 * per_query * queried);
+  const auto written = static_cast<std::uint32_t>(stamped.size() + 1);
+  stamps.resize(per_query * written);
   constexpr VkQueryResultFlags flags =
       VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT;
   const VkResult result = vkGetQueryPoolResults(mechanics.device(),
                                                 queries,
                                                 0,
-                                                2 * queried,
+                                                written,
                                                 stamps.size() * sizeof(std::uint64_t),
                                                 stamps.data(),
                                                 per_query * sizeof(std::uint64_t),
                                                 flags);
   if (result != VK_NOT_READY)
     check(result, "vkGetQueryPoolResults");
-  for (std::uint32_t pass = 0; pass < queried; ++pass) {
-    const std::uint64_t *const before = &stamps[2 * per_query * pass];
+  for (std::size_t at = 0; at < stamped.size(); ++at) {
+    const std::uint64_t *const before = &stamps[per_query * at];
     const std::uint64_t *const after = before + per_query;
     if (before[1] != 0 && after[1] != 0)
-      times[pass] =
+      times[stamped[at]] =
           static_cast<float>(static_cast<double>((after[0] - before[0]) & valid) * tick);
   }
-  queried = 0;
 }
 
 // Draws read what the clears and dispatches wrote; the CPU's uploads are visible to the
 // GPU once the frame is submitted.
 void Engine::Gpu::draw(VkCommandBuffer commands,
                        const Target &target,
-                       std::span<const Pass> passes) const {
+                       std::span<const Pass> passes) {
   barrier(commands,
           VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
           VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT,
@@ -535,7 +541,7 @@ void Engine::Gpu::draw(VkCommandBuffer commands,
   count_draws(commands, passes, true);
   swapchain->begin(commands, target);
   fill(commands, target.extent);
-  // A draw given nothing this frame records nothing, not even its timestamps, while its
+  // A draw given nothing this frame records nothing, not even its timestamp, while its
   // pipeline and buffers stay, so what is hidden costs no draw and shows again the frame
   // it is given something.
   for (std::size_t at = 0; at < passes.size(); ++at) {

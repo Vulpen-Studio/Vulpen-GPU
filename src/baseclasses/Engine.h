@@ -62,12 +62,13 @@ public:
   // Before each run, and before what a frame used goes: one frame is in flight, and the
   // next records over its commands. Then it reads how long the last run's passes took.
   void wait();
-  // How long each pass of the last run took on the GPU, in milliseconds, between a
-  // timestamp once all before it was done and one once it was done, by its place among
-  // the passes given; NaN for one not timed, as where the queue keeps no time. So no two
-  // times overlap, and they sum to what the run's passes took: of two that ran side by
-  // side, the later one's is what it added past the earlier one's end. Valid from wait()
-  // until the next run.
+  // How long each pass of the last run took on the GPU, in milliseconds, by its place
+  // among the passes given: from the timestamp of the pass recorded before it, or for
+  // the first from one once all before it was done, to its own once it was done; NaN
+  // for one not timed, as where the queue keeps no time. So no two times overlap and
+  // they sum to what the run's passes took: a pass's holds the barrier or the clear
+  // recorded before it, and of two that ran side by side the later one's is what it
+  // added past the earlier one's end. Valid from wait() until the next run.
   std::span<const float> times() const;
   // The barriers the last run placed before each pass, by its place among the passes
   // given, those between a dispatch's runs with it: the ones the passes' reads and
