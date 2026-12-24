@@ -437,7 +437,7 @@ class Vulpen:
                 self.building = False
             if FAILED.search(line):
                 failed(said[at + 1:], self.problems)
-            elif (WARNING in line and not EXPECTED_WARNINGS.search(line) and
+            elif (warned(line) and not EXPECTED_WARNINGS.search(line) and
                   not BOUND_WARNING.search(line) and
                   not any(asked in line for asked in self.asked)):
                 self.problems.append(("a warning", [line.strip()]))
@@ -552,6 +552,13 @@ def failed(after: list[str], problems: list) -> None:
     errors = [line for line in said if "error" in line.lower() and "***" not in line]
     if not errors or not all(VANISHED.search(line) for line in errors):
         problems.append(("the live build failed", errors[:8] or said[-8:]))
+
+
+def warned(line: str) -> bool:
+    """Whether the log gave the line as a warning. One that only quotes a warning, as a
+    place a search found in a file that holds one, is no warning."""
+    logged = LOGGED.match(line)
+    return bool(logged) and f"{{{logged.group(1)}}}" == WARNING
 
 
 def answers(said: list[str]) -> list[str]:
