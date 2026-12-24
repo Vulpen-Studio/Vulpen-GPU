@@ -885,7 +885,7 @@ void Runtime::loop() {
     // While the schedules whose passes the frame before ran still run: a swap or a
     // rebuild below may replace them.
     for (Schedule *const schedule : _views->schedules())
-      schedule->time(_engine->times());
+      schedule->time(_engine->times(), _engine->barriers());
     if (_live && !_restart->asked())
       watch();
     // Before this frame cooks, so the new vulpen counts on from it.

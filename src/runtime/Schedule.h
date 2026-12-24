@@ -160,7 +160,9 @@ public:
   // How long each of the frame's passes took on the GPU, in milliseconds, by its place
   // among them, NaN for one not timed: read once the frame's fence passed, before
   // anything rebuilds, so the passes are the ones this schedule's work and draws gave.
-  void time(std::span<const float> took);
+  // And the barriers the engine placed before each, by the same place, none for a pass
+  // past their end.
+  void time(std::span<const float> took, std::span<const std::uint32_t> barriers);
   // The image the draws into the window of a view this one hosts render into, while a
   // connection takes it; null while none does.
   const Offscreen *window_of(std::string_view view) const;

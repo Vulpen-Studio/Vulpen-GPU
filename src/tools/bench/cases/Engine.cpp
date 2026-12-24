@@ -53,6 +53,14 @@ struct Frames {
   }
 };
 
+// The barriers the last frame placed before each of its passes (V10).
+std::string barriers(const Engine &engine) {
+  std::string text;
+  for (const std::uint32_t placed : engine.barriers())
+    text += std::format("{}{}", text.empty() ? "" : ",", placed);
+  return "[" + text + "]";
+}
+
 // What the frame left in a host-visible buffer: its first floats.
 std::string floats(const Buffer &buffer, std::size_t count) {
   buffer.invalidate();
@@ -334,6 +342,8 @@ void cases(Bench &bench) {
         rows.row(std::format("a triangle each side, then their picture -> {}; {}",
                              ran,
                              picture.at({{16, 26}, {48, 26}, {32, 50}, {2, 60}})));
+        rows.row("barriers after it, the draws in one render pass -> " +
+                 barriers(frames.engine));
       } else {
         rows.row("no Snapshot.comp.spv: the debug build compiles it");
       }
@@ -377,6 +387,30 @@ void cases(Bench &bench) {
       const std::span<const float> times = frames.engine.times();
       rows.row(std::format(
           "times: {} pass, above 0: {}", times.size(), !times.empty() && times[0] > 0));
+      // Where the frame waits (V10), which neither lavapipe, running a frame in order,
+      // nor the layer, blind to a buffer read by its address, can show: the pass writes
+      // the buffer it reads, so a second of it waits for the first, and a run its C++
+      // asked for waits for the run before, as a pass of its own would.
+      rows.row("barriers after it -> " + barriers(frames.engine));
+      // The frame first, then what it placed: a call's arguments run in no set order.
+      const auto placed = [&](std::string_view what, std::span<const Pass> given) {
+        const std::string ran = frames.run({}, {}, given, 3);
+        rows.row(
+            std::format("{} -> {}; barriers {}", what, ran, barriers(frames.engine)));
+      };
+      const std::array twice{wave.pass, wave.pass};
+      placed("the pass twice", twice);
+      Runs runs{.groups = {wave.pass.groups, wave.pass.groups, wave.pass.groups},
+                .asked = true};
+      Pass again = wave.pass;
+      again.runs = &runs;
+      const std::array asked{wave.pass, again};
+      placed("the pass, then it run three times", asked);
+      runs.groups.resize(1);
+      placed("the pass, then it run once", asked);
+      runs.groups.clear();
+      placed("the pass, then it run not at all", asked);
+      rows.row(std::format("values after them {}", floats(wave.values, 4)));
     });
   });
   carries_layer(bench, "Engine.cpp/Engine::run a dispatch");

@@ -582,6 +582,9 @@ struct Cost {
   bool cooks = false; // it has an operator, which cooked
   bool runs = false;  // it has a pass, which the GPU runs
   bool timed = false; // the GPU timed the pass, as one without timestamps cannot
+  // The barriers Vulpen placed before its pass the last frame, those between its runs
+  // with it (V10): the same every run of the same graph, unlike a time.
+  std::uint32_t barriers = 0;
   // Why the node is left out, neither cooking nor running: the first error its bind met,
   // as the log names it, so a GUI shows it on the node where a person looks (A02); empty
   // while nothing keeps it out. waits: it only waits for the live build to make its code,

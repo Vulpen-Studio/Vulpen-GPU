@@ -834,20 +834,26 @@ void cases(Bench &bench) {
           session.views->gather(passes);
           Schedule &schedule = *session.views->schedules().front();
           constexpr float none = std::numeric_limits<float>::quiet_NaN();
-          const std::vector<std::pair<std::string_view, std::vector<float>>> frames{
-              {"both timed", {0.5f, 0.25f}},
-              {"the first with no time", {none, 0.5f}},
-              {"both again", {1.0f, 0.5f}},
-              {"no timestamps", {}}};
-          for (const auto &[what, took] : frames) {
-            schedule.time(took);
+          struct Frame {
+            std::string_view what;
+            std::vector<float> took;
+            std::vector<std::uint32_t> barriers;
+          };
+          const std::vector<Frame> frames{
+              {"both timed", {0.5f, 0.25f}, {0, 1}},
+              {"the first with no time", {none, 0.5f}, {2, 0}},
+              {"both again, the second with no count", {1.0f, 0.5f}, {3}},
+              {"no timestamps", {}, {}}};
+          for (const auto &[what, took, barriers] : frames) {
+            schedule.time(took, barriers);
             text += std::string(what) + ":";
             for (const Cost &cost : schedule.costs())
-              text += std::format(" {} timed {}, gpu {} last {};",
+              text += std::format(" {} timed {}, gpu {} last {}, barriers {};",
                                   cost.node,
                                   cost.timed,
                                   cost.gpu,
-                                  cost.gpu_last);
+                                  cost.gpu_last,
+                                  cost.barriers);
             text += "\n";
           }
         } catch (...) {

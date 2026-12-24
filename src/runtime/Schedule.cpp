@@ -1078,11 +1078,13 @@ std::span<const NodePort> Schedule::ports() const {
 
 // A pass that ran with no time, as a draw given nothing records none, is untimed, so it
 // does not show the time it took last as its time now.
-void Schedule::time(std::span<const float> took) {
+void Schedule::time(std::span<const float> took,
+                    std::span<const std::uint32_t> barriers) {
   for (std::size_t at = 0; at < _landed.size(); ++at) {
+    Cost &cost = _costs[_passed[at]];
+    cost.barriers = _landed[at] < barriers.size() ? barriers[_landed[at]] : 0;
     if (_landed[at] >= took.size())
       continue;
-    Cost &cost = _costs[_passed[at]];
     if (std::isnan(took[_landed[at]]))
       cost.timed = false;
     else

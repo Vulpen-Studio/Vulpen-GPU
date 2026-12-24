@@ -5,11 +5,17 @@ headless: device "llvmpipe (LLVM 20.1.2, 256 bits): cpu, Vulkan 1.4.318", kind c
 the device goes -> done
 
 ## Engine.cpp/Engine::run a dispatch
+barriers after it -> [0]
 frame 0 -> done; values [0,0.004997917,0.009983342,0.014943815]
 frame 1 -> done; values [0,0.0094960425,0.018968351,0.028393248]
 frame 2 -> done; values [0,0.013544355,0.027054857,0.04049774]
 the device goes -> done
+the pass twice -> done; barriers [0,1]
+the pass, then it run not at all -> done; barriers [0,0]
+the pass, then it run once -> done; barriers [0,1]
+the pass, then it run three times -> done; barriers [0,3]
 times: 1 pass, above 0: true
+values after them [0,0.03586357,0.07163751,0.1072324]
 
 ## Engine.cpp/Engine::run clears
 a filled buffer cleared -> done; reads [0,0,0,0]
@@ -29,6 +35,7 @@ a clear alone -> done
 a dispatch with no pipeline -> done
 a draw with no pipeline but an instance -> done
 a triangle each side, then their picture -> done; (16,26) #9aa09bff, (48,26) #9aa09bff, (32,50) #000000ff, (2,60) #000000ff
+barriers after it, the draws in one render pass -> [0,0,0]
 the device goes -> done
 the triangle -> done
 the triangle given no instances -> done; untimed: true

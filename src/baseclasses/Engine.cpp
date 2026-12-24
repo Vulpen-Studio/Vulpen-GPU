@@ -203,7 +203,7 @@ struct Engine::Gpu {
 
   void place_frames(std::span<const Pass> passes);
   void record(VkCommandBuffer commands, std::span<const Pass> passes);
-  void dispatch_runs(VkCommandBuffer commands, std::span<const Pass> pass);
+  std::uint32_t dispatch_runs(VkCommandBuffer commands, std::span<const Pass> pass);
   void draw(VkCommandBuffer commands,
             const Target &target,
             std::span<const Pass> passes) const;
@@ -230,6 +230,7 @@ struct Engine::Gpu {
   // Kept between frames, so a frame allocates nothing for them (CPP10).
   std::vector<std::uint64_t> stamps;
   std::vector<float> times;
+  std::vector<std::uint32_t> barriers; // placed before each pass of the last run
   // The sizes of the images draws render into, one frame block each past the frame's,
   // and the frame block each pass reads, by its place among the passes.
   std::vector<VkExtent2D> sizes;
@@ -306,6 +307,10 @@ void Engine::wait() {
 
 std::span<const float> Engine::times() const {
   return _gpu->times;
+}
+
+std::span<const std::uint32_t> Engine::barriers() const {
+  return _gpu->barriers;
 }
 
 void Engine::run(std::span<const VkBuffer> clears,
@@ -387,6 +392,7 @@ void Engine::Gpu::place_frames(std::span<const Pass> passes) {
 // lavapipe, stops its threads, and probe stats shows it untimed.
 void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes) {
   hazards.clear();
+  barriers.assign(passes.size(), 0);
   for (std::size_t first = 0; first < passes.size();) {
     const Pass &pass = passes[first];
     const bool draw = pass.bind_point == VK_PIPELINE_BIND_POINT_GRAPHICS;
@@ -403,12 +409,14 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
     const bool asked = !draw && pass.runs && pass.runs->asked;
     const bool records = draw ? pass.offscreen->framebuffer != VK_NULL_HANDLE
                               : !asked || !pass.runs->groups.empty();
-    if (records && hazards.before(run))
+    if (records && hazards.before(run)) {
+      ++barriers[at];
       barrier(commands,
               shader_stages,
               VK_ACCESS_SHADER_WRITE_BIT,
               shader_stages,
               VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+    }
     if (records && draw) {
       count_draws(commands, run, false);
       begin(commands, *pass.offscreen);
@@ -418,7 +426,7 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
         stamp(commands, at + each, false);
         bind(commands, pipelines, run[each], pipelines.frame(slots[at + each]));
         if (asked)
-          dispatch_runs(commands, run);
+          barriers[at + each] += dispatch_runs(commands, run);
         else if (!draw)
           vkCmdDispatch(commands, run[each].groups, 1, 1);
         else
@@ -433,18 +441,23 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
 
 // A dispatch as often as its node's C++ asked this frame, bound once: each run after the
 // first waits where it reads or writes what a run before it wrote, as a pass of its own
-// would (V10).
-void Engine::Gpu::dispatch_runs(VkCommandBuffer commands, std::span<const Pass> pass) {
+// would (V10). Answers how many barriers it placed.
+std::uint32_t Engine::Gpu::dispatch_runs(VkCommandBuffer commands,
+                                         std::span<const Pass> pass) {
+  std::uint32_t placed = 0;
   bool first = true;
   for (const std::uint32_t groups : pass.front().runs->groups) {
-    if (!std::exchange(first, false) && hazards.before(pass))
+    if (!std::exchange(first, false) && hazards.before(pass)) {
+      ++placed;
       barrier(commands,
               shader_stages,
               VK_ACCESS_SHADER_WRITE_BIT,
               shader_stages,
               VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+    }
     vkCmdDispatch(commands, groups, 1, 1);
   }
+  return placed;
 }
 
 // Room for two timestamps a pass, made anew when the passes outgrow it, which the

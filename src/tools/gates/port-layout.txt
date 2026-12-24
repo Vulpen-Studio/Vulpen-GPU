@@ -110,6 +110,7 @@ VP::Cost
   field bool cooks at 32
   field bool runs at 33
   field bool timed at 34
+  field std::uint32_t barriers at 36
   field std::string_view problem at 40
   field bool waits at 56
   field bool warns at 57

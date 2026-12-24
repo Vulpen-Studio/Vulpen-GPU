@@ -1,11 +1,11 @@
 # The rows of src/runtime/Schedule.h and src/runtime/Schedule.cpp, a call each (src/tools/bench/bench.py).
 
 ## Schedule.cpp/Schedule::time
-both again: wave timed true, gpu 1 last 1; probe timed true, gpu 0.25917354 last 0.5;
-both timed: wave timed true, gpu 0.5 last 0.5; probe timed true, gpu 0.25 last 0.25;
-no timestamps: wave timed true, gpu 1 last 1; probe timed true, gpu 0.25917354 last 0.5;
+both again, the second with no count: wave timed true, gpu 1 last 1, barriers 3; probe timed true, gpu 0.25917354 last 0.5, barriers 0;
+both timed: wave timed true, gpu 0.5 last 0.5, barriers 0; probe timed true, gpu 0.25 last 0.25, barriers 1;
+no timestamps: wave timed true, gpu 1 last 1, barriers 0; probe timed true, gpu 0.25917354 last 0.5, barriers 0;
 the device goes -> done
-the first with no time: wave timed false, gpu 0.5 last 0.5; probe timed true, gpu 0.25462964 last 0.5;
+the first with no time: wave timed false, gpu 0.5 last 0.5, barriers 2; probe timed true, gpu 0.25462964 last 0.5, barriers 0;
 
 ## Schedule.cpp/a chain waiting for a node not built yet
 a schedule, ok false, 4 nodes

@@ -68,6 +68,12 @@ public:
   // side by side where no barrier parts them, so their times may overlap. Valid from
   // wait() until the next run.
   std::span<const float> times() const;
+  // The barriers the last run placed before each pass, by its place among the passes
+  // given, those between a dispatch's runs with it: the ones the passes' reads and
+  // writes ask for (V10), so a person and a test see where a frame waits. The frame's
+  // own, after its clears and before its window's draws and its readbacks, wait for no
+  // one pass and are not counted. Valid from a run until the next.
+  std::span<const std::uint32_t> barriers() const;
   // Zeroes the new buffers first, so a run starts from the same bytes every time (C01),
   // and copies in the images the CPU filled. The dispatches and the draws into images run
   // next, in the order given, the draws that follow one another into one image in one
