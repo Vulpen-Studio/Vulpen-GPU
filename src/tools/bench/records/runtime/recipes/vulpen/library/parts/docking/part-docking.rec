@@ -1,0 +1,2528 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/docking/Docking.cpp and src/runtime/recipes/vulpen/library/parts/docking/Docks.h and src/runtime/recipes/vulpen/library/parts/docking/Places.h, a call each (src/tools/bench/bench.py).
+
+## Docks.h/content_of
+ide.dock.split holds: none
+ide.editor holds: none
+ide.editor-panel holds: room to ide.pile.switch.area; tabs from ide.pile.tabs.tabs; its stack "ide.pile"
+ide.editor-panel.bar holds: none
+ide.graph holds: none
+ide.none holds: none
+ide.pile holds: none
+ide.pile's half 0 holds: room to ide.editor.area; tabs from ide.editor.tabs
+ide.pile's half 1 holds: room to ide.graph.area; tabs from ide.graph.tabs
+ide.pile.switch holds: none
+ide.terminal holds: none
+ide.terminal-panel holds: room to ide.terminal.area; tabs from ide.terminal.tabs; its stack ""
+ide.terminal-panel.bar holds: none
+ide.top.split holds: none
+ide.tree holds: none
+ide.tree-panel holds: room to ide.tree.area; tabs from ide.tree.tabs; its stack ""
+ide.tree-panel.bar holds: none
+the tree's panel's half holds: none
+
+## Docks.h/first_panel
+ide.dock.split: first "ide.tree-panel"; hidden in it ide.terminal-panel; the splits down to ide.dock are none; it sits at ide.dock.split.bar
+ide.editor-panel.bar: first "ide.editor-panel"; hidden in it none; the splits down to ide.editor-panel are ide.top.split, ide.dock.split; it sits at ide.editor-panel.bar.bar
+ide.editor-panel: first ""; hidden in it none; the splits down to ide.editor-panel are ide.top.split, ide.dock.split; it sits at ide.editor-panel.bar
+ide.editor: first ""; hidden in it none; the splits down to ide.editor are none; it sits at ide.editor.bar
+ide.graph: first ""; hidden in it none; the splits down to ide.graph are none; it sits at ide.graph.bar
+ide.none: first ""; hidden in it none; the splits down to ide.none are none; it sits at ide.none.bar
+ide.pile.switch: first ""; hidden in it none; the splits down to ide.pile.switch are none; it sits at ide.pile.switch.bar
+ide.pile: first ""; hidden in it none; the splits down to ide.pile are none; it sits at ide.pile.bar
+ide.terminal-panel.bar: first "ide.terminal-panel"; hidden in it ide.terminal-panel; the splits down to ide.terminal-panel are ide.dock.split; it sits at ide.terminal-panel.bar.bar
+ide.terminal-panel: first ""; hidden in it none; the splits down to ide.terminal-panel are ide.dock.split; it sits at ide.terminal-panel.bar
+ide.terminal: first ""; hidden in it none; the splits down to ide.terminal are none; it sits at ide.terminal.bar
+ide.top.split: first "ide.tree-panel"; hidden in it none; the splits down to ide.top are none; it sits at ide.top.split.bar
+ide.tree-panel.bar: first "ide.tree-panel"; hidden in it none; the splits down to ide.tree-panel are ide.top.split, ide.dock.split; it sits at ide.tree-panel.bar.bar
+ide.tree-panel: first ""; hidden in it none; the splits down to ide.tree-panel are ide.top.split, ide.dock.split; it sits at ide.tree-panel.bar
+ide.tree: first ""; hidden in it none; the splits down to ide.tree are none; it sits at ide.tree.bar
+
+## Docks.h/has_kind
+"graph, terminal" has "": false
+"graph, terminal" has "graph": true
+"graph, terminal" has "graph, terminal": false
+"graph, terminal" has "term": false
+"graph, terminal" has "terminal": true
+("", "") -> false
+("", "_") -> false
+("", "a") -> false
+("", "a.b") -> false
+("", "a/b") -> false
+("", "a:b") -> false
+("", "a\t") -> false
+("", "a_b") -> false
+("", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("", "root") -> false
+("-", "-") -> true
+("-", ".") -> false
+("-", "1") -> false
+("-", "A9") -> false
+("-", "\xc3\xa9") -> false
+("-", "a b") -> false
+("-", "a") -> false
+("-", "a-b") -> false
+("-", "a\r") -> false
+(".", "-") -> false
+(".", ".") -> true
+(".", "1") -> false
+(".", "A9") -> false
+(".", "\xc3\xa9") -> false
+(".", "a b") -> false
+(".", "a") -> false
+(".", "a-b") -> false
+(".", "a\r") -> false
+("1", "-") -> false
+("1", ".") -> false
+("1", "1") -> true
+("1", "A9") -> false
+("1", "\xc3\xa9") -> false
+("1", "a b") -> false
+("1", "a") -> false
+("1", "a-b") -> false
+("1", "a\r") -> false
+("A9", "-") -> false
+("A9", ".") -> false
+("A9", "1") -> false
+("A9", "A9") -> true
+("A9", "\xc3\xa9") -> false
+("A9", "a b") -> false
+("A9", "a") -> false
+("A9", "a-b") -> false
+("A9", "a\r") -> false
+("\xc3\xa9", "-") -> false
+("\xc3\xa9", ".") -> false
+("\xc3\xa9", "1") -> false
+("\xc3\xa9", "A9") -> false
+("\xc3\xa9", "\xc3\xa9") -> true
+("\xc3\xa9", "a b") -> false
+("\xc3\xa9", "a") -> false
+("\xc3\xa9", "a-b") -> false
+("\xc3\xa9", "a\r") -> false
+("_", "") -> false
+("_", "_") -> true
+("_", "a") -> false
+("_", "a.b") -> false
+("_", "a/b") -> false
+("_", "a:b") -> false
+("_", "a\t") -> false
+("_", "a_b") -> false
+("_", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("_", "root") -> false
+("a b", "-") -> false
+("a b", ".") -> false
+("a b", "1") -> false
+("a b", "A9") -> false
+("a b", "\xc3\xa9") -> false
+("a b", "a b") -> true
+("a b", "a") -> false
+("a b", "a-b") -> false
+("a b", "a\r") -> false
+("a", "") -> false
+("a", "-") -> false
+("a", ".") -> false
+("a", "1") -> false
+("a", "A9") -> false
+("a", "\xc3\xa9") -> false
+("a", "_") -> false
+("a", "a b") -> false
+("a", "a") -> true
+("a", "a-b") -> false
+("a", "a.b") -> false
+("a", "a/b") -> false
+("a", "a:b") -> false
+("a", "a\r") -> false
+("a", "a\t") -> false
+("a", "a_b") -> false
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("a", "root") -> false
+("a-b", "-") -> false
+("a-b", ".") -> false
+("a-b", "1") -> false
+("a-b", "A9") -> false
+("a-b", "\xc3\xa9") -> false
+("a-b", "a b") -> false
+("a-b", "a") -> false
+("a-b", "a-b") -> true
+("a-b", "a\r") -> false
+("a.b", "") -> false
+("a.b", "_") -> false
+("a.b", "a") -> false
+("a.b", "a.b") -> true
+("a.b", "a/b") -> false
+("a.b", "a:b") -> false
+("a.b", "a\t") -> false
+("a.b", "a_b") -> false
+("a.b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("a.b", "root") -> false
+("a/b", "") -> false
+("a/b", "_") -> false
+("a/b", "a") -> false
+("a/b", "a.b") -> false
+("a/b", "a/b") -> true
+("a/b", "a:b") -> false
+("a/b", "a\t") -> false
+("a/b", "a_b") -> false
+("a/b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("a/b", "root") -> false
+("a:b", "") -> false
+("a:b", "_") -> false
+("a:b", "a") -> false
+("a:b", "a.b") -> false
+("a:b", "a/b") -> false
+("a:b", "a:b") -> true
+("a:b", "a\t") -> false
+("a:b", "a_b") -> false
+("a:b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("a:b", "root") -> false
+("a\r", "-") -> false
+("a\r", ".") -> false
+("a\r", "1") -> false
+("a\r", "A9") -> false
+("a\r", "\xc3\xa9") -> false
+("a\r", "a b") -> false
+("a\r", "a") -> false
+("a\r", "a-b") -> false
+("a\r", "a\r") -> true
+("a\t", "") -> false
+("a\t", "_") -> false
+("a\t", "a") -> false
+("a\t", "a.b") -> false
+("a\t", "a/b") -> false
+("a\t", "a:b") -> false
+("a\t", "a\t") -> true
+("a\t", "a_b") -> false
+("a\t", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("a\t", "root") -> false
+("a_b", "") -> false
+("a_b", "_") -> false
+("a_b", "a") -> false
+("a_b", "a.b") -> false
+("a_b", "a/b") -> false
+("a_b", "a:b") -> false
+("a_b", "a\t") -> false
+("a_b", "a_b") -> true
+("a_b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("a_b", "root") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "_") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a.b") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a/b") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a:b") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a\t") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "a_b") -> false
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> true
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "root") -> false
+("root", "") -> false
+("root", "_") -> false
+("root", "a") -> false
+("root", "a.b") -> false
+("root", "a/b") -> false
+("root", "a:b") -> false
+("root", "a\t") -> false
+("root", "a_b") -> false
+("root", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> false
+("root", "root") -> true
+~(" .", "") -> false
+~(" 0_-", "") -> false
+~("", "./Z") -> false
+~("", ".9/") -> false
+~("", "/0 a :") -> false
+~("", "00") -> false
+~("", "9.0:") -> false
+~("", "9.:a/ ") -> false
+~("", "__a") -> false
+~("-", "") -> false
+~("-", "/") -> false
+~("-", "_0 ") -> false
+~("-", "a:_9 ") -> false
+~("-Z0", "ZZ-") -> false
+~("-Z_", "009-") -> false
+~(".", " ") -> false
+~(".", "/0a/.-") -> false
+~(".:.a", "_0") -> false
+~(".Z.Z", "9") -> false
+~(".a9.Z", "") -> false
+~("/", "-Z:") -> false
+~("/", "/") -> true
+~("/", "a ") -> false
+~("0", "_ ") -> false
+~("0.", "") -> false
+~("0:  ", "-__") -> false
+~("0_Z", "0  : ") -> false
+~(": ", "Z/ .Z_") -> false
+~(":0Z.", "") -> false
+~("Z 0 ", "") -> false
+~("Z Z", "/:090") -> false
+~("Z-", ".0- ") -> false
+~("Z/_9a:", "") -> false
+~("Z0--", "Z") -> false
+~("Z99999", ".a0aZ") -> false
+~("_", "_:/0.0") -> false
+~("_-9//", " ") -> false
+~("_00.", "0--9:") -> false
+~("_90/9 ", "-:/0Z ") -> false
+~("_Z", "Z:Z") -> false
+~("_Z/9", "::aZ_") -> false
+~("__:..-", "._ a0") -> false
+~("__Z./", ".-a0") -> false
+~("_a", "/9Z.") -> false
+~("a.:Z_", "/_/a.-") -> false
+~("aa-.", "Z_-") -> false
+
+## Docks.h/holder_of
+ide.dock.split: its room comes from none; held as a node inside by none; alone in its panel false
+ide.editor-panel.bar: its room comes from none; held as a node inside by none; alone in its panel false
+ide.editor-panel: its room comes from none; held as a node inside by none; alone in its panel false
+ide.editor: its room comes from ide.editor-panel, in ide.pile half 0; held as a node inside by ide.editor-panel, in ide.pile half 0; alone in its panel false
+ide.graph: its room comes from ide.editor-panel, in ide.pile half 1; held as a node inside by ide.editor-panel, in ide.pile half 1; alone in its panel false
+ide.none: its room comes from none; held as a node inside by none; alone in its panel false
+ide.pile.switch: its room comes from ide.editor-panel; held as a node inside by none; alone in its panel true
+ide.pile: its room comes from none; held as a node inside by ide.editor-panel; alone in its panel false
+ide.terminal-panel.bar: its room comes from none; held as a node inside by none; alone in its panel false
+ide.terminal-panel: its room comes from none; held as a node inside by none; alone in its panel false
+ide.terminal: its room comes from ide.terminal-panel; held as a node inside by ide.terminal-panel; alone in its panel true
+ide.top.split: its room comes from none; held as a node inside by none; alone in its panel false
+ide.tree-panel.bar: its room comes from none; held as a node inside by none; alone in its panel false
+ide.tree-panel: its room comes from none; held as a node inside by none; alone in its panel false
+ide.tree: its room comes from ide.tree-panel; held as a node inside by ide.tree-panel; alone in its panel true
+
+## Docks.h/kind_of
+("") -> ""
+(".") -> ""
+(".a") -> "a"
+("\xc3\xa9.a") -> "a"
+("a b") -> "a b"
+("a") -> "a"
+("a.") -> ""
+("a..b") -> "b"
+("a.b ") -> "b "
+("a.b") -> "b"
+("a.b.c") -> "c"
+("a.root") -> "root"
+("a/b") -> "a/b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("root") -> "root"
+("root.a") -> "a"
+holds: a kind holds no dot and ends in no digit, over 56 rows
+~(" /") -> " /"
+~(" :/") -> " :/"
+~(" :/_0..Z") -> "Z"
+~(" _-/:9") -> " _-/:"
+~(" _Z :_0") -> " _Z :_"
+~(" aaa-Z") -> " aaa-Z"
+~("- ") -> "- "
+~("- /-aa") -> "- /-aa"
+~("-") -> "-"
+~("--") -> "--"
+~("-./::a//") -> "/::a//"
+~("-9a:9Z") -> "-9a:9Z"
+~("-:") -> "-:"
+~("-a") -> "-a"
+~("..9 _9  ") -> "9 _9  "
+~("./ _") -> "/ _"
+~(".0 -/-./") -> "/"
+~(".:a._._-") -> "_-"
+~(".Z") -> "Z"
+~("._9:") -> "_9:"
+~("/") -> "/"
+~("/-90") -> "/-"
+~("/:.0") -> ""
+~("/a./") -> "/"
+~("/a/a :_Z") -> "/a/a :_Z"
+~("/aZ ") -> "/aZ "
+~("0:: ") -> "0:: "
+~("9") -> ""
+~("9.") -> ""
+~("9/-aa") -> "9/-aa"
+~("9: 99:Z-") -> "9: 99:Z-"
+~("9Z") -> "9Z"
+~("Z") -> "Z"
+~("Z-/9_.") -> ""
+~("Z0.Z _00") -> "Z _"
+~("Za./.a:") -> "a:"
+~("_9a_") -> "_9a_"
+~("_a") -> "_a"
+~("a__a-9") -> "a__a-"
+~("aa0/") -> "aa0/"
+
+## Docks.h/parent_of
+("") -> ""
+(".") -> ""
+(".a") -> ""
+("\xc3\xa9.a") -> "\xc3\xa9"
+("a b") -> "a b"
+("a") -> "a"
+("a.") -> "a"
+("a..b") -> "a."
+("a.b ") -> "a"
+("a.b") -> "a"
+("a.b.c") -> "a.b"
+("a.root") -> "a"
+("a/b") -> "a/b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)
+("root") -> "root"
+("root.a") -> "root"
+~("  .9a") -> "  "
+~(" ") -> " "
+~(" aZ 0Z") -> " aZ 0Z"
+~("-_ ") -> "-_ "
+~("-a:9./") -> "-a:9"
+~("..") -> "."
+~("../:0 /.") -> "../:0 /"
+~("./0: ") -> ""
+~("./a. Z _") -> "./a"
+~(".:Z.") -> ".:Z"
+~(".Z9") -> ""
+~("._aZZ ._") -> "._aZZ "
+~(".a :") -> ""
+~("/ a") -> "/ a"
+~("/") -> "/"
+~("/:: Z.Z") -> "/:: Z"
+~("/Z ") -> "/Z "
+~("/_-a._-9") -> "/_-a"
+~("0Z") -> "0Z"
+~("99:0") -> "99:0"
+~("9:.-0a--") -> "9:"
+~("9__0 ") -> "9__0 "
+~(":") -> ":"
+~(":/ ") -> ":/ "
+~(":909 ") -> ":909 "
+~(":: Z-a_-") -> ":: Z-a_-"
+~(":Zaaa_:9") -> ":Zaaa_:9"
+~(":_Z--/") -> ":_Z--/"
+~(":a") -> ":a"
+~(":a: ") -> ":a: "
+~("Z") -> "Z"
+~("Z0") -> "Z0"
+~("Z9") -> "Z9"
+~("Z:9/-") -> "Z:9/-"
+~("ZZ/9:") -> "ZZ/9:"
+~("Z_:_/") -> "Z_:_/"
+~("Za") -> "Za"
+~("Za_ 00-") -> "Za_ 00-"
+~("_-") -> "_-"
+~("_/:Z--0") -> "_/:Z--0"
+~("_0_0ZZ0.") -> "_0_0ZZ0"
+~("_Z ") -> "_Z "
+~("a ") -> "a "
+~("a-:_:") -> "a-:_:"
+~("a:") -> "a:"
+
+## Docks.h/seated_by
+("") -> ""
+(".") -> "."
+(".a") -> ".a"
+("\xc3\xa9.a") -> "\xc3\xa9.a"
+("a b") -> "a b"
+("a") -> "a"
+("a.") -> "a."
+("a..b") -> "a..b"
+("a.b ") -> "a.b "
+("a.b") -> "a.b"
+("a.b.c") -> "a.b.c"
+("a.root") -> "a.root"
+("a/b") -> "a/b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)
+("root") -> "root"
+("root.a") -> "root.a"
+~("  -09") -> "  -09"
+~("-") -> "-"
+~("--._ ") -> "--._ "
+~("-.09-Z") -> "-.09-Z"
+~("-/:/-_Za") -> "-/:/-_Za"
+~("-9//") -> "-9//"
+~("-Z a:") -> "-Z a:"
+~("-_a.") -> "-_a."
+~(".-") -> ".-"
+~(".-00._") -> ".-00._"
+~(".00:Z.9") -> ".00:Z.9"
+~(".0_.:") -> ".0_.:"
+~("._a-/_") -> "._a-/_"
+~("/") -> "/"
+~("/0/ /0a-") -> "/0/ /0a-"
+~("/0_-/") -> "/0_-/"
+~("/9:") -> "/9:"
+~("0/.9_") -> "0/.9_"
+~("0:_/:99") -> "0:_/:99"
+~("0_-0-09 ") -> "0_-0-09 "
+~("0_.--:00") -> "0_.--:00"
+~("0a:: -_") -> "0a:: -_"
+~("9.9a ") -> "9.9a "
+~("99.Z-/9") -> "99.Z-/9"
+~("9Z-0") -> "9Z-0"
+~(":.") -> ":."
+~(":/Z.") -> ":/Z."
+~(":099_0") -> ":099_0"
+~(":Z9Z //Z") -> ":Z9Z //Z"
+~("Z0-a9---") -> "Z0-a9---"
+~("Z0.9/a") -> "Z0.9/a"
+~("Z:a_Z/0 ") -> "Z:a_Z/0 "
+~("ZZ") -> "ZZ"
+~("Z__   ") -> "Z__   "
+~("Za... __") -> "Za... __"
+~("Za9 _Z/-") -> "Za9 _Z/-"
+~("_Z_090") -> "_Z_090"
+~("_a") -> "_a"
+~("aZ") -> "aZ"
+
+## Docks.h/seating_of
+the outer dock at "": ide.dock.split sits in none
+the outer dock at "": ide.editor sits in none
+the outer dock at "": ide.editor-panel sits in none
+the outer dock at "": ide.editor-panel.bar sits in ide.top.split half 1 at 0.3
+the outer dock at "": ide.graph sits in none
+the outer dock at "": ide.none sits in none
+the outer dock at "": ide.pile sits in none
+the outer dock at "": ide.pile.switch sits in none
+the outer dock at "": ide.terminal sits in none
+the outer dock at "": ide.terminal-panel sits in none
+the outer dock at "": ide.terminal-panel.bar sits in ide.dock.split half 1 at 0.5
+the outer dock at "": ide.top.split sits in ide.dock.split half 0 at 0.5
+the outer dock at "": ide.tree sits in none
+the outer dock at "": ide.tree-panel sits in none
+the outer dock at "": ide.tree-panel.bar sits in ide.top.split half 0 at 0.3
+the outer dock at "0": ide.dock.split sits in none
+the outer dock at "0": ide.editor sits in none
+the outer dock at "0": ide.editor-panel sits in none
+the outer dock at "0": ide.editor-panel.bar sits in ide.top.split half 1 at 0.3, hidden
+the outer dock at "0": ide.graph sits in none
+the outer dock at "0": ide.none sits in none
+the outer dock at "0": ide.pile sits in none
+the outer dock at "0": ide.pile.switch sits in none
+the outer dock at "0": ide.terminal sits in none
+the outer dock at "0": ide.terminal-panel sits in none
+the outer dock at "0": ide.terminal-panel.bar sits in ide.dock.split half 1 at 0
+the outer dock at "0": ide.top.split sits in ide.dock.split half 0 at 0, given none, hidden
+the outer dock at "0": ide.tree sits in none
+the outer dock at "0": ide.tree-panel sits in none
+the outer dock at "0": ide.tree-panel.bar sits in ide.top.split half 0 at 0.3, hidden
+the outer dock at "0.65": ide.dock.split sits in none
+the outer dock at "0.65": ide.editor sits in none
+the outer dock at "0.65": ide.editor-panel sits in none
+the outer dock at "0.65": ide.editor-panel.bar sits in ide.top.split half 1 at 0.3
+the outer dock at "0.65": ide.graph sits in none
+the outer dock at "0.65": ide.none sits in none
+the outer dock at "0.65": ide.pile sits in none
+the outer dock at "0.65": ide.pile.switch sits in none
+the outer dock at "0.65": ide.terminal sits in none
+the outer dock at "0.65": ide.terminal-panel sits in none
+the outer dock at "0.65": ide.terminal-panel.bar sits in ide.dock.split half 1 at 0.65
+the outer dock at "0.65": ide.top.split sits in ide.dock.split half 0 at 0.65
+the outer dock at "0.65": ide.tree sits in none
+the outer dock at "0.65": ide.tree-panel sits in none
+the outer dock at "0.65": ide.tree-panel.bar sits in ide.top.split half 0 at 0.3
+the outer dock at "1": ide.dock.split sits in none
+the outer dock at "1": ide.editor sits in none
+the outer dock at "1": ide.editor-panel sits in none
+the outer dock at "1": ide.editor-panel.bar sits in ide.top.split half 1 at 0.3
+the outer dock at "1": ide.graph sits in none
+the outer dock at "1": ide.none sits in none
+the outer dock at "1": ide.pile sits in none
+the outer dock at "1": ide.pile.switch sits in none
+the outer dock at "1": ide.terminal sits in none
+the outer dock at "1": ide.terminal-panel sits in none
+the outer dock at "1": ide.terminal-panel.bar sits in ide.dock.split half 1 at 1, given none, hidden
+the outer dock at "1": ide.top.split sits in ide.dock.split half 0 at 1
+the outer dock at "1": ide.tree sits in none
+the outer dock at "1": ide.tree-panel sits in none
+the outer dock at "1": ide.tree-panel.bar sits in ide.top.split half 0 at 0.3
+
+## Docks.h/share_of
+(" 1", "") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+(" 1", "Left") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+(" 1", "bottom") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+(" 1", "left") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+(" 1", "middle") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+(" 1", "right") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+(" 1", "top") -> throws runtime_error: "share  1: a number more than 0 and less than 1, the room the one moved takes"
+("", "") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("", "Left") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("", "bottom") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("", "left") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("", "middle") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("", "right") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("", "top") -> throws runtime_error: "share : a number more than 0 and less than 1, the room the one moved takes"
+("+1", "") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("+1", "Left") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("+1", "bottom") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("+1", "left") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("+1", "middle") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("+1", "right") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("+1", "top") -> throws runtime_error: "share +1: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "Left") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "bottom") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "left") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "middle") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "right") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-0", "top") -> throws runtime_error: "share -0: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "Left") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "bottom") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "left") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "middle") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "right") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-1", "top") -> throws runtime_error: "share -1: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "Left") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "bottom") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "left") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "middle") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "right") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-2147483648", "top") -> throws runtime_error: "share -2147483648: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "Left") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "bottom") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "left") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "middle") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "right") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+("-inf", "top") -> throws runtime_error: "share -inf: a number more than 0 and less than 1, the room the one moved takes"
+(".5", "") -> 0.5
+(".5", "Left") -> 0.5
+(".5", "bottom") -> 0.5
+(".5", "left") -> 0.5
+(".5", "middle") -> throws runtime_error: "a share .5 goes beside, left, right, top or bottom: a move into the middle makes no dock to share"
+(".5", "right") -> 0.5
+(".5", "top") -> 0.5
+("0", "") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("0", "Left") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("0", "bottom") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("0", "left") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("0", "middle") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("0", "right") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("0", "top") -> throws runtime_error: "share 0: a number more than 0 and less than 1, the room the one moved takes"
+("01", "") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("01", "Left") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("01", "bottom") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("01", "left") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("01", "middle") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("01", "right") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("01", "top") -> throws runtime_error: "share 01: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "Left") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "bottom") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "left") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "middle") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "right") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("0x10", "top") -> throws runtime_error: "share 0x10: a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "Left") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "bottom") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "left") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "middle") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "right") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1 ", "top") -> throws runtime_error: "share 1 : a number more than 0 and less than 1, the room the one moved takes"
+("1", "") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1", "Left") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1", "bottom") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1", "left") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1", "middle") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1", "right") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1", "top") -> throws runtime_error: "share 1: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "Left") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "bottom") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "left") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "middle") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "right") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1,2", "top") -> throws runtime_error: "share 1,2: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "Left") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "bottom") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "left") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "middle") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "right") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("1.5", "top") -> throws runtime_error: "share 1.5: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "Left") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "bottom") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "left") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "middle") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "right") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551615", "top") -> throws runtime_error: "share 18446744073709551615: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "Left") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "bottom") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "left") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "middle") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "right") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("18446744073709551616", "top") -> throws runtime_error: "share 18446744073709551616: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "Left") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "bottom") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "left") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "middle") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "right") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\n", "top") -> throws runtime_error: "share 1\n: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "Left") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "bottom") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "left") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "middle") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "right") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1\r", "top") -> throws runtime_error: "share 1\r: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "Left") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "bottom") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "left") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "middle") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "right") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1_0", "top") -> throws runtime_error: "share 1_0: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "Left") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "bottom") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "left") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "middle") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "right") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e", "top") -> throws runtime_error: "share 1e: a number more than 0 and less than 1, the room the one moved takes"
+("1e-40", "") -> 0.001
+("1e-40", "Left") -> 0.001
+("1e-40", "bottom") -> 0.001
+("1e-40", "left") -> 0.001
+("1e-40", "middle") -> throws runtime_error: "a share 1e-40 goes beside, left, right, top or bottom: a move into the middle makes no dock to share"
+("1e-40", "right") -> 0.001
+("1e-40", "top") -> 0.001
+("1e-50", "") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e-50", "Left") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e-50", "bottom") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e-50", "left") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e-50", "middle") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e-50", "right") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e-50", "top") -> throws runtime_error: "share 1e-50: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "Left") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "bottom") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "left") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "middle") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "right") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("1e3", "top") -> throws runtime_error: "share 1e3: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "Left") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "bottom") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "left") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "middle") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "right") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028235e38", "top") -> throws runtime_error: "share 3.4028235e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "Left") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "bottom") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "left") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "middle") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "right") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("3.4028236e38", "top") -> throws runtime_error: "share 3.4028236e38: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "Left") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "bottom") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "left") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "middle") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "right") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967295", "top") -> throws runtime_error: "share 4294967295: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "Left") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "bottom") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "left") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "middle") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "right") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("4294967296", "top") -> throws runtime_error: "share 4294967296: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "Left") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "bottom") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "left") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "middle") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "right") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("5.", "top") -> throws runtime_error: "share 5.: a number more than 0 and less than 1, the room the one moved takes"
+("=", "") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("=", "Left") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("=", "bottom") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("=", "left") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("=", "middle") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("=", "right") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("=", "top") -> throws runtime_error: "share =: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "Left") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "bottom") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "left") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "middle") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "right") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xd9\xa1", "top") -> throws runtime_error: "share \xd9\xa1: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "Left") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "bottom") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "left") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "middle") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "right") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("\xef\xbc\x91", "top") -> throws runtime_error: "share \xef\xbc\x91: a number more than 0 and less than 1, the room the one moved takes"
+("a", "") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a", "Left") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a", "bottom") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a", "left") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a", "middle") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a", "right") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a", "top") -> throws runtime_error: "share a: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "Left") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "bottom") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "left") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "middle") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "right") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("a=b", "top") -> throws runtime_error: "share a=b: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "Left") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "bottom") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "left") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "middle") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "right") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("inf", "top") -> throws runtime_error: "share inf: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "Left") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "bottom") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "left") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "middle") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "right") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+("nan", "top") -> throws runtime_error: "share nan: a number more than 0 and less than 1, the room the one moved takes"
+~(" ", "") -> throws runtime_error: "share  : a number more than 0 and less than 1, the room the one moved takes"
+~(" 9bE+620", "left") -> throws runtime_error: "share  9bE+620: a number more than 0 and less than 1, the room the one moved takes"
+~("+-_0852", "top") -> throws runtime_error: "share +-_0852: a number more than 0 and less than 1, the room the one moved takes"
+~("+287E3", "left") -> throws runtime_error: "share +287E3: a number more than 0 and less than 1, the room the one moved takes"
+~("+4970", "") -> throws runtime_error: "share +4970: a number more than 0 and less than 1, the room the one moved takes"
+~("+4ex7", "middle") -> throws runtime_error: "share +4ex7: a number more than 0 and less than 1, the room the one moved takes"
+~("-", "middle") -> throws runtime_error: "share -: a number more than 0 and less than 1, the room the one moved takes"
+~("-92x ", "right") -> throws runtime_error: "share -92x : a number more than 0 and less than 1, the room the one moved takes"
+~(". 373b  ", "left") -> throws runtime_error: "share . 373b  : a number more than 0 and less than 1, the room the one moved takes"
+~(".", "right") -> throws runtime_error: "share .: a number more than 0 and less than 1, the room the one moved takes"
+~("0E._b", "top") -> throws runtime_error: "share 0E._b: a number more than 0 and less than 1, the room the one moved takes"
+~("10EEa-0", "left") -> throws runtime_error: "share 10EEa-0: a number more than 0 and less than 1, the room the one moved takes"
+~("1650a+", "") -> throws runtime_error: "share 1650a+: a number more than 0 and less than 1, the room the one moved takes"
+~("2 ", "right") -> throws runtime_error: "share 2 : a number more than 0 and less than 1, the room the one moved takes"
+~("2_", "Left") -> throws runtime_error: "share 2_: a number more than 0 and less than 1, the room the one moved takes"
+~("3141", "right") -> throws runtime_error: "share 3141: a number more than 0 and less than 1, the room the one moved takes"
+~("3a", "") -> throws runtime_error: "share 3a: a number more than 0 and less than 1, the room the one moved takes"
+~("3a", "Left") -> throws runtime_error: "share 3a: a number more than 0 and less than 1, the room the one moved takes"
+~("44,.-", "bottom") -> throws runtime_error: "share 44,.-: a number more than 0 and less than 1, the room the one moved takes"
+~("452+ba+7", "right") -> throws runtime_error: "share 452+ba+7: a number more than 0 and less than 1, the room the one moved takes"
+~("465", "middle") -> throws runtime_error: "share 465: a number more than 0 and less than 1, the room the one moved takes"
+~("5", "middle") -> throws runtime_error: "share 5: a number more than 0 and less than 1, the room the one moved takes"
+~("506-26", "top") -> throws runtime_error: "share 506-26: a number more than 0 and less than 1, the room the one moved takes"
+~("512bb", "bottom") -> throws runtime_error: "share 512bb: a number more than 0 and less than 1, the room the one moved takes"
+~("56b3b", "middle") -> throws runtime_error: "share 56b3b: a number more than 0 and less than 1, the room the one moved takes"
+~("5b", "middle") -> throws runtime_error: "share 5b: a number more than 0 and less than 1, the room the one moved takes"
+~("6a", "top") -> throws runtime_error: "share 6a: a number more than 0 and less than 1, the room the one moved takes"
+~("7+1-0", "bottom") -> throws runtime_error: "share 7+1-0: a number more than 0 and less than 1, the room the one moved takes"
+~("8 x+6x", "middle") -> throws runtime_error: "share 8 x+6x: a number more than 0 and less than 1, the room the one moved takes"
+~("E ", "Left") -> throws runtime_error: "share E : a number more than 0 and less than 1, the room the one moved takes"
+~("E4 ", "") -> throws runtime_error: "share E4 : a number more than 0 and less than 1, the room the one moved takes"
+~("E_658e3+", "") -> throws runtime_error: "share E_658e3+: a number more than 0 and less than 1, the room the one moved takes"
+~("Ee87b9,a", "middle") -> throws runtime_error: "share Ee87b9,a: a number more than 0 and less than 1, the room the one moved takes"
+~("_ -6_a4b", "right") -> throws runtime_error: "share _ -6_a4b: a number more than 0 and less than 1, the room the one moved takes"
+~("_1.17b", "top") -> throws runtime_error: "share _1.17b: a number more than 0 and less than 1, the room the one moved takes"
+~("_b2-.36", "right") -> throws runtime_error: "share _b2-.36: a number more than 0 and less than 1, the room the one moved takes"
+~("a- 51E8", "") -> throws runtime_error: "share a- 51E8: a number more than 0 and less than 1, the room the one moved takes"
+~("b.4 -19", "Left") -> throws runtime_error: "share b.4 -19: a number more than 0 and less than 1, the room the one moved takes"
+~("e0b949", "right") -> throws runtime_error: "share e0b949: a number more than 0 and less than 1, the room the one moved takes"
+~("ex3", "top") -> throws runtime_error: "share ex3: a number more than 0 and less than 1, the room the one moved takes"
+~("x", "") -> throws runtime_error: "share x: a number more than 0 and less than 1, the room the one moved takes"
+
+## Docks.h/short_name
+("") -> ""
+(".") -> ""
+(".a") -> "a"
+("\xc3\xa9.a") -> "a"
+("a b") -> "a b"
+("a") -> "a"
+("a.") -> ""
+("a..b") -> "b"
+("a.b ") -> "b "
+("a.b") -> "b"
+("a.b.c") -> "c"
+("a.root") -> "root"
+("a/b") -> "a/b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("root") -> "root"
+("root.a") -> "a"
+~(" 9") -> " 9"
+~(" 9/0") -> " 9/0"
+~(" Z") -> " Z"
+~("-0") -> "-0"
+~("-09_-9") -> "-09_-9"
+~("-Z0/0:9_") -> "-Z0/0:9_"
+~("-_:a") -> "-_:a"
+~(".  9") -> "  9"
+~(". /a") -> " /a"
+~("..-/") -> "-/"
+~(".0:") -> "0:"
+~(".Za:") -> "Za:"
+~("/0ZZ9a9") -> "/0ZZ9a9"
+~("/9 ") -> "/9 "
+~("/:") -> "/:"
+~("/:9_/") -> "/:9_/"
+~("0") -> "0"
+~("0.9Z0") -> "9Z0"
+~("0.Z.9") -> "9"
+~("09-.") -> ""
+~("9//") -> "9//"
+~("9Z") -> "9Z"
+~("9Za") -> "9Za"
+~("9a_") -> "9a_"
+~("9aa") -> "9aa"
+~(":.") -> ""
+~(":.:") -> ":"
+~(":0//:_") -> ":0//:_"
+~(":::  .") -> ""
+~("Z  _") -> "Z  _"
+~("Z_ Z.-") -> "-"
+~("Z_-") -> "Z_-"
+~("_") -> "_"
+~("_/") -> "_/"
+~("_09") -> "_09"
+~("_0_9") -> "_0_9"
+~("a .:90") -> ":90"
+
+## Docks.h/top_of
+("", "") -> ""
+("", ".a") -> "a"
+("", "\xc3\xa9.a") -> "a"
+("", "a b") -> "a b"
+("", "a") -> "a"
+("", "a.b") -> "b"
+("", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("", "root") -> "root"
+("", "root.a") -> "a"
+(".", ".") -> ""
+(".", "a") -> "a"
+(".", "a.") -> ""
+(".", "a..b") -> ""
+(".", "a.b ") -> "b "
+(".", "a.b.c") -> "b"
+(".", "a.root") -> "root"
+(".", "a/b") -> "a/b"
+(".a", "") -> ""
+(".a", ".a") -> "a"
+(".a", "\xc3\xa9.a") -> "a"
+(".a", "a b") -> "a b"
+(".a", "a") -> "a"
+(".a", "a.b") -> "b"
+(".a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+(".a", "root") -> "root"
+(".a", "root.a") -> "a"
+("\xc3\xa9.a", "") -> ""
+("\xc3\xa9.a", ".a") -> "a"
+("\xc3\xa9.a", "\xc3\xa9.a") -> "a"
+("\xc3\xa9.a", "a b") -> "a b"
+("\xc3\xa9.a", "a") -> "a"
+("\xc3\xa9.a", "a.b") -> "b"
+("\xc3\xa9.a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("\xc3\xa9.a", "root") -> "root"
+("\xc3\xa9.a", "root.a") -> "a"
+("a b", "") -> ""
+("a b", ".a") -> "a"
+("a b", "\xc3\xa9.a") -> "a"
+("a b", "a b") -> "a b"
+("a b", "a") -> "a"
+("a b", "a.b") -> "b"
+("a b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("a b", "root") -> "root"
+("a b", "root.a") -> "a"
+("a", "") -> ""
+("a", ".") -> ""
+("a", ".a") -> "a"
+("a", "\xc3\xa9.a") -> "a"
+("a", "a b") -> "a b"
+("a", "a") -> "a"
+("a", "a.") -> ""
+("a", "a..b") -> ""
+("a", "a.b ") -> "b "
+("a", "a.b") -> "b"
+("a", "a.b.c") -> "b"
+("a", "a.root") -> "root"
+("a", "a/b") -> "a/b"
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("a", "root") -> "root"
+("a", "root.a") -> "a"
+("a.", ".") -> ""
+("a.", "a") -> "a"
+("a.", "a.") -> ""
+("a.", "a..b") -> "b"
+("a.", "a.b ") -> "b "
+("a.", "a.b.c") -> "b"
+("a.", "a.root") -> "root"
+("a.", "a/b") -> "a/b"
+("a..b", ".") -> ""
+("a..b", "a") -> "a"
+("a..b", "a.") -> ""
+("a..b", "a..b") -> ""
+("a..b", "a.b ") -> "b "
+("a..b", "a.b.c") -> "b"
+("a..b", "a.root") -> "root"
+("a..b", "a/b") -> "a/b"
+("a.b ", ".") -> ""
+("a.b ", "a") -> "a"
+("a.b ", "a.") -> ""
+("a.b ", "a..b") -> ""
+("a.b ", "a.b ") -> "b "
+("a.b ", "a.b.c") -> "b"
+("a.b ", "a.root") -> "root"
+("a.b ", "a/b") -> "a/b"
+("a.b", "") -> ""
+("a.b", ".a") -> "a"
+("a.b", "\xc3\xa9.a") -> "a"
+("a.b", "a b") -> "a b"
+("a.b", "a") -> "a"
+("a.b", "a.b") -> "b"
+("a.b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("a.b", "root") -> "root"
+("a.b", "root.a") -> "a"
+("a.b.c", ".") -> ""
+("a.b.c", "a") -> "a"
+("a.b.c", "a.") -> ""
+("a.b.c", "a..b") -> ""
+("a.b.c", "a.b ") -> "b "
+("a.b.c", "a.b.c") -> "b"
+("a.b.c", "a.root") -> "root"
+("a.b.c", "a/b") -> "a/b"
+("a.root", ".") -> ""
+("a.root", "a") -> "a"
+("a.root", "a.") -> ""
+("a.root", "a..b") -> ""
+("a.root", "a.b ") -> "b "
+("a.root", "a.b.c") -> "b"
+("a.root", "a.root") -> "root"
+("a.root", "a/b") -> "a/b"
+("a/b", ".") -> ""
+("a/b", "a") -> "a"
+("a/b", "a.") -> ""
+("a/b", "a..b") -> ""
+("a/b", "a.b ") -> "b "
+("a/b", "a.b.c") -> "b"
+("a/b", "a.root") -> "root"
+("a/b", "a/b") -> "a/b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "") -> ""
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), ".a") -> "a"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "\xc3\xa9.a") -> "a"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a b") -> "a b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a") -> "a"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a.b") -> "b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "root") -> "root"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "root.a") -> "a"
+("root", "") -> ""
+("root", ".a") -> "a"
+("root", "\xc3\xa9.a") -> "a"
+("root", "a b") -> "a b"
+("root", "a") -> "a"
+("root", "a.b") -> "b"
+("root", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("root", "root") -> "root"
+("root", "root.a") -> "a"
+("root.a", "") -> ""
+("root.a", ".a") -> "a"
+("root.a", "\xc3\xa9.a") -> "a"
+("root.a", "a b") -> "a b"
+("root.a", "a") -> "a"
+("root.a", "a.b") -> "b"
+("root.a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("root.a", "root") -> "root"
+("root.a", "root.a") -> "a"
+~(" .9ZZ aa", "/0/-:") -> "/0/-:"
+~(" .:_0_Za", ".0Za_") -> "0Za_"
+~(" 0/://_:", "Z") -> "Z"
+~("", " a0") -> " a0"
+~("", ". /") -> " /"
+~("", "/:./  :Z") -> "/  :Z"
+~("", "0-/Z:-") -> "0-/Z:-"
+~("", ":") -> ":"
+~("", ":._Z:") -> "_Z:"
+~("", "_Z/::_") -> "_Z/::_"
+~("- 0a  ", "") -> ""
+~("- Z.a-/:", "9Z/a-/Z") -> "9Z/a-/Z"
+~("-", "Z /0/") -> "Z /0/"
+~("--.:0/-", ":.") -> ""
+~("-_:", "9/a-://a") -> "9/a-://a"
+~(". ", "") -> ""
+~(".", "_:0:9a:") -> "_:0:9a:"
+~(".--.", "99 0") -> "99 0"
+~(".Z_/00.9", " ") -> " "
+~(".Za- _a", "9.9") -> "9"
+~("._a._", "a") -> "a"
+~(".a-.", ": 9a/ ") -> ": 9a/ "
+~(".a0/._", ":Z-_./a") -> "/a"
+~(".aZ::aa", "_/::0:/") -> "_/::0:/"
+~("/.:/", "") -> ""
+~("/09 a", "/") -> "/"
+~("00/", "a.09") -> "09"
+~("0:.-0  ", ":_/") -> ":_/"
+~("0a ", ".Z0") -> "Z0"
+~("9 :_:_-Z", "") -> ""
+~("9/._  ", "-a :/Z/") -> "-a :/Z/"
+~("99.//:._", "") -> ""
+~("9:9Z9", "9a") -> "9a"
+~("9Za_", "/") -> "/"
+~(": 90a-", "9_/.:.") -> ":"
+~(":- .", "_0 9  ") -> "_0 9  "
+~(":-", "Z") -> "Z"
+~(":/Z", ":9 -90//") -> ":9 -90//"
+~(":0_:", ". /") -> " /"
+~("::0.:", ".Z:/") -> "Z:/"
+~("Z-.", "-") -> "-"
+~("Z-.0Z", "9/-.-_:") -> "-_:"
+~("Z:", " _/ a /") -> " _/ a /"
+~("Za", "a0 :__9") -> "a0 :__9"
+~("_", "a ") -> "a "
+~("a000", "9") -> "9"
+~("a: /:a_-", "/.9.9a:") -> "9"
+~("a:0.:0-", "9 --.Z.") -> "Z"
+
+## Places.h/chats_line
+("", ["", "a"]) -> "param set  chats a"
+("", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set  chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\nb,\...aaaaaaaaaaaaaaaa" (421 characters, hash d71210d2d5aaca7f)
+("", ["a", ""]) -> "param set  chats a,"
+("", ["a", "a"]) -> "param set  chats a,a"
+("", ["a"]) -> "param set  chats a"
+("", []) -> "param unset  chats"
+(".", ["", "a"]) -> "param set . chats a"
+(".", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set . chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\nb,...aaaaaaaaaaaaaaaa" (422 characters, hash 35a9cf31bb7fe69d)
+(".", ["a", ""]) -> "param set . chats a,"
+(".", ["a", "a"]) -> "param set . chats a,a"
+(".", ["a"]) -> "param set . chats a"
+(".", []) -> "param unset . chats"
+(".a", ["", "a"]) -> "param set .a chats a"
+(".a", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set .a chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\nb...aaaaaaaaaaaaaaaa" (423 characters, hash a12d32e5bf0293c4)
+(".a", ["a", ""]) -> "param set .a chats a,"
+(".a", ["a", "a"]) -> "param set .a chats a,a"
+(".a", ["a"]) -> "param set .a chats a"
+(".a", []) -> "param unset .a chats"
+("\xc3\xa9.a", ["", "a"]) -> "param set \xc3\xa9.a chats a"
+("\xc3\xa9.a", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set \xc3\xa9.a chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,...aaaaaaaaaaaaaaaa" (431 characters, hash e1b7b22fc56728a0)
+("\xc3\xa9.a", ["a", ""]) -> "param set \xc3\xa9.a chats a,"
+("\xc3\xa9.a", ["a", "a"]) -> "param set \xc3\xa9.a chats a,a"
+("\xc3\xa9.a", ["a"]) -> "param set \xc3\xa9.a chats a"
+("\xc3\xa9.a", []) -> "param unset \xc3\xa9.a chats"
+("a b", ["", "a"]) -> "param set a b chats a"
+("a b", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a b chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\n...aaaaaaaaaaaaaaaa" (424 characters, hash 210905a4fb4d7038)
+("a b", ["a", ""]) -> "param set a b chats a,"
+("a b", ["a", "a"]) -> "param set a b chats a,a"
+("a b", ["a"]) -> "param set a b chats a"
+("a b", []) -> "param unset a b chats"
+("a", ["", "a"]) -> "param set a chats a"
+("a", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\nb,...aaaaaaaaaaaaaaaa" (422 characters, hash 647d2629c8e0f12a)
+("a", ["a", ""]) -> "param set a chats a,"
+("a", ["a", "a"]) -> "param set a chats a,a"
+("a", ["a"]) -> "param set a chats a"
+("a", []) -> "param unset a chats"
+("a.", ["", "a"]) -> "param set a. chats a"
+("a.", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a. chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\nb...aaaaaaaaaaaaaaaa" (423 characters, hash 21492454d49b8afe)
+("a.", ["a", ""]) -> "param set a. chats a,"
+("a.", ["a", "a"]) -> "param set a. chats a,a"
+("a.", ["a"]) -> "param set a. chats a"
+("a.", []) -> "param unset a. chats"
+("a..b", ["", "a"]) -> "param set a..b chats a"
+("a..b", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a..b chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\...aaaaaaaaaaaaaaaa" (425 characters, hash 306621f4a11357ba)
+("a..b", ["a", ""]) -> "param set a..b chats a,"
+("a..b", ["a", "a"]) -> "param set a..b chats a,a"
+("a..b", ["a"]) -> "param set a..b chats a"
+("a..b", []) -> "param unset a..b chats"
+("a.b ", ["", "a"]) -> "param set a.b  chats a"
+("a.b ", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a.b  chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\...aaaaaaaaaaaaaaaa" (425 characters, hash 7a250643e5c656d4)
+("a.b ", ["a", ""]) -> "param set a.b  chats a,"
+("a.b ", ["a", "a"]) -> "param set a.b  chats a,a"
+("a.b ", ["a"]) -> "param set a.b  chats a"
+("a.b ", []) -> "param unset a.b  chats"
+("a.b", ["", "a"]) -> "param set a.b chats a"
+("a.b", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a.b chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\n...aaaaaaaaaaaaaaaa" (424 characters, hash 802e4f33763d930e)
+("a.b", ["a", ""]) -> "param set a.b chats a,"
+("a.b", ["a", "a"]) -> "param set a.b chats a,a"
+("a.b", ["a"]) -> "param set a.b chats a"
+("a.b", []) -> "param unset a.b chats"
+("a.b.c", ["", "a"]) -> "param set a.b.c chats a"
+("a.b.c", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a.b.c chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a...aaaaaaaaaaaaaaaa" (426 characters, hash aa1854f7e942bd6b)
+("a.b.c", ["a", ""]) -> "param set a.b.c chats a,"
+("a.b.c", ["a", "a"]) -> "param set a.b.c chats a,a"
+("a.b.c", ["a"]) -> "param set a.b.c chats a"
+("a.b.c", []) -> "param unset a.b.c chats"
+("a.root", ["", "a"]) -> "param set a.root chats a"
+("a.root", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a.root chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,...aaaaaaaaaaaaaaaa" (427 characters, hash 63bbf159da6293de)
+("a.root", ["a", ""]) -> "param set a.root chats a,"
+("a.root", ["a", "a"]) -> "param set a.root chats a,a"
+("a.root", ["a"]) -> "param set a.root chats a"
+("a.root", []) -> "param unset a.root chats"
+("a/b", ["", "a"]) -> "param set a/b chats a"
+("a/b", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set a/b chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\n...aaaaaaaaaaaaaaaa" (424 characters, hash f03291c82c633851)
+("a/b", ["a", ""]) -> "param set a/b chats a,"
+("a/b", ["a", "a"]) -> "param set a/b chats a,a"
+("a/b", ["a"]) -> "param set a/b chats a"
+("a/b", []) -> "param unset a/b chats"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), ["", "a"]) -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaa.b chats a" (320 characters, hash 96d6005573bb1632)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (723 characters, hash 9497156e4425d783)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), ["a", ""]) -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaa.b chats a," (321 characters, hash 08b8af33a6e694fa)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), ["a", "a"]) -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaa.b chats a,a" (322 characters, hash b8664fc499ce8361)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), ["a"]) -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaa.b chats a" (320 characters, hash 96d6005573bb1632)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), []) -> "param unset aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b chats" (320 characters, hash 3aab70c3ea31ff72)
+("root", ["", "a"]) -> "param set root chats a"
+("root", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set root chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,a\...aaaaaaaaaaaaaaaa" (425 characters, hash 22a759068219576b)
+("root", ["a", ""]) -> "param set root chats a,"
+("root", ["a", "a"]) -> "param set root chats a,a"
+("root", ["a"]) -> "param set root chats a"
+("root", []) -> "param unset root chats"
+("root.a", ["", "a"]) -> "param set root.a chats a"
+("root.a", ["a", "", " ", "ab", "a b", " a", "a ", "\t", ..., ".", "..", "/", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)] (30 items, those between #3f2318c2c4c80747)) -> "param set root.a chats a,, ,ab,a b, a,a ,\t,\r,\n,a\n,a\r\n,\na,...aaaaaaaaaaaaaaaa" (427 characters, hash 80a6dbf7d99eeec8)
+("root.a", ["a", ""]) -> "param set root.a chats a,"
+("root.a", ["a", "a"]) -> "param set root.a chats a,a"
+("root.a", ["a"]) -> "param set root.a chats a"
+("root.a", []) -> "param unset root.a chats"
+~("  0:0", ["\r\xc3=,a#", "//0", "z0z\n\xa9\r-", "0\"A\r9\x00.A"]) -> "param set   0:0 chats \r\xc3=\\,a#,//0,z0z\n\xa9\r-,0\"A\r9\x00.A"
+~(" :9/_0", []) -> "param unset  :9/_0 chats"
+~(" Z_ 0Z", ["\xc3\xff0==/a\xc30\x000"]) -> "param set  Z_ 0Z chats \xc3\xff0==/a\xc30\x000"
+~("", ["0=/\r.Aa\n"]) -> "param set  chats 0=/\r.Aa\n"
+~("", ["=A\rz=\"\xa9\"\x00", "0 -#", "=\xc3-.\"", "\r", "\xa9\xff\rA\"\n\r"]) -> "param set  chats =A\rz=\"\xa9\"\x00,0 -#,=\xc3-.\",\r,\xa9\xff\rA\"\n\r"
+~("", ["\xa9\"\xc3", "\xffa"]) -> "param set  chats \xa9\"\xc3,\xffa"
+~("-", ["z-\n\xff- \xa9_\xa9\xff", "9,\n\t\n\\#,\xa9\\9", "a\xff\"0a\xc3"]) -> "param set - chats z-\n\xff- \xa9_\xa9\xff,9\\,\n\t\n\\#\\,\xa9\\9,a\xff\"0a\xc3"
+~("..a :9 -", ["", " \xff\xff\r\n0\n9#", "\n#\xc3/=/=", "\n/\n", "\xffA "]) -> "param set ..a :9 - chats  \xff\xff\r\n0\n9#,\n#\xc3/=/=,\n/\n,\xffA "
+~("._--9 ", ["\"z.\nAz#", "z9\xc3\\"]) -> "param set ._--9  chats \"z.\nAz#,z9\xc3\\"
+~("/", [".\r\x00 ", "A\\-90\\9\t\x00\x00\x00", "A\n\xff=\t", "", "-"]) -> "param set / chats .\r\x00 ,A\\-90\\9\t\x00\x00\x00,A\n\xff=\t,,-"
+~("/", ["A\\\xa9\t\"\" \r\xff"]) -> "param set / chats A\\\xa9\t\"\" \r\xff"
+~("// :0:/", ["a.\\\xff", "-\x00,.__\xff-", "\\/A."]) -> "param set // :0:/ chats a.\\\xff,-\x00\\,.__\xff-,\\/A."
+~("///:", []) -> "param unset ///: chats"
+~("//_0", ["...a/.", "\r\xa9a\xc3-\n0", "9_", "\x00\r\t\r,", "\taz\xc3,0a_#,"]) -> "param set //_0 chats ...a/.,\r\xa9a\xc3-\n0,9_,\x00\r\t\r\\,,\taz\xc3\\,0a_#\\,"
+~("/0", ["a\xffA\xa9\\,_\n\x00", "A\ta-\xffA", "9\xff9\x009a\r_/\n", "\"A..z\x00\n-\xc3", " z-\xc3\xc3\xa99A"]) -> "param set /0 chats a\xffA\xa9\\\\,_\n\x00,A\ta-\xffA,9\xff9\x009a\r_/\n,\"A..z\x00\n-\xc3, z-\xc3\xc3\xa99A"
+~("/9", []) -> "param unset /9 chats"
+~("/:-/ /", []) -> "param unset /:-/ / chats"
+~("0-..-", [".z\xff=", "9\xc3/_A/\"", ",\n\\\x00/"]) -> "param set 0-..- chats .z\xff=,9\xc3/_A/\",\\,\n\\\x00/"
+~("0/_:_/_-", ["A\xa9\xff.\r"]) -> "param set 0/_:_/_- chats A\xa9\xff.\r"
+~("0/_Z9", ["0\xff\t-\t\xc3\xff", "z\xff/ /z\xa9/"]) -> "param set 0/_Z9 chats 0\xff\t-\t\xc3\xff,z\xff/ /z\xa9/"
+~("009 9", [" -/9", "-=\n\"\r09"]) -> "param set 009 9 chats  -/9,-=\n\"\r09"
+~("0Z_.:. -", []) -> "param unset 0Z_.:. - chats"
+~("9-", []) -> "param unset 9- chats"
+~("90", ["\rA/", "", "\xa90-\r"]) -> "param set 90 chats \rA/,,\xa90-\r"
+~("909.a0 ", []) -> "param unset 909.a0  chats"
+~("9:-0:", ["A-a/=\xffz\x00\xc3A", "\n \x000\x00\\", "\\", ". \xa9\xff0"]) -> "param set 9:-0: chats A-a/=\xffz\x00\xc3A,\n \x000\x00\\,\\,. \xa9\xff0"
+~("9aZ9. Z9", ["0z\xa9\\", "z=\n_,z#9-"]) -> "param set 9aZ9. Z9 chats 0z\xa9\\,z=\n_\\,z#9-"
+~(":", [",0##", "\xff.#/", "\xc3\r.", "_\xc3", ",\"\n-z=\xc3_/"]) -> "param set : chats \\,0##,\xff.#/,\xc3\r.,_\xc3,\\,\"\n-z=\xc3_/"
+~(":0", ["A-,-\t"]) -> "param set :0 chats A-\\,-\t"
+~(":9.", ["#\xc3 \xc3\x00_/\t0", "\xff\""]) -> "param set :9. chats #\xc3 \xc3\x00_/\t0,\xff\""
+~("Z _9_-Z", []) -> "param unset Z _9_-Z chats"
+~("Z-", [""]) -> "param set Z- chats "
+~("Z/aa", ["\rz-z"]) -> "param set Z/aa chats \rz-z"
+~("Z9-Z/:", ["\n,", "-\xc3\xff#\xc3-z_/\\", ",,", "z/_"]) -> "param set Z9-Z/: chats \n\\,,-\xc3\xff#\xc3-z_/\\,\\,\\,,z/_"
+~("_--/Z90a", ["#\x00./0z\t\x00\t,", "", "z.\"\n\\9A\n", "A\n z\t"]) -> "param set _--/Z90a chats #\x00./0z\t\x00\t\\,,,z.\"\n\\9A\n,A\n z\t"
+~("_0_-Za-", ["-_", "\xc3A\xa9-\xff.-", "_"]) -> "param set _0_-Za- chats -_,\xc3A\xa9-\xff.-,_"
+~("_:-", ["z\r", "\xc3"]) -> "param set _:- chats z\r,\xc3"
+~("a _9Z-", ["9-\tz\x00__ 9", ".\t\"\xc3\xffazA\x00\t", "\xa9/\\\r\\\\\xa9 #\xa9-", "0/.,\xa9,a-", "\tz#\xa9\r"]) -> "param set a _9Z- chats 9-\tz\x00__ 9,.\t\"\xc3\xffazA\x00\t,\xa9/\\\r\\\\\xa9 #\xa9-,0/.\\,\xa9\\,a-,\tz#\xa9\r"
+~("a- 9Z_a", []) -> "param unset a- 9Z_a chats"
+~("a-", ["\xa9_,\xa9a.z0\"=", "== 0-\xc3", "9\n,\t", "#\"\\##\""]) -> "param set a- chats \xa9_\\,\xa9a.z0\"=,== 0-\xc3,9\n\\,\t,#\"\\##\""
+~("a-a9", ["A9\x000\nA."]) -> "param set a-a9 chats A9\x000\nA."
+~("a9", ["\xff //,0\\\n", ",", "\"a", "\"\t=\t0.\xc3"]) -> "param set a9 chats \xff //\\,0\\\n,\\,,\"a,\"\t=\t0.\xc3"
+~("a9.", []) -> "param unset a9. chats"
+~("a9/__//", ["09\x00\\#A", "0\xa9\"-=\x00#_", "", "_-\r9", "\xff\\\r"]) -> "param set a9/__// chats 09\x00\\#A,0\xa9\"-=\x00#_,,_-\r9,\xff\\\r"
+~("aZ", []) -> "param unset aZ chats"
+~("a_ aa", ["A_\r9\xffz #\xff\\", "\"/0/_z\xc3=", "\xff_,.\\\r", "\xffa\x00\\\xff-"]) -> "param set a_ aa chats A_\r9\xffz #\xff\\,\"/0/_z\xc3=,\xff_\\,.\\\r,\xffa\x00\\\xff-"
+~("aaa-:", ["\xff#\xff\t.\n/", "9Azz0", "/\xc3z9/.\\9.\x00", ""]) -> "param set aaa-: chats \xff#\xff\t.\n/,9Azz0,/\xc3z9/.\\9.\x00,"
+
+## Places.h/chats_of
+("") -> throws out_of_range: "basic_string_view::substr: __pos (which is 1) > __size (which is 0)"
+(".") -> ".chats"
+(".a") -> "a.chats"
+("\xc3\xa9.a") -> "a.chats"
+("a b") -> throws out_of_range: "basic_string_view::substr: __pos (which is 4) > __size (which is 3)"
+("a") -> throws out_of_range: "basic_string_view::substr: __pos (which is 2) > __size (which is 1)"
+("a.") -> ".chats"
+("a..b") -> "b.chats"
+("a.b ") -> "b .chats"
+("a.b") -> "b.chats"
+("a.b.c") -> "c.chats"
+("a.root") -> "root.chats"
+("a/b") -> throws out_of_range: "basic_string_view::substr: __pos (which is 4) > __size (which is 3)"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b.chats"
+("root") -> throws out_of_range: "basic_string_view::substr: __pos (which is 5) > __size (which is 4)"
+("root.a") -> "a.chats"
+~(" /9-0:") -> throws out_of_range: "basic_string_view::substr: __pos (which is 7) > __size (which is 6)"
+~(" /Za.ZZ_") -> "ZZ_.chats"
+~(" Z:a_:") -> throws out_of_range: "basic_string_view::substr: __pos (which is 7) > __size (which is 6)"
+~(" ZZ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 4) > __size (which is 3)"
+~("-//a./") -> "/.chats"
+~("-a") -> throws out_of_range: "basic_string_view::substr: __pos (which is 3) > __size (which is 2)"
+~("-a0") -> throws out_of_range: "basic_string_view::substr: __pos (which is 4) > __size (which is 3)"
+~(".-") -> "-.chats"
+~("..:/-aa ") -> ":/-aa .chats"
+~("./909") -> "/909.chats"
+~(".:") -> ":.chats"
+~("//aa ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 6) > __size (which is 5)"
+~("/09ZZ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 6) > __size (which is 5)"
+~("/:9-0") -> throws out_of_range: "basic_string_view::substr: __pos (which is 6) > __size (which is 5)"
+~("0.-//a") -> "-//a.chats"
+~("0._9Z9_") -> "_9Z9_.chats"
+~("0Za9.0.a") -> "a.chats"
+~("9 - / .a") -> "a.chats"
+~("9 / ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 5) > __size (which is 4)"
+~("9 0") -> throws out_of_range: "basic_string_view::substr: __pos (which is 4) > __size (which is 3)"
+~("9") -> throws out_of_range: "basic_string_view::substr: __pos (which is 2) > __size (which is 1)"
+~("90/Z") -> throws out_of_range: "basic_string_view::substr: __pos (which is 5) > __size (which is 4)"
+~("99") -> throws out_of_range: "basic_string_view::substr: __pos (which is 3) > __size (which is 2)"
+~(":./a09//") -> "/a09//.chats"
+~(":_0-0-/Z") -> throws out_of_range: "basic_string_view::substr: __pos (which is 9) > __size (which is 8)"
+~(":aa_Z:") -> throws out_of_range: "basic_string_view::substr: __pos (which is 7) > __size (which is 6)"
+~("Z") -> throws out_of_range: "basic_string_view::substr: __pos (which is 2) > __size (which is 1)"
+~("ZZ_-. 9") -> " 9.chats"
+~("Z_Za. ") -> " .chats"
+~("_") -> throws out_of_range: "basic_string_view::substr: __pos (which is 2) > __size (which is 1)"
+~("_-Z:/Z") -> throws out_of_range: "basic_string_view::substr: __pos (which is 7) > __size (which is 6)"
+~("_9 ./") -> "/.chats"
+~("_:-aZ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 6) > __size (which is 5)"
+~("_Z- Z") -> throws out_of_range: "basic_string_view::substr: __pos (which is 6) > __size (which is 5)"
+~("_a0_./") -> "/.chats"
+~("a ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 3) > __size (which is 2)"
+~("a _0_a") -> throws out_of_range: "basic_string_view::substr: __pos (which is 7) > __size (which is 6)"
+~("a-/.ZZaa") -> "ZZaa.chats"
+~("a0ZZ") -> throws out_of_range: "basic_string_view::substr: __pos (which is 5) > __size (which is 4)"
+~("aZ. -") -> " -.chats"
+
+## Places.h/close_of
+((-50,-50)+(100,100), (0,0)) -> (50,-50)+(0,100)
+((-50,-50)+(100,100), (0,1)) -> (50,-50)+(0,100)
+((-50,-50)+(100,100), (1,0)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,1)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,2)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,255)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,256)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,4294967294)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,4294967295)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,65535)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,65536)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (1,7)) -> (48,-50)+(2,100)
+((-50,-50)+(100,100), (2,1)) -> (46,-50)+(4,100)
+((-50,-50)+(100,100), (255,1)) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (256,1)) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (4294967294,1)) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (4294967295,1)) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (65535,1)) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (65536,1)) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (7,1)) -> (36,-50)+(14,100)
+((0,0)+(0,0), (0,0)) -> (0,0)+(0,0)
+((0,0)+(0,0), (0,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,0)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,2)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,255)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,256)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,4294967294)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,4294967295)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,65535)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,65536)) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,7)) -> (0,0)+(0,0)
+((0,0)+(0,0), (2,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (255,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (256,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (4294967294,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (4294967295,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (65535,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (65536,1)) -> (0,0)+(0,0)
+((0,0)+(0,0), (7,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (0,0)) -> (1,0)+(0,1)
+((0,0)+(1,1), (0,1)) -> (1,0)+(0,1)
+((0,0)+(1,1), (1,0)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,2)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,255)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,256)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,4294967294)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,4294967295)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,65535)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,65536)) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,7)) -> (0,0)+(0,0)
+((0,0)+(1,1), (2,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (255,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (256,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (4294967294,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (4294967295,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (65535,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (65536,1)) -> (0,0)+(0,0)
+((0,0)+(1,1), (7,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (0,0)) -> (3,0)+(0,3)
+((0,0)+(3,3), (0,1)) -> (3,0)+(0,3)
+((0,0)+(3,3), (1,0)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,1)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,2)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,255)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,256)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,4294967294)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,4294967295)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,65535)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,65536)) -> (1,0)+(2,3)
+((0,0)+(3,3), (1,7)) -> (1,0)+(2,3)
+((0,0)+(3,3), (2,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (255,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (256,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (4294967294,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (4294967295,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (65535,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (65536,1)) -> (0,0)+(0,0)
+((0,0)+(3,3), (7,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (0,0)) -> (4,0)+(0,4)
+((0,0)+(4,4), (0,1)) -> (4,0)+(0,4)
+((0,0)+(4,4), (1,0)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,1)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,2)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,255)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,256)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,4294967294)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,4294967295)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,65535)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,65536)) -> (2,0)+(2,4)
+((0,0)+(4,4), (1,7)) -> (2,0)+(2,4)
+((0,0)+(4,4), (2,1)) -> (0,0)+(4,4)
+((0,0)+(4,4), (255,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (256,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (4294967294,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (4294967295,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (65535,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (65536,1)) -> (0,0)+(0,0)
+((0,0)+(4,4), (7,1)) -> (0,0)+(0,0)
+((0,0)+(4294967295,4294967295), (0,0)) -> (-1,0)+(0,4294967295)
+((0,0)+(4294967295,4294967295), (0,1)) -> (-1,0)+(0,4294967295)
+((0,0)+(4294967295,4294967295), (1,0)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,1)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,2)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,255)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,256)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,4294967294)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,4294967295)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,65535)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,65536)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,7)) -> (-3,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (2,1)) -> (-5,0)+(4,4294967295)
+((0,0)+(4294967295,4294967295), (255,1)) -> (-511,0)+(510,4294967295)
+((0,0)+(4294967295,4294967295), (256,1)) -> (-513,0)+(512,4294967295)
+((0,0)+(4294967295,4294967295), (4294967294,1)) -> (3,0)+(4294967292,4294967295)
+((0,0)+(4294967295,4294967295), (4294967295,1)) -> (1,0)+(4294967294,4294967295)
+((0,0)+(4294967295,4294967295), (65535,1)) -> (-131071,0)+(131070,4294967295)
+((0,0)+(4294967295,4294967295), (65536,1)) -> (-131073,0)+(131072,4294967295)
+((0,0)+(4294967295,4294967295), (7,1)) -> (-15,0)+(14,4294967295)
+((0,0)+(5,5), (0,0)) -> (5,0)+(0,5)
+((0,0)+(5,5), (0,1)) -> (5,0)+(0,5)
+((0,0)+(5,5), (1,0)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,1)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,2)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,255)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,256)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,4294967294)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,4294967295)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,65535)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,65536)) -> (3,0)+(2,5)
+((0,0)+(5,5), (1,7)) -> (3,0)+(2,5)
+((0,0)+(5,5), (2,1)) -> (1,0)+(4,5)
+((0,0)+(5,5), (255,1)) -> (0,0)+(0,0)
+((0,0)+(5,5), (256,1)) -> (0,0)+(0,0)
+((0,0)+(5,5), (4294967294,1)) -> (0,0)+(0,0)
+((0,0)+(5,5), (4294967295,1)) -> (0,0)+(0,0)
+((0,0)+(5,5), (65535,1)) -> (0,0)+(0,0)
+((0,0)+(5,5), (65536,1)) -> (0,0)+(0,0)
+((0,0)+(5,5), (7,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (0,0)) -> (210,20)+(0,100)
+((10,20)+(200,100), (0,1)) -> (210,20)+(0,100)
+((10,20)+(200,100), (1,0)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,1)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,2)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,255)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,256)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,4294967294)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,4294967295)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,65535)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,65536)) -> (208,20)+(2,100)
+((10,20)+(200,100), (1,7)) -> (208,20)+(2,100)
+((10,20)+(200,100), (2,1)) -> (206,20)+(4,100)
+((10,20)+(200,100), (255,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (256,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (4294967294,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (4294967295,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (65535,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (65536,1)) -> (0,0)+(0,0)
+((10,20)+(200,100), (7,1)) -> (196,20)+(14,100)
+~((-109,722)+(1247,924), (11,14)) -> (1116,722)+(22,924)
+~((-137,87)+(714,2050), (288874216,4294967285)) -> (0,0)+(0,0)
+~((-144,859)+(2873,1876), (3097192804,5)) -> (0,0)+(0,0)
+~((-159,565)+(2582,1259), (4294967291,4018850973)) -> (0,0)+(0,0)
+~((-242,-122)+(1391,3805), (1570735403,4294967283)) -> (0,0)+(0,0)
+~((-327,629)+(1695,991), (3736397485,2430434009)) -> (0,0)+(0,0)
+~((-332,617)+(1719,651), (1558634234,4294967289)) -> (0,0)+(0,0)
+~((-337,-828)+(2373,2677), (161628512,13)) -> (0,0)+(0,0)
+~((-348,622)+(2671,3789), (3,4294967286)) -> (2317,622)+(6,3789)
+~((-385,-683)+(1491,3676), (1414588877,4294967291)) -> (0,0)+(0,0)
+~((-472,280)+(786,2712), (9,4294967294)) -> (296,280)+(18,2712)
+~((-477,-587)+(3590,2121), (11,9)) -> (3091,-587)+(22,2121)
+~((-586,-546)+(4,1690), (4294967280,2259556093)) -> (0,0)+(0,0)
+~((-652,-694)+(528,2857), (12,4)) -> (-148,-694)+(24,2857)
+~((-680,511)+(2030,3986), (1690776226,580408250)) -> (0,0)+(0,0)
+~((-686,879)+(3093,604), (3947833265,2)) -> (0,0)+(0,0)
+~((-707,-880)+(1,1001), (3579040904,2)) -> (0,0)+(0,0)
+~((-734,573)+(681,2385), (8,4055868918)) -> (-69,573)+(16,2385)
+~((-742,748)+(917,2712), (1,11)) -> (173,748)+(2,2712)
+~((-751,958)+(3619,2679), (7,4294967287)) -> (2854,958)+(14,2679)
+~((-795,-773)+(648,1820), (4294967291,3879797697)) -> (0,0)+(0,0)
+~((-807,-462)+(3522,3097), (5,4294967280)) -> (2705,-462)+(10,3097)
+~((-886,-135)+(126,3891), (11,4294967294)) -> (-782,-135)+(22,3891)
+~((-92,-768)+(3344,1385), (4294967292,4206818701)) -> (0,0)+(0,0)
+~((-925,608)+(156,2121), (12,3875298112)) -> (-793,608)+(24,2121)
+~((-998,668)+(1893,1981), (4294967285,10)) -> (0,0)+(0,0)
+~((118,-827)+(2691,1628), (130385187,3877490233)) -> (0,0)+(0,0)
+~((251,438)+(992,796), (3673332893,7)) -> (0,0)+(0,0)
+~((294,-777)+(2916,2559), (2483337362,9)) -> (0,0)+(0,0)
+~((298,-326)+(2429,640), (1,2169989249)) -> (2725,-326)+(2,640)
+~((298,-800)+(845,2527), (4294967284,3493901625)) -> (0,0)+(0,0)
+~((306,-969)+(3503,3550), (12,4254637908)) -> (3785,-969)+(24,3550)
+~((338,-62)+(1618,977), (961055810,10)) -> (0,0)+(0,0)
+~((346,315)+(1693,2646), (2,1)) -> (2035,315)+(4,2646)
+~((349,-150)+(2698,143), (4294967287,4294967284)) -> (0,0)+(0,0)
+~((414,-188)+(1835,1288), (707970126,4294967284)) -> (0,0)+(0,0)
+~((440,672)+(1133,1057), (4294967282,4032135014)) -> (0,0)+(0,0)
+~((511,390)+(2542,1119), (1343840746,7)) -> (0,0)+(0,0)
+~((565,-638)+(350,2873), (1978996183,13)) -> (0,0)+(0,0)
+~((595,-965)+(3964,3911), (198452747,4294967285)) -> (0,0)+(0,0)
+~((605,-934)+(1492,1572), (1979413438,10)) -> (0,0)+(0,0)
+~((618,-388)+(340,371), (2792795306,4294967290)) -> (0,0)+(0,0)
+~((622,949)+(2352,1886), (2304816291,1835654374)) -> (0,0)+(0,0)
+~((745,-796)+(2420,265), (4294967294,4294967280)) -> (0,0)+(0,0)
+~((754,576)+(2579,2063), (5,906505151)) -> (3323,576)+(10,2063)
+~((787,-436)+(2533,2305), (13,2847186730)) -> (3294,-436)+(26,2305)
+~((943,-222)+(1772,2756), (9,1)) -> (2697,-222)+(18,2756)
+~((956,253)+(3559,2522), (2,4294967286)) -> (4511,253)+(4,2522)
+
+## Places.h/held_under
+a room to ide.desk.left and ide.desk.right is held as ide.desk
+a room to ide.desk.left and ide.tree is held as ide
+under ide.dock.split: ide.tree, ide.editor, ide.graph, ide.terminal
+under ide.editor-panel.bar: ide.editor, ide.graph
+under ide.none.bar: none
+under ide.top.split: ide.tree, ide.editor, ide.graph
+
+## Places.h/plus_of
+((-50,-50)+(100,100), (0,0), true) -> (50,-50)+(0,100)
+((-50,-50)+(100,100), (0,1), true) -> (50,-50)+(0,100)
+((-50,-50)+(100,100), (1,0), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,1), false) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (1,1), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,2), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,255), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,256), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,4294967294), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,4294967295), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,65535), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,65536), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (1,7), true) -> (46,-50)+(2,100)
+((-50,-50)+(100,100), (2,1), true) -> (42,-50)+(4,100)
+((-50,-50)+(100,100), (255,1), true) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (256,1), true) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (4294967294,1), true) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (4294967295,1), true) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (65535,1), true) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (65536,1), true) -> (0,0)+(0,0)
+((-50,-50)+(100,100), (7,1), true) -> (22,-50)+(14,100)
+((0,0)+(0,0), (0,0), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (0,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,0), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,1), false) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,2), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,255), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,256), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,4294967294), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,4294967295), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,65535), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,65536), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (1,7), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (2,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (255,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (256,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (4294967294,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (4294967295,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (65535,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (65536,1), true) -> (0,0)+(0,0)
+((0,0)+(0,0), (7,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (0,0), true) -> (1,0)+(0,1)
+((0,0)+(1,1), (0,1), true) -> (1,0)+(0,1)
+((0,0)+(1,1), (1,0), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,1), false) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,2), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,255), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,256), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,4294967294), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,4294967295), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,65535), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,65536), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (1,7), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (2,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (255,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (256,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (4294967294,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (4294967295,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (65535,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (65536,1), true) -> (0,0)+(0,0)
+((0,0)+(1,1), (7,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (0,0), true) -> (3,0)+(0,3)
+((0,0)+(3,3), (0,1), true) -> (3,0)+(0,3)
+((0,0)+(3,3), (1,0), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,1), false) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,2), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,255), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,256), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,4294967294), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,4294967295), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,65535), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,65536), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (1,7), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (2,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (255,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (256,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (4294967294,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (4294967295,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (65535,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (65536,1), true) -> (0,0)+(0,0)
+((0,0)+(3,3), (7,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (0,0), true) -> (4,0)+(0,4)
+((0,0)+(4,4), (0,1), true) -> (4,0)+(0,4)
+((0,0)+(4,4), (1,0), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,1), false) -> (0,0)+(0,0)
+((0,0)+(4,4), (1,1), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,2), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,255), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,256), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,4294967294), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,4294967295), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,65535), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,65536), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (1,7), true) -> (0,0)+(2,4)
+((0,0)+(4,4), (2,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (255,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (256,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (4294967294,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (4294967295,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (65535,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (65536,1), true) -> (0,0)+(0,0)
+((0,0)+(4,4), (7,1), true) -> (0,0)+(0,0)
+((0,0)+(4294967295,4294967295), (0,0), true) -> (-1,0)+(0,4294967295)
+((0,0)+(4294967295,4294967295), (0,1), true) -> (-1,0)+(0,4294967295)
+((0,0)+(4294967295,4294967295), (1,0), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,1), false) -> (0,0)+(0,0)
+((0,0)+(4294967295,4294967295), (1,1), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,2), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,255), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,256), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,4294967294), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,4294967295), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,65535), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,65536), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (1,7), true) -> (-5,0)+(2,4294967295)
+((0,0)+(4294967295,4294967295), (2,1), true) -> (-9,0)+(4,4294967295)
+((0,0)+(4294967295,4294967295), (255,1), true) -> (-1021,0)+(510,4294967295)
+((0,0)+(4294967295,4294967295), (256,1), true) -> (-1025,0)+(512,4294967295)
+((0,0)+(4294967295,4294967295), (4294967294,1), true) -> (7,0)+(4294967292,4294967295)
+((0,0)+(4294967295,4294967295), (4294967295,1), true) -> (3,0)+(4294967294,4294967295)
+((0,0)+(4294967295,4294967295), (65535,1), true) -> (-262141,0)+(131070,4294967295)
+((0,0)+(4294967295,4294967295), (65536,1), true) -> (-262145,0)+(131072,4294967295)
+((0,0)+(4294967295,4294967295), (7,1), true) -> (-29,0)+(14,4294967295)
+((0,0)+(5,5), (0,0), true) -> (5,0)+(0,5)
+((0,0)+(5,5), (0,1), true) -> (5,0)+(0,5)
+((0,0)+(5,5), (1,0), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,1), false) -> (0,0)+(0,0)
+((0,0)+(5,5), (1,1), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,2), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,255), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,256), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,4294967294), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,4294967295), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,65535), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,65536), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (1,7), true) -> (1,0)+(2,5)
+((0,0)+(5,5), (2,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (255,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (256,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (4294967294,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (4294967295,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (65535,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (65536,1), true) -> (0,0)+(0,0)
+((0,0)+(5,5), (7,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (0,0), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (0,0), true) -> (210,20)+(0,100)
+((10,20)+(200,100), (0,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (0,1), true) -> (210,20)+(0,100)
+((10,20)+(200,100), (1,0), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,0), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,1), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,2), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,2), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,255), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,255), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,256), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,256), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,4294967294), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,4294967294), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,4294967295), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,4294967295), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,65535), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,65535), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,65536), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,65536), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (1,7), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (1,7), true) -> (206,20)+(2,100)
+((10,20)+(200,100), (2,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (2,1), true) -> (202,20)+(4,100)
+((10,20)+(200,100), (255,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (255,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (256,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (256,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (4294967294,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (4294967294,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (4294967295,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (4294967295,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (65535,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (65535,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (65536,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (65536,1), true) -> (0,0)+(0,0)
+((10,20)+(200,100), (7,1), false) -> (0,0)+(0,0)
+((10,20)+(200,100), (7,1), true) -> (182,20)+(14,100)
+~((-160,129)+(3334,2941), (4068700897,9), true) -> (0,0)+(0,0)
+~((-173,-39)+(2618,137), (5,3556330449), false) -> (0,0)+(0,0)
+~((-218,-939)+(2578,2085), (3604135172,2), false) -> (0,0)+(0,0)
+~((-251,-462)+(1222,272), (1024818228,3794944649), false) -> (0,0)+(0,0)
+~((-319,-329)+(2650,2095), (4294967282,11), false) -> (0,0)+(0,0)
+~((-321,138)+(823,3347), (4294967289,3681166961), true) -> (0,0)+(0,0)
+~((-382,-116)+(1666,2221), (4216851491,4294967294), false) -> (0,0)+(0,0)
+~((-394,-948)+(1249,3430), (3901099395,4294967287), false) -> (0,0)+(0,0)
+~((-447,75)+(447,1722), (2,1), true) -> (-8,75)+(4,1722)
+~((-459,960)+(2132,1047), (1524669611,2505069497), true) -> (0,0)+(0,0)
+~((-535,765)+(1374,3654), (10,2805984401), false) -> (0,0)+(0,0)
+~((-572,426)+(3365,1340), (1,13), false) -> (0,0)+(0,0)
+~((-591,-785)+(1128,3060), (4294967281,1307152527), true) -> (0,0)+(0,0)
+~((-734,-162)+(125,1382), (1,4294967282), false) -> (0,0)+(0,0)
+~((-751,215)+(1934,2988), (1871800393,7), false) -> (0,0)+(0,0)
+~((-756,-415)+(1259,1303), (10,4294967291), false) -> (0,0)+(0,0)
+~((-761,261)+(3603,1363), (2872852055,1878215414), false) -> (0,0)+(0,0)
+~((-775,677)+(1500,39), (4294967280,4294967289), true) -> (0,0)+(0,0)
+~((-782,909)+(2226,3989), (4,4294967286), false) -> (0,0)+(0,0)
+~((-880,159)+(1786,657), (2062952253,6), false) -> (0,0)+(0,0)
+~((-909,-543)+(1135,3905), (1,4294967293), false) -> (0,0)+(0,0)
+~((-93,941)+(1629,3998), (4294967286,14), true) -> (0,0)+(0,0)
+~((-981,-405)+(534,511), (8,4294967282), true) -> (-479,-405)+(16,511)
+~((0,515)+(2608,3068), (11,12), false) -> (0,0)+(0,0)
+~((146,-198)+(2699,3277), (15,8), true) -> (2785,-198)+(30,3277)
+~((174,982)+(3938,750), (4294967288,3531647874), true) -> (0,0)+(0,0)
+~((233,101)+(2766,2271), (0,96383674), false) -> (0,0)+(0,0)
+~((260,-431)+(1015,2984), (4294967285,4294967292), false) -> (0,0)+(0,0)
+~((276,-84)+(36,1157), (1226284781,4294967287), true) -> (0,0)+(0,0)
+~((280,583)+(261,431), (3754767131,1345583267), true) -> (0,0)+(0,0)
+~((332,563)+(2972,3709), (15,3402641519), false) -> (0,0)+(0,0)
+~((472,-113)+(806,3120), (14,11), false) -> (0,0)+(0,0)
+~((489,-530)+(3156,3875), (8,2327882918), false) -> (0,0)+(0,0)
+~((522,-899)+(1984,2826), (14,597460654), false) -> (0,0)+(0,0)
+~((55,999)+(3643,655), (5,1254275837), true) -> (3678,999)+(10,655)
+~((580,822)+(3663,1588), (13,3443270849), true) -> (4191,822)+(26,1588)
+~((584,-613)+(3508,3650), (560119400,1290871187), true) -> (0,0)+(0,0)
+~((615,704)+(2759,1217), (1840171091,4294967281), true) -> (0,0)+(0,0)
+~((735,796)+(1588,3259), (4294967290,2411081742), true) -> (0,0)+(0,0)
+~((766,195)+(2771,2485), (4294967284,2666982938), false) -> (0,0)+(0,0)
+~((832,48)+(1061,865), (373103038,4), true) -> (0,0)+(0,0)
+~((841,-532)+(1213,1816), (11,2280129975), true) -> (2010,-532)+(22,1816)
+~((851,-176)+(938,763), (4294967284,4294967286), true) -> (0,0)+(0,0)
+~((880,-858)+(1582,3444), (4294967290,1685705685), true) -> (0,0)+(0,0)
+~((898,-906)+(3472,1626), (1180588803,7), false) -> (0,0)+(0,0)
+~((911,-554)+(1977,72), (4294967282,4294967295), false) -> (0,0)+(0,0)
+~((942,35)+(1841,2586), (845742289,4294967284), true) -> (0,0)+(0,0)
+~((985,919)+(2673,916), (4294967287,1047476192), false) -> (0,0)+(0,0)
+
+## Places.h/set_line
+("", "a", "01") -> "param set  a 01"
+("", "a", "1") -> "param set  a 1"
+("", "a", "1_0") -> "param set  a 1_0"
+("", "a", "3.4028235e38") -> "param set  a 3.4028235e38"
+("", "a", "inf") -> "param set  a inf"
+("", "a/b", "1") -> "param set  a/b 1"
+("", "a_b", "1") -> "param set  a_b 1"
+(".", ".", "1") -> "param set ..  1"
+(".", "a", "+1") -> "param set . a +1"
+(".", "a", "1") -> "param set . a 1"
+(".", "a", "18446744073709551616") -> "param set . a 18446744073709551616"
+(".", "a", "1e") -> "param set . a 1e"
+(".", "a", "=") -> "param set . a ="
+(".", "a-b", "1") -> "param set . a-b 1"
+(".a", "a", "-1") -> "param set .a a -1"
+(".a", "a", "1") -> "param set .a a 1"
+(".a", "a", "18446744073709551615") -> "param set .a a 18446744073709551615"
+(".a", "a", "1e3") -> "param set .a a 1e3"
+(".a", "a", "a=b") -> "param set .a a a=b"
+(".a", "a\t", "1") -> "param set .a a\t 1"
+(".a", "root", "1") -> "param set .a root 1"
+("\xc3\xa9.a", "a", " 1") -> "param set \xc3\xa9.a a  1"
+("\xc3\xa9.a", "a", "-2147483648") -> "param set \xc3\xa9.a a -2147483648"
+("\xc3\xa9.a", "a", "0x10") -> "param set \xc3\xa9.a a 0x10"
+("\xc3\xa9.a", "a", "1") -> "param set \xc3\xa9.a a 1"
+("\xc3\xa9.a", "a", "\xd9\xa1") -> "param set \xc3\xa9.a a \xd9\xa1"
+("\xc3\xa9.a", "a.b", "1") -> "param set \xc3\xa9.a.a b 1"
+("\xc3\xa9.a", "a:b", "1") -> "param set \xc3\xa9.a a:b 1"
+("a b", "", "1") -> "param set a b  1"
+("a b", "_", "1") -> "param set a b _ 1"
+("a b", "a", ".5") -> "param set a b a .5"
+("a b", "a", "0") -> "param set a b a 0"
+("a b", "a", "1") -> "param set a b a 1"
+("a b", "a", "1\n") -> "param set a b a 1\n"
+("a b", "a", "1e-40") -> "param set a b a 1e-40"
+("a b", "a", "4294967295") -> "param set a b a 4294967295"
+("a b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1") -> "param set a b aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa 1" (316 characters, hash 5bafe1707981398a)
+("a", "", "+1") -> "param set a  +1"
+("a", "", "1") -> "param set a  1"
+("a", "", "18446744073709551616") -> "param set a  18446744073709551616"
+("a", "", "1e") -> "param set a  1e"
+("a", "", "=") -> "param set a  ="
+("a", "-", "01") -> "param set a - 01"
+("a", "-", "1") -> "param set a - 1"
+("a", "-", "1_0") -> "param set a - 1_0"
+("a", "-", "3.4028235e38") -> "param set a - 3.4028235e38"
+("a", "-", "inf") -> "param set a - inf"
+("a", ".", ".5") -> "param set a.  .5"
+("a", ".", "0") -> "param set a.  0"
+("a", ".", "1") -> "param set a.  1"
+("a", ".", "1\n") -> "param set a.  1\n"
+("a", ".", "1e-40") -> "param set a.  1e-40"
+("a", ".", "4294967295") -> "param set a.  4294967295"
+("a", "1", " 1") -> "param set a 1  1"
+("a", "1", "-2147483648") -> "param set a 1 -2147483648"
+("a", "1", "0x10") -> "param set a 1 0x10"
+("a", "1", "1") -> "param set a 1 1"
+("a", "1", "\xd9\xa1") -> "param set a 1 \xd9\xa1"
+("a", "A9", "-1") -> "param set a A9 -1"
+("a", "A9", "1") -> "param set a A9 1"
+("a", "A9", "18446744073709551615") -> "param set a A9 18446744073709551615"
+("a", "A9", "1e3") -> "param set a A9 1e3"
+("a", "A9", "a=b") -> "param set a A9 a=b"
+("a", "\xc3\xa9", "-1") -> "param set a \xc3\xa9 -1"
+("a", "\xc3\xa9", "1") -> "param set a \xc3\xa9 1"
+("a", "\xc3\xa9", "18446744073709551615") -> "param set a \xc3\xa9 18446744073709551615"
+("a", "\xc3\xa9", "1e3") -> "param set a \xc3\xa9 1e3"
+("a", "\xc3\xa9", "a=b") -> "param set a \xc3\xa9 a=b"
+("a", "_", "+1") -> "param set a _ +1"
+("a", "_", "1") -> "param set a _ 1"
+("a", "_", "18446744073709551616") -> "param set a _ 18446744073709551616"
+("a", "_", "1e") -> "param set a _ 1e"
+("a", "_", "=") -> "param set a _ ="
+("a", "a b", " 1") -> "param set a a b  1"
+("a", "a b", "-2147483648") -> "param set a a b -2147483648"
+("a", "a b", "0x10") -> "param set a a b 0x10"
+("a", "a b", "1") -> "param set a a b 1"
+("a", "a b", "\xd9\xa1") -> "param set a a b \xd9\xa1"
+("a", "a", " 1") -> "param set a a  1"
+("a", "a", "") -> "param set a a "
+("a", "a", "+1") -> "param set a a +1"
+("a", "a", "-0") -> "param set a a -0"
+("a", "a", "-1") -> "param set a a -1"
+("a", "a", "-2147483648") -> "param set a a -2147483648"
+("a", "a", "-inf") -> "param set a a -inf"
+("a", "a", ".5") -> "param set a a .5"
+("a", "a", "0") -> "param set a a 0"
+("a", "a", "01") -> "param set a a 01"
+("a", "a", "0x10") -> "param set a a 0x10"
+("a", "a", "1 ") -> "param set a a 1 "
+("a", "a", "1") -> "param set a a 1"
+("a", "a", "1,2") -> "param set a a 1,2"
+("a", "a", "1.5") -> "param set a a 1.5"
+("a", "a", "18446744073709551615") -> "param set a a 18446744073709551615"
+("a", "a", "18446744073709551616") -> "param set a a 18446744073709551616"
+("a", "a", "1\n") -> "param set a a 1\n"
+("a", "a", "1\r") -> "param set a a 1\r"
+("a", "a", "1_0") -> "param set a a 1_0"
+("a", "a", "1e") -> "param set a a 1e"
+("a", "a", "1e-40") -> "param set a a 1e-40"
+("a", "a", "1e-50") -> "param set a a 1e-50"
+("a", "a", "1e3") -> "param set a a 1e3"
+("a", "a", "3.4028235e38") -> "param set a a 3.4028235e38"
+("a", "a", "3.4028236e38") -> "param set a a 3.4028236e38"
+("a", "a", "4294967295") -> "param set a a 4294967295"
+("a", "a", "4294967296") -> "param set a a 4294967296"
+("a", "a", "5.") -> "param set a a 5."
+("a", "a", "=") -> "param set a a ="
+("a", "a", "\xd9\xa1") -> "param set a a \xd9\xa1"
+("a", "a", "\xef\xbc\x91") -> "param set a a \xef\xbc\x91"
+("a", "a", "a") -> "param set a a a"
+("a", "a", "a=b") -> "param set a a a=b"
+("a", "a", "inf") -> "param set a a inf"
+("a", "a", "nan") -> "param set a a nan"
+("a", "a-b", ".5") -> "param set a a-b .5"
+("a", "a-b", "0") -> "param set a a-b 0"
+("a", "a-b", "1") -> "param set a a-b 1"
+("a", "a-b", "1\n") -> "param set a a-b 1\n"
+("a", "a-b", "1e-40") -> "param set a a-b 1e-40"
+("a", "a-b", "4294967295") -> "param set a a-b 4294967295"
+("a", "a.b", "") -> "param set a.a b "
+("a", "a.b", "-inf") -> "param set a.a b -inf"
+("a", "a.b", "1") -> "param set a.a b 1"
+("a", "a.b", "1.5") -> "param set a.a b 1.5"
+("a", "a.b", "1\r") -> "param set a.a b 1\r"
+("a", "a.b", "3.4028236e38") -> "param set a.a b 3.4028236e38"
+("a", "a/b", "1 ") -> "param set a a/b 1 "
+("a", "a/b", "1") -> "param set a a/b 1"
+("a", "a/b", "1,2") -> "param set a a/b 1,2"
+("a", "a/b", "\xef\xbc\x91") -> "param set a a/b \xef\xbc\x91"
+("a", "a/b", "nan") -> "param set a a/b nan"
+("a", "a:b", "") -> "param set a a:b "
+("a", "a:b", "-inf") -> "param set a a:b -inf"
+("a", "a:b", "1") -> "param set a a:b 1"
+("a", "a:b", "1.5") -> "param set a a:b 1.5"
+("a", "a:b", "1\r") -> "param set a a:b 1\r"
+("a", "a:b", "3.4028236e38") -> "param set a a:b 3.4028236e38"
+("a", "a\r", "01") -> "param set a a\r 01"
+("a", "a\r", "1") -> "param set a a\r 1"
+("a", "a\r", "1_0") -> "param set a a\r 1_0"
+("a", "a\r", "3.4028235e38") -> "param set a a\r 3.4028235e38"
+("a", "a\r", "inf") -> "param set a a\r inf"
+("a", "a\t", "-0") -> "param set a a\t -0"
+("a", "a\t", "1") -> "param set a a\t 1"
+("a", "a\t", "1e-50") -> "param set a a\t 1e-50"
+("a", "a\t", "4294967296") -> "param set a a\t 4294967296"
+("a", "a\t", "5.") -> "param set a a\t 5."
+("a", "a\t", "a") -> "param set a a\t a"
+("a", "a_b", "1 ") -> "param set a a_b 1 "
+("a", "a_b", "1") -> "param set a a_b 1"
+("a", "a_b", "1,2") -> "param set a a_b 1,2"
+("a", "a_b", "\xef\xbc\x91") -> "param set a a_b \xef\xbc\x91"
+("a", "a_b", "nan") -> "param set a a_b nan"
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "+1") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaa +1" (315 characters, hash aa1e3488f05e4739)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa 1" (314 characters, hash 28b07959c4868ab4)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "18446744073709551616") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...6744073709551616" (333 characters, hash f0f76983b55b2975)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1e") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaa 1e" (315 characters, hash aa690488f09de123)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "=") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa =" (314 characters, hash 28b06d59c4867650)
+("a", "root", "-0") -> "param set a root -0"
+("a", "root", "1") -> "param set a root 1"
+("a", "root", "1e-50") -> "param set a root 1e-50"
+("a", "root", "4294967296") -> "param set a root 4294967296"
+("a", "root", "5.") -> "param set a root 5."
+("a", "root", "a") -> "param set a root a"
+("a.", "1", "1") -> "param set a. 1 1"
+("a.", "a b", "1") -> "param set a. a b 1"
+("a.", "a", "") -> "param set a. a "
+("a.", "a", "-inf") -> "param set a. a -inf"
+("a.", "a", "1") -> "param set a. a 1"
+("a.", "a", "1.5") -> "param set a. a 1.5"
+("a.", "a", "1\r") -> "param set a. a 1\r"
+("a.", "a", "3.4028236e38") -> "param set a. a 3.4028236e38"
+("a..b", "-", "1") -> "param set a..b - 1"
+("a..b", "a", "1 ") -> "param set a..b a 1 "
+("a..b", "a", "1") -> "param set a..b a 1"
+("a..b", "a", "1,2") -> "param set a..b a 1,2"
+("a..b", "a", "\xef\xbc\x91") -> "param set a..b a \xef\xbc\x91"
+("a..b", "a", "nan") -> "param set a..b a nan"
+("a..b", "a\r", "1") -> "param set a..b a\r 1"
+("a.b ", "1", "1") -> "param set a.b  1 1"
+("a.b ", "a b", "1") -> "param set a.b  a b 1"
+("a.b ", "a", "") -> "param set a.b  a "
+("a.b ", "a", "-inf") -> "param set a.b  a -inf"
+("a.b ", "a", "1") -> "param set a.b  a 1"
+("a.b ", "a", "1.5") -> "param set a.b  a 1.5"
+("a.b ", "a", "1\r") -> "param set a.b  a 1\r"
+("a.b ", "a", "3.4028236e38") -> "param set a.b  a 3.4028236e38"
+("a.b", "", "1") -> "param set a.b  1"
+("a.b", "_", "1") -> "param set a.b _ 1"
+("a.b", "a", ".5") -> "param set a.b a .5"
+("a.b", "a", "0") -> "param set a.b a 0"
+("a.b", "a", "1") -> "param set a.b a 1"
+("a.b", "a", "1\n") -> "param set a.b a 1\n"
+("a.b", "a", "1e-40") -> "param set a.b a 1e-40"
+("a.b", "a", "4294967295") -> "param set a.b a 4294967295"
+("a.b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1") -> "param set a.b aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa 1" (316 characters, hash c93521d070cc6618)
+("a.b.c", "A9", "1") -> "param set a.b.c A9 1"
+("a.b.c", "\xc3\xa9", "1") -> "param set a.b.c \xc3\xa9 1"
+("a.b.c", "a", "-0") -> "param set a.b.c a -0"
+("a.b.c", "a", "1") -> "param set a.b.c a 1"
+("a.b.c", "a", "1e-50") -> "param set a.b.c a 1e-50"
+("a.b.c", "a", "4294967296") -> "param set a.b.c a 4294967296"
+("a.b.c", "a", "5.") -> "param set a.b.c a 5."
+("a.b.c", "a", "a") -> "param set a.b.c a a"
+("a.root", "-", "1") -> "param set a.root - 1"
+("a.root", "a", "1 ") -> "param set a.root a 1 "
+("a.root", "a", "1") -> "param set a.root a 1"
+("a.root", "a", "1,2") -> "param set a.root a 1,2"
+("a.root", "a", "\xef\xbc\x91") -> "param set a.root a \xef\xbc\x91"
+("a.root", "a", "nan") -> "param set a.root a nan"
+("a.root", "a\r", "1") -> "param set a.root a\r 1"
+("a/b", "A9", "1") -> "param set a/b A9 1"
+("a/b", "\xc3\xa9", "1") -> "param set a/b \xc3\xa9 1"
+("a/b", "a", "-0") -> "param set a/b a -0"
+("a/b", "a", "1") -> "param set a/b a 1"
+("a/b", "a", "1e-50") -> "param set a/b a 1e-50"
+("a/b", "a", "4294967296") -> "param set a/b a 4294967296"
+("a/b", "a", "5.") -> "param set a/b a 5."
+("a/b", "a", "a") -> "param set a/b a a"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "01") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaa.b a 01" (317 characters, hash cd447b1e2a4d2020)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "1") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaa.b a 1" (316 characters, hash 7676ff0ff5810d9e)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "1_0") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a 1_0" (318 characters, hash 1017a141dc5f0559)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "3.4028235e38") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...b a 3.4028235e38" (327 characters, hash cac39a89b1ab58f6)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "inf") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a inf" (318 characters, hash 294e6940c82afdaa)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a/b", "1") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a/b 1" (318 characters, hash 86d3c127e8954203)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a_b", "1") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a_b 1" (318 characters, hash 5c1f61ac11f0bd33)
+("root", "a", " 1") -> "param set root a  1"
+("root", "a", "-2147483648") -> "param set root a -2147483648"
+("root", "a", "0x10") -> "param set root a 0x10"
+("root", "a", "1") -> "param set root a 1"
+("root", "a", "\xd9\xa1") -> "param set root a \xd9\xa1"
+("root", "a.b", "1") -> "param set root.a b 1"
+("root", "a:b", "1") -> "param set root a:b 1"
+("root.a", "a", "-1") -> "param set root.a a -1"
+("root.a", "a", "1") -> "param set root.a a 1"
+("root.a", "a", "18446744073709551615") -> "param set root.a a 18446744073709551615"
+("root.a", "a", "1e3") -> "param set root.a a 1e3"
+("root.a", "a", "a=b") -> "param set root.a a a=b"
+("root.a", "a\t", "1") -> "param set root.a a\t 1"
+("root.a", "root", "1") -> "param set root.a root 1"
+~(" ", ".:", "2_6b5b+") -> "param set  . : 2_6b5b+"
+~(" /a:_/", ".Z-", "30,E_2e") -> "param set  /a:_/. Z- 30,E_2e"
+~(" 9 ", ".0", "x889b8.") -> "param set  9 . 0 x889b8."
+~(" :_/", "0", "a-8a4") -> "param set  :_/ 0 a-8a4"
+~(" Z", "Z-._0", "_183") -> "param set  Z.Z- _0 _183"
+~(" a.", ":-0//", ",.e08") -> "param set  a. :-0// ,.e08"
+~("", "9", "072") -> "param set  9 072"
+~("", "_9:/_", "-eE8841") -> "param set  _9:/_ -eE8841"
+~("-", "9a:", ".x+1+ ") -> "param set - 9a: .x+1+ "
+~("-...90", "a-.", "Ex.2E") -> "param set -...90.a-  Ex.2E"
+~("-//a.-", "_9_Z0", "E.") -> "param set -//a.- _9_Z0 E."
+~("-/9 Z.", "- aaa-", ".") -> "param set -/9 Z. - aaa- ."
+~("....", " -", "7E-0-1") -> "param set ....  - 7E-0-1"
+~("/ 9", "a.", "+") -> "param set / 9.a  +"
+~("/", "9//9", ",xa 32") -> "param set / 9//9 ,xa 32"
+~("/", "_.", "4791+02") -> "param set /._  4791+02"
+~("/.a-9-_", ".-a.__", "0x76, x") -> "param set /.a-9-_..-a __ 0x76, x"
+~("//99", ".//", "1") -> "param set //99. // 1"
+~("/0Z", "", "4") -> "param set /0Z  4"
+~("/0a-0_Z.", "0", "9eE+") -> "param set /0a-0_Z. 0 9eE+"
+~("/9a:/", "_Z-", "+0") -> "param set /9a:/ _Z- +0"
+~("/_ 0Z  ", "/_.a0", "") -> "param set /_ 0Z  ./_ a0 "
+~("/_", "/", "+x") -> "param set /_ / +x"
+~("0 ./", "a", "7,2e9") -> "param set 0 ./ a 7,2e9"
+~("0-9", "-0Z", "1 ") -> "param set 0-9 -0Z 1 "
+~("0.", "", "7") -> "param set 0.  7"
+~("0_0- ", "_00/", "5E_") -> "param set 0_0-  _00/ 5E_"
+~("0__0a", "/", "7e") -> "param set 0__0a / 7e"
+~("9", ".", "1 Eb,") -> "param set 9.  1 Eb,"
+~("9/.", "Z _ -", "2a13.") -> "param set 9/. Z _ - 2a13."
+~("99Z0Z0_", "", "") -> "param set 99Z0Z0_  "
+~("9: _._ ", "a0", "e,61e") -> "param set 9: _._  a0 e,61e"
+~("9Z", " a a9", "b.95_") -> "param set 9Z  a a9 b.95_"
+~(":/", "", "515_08x") -> "param set :/  515_08x"
+~(":9", " .a:-Z", "E E-0") -> "param set :9.  a:-Z E E-0"
+~("::", "/9", "x4") -> "param set :: /9 x4"
+~("Z/", "/ZZ Z-", "-a.08a12") -> "param set Z/ /ZZ Z- -a.08a12"
+~("Z/-", "-Z9/", "eee") -> "param set Z/- -Z9/ eee"
+~("ZZ", "", "+2 9E7 9") -> "param set ZZ  +2 9E7 9"
+~("Z_0- /", " .0", "") -> "param set Z_0- /.  0 "
+~("_", " /:", "x51e,46") -> "param set _  /: x51e,46"
+~("_-ZZ_:/.", ".", ",") -> "param set _-ZZ_:/..  ,"
+~("_9_", "", "81a") -> "param set _9_  81a"
+~("__- : ", "__a9a", "") -> "param set __- :  __a9a "
+~("a-", " .:", "06_+264e") -> "param set a-.  : 06_+264e"
+~("a.", "", "") -> "param set a.  "
+~("aZ", "Z", "38.ex8b") -> "param set aZ Z 38.ex8b"
+~("aa", "0:9Z", "73a.5") -> "param set aa 0:9Z 73a.5"
+
+## Places.h/share_in
+((-0, 1), 0) -> 0.001
+((-0, 1), 0.5) -> 0.5
+((-0, 1), 1) -> 0.999
+((-0, 1), 1e+06) -> 0.999
+((-0, 1), 3.4028235e+38) -> 0.999
+((-0, 1), inf) -> 0.999
+((-1, 1), 0) -> 0.001
+((-1, 1), 0.5) -> 0.001
+((-1, 1), 1) -> 0.999
+((-1, 1), 1e+06) -> 0.999
+((-1, 1), 3.4028235e+38) -> 0.999
+((-1, 1), inf) -> 0.999
+((-3.4028235e+38, 1), 0) -> 0.001
+((-3.4028235e+38, 1), 0.5) -> 0.001
+((-3.4028235e+38, 1), 1) -> 0.001
+((-3.4028235e+38, 1), 1e+06) -> 0.999
+((-3.4028235e+38, 1), 3.4028235e+38) -> 0.999
+((-3.4028235e+38, 1), inf) -> 0.999
+((-inf, 1), 0) -> nan
+((-inf, 1), 0.5) -> nan
+((-inf, 1), 1) -> nan
+((-inf, 1), 1e+06) -> nan
+((-inf, 1), 3.4028235e+38) -> nan
+((-inf, 1), inf) -> nan
+((0, 1), 0) -> 0.001
+((0, 1), 0.5) -> 0.5
+((0, 1), 1) -> 0.999
+((0, 1), 1e+06) -> 0.999
+((0, 1), 3.4028235e+38) -> 0.999
+((0, 1), inf) -> 0.999
+((0.1, 1), 0) -> 0.1
+((0.1, 1), 0.5) -> 0.55
+((0.1, 1), 1) -> 0.999
+((0.1, 1), 1e+06) -> 0.999
+((0.1, 1), 3.4028235e+38) -> 0.999
+((0.1, 1), inf) -> 0.999
+((0.5, 1), 0) -> 0.5
+((0.5, 1), 0.5) -> 0.75
+((0.5, 1), 1) -> 0.999
+((0.5, 1), 1e+06) -> 0.999
+((0.5, 1), 3.4028235e+38) -> 0.999
+((0.5, 1), inf) -> 0.999
+((1, -0), 0) -> 0.999
+((1, -0), 0.5) -> 0.5
+((1, -0), 1) -> 0.001
+((1, -0), 1e+06) -> 0.001
+((1, -0), 3.4028235e+38) -> 0.001
+((1, -0), inf) -> 0.001
+((1, -1), 0) -> 0.999
+((1, -1), 0.5) -> 0.001
+((1, -1), 1) -> 0.001
+((1, -1), 1e+06) -> 0.001
+((1, -1), 3.4028235e+38) -> 0.001
+((1, -1), inf) -> 0.001
+((1, -3.4028235e+38), 0) -> 0.999
+((1, -3.4028235e+38), 0.5) -> 0.001
+((1, -3.4028235e+38), 1) -> 0.001
+((1, -3.4028235e+38), 1e+06) -> 0.001
+((1, -3.4028235e+38), 3.4028235e+38) -> 0.001
+((1, -3.4028235e+38), inf) -> 0.001
+((1, -inf), 0) -> nan
+((1, -inf), 0.5) -> 0.001
+((1, -inf), 1) -> 0.001
+((1, -inf), 1e+06) -> 0.001
+((1, -inf), 3.4028235e+38) -> 0.001
+((1, -inf), inf) -> 0.001
+((1, 0), 0) -> 0.999
+((1, 0), 0.5) -> 0.5
+((1, 0), 1) -> 0.001
+((1, 0), 1e+06) -> 0.001
+((1, 0), 3.4028235e+38) -> 0.001
+((1, 0), inf) -> 0.001
+((1, 0.1), 0) -> 0.999
+((1, 0.1), 0.5) -> 0.55
+((1, 0.1), 1) -> 0.1
+((1, 0.1), 1e+06) -> 0.001
+((1, 0.1), 3.4028235e+38) -> 0.001
+((1, 0.1), inf) -> 0.001
+((1, 0.5), 0) -> 0.999
+((1, 0.5), 0.5) -> 0.75
+((1, 0.5), 1) -> 0.5
+((1, 0.5), 1e+06) -> 0.001
+((1, 0.5), 3.4028235e+38) -> 0.001
+((1, 0.5), inf) -> 0.001
+((1, 1), -0) -> 0.999
+((1, 1), -1) -> 0.999
+((1, 1), -3.4028235e+38) -> 0.999
+((1, 1), -inf) -> nan
+((1, 1), 0) -> 0.999
+((1, 1), 0.1) -> 0.999
+((1, 1), 0.5) -> 0.999
+((1, 1), 1) -> 0.999
+((1, 1), 1.1754944e-38) -> 0.999
+((1, 1), 1.1920929e-07) -> 0.999
+((1, 1), 1e+06) -> 0.999
+((1, 1), 1e-45) -> 0.999
+((1, 1), 2) -> 0.999
+((1, 1), 3.4028235e+38) -> 0.999
+((1, 1), inf) -> nan
+((1, 1), nan) -> nan
+((1, 1.1754944e-38), 0) -> 0.999
+((1, 1.1754944e-38), 0.5) -> 0.5
+((1, 1.1754944e-38), 1) -> 0.001
+((1, 1.1754944e-38), 1e+06) -> 0.001
+((1, 1.1754944e-38), 3.4028235e+38) -> 0.001
+((1, 1.1754944e-38), inf) -> 0.001
+((1, 1.1920929e-07), 0) -> 0.999
+((1, 1.1920929e-07), 0.5) -> 0.5
+((1, 1.1920929e-07), 1) -> 0.001
+((1, 1.1920929e-07), 1e+06) -> 0.001
+((1, 1.1920929e-07), 3.4028235e+38) -> 0.001
+((1, 1.1920929e-07), inf) -> 0.001
+((1, 1e+06), 0) -> 0.999
+((1, 1e+06), 0.5) -> 0.999
+((1, 1e+06), 1) -> 0.999
+((1, 1e+06), 1e+06) -> 0.999
+((1, 1e+06), 3.4028235e+38) -> 0.999
+((1, 1e+06), inf) -> 0.999
+((1, 1e-45), 0) -> 0.999
+((1, 1e-45), 0.5) -> 0.5
+((1, 1e-45), 1) -> 0.001
+((1, 1e-45), 1e+06) -> 0.001
+((1, 1e-45), 3.4028235e+38) -> 0.001
+((1, 1e-45), inf) -> 0.001
+((1, 2), 0) -> 0.999
+((1, 2), 0.5) -> 0.999
+((1, 2), 1) -> 0.999
+((1, 2), 1e+06) -> 0.999
+((1, 2), 3.4028235e+38) -> 0.999
+((1, 2), inf) -> 0.999
+((1, 3.4028235e+38), 0) -> 0.999
+((1, 3.4028235e+38), 0.5) -> 0.999
+((1, 3.4028235e+38), 1) -> 0.999
+((1, 3.4028235e+38), 1e+06) -> 0.999
+((1, 3.4028235e+38), 3.4028235e+38) -> 0.999
+((1, 3.4028235e+38), inf) -> 0.999
+((1, inf), 0) -> nan
+((1, inf), 0.5) -> 0.999
+((1, inf), 1) -> 0.999
+((1, inf), 1e+06) -> 0.999
+((1, inf), 3.4028235e+38) -> 0.999
+((1, inf), inf) -> 0.999
+((1, nan), 0) -> nan
+((1, nan), 0.5) -> nan
+((1, nan), 1) -> nan
+((1, nan), 1e+06) -> nan
+((1, nan), 3.4028235e+38) -> nan
+((1, nan), inf) -> nan
+((1.1754944e-38, 1), 0) -> 0.001
+((1.1754944e-38, 1), 0.5) -> 0.5
+((1.1754944e-38, 1), 1) -> 0.999
+((1.1754944e-38, 1), 1e+06) -> 0.999
+((1.1754944e-38, 1), 3.4028235e+38) -> 0.999
+((1.1754944e-38, 1), inf) -> 0.999
+((1.1920929e-07, 1), 0) -> 0.001
+((1.1920929e-07, 1), 0.5) -> 0.5
+((1.1920929e-07, 1), 1) -> 0.999
+((1.1920929e-07, 1), 1e+06) -> 0.999
+((1.1920929e-07, 1), 3.4028235e+38) -> 0.999
+((1.1920929e-07, 1), inf) -> 0.999
+((1e+06, 1), 0) -> 0.999
+((1e+06, 1), 0.5) -> 0.999
+((1e+06, 1), 1) -> 0.999
+((1e+06, 1), 1e+06) -> 0.001
+((1e+06, 1), 3.4028235e+38) -> 0.001
+((1e+06, 1), inf) -> 0.001
+((1e-45, 1), 0) -> 0.001
+((1e-45, 1), 0.5) -> 0.5
+((1e-45, 1), 1) -> 0.999
+((1e-45, 1), 1e+06) -> 0.999
+((1e-45, 1), 3.4028235e+38) -> 0.999
+((1e-45, 1), inf) -> 0.999
+((2, 1), 0) -> 0.999
+((2, 1), 0.5) -> 0.999
+((2, 1), 1) -> 0.999
+((2, 1), 1e+06) -> 0.001
+((2, 1), 3.4028235e+38) -> 0.001
+((2, 1), inf) -> 0.001
+((3.4028235e+38, 1), 0) -> 0.999
+((3.4028235e+38, 1), 0.5) -> 0.999
+((3.4028235e+38, 1), 1) -> 0.001
+((3.4028235e+38, 1), 1e+06) -> 0.001
+((3.4028235e+38, 1), 3.4028235e+38) -> 0.001
+((3.4028235e+38, 1), inf) -> 0.001
+((inf, 1), 0) -> nan
+((inf, 1), 0.5) -> nan
+((inf, 1), 1) -> nan
+((inf, 1), 1e+06) -> nan
+((inf, 1), 3.4028235e+38) -> nan
+((inf, 1), inf) -> nan
+((nan, 1), 0) -> nan
+((nan, 1), 0.5) -> nan
+((nan, 1), 1) -> nan
+((nan, 1), 1e+06) -> nan
+((nan, 1), 3.4028235e+38) -> nan
+((nan, 1), inf) -> nan
+~((-0.0016079466, 1.908887e-26), 2) -> 0.002
+~((-1.4175692e-38, -3.03), -2.2915206e+34) -> 0.999
+~((-1.6894931e+38, 1.05), 2097152) -> 0.999
+~((-2.6843797e+29, 1.1920929e-07), 4.27) -> 0.999
+~((-4.1, 0.060117587), 0.21) -> 0.001
+~((-4.26, 16384), 274877906944) -> 0.999
+~((-5.25, -6.68), -8.474272e-12) -> 0.001
+~((-5.519876e-18, 1.3475326e+19), 9.313226e-10) -> 0.999
+~((-50203430912, -5.36), -7.46) -> 0.001
+~((-7, -3.93), 128) -> 0.999
+~((-7.54, -4.2137208e+18), 134217728) -> 0.001
+~((-7.727875e-22, 1.0988517e+35), 32) -> 0.999
+~((-8.76, -1.92), 16) -> 0.999
+~((-9.05, 2.34), -6.68) -> 0.001
+~((-9.45372e-17, 0.00048828125), 1.1920929e-07) -> 0.001
+~((1.1920929e-07, -1.6008142e-21), 2.2805593e+19) -> 0.001
+~((1.4632528e-14, -6.97), 2147483648) -> 0.001
+~((1.6713987e+38, 262144), 0.00012207031) -> 0.999
+~((1.8104009e-08, 2.3283064e-10), 2.9802322e-08) -> 0.001
+~((1.9073486e-06, -8.89), 7.6293945e-06) -> 0.001
+~((1024, 1.1641532e-10), 2.6476933e+14) -> 0.001
+~((1073741824, 0.001953125), 8539392512) -> 0.001
+~((128, 1.7465906e-33), -3.7517878e+21) -> 0.999
+~((1425914112, 137438953472), 0.88) -> 0.999
+~((16, -3.4061797e-14), -5.2409334e+36) -> 0.999
+~((2.1117018e+23, -6.19), 32) -> 0.001
+~((2.3720612e+33, 144779968), 5.121545e-33) -> 0.999
+~((2.51, -1.22), -6.76) -> 0.999
+~((3.0517578e-05, 0.5), -1.09) -> 0.001
+~((3.637979e-12, 32), -9.37) -> 0.001
+~((3.7252903e-09, -10367.064), 34359738368) -> 0.001
+~((32, -8.5), -6.4) -> 0.999
+~((4.0913316e+15, -3.53), 1.4901161e-08) -> 0.999
+~((4.14, 67108864), -3405456) -> 0.001
+~((4.7017388e-24, 7.51), 1.62) -> 0.999
+~((5.5, 1.9961469e+33), -5.108618e+21) -> 0.001
+~((6.04, 8.82), 0.0009765625) -> 0.999
+~((6.1, 6.89), -1.54) -> 0.999
+~((6.52, 32768), 6.569582) -> 0.999
+~((6.55, -7.2123065e+28), 3.637979e-12) -> 0.001
+~((6.6, -2.9056077e-22), -5.85) -> 0.999
+~((7.67, 2.9802322e-08), 4.02) -> 0.001
+~((8.05, -1.5812532e+32), 7.4639714e+31) -> 0.001
+~((8.30723e-20, -5.67), -9.44) -> 0.999
+~((8589934592, 9.14342e-27), -0.004807277) -> 0.999
+~((9.49, 1.1920929e-07), 2) -> 0.001
+~((9.530571e-24, 9.536743e-07), 5.9007402e+32) -> 0.999
+~((9.82, 4.8830892e-20), 1.1611178e+38) -> 0.001
+
+## Places.h/shown_content
+a stack that says none shows half 0
+ide.editor-panel shows: room to ide.graph.area; tabs from ide.graph.tabs; holds ide.graph true; without a strip false; holding nothing false
+ide.none shows: none; holds ide.graph false; without a strip false; holding nothing false
+ide.pile shows half 1
+ide.terminal-panel shows: room to ide.terminal.area; tabs from ide.terminal.tabs; holds ide.graph false; without a strip false; holding nothing false
+ide.tree-panel shows: room to ide.tree.area; tabs from ide.tree.tabs; holds ide.graph false; without a strip false; holding nothing false
+to bring ide.editor to the front: param set ide.pile.switch shown first
+to bring ide.graph to the front: none
+to bring ide.tree to the front: none
+
+## Places.h/strip_length
+(0, (0,0)) -> 0
+(0, (0,1)) -> 0
+(0, (1,0)) -> 0
+(0, (1,1)) -> 0
+(0, (1,2)) -> 0
+(0, (1,255)) -> 0
+(0, (1,256)) -> 0
+(0, (1,4294967294)) -> 0
+(0, (1,4294967295)) -> 0
+(0, (1,65535)) -> 0
+(0, (1,65536)) -> 0
+(0, (1,7)) -> 0
+(0, (2,1)) -> 0
+(0, (255,1)) -> 0
+(0, (256,1)) -> 0
+(0, (4294967294,1)) -> 0
+(0, (4294967295,1)) -> 0
+(0, (65535,1)) -> 0
+(0, (65536,1)) -> 0
+(0, (7,1)) -> 0
+(1, (0,0)) -> 8
+(1, (0,1)) -> 9
+(1, (1,0)) -> 8
+(1, (1,1)) -> 9
+(1, (1,2)) -> 10
+(1, (1,255)) -> 263
+(1, (1,256)) -> 264
+(1, (1,4294967294)) -> -1
+(1, (1,4294967295)) -> -1
+(1, (1,65535)) -> 65543
+(1, (1,65536)) -> 65544
+(1, (1,7)) -> 15
+(1, (2,1)) -> 9
+(1, (255,1)) -> 9
+(1, (256,1)) -> 9
+(1, (4294967294,1)) -> 9
+(1, (4294967295,1)) -> 9
+(1, (65535,1)) -> 9
+(1, (65536,1)) -> 9
+(1, (7,1)) -> 9
+(2, (0,0)) -> 8
+(2, (0,1)) -> 10
+(2, (1,0)) -> 8
+(2, (1,1)) -> 10
+(2, (1,2)) -> 12
+(2, (1,255)) -> 518
+(2, (1,256)) -> 520
+(2, (1,4294967294)) -> -1
+(2, (1,4294967295)) -> -1
+(2, (1,65535)) -> 131078
+(2, (1,65536)) -> 131080
+(2, (1,7)) -> 22
+(2, (2,1)) -> 10
+(2, (255,1)) -> 10
+(2, (256,1)) -> 10
+(2, (4294967294,1)) -> 10
+(2, (4294967295,1)) -> 10
+(2, (65535,1)) -> 10
+(2, (65536,1)) -> 10
+(2, (7,1)) -> 10
+(255, (0,0)) -> 8
+(255, (0,1)) -> 263
+(255, (1,0)) -> 8
+(255, (1,1)) -> 263
+(255, (1,2)) -> 518
+(255, (1,255)) -> 65033
+(255, (1,256)) -> 65288
+(255, (1,4294967294)) -> -1
+(255, (1,4294967295)) -> -1
+(255, (1,65535)) -> 16711433
+(255, (1,65536)) -> 16711688
+(255, (1,7)) -> 1793
+(255, (2,1)) -> 263
+(255, (255,1)) -> 263
+(255, (256,1)) -> 263
+(255, (4294967294,1)) -> 263
+(255, (4294967295,1)) -> 263
+(255, (65535,1)) -> 263
+(255, (65536,1)) -> 263
+(255, (7,1)) -> 263
+(256, (0,0)) -> 8
+(256, (0,1)) -> 264
+(256, (1,0)) -> 8
+(256, (1,1)) -> 264
+(256, (1,2)) -> 520
+(256, (1,255)) -> 65288
+(256, (1,256)) -> 65544
+(256, (1,4294967294)) -> -1
+(256, (1,4294967295)) -> -1
+(256, (1,65535)) -> 16776968
+(256, (1,65536)) -> 16777224
+(256, (1,7)) -> 1800
+(256, (2,1)) -> 264
+(256, (255,1)) -> 264
+(256, (256,1)) -> 264
+(256, (4294967294,1)) -> 264
+(256, (4294967295,1)) -> 264
+(256, (65535,1)) -> 264
+(256, (65536,1)) -> 264
+(256, (7,1)) -> 264
+(4294967294, (0,0)) -> 8
+(4294967294, (0,1)) -> -1
+(4294967294, (1,0)) -> 8
+(4294967294, (1,1)) -> -1
+(4294967294, (1,2)) -> -1
+(4294967294, (1,255)) -> -1
+(4294967294, (1,256)) -> -1
+(4294967294, (1,4294967294)) -> -1
+(4294967294, (1,4294967295)) -> -1
+(4294967294, (1,65535)) -> -1
+(4294967294, (1,65536)) -> -1
+(4294967294, (1,7)) -> -1
+(4294967294, (2,1)) -> -1
+(4294967294, (255,1)) -> -1
+(4294967294, (256,1)) -> -1
+(4294967294, (4294967294,1)) -> -1
+(4294967294, (4294967295,1)) -> -1
+(4294967294, (65535,1)) -> -1
+(4294967294, (65536,1)) -> -1
+(4294967294, (7,1)) -> -1
+(4294967295, (0,0)) -> 8
+(4294967295, (0,1)) -> -1
+(4294967295, (1,0)) -> 8
+(4294967295, (1,1)) -> -1
+(4294967295, (1,2)) -> -1
+(4294967295, (1,255)) -> -1
+(4294967295, (1,256)) -> -1
+(4294967295, (1,4294967294)) -> -1
+(4294967295, (1,4294967295)) -> -1
+(4294967295, (1,65535)) -> -1
+(4294967295, (1,65536)) -> -1
+(4294967295, (1,7)) -> -1
+(4294967295, (2,1)) -> -1
+(4294967295, (255,1)) -> -1
+(4294967295, (256,1)) -> -1
+(4294967295, (4294967294,1)) -> -1
+(4294967295, (4294967295,1)) -> -1
+(4294967295, (65535,1)) -> -1
+(4294967295, (65536,1)) -> -1
+(4294967295, (7,1)) -> -1
+(65535, (0,0)) -> 8
+(65535, (0,1)) -> 65543
+(65535, (1,0)) -> 8
+(65535, (1,1)) -> 65543
+(65535, (1,2)) -> 131078
+(65535, (1,255)) -> 16711433
+(65535, (1,256)) -> 16776968
+(65535, (1,4294967294)) -> -1
+(65535, (1,4294967295)) -> -1
+(65535, (1,65535)) -> -131063
+(65535, (1,65536)) -> -65528
+(65535, (1,7)) -> 458753
+(65535, (2,1)) -> 65543
+(65535, (255,1)) -> 65543
+(65535, (256,1)) -> 65543
+(65535, (4294967294,1)) -> 65543
+(65535, (4294967295,1)) -> 65543
+(65535, (65535,1)) -> 65543
+(65535, (65536,1)) -> 65543
+(65535, (7,1)) -> 65543
+(65536, (0,0)) -> 8
+(65536, (0,1)) -> 65544
+(65536, (1,0)) -> 8
+(65536, (1,1)) -> 65544
+(65536, (1,2)) -> 131080
+(65536, (1,255)) -> 16711688
+(65536, (1,256)) -> 16777224
+(65536, (1,4294967294)) -> -1
+(65536, (1,4294967295)) -> -1
+(65536, (1,65535)) -> -65528
+(65536, (1,65536)) -> -1
+(65536, (1,7)) -> 458760
+(65536, (2,1)) -> 65544
+(65536, (255,1)) -> 65544
+(65536, (256,1)) -> 65544
+(65536, (4294967294,1)) -> 65544
+(65536, (4294967295,1)) -> 65544
+(65536, (65535,1)) -> 65544
+(65536, (65536,1)) -> 65544
+(65536, (7,1)) -> 65544
+(7, (0,0)) -> 8
+(7, (0,1)) -> 15
+(7, (1,0)) -> 8
+(7, (1,1)) -> 15
+(7, (1,2)) -> 22
+(7, (1,255)) -> 1793
+(7, (1,256)) -> 1800
+(7, (1,4294967294)) -> -1
+(7, (1,4294967295)) -> -1
+(7, (1,65535)) -> 458753
+(7, (1,65536)) -> 458760
+(7, (1,7)) -> 57
+(7, (2,1)) -> 15
+(7, (255,1)) -> 15
+(7, (256,1)) -> 15
+(7, (4294967294,1)) -> 15
+(7, (4294967295,1)) -> 15
+(7, (65535,1)) -> 15
+(7, (65536,1)) -> 15
+(7, (7,1)) -> 15
+~(0, (13,4294967290)) -> 0
+~(0, (372004260,2821983156)) -> 0
+~(1, (2,4294967289)) -> -1
+~(1, (4294967294,10)) -> 18
+~(10, (1330070992,4294967281)) -> -1
+~(1063427532, (1526270230,840773194)) -> -1
+~(1083397602, (1870287567,4294967294)) -> -1
+~(11, (3784243279,2486235750)) -> -1
+~(13, (33108302,4294967286)) -> -1
+~(13, (5,4294967295)) -> -1
+~(14, (11,4270824227)) -> -1
+~(15, (1193038545,2906972150)) -> -1
+~(15, (2,4294967290)) -> -1
+~(1526190256, (4294967289,1156361040)) -> -1
+~(185186008, (4294967280,0)) -> 8
+~(2006261327, (3792749670,0)) -> 8
+~(225529591, (4294967284,11)) -> -1814141787
+~(2407311409, (3946302292,4294967292)) -> -1
+~(2417349415, (4294967292,358173944)) -> -1
+~(2570105400, (4294967285,1717740198)) -> -1
+~(3, (3746907286,12)) -> 44
+~(3, (4166507681,930711015)) -> -1502834243
+~(3, (4294967293,4294967294)) -> -1
+~(306195070, (4294967284,13)) -> -314431378
+~(30943202, (4294967280,4294967285)) -> -1
+~(3325020749, (560033746,14)) -> -1
+~(4078211530, (3,1354478980)) -> -1
+~(4105320427, (0,3348849193)) -> -1
+~(4294967280, (4294967287,3949813319)) -> -1
+~(4294967280, (4294967291,2449571927)) -> -1
+~(4294967282, (4,4294967281)) -> -1
+~(4294967283, (1,1733551978)) -> -1
+~(4294967284, (15,9)) -> -1
+~(4294967284, (4294967288,4294967280)) -> -1
+~(4294967284, (649426384,8)) -> -1
+~(4294967285, (12,1616569303)) -> -1
+~(4294967285, (2352543409,1836901002)) -> -1
+~(4294967285, (4255128018,4294967294)) -> -1
+~(4294967287, (1435439933,3178862426)) -> -1
+~(4294967290, (14,3323978313)) -> -1
+~(4294967291, (3,4294967283)) -> -1
+~(4294967293, (2,4294967295)) -> -1
+~(4294967295, (0,3)) -> -1
+~(513539993, (4294967290,9)) -> -1
+~(565365452, (4294967293,12)) -> -1
+~(7, (4194017170,14)) -> 106
+~(8, (4294967281,4)) -> 40
+~(945461260, (4294967282,1277932866)) -> -1
