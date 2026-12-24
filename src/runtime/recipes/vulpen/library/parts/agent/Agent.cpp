@@ -495,6 +495,15 @@ class Agent final : public VP::Operator {
                             held->view,
                             held->view));
     const std::optional<Conversation> found = _held.find(call.files(), number);
+    // A number none holds starts one only alone: with words after it, as #12 fails on
+    // main typed in a conversation's tab, it is their first word, which would be asked
+    // in a conversation made for it, without what they were about (F-405).
+    if (!found && !words.empty())
+      throw std::runtime_error(
+          std::format("no conversation is #{}: `ai #{}` alone starts it, and words that "
+                      "begin with a # take a word before them",
+                      number,
+                      number));
     Chat &chat = go_on(call.files(),
                        call.commands(),
                        number,
