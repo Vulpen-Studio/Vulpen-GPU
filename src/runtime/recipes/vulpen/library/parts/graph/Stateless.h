@@ -29,6 +29,9 @@
 // a function of what it is given, which reads none of the graph's own state.
 namespace {
 
+// "And he that talked with me had a golden reed to measure the city, and the gates
+// thereof, and the wall thereof." Revelation 21:15
+
 // A box is its border, then its fill, then its name's band, and one holding boxes is that
 // over its rows, then its sides and its bottom round the boxes inside it, which show
 // through; then a mark a port, where its curves land: a square where it writes, an
