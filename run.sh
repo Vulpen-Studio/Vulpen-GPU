@@ -6,8 +6,8 @@ shopt -s lastpipe # a pipe's last command runs in this shell, so what it reads s
 
 default=--ide # what runs when no view is named; --cli runs the cli alone
 
-# live is release's flags with the nodes swapped while vulpen runs, and Vulkan's validation
-# on; --debug builds unoptimized, for a debugger and checked containers, and --release as
+# live is release's flags with the nodes swapped while vulpen runs, its containers checked
+# and Vulkan's validation on; --debug builds unoptimized, for a debugger, and --release as
 # it ships, every node linked in.
 preset=live
 if [[ ${1:-} == --debug || ${1:-} == --release ]]; then preset=${1#--}; shift; fi

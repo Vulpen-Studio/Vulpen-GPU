@@ -72,6 +72,13 @@
       "configuration": "Release"
     },
     {
+      "name": "live",
+      "inherits": "debug",
+      "configurePreset": "live",
+      "configuration": "Release",
+      "filter": { "include": { "name": "^(wave|undo|restart|fail-loud|live)$" } }
+    },
+    {
       "name": "sanitizers",
       "hidden": true,
       "environment": {

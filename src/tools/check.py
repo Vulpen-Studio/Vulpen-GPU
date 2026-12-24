@@ -7,7 +7,8 @@ names hidden as MSVC refuses them and GCC lets pass (hidden-names.py). About a m
 full: quick, then every example made again by typing (examples-replay.py), every command
 swept in each state with the menus and keys (command-sweep.py's sweep and gui), every
 engine function's rows against the bench's records (bench.py compare), the address
-sanitizer's build and tests, and ctest's window tests under an Xvfb of the run's own.
+sanitizer's build and tests, the build ./run.sh takes (preset live) with the few tests
+its flags could fail, and ctest's window tests under an Xvfb of the run's own.
 Once the debug build is made, three chains run side by side: its checks, the examples and
 the sanitizer's tests, as each runs vulpen in this tree, then the bench's compare, whose
 benches build with every thread once the others are about done; the sweep, in copies of
@@ -439,6 +440,8 @@ def steps(tier: str, out: Path, window: dict[str, str] | None) -> list[Step]:
         # keeps its panels' layout there for the next run: so one at a time.
         # MSVC's asan hangs at its first test, and CI's Windows job runs none: Linux alone.
         asan = preset("asan", window, BESIDE, "asan") if sys.platform != "win32" else []
+        # The build ./run.sh takes, optimized where the tests above are not: a minute.
+        live = preset("live", chain="tree")
         for step in [*quick[2:], *asan[2:3]]:
             step.chain = "tree"
         return [*quick,
@@ -448,7 +451,7 @@ def steps(tier: str, out: Path, window: dict[str, str] | None) -> list[Step]:
                 Step("commands", [python, TOOLS / "command-sweep.py", "--only",
                                   "sweep,gui", "--jobs", COPIES, "--report",
                                   out / "command-sweep.md"], chain="sweep"),
-                *asan,
+                *asan, *live,
                 # Last in the tree's chain: its benches build with every thread, once
                 # the sweep's copies and the sanitizer's build are about done.
                 Step("bench", [python, TOOLS / "bench" / "bench.py", "compare"],

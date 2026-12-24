@@ -65,8 +65,11 @@ if(MSVC)
   add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>)
   set(utf8_manifest ${PROJECT_SOURCE_DIR}/src/runtime/cmake/utf-8.manifest)
 endif()
-# Standard containers check their bounds in a debug build (A02).
-add_compile_definitions($<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+# Standard containers check their bounds in a debug build and in one with live swaps,
+# which ./run.sh takes: an index out of range ends the run where it is and says so (A02),
+# for about 3 percent of the CPU's share of the ide's frame. Not in one that ships.
+add_compile_definitions(
+  $<$<OR:$<CONFIG:Debug>,$<BOOL:${VULPEN_LIVE}>>:_GLIBCXX_ASSERTIONS>)
 # The asan and tsan presets: a sanitizer report ends the run.
 set(VULPEN_SANITIZERS "" CACHE STRING "Sanitizers to build with, as -fsanitize names them")
 if(VULPEN_SANITIZERS)

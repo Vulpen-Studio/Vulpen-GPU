@@ -259,7 +259,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 | `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | mirror cubes ray traced in compute shaders, three bounces deep: the project in the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
-| `./run.sh --debug …` | `.\run.ps1 --debug …` | the `debug` preset, unoptimized, for a debugger and checked containers, in place of `live`, which is optimized and swaps a saved node in while it runs |
+| `./run.sh --debug …` | `.\run.ps1 --debug …` | the `debug` preset, unoptimized, for a debugger, in place of `live`, which is optimized, checks its containers on Linux and swaps a saved node in while it runs |
 | `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, as it ships: every node linked in, and none swapped |
 | `./run.sh --install-desktop` | `.\run.ps1 --install-desktop` | Vulpen in the launcher, by its name and icon, which the dock and alt+tab show too; on Windows a Start menu entry, as `vulpen.exe` carries its icon itself. It writes the files it names, and nothing else |
 | `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, while `./run.sh` builds only `vulpen` and the projects it opens |
