@@ -1747,6 +1747,9 @@ under ide.top.split: ide.tree, ide.editor, ide.graph
 ~((942,35)+(1841,2586), (845742289,4294967284), true) -> (0,0)+(0,0)
 ~((985,919)+(2673,916), (4294967287,1047476192), false) -> (0,0)+(0,0)
 
+## Places.h/rest_of
+holds: what the docking reads as a bar's rest is the rest the bar part cuts, for every bar the part takes, over 254 rows
+
 ## Places.h/set_line
 ("", "a", "01") -> "param set  a 01"
 ("", "a", "1") -> "param set  a 1"

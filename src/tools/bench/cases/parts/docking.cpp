@@ -1,7 +1,14 @@
 #include "docking/Docking.cpp"
 
+// A second part in this one file, for the claim that the docking's copy of the bar's cut
+// is the bar's: its entry takes a name of its own, as the bench gives one a case.
+#undef VP_MODULE_ENTRY
+#define VP_MODULE_ENTRY vp_bench_part_bar
+#include "bar/Bar.cpp"
+
 #include "tools/bench/Bench.h"
 #include "tools/bench/Contracts.h"
+#include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
 #include <algorithm>
@@ -29,7 +36,62 @@ namespace VP::bench {
 namespace domain {
 // A side a panel moves to, or the middle, or a word that is none.
 struct Side {};
+// A bar's edge, its size and its seam as a manifest gives them, and words the bar
+// refuses. No size of inf or of nothing: the engine refuses both as no number, so no
+// such bar runs, while the bench's bind lets them through as 0.
+struct BarEdge {};
+struct BarSize {};
+struct BarSeam {};
 } // namespace domain
+
+template <> struct Gen<domain::BarEdge> {
+  using type = std::string;
+  static std::vector<std::string> edges() {
+    return {"top", "bottom", "left", "right", ""};
+  }
+  static std::string random(Random &random) {
+    const std::vector<std::string> all = edges();
+    return all[random.below(all.size())];
+  }
+};
+
+template <> struct Gen<domain::BarSize> {
+  using type = std::string;
+  static std::vector<std::string> edges() {
+    return {"0",
+            "0.001",
+            "0.25",
+            "0.5",
+            "0.999",
+            "1",
+            "2",
+            "3",
+            "7",
+            "255",
+            "4294967295",
+            "4294967296",
+            "1e10",
+            "1.5",
+            "-1",
+            "nan",
+            "a"};
+  }
+  static std::string random(Random &random) {
+    return random.below(2) == 0 ? std::to_string(random.below(40))
+                                : std::format("0.{:03}", random.below(1000));
+  }
+};
+
+template <> struct Gen<domain::BarSeam> {
+  using type = std::string;
+  static std::vector<std::string> edges() {
+    return {"no", "yes", ""};
+  }
+  static std::string random(Random &random) {
+    const std::vector<std::string> all = edges();
+    return all[random.below(all.size())];
+  }
+};
 
 template <> struct Gen<domain::Side> {
   using type = std::string;
@@ -322,6 +384,38 @@ void cases(Bench &bench) {
           "at 300 30 1; press; at 300 30 2; open graph 300 3; at 300 30 4"})
       rows.row(story(steps));
   });
+  // The docking reads what a bar leaves by a copy of the bar's cut (rest_of, bug 35),
+  // which no shared function holds: here the copy is held to the bar part's own cook.
+  bench.holds(
+      "Places.h/rest_of",
+      "what the docking reads as a bar's rest is the rest the bar part cuts, for every "
+      "bar the part takes",
+      [](const std::string &edge,
+         const std::string &size,
+         const std::string &seam,
+         const VP_VIEW::Rect &area,
+         const VP_VIEW::Metrics &font) {
+        Running<Bar> bar({{"edge", edge}, {"size", size}, {"seam", seam}});
+        try {
+          bar.bound();
+        } catch (...) {
+          return true;
+        }
+        bar.port<VP_VIEW::Rect>("area") = area;
+        bar.port<VP_VIEW::Metrics>("font") = font;
+        bar.cooked();
+        const VP_VIEW::Rect cut = bar.port<VP_VIEW::Rect>("rest");
+        const VP_VIEW::Rect read = ::rest_of(
+            made("bar", "bar", {{"edge", edge}, {"size", size}, {"seam", seam}}),
+            area,
+            font.font.cell);
+        return cut.offset == read.offset && cut.extent == read.extent;
+      },
+      domain::BarEdge{},
+      domain::BarSize{},
+      domain::BarSeam{},
+      domain::Type{},
+      domain::Type{});
   bench.check("Places.h/held_under", [](Rows &rows) {
     const View view = desk();
     for (const std::string_view seat :
