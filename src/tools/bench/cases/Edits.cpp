@@ -778,7 +778,10 @@ void cases(Bench &bench) {
   // node inside another placed before it, with one between, which moving the other to
   // its place takes along; params a key each, and as one node set where the keys alone
   // leave them in another order; dotted ones, on the node in the recipe a node uses;
-  // readers of the frame before, each with its word.
+  // readers of the frame before, each with its word; and a connection that gained
+  // readers, named by those alone, a line each, which over the file as it is since, a
+  // reader's node renamed there, leaves every end the file gives and costs only the
+  // end that stands no more (bug 42).
   bench.check("Edits.cpp/Edits::lines by hand", [](Rows &rows) {
     using worlds::connection;
     using worlds::node;
@@ -832,6 +835,22 @@ void cases(Bench &bench) {
     looped.nodes.push_back(node("d"));
     looped.connections.push_back(
         connection("fb", "c.out", {"before a.back", "d.in", "before a.more"}));
+    View typing{.name = "ide", .nodes = {node("keys"), node("menus"), node("term")}};
+    typing.connections = {connection("typed", "keys.out", {"menus.in", "term.in"})};
+    View one_more = typing;
+    one_more.nodes.push_back(node("term2"));
+    one_more.connections[0].to.push_back({.node = "term2", .port = "in"});
+    View two_more = one_more;
+    two_more.connections[0].to.push_back({.node = "menus", .port = "more"});
+    View one_for_one = one_more;
+    one_for_one.connections[0].to.erase(one_for_one.connections[0].to.begin() + 1);
+    View back_more = looped;
+    back_more.connections.back().to.push_back(
+        {.node = "d", .port = "back", .before = true});
+    // The file since: its node menus is named bar.
+    View renamed = typing;
+    renamed.nodes[1].name = "bar";
+    renamed.connections[0].to[0].node = "bar";
     for (const auto &[what, from, to] :
          std::vector<std::tuple<std::string_view, View, View>>{
              {"presenting beside", shows, presenting},
@@ -851,8 +870,38 @@ void cases(Bench &bench) {
              {"y set again, x as it was", keyed, rekeyed},
              {"y before x", keyed, reordered},
              {"light.tint gone and light.on set, in the lamp tool uses", lamp, lit},
-             {"readers of the frame before, d plain between", chain, looped}})
+             {"readers of the frame before, d plain between", chain, looped},
+             {"a reader gained", typing, one_more},
+             {"two readers gained", typing, two_more},
+             {"a reader gained and one gone", typing, one_for_one},
+             {"a reader of the frame before gained", looped, back_more}})
       rows.row(std::format("{} -> {}", what, lines_shown(from, to)));
+    // The lines from a file to the view that ran from it, replayed over the file as it
+    // is since, a refused line passed over alone, as a manifest read again replays them.
+    const auto over = [](const View &file, const View &ran, View since) {
+      const std::vector<std::string> others = beside();
+      std::size_t refused = 0;
+      for (const std::string &line : Edits::lines(file, ran, others, nullptr))
+        try {
+          replay(since, line, others);
+        } catch (const std::runtime_error &) {
+          ++refused;
+        }
+      std::string made;
+      for (const Connection &connection : since.connections) {
+        made.append(made.empty() ? "" : "; ")
+            .append(connection.name)
+            .append(" ")
+            .append(connection.from.text());
+        for (const Endpoint &end : connection.to)
+          made.append(" ").append(end.reader_text());
+      }
+      return std::format("[{}], {} refused", made, refused);
+    };
+    rows.row(std::format("a reader gained, over a file that renamed another reader -> {}",
+                         over(typing, one_more, renamed)));
+    rows.row(std::format("two readers gained, one at a node the file renamed -> {}",
+                         over(typing, two_more, renamed)));
     rows.row(
         std::format("a view hosted from a folder with a blank, its line replayed -> {}",
                     make_it(shows, far) ? "the view" : "another view"));

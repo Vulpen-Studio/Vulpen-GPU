@@ -103,6 +103,10 @@ holds: some lines, which replayed on the first make the second, over 79 rows
 ## Edits.cpp/Edits::lines by hand
 a connection named as its port -> [connect screen.out screen.out pane.in]
 a node new, a value with a blank between two -> [node add photo param=k=1; param set photo file "my photo.png"; param set photo m 2]
+a reader gained -> [node add term2; connect typed keys.out term2.in]
+a reader gained and one gone -> [disconnect typed; node add term2; connect typed keys.out menus.in term2.in]
+a reader gained, over a file that renamed another reader -> [typed keys.out bar.in term.in term2.in], 0 refused
+a reader of the frame before gained -> [connect fb c.out before d.back]
 a value in quotes of its own -> [param set screen title ""a b""]
 a value with a blank -> [param set screen title "a b"]
 a value with a blank kept, a param more -> [param set screen k 2]
@@ -111,13 +115,15 @@ a view hosted from a folder with a blank, its line replayed -> the view
 a view hosted, its window taken -> [view add kid kids/kid/view.vlp; connect seen kid: screen.picture]
 a.b before its own a, y between -> [node move a.b x; node move y x; node move a x; node move a.b y]
 a.c moved before a.b -> [node move a.c a.b]
-ab after bc, a reader more -> [disconnect ab; connect ab a.out b.in a.in]
+ab after bc, a reader more -> [connect ab a.out a.in]
 b gone, a reads into c -> [disconnect ab; disconnect bc; node remove keep b; connect ab a.out c.in]
 b moved before ui -> [node move b ui]
 light.tint gone and light.on set, in the lamp tool uses -> [param unset tool.light tint; param set tool.light on yes]
 presenting beside -> [connect present beside: screen.picture pane.picture]
 presenting no more -> [disconnect present]
 readers of the frame before, d plain between -> [node add d; connect fb c.out before a.back d.in before a.more]
+two readers gained -> [node add term2; connect typed keys.out term2.in; connect typed keys.out menus.more]
+two readers gained, one at a node the file renamed -> [typed keys.out bar.in term.in term2.in], 1 refused
 y before x -> [node set screen param=y=2 param=x=1]
 y set again, x as it was -> [param set screen y 3]
 

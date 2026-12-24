@@ -1187,6 +1187,10 @@ std::string unlike(const View &one, const View &other) {
 // to's order, as connect lists one last, each by its name: a restart runs them before
 // the view's first frame, when it lists no ports, so the command port reads no name as
 // the port it is, as it reads lamp.light in connect lamp.light a.light while it runs.
+// A connection that only gained readers past those it had stays, and its lines name the
+// readers gained alone, a line each: so over a manifest read again no line names a
+// reader the file gave, which the file may have renamed since, and a reader gained that
+// stands no more costs its own line and no other end (bug 42).
 std::vector<std::string> Edits::lines(const View &from,
                                       const View &to,
                                       std::span<const std::string> beside,
@@ -1282,9 +1286,20 @@ std::vector<std::string> Edits::lines(const View &from,
     ++held;
   }
   const std::span<const Connection> keeping = std::span(to.connections).first(kept);
+  // The readers to gives a connection past those it has, from the same port and in the
+  // same order; none where it gained none, or changed in any other way.
+  const auto gained = [&](const Connection &has) -> std::span<const Endpoint> {
+    const auto grown = std::ranges::find(to.connections, has.name, &Connection::name);
+    if (grown == to.connections.end() || grown->from != has.from ||
+        grown->to.size() <= has.to.size() ||
+        !std::ranges::equal(has.to, std::span(grown->to).first(has.to.size())))
+      return {};
+    return std::span(grown->to).subspan(has.to.size());
+  };
   std::vector<std::string> going;
   for (const Connection &connection : made.connections)
-    if (std::ranges::find(keeping, connection) == keeping.end())
+    if (std::ranges::find(keeping, connection) == keeping.end() &&
+        gained(connection).empty())
       going.push_back(connection.name);
   for (const std::string &name : going)
     run(disconnect, "disconnect", {name});
@@ -1345,13 +1360,23 @@ std::vector<std::string> Edits::lines(const View &from,
     }
   }
   for (const Connection &connection : std::span(to.connections).subspan(kept)) {
-    std::vector<std::string> arguments{connection.name, connection.from.text()};
-    for (const Endpoint &end : connection.to) {
-      if (end.before)
-        arguments.emplace_back(before_word);
-      arguments.push_back(end.text());
-    }
-    run(connect_ports, "connect", arguments);
+    const auto has =
+        std::ranges::find(made.connections, connection.name, &Connection::name);
+    const std::span<const Endpoint> more =
+        has == made.connections.end() ? std::span<const Endpoint>() : gained(*has);
+    const auto carry = [&](std::span<const Endpoint> ends) {
+      std::vector<std::string> arguments{connection.name, connection.from.text()};
+      for (const Endpoint &end : ends) {
+        if (end.before)
+          arguments.emplace_back(before_word);
+        arguments.push_back(end.text());
+      }
+      run(connect_ports, "connect", arguments);
+    };
+    if (more.empty())
+      carry(connection.to);
+    for (std::size_t reader = 0; reader < more.size(); ++reader)
+      carry(more.subspan(reader, 1));
   }
   if (const std::string differs = unlike(made, to); !differs.empty())
     fail("the lines leave it unlike the view: {}", differs);
