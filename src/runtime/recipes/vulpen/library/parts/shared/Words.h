@@ -38,6 +38,26 @@ inline bool continues(char byte) {
   return (static_cast<unsigned char>(byte) & continuation_mask) == continuation;
 }
 
+// The start of the character a place is in, stepping back off the bytes that only
+// continue one, so an edit or a move never cuts a UTF-8 character in two (F-271); the
+// end for a place past it.
+inline std::size_t character_start(std::string_view text, std::size_t place) {
+  place = std::min(place, text.size());
+  while (place > 0 && place < text.size() && continues(text[place]))
+    --place;
+  return place;
+}
+
+// The place past the character at a place; the end for a place at or past it.
+inline std::size_t character_end(std::string_view text, std::size_t place) {
+  if (place >= text.size())
+    return text.size();
+  ++place;
+  while (place < text.size() && continues(text[place]))
+    ++place;
+  return place;
+}
+
 // Where a row of text from a byte on ends that shows no more than its room, as the editor
 // and the terminal wrap their rows alike: after the last blank in it or just past it, so
 // a word that fills the row keeps it and the blank after it ends the row unseen; cut

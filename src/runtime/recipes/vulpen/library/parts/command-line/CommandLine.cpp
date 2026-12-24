@@ -553,26 +553,6 @@ std::vector<std::string> names(std::string_view word,
   return names;
 }
 
-// The start of the character a place is in, stepping back off the bytes that only
-// continue one, so an edit or a move never cuts a UTF-8 character in two (F-271); the
-// end for a place past it.
-std::size_t character_start(std::string_view text, std::size_t place) {
-  place = std::min(place, text.size());
-  while (place > 0 && place < text.size() && continues(text[place]))
-    --place;
-  return place;
-}
-
-// The place past the character at a place; the end for a place at or past it.
-std::size_t character_end(std::string_view text, std::size_t place) {
-  if (place >= text.size())
-    return text.size();
-  ++place;
-  while (place < text.size() && continues(text[place]))
-    ++place;
-  return place;
-}
-
 // The longest start the words share, ending where a character does: two names that
 // first differ inside a character share only the bytes before it (F-271).
 std::string_view shared_start(std::span<const std::string_view> words) {

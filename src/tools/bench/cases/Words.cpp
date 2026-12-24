@@ -44,6 +44,25 @@ void cases(Bench &bench) {
 
   bench.sweep("Words.h/run_of", run_of);
 
+  bench.sweep("Words.h/character_start", character_start);
+  bench.holds("Words.h/character_start",
+              "at the place or before it, never past the text, and on no byte that only "
+              "continues a character, but at the text's start",
+              [](std::string_view text, std::size_t place) {
+                const std::size_t start = character_start(text, place);
+                return start <= std::min(place, text.size()) &&
+                       (start == 0 || start == text.size() || !continues(text[start]));
+              });
+  bench.sweep("Words.h/character_end", character_end);
+  bench.holds("Words.h/character_end",
+              "past the place, never past the text, and on no byte that only continues "
+              "a character",
+              [](std::string_view text, std::size_t place) {
+                const std::size_t end = character_end(text, place);
+                return end <= text.size() && (end > place || end == text.size()) &&
+                       (end == text.size() || !continues(text[end]));
+              });
+
   bench.sweep("Words.h/word_at", word_at);
   bench.holds("Words.h/word_at",
               "the run holds the byte pressed, or the last, and only bytes of its kind, "

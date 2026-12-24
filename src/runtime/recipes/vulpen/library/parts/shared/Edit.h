@@ -68,11 +68,7 @@ inline std::pair<Spot, Spot> selection(const Edited &document) {
 inline Spot before(const Edited &document, Spot spot) {
   if (spot.column == 0)
     return spot.row == 0 ? spot : Spot{spot.row - 1, document.lines[spot.row - 1].size()};
-  const std::string &line = document.lines[spot.row];
-  do
-    --spot.column;
-  while (spot.column > 0 && continues(line[spot.column]));
-  return spot;
+  return {spot.row, character_start(document.lines[spot.row], spot.column - 1)};
 }
 
 // Where the character after a spot starts; the next line's start at a row's end.
@@ -80,20 +76,13 @@ inline Spot after(const Edited &document, Spot spot) {
   const std::string &line = document.lines[spot.row];
   if (spot.column == line.size())
     return spot.row + 1 == document.lines.size() ? spot : Spot{spot.row + 1, 0};
-  do
-    ++spot.column;
-  while (spot.column < line.size() && continues(line[spot.column]));
-  return spot;
+  return {spot.row, character_end(line, spot.column)};
 }
 
 // The spot nearest a row and a column that the text holds, at a character's start.
 inline Spot at(const Edited &document, std::size_t row, std::size_t column) {
   row = std::min(row, document.lines.size() - 1);
-  const std::string &line = document.lines[row];
-  column = std::min(column, line.size());
-  while (column > 0 && column < line.size() && continues(line[column]))
-    --column;
-  return {row, column};
+  return {row, character_start(document.lines[row], column)};
 }
 
 // Takes out the text between two spots, joining their rows, and leaves the caret there.
