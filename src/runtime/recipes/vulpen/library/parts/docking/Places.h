@@ -97,35 +97,21 @@ VP_VIEW::Rect plus_of(const VP_VIEW::Rect &strip, glm::uvec2 cell, bool adds) {
   return plus;
 }
 
-// What a bar leaves of an area as its rest, as the bar part lays it out (RV09): past
-// its strip, size text cells along its edge's axis, a size under 1 that share of a
-// one-cell bar, and past a seam's width where it parts the two; by its params, or the
-// bar recipe's own where it sets none. A size that is no count, which the bar itself
-// refuses, is none here, since a cast of it is undefined.
-VP_VIEW::Rect rest_of(const VP::Node &bar, VP_VIEW::Rect area, glm::uvec2 cell) {
+// What a bar leaves of an area as its rest, cut as the bar part cuts it (RV09), by its
+// params, or the bar recipe's own where it sets none. A size that is no count, which the
+// bar itself refuses, is none here.
+VP_VIEW::Rect rest_of(const VP::Node &bar, const VP_VIEW::Rect &area, glm::uvec2 cell) {
   const std::string_view edge = param_value(bar, "edge");
   const std::string_view written = param_value(bar, "size");
+  const float size = written.empty() ? 1.0f : number<float>(written);
   const glm::length_t along = edge == "left" || edge == "right" ? 0 : 1;
-  const float asked = written.empty() ? 1.0f : number<float>(written);
-  const float size = asked >= 0.0f ? asked : 0.0f;
-  const std::uint32_t whole = area.extent[along];
-  const std::uint32_t one = bar_length(1, cell[along], whole);
-  const std::uint32_t length =
-      size < 1.0f
-          ? std::min(
-                whole,
-                static_cast<std::uint32_t>(std::lround(size * static_cast<float>(one))))
-          : bar_length(size >= 4294967296.0f ? ~0u : static_cast<std::uint32_t>(size),
-                       cell[along],
-                       whole);
-  const std::uint32_t parted =
-      param_value(bar, "seam") == "yes"
-          ? std::min(whole - length, static_cast<std::uint32_t>(seam_width))
-          : 0u;
-  area.extent[along] = whole - length - parted;
-  if (edge != "bottom" && edge != "right")
-    area.offset[along] += static_cast<std::int32_t>(length + parted);
-  return area;
+  return bar_cut(area,
+                 along,
+                 edge == "bottom" || edge == "right",
+                 size >= 0.0f ? size : 0.0f,
+                 param_value(bar, "seam") == "yes" ? std::uint32_t{seam_width} : 0u,
+                 cell[along])
+      .rest;
 }
 
 // Whether a split's half seats a panel: reaches a bar, or a split whose half does.

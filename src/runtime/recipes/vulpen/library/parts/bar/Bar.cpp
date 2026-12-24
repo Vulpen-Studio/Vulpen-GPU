@@ -47,27 +47,10 @@ class Bar final : public VP::Operator {
   }
 
   void cook(VP::Cook &) override {
-    const std::uint32_t whole = _area->extent[_along];
-    const std::uint32_t cell = _font->font.cell[_along];
-    // A size past what 32 bits count, as 4294967295 is once read as a float, or infinite,
-    // is every row there is, since a cast past them is undefined.
-    const std::uint32_t rows =
-        _size >= 4294967296.0f ? ~0u : static_cast<std::uint32_t>(_size);
-    const std::uint32_t length =
-        _size < 1.0f
-            ? std::min(whole,
-                       static_cast<std::uint32_t>(std::lround(
-                           _size * static_cast<float>(bar_length(1, cell, whole)))))
-            : bar_length(rows, cell, whole);
-    const std::uint32_t parted = std::min(whole - length, _seam);
-    *_strip = *_area;
-    *_rest = *_area;
-    _strip->extent[_along] = length;
-    _rest->extent[_along] = whole - length - parted;
-    if (_far)
-      _strip->offset[_along] += static_cast<std::int32_t>(whole - length);
-    else
-      _rest->offset[_along] += static_cast<std::int32_t>(length + parted);
+    const BarCut cut =
+        bar_cut(*_area, _along, _far, _size, _seam, _font->font.cell[_along]);
+    *_strip = cut.strip;
+    *_rest = cut.rest;
   }
 
   glm::length_t _along = 1; // 0 for x, 1 for y: the axis its size runs along

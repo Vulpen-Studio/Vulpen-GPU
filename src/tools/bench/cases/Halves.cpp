@@ -1,4 +1,3 @@
-// Longer than a file should be (CPP12): one shared file's cases, which one bench builds.
 #include "shared/Halves.h"
 
 #include "tools/bench/Bench.h"
@@ -31,6 +30,8 @@ namespace domain {
 struct Axis {};
 // A share from 0 to 1, as the split part takes its ratio param.
 struct Share {};
+// A bar's size as the bar part takes its param: whole text cells, or a share under 1.
+struct BarSize {};
 } // namespace domain
 
 template <> struct Gen<domain::Axis> {
@@ -53,6 +54,25 @@ template <> struct Gen<domain::Share> {
   }
 };
 
+template <> struct Gen<domain::BarSize> {
+  using type = float;
+  static std::vector<float> edges() {
+    return {1.0f,
+            0.0f,
+            0.25f,
+            0.999f,
+            2.0f,
+            24.0f,
+            4294967040.0f,
+            4294967296.0f,
+            std::numeric_limits<float>::infinity()};
+  }
+  static float random(Random &random) {
+    return random.below(4) == 0 ? static_cast<float>(random.below(1000)) / 1000.0f
+                                : static_cast<float>(random.below(200));
+  }
+};
+
 template <> struct Shown<::Halves> {
   static std::string text(const ::Halves &split, Names &names) {
     return std::format("{} | {} | {}",
@@ -65,6 +85,12 @@ template <> struct Shown<::Halves> {
 template <> struct Shown<Cut> {
   static std::string text(const Cut &cut, Names &) {
     return std::format("{} at {}", cut.along == 0 ? "x" : "y", cut.ratio);
+  }
+};
+
+template <> struct Shown<BarCut> {
+  static std::string text(const BarCut &cut, Names &names) {
+    return std::format("{} | {}", show(cut.strip, names), show(cut.rest, names));
   }
 };
 
@@ -854,6 +880,39 @@ void cases(Bench &bench) {
                 return rows == std::numeric_limits<std::uint32_t>::max() ||
                        bar_length(rows + 1, cell, whole) >= bar_length(rows, cell, whole);
               });
+
+  // As the bar part takes its size: whole text cells, or a share of one under 1.
+  bench.sweep("Halves.h/bar_cut",
+              bar_cut,
+              domain::Type{},
+              domain::Axis{},
+              domain::Type{},
+              domain::BarSize{},
+              domain::Type{},
+              domain::Type{});
+  bench.holds(
+      "Halves.h/bar_cut",
+      "the strip and the rest lie in the area, and with a gap no wider than asked fill "
+      "it",
+      [](const VP_VIEW::Rect &area,
+         glm::length_t along,
+         bool at_end,
+         float size,
+         std::uint32_t gap,
+         std::uint32_t cell) {
+        const BarCut cut = bar_cut(area, along, at_end, size, gap, cell);
+        const std::uint64_t filled =
+            std::uint64_t{cut.strip.extent[along]} + cut.rest.extent[along];
+        const std::uint64_t whole = area.extent[along];
+        return filled <= whole && whole - filled <= gap &&
+               (whole == filled + gap || cut.rest.extent[along] == 0);
+      },
+      domain::Type{},
+      domain::Axis{},
+      domain::Type{},
+      domain::BarSize{},
+      domain::Type{},
+      domain::Type{});
 
   // A drag's ratio as the split and docking parts keep it, each side a cell of text.
   bench.sweep("Halves.h/kept_open", kept_open, domain::Share{});

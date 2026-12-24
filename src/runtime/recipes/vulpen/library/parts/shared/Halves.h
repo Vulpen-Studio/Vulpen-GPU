@@ -797,4 +797,39 @@ bar_length(std::uint32_t rows, std::uint32_t cell, std::uint32_t whole) {
   return static_cast<std::uint32_t>(std::min<std::uint64_t>(length, whole));
 }
 
+struct BarCut {
+  VP_VIEW::Rect strip{};
+  VP_VIEW::Rect rest{};
+};
+
+// What a bar cuts off an area: a strip of size text cells, each cell long, at the start
+// of the axis or its end, a size under 1 that share of a one-cell bar, its pad shrunk
+// with it; and the rest, past a gap parting the two, kept while the strip has no room. A
+// size past what 32 bits count, as 4294967295 is once read as a float, or infinite, is
+// every cell there is, since a cast past them is undefined.
+inline BarCut bar_cut(const VP_VIEW::Rect &area,
+                      glm::length_t along,
+                      bool at_end,
+                      float size,
+                      std::uint32_t gap,
+                      std::uint32_t cell) {
+  const std::uint32_t whole = area.extent[along];
+  const std::uint32_t cells =
+      size >= 4294967296.0f ? ~0u : static_cast<std::uint32_t>(size);
+  const std::uint32_t length =
+      size < 1.0f ? std::min(whole,
+                             static_cast<std::uint32_t>(std::lround(
+                                 size * static_cast<float>(bar_length(1, cell, whole)))))
+                  : bar_length(cells, cell, whole);
+  const std::uint32_t parted = std::min(whole - length, gap);
+  BarCut cut{.strip = area, .rest = area};
+  cut.strip.extent[along] = length;
+  cut.rest.extent[along] = whole - length - parted;
+  if (at_end)
+    cut.strip.offset[along] += static_cast<std::int32_t>(whole - length);
+  else
+    cut.rest.offset[along] += static_cast<std::int32_t>(length + parted);
+  return cut;
+}
+
 } // namespace

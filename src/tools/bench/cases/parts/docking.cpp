@@ -1,7 +1,7 @@
 #include "docking/Docking.cpp"
 
-// A second part in this one file, for the claim that the docking's copy of the bar's cut
-// is the bar's: its entry takes a name of its own, as the bench gives one a case.
+// A second part in this one file, for the claim that the docking reads a bar's params as
+// the bar does: its entry takes a name of its own, as the bench gives one a case.
 #undef VP_MODULE_ENTRY
 #define VP_MODULE_ENTRY vp_bench_part_bar
 #include "bar/Bar.cpp"
@@ -384,8 +384,8 @@ void cases(Bench &bench) {
           "at 300 30 1; press; at 300 30 2; open graph 300 3; at 300 30 4"})
       rows.row(story(steps));
   });
-  // The docking reads what a bar leaves by a copy of the bar's cut (rest_of, bug 35),
-  // which no shared function holds: here the copy is held to the bar part's own cook.
+  // The docking and the bar cut by one function (bar_cut), each reading the bar's params
+  // itself: here the docking's reading is held to the bar part's own cook (bug 35).
   bench.holds(
       "Places.h/rest_of",
       "what the docking reads as a bar's rest is the rest the bar part cuts, for every "
