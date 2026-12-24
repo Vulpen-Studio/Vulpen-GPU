@@ -688,11 +688,15 @@ class Desks final : public VP::Operator {
     if (!view.empty())
       join(frame, _desks.back());
     seat(frame, desk);
-    // Laid from its files, it shows the panel its picture param names hidden while it
-    // has no picture, as its x leaves it; from its desk.log, as the person left it.
-    if (!_desks.back().checking && !_picture.empty() && pictureless(frame, view))
-      send(frame, std::format("panel hide {}.{}.{}", _name, desk, _picture));
+    hide_pictureless(frame, _desks.back());
     return true;
+  }
+
+  // Laid from its files, a desk shows the panel its picture param names hidden while it
+  // has no picture, as its x leaves it; from its desk.log, as the person left it.
+  void hide_pictureless(VP::Cook &frame, const Desk &desk) {
+    if (!desk.checking && !_picture.empty() && pictureless(frame, desk.view))
+      send(frame, std::format("panel hide {}.{}.{}", _name, desk.name, _picture));
   }
 
   // Whether a desk for the view has no picture for the panel its picture param names: it
@@ -719,9 +723,13 @@ class Desks final : public VP::Operator {
   }
 
   // A desk of the name given for a view, laid and listed as add says, from its kept file
-  // only if that is to be read; none if a line of its files was refused.
-  std::optional<Desk>
-  lay_desk(VP::Cook &frame, const std::string &view, const std::string &desk, bool read) {
+  // only if that is to be read, and else without the kinds of panel the kept text given
+  // left out; none if a line of its files was refused.
+  std::optional<Desk> lay_desk(VP::Cook &frame,
+                               const std::string &view,
+                               const std::string &desk,
+                               bool read,
+                               std::string_view left = {}) {
     const std::string node = std::format("{}.{}", _name, desk);
     const std::string_view mark = view.empty() ? start_project : std::string_view(view);
     const std::filesystem::path folder = folder_of(frame, view);
@@ -744,7 +752,8 @@ class Desks final : public VP::Operator {
                             (folder / kept_folder / desk_file).string(),
                             desk));
     const std::vector<std::string> kinds = kinds_of(frame, view);
-    Laying laying{.members = members_of(frame, view, kinds), .held = held_of(kinds, kept)};
+    Laying laying{.members = members_of(frame, view, kinds),
+                  .held = held_of(kinds, read ? std::string_view(kept) : left)};
     const bool safe = std::erase(_safe_views, view) > 0;
     const bool from_kept =
         fresh && lay_kept(frame, node, desk, mark, kept, folder, laying, safe);
@@ -1237,6 +1246,8 @@ class Desks final : public VP::Operator {
   // no stack it sits in folds. The connection giving it its room, which loses its ends
   // with the nodes, reaches the new ones under its name and from its source, and the
   // desk joins each chain again, the start view's desk's at its end, as join puts it.
+  // It comes as a start lays it from its files: without the kinds of panel the person
+  // closed, as its kept text has them, and its picture's panel hidden while it has none.
   // Refused a line of its files, it goes, as at its add, and the stack it sat in folds.
   void relay(VP::Cook &frame, Desk &desk) {
     const VP::View &own = *frame.view(_view);
@@ -1254,7 +1265,7 @@ class Desks final : public VP::Operator {
     send(frame, std::format("node remove keep {}", node));
     for (const std::string &line : closing)
       send(frame, line);
-    std::optional<Desk> anew = lay_desk(frame, desk.view, desk.name, false);
+    std::optional<Desk> anew = lay_desk(frame, desk.view, desk.name, false, desk.saved);
     if (!anew) {
       const std::string gone = desk.name;
       _refused.push_back(desk.view);
@@ -1265,6 +1276,7 @@ class Desks final : public VP::Operator {
       send(frame, room);
     desk = std::move(*anew);
     join(frame, desk);
+    hide_pictureless(frame, desk);
   }
 
   // The lines by which each chain closes over the members within the nodes going, a
