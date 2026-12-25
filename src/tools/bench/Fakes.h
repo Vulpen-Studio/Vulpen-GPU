@@ -71,6 +71,8 @@ public:
   // value_slot bytes each, as the cook's pass block holds them.
   std::vector<std::string> commands;
   std::vector<std::string> values;
+  // Where a command registers instead, as at the engine's own port, when a case says so.
+  std::function<Command(std::string_view usage, std::string_view help)> registers;
   static constexpr std::size_t value_slot = 16; // a vec4's, the most a value takes
 
   // A C++ connection's object by port, made when the node or the case first names it, and
@@ -82,6 +84,8 @@ public:
 
   // Each usage its own index, kept across binds, so a call tells the commands apart.
   Command command(std::string_view usage, std::string_view help) override {
+    if (registers)
+      return registers(usage, help);
     asked.push_back(std::format("command {}: {}", usage, help));
     auto found = std::ranges::find(commands, usage);
     if (found == commands.end())
@@ -348,6 +352,8 @@ public:
   // The views a name finds, "" the top one, as a case sets them: none set, refused; a
   // name none holds finds none.
   std::map<std::string, View, std::less<>> views;
+  // Where it finds the views instead, as lines leave them, when a case says so.
+  ViewLookup *lookup = nullptr;
   // What the GPU wrote to the node's readback the frame before, as a case sets it; none
   // set, refused.
   std::optional<std::vector<std::byte>> readback;
@@ -425,12 +431,16 @@ public:
     return *in_view;
   }
   const View *view(std::string_view name) const override {
+    if (lookup)
+      return lookup->find(name);
     if (views.empty())
       unanswered("cook", "view of a name");
     const auto found = views.find(name);
     return found == views.end() ? nullptr : &found->second;
   }
   const View *unfolded(std::string_view name) const override {
+    if (lookup)
+      return lookup->unfolded(name);
     if (unfolded_views.empty())
       unanswered("cook", "unfolded");
     const auto found = unfolded_views.find(name);
@@ -874,6 +884,10 @@ public:
   }
   void called(FakeCall &call) {
     static_cast<Operator &>(_part).command(call);
+  }
+  // Its operator, as the port hands a command it registered there to it.
+  CommandHandler &handler() {
+    return _part;
   }
   // A value of its pass block, by name, as its cook set it last.
   template <class T> T value(std::string_view name) const {

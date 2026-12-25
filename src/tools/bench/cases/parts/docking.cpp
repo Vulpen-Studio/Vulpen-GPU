@@ -8,16 +8,19 @@
 
 #include "tools/bench/Bench.h"
 #include "tools/bench/Contracts.h"
+#include "tools/bench/Desk.h"
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -28,8 +31,9 @@
 // split seats a node, what a panel and a stack's half hold, which panel holds a node,
 // where a panel's marks lie, and the words a line's share and a panel's kind are read
 // from. The desk below is three panels in two docks, the editor's panel holding a stack
-// of an editor and a graph; its commands and its seats have no case yet.
-// The list of a kind's panels (List.h) is asked by stories of its own.
+// of an editor and a graph.
+// The list of a kind's panels (List.h) is asked by stories of its own, and the part's
+// commands by a person's lines to the ide's own desk (Desk.h).
 
 namespace VP::bench {
 
@@ -241,6 +245,51 @@ std::string story(std::string_view steps) {
 
 } // namespace
 
+// A desk's stories, each from the desk as laid: what a person types and the words the
+// harness knows (Desk::step), the steps apart by "; ", ~ the desk's node. Each step's row
+// leads with the story and its number, as a record sorts its rows. A step nine times has
+// none, as the step after it says what it did.
+constexpr std::string_view nine_times = "nine times ";
+struct Story {
+  std::string_view name;
+  std::string_view steps;
+};
+
+std::vector<std::string> told(Desk<::Docking> &desk, const Story &story) {
+  std::vector<std::string> rows;
+  std::size_t number = 0;
+  for (std::size_t from = 0; from < story.steps.size();) {
+    const std::size_t end = std::min(story.steps.find("; ", from), story.steps.size());
+    const std::string step(story.steps.substr(from, end - from));
+    from = end + 2;
+    ++number;
+    if (step.starts_with(nine_times))
+      for (std::size_t run = 0; run < 9; ++run)
+        desk.step(step.substr(nine_times.size()));
+    else
+      rows.push_back(
+          std::format("{} {:02}: {} {}", story.name, number, step, desk.step(step)));
+  }
+  return rows;
+}
+
+// projects: those whose desks stand beside the start view's.
+void tell(Rows &rows,
+          std::span<const Story> stories,
+          std::string_view docking = desk_docking,
+          std::span<const std::string_view> projects = {}) {
+  Recipes recipes;
+  const View ide =
+      rows.quiet([&] { return Desk<::Docking>::laid(rows, recipes, projects); });
+  for (const Story &story : stories)
+    // Written once the desk went, as its log prints until then.
+    for (std::string &row : rows.quiet([&] {
+           Desk<::Docking> desk(rows, recipes, ide, docking);
+           return told(desk, story);
+         }))
+      rows.row(std::move(row));
+}
+
 void cases(Bench &bench) {
   bench.sweep("Docks.h/share_of", ::share_of, domain::Word{}, domain::Side{});
   bench.sweep("Docks.h/kind_of", ::kind_of, domain::NodePath{});
@@ -416,6 +465,432 @@ void cases(Bench &bench) {
       domain::BarSeam{},
       domain::Type{},
       domain::Type{});
+  bench.check("Docking.cpp/panel hide", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"each hides, hides again and shows",
+         "panel hide ~.tree-panel; panel hide ~.tree-panel; panel show ~.tree-panel; "
+         "panel show ~.tree-panel; panel hide ~.editor-panel; panel show ~.editor-panel; "
+         "panel hide ~.graph-panel; panel show ~.graph-panel; panel hide ~.output-panel; "
+         "panel show ~.output-panel; panel hide ~.terminal-panel; panel show "
+         "~.terminal-panel"},
+        {"two in a dock inside, shown as they hid",
+         "panel hide ~.graph-panel; panel hide ~.output-panel; panel show ~.graph-panel; "
+         "panel show ~.output-panel"},
+        {"two in a dock inside, shown the other way round",
+         "panel hide ~.graph-panel; panel hide ~.output-panel; panel show "
+         "~.output-panel; panel show ~.graph-panel"},
+        {"all but one, and all back",
+         "panel hide ~.tree-panel; panel hide ~.editor-panel; panel hide ~.graph-panel; "
+         "panel hide ~.output-panel; panel hide ~.terminal-panel; panel show "
+         "~.editor-panel; panel show ~.graph-panel; panel show ~.terminal-panel; panel "
+         "show ~.tree-panel; panel show ~.output-panel"},
+        {"by a node a panel holds, a kind or a name that is none",
+         "panel hide ~.tree; panel hide ~.tree.folders; panel show ~.tree.folders; panel "
+         "hide ~.output; panel show ~.output; panel hide ~.terminal.command-line; panel "
+         "show ~.terminal.command-line; panel hide tree; panel show tree; panel hide ~; "
+         "panel show ~; panel hide ~.dock; panel show ~.dock"},
+        {"a ratio set while it hides",
+         "panel hide ~.terminal-panel; param set ~.dock.split ratio 0.4; panel show "
+         "~.terminal-panel; panel hide ~.terminal-panel; panel show ~.terminal-panel"},
+        {"another ratio set while it hides",
+         "param set ~.top.split ratio 0.3; panel hide ~.terminal-panel; param set "
+         "~.top.split ratio 0.7; panel show ~.terminal-panel"},
+        {"before the docks have a room, which the panels wait for",
+         "room 0 0; swap; panel hide ~.terminal-panel; panel hide ~.output-panel; panel "
+         "show ~.terminal-panel; panel show ~.output-panel; panel move ~.tree-panel "
+         "~.graph-panel left; room 1280 700"},
+        {"shown before the docks have a room, and hidden again",
+         "room 0 0; swap; panel hide ~.terminal-panel; panel show ~.terminal-panel; "
+         "panel hide ~.terminal-panel; room 1280 700"},
+        {"a seam where another panel comes back",
+         "param set ~.side.split ratio 0.8; panel hide ~.terminal-panel; param set "
+         "~.side.split ratio 0.8; panel hide ~.output-panel; panel show "
+         "~.terminal-panel; panel show ~.output-panel"},
+        {"two, one of them moved meanwhile",
+         "panel hide ~.output-panel; panel hide ~.terminal-panel; panel move "
+         "~.tree-panel ~.graph-panel bottom; panel show ~.terminal-panel; panel show "
+         "~.output-panel"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/panel maximize", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"each twice",
+         "panel maximize ~.tree-panel; panel maximize ~.tree-panel; panel maximize "
+         "~.editor-panel; panel maximize ~.editor-panel; panel maximize ~.graph-panel; "
+         "panel maximize ~.graph-panel; panel maximize ~.output-panel; panel maximize "
+         "~.output-panel; panel maximize ~.terminal-panel; panel maximize "
+         "~.terminal-panel"},
+        {"with one hidden before, which stays so",
+         "panel hide ~.output-panel; panel maximize ~.graph-panel; panel maximize "
+         "~.graph-panel; panel show ~.output-panel; panel hide ~.terminal-panel; panel "
+         "maximize ~.tree-panel; panel maximize ~.tree-panel; panel show "
+         "~.terminal-panel"},
+        {"one while another is",
+         "panel maximize ~.graph-panel; panel maximize ~.editor-panel; panel maximize "
+         "~.editor-panel; panel maximize ~.graph-panel; panel maximize ~.graph-panel"},
+        {"a show or a hide while one is",
+         "panel maximize ~.graph-panel; panel show ~.terminal-panel; panel maximize "
+         "~.graph-panel; panel maximize ~.graph-panel; panel maximize ~.graph-panel; "
+         "panel hide ~.graph-panel; panel show ~.graph-panel; panel maximize "
+         "~.terminal-panel; panel hide ~.tree-panel; panel maximize ~.terminal-panel"},
+        {"a ratio set while one is",
+         "panel maximize ~.graph-panel; param set ~.dock.split ratio 0.4; panel maximize "
+         "~.graph-panel; panel maximize ~.graph-panel"},
+        {"a move while one is",
+         "panel maximize ~.graph-panel; panel move ~.graph-panel ~.tree-panel left; "
+         "panel maximize ~.graph-panel; panel maximize ~.graph-panel"},
+        {"a move of another while one is",
+         "panel maximize ~.graph-panel; panel move ~.tree-panel ~.graph-panel right; "
+         "panel maximize ~.graph-panel"},
+        {"by a node one holds, a kind, or a name that is none",
+         "panel maximize ~.output; panel maximize ~.output; panel maximize "
+         "~.graph.graph; panel maximize ~.graph.graph; panel maximize graph; panel "
+         "maximize ~.dock; panel maximize ~.none"},
+        {"the one maximized moves out of its dock",
+         "panel maximize ~.graph-panel; panel show ~.terminal-panel; panel move "
+         "~.graph-panel ~.terminal-panel right; panel maximize ~.graph-panel"},
+        {"the one maximized closes",
+         "panel move ~.graph-panel ~.graph-panel right; panel maximize ~.graph2-panel; "
+         "panel close ~.graph2-panel; panel maximize ~.graph-panel; panel maximize "
+         "~.graph-panel"},
+        {"a panel beside the whole desk while one is",
+         "panel hide ~.output-panel; panel maximize ~.graph-panel; panel move "
+         "~.tree-panel ~.dock right; panel maximize ~.graph-panel; panel show "
+         "~.output-panel"},
+        {"panels hidden in the room it holds",
+         "panel maximize ~.graph-panel; panel move ~.tree-panel ~.graph-panel right; "
+         "panel move ~.graph-panel ~.graph-panel right; panel hide ~.graph2-panel; panel "
+         "maximize ~.graph-panel; panel show ~.graph2-panel"},
+        {"a dock in the room it holds moves",
+         "panel maximize ~.graph-panel; panel move ~.tree-panel ~.graph-panel right; "
+         "panel move ~.editor-panel ~.tree-panel right; panel move ~.tree-panel ~.dock "
+         "left; panel maximize ~.graph-panel"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/a desk whose docking comes anew", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"a panel hidden before shows after",
+         "panel hide ~.terminal-panel; swap; panel show ~.terminal-panel"},
+        {"one in a dock inside",
+         "panel hide ~.tree-panel; panel hide ~.output-panel; swap; panel show "
+         "~.output-panel; panel show ~.tree-panel"},
+        {"a panel maximized before, then again",
+         "panel hide ~.output-panel; panel maximize ~.graph-panel; swap; panel maximize "
+         "~.graph-panel; panel show ~.output-panel"},
+        {"a kind closed before",
+         "panel close ~.tree-panel; swap; panel show ~.tree-panel"},
+        {"copies a move added",
+         "panel move ~.graph-panel ~.graph-panel right; panel move ~.terminal-panel "
+         "~.terminal-panel right; swap; panel close ~.graph2-panel; panel close "
+         "~.terminal2-panel"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/panel move", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"to each side of another",
+         "panel move ~.tree-panel ~.terminal-panel left; panel move ~.tree-panel "
+         "~.terminal-panel right; panel move ~.tree-panel ~.terminal-panel top; panel "
+         "move ~.tree-panel ~.terminal-panel bottom"},
+        {"and back where it was",
+         "panel move ~.output-panel ~.editor-panel right; panel move ~.output-panel "
+         "~.graph-panel bottom"},
+        {"its share given",
+         "panel move ~.tree-panel ~.graph-panel left 0.2; panel move ~.tree-panel "
+         "~.graph-panel right 0.8; panel move ~.tree-panel ~.graph-panel top 0; panel "
+         "move ~.tree-panel ~.graph-panel top 1; panel move ~.tree-panel ~.graph-panel "
+         "top word; panel move ~.tree-panel ~.graph-panel middle 0.5"},
+        {"beside a dock",
+         "panel move ~.tree-panel ~.dock right; panel move ~.terminal-panel ~.dock left "
+         "0.3; panel move ~.graph-panel ~.top bottom; panel move ~.graph-panel ~.dock "
+         "middle"},
+        {"into one of another kind, itself, or a name that is none",
+         "panel move ~.tree-panel ~.graph-panel middle; panel move ~.tree-panel "
+         "~.tree-panel left; panel move ~.tree-panel ~.tree-panel middle; panel move "
+         "~.tree-panel ~.none left; panel move ~.none ~.tree-panel left; panel move "
+         "~.tree-panel ~.graph-panel up; panel move ~.tree-panel ~.tree.folders left"},
+        {"beside one hidden, and of one hidden",
+         "panel hide ~.graph-panel; panel move ~.tree-panel ~.graph-panel left; panel "
+         "move ~.graph-panel ~.terminal-panel right; panel hide ~.output-panel; panel "
+         "move ~.tree-panel ~.output-panel bottom"},
+        {"given what a panel holds",
+         "panel move ~.tree.folders ~.terminal-panel right; panel move ~.output "
+         "~.terminal.command-line left"},
+        {"grabbed", "panel move grab ~.tree-panel; panel move grab ~.none"},
+        {"a dock whose panel hides, beside the whole desk",
+         "panel hide ~.output-panel; panel move ~.graph-panel ~.dock right; panel show "
+         "~.output-panel"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/a graph more", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"split off, maximized, hidden, shown and closed",
+         "panel move ~.graph-panel ~.graph-panel right; panel maximize ~.graph2-panel; "
+         "panel maximize ~.graph2-panel; panel hide ~.graph2-panel; panel show "
+         "~.graph2-panel; panel close ~.graph2-panel"},
+        {"split off at each side",
+         "panel move ~.graph-panel ~.graph-panel left; panel move ~.graph-panel "
+         "~.graph-panel top 0.3; panel move ~.graph2-panel ~.graph2-panel bottom; panel "
+         "lines ~.graph-panel"},
+        {"merged into its first, and out again",
+         "panel move ~.graph-panel ~.graph-panel right; panel move ~.graph2-panel "
+         "~.graph-panel middle; panel move ~.graph-panel ~.graph-panel right; panel hide "
+         "~.graph2.graph"},
+        {"a tab more, and gone by its mark",
+         "panel move ~.graph-panel ~.graph-panel middle; panel move ~.graph-panel "
+         "~.graph-panel middle; panel hide ~.graph2.graph; panel hide ~.graph3.graph; "
+         "panel hide ~.graph.graph"},
+        {"its first closed while a copy stays",
+         "panel move ~.graph-panel ~.graph-panel right; panel close ~.graph-panel; panel "
+         "close ~.graph-panel; panel show ~.graph-panel"},
+        {"its place taken as the first merges",
+         "panel move ~.graph-panel ~.graph-panel right; panel move ~.graph-panel "
+         "~.graph2-panel middle"},
+        {"ten, and no more",
+         "nine times panel move ~.graph-panel ~.graph-panel middle; panel move "
+         "~.graph-panel ~.graph-panel middle"},
+        {"closed in the frame it came",
+         "panel move ~.graph-panel ~.graph-panel right; panel close ~.graph2.graph"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/a terminal more", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"split off, and closed",
+         "panel move ~.terminal-panel ~.terminal-panel right; panel focus terminal; "
+         "panel focus terminal; panel close ~.terminal2-panel"},
+        {"merged into its first",
+         "panel move ~.terminal-panel ~.terminal-panel right; panel move "
+         "~.terminal2-panel ~.terminal-panel middle"},
+        {"a tab more, a conversation",
+         "panel move ~.terminal-panel ~.terminal-panel middle"},
+        {"a conversation moved beside, and back",
+         "param set ~.terminal.command-line chats 1,2; ai #1; panel move "
+         "~.terminal-panel ~.terminal-panel right; panel lines ~.terminal-panel; panel "
+         "move ~.terminal2-panel ~.terminal-panel middle"},
+        {"its tab let go while conversations stay",
+         "param set ~.terminal.command-line chats 1; panel hide ~.terminal.command-line; "
+         "panel show ~.terminal.command-line; panel hide ~.terminal-panel"},
+        {"its drafts go where its conversation goes",
+         "param set ~.terminal.command-line chats 1,2; ai #1; panel move "
+         "~.terminal-panel ~.terminal-panel right; draft ~.terminal2.command-line 1 "
+         "words; panel move ~.terminal2-panel ~.terminal-panel middle"},
+        {"its drafts go with it",
+         "panel move ~.terminal-panel ~.terminal-panel right; draft "
+         "~.terminal2.command-line 3 words; panel close ~.terminal2-panel"},
+        {"the keys go round its conversations",
+         "param set ~.terminal.command-line chats 1,2; panel focus terminal; panel focus "
+         "terminal; ai #1; panel focus terminal; ai #2; panel focus terminal"},
+        {"one of its conversations alone, which goes as its tab does",
+         "param set ~.terminal.command-line chats 1,2; ai #1; panel move "
+         "~.terminal-panel ~.terminal-panel right; param unset ~.terminal2.command-line "
+         "chats"},
+        {"ten, and no more",
+         "nine times panel move ~.terminal-panel ~.terminal-panel right; panel move "
+         "~.terminal-panel ~.terminal-panel right"},
+        {"merged the other way round",
+         "panel move ~.terminal-panel ~.terminal-panel right; panel move "
+         "~.terminal-panel ~.terminal2-panel middle"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/panel close and back", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"each kind, and shown again",
+         "panel close ~.tree-panel; panel show ~.tree-panel; panel close ~.editor-panel; "
+         "panel show ~.editor-panel; panel close ~.graph-panel; panel show "
+         "~.graph-panel; panel close ~.output-panel; panel show ~.output-panel; panel "
+         "close ~.terminal-panel; panel show ~.terminal-panel"},
+        {"two kinds, back as they went",
+         "panel close ~.graph-panel; panel close ~.output-panel; panel show "
+         "~.graph-panel; panel show ~.output-panel"},
+        {"two kinds, back the other way round",
+         "panel close ~.graph-panel; panel close ~.output-panel; panel show "
+         "~.output-panel; panel show ~.graph-panel"},
+        {"all but the last, which stays",
+         "panel close ~.tree-panel; panel close ~.editor-panel; panel close "
+         "~.graph-panel; panel close ~.output-panel; panel close ~.terminal-panel; panel "
+         "focus editor; panel maximize ~.graph-panel"},
+        {"one hidden before",
+         "panel hide ~.terminal-panel; panel close ~.terminal-panel; panel show "
+         "~.terminal-panel; panel hide ~.terminal-panel; panel show ~.terminal-panel"},
+        {"one maximized",
+         "panel maximize ~.graph-panel; panel close ~.graph-panel; panel show "
+         "~.graph-panel"},
+        {"its place taken while it was gone",
+         "panel close ~.output-panel; panel move ~.tree-panel ~.graph-panel bottom; "
+         "panel show ~.output-panel"},
+        {"an editor holding changes",
+         "files ~.editor.text a.txt b.txt; changed ~.editor.text; panel close "
+         "~.editor-panel; panel close force ~.editor-panel; panel show ~.editor-panel"},
+        {"a node, a kind, or a name that is none",
+         "panel close ~.tree.folders; panel close tree; panel close ~.none; panel close "
+         "~.output; panel close force ~.graph.graph"},
+        {"a kind with a copy a move added",
+         "files ~.editor.text a.txt b.txt; panel move ~.editor-panel ~.editor-panel "
+         "right; panel close ~.editor-panel; panel show ~.editor-panel"},
+        {"a kind with pins and a view moved out",
+         "host wave; host spin; param set ~.projects holds wave,spin; panel move "
+         "~.output-panel ~.output-panel right; param set ~.pins holds a.one; param set "
+         "~.pins shown a.one; param set ~.output shown second; panel move ~.output-panel "
+         "~.output-panel left; panel close ~.output-panel; panel show ~.output-panel"},
+        {"its copy merged into its panel",
+         "panel move ~.graph-panel ~.graph-panel middle; panel close ~.graph-panel; "
+         "panel close ~.graph-panel"},
+        {"its place taken by the panel beside it",
+         "panel close ~.output-panel; panel move ~.graph-panel ~.editor-panel right; "
+         "panel show ~.output-panel"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/panel focus, list and lines", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"each kind, hidden or not",
+         "panel focus editor; panel focus graph; panel focus output; panel focus tree; "
+         "panel focus terminal; panel hide ~.graph-panel; panel focus graph; panel focus "
+         "none; panel focus ~.editor-panel; panel focus ~.editor.text; panel focus "
+         "~.none"},
+        {"round those of a kind",
+         "panel move ~.graph-panel ~.graph-panel right; panel focus graph; panel focus "
+         "graph; panel focus graph; panel list graph; panel list graph; panel list tree; "
+         "panel list none"},
+        {"lines of a panel with none beside, and of what is none",
+         "panel lines ~.tree-panel; panel lines ~.tree.folders; panel lines ~.dock; "
+         "panel lines ~.none"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/files of an editor", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"the one shown moved out, and back",
+         "files ~.editor.text a.txt b.txt c.txt; panel move ~.editor-panel "
+         "~.editor-panel right; panel move ~.editor-panel ~.editor-panel bottom; panel "
+         "move ~.editor2-panel ~.editor-panel middle; panel move ~.editor3-panel "
+         "~.editor-panel middle"},
+        {"one with changes stays",
+         "files ~.editor.text a.txt b.txt; changed ~.editor.text; panel move "
+         "~.editor-panel ~.editor-panel right; panel move ~.editor-panel ~.graph-panel "
+         "right"},
+        {"the last file closed closes the panel a move added",
+         "files ~.editor.text a.txt b.txt; panel move ~.editor-panel ~.editor-panel "
+         "right; close <cwd>/b.txt; close <cwd>/a.txt; files ~.editor.text d.txt"},
+        {"a file with no name yet, as its plus, and moved out",
+         "panel move ~.editor-panel ~.editor-panel middle; tab new ~.editor.text; panel "
+         "move ~.editor-panel ~.editor-panel right"},
+        {"a copy closed hands its file on",
+         "files ~.editor.text a.txt b.txt; panel move ~.editor-panel ~.editor-panel "
+         "left; panel close ~.editor2-panel"},
+        {"split holding none or one",
+         "panel move ~.editor-panel ~.editor-panel right; files ~.editor.text a.txt; "
+         "panel move ~.editor-panel ~.editor-panel right"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/pins and views of an output panel", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"a pin moved out, and back",
+         "param set ~.pins holds a.one,b.two; param set ~.pins shown a.one; param set "
+         "~.output shown second; panel move ~.output-panel ~.output-panel right; panel "
+         "move ~.output2-panel ~.output-panel middle"},
+        {"its one pin",
+         "param set ~.pins holds a.one; param set ~.pins shown a.one; param set ~.output "
+         "shown second; panel move ~.output-panel ~.output-panel right; panel move "
+         "~.output-panel ~.output-panel bottom; panel hide ~.output2-panel; panel close "
+         "~.output3-panel"},
+        {"an empty one beside, and as a tab",
+         "panel move ~.output-panel ~.output-panel left; panel move ~.output-panel "
+         "~.output-panel middle; panel hide ~.output2; panel close ~.output2-panel"},
+        {"a view moved out, and back",
+         "host wave; host spin; param set ~.projects holds wave,spin; panel move "
+         "~.output-panel ~.output-panel right; panel move ~.output2-panel ~.output-panel "
+         "middle; panel move ~.output-panel ~.graph-panel left"},
+        {"its last view gone",
+         "host wave; param set ~.projects holds wave; param unset ~.projects holds"},
+        {"its last pin gone, in a panel of its own",
+         "param set ~.pins holds a.one; param set ~.pins shown a.one; param set ~.output "
+         "shown second; panel move ~.output-panel ~.output-panel right; param unset "
+         "~.output2 holds"},
+        {"its last view gone, in a panel of its own",
+         "host wave; host spin; param set ~.projects holds wave,spin; panel move "
+         "~.output-panel ~.output-panel right; param unset ~.output2 holds"},
+        {"a view moved on, out of a panel of its own",
+         "host wave; host spin; param set ~.projects holds wave,spin; panel move "
+         "~.output-panel ~.output-panel right; panel move ~.output2-panel ~.graph-panel "
+         "left; panel hide ~.output2-panel; panel show ~.output2-panel; panel close "
+         "~.output2-panel"},
+        {"a pin moved on, out of a panel of its own",
+         "param set ~.pins holds a.one,b.two; param set ~.pins shown a.one; param set "
+         "~.output shown second; panel move ~.output-panel ~.output-panel right; panel "
+         "move ~.output2-panel ~.graph-panel left; panel move ~.output2-panel "
+         "~.output2-panel bottom"},
+        {"a picture shown brings its panel back",
+         "panel hide ~.output-panel; param set ~.preview-file file a.png; param unset "
+         "~.preview-file file"},
+        {"an empty one as a tab, which its mark takes",
+         "panel move ~.output-panel ~.output-panel middle; panel hide ~.output2"},
+        {"one pin split off from pins of their own",
+         "param set ~.pins holds a.one; param set ~.pins shown a.one; param set ~.output "
+         "shown second; panel move ~.output-panel ~.graph-panel left; panel move "
+         "~.output2-panel ~.output2-panel bottom"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/the pointer", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"a seam dragged and let go",
+         "point 640 100; press; point 400 100; point 700 100; release; param set "
+         "~.top.split ratio 0.547"},
+        {"a seam dragged to its end", "point 300 474; press; point 300 10; release"},
+        {"a strip pressed, and what its panel holds then",
+         "point 700 25; press; panel move grab ~.graph.graph; release; panel move grab "
+         "~.graph.graph; point 10 25; press; panel move grab ~.tree.folders; release"},
+        {"a press while a list shows",
+         "panel move ~.graph-panel ~.graph-panel right; point 300 25; panel list graph; "
+         "point 300 40; press; release; panel list graph; point 900 600"},
+        {"a button of its panels", "point 5 5; press; release"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/desks beside each other", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"moved to a side, and back into one panel",
+         "host wave; panel move ide.room.desks2-panel ide.room.desks-panel middle; panel "
+         "move ide.desks.wave ~ right; panel lines ~; panel lines ide.desks.wave; panel "
+         "move ide.desks.wave ~ left 0.3; panel move ide.desks.wave ~ middle; panel "
+         "lines ~; panel move ide.desks.wave ~ bottom"},
+        {"one hidden, maximized and shown",
+         "host wave; panel move ide.room.desks2-panel ide.room.desks-panel middle; panel "
+         "move ide.desks.wave ~ right; panel hide ide.desks.wave; panel show "
+         "ide.desks.wave; panel maximize ide.desks.wave; panel show ide.desks.wave; "
+         "panel focus ide.desks.wave; panel close ide.desks.wave"},
+        {"one whose project closes",
+         "host wave; panel move ide.room.desks2-panel ide.room.desks-panel middle; panel "
+         "move ide.desks.wave ~ right; node remove keep ide.desks.wave"},
+        {"one whose project closes in the same panel",
+         "host wave; panel move ide.room.desks2-panel ide.room.desks-panel middle; node "
+         "remove keep ide.desks.wave"},
+        {"its seam dragged",
+         "host wave; panel move ide.room.desks2-panel ide.room.desks-panel middle; panel "
+         "move ide.desks.wave ~ right; point 640 300; press; point 600 300; point 1270 "
+         "300; release"},
+        {"one grabbed by its tab",
+         "host wave; panel move ide.room.desks2-panel ide.room.desks-panel middle; "
+         "press; panel move grab ide.desks.wave; release; panel move grab "
+         "ide.desks.wave"},
+        {"three",
+         "host wave; host spin; panel move ide.room.desks2-panel ide.room.desks-panel "
+         "middle; panel move ide.room.desks3-panel ide.room.desks-panel middle; panel "
+         "move ide.desks.wave ~ right; panel move ide.desks.spin ide.desks.wave bottom; "
+         "panel lines ~; panel move ide.desks.spin ~ middle; panel move ide.desks.spin ~ "
+         "middle; panel lines ide.desks.wave; panel hide ~; panel move ide.desks.spin "
+         "ide.desks.wave middle; panel lines ide.desks.wave"},
+    };
+    static constexpr std::array<std::string_view, 2> projects{"wave", "spin"};
+    tell(rows, stories, room_docking, projects);
+  });
   bench.check("Places.h/held_under", [](Rows &rows) {
     const View view = desk();
     for (const std::string_view seat :
