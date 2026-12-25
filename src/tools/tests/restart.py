@@ -50,6 +50,7 @@ import threading
 from pathlib import Path
 
 from harness import EXAMPLES, ROOT, environment, matches, problems, run, unmark
+from soak import BUILDS_ON  # what a run says that ends while its build goes on
 
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
 SCRIPT = """\
@@ -73,6 +74,9 @@ REPLAYED = [re.compile(r"^view add wave .*wave/view\.vlp$"),
 # At 60 a second, time for the build before the run ends. With nothing to build, Visual
 # Studio's takes ten to twenty seconds on a laptop, so Windows has a minute.
 FRAMES = 3600 if os.name == "nt" else 600
+# Beside a sweep and other builds that build took over ten seconds, so a run that ended
+# while its build went on runs once more, for a minute.
+FRAMES_BUSY = 3600
 STARTED = re.compile(r"\{run\} vulpen ")
 FRAME = re.compile(r"probe: frame +(\d+):")
 CRASHED = "did not end by itself"
@@ -175,20 +179,29 @@ def carried(vulpen: str, folder: Path) -> list[str]:
     return [f"{problem}:\n{output}" for problem in found]
 
 
+def restarted(vulpen: str, folder: Path, frames: int) -> tuple[int, str]:
+    """The exit and the output of a run of the script, in a folder of its own."""
+    folder.mkdir()
+    # Named wave, so it finds what the build made for the example.
+    shutil.copytree(EXAMPLES / "wave", folder / "wave",
+                    ignore=shutil.ignore_patterns(".vulpen"))
+    (folder / "host").mkdir()
+    (folder / "host" / "view.vlp").write_text("[manifest]\nversion = 1\n",
+                                              encoding="utf-8")
+    (folder / "script.txt").write_text(SCRIPT, encoding="utf-8")
+    return run(vulpen, [folder / "host" / "view.vlp", "--source",
+                        folder / "script.txt", "--frames", frames, "--log", "info"],
+               timeout=300)
+
+
 def main() -> None:
     vulpen = sys.argv[1]
     with tempfile.TemporaryDirectory() as temporary:
-        folder = Path(temporary)
-        # Named wave, so it finds what the build made for the example.
-        shutil.copytree(EXAMPLES / "wave", folder / "wave",
-                        ignore=shutil.ignore_patterns(".vulpen"))
-        (folder / "host").mkdir()
-        (folder / "host" / "view.vlp").write_text("[manifest]\nversion = 1\n",
-                                                  encoding="utf-8")
-        (folder / "script.txt").write_text(SCRIPT, encoding="utf-8")
-        code, output = run(vulpen, [folder / "host" / "view.vlp", "--source",
-                                    folder / "script.txt", "--frames", FRAMES,
-                                    "--log", "info"], timeout=300)
+        frames_run, folder = FRAMES, Path(temporary) / "first"
+        code, output = restarted(vulpen, folder, frames_run)
+        if BUILDS_ON in output and frames_run < FRAMES_BUSY:
+            frames_run, folder = FRAMES_BUSY, Path(temporary) / "again"
+            code, output = restarted(vulpen, folder, frames_run)
         replay = Path(vulpen).parent / "restart.log"
         lines = replay.read_text(encoding="utf-8").splitlines() if replay.exists() else []
         mark = folder / "host" / ".vulpen" / "running.ini"
@@ -220,7 +233,7 @@ def main() -> None:
             pattern.match(line) for pattern, line in zip(REPLAYED, lines)):
         failures.append("the replay is not the edits the files do not hold:\n  " +
                         "\n  ".join(lines))
-    if not frames or frames != sorted(set(frames)) or frames[-1] < FRAMES - 60:
+    if not frames or frames != sorted(set(frames)) or frames[-1] < frames_run - 60:
         failures.append(f"the frames did not count on across the restart: {frames}")
     if left or CRASHED in output:
         failures.append("a run left its mark, or the new vulpen took quit restart for a "
