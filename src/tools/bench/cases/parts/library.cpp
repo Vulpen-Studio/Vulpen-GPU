@@ -478,6 +478,23 @@ void cases(Bench &bench) {
              frame.ran(synced, {"probe"}, "projects/p/probe", rows));
   });
 
+  // A sync keeps each param the view set that the recipe's code reads, its manifest
+  // naming it or not, as picture's file, which no manifest can give (F-431); one its
+  // code names no longer, or in a comment alone, goes, and the answer says so.
+  bench.check("Copies.h/kept_params", [](Rows &rows) {
+    Framed frame(rows);
+    const std::filesystem::path probe = plant_probe(frame.recipes);
+    rows.row("1 probe -> " + frame.ran(dropped, {"probe"}, "projects/p/contracts", rows));
+    apply(frame.project,
+          "node set probe param=file=a.png param=tint=1 param=gone=2 param=speed=3");
+    Files::save(probe / "Probe.cpp",
+                "  _file = node.sets(\"file\") ? 1 : 0;\n  // node.sets(\"speed\");\n");
+    Files::save(probe / "probe.comp", "  float tint;\n  // float gone;\n");
+    rows.row("2 file, tint, gone and speed set in the view, then sync probe, whose C++ "
+             "reads file and whose shader reads tint -> " +
+             frame.ran(synced, {"probe"}, "projects/p/contracts", rows));
+  });
+
   // What a drop or sync writes: the nodes' files, and each contract and shared file they
   // include that the view lacks; one the view has stays (V03), and a drop, a sync and
   // the load's check name each that differs from the recipe's, as a fingerprint holds

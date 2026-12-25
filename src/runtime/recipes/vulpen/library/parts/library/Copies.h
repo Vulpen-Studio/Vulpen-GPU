@@ -332,13 +332,36 @@ std::string connect_line(std::string_view root, const VP::Connection &connection
   return line;
 }
 
-// The params a sync gives a node: the library's, with the values the view set kept.
-std::vector<VP::Param> kept_params(const VP::Node &fresh, const VP::Node &mine) {
+// Whether a node's code names a param, in quotes in C++ or as a field in a shader, on a
+// line that is no comment: so it may read one its manifest leaves to its user.
+bool names_param(VP::FilePort &files, const VP::Node &node, std::string_view key) {
+  for (const std::string &file : node.files) {
+    const std::string extension = std::filesystem::path(file).extension().string();
+    const std::string named = extension == ".cpp" || extension == cpp_contract
+                                  ? std::format("\"{}\"", key)
+                                  : std::format(" {};", key);
+    const std::string text = files.read((node.folder / file).string());
+    for (std::size_t at = text.find(named); at != std::string::npos;
+         at = text.find(named, at + 1)) {
+      const std::size_t start = text.rfind('\n', at) + 1;
+      if (!text.substr(text.find_first_not_of(VP::blanks, start)).starts_with("//"))
+        return true;
+    }
+  }
+  return false;
+}
+
+// The params a sync gives a node: the library's, with the values the view set kept, and
+// each the view set that the library's code reads and its manifest leaves out (F-431).
+std::vector<VP::Param>
+kept_params(VP::FilePort &files, const VP::Node &fresh, const VP::Node &mine) {
   std::vector<VP::Param> params = fresh.params;
-  for (VP::Param &param : params)
-    if (const auto set = std::ranges::find(mine.params, param.key, &VP::Param::key);
-        set != mine.params.end())
-      param.value = set->value;
+  for (const VP::Param &set : mine.params)
+    if (const auto param = std::ranges::find(params, set.key, &VP::Param::key);
+        param != params.end())
+      param->value = set.value;
+    else if (names_param(files, fresh, set.key))
+      params.push_back(set);
   return params;
 }
 
@@ -368,21 +391,23 @@ void check_outside(const VP::View &view,
 }
 
 // The params the view gives the copy that the recipe's version no longer has, which a
-// sync lets go, for its answer to name. The view's value for each param the recipe
-// still has stays.
-std::string let_go(std::string_view root, const Copy &mine, const Copy &fresh) {
+// sync lets go, for its answer to name. The view's value for each param kept_params
+// gives stays.
+std::string
+let_go(VP::FilePort &files, std::string_view root, const Copy &mine, const Copy &fresh) {
   std::string names;
-  for (const Inner &inner : mine.nodes)
-    for (const VP::Param &param : inner.node.params) {
-      const Inner *const now = fresh.find(inner.name);
-      if (!now || std::ranges::find(now->node.params, param.key, &VP::Param::key) ==
-                      now->node.params.end())
+  for (const Inner &inner : mine.nodes) {
+    const Inner *const now = fresh.find(inner.name);
+    const std::vector<VP::Param> kept =
+        now ? kept_params(files, now->node, inner.node) : std::vector<VP::Param>();
+    for (const VP::Param &param : inner.node.params)
+      if (std::ranges::find(kept, param.key, &VP::Param::key) == kept.end())
         names += std::format("{}param {}={} of {}",
                              names.empty() ? "" : ", ",
                              param.key,
                              param.value,
                              outer_name(root, inner.name));
-    }
+  }
   return names;
 }
 

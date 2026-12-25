@@ -719,8 +719,9 @@ class Library final : public VP::Operator {
 
   // A drop brought up to its recipe as it is now, while what it copied is as it was. Its
   // params keep the values the view set, and its connections to the rest of the view
-  // stay; a param the recipe let go goes too, and the answer names it. A change made
-  // inside the copy is the view's own, which a sync would lose, so it refuses.
+  // stay; a param the recipe's code no longer reads goes, and the answer names it. A
+  // change made inside the copy is the view's own, which a sync would lose, so it
+  // refuses.
   void sync(VP::Call &call) const {
     const std::string root(call.arguments().front());
     const VP::View view = call.view();
@@ -762,7 +763,7 @@ class Library final : public VP::Operator {
             root));
     const std::vector<std::string> lines =
         edits(files, root, mine, fresh, from + fingerprint_mark + now, joined);
-    const std::string gone = let_go(root, mine, fresh);
+    const std::string gone = let_go(files, root, mine, fresh);
     rewrite(files, mine, fresh, folder, root, top);
     for (const std::string &line : lines)
       call.commands().send(line);
@@ -801,7 +802,7 @@ class Library final : public VP::Operator {
       const Inner *const before = mine.find(inner.name);
       const std::string node = outer_name(root, inner.name);
       const std::vector<VP::Param> params =
-          before ? kept_params(inner.node, before->node) : inner.node.params;
+          before ? kept_params(files, inner.node, before->node) : inner.node.params;
       lines.push_back(std::format("node {} {}{}{}",
                                   before ? "set" : "add",
                                   node,
