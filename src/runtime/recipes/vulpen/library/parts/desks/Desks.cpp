@@ -458,6 +458,8 @@ class Desks final : public VP::Operator {
       std::vector<std::string> held = held_now(*frame.view(_view), desk.name);
       const bool gained = !holds_all(desk.held, held);
       const bool lost = !holds_all(held, desk.held);
+      if (gained)
+        refill(frame, desk, held);
       desk.held = std::move(held);
       if (lost)
         let_go(frame, desk);
@@ -505,6 +507,50 @@ class Desks final : public VP::Operator {
                   std::format(
                       "desk {}: {} was refused as its panel came back", desk.name, line));
     return !going.empty();
+  }
+
+  // A kind named again whose lines waiting lack a node its file adds waits as the desk's
+  // files have it, so it comes back whole: its first panel closed while a copy stayed, so
+  // the desk's file, kept since, held the copy alone, which its close took. The nodes are
+  // added first then, as a line kept and one of the files may join them in any order.
+  void refill(VP::Cook &frame, Desk &desk, std::span<const std::string> held) const {
+    const std::vector<Member> members =
+        members_of(frame, desk.view, kinds_of(frame, desk.view));
+    const VP::View &own = *frame.view(_view);
+    const std::string_view mark = desk.view.empty() ? start_project : desk.view;
+    const auto there = [&](std::string_view node) {
+      return std::ranges::find(own.nodes,
+                               marked(node, desk.name, mark),
+                               &VP::Node::name) != own.nodes.end();
+    };
+    std::vector<std::string> lacking;
+    for (const Member &member : members)
+      if (std::ranges::find(held, member.kind) != held.end() &&
+          std::ranges::find(desk.held, member.kind) == desk.held.end() &&
+          !there(member.node) &&
+          std::ranges::none_of(desk.waiting, [&](const Part &part) {
+            return added_by(part.line) == member.node;
+          }))
+        lacking.push_back(member.kind);
+    if (lacking.empty())
+      return;
+    const auto lacks = [&](const Part &part) {
+      return std::ranges::any_of(part.needs, [&](const std::string &kind) {
+        return std::ranges::find(lacking, kind) != lacking.end();
+      });
+    };
+    std::erase_if(desk.waiting, lacks);
+    each_file(desk.view, [&](const Lines &file) {
+      refused_at(frame.files().text(file.file), [&](std::string_view line) {
+        for (Part &part : parts_of(line, members))
+          if (const std::string_view node = added_by(part.line);
+              lacks(part) && (node.empty() || !there(node)))
+            desk.waiting.push_back(std::move(part));
+        return true;
+      });
+    });
+    std::ranges::stable_partition(
+        desk.waiting, [](const Part &part) { return !added_by(part.line).empty(); });
   }
 
   // Whether a line seats a panel in a dock's half that another panel took while its kind

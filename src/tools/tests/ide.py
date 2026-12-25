@@ -693,6 +693,11 @@ AS_TYPED = {"restored after a show": [*PAST, *[f"ide: panel maximize {DESK}.grap
 # reads the close before it and the kind stays, where it answered and the panel went a
 # frame later (F-402); the log replays to the same docks (V08).
 RESHOWN = [f"ide: panel close {DESK}.tree-panel", f"ide: panel show {DESK}.tree-panel"]
+# The graph's first panel closed while a copy stays, then the copy: the kind comes back as
+# the desk's files have it, in the run and in the next start.
+COPIED = [f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel right",
+          f"ide: panel close {DESK}.graph-panel", f"ide: panel close {DESK}.graph2-panel"]
+BACK = f"ide: panel show {DESK}.graph-panel"
 # What a run hides, and what the next start gives back from the desk it kept: the sizes as
 # they were, and hidden still what hid before a maximize (F-398).
 STARTED = [("hidden", [f"ide: panel hide {DESK}.terminal-panel",
@@ -701,7 +706,8 @@ STARTED = [("hidden", [f"ide: panel hide {DESK}.terminal-panel",
             LAID),
            ("maximized", [f"ide: panel hide {DESK}.output-panel",
                           f"ide: panel maximize {DESK}.graph-panel"],
-            [f"ide: panel maximize {DESK}.graph-panel"], {**LAID, "side": 1.0})]
+            [f"ide: panel maximize {DESK}.graph-panel"], {**LAID, "side": 1.0}),
+           ("copied", COPIED, [BACK], LAID)]
 LATER = 4  # frames at least before each later line, so a fit that waited came
 FRAME_S = 60  # seconds a frame may take, a log save showing it ran
 # The replay's docks may land a thousandth apart from the run's, as each ratio is sent
@@ -1148,6 +1154,13 @@ def test() -> None:
             sys.exit(f"ide: expected the tree's panel closed and shown in one frame to "
                      f"stay, its dock at {LAID['left']}, and the log to replay so, got "
                      f"{laid} and, replayed, {again} from the log\n"
+                     f"{saved.read_text(encoding='utf-8')}")
+        laid, saved = lived(folder, "copied", [], [], [*COPIED, BACK])
+        again = replayed("copied", saved)
+        if not alike(laid, LAID) or not alike(laid, again):
+            sys.exit(f"ide: expected the graph's panel back once its first and its copy "
+                     f"closed, the docks at {LAID}, and the log to replay so, got {laid} "
+                     f"and, replayed, {again} from the log\n"
                      f"{saved.read_text(encoding='utf-8')}")
         saved = folder / "shared.log"
         script = folder / "shared-lines.txt"

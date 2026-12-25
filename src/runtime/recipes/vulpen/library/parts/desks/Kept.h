@@ -104,12 +104,21 @@ struct Member {
   std::string node;
 };
 
+// The node a node add line adds, as marked there; empty for any other line.
+std::string_view added_by(std::string_view line) {
+  const std::vector<std::string_view> words = VP::words_in(line);
+  return words.size() >= 3 && words[0] == "node" && words[1] == "add"
+             ? words[2]
+             : std::string_view();
+}
+
 // The nodes a file of a kind adds, as its node add lines name them.
-void add_members(std::vector<Member> &members, std::string_view kind, std::string_view text) {
+void add_members(std::vector<Member> &members,
+                 std::string_view kind,
+                 std::string_view text) {
   refused_at(text, [&](std::string_view line) {
-    const std::vector<std::string_view> words = VP::words_in(line);
-    if (words.size() >= 3 && words[0] == "node" && words[1] == "add")
-      members.push_back({.kind = std::string(kind), .node = std::string(words[2])});
+    if (const std::string_view node = added_by(line); !node.empty())
+      members.push_back({.kind = std::string(kind), .node = std::string(node)});
     return true;
   });
 }
