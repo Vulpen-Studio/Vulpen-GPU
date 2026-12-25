@@ -34,6 +34,26 @@ current "life", life: type begin ai #3 -> cli.terminal holds "" life.terminal ho
 current "life", life: type begin ai #5 -> cli.terminal holds "3" life.terminal holds "5"; sent []
 current "life", life: type begin ai #7 -> cli.terminal holds "3" life.terminal holds "5,7"; sent ["v: param set life.terminal chats 5,7"]
 
+## CommandLine.cpp/CommandLine::complete_chat
+ai # of "  #75 " -> / / >  / ai #75 /  ; sent ["ai # (typed at .)"]
+ai # of "* #77 " -> >  / ai # / * #77 just now 3 turns tabs: as #75 said /   #75 2 h ago 1 turn a flower /   #8 3 h ago 1 turn wave /   older: #7 #3 / / / >  / ai #; sent ["ai # (typed at .)"]
+ai # of "no con" -> >  / ai # / no conversation is held in this desk / / / >  / ai #; sent ["ai # (typed at .)"]
+ai #7 of "  #75 " -> / / >  / ai #75 /  ; sent ["ai # (typed at .)"]
+ai #7 of "* #77 " -> >  / ai #7 / * #77 just now 3 turns tabs: as #75 said /   #75 2 h ago 1 turn a flower /   older: #7 #3 / / / >  / ai #7; sent ["ai # (typed at .)"]
+ai #7 of "no con" -> / / >  / ai #7; sent ["ai # (typed at .)"]
+ai #75 of "  #75 " -> / / >  / ai #75 /  ; sent ["ai # (typed at .)"]
+ai #75 of "* #77 " -> / / >  / ai #75 /  ; sent ["ai # (typed at .)"]
+ai #75 of "no con" -> / / >  / ai #75; sent ["ai # (typed at .)"]
+ai #9 of "  #75 " -> / / >  / ai #9; sent ["ai # (typed at .)"]
+ai #9 of "* #77 " -> / / >  / ai #9; sent ["ai # (typed at .)"]
+ai #9 of "no con" -> / / >  / ai #9; sent ["ai # (typed at .)"]
+ai so # of "  #75 " -> / / ai  / >  / so #; sent ["complete ai so # (typed at .)"]
+ai so # of "* #77 " -> / / ai  / >  / so #; sent ["complete ai so # (typed at .)"]
+ai so # of "no con" -> / / ai  / >  / so #; sent ["complete ai so # (typed at .)"]
+status # of "  #75 " -> / / >  / status #; sent ["complete status # (typed at .)"]
+status # of "* #77 " -> / / >  / status #; sent ["complete status # (typed at .)"]
+status # of "no con" -> / / >  / status #; sent ["complete status # (typed at .)"]
+
 ## CommandLine.cpp/CommandLine::complete_word
 "ai so\nand", 1 -> ai  / >  / so / and / [<value>...] / / / ai  / >  / so / and
 "cd my", 1 -> / / >  / cd "my dir" 

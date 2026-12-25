@@ -373,6 +373,35 @@ void cases(Bench &bench) {
       }
   });
 
+  // Tab after ai # lists the conversations the line ai # answers, and no more of what ai
+  // says; after digits those they begin, a number their words name aside; one that fits
+  // alone is finished; and a # after another word is no conversation's.
+  bench.check("CommandLine.cpp/CommandLine::complete_chat", [](Rows &rows) {
+    for (const std::string_view held :
+         {"* #77 just now 3 turns tabs: as #75 said\n  #75 2 h ago 1 turn a flower\n  "
+          "#8 3 h ago 1 turn wave\n  older: #7 #3\n",
+          "  #75 2 h ago 1 turn a flower\n",
+          "no conversation is held in this desk\n"})
+      for (const std::string_view line :
+           {"ai #", "ai #7", "ai #75", "ai #9", "ai so #", "status #"}) {
+        Seated terminal;
+        terminal.commands.answers = [&](std::string_view sent) {
+          return sent.starts_with("ai # (") ? std::string(held) : std::string();
+        };
+        std::vector<Event> events;
+        for (const char byte : line)
+          events.push_back({.kind = Event::Kind::text, .name = std::string(1, byte)});
+        events.push_back({.kind = Event::Kind::key, .down = true, .name = "tab"});
+        terminal.commands.sent.clear();
+        terminal.framed(std::move(events));
+        rows.row(std::format("{} of {} -> {}; sent {}",
+                             line,
+                             escaped(held.substr(0, 6)),
+                             terminal.rows(),
+                             show(terminal.commands.sent, rows.names())));
+      }
+  });
+
   // Tab finishes a word, or lists what it may become: a name holding a blank in quotes,
   // which stay open in a folder, and a word on a later row of a line as on its first.
   bench.check("CommandLine.cpp/CommandLine::complete_word", [](Rows &rows) {

@@ -29,8 +29,11 @@ struct Form {
   std::string_view usage;
   std::string_view does;
 };
-constexpr std::array<Form, 2> forms{
+constexpr std::array<Form, 3> forms{
     {{"ai <words>", "asks claude, which answers here"},
+     {"ai #",
+      "lists the conversations of this desk alone; Tab after it does too, and finishes a "
+      "number begun"},
      {"ai #<n> [<words>]",
       "asks in conversation n; alone, goes back to it and shows the card, as ai "
       "alone does, its log after it where this view showed none of it; a number none "

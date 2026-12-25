@@ -3053,6 +3053,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string ahead = before.substr(0, begun_at(before));
     const std::string_view word = std::string_view(before).substr(ahead.size());
     const bool open = word.starts_with(VP::word_quote) && word != no_word;
+    if (complete_chat(frame, ahead, word))
+      return;
     std::string_view begun = word; // without its quotes
     if (open)
       begun.remove_prefix(1);
@@ -3101,12 +3103,64 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       completed.append(shared);
       if (only && !shared.ends_with('/') && !shared.ends_with(word_equals))
         completed.append(quotes ? "\" " : " ");
-      _field.caret -= word.size();
-      _field.line.replace(_field.caret, word.size(), completed);
-      _field.caret += completed.size();
+      put_word(word.size(), completed);
     }
     if (!only && !candidates.empty())
       list(candidates, name);
+  }
+
+  // The word begun before the caret, of so many bytes, goes for the one completed.
+  void put_word(std::size_t begun, std::string_view completed) {
+    _field.caret -= begun;
+    _field.line.replace(_field.caret, begun, completed);
+    _field.caret += completed.size();
+  }
+
+  // A conversation's number begun right after a sticky word, as ai #: finished among
+  // those the line ai # lists, the ones this desk opens, or with several, that line's
+  // rows listed, but only those naming one that fits, so a person picks by what each is
+  // about. Whether the word was one.
+  bool complete_chat(VP::Cook &frame, const std::string &ahead, std::string_view word) {
+    const std::vector<std::string_view> given = VP::words_in(ahead);
+    if (given.size() != 1 || !word.starts_with(conversation_mark) ||
+        std::ranges::find(_sticky, given[0]) == _sticky.end())
+      return false;
+    const std::string answer = frame.commands().send_typed(
+        address(std::format("{} {}", given[0], conversation_mark)), _folder);
+    std::vector<std::string_view> fitting;
+    std::vector<std::string> rows;
+    for (const std::string_view row : lines_of(answer)) {
+      const std::size_t before = fitting.size();
+      for (const std::string_view chat : chats_named(row))
+        if (chat.starts_with(word))
+          fitting.push_back(chat);
+      if (fitting.size() > before)
+        rows.emplace_back(row);
+    }
+    if (fitting.empty() && word.size() == 1) // the line says there are none
+      list_rows(std::vector<std::string>{answer});
+    if (fitting.empty())
+      return true;
+    put_word(word.size(),
+             std::string(shared_start(fitting)).append(fitting.size() == 1 ? " " : ""));
+    if (fitting.size() > 1)
+      list_rows(rows);
+    return true;
+  }
+
+  // The conversations a row of that list names, as #3: its first, and those right after
+  // it, as the row of the older ones holds many, but none its own words name; the one
+  // going on after its mark, as *#3, without it.
+  static std::vector<std::string_view> chats_named(std::string_view row) {
+    std::vector<std::string_view> chats;
+    for (std::string_view word : VP::words_in(row)) {
+      word.remove_prefix(std::min(word.find_first_not_of('*'), word.size()));
+      if (word.starts_with(conversation_mark) && number_in(word.substr(1)) > 0)
+        chats.push_back(word);
+      else if (!chats.empty())
+        break;
+    }
+    return chats;
   }
 
   // The words before the one completed, a sticky word's #tag gone, as ai #3's names the
@@ -3138,13 +3192,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t across =
         std::max<std::size_t>(1, (room + column_gap.size()) / width);
     const std::size_t down = (candidates.size() + across - 1) / across;
-    _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
-    show_typed(_field.line);
-    // The rows answer the line echoed above them, so they take its block, as the list is
-    // what that line asked.
-    const Block echoed = _rows.block;
-    // Nothing a node printed last parts the rows from the line echoed above them.
-    _rows.printing = false;
+    std::vector<std::string> rows;
     for (std::size_t row = 0; row < down; ++row) {
       std::string text;
       for (std::size_t at = row; at < candidates.size(); at += down) {
@@ -3153,8 +3201,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         if (at + down < candidates.size())
           text.append(width - name.size(), ' ');
       }
-      show(text, VP_VIEW::role("text"), false, echoed);
+      rows.push_back(std::move(text));
     }
+    list_rows(rows);
+  }
+
+  void list_rows(std::span<const std::string> rows) {
+    _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
+    show_typed(_field.line);
+    // The rows answer the line echoed above them, so they take its block, as the list is
+    // what that line asked.
+    const Block echoed = _rows.block;
+    // Nothing a node printed last parts the rows from the line echoed above them.
+    _rows.printing = false;
+    for (const std::string &row : rows)
+      show(row, VP_VIEW::role("text"), false, echoed);
   }
 
   // Each line of the text a row, in from the lines typed, as what a line answers, a row

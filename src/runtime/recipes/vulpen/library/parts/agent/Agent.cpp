@@ -276,8 +276,8 @@ class Agent final : public VP::Operator {
         "does, every way to use it, its settings and the conversations held here, each "
         "by its number, 30 days after it was last asked in; ai #<n> with words asks in "
         "conversation n, and alone goes back to it, in the desk it began in, and says "
-        "what ai alone does, or starts it where none is held; ai /<command> runs any of "
-        "Claude Code's own commands");
+        "what ai alone does, or starts it where none is held; ai # lists this desk's "
+        "conversations alone; ai /<command> runs any of Claude Code's own commands");
     for (std::size_t at = 0; at < options.size(); ++at)
       _options[at] = node.command(options[at].usage, options[at].does);
     for (std::size_t at = 0; at < choices.size(); ++at)
@@ -312,10 +312,10 @@ class Agent final : public VP::Operator {
   // without it too where the words could ask claude nothing, as ai stop alone, a setting
   // before a value Tab offers, as ai model sonnet, name before the one word that is the
   // name, as ai name docking, and remove before numbers or ranges of them, as 1-20, so ai
-  // copy the file, ai name the files and ai remove and words ask claude; a conversation
-  // by its number, and what the words after it ask there, a yes,
-  // a no or a stop in it alone; jobs alone, before a number or before stop and a number;
-  // any other of Claude Code's commands after a /; else claude, the words.
+  // copy the file, ai name the files and ai remove and words ask claude; # alone this
+  // desk's conversations; a conversation by its number, and what the words after it ask
+  // there, a yes, a no or a stop in it alone; jobs alone, before a number or before stop
+  // and a number; any other of Claude Code's commands after a /; else claude, the words.
   void
   act(VP::Call &call, std::span<const std::string_view> words, std::size_t only = 0) {
     if (words.empty())
@@ -357,6 +357,8 @@ class Agent final : public VP::Operator {
         (rest.empty() || (rest.size() == 1 && number_named(rest[0]).has_value()) ||
          (rest.size() == 2 && rest[0] == "stop" && number_named(rest[1]).has_value())))
       return jobs(call, rest);
+    if (rest.empty() && head.starts_with(conversation_mark) && head.size() == 1)
+      return list(call);
     if (const auto number = head.starts_with(conversation_mark)
                                 ? number_of<std::size_t>(head.substr(1))
                                 : std::nullopt)
@@ -450,19 +452,36 @@ class Agent final : public VP::Operator {
                              "outside vulpen.",
                              chat->session,
                              number));
+    const std::vector<Conversation> held = _held.held(call.files());
+    if (!held.empty())
+      call.reply("");
+    list_rows(call, held);
+  }
+
+  // ai #: the conversations this desk opens, listed as ai alone lists all of them, and
+  // nothing else, which Tab after ai # shows too. Those of another desk are left out, as
+  // their lines are refused here.
+  void list(VP::Call &call) const {
+    const std::string desk = desk_of(call);
+    std::vector<Conversation> held = _held.held(call.files());
+    std::erase_if(held, [&](const Conversation &each) {
+      return !in_another_desk(call, each.number, each, desk).empty();
+    });
+    if (held.empty())
+      call.reply("no conversation is held in this desk; `ai <words>` starts one");
+    list_rows(call, held);
+  }
+
+  // Conversations a row each, the one the desk goes on in marked.
+  void list_rows(VP::Call &call, std::span<const Conversation> held) const {
     std::vector<std::size_t> answering;
     for (const Chat *const chat : _chats.all())
       if (chat->answering)
         answering.push_back(chat->number);
-    const std::vector<Conversation> held = _held.held(call.files());
     std::vector<std::string> names; // each listed one's own, as ai /name gave it
-    for (const Conversation &each :
-         std::span(held).first(std::min(held.size(), listed_most)))
+    for (const Conversation &each : held.first(std::min(held.size(), listed_most)))
       names.push_back(_held.setting(call.files(), each.number, name_setting));
-    const std::vector<std::string> rows = rows_of(held, number, answering, names);
-    if (!rows.empty())
-      call.reply("");
-    for (const std::string &row : rows)
+    for (const std::string &row : rows_of(held, current(call), answering, names))
       call.reply(row);
   }
 

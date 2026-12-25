@@ -219,6 +219,24 @@ void cases(Bench &bench) {
     at({"#2"}, "life");
   });
 
+  // ai # lists the conversations the desk opens and nothing else: its own, and one whose
+  // project is gone, but none of another desk or of a closed project.
+  bench.check("Agent.cpp/Agent::list", [](Rows &rows) {
+    Talk talk(rows);
+    talk.life(true);
+    rows.row("none yet -> " + talk.typed({"#"}, rows));
+    talk.typed({"/new"}, rows);
+    talk.typed({"/new"}, rows, "life");
+    talk.typed({"/new"}, rows);
+    talk.typed({"/name", "docking"}, rows);
+    rows.row("the start view -> " + talk.typed({"#"}, rows));
+    rows.row("life -> " + talk.typed({"#"}, rows, "life"));
+    talk.life(false);
+    rows.row("the start view, life closed -> " + talk.typed({"#"}, rows));
+    Files::remove(talk.place / "projects/life/view.vlp");
+    rows.row("the start view, life gone -> " + talk.typed({"#"}, rows));
+  });
+
   // What a job was to ask in a conversation whose project closed meanwhile waits, saying
   // so, and is asked in its desk once that is open and goes on in it.
   bench.check("Agent.cpp/Agent::ask_as_typed, its project closed", [](Rows &rows) {
