@@ -1,9 +1,11 @@
 // The gathered light onto the frame: fitted in whatever the frame's shape, with bars
 // where the shapes differ, blended between the picture's pixels where the frame has more,
 // and its brightest squeezed in below 1. Stored as its square root, which 8 bits keep the
-// dark tones of better; the screen squares it back.
+// dark tones of better; the screen squares it back. Each pixel goes up or down to a step
+// of the 8 bits by chance, the likelier the nearer, so the night sky shows no bands.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Color.glsl"
+#include "shared/Hash.glsl"
 #include "shared/Picture.glsl"
 
 layout(local_size_x = 64) in; // each invocation every pixel this many from its own
@@ -14,6 +16,8 @@ layout(set = 1, binding = 0) uniform Pass {
   Colors gathered; // a connection: smooth's
   Image picture;   // a connection: to the screen, at the frame's size
 } pass;
+
+const float steps = 255.0; // of 8 bits
 
 void main() {
   const ivec2 frame_size = image_size(pass.picture);
@@ -28,7 +32,8 @@ void main() {
     const vec2 at = (vec2(pixel) + 0.5 - corner) / scale;
     vec3 color = vec3(0.0);
     if (all(greaterThanEqual(at, vec2(0.0))) && all(lessThan(at, size)))
-      color = sqrt(1.0 - exp(-pass.exposure * blended(pass.gathered, traced, at)));
+      color = sqrt(1.0 - exp(-pass.exposure * blended(pass.gathered, traced, at))) +
+              (hash(p, 0u) - 0.5) / steps;
     store(pass.picture, pixel, vec4(color, 1.0));
   }
 }

@@ -1,20 +1,21 @@
 // The light each pixel's ray finds at this bounce: at a hit, what the face shows of its
 // own, the part it does not mirror, lit a little everywhere and by the lamp where shadow
-// found it lit, with the lamp's highlight; past every cube, the sky. Added to what the
+// found it lit; the lamp itself, whose image in a mirror is its highlight; past
+// everything, the sky; and on the way there, the mist the lamp lights. Added to what the
 // bounces before gathered, as much as reaches the eye.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Color.glsl"
 #include "contracts/Hit.glsl"
 #include "contracts/Light.glsl"
 #include "contracts/Ray.glsl"
+#include "shared/Ball.glsl"
 #include "shared/Shading.glsl"
 
 layout(local_size_x = 64) in; // a pixel an invocation
 
 layout(set = 1, binding = 0) uniform Pass {
   float ambient;    // a param: the light every face gets, of its color
-  float shine;      // a param: how bright the lamp's highlight is
-  float sharpness;  // a param: how small it is
+  float mist;       // a param: how much of the lamp's light the air turns, a unit of way
   Rays rays;        // a connection: the rays this bounce traced
   Hits hits;        // a connection: this bounce's trace's
   FloatsIn lit;     // a connection: this bounce's shadow's
@@ -23,22 +24,19 @@ layout(set = 1, binding = 0) uniform Pass {
   ColorsOut after;  // a connection: to the next bounce's shade, or sky
 } pass;
 
-const float tiny = 1.0e-6; // no direction is shorter, so none divides by zero (GLSL02)
+const float open_air = 1.0e3; // how far mist reaches along a ray that meets nothing
 
-// Blinn's highlight: around where the face's normal is halfway between the ways to the
-// lamp and back to the eye.
+// A face gets as much of the lamp's light as the share of its view the ball fills, less
+// the farther it is.
 vec3 found_at(Hit hit, vec3 eye, float lit) {
   const Light light = pass.light.at[0];
   const vec4 look = unpackUnorm4x8(hit.look);
-  const vec3 toward = light.position.xyz - hit.position.xyz;
-  const vec3 to_light = toward / max(length(toward), tiny);
-  const vec3 between = to_light + eye;
-  const vec3 halfway = between / max(length(between), tiny);
-  const float diffuse = max(dot(hit.normal, to_light), 0.0) * lit;
-  const float highlight = pow(max(dot(hit.normal, halfway), 0.0), pass.sharpness) * lit;
-  const float mirrored = fresnel(look.a, dot(hit.normal, eye));
-  return (1.0 - mirrored) * look.rgb * (pass.ambient + diffuse * light.color.rgb) +
-         pass.shine * highlight * light.color.rgb;
+  const vec3 toward = light.ball.xyz - hit.position.xyz;
+  const float away = max(length(toward), light.ball.w);
+  const float share = light.ball.w / away;
+  const float facing = max(dot(hit.normal, toward), 0.0) / away * lit;
+  const vec3 met = pass.ambient + facing * share * share * light.color.rgb;
+  return (1.0 - fresnel(vec3(look.a), dot(hit.normal, eye))) * look.rgb * met;
 }
 
 // A ray that ended finds nothing, so its hit and lit go unread.
@@ -49,8 +47,13 @@ void main() {
   vec3 found = vec3(0.0);
   if (goes_on(ray)) {
     const Hit hit = pass.hits.at[i];
-    found = hit.position.w < 0.0 ? sky(ray.direction)
-                                 : found_at(hit, -ray.direction, pass.lit.at[i]);
+    const Light light = pass.light.at[0];
+    const bool met = hit.position.w > 0.0;
+    found = !met            ? sky(ray.direction)
+            : has_face(hit) ? found_at(hit, -ray.direction, pass.lit.at[i])
+                            : light.color.rgb;
+    found += pass.mist * light.color.rgb *
+             misted(light.ball, ray.origin, ray.direction, met ? hit.position.w : open_air);
   }
   pass.after.at[i] = pass.before.at[i] + vec4(weight * found, 0.0);
 }

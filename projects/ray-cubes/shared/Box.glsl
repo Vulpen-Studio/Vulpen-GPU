@@ -5,14 +5,11 @@
 
 // Smaller than any part of a direction that counts, so none divides by zero (GLSL02).
 const float tiny = 1.0e-6;
-// Of a face's tiles, the darker ones' share of the cube's color.
-const float dark_tiles = 0.35;
 
 // A vector in the cube's own frame, scaled to the unit cube: a point once its center is
 // taken off, or a direction, along which the distances stay the world's.
 vec3 into(Instance cube, vec3 v) {
-  return vec3(dot(v, cube.x.xyz), dot(v, cube.y.xyz), dot(v, cube.z.xyz)) *
-         cube.inverse.xyz;
+  return vec3(dot(v, cube.x.xyz), dot(v, cube.y.xyz), dot(v, cube.z.xyz));
 }
 
 // Whether the ray, from its origin on, passes within the sphere around the cube, for a
@@ -21,7 +18,7 @@ vec3 into(Instance cube, vec3 v) {
 bool near(Instance cube, vec3 origin, vec3 direction) {
   const vec3 offset = origin - cube.center.xyz;
   const float along = dot(offset, direction);
-  const float outside = dot(offset, offset) - cube.inverse.w * cube.inverse.w;
+  const float outside = dot(offset, offset) - cube.center.w * cube.center.w;
   return (outside <= 0.0 || along <= 0.0) && along * along >= outside;
 }
 
@@ -54,8 +51,15 @@ float box_hit(Instance cube, vec3 origin, vec3 direction, out vec3 normal) {
                     : enter.y >= enter.z                     ? vec3(0.0, 1.0, 0.0)
                                                              : vec3(0.0, 0.0, 1.0);
   const vec3 facing = -sign(along) * face;
-  normal = facing.x * cube.x.xyz + facing.y * cube.y.xyz + facing.z * cube.z.xyz;
+  normal = normalize(facing.x * cube.x.xyz + facing.y * cube.y.xyz +
+                     facing.z * cube.z.xyz);
   return near;
+}
+
+// Whether a thing met this far along a ray, negative for not at all, hides the best so
+// far.
+bool nearer(float far, float best) {
+  return far > 0.0 && (best < 0.0 || far < best);
 }
 
 // The nearest of the first count cubes the ray meets: how far, negative for none, the
@@ -72,7 +76,7 @@ float nearest(Instances cubes,
   for (uint cube = 0u; cube < count; ++cube) {
     vec3 face;
     const float far = box_hit(cubes.at[cube], origin, direction, face);
-    if (far > 0.0 && (best < 0.0 || far < best)) {
+    if (nearer(far, best)) {
       best = far;
       normal = face;
       which = cube;
@@ -91,17 +95,4 @@ bool blocked(Instances cubes, uint count, vec3 origin, vec3 direction, float dis
       return true;
   }
   return false;
-}
-
-// The cube's color at a point on it: its own, or checkered, tiles across each face. On a
-// face one of the point's parts is -1 or 1, and clamped it keeps one tile over the whole
-// face, so only the other two make the checker.
-vec3 surface(Instance cube, vec3 point) {
-  const float tiles = cube.look.x;
-  if (tiles <= 0.0)
-    return cube.color.rgb;
-  const vec3 local = into(cube, point - cube.center.xyz);
-  const ivec3 tile = ivec3(clamp(floor((local + 1.0) * 0.5 * tiles), 0.0, tiles - 1.0));
-  const bool dark = ((tile.x + tile.y + tile.z) & 1) != 0;
-  return dark ? dark_tiles * cube.color.rgb : cube.color.rgb;
 }

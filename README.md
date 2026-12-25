@@ -15,7 +15,7 @@
 
 <picture>
   <source srcset="docs/images/hero.avif" type="image/avif" />
-  <img src="docs/images/hero.png" alt="The Vulpen ide: a node's C++ on the left, the camera of the ray-cubes example, and on the right the project's graph and the mirror cubes it ray traces" width="100%" />
+  <img src="docs/images/hero.png" alt="The Vulpen ide: on the left the GLSL of the lamp in the ray-cubes example, and on the right the project's graph and what it ray traces: one light over dark water, mirrored in the waves and in the cubes afloat around it" width="100%" />
 </picture>
 
 <p align="center">
@@ -256,7 +256,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 | `./run.sh --cli` | `.\run.ps1 --cli` | the command line alone, at the terminal |
 | `./run.sh --triangle` | `.\run.ps1 --triangle` | one project of [`projects/`](projects) alone, in its own window |
 | `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; `engine seed` sows them anew |
-| `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | mirror cubes ray traced in compute shaders, three bounces deep: the project in the pictures above |
+| `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | a light over water and mirror cubes, ray traced in compute shaders, three bounces deep: the project in the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
 | `./run.sh --debug …` | `.\run.ps1 --debug …` | the `debug` preset, unoptimized, for a debugger, in place of `live`, which is optimized, checks its containers on Linux and swaps a saved node in while it runs |

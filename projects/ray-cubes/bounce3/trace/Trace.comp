@@ -1,9 +1,14 @@
-// The nearest cube each pixel's ray meets, and what the nodes after it need of it there.
+// The nearest thing each pixel's ray meets, a cube, the water or the lamp, and what the
+// nodes after it need of it there.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Hit.glsl"
 #include "contracts/Instance.glsl"
+#include "contracts/Light.glsl"
 #include "contracts/Ray.glsl"
+#include "contracts/Water.glsl"
+#include "shared/Ball.glsl"
 #include "shared/Box.glsl"
+#include "shared/Waves.glsl"
 
 layout(local_size_x = 64) in; // a pixel an invocation
 
@@ -11,29 +16,44 @@ layout(set = 1, binding = 0) uniform Pass {
   Rays rays;           // a connection: rays', or the bounce before's reflect's
   Instances instances; // a connection: place's
   Count count;         // a connection: place's, how many instances
+  Waters water;        // a connection: water's
+  Lights light;        // a connection: lamp's
   HitsOut hits;        // a connection: to this bounce's shadow, shade and reflect
 } pass;
 
-// A ray that ended meets nothing, nor does one going past every cube.
+// A ray that ended meets nothing.
 void main() {
   const uint i = gl_GlobalInvocationID.x;
   const Ray ray = pass.rays.at[i];
-  vec3 normal = vec3(0.0);
-  uint which = 0u;
-  const float far = goes_on(ray) ? nearest(pass.instances,
-                                           pass.count.at[0],
-                                           ray.origin,
-                                           ray.direction,
-                                           normal,
-                                           which)
-                                 : -1.0;
-  if (far < 0.0) {
-    pass.hits.at[i] = Hit(vec4(0.0, 0.0, 0.0, -1.0), vec3(0.0), 0u);
+  Hit hit = Hit(vec4(0.0, 0.0, 0.0, -1.0), vec3(0.0), 0u);
+  if (!goes_on(ray)) {
+    pass.hits.at[i] = hit;
     return;
   }
-  const Instance cube = pass.instances.at[which];
-  const vec3 point = ray.origin + far * ray.direction;
-  pass.hits.at[i] = Hit(vec4(point, far),
-                        normal,
-                        packUnorm4x8(vec4(surface(cube, point), cube.color.a)));
+  uint which;
+  float far = nearest(pass.instances,
+                      pass.count.at[0],
+                      ray.origin,
+                      ray.direction,
+                      hit.normal,
+                      which);
+  if (far > 0.0)
+    hit.look = packUnorm4x8(pass.instances.at[which].color);
+  const float down = -ray.direction.y;
+  const float water_far = down > tiny ? ray.origin.y / down : -1.0;
+  if (nearer(water_far, far)) {
+    const Water water = pass.water.at[0];
+    const vec2 at = ray.origin.xz + water_far * ray.direction.xz;
+    far = water_far;
+    hit.normal = wave_normal(at, water.waves.x, water.waves.y, down);
+    hit.look = packUnorm4x8(water.color);
+  }
+  const float lamp_far = ball_hit(pass.light.at[0].ball, ray.origin, ray.direction);
+  if (nearer(lamp_far, far)) {
+    far = lamp_far;
+    hit.normal = vec3(0.0);
+  }
+  if (far > 0.0)
+    hit.position = vec4(ray.origin + far * ray.direction, far);
+  pass.hits.at[i] = hit;
 }

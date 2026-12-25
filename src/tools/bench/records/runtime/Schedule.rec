@@ -644,7 +644,7 @@ projects/life/view.vlp: port sphere.depth: image written DepthWrite
 projects/life/view.vlp: port sphere.pixel: image written -
 projects/life/view.vlp: port sphere.tint: value read vec4, joined
 projects/life/view.vlp: three frames -> done
-projects/ray-cubes/view.vlp: a schedule, ok true, 28 nodes
+projects/ray-cubes/view.vlp: a schedule, ok true, 27 nodes
 projects/ray-cubes/view.vlp: after them, node bounce1.reflect: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node bounce1.shade: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node bounce1.shadow: cooks false, runs true
@@ -661,18 +661,17 @@ projects/ray-cubes/view.vlp: after them, node bounce3.shadow: cooks false, runs 
 projects/ray-cubes/view.vlp: after them, node bounce3.trace: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node bounce3: cooks false, runs false
 projects/ray-cubes/view.vlp: after them, node camera: cooks true, runs false
-projects/ray-cubes/view.vlp: after them, node floor: cooks false, runs true
-projects/ray-cubes/view.vlp: after them, node grid: cooks false, runs true
-projects/ray-cubes/view.vlp: after them, node join: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node lamp: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node meter: cooks true, runs true
 projects/ray-cubes/view.vlp: after them, node place: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node rays: cooks false, runs true
+projects/ray-cubes/view.vlp: after them, node rings: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node screen: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node sky: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node smooth: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node spin: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node tone: cooks false, runs true
+projects/ray-cubes/view.vlp: after them, node water: cooks false, runs true
 projects/ray-cubes/view.vlp: node bounce1.reflect: cooks false, runs true
 projects/ray-cubes/view.vlp: node bounce1.shade: cooks false, runs true
 projects/ray-cubes/view.vlp: node bounce1.shadow: cooks false, runs true
@@ -689,41 +688,39 @@ projects/ray-cubes/view.vlp: node bounce3.shadow: cooks false, runs true
 projects/ray-cubes/view.vlp: node bounce3.trace: cooks false, runs true
 projects/ray-cubes/view.vlp: node bounce3: cooks false, runs false
 projects/ray-cubes/view.vlp: node camera: cooks false, runs false
-projects/ray-cubes/view.vlp: node floor: cooks false, runs true
-projects/ray-cubes/view.vlp: node grid: cooks false, runs true
-projects/ray-cubes/view.vlp: node join: cooks false, runs true
 projects/ray-cubes/view.vlp: node lamp: cooks false, runs true
 projects/ray-cubes/view.vlp: node meter: cooks false, runs true
 projects/ray-cubes/view.vlp: node place: cooks false, runs true
 projects/ray-cubes/view.vlp: node rays: cooks false, runs true
+projects/ray-cubes/view.vlp: node rings: cooks false, runs true
 projects/ray-cubes/view.vlp: node screen: cooks false, runs true
 projects/ray-cubes/view.vlp: node sky: cooks false, runs true
 projects/ray-cubes/view.vlp: node smooth: cooks false, runs true
 projects/ray-cubes/view.vlp: node spin: cooks false, runs true
 projects/ray-cubes/view.vlp: node tone: cooks false, runs true
+projects/ray-cubes/view.vlp: node water: cooks false, runs true
 projects/ray-cubes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
-projects/ray-cubes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
-projects/ray-cubes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 1024 groups, reads 1, writes 0, stores
+projects/ray-cubes/view.vlp: pass dispatch of 32 groups, reads 1, writes 2
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 1, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 1, writes 2
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 2, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 2, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 2, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 2, writes 1
-projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 3, writes 1
-projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 3, writes 1
-projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 3, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 4, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 4, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 4, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 5, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 5, writes 1
 projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 5, writes 1
-projects/ray-cubes/view.vlp: pass dispatch of 65 groups, reads 1, writes 2
-projects/ray-cubes/view.vlp: pass dispatch of 65 groups, reads 2, writes 1
+projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 5, writes 1
+projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 5, writes 1
+projects/ray-cubes/view.vlp: pass dispatch of 32400 groups, reads 5, writes 1
+projects/ray-cubes/view.vlp: pass dispatch of 4 groups, reads 0, writes 1
+projects/ray-cubes/view.vlp: pass dispatch of 4 groups, reads 1, writes 1
 projects/ray-cubes/view.vlp: pass draw of 3 vertices, 1 instances, into the window
 projects/ray-cubes/view.vlp: port bounce1.reflect.bounced: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port bounce1.reflect.hits: buffer read Hit, joined
@@ -735,9 +732,8 @@ projects/ray-cubes/view.vlp: port bounce1.shade.before: buffer read vec4, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.light: buffer read Light, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.lit: buffer read float, joined
+projects/ray-cubes/view.vlp: port bounce1.shade.mist: value read float, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.rays: buffer read Ray, joined
-projects/ray-cubes/view.vlp: port bounce1.shade.sharpness: value read float, joined
-projects/ray-cubes/view.vlp: port bounce1.shade.shine: value read float, joined
 projects/ray-cubes/view.vlp: port bounce1.shadow.count: buffer read uint, joined
 projects/ray-cubes/view.vlp: port bounce1.shadow.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce1.shadow.instances: buffer read Instance, joined
@@ -746,7 +742,9 @@ projects/ray-cubes/view.vlp: port bounce1.shadow.lit: buffer written float, join
 projects/ray-cubes/view.vlp: port bounce1.trace.count: buffer read uint, joined
 projects/ray-cubes/view.vlp: port bounce1.trace.hits: buffer written Hit, joined
 projects/ray-cubes/view.vlp: port bounce1.trace.instances: buffer read Instance, joined
+projects/ray-cubes/view.vlp: port bounce1.trace.light: buffer read Light, joined
 projects/ray-cubes/view.vlp: port bounce1.trace.rays: buffer read Ray, joined
+projects/ray-cubes/view.vlp: port bounce1.trace.water: buffer read Water, joined
 projects/ray-cubes/view.vlp: port bounce2.reflect.bounced: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port bounce2.reflect.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce2.reflect.rays: buffer read Ray, joined
@@ -757,9 +755,8 @@ projects/ray-cubes/view.vlp: port bounce2.shade.before: buffer read vec4, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.light: buffer read Light, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.lit: buffer read float, joined
+projects/ray-cubes/view.vlp: port bounce2.shade.mist: value read float, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.rays: buffer read Ray, joined
-projects/ray-cubes/view.vlp: port bounce2.shade.sharpness: value read float, joined
-projects/ray-cubes/view.vlp: port bounce2.shade.shine: value read float, joined
 projects/ray-cubes/view.vlp: port bounce2.shadow.count: buffer read uint, joined
 projects/ray-cubes/view.vlp: port bounce2.shadow.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce2.shadow.instances: buffer read Instance, joined
@@ -768,7 +765,9 @@ projects/ray-cubes/view.vlp: port bounce2.shadow.lit: buffer written float, join
 projects/ray-cubes/view.vlp: port bounce2.trace.count: buffer read uint, joined
 projects/ray-cubes/view.vlp: port bounce2.trace.hits: buffer written Hit, joined
 projects/ray-cubes/view.vlp: port bounce2.trace.instances: buffer read Instance, joined
+projects/ray-cubes/view.vlp: port bounce2.trace.light: buffer read Light, joined
 projects/ray-cubes/view.vlp: port bounce2.trace.rays: buffer read Ray, joined
+projects/ray-cubes/view.vlp: port bounce2.trace.water: buffer read Water, joined
 projects/ray-cubes/view.vlp: port bounce3.reflect.bounced: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port bounce3.reflect.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce3.reflect.rays: buffer read Ray, joined
@@ -779,9 +778,8 @@ projects/ray-cubes/view.vlp: port bounce3.shade.before: buffer read vec4, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.light: buffer read Light, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.lit: buffer read float, joined
+projects/ray-cubes/view.vlp: port bounce3.shade.mist: value read float, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.rays: buffer read Ray, joined
-projects/ray-cubes/view.vlp: port bounce3.shade.sharpness: value read float, joined
-projects/ray-cubes/view.vlp: port bounce3.shade.shine: value read float, joined
 projects/ray-cubes/view.vlp: port bounce3.shadow.count: buffer read uint, joined
 projects/ray-cubes/view.vlp: port bounce3.shadow.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce3.shadow.instances: buffer read Instance, joined
@@ -790,7 +788,9 @@ projects/ray-cubes/view.vlp: port bounce3.shadow.lit: buffer written float, join
 projects/ray-cubes/view.vlp: port bounce3.trace.count: buffer read uint, joined
 projects/ray-cubes/view.vlp: port bounce3.trace.hits: buffer written Hit, joined
 projects/ray-cubes/view.vlp: port bounce3.trace.instances: buffer read Instance, joined
+projects/ray-cubes/view.vlp: port bounce3.trace.light: buffer read Light, joined
 projects/ray-cubes/view.vlp: port bounce3.trace.rays: buffer read Ray, joined
+projects/ray-cubes/view.vlp: port bounce3.trace.water: buffer read Water, joined
 projects/ray-cubes/view.vlp: port camera.camera: buffer written -, joined
 projects/ray-cubes/view.vlp: port camera.double_click: value read -, joined
 projects/ray-cubes/view.vlp: port camera.eye: value read vec3, joined
@@ -803,21 +803,10 @@ projects/ray-cubes/view.vlp: port camera.near: value read float, joined
 projects/ray-cubes/view.vlp: port camera.target: value read vec3, joined
 projects/ray-cubes/view.vlp: port camera.turn: value read -, joined
 projects/ray-cubes/view.vlp: port camera.up: value read vec3, joined
-projects/ray-cubes/view.vlp: port floor.color: value read vec3, joined
-projects/ray-cubes/view.vlp: port floor.cube: buffer written Cube, joined
-projects/ray-cubes/view.vlp: port floor.extent: value read float, joined
-projects/ray-cubes/view.vlp: port floor.mirror: value read float, joined
-projects/ray-cubes/view.vlp: port floor.tiles: value read float, joined
-projects/ray-cubes/view.vlp: port grid.columns: value read uint, joined
-projects/ray-cubes/view.vlp: port grid.cubes: buffer written Cube, joined
-projects/ray-cubes/view.vlp: port grid.side: value read float, joined
-projects/ray-cubes/view.vlp: port grid.spacing: value read float, joined
-projects/ray-cubes/view.vlp: port join.cubes: buffer read Cube, joined
-projects/ray-cubes/view.vlp: port join.floor: buffer read Cube, joined
-projects/ray-cubes/view.vlp: port join.scene: buffer written Cube, joined
+projects/ray-cubes/view.vlp: port lamp.breath: value read float, joined
 projects/ray-cubes/view.vlp: port lamp.center: value read vec3, joined
 projects/ray-cubes/view.vlp: port lamp.color: value read vec3, joined
-projects/ray-cubes/view.vlp: port lamp.frames_per_turn: value read uint, joined
+projects/ray-cubes/view.vlp: port lamp.frames_per_loop: value read uint, joined
 projects/ray-cubes/view.vlp: port lamp.light: buffer written Light, joined
 projects/ray-cubes/view.vlp: port lamp.radius: value read float, joined
 projects/ray-cubes/view.vlp: port meter.gathered: buffer read vec4, joined
@@ -830,6 +819,11 @@ projects/ray-cubes/view.vlp: port rays.camera: buffer read Camera, joined
 projects/ray-cubes/view.vlp: port rays.gathered: buffer written vec4, joined
 projects/ray-cubes/view.vlp: port rays.rays: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port rays.size: value read uvec2, joined
+projects/ray-cubes/view.vlp: port rings.cubes: buffer written Cube, joined
+projects/ray-cubes/view.vlp: port rings.inner: value read float, joined
+projects/ray-cubes/view.vlp: port rings.open: value read float, joined
+projects/ray-cubes/view.vlp: port rings.side: value read float, joined
+projects/ray-cubes/view.vlp: port rings.spacing: value read float, joined
 projects/ray-cubes/view.vlp: port screen.picture: image read Texture, joined
 projects/ray-cubes/view.vlp: port screen.pixel: image written -
 projects/ray-cubes/view.vlp: port sky.after: buffer written vec4, joined
@@ -838,13 +832,18 @@ projects/ray-cubes/view.vlp: port sky.rays: buffer read Ray, joined
 projects/ray-cubes/view.vlp: port smooth.after: buffer written vec4, joined
 projects/ray-cubes/view.vlp: port smooth.before: buffer read vec4, joined
 projects/ray-cubes/view.vlp: port smooth.size: value read uvec2, joined
+projects/ray-cubes/view.vlp: port spin.frames_per_loop: value read uint, joined
 projects/ray-cubes/view.vlp: port spin.moved: buffer written Cube, joined
 projects/ray-cubes/view.vlp: port spin.rest: buffer read Cube, joined
-projects/ray-cubes/view.vlp: port spin.speed: value read float, joined
 projects/ray-cubes/view.vlp: port tone.exposure: value read float, joined
 projects/ray-cubes/view.vlp: port tone.gathered: buffer read vec4, joined
 projects/ray-cubes/view.vlp: port tone.picture: image written Image, joined
 projects/ray-cubes/view.vlp: port tone.size: value read uvec2, joined
+projects/ray-cubes/view.vlp: port water.color: value read vec3, joined
+projects/ray-cubes/view.vlp: port water.frames_per_loop: value read uint, joined
+projects/ray-cubes/view.vlp: port water.mirror: value read float, joined
+projects/ray-cubes/view.vlp: port water.water: buffer written Water, joined
+projects/ray-cubes/view.vlp: port water.waves: value read float, joined
 projects/ray-cubes/view.vlp: three frames -> done
 projects/triangles/triangle-compute/view.vlp: a schedule, ok true, 2 nodes
 projects/triangles/triangle-compute/view.vlp: after them, node raster: cooks false, runs true

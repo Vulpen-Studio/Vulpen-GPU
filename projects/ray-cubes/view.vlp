@@ -1,15 +1,17 @@
-# Mirror cubes, ray traced, as a chain of small nodes, a file or two each: each does one
-# step and hands what it made to the next through a connection, a buffer that stays on the
-# GPU. The scene: camera, the library's part; lamp, the one light; grid lays the cubes
-# out, spin moves them, floor makes one flat cube more, join lists them all, place works
-# out each one's frame, one unit cube instanced. Then rays casts a ray a pixel, and each
-# bounce, a group of four, traces where its rays meet a cube, shadows the hits, shades
-# them and sends the rays on mirrored to the next bounce. sky gives the rays still going
-# the sky, smooth smooths its edges, tone puts the light on the frame, screen shows it,
-# and meter reads it back.
-# The shared code is in shared/, what the connections carry in contracts/. Run
-# ./run.sh --ray-cubes, then type `param set spin speed 0` to hold the cubes, `param set
-# camera frames_per_turn 0` the camera, or `meter read` for the light at eight spots.
+# One light over dark water, ray traced, as a chain of small nodes, a file or two each:
+# each does one step and hands what it made to the next through a connection, a buffer that
+# stays on the GPU. The scene: camera, the library's part; lamp, the one light, a ball that
+# shines; water, which mirrors it; rings lays the mirror cubes out round it, spin turns and
+# rocks them on the water, place works out each one's frame, one unit cube instanced. Then
+# rays casts a ray a pixel, and each bounce, a group of four, traces what its rays meet,
+# shadows the hits, shades them and sends the rays on mirrored to the next bounce. sky
+# gives the rays still going the sky, smooth smooths its edges, tone puts the light on the
+# frame, screen shows it, and meter reads it back.
+# lamp, water and spin each come round in frames_per_loop frames, so the picture loops with
+# no seam while the camera is still. The shared code is in shared/, what the connections
+# carry in contracts/. Run ./run.sh --ray-cubes, then type `param set spin frames_per_loop
+# 0` to hold the cubes, `param set camera frames_per_turn 0` the camera, or `meter read`
+# for the light at eight spots.
 # On a slow GPU, cast a quarter of the rays, in five lines: `param set rays size 960,540`,
 # `node set rays invocations=518400`, then `param set smooth size 960,540` and the same
 # for tone and meter, which read the picture by its size. About three times as fast.
@@ -22,10 +24,10 @@ version = 1
 # too. lens, how far the picture is from the eye, so the longer, the narrower the view.
 [node "camera"]
 recipe = camera@655397f4
-param  = target=0,0.6,0
-param  = eye=14,6.6,0
+param  = target=0,0.8,0
+param  = eye=13,2.6,0
 param  = up=0,1,0
-param  = lens=1.8
+param  = lens=2.6
 param  = turn=ball
 param  = frames_per_turn=3600
 param  = near=0.01
@@ -34,37 +36,37 @@ param  = double_click=home
 param  = glide_speed=0
 param  = ground_margin=0.5
 
+# The light, in the middle, over the water: color is how bright the ball is to look at,
+# white being 1, and breath the share of it that comes and goes.
 [node "lamp"]
 invocations = 1
-param       = center=0,7,0
-param       = color=1.1,1.05,0.95
-param       = radius=5
-param       = frames_per_turn=1800
+param       = center=0,1.7,0
+param       = color=45,37,27
+param       = radius=0.45
+param       = breath=0.1
+param       = frames_per_loop=360
 
-# A cube an invocation, columns a row: 64 cubes, 8 rows of 8. spin moves each of grid's
+[node "water"]
+invocations = 1
+param       = color=0.01,0.035,0.05
+param       = mirror=0.02
+param       = waves=1
+param       = frames_per_loop=360
+
+# A cube an invocation, the first the nearest to the lamp; spin moves each of rings'
 # cubes, so it runs as many invocations as rest brings.
-[node "grid"]
-invocations = 64
-param       = columns=8
-param       = spacing=1.6
-param       = side=0.8
+[node "rings"]
+invocations = 32
+param       = inner=2.6
+param       = spacing=1.4
+param       = open=0.2
+param       = side=1.15
 
 [node "spin"]
 invocations = rest
-param       = speed=1
+param       = frames_per_loop=360
 
-[node "floor"]
-invocations = 1
-param       = color=0.85,0.85,0.82
-param       = extent=10
-param       = tiles=20
-param       = mirror=0.15
-
-# Grid's cubes and the floor: one more invocation than spin's, the last taking the floor;
-# place as many as scene brings, a cube each, the count every trace and shadow tests.
-[node "join"]
-invocations = 65
-
+# As many as scene brings, a cube each, the count every trace and shadow tests.
 [node "place"]
 invocations = scene
 
@@ -87,9 +89,8 @@ invocations = hits
 
 [node "bounce1.shade"]
 invocations = hits
-param       = ambient=0.1
-param       = shine=0.6
-param       = sharpness=48
+param       = ambient=0.02
+param       = mist=0.06
 
 [node "bounce1.reflect"]
 invocations = hits
@@ -105,9 +106,8 @@ invocations = hits
 
 [node "bounce2.shade"]
 invocations = hits
-param       = ambient=0.1
-param       = shine=0.6
-param       = sharpness=48
+param       = ambient=0.02
+param       = mist=0.06
 
 [node "bounce2.reflect"]
 invocations = hits
@@ -123,9 +123,8 @@ invocations = hits
 
 [node "bounce3.shade"]
 invocations = hits
-param       = ambient=0.1
-param       = shine=0.6
-param       = sharpness=48
+param       = ambient=0.02
+param       = mist=0.06
 
 [node "bounce3.reflect"]
 invocations = hits
@@ -158,27 +157,28 @@ to   = rays.camera
 
 [connection "light"]
 from = lamp.light
+to   = bounce1.trace.light
 to   = bounce1.shadow.light
 to   = bounce1.shade.light
+to   = bounce2.trace.light
 to   = bounce2.shadow.light
 to   = bounce2.shade.light
+to   = bounce3.trace.light
 to   = bounce3.shadow.light
 to   = bounce3.shade.light
 
+[connection "water"]
+from = water.water
+to   = bounce1.trace.water
+to   = bounce2.trace.water
+to   = bounce3.trace.water
+
 [connection "rest"]
-from = grid.cubes
+from = rings.cubes
 to   = spin.rest
 
-[connection "moved"]
-from = spin.moved
-to   = join.cubes
-
-[connection "ground"]
-from = floor.cube
-to   = join.floor
-
 [connection "scene"]
-from = join.scene
+from = spin.moved
 to   = place.scene
 
 [connection "instances"]

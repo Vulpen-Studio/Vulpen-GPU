@@ -14,7 +14,7 @@ by hand, it takes the caller's (VK_DRIVER_FILES). A row's bytes follow zlib's to
 compresses it: a machine whose zlib packs otherwise, as zlib-ng does, writes them anew.
 
 With --hero-avif, run by hand, it records the hero's animation instead: the hero scene
-with the cubes turning, frame by frame, encoded by ffmpeg into docs/images/hero.avif. With
+as it moves, frame by frame, encoded by ffmpeg into docs/images/hero.avif. With
 --by-hand, it takes instead the pictures no build takes, whose bytes differ from run to
 run, as what each node costs; run it on lavapipe (VK_DRIVER_FILES), as the build would.
 
@@ -200,43 +200,44 @@ CLEAR = ["input key down control", "input key down l", "input key up l",
 # the inside of the node its nodes are in.
 INSIDE_IDE = ["view switch ide", *panels("maximize", "graph", desk=IDE),
               f"ide: param set {IDE}.graph.graph inside ide", "ide: focus"]
-# Ray-cubes held still: the cubes, the camera and the lamp each where it is at frame 0,
+# Ray-cubes held still: the camera and the nodes that loop each where it is at frame 0,
 # however many frames the lines before took, so it draws alike on every run (C01).
-HELD = ["param set spin speed 0", "param set camera frames_per_turn 0",
-        "param set lamp frames_per_turn 0"]
+LOOPING = ("lamp", "water", "spin")
+HELD = ["param set camera frames_per_turn 0",
+        *(f"param set {node} frames_per_loop 0" for node in LOOPING)]
 # Each picture, by its file's name, and the lines that make it, from where the scene
 # before left the ide. Whatever turns is held still, and each ends with no focus, so no
 # caret blinks: the picture is the same at whatever frame it is taken. No line shows an
 # absolute path, which names the copy, a new folder each run. The sizes and the text's
 # zoom are for the README's column, about 880 pixels wide, so the text reads there.
-# The cover: a node's C++, its class from the top, beside the project's graph and what it
-# draws, wide, the tree panel hidden. The text small enough that a narrow editor shows
-# the code's width, the graph and the project wider; the wheel over the output panel
+# The cover: the lamp's whole shader beside the project's graph and the light it makes,
+# wide, the tree panel hidden. The text small enough that a narrow editor shows the
+# code's width, the graph low, the project the largest; the wheel over the output panel
 # zooms the project in until it fills the panel's width, so no bars show beside it, the
-# cubes kept in view. With interact on, the project takes the wheel, so the scene turns
-# it off for that, as the button under the panel does, and on again. The editor's wheel
-# moves 3 rows a step, so -49.67 steps bring Camera.cpp's class, at row 150, to the top.
+# lamp and its path on the water kept in view. With interact on, the project takes the
+# wheel, so the scene turns it off for that, as the button under the panel does, and on
+# again.
 WIDE = "2400x860"
-HERO_LINES = [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Camera.cpp"),
-              *typed("info camera"), *panels("hide", "terminal", "tree", desk=RAYS),
-              *ratio("top", 0.4, RAYS), *ratio("side", 0.46, RAYS), *zoom_out(7),
-              *fit(1682, 193, 13, 2400), "ide: zoom reset", *zoom(5),
+HERO_LINES = [*CLEAR, *typed("view load ray-cubes"), *HELD, *typed("open Lamp.comp"),
+              *panels("hide", "terminal", "tree", desk=RAYS),
+              *ratio("top", 0.35, RAYS), *ratio("side", 0.38, RAYS), *zoom_out(7),
+              *fit(1620, 152, 14, 2400), "ide: zoom reset", *zoom(5),
               "ide: param unset ide.panes interact",
-              *scroll(500, 400, -49.67, 2400), *scroll(1680, 717, 8.5, 2400),
+              *scroll(1620, 635, 7.7, 2400),
               "ide: param set ide.panes interact yes"]
 HERO = {"hero": [*HERO_LINES, "ide: focus"]}
 # The hero's animation, docs/images/hero.avif, which the README shows over hero.png where
-# a browser plays AVIF: the same scene with the cubes turning at the speed ray-cubes'
-# manifest gives them, recorded a frame at a time for the loop and a seam after it. The
-# seam crossfades into the loop's start, as the cubes' turns share no period to end it
-# on. Its bytes differ from run to run, as the recording starts at a frame the lines'
+# a browser plays AVIF: the same scene moving, the camera still, recorded a frame at a
+# time for one loop, after which every node that loops is as it was, so its end meets its
+# start. Its bytes differ from run to run, as the recording starts at a frame the lines'
 # timing sets, and an AV1 encoder's differ by its version and the CPU. So no build makes
 # it: a person runs --hero-avif when the hero's scene, or what it shows, changes.
-HERO_LOOP = {"hero": [*HERO_LINES, "param set spin speed 1", "ide: focus"]}
 LOOP_RATE = 60                # frames a second, as a project runs by default
 LOOP_FRAMES = 6 * LOOP_RATE
-SEAM_FRAMES = LOOP_RATE
-AV1_CRF = 30                  # about 1.2 MB for the loop
+HERO_LOOP = {"hero": [*HERO_LINES,
+                      *(f"param set {node} frames_per_loop {LOOP_FRAMES}" for node in LOOPING),
+                      "ide: focus"]}
+AV1_CRF = 26                  # about 1 MB for the loop
 AV1_PRESET = 6                # SVT-AV1's trade of time for size
 
 
@@ -305,20 +306,19 @@ TILES = {
 # home fits it, and its picture has the text three steps smaller, for its bars.
 # A hide lets the terminal's nodes go, so the command line's picture shows it again first.
 # The manifest's nodes past its opening comments and its first connections: the
-# editor's wheel moves 3 rows a step, so these steps bring row 134, sky's, to the top.
-MANIFEST_ROWS = -44.34
+# editor's wheel moves 3 rows a step, so these steps bring row 133, sky's, to the top.
+MANIFEST_ROWS = -44.00
 # Ray-cubes' graph in three rows, so it fills the square beside the manifest: what feeds
 # the bounces, the bounces, then what draws their light; at zoom 1, on the ground's lines.
 MANIFEST_GRAPH = """\
 place camera = 24 72
 place lamp = 24 192
-place grid = 24 288
-place floor = 24 384
+place water = 24 288
+place rings = 24 384
 place /view.vlp = 24 480
 place spin = 192 72
 place rays = 192 168
-place join = 384 72
-place place = 552 72
+place place = 384 72
 place bounce1 = 24 600
 place bounce2 = 336 600
 place bounce3 = 648 600
@@ -731,21 +731,16 @@ def save(image: Path, data: bytes) -> None:
 
 
 def avif(picture: Path, into: Path) -> bytes:
-    """The recorded frames as an animated AVIF that loops. It starts a seam's length in,
-    and over its last seam the frames recorded past the loop crossfade into the first
-    ones, after which it starts again, so its end meets its start."""
+    """The recorded frames as an animated AVIF that loops: in 10 bits, as AV1 smooths a
+    night sky into bands in 8, and with one key frame, as each redraws the water's grain."""
     if shutil.which("ffmpeg") is None:
         sys.exit("--hero-avif needs ffmpeg, built with SVT-AV1 (libsvtav1), on the PATH")
-    pattern, seam_s = recorded(picture, LOOP_FRAMES + SEAM_FRAMES), SEAM_FRAMES / LOOP_RATE
     out = into / "hero.avif"
     encoded = subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y",
-         "-framerate", f"{LOOP_RATE}", "-start_number", f"{SEAM_FRAMES + 1}", "-i", pattern,
-         "-framerate", f"{LOOP_RATE}", "-start_number", "1", "-t", f"{seam_s}", "-i", pattern,
-         "-filter_complex", f"xfade=transition=fade:duration={seam_s}:"
-         f"offset={(LOOP_FRAMES - SEAM_FRAMES) / LOOP_RATE},format=yuv420p",
-         "-c:v", "libsvtav1", "-preset", f"{AV1_PRESET}", "-crf", f"{AV1_CRF}",
-         "-loop", "0", out], capture_output=True, text=True)
+         "-framerate", f"{LOOP_RATE}", "-i", recorded(picture, LOOP_FRAMES),
+         "-pix_fmt", "yuv420p10le", "-c:v", "libsvtav1", "-preset", f"{AV1_PRESET}",
+         "-crf", f"{AV1_CRF}", "-g", f"{LOOP_FRAMES}", "-loop", "0", out], capture_output=True, text=True)
     if encoded.returncode != 0:
         sys.exit(f"ffmpeg could not encode the hero's loop:\n{encoded.stderr}")
     return out.read_bytes()
@@ -753,8 +748,7 @@ def avif(picture: Path, into: Path) -> bytes:
 
 def write_hero_avif(binary: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="vulpen-images-") as folder:
-        picture = take(binary, Run(HERO_LOOP, size=WIDE), Path(folder),
-                       LOOP_FRAMES + SEAM_FRAMES)["hero"]
+        picture = take(binary, Run(HERO_LOOP, size=WIDE), Path(folder), LOOP_FRAMES)["hero"]
         save(IMAGES / "hero.avif", avif(picture, Path(folder)))
 
 

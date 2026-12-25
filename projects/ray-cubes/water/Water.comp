@@ -1,0 +1,22 @@
+// The water the cubes float on, its waves a loop long.
+
+// "And the earth was without form, and void; and darkness was upon the face of the deep.
+// And the Spirit of God moved upon the face of the waters." Genesis 1:2
+#include "baseclasses/GpuLayout.glsl"
+#include "contracts/Water.glsl"
+#include "shared/Loop.glsl"
+
+layout(local_size_x = 1) in; // one water, one invocation
+
+layout(set = 1, binding = 0) uniform Pass {
+  vec3 color;           // a param: its body's
+  float mirror;         // a param: how much it mirrors head on
+  float waves;          // a param: how steep its waves are; 0 for a still mirror
+  uint frames_per_loop; // a param: frames until its waves are as they were; 0 holds them
+  WatersOut water;      // a connection: to every bounce's trace
+} pass;
+
+void main() {
+  pass.water.at[0] = Water(vec4(pass.color, pass.mirror),
+                           vec4(pass.waves, loop_phase(pass.frames_per_loop), 0.0, 0.0));
+}
