@@ -153,6 +153,11 @@ constexpr std::string_view focus_command = "focus";
 // the mark of rows unseen as a turn done does.
 constexpr std::string_view unseen_mark = "*";
 constexpr std::string_view asks_mark = " (asks)";
+// While a conversation's claude works, the # of its tab turns through these, as strokes
+// of the # taken away and put back, each turn_frames, so a row of tabs shows which work,
+// and none changes its width. Not > or @, which mean a prompt and a file.
+constexpr std::string_view turning_marks = "#=-+";
+constexpr std::uint64_t turn_frames = 30; // 0.5 s each at the run's default 60 a second
 // Past the most bytes the line a problem's fix label begins takes, its rows are cut.
 constexpr std::size_t fix_most = 1000;
 // Seconds between two readings of the ids param's files, however often the view binds.
@@ -999,8 +1004,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "above it, while a node works: the node, then each of its "
                      "conversations working, as #3, whose rows "
                      "show under its name and mark, with what its turn wrote so far "
-                     "after =, as #3=2.1k, shown beside the time as 2.1k tokens; alone, "
-                     "takes them away");
+                     "after =, as #3=2.1k, shown beside the time as 2.1k tokens, and "
+                     "whose tab turns its # meanwhile; alone, takes them away");
     _asks =
         node.command("type asks [<value>...]",
                      "marks the tab of each conversation that asks the person, while "
@@ -1251,6 +1256,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void in_window(VP::Cook &frame) {
     fit(0);
     _frame = frame.index();
+    if (!_working.empty() && _frame % turn_frames == 0)
+      name_tab();
     // The same files are read again after a bind too, as they may hold other rows, but
     // not at every edit of a drag, which binds the view anew each frame.
     if (_ids_due && (!_ids_read || frame.seconds() - *_ids_read >= ids_every))
@@ -2197,16 +2204,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // number and its name, as #3 reddit post, the number first so a row of tabs lines up
   // by what a line names each by, then what it is about; marked while its claude asks
   // the person, and while rows came to it behind another tab, that mark last, which its
-  // turn done lights, and its claude asking.
+  // turn done lights, and its claude asking. Its # turns while its claude works, and
+  // stands still while it asks, as it then waits on the person.
   std::string chat_label(std::size_t chat, bool unseen) const {
     const auto named = _chat_names.find(chat);
-    return std::format(
-        "{}{}{}",
+    std::string label =
         named == _chat_names.end()
             ? chat_line(chat)
-            : std::format("{}{} {}", conversation_mark, chat, named->second),
-        asks(chat) ? asks_mark : "",
-        unseen ? unseen_mark : "");
+            : std::format("{}{} {}", conversation_mark, chat, named->second);
+    if (const std::size_t mark = label.find(conversation_mark);
+        mark != std::string::npos && !asks(chat) &&
+        std::ranges::find(_working, chat) != _working.end())
+      label[mark] = turning_marks[_frame / turn_frames % turning_marks.size()];
+    return label.append(asks(chat) ? asks_mark : "").append(unseen ? unseen_mark : "");
   }
 
   // Control with z takes the line's last edit back, and with shift too makes it again;
@@ -5502,9 +5512,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // too, its dots run on uncounted. The last of the chain hands it to every terminal.
   // A tab waits for the conversation it talks in alone, as its rows show there alone; the
   // own tab for the node too, and in the last of the chain for each conversation no
-  // terminal holds a tab of, whose rows come to it, as its dots bring it back.
+  // terminal holds a tab of, whose rows come to it, as its dots bring it back. The tab of
+  // each conversation named turns its #, whichever tab shows.
   void wait_for(const VP::View &view, std::span<const std::string_view> words) override {
     hold(view);
+    if (std::vector<std::size_t> working = chats_marked(words); working != _working) {
+      _working = std::move(working);
+      name_tab();
+    }
     each_tab([&](const Tab &tab) {
       std::vector<std::string> waited;
       std::vector<std::string> used;
@@ -5542,6 +5557,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return {word.substr(0, at), word.substr(std::min(at + 1, word.size()))};
   }
 
+  // The conversations the words after a node name, each by its mark, as #3 or #3=2.1k.
+  static std::vector<std::size_t> chats_marked(std::span<const std::string_view> words) {
+    std::vector<std::size_t> chats;
+    for (const std::string_view word : words.empty() ? words : words.subspan(1)) {
+      const std::string_view mark = mark_and_used(word).first;
+      if (const std::size_t chat =
+              mark.starts_with(conversation_mark) ? number_in(mark.substr(1)) : 0;
+          chat > 0)
+        chats.push_back(chat);
+    }
+    return chats;
+  }
+
   // Whether no terminal holds a tab of the conversation a mark names, as #3.
   bool unheld(const VP::View &view, std::string_view mark) const {
     const std::size_t chat =
@@ -5562,12 +5590,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The conversations whose tabs read (asks) from now, each named after the node, as #3;
   // alone, none. The last of the chain hands it to every terminal.
   void asks_for(std::span<const std::string_view> words) override {
-    std::vector<std::size_t> asking;
-    for (const std::string_view mark : words.empty() ? words : words.subspan(1))
-      if (const std::size_t chat =
-              mark.starts_with(conversation_mark) ? number_in(mark.substr(1)) : 0;
-          chat > 0)
-        asking.push_back(chat);
+    std::vector<std::size_t> asking = chats_marked(words);
     if (asking == _asking)
       return;
     _asking = std::move(asking);
@@ -5765,6 +5788,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::uint64_t _answered_in = 0;
   // The conversations whose claude asks the person, as type asks names them.
   std::vector<std::size_t> _asking;
+  std::vector<std::size_t> _working; // whose tabs turn their #, as type wait named them
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;

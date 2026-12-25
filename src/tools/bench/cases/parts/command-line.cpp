@@ -373,6 +373,37 @@ void cases(Bench &bench) {
       }
   });
 
+  // The tabs as claude works in two conversations, one of them named: the # of each turns
+  // while it works, all in step, stands still while its claude asks the person, and is
+  // its own again once its turn is done; no label changes its length by it.
+  bench.check("CommandLine.cpp/CommandLine::chat_label", [](Rows &rows) {
+    Seated terminal;
+    const auto tabs = [&](std::string_view when) {
+      std::string labels;
+      for (const VP_VIEW::Item &item : terminal.node.port<VP_VIEW::Items>("tabs"))
+        labels.append(labels.empty() ? "" : " | ").append(item.label);
+      rows.row(std::format("{} -> {}", when, labels));
+    };
+    const auto frames = [&](std::string_view when) {
+      for (const std::uint64_t frame : {29, 59, 89, 119}) {
+        terminal.node.cook.frame = frame;
+        terminal.framed();
+        tabs(std::format("{}, frame {}", when, frame + 1));
+      }
+    };
+    terminal.brought("type name <value>...", {"#5", "a", "#tag"});
+    tabs("none works");
+    terminal.brought("type wait [<value>...]", {"cli.agent", "#3", "#5=2.1k"});
+    frames("both work");
+    terminal.brought("type asks [<value>...]", {"cli.agent", "#3"});
+    frames("#3 asks");
+    terminal.brought("type asks [<value>...]", {});
+    terminal.brought("type wait [<value>...]", {"cli.agent", "#3"});
+    frames("#5 is done");
+    terminal.brought("type wait [<value>...]", {"cli.agent"});
+    frames("neither works");
+  });
+
   // Tab after ai # lists the conversations the line ai # answers, and no more of what ai
   // says; after digits those they begin, a number their words name aside; one that fits
   // alone is finished; and a # after another word is no conversation's.

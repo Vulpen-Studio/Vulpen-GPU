@@ -20,6 +20,25 @@ the desk of life, "life" current, a new one -> "life: ai /new"
 the desk of life, "life" current, ai -> sent ["life: ai #3 (typed at .)"]
 the desk of life, "life" current, status -> sent ["life: status (typed at .)"]
 
+## CommandLine.cpp/CommandLine::chat_label
+#3 asks, frame 120 -> terminal | ai #3 (asks) | #5 a #tag
+#3 asks, frame 30 -> terminal | ai #3 (asks) | =5 a #tag
+#3 asks, frame 60 -> terminal | ai #3 (asks) | -5 a #tag
+#3 asks, frame 90 -> terminal | ai #3 (asks) | +5 a #tag
+#5 is done, frame 120 -> terminal | ai #3 | #5 a #tag
+#5 is done, frame 30 -> terminal | ai =3 | #5 a #tag
+#5 is done, frame 60 -> terminal | ai -3 | #5 a #tag
+#5 is done, frame 90 -> terminal | ai +3 | #5 a #tag
+both work, frame 120 -> terminal | ai #3 | #5 a #tag
+both work, frame 30 -> terminal | ai =3 | =5 a #tag
+both work, frame 60 -> terminal | ai -3 | -5 a #tag
+both work, frame 90 -> terminal | ai +3 | +5 a #tag
+neither works, frame 120 -> terminal | ai #3 | #5 a #tag
+neither works, frame 30 -> terminal | ai #3 | #5 a #tag
+neither works, frame 60 -> terminal | ai #3 | #5 a #tag
+neither works, frame 90 -> terminal | ai #3 | #5 a #tag
+none works -> terminal | ai #3 | #5 a #tag
+
 ## CommandLine.cpp/CommandLine::chat_target, two desks
 current "", : type begin ai #3 -> cli.terminal holds "3" life.terminal holds "5"; sent []
 current "", : type begin ai #7 -> cli.terminal holds "3,7" life.terminal holds "5"; sent ["v: param set cli.terminal chats 3,7"]
