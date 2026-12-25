@@ -1,5 +1,6 @@
 #pragma once
 
+#include "contracts/Relation.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "Boxes.h"

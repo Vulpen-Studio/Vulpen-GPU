@@ -1,8 +1,8 @@
 #pragma once
 
+#include "contracts/Rect.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
-#include "contracts/Rect.h"
 #include "Boxes.h"
 #include "Layout.h"
 #include "Level.h"

@@ -1,25 +1,24 @@
-// The graph part's operator. It runs past 1000 lines (CPP12), as a class in the unnamed
-// namespace, so that two copies of the part never clash, keeps its methods to one file;
-// what needs none of its state lives in the headers beside it.
+// The graph part's operator: a class in the unnamed namespace, so that two copies of the
+// part never clash, which keeps its methods to one file. It holds what a person's hand,
+// keys and lines do to the graph; what each of those reads or sets stands in the headers
+// beside it.
 #include "Graph.h"
 #include "Stateless.h"
 
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/PanZoom.h"
 #include "shared/Presented.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <format>
-#include <iterator>
 #include <span>
 #include <stdexcept>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 // "I am the true vine, and my Father is the husbandman." John 15:1
@@ -89,52 +88,8 @@ void Graph::chain(VP::Bind &node) {
   _graphs = &node.output<VP_VIEW::Graphs>(graphs_port);
   *_graphs = _before ? *_before : VP_VIEW::Graphs{};
   _graphs->push_back(this);
-  if (!_head)
-    return;
-  _select = node.command("select [<node>...]",
-                         "selects nodes of the view the graph shows, views it hosts, or "
-                         "files and folders it shows, in place of those selected; with "
-                         "none, none");
-  _selected = node.command(
-      "selected",
-      "lists the nodes, views, files and folders the graph has selected, as a line names "
-      "each: a node or a view by its name, a file or a folder by its path");
-  _find = node.command("select find <value>...",
-                       "selects the next box the graph shows, after the one selected "
-                       "last, whose name or a row holds the words, joined by single "
-                       "blanks, whatever their case, as its find bar finds them; the "
-                       "graph stays where it is");
-  _cd = node.command("cd [<folder>]",
-                     "goes into a box the graph shows, a node's, a view's or a "
-                     "folder's, as a second press on it does, or into a folder by its "
-                     "path, showing the graph's panel; .. goes up a level, as , does, "
-                     "and / to the top; with none, says where the graph is, / at the "
-                     "top of the view vulpen started with; typed in a terminal's field "
-                     "and sent, moves that terminal's own folder alone, which its "
-                     "prompt shows and its lines count from, / back to the view's, and "
-                     "with none says where the terminal is");
-  _show = node.command("graph show <path>",
-                       "goes to the folder holding a file or a folder, by its path, as "
-                       "cd goes to a folder, and selects the box showing it there, in "
-                       "focus, showing the graph's panel");
-  _pin =
-      node.command("graph pin <port>",
-                   "keeps the image a node of the view shown makes, by node.port, in "
-                   "view in the output panel of the desk shown, under a tab of its own "
-                   "named for the node, live while the person works elsewhere, "
-                   "showing the panel; its close mark lets it go");
-  _preview = node.command("graph preview <port> [<value>]",
-                          "shows the image a node of the view shown makes, by node.port, "
-                          "behind the rows of the box showing the node, its own or the "
-                          "box of the node holding it, in place of what that box showed; "
-                          "or a file of a node, by its path, as tone/Tone.comp, or "
-                          "./Glow.frag beside the manifest, its rows a value names, as "
-                          "3-8, else from its first, in the editor's colors; given the "
-                          "one shown and no rows, hides it again");
-  _arrange = node.command("arrange",
-                          "lays out the boxes the graph shows as it does alone, letting "
-                          "go of where they were put and the sizes they were given "
-                          "there; control with z in the graph takes it back");
+  if (_head)
+    _commands.bind(node);
 }
 
 // The graph the chain's lines act on, as chain_target picks it: the one in focus, or
@@ -306,21 +261,21 @@ void Graph::command(VP::Call &call) {
   if (!shown)
     throw std::runtime_error(desk_left_out(_kind, _kind));
   VP_VIEW::Graph &here = *shown;
-  if (call.is(_arrange))
+  if (call.is(_commands.arrange))
     here.arrange(call);
-  else if (call.is(_find))
+  else if (call.is(_commands.find))
     here.find(call);
-  else if (call.is(_cd))
+  else if (call.is(_commands.cd))
     here.cd(call);
-  else if (call.is(_show))
+  else if (call.is(_commands.show))
     here.show_path(call);
-  else if (call.is(_pin))
+  else if (call.is(_commands.pin))
     here.pin(call);
-  else if (call.is(_preview))
+  else if (call.is(_commands.preview))
     here.preview(call);
-  else if (call.is(_select))
+  else if (call.is(_commands.select))
     here.select(call);
-  else if (call.is(_selected))
+  else if (call.is(_commands.selected))
     here.selected(call);
 }
 

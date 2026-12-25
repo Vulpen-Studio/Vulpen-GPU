@@ -1,10 +1,10 @@
 #pragma once
 
-#include "runtime/Operator.h"
-#include "runtime/View.h"
 #include "contracts/Item.h"
 #include "contracts/Place.h"
 #include "contracts/Relation.h"
+#include "runtime/Operator.h"
+#include "runtime/View.h"
 #include "shared/Connections.h"
 #include "Boxes.h"
 #include "Level.h"
@@ -15,7 +15,6 @@
 #include <filesystem>
 #include <format>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>

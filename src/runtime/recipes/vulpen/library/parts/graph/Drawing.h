@@ -1,5 +1,9 @@
 #pragma once
 
+#include "contracts/Curve.h"
+#include "contracts/Label.h"
+#include "contracts/Preview.h"
+#include "contracts/Rect.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Labels.h"

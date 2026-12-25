@@ -1,5 +1,6 @@
 #pragma once
 
+#include "contracts/Rect.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Presented.h"

@@ -1,23 +1,16 @@
 #pragma once
 
-#include "contracts/Curve.h"
 #include "contracts/Font.h"
 #include "contracts/GitStatus.h"
 #include "contracts/Graphs.h"
 #include "contracts/Item.h"
-#include "contracts/Label.h"
-#include "contracts/Palette.h"
 #include "contracts/Place.h"
-#include "contracts/Preview.h"
 #include "contracts/Rect.h"
 #include "contracts/Relation.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
-#include "shared/Labels.h"
-#include "shared/PanZoom.h"
 #include "Boxes.h"
-#include "Code.h"
-#include "Covered.h"
+#include "Commands.h"
 #include "Drawing.h"
 #include "Eye.h"
 #include "Going.h"
@@ -37,13 +30,10 @@
 #include "Tip.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <map>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -147,15 +137,8 @@ private:
   // The node whose inside the graph shows, in the view shown; with none, or one that view
   // does not hold, the top.
   std::string _inside;
-  VP::Command _select;
-  VP::Command _selected;
-  VP::Command _arrange;
-  VP::Command _find;
-  VP::Command _cd;
-  VP::Command _show;
-  VP::Command _pin;
-  VP::Command _preview;
-  std::string _pins; // the node keeping its desk's pins, as its pins param names it
+  Commands _commands; // the graph's, of the last of the chain alone
+  std::string _pins;  // the node keeping its desk's pins, as its pins param names it
   Panes _panes; // what the boxes show under their rows, as its previews param names it
   // The box whose image a drag with control moves, until the button is let go.
   std::size_t _panning = no_box;
