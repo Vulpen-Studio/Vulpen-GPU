@@ -1,0 +1,48 @@
+# The bloom component: levels, two blurs and a compositor: what is bright in a picture
+# glows past its edges, as in a lens. Its host connects one image to bright.picture and
+# add.first, one a draw renders into or the window of a view it hosts, as from = life:,
+# and add.canvas to an image part's picture, or to another effect. bright's black: the
+# tone from which light glows, 0 to 1; across's and down's radius: how far, a share of the
+# window's height, set alike for a round glow; add's amount: how strong, 0 for none. The
+# glow is made at 960 by 540, half of a 1080p window each way, to cost less; for a larger
+# window, set the canvas of bright, across and down to half of its size.
+[manifest]
+version = 1
+
+# "The wilderness and the solitary place shall be glad for them; and the desert shall
+# rejoice, and blossom as the rose." Isaiah 35:1
+
+[node "bloom"]
+
+[node "bloom.bright"]
+recipe = levels
+param  = canvas=960,540
+param  = black=0.7
+
+[node "bloom.across"]
+recipe = blur
+param  = canvas=960,540
+param  = radius=0.06
+
+[node "bloom.down"]
+recipe = blur
+param  = canvas=960,540
+param  = way=0,1
+param  = radius=0.06
+
+[node "bloom.add"]
+recipe = compositor
+param  = operation=add
+param  = amount=0.8
+
+[connection "bright"]
+from = bloom.bright.canvas
+to   = bloom.across.picture
+
+[connection "across"]
+from = bloom.across.canvas
+to   = bloom.down.picture
+
+[connection "glow"]
+from = bloom.down.canvas
+to   = bloom.add.second

@@ -34,6 +34,7 @@ projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26
 projects/wave/view.vlp: 2 nodes, 1 connections, words #9f7751dcb66012ca; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #ed22083ffe2edba1; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
 src/runtime/recipes/vulpen/ide/view.vlp: 63 nodes, 70 connections, words #07af91636c3cd2cb; kept [bar desks docking docking-marks docking-pointer fill font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 74 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/components/bloom/view.vlp: 5 nodes, 3 connections, words #70cbc540d3ab57e1; kept [blur compositor levels], read from 6 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/dock/view.vlp: 3 nodes, 1 connections, words #5a2d1bdf0ffef3ef; kept [rects split], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/file-tree/view.vlp: 6 nodes, 6 connections, words #21668a377656eb84; kept [folders glyphs list rects], read from 8 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/find-bar/view.vlp: 4 nodes, 3 connections, words #feb465cba71334d3; kept [command-line glyphs rects], read from 6 files; 0 folders no node's
