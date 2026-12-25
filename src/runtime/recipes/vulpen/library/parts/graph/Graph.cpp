@@ -1216,7 +1216,9 @@ void Graph::select_after(VP::CommandPort &commands,
 bool Graph::context(VP::Cook &frame) {
   std::string kind;
   std::vector<std::string> names;
-  if (const std::size_t at = under(_pointer).box; at != no_box) {
+  _hovered = under(_pointer);
+  curves_under(_pointer); // where this press is, which may come in the frame of its move
+  if (const std::size_t at = _hovered.box; at != no_box) {
     std::string name;
     std::tie(kind, name) = menu_of(frame, at, true);
     names.push_back(std::move(name));
