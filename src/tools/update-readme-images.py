@@ -243,105 +243,150 @@ AV1_CRF = 26                  # about 1 MB for the loop
 AV1_PRESET = 6                # SVT-AV1's trade of time for size
 
 
-# The terminal tile moves, the one of the three that does: from a cleared prompt, each line
-# typed a stroke a picture and answered, the last answer held, and then the loop starts
-# again at the cleared prompt, as control+l would clear it. The caret stays: it shows whole
-# for 30 frames after a key reaches it (Caret.h), so these pictures are taken 12 frames
-# after their last key, which runs in the picture's own frame, not the run's 300, which
-# also keeps the release build's pictures step short. The cleared prompt's key is the
-# chord's last let go: sent apart from its picture, it was 30 frames before it or not as
-# the machine drew, and the caret showed there now and then. They are the last of their
-# run, so no scene after them takes that wait.
+# The pictures that move are typed: from a cleared prompt, each line a stroke a picture and
+# answered, the last answer held, and then the loop starts again at the cleared prompt, as
+# control+l would clear it. The caret stays: it shows whole for 30 frames after a key
+# reaches it (Caret.h), so these pictures are taken 12 frames after their last key, which
+# runs in the picture's own frame, not the run's 300, which also keeps the release build's
+# pictures step short. The cleared prompt's key is the chord's last let go: sent apart from
+# its picture, it was 30 frames before it or not as the machine drew, and the caret showed
+# there now and then. A scene after them that waits for a level's curves asks for the
+# run's 300 again.
 TYPING_WAIT = 12
+SHORT_WAIT = f": param set cli.snapshot wait {TYPING_WAIT}"
+LONG_WAIT = f": param set cli.snapshot wait {SETTLE_FRAMES}"
 STROKE_MS = 120          # a key a picture, about as fast as a hand types
 BEFORE_ENTER_MS = 600
 ANSWERED_MS = 2000       # an answer read before the next line is typed
 HELD_MS = 5000           # the last answer, before the loop clears it
 CLEARED_MS = 1200
+Scenes = dict[str, list[str | tuple[str, ...]]]
 
 
-def typing(lines: list[str]) -> tuple[dict[str, list[str | tuple[str, ...]]],
-                                      tuple[int, ...]]:
-    """The terminal's pictures, each a stroke or an enter, and how long each shows."""
-    scenes: dict[str, list[str | tuple[str, ...]]] = {
-        "terminal-0": [*panels("maximize", "editor", desk=RAYS),
-                       *panels("maximize", "terminal", desk=RAYS),
-                       f"ide: focus {RAYS}.terminal.command-line",
-                       f": param set cli.snapshot wait {TYPING_WAIT}", *park(0),
-                       *CLEAR[:-1], (CLEAR[-1],)]}
+def typing(name: str, first: list[str], lines: list[str],
+           settle: int = 0) -> tuple[Scenes, tuple[int, ...]]:
+    """A terminal's pictures, named and numbered on, and how long each shows: the cleared
+    prompt, after the lines that lay its window out, then a stroke or an enter each. After
+    an enter, settle lines that change nothing pass before its picture, for an answer that
+    takes frames to show, as a file an editor reads again."""
+    scenes: Scenes = {f"{name}-0": [*first, SHORT_WAIT, *park(0), *CLEAR[:-1], (CLEAR[-1],)]}
     delays = [CLEARED_MS]
     for line in lines:
         for stroke in strokes(line):
-            scenes[f"terminal-{len(scenes)}"] = [(f"input text {stroke}",)]
+            scenes[f"{name}-{len(scenes)}"] = [(f"input text {stroke}",)]
             delays.append(STROKE_MS)
         delays[-1] = BEFORE_ENTER_MS
-        scenes[f"terminal-{len(scenes)}"] = ["input key down enter",
-                                             ("input key up enter",)]
+        scenes[f"{name}-{len(scenes)}"] = ["input key down enter", *[SHORT_WAIT] * settle,
+                                           ("input key up enter",)]
         delays.append(ANSWERED_MS)
     delays[-1] = HELD_MS
     return scenes, tuple(delays)
 
 
-TERMINAL, TERMINAL_DELAYS = typing(["ls", "info rays"])
-# Three squares side by side: the graph, a shader and the terminal, each given the window.
-# The menubar hides first, as a drag on its divider does: at the zoom the squares' text
-# reads at, it runs past their width, and the desk tabs at its end would cover its
-# buttons. A switch of extras keeps every box where it shows, so arrange lays the
-# bounce's own boxes out to fill the square.
-TILES = {
-    "tile-graph": ["ide: param set ide.menubar.bar size 0", *CLEAR, "view load ray-cubes",
-                   *HELD, "cd bounce1",
-                   *panels("maximize", "graph", desk=RAYS),
-                   f"ide: param set {RAYS}.graph.graph extras no",
-                   *arrange(f"{RAYS}.graph.graph"), *pause(5), *zoom_out(2),
-                   *fit(600, 586, 3, 1200), "ide: zoom reset", *zoom(9), "ide: focus"],
-    "tile-code": [*panels("maximize", "graph", desk=RAYS), "cd ..", "open Rays.comp",
-                  *panels("maximize", "editor", desk=RAYS), "ide: focus"],
-    **TERMINAL,
+# A value changed by hand in the editor, and taken back: the caret after it, shift and left
+# select it a character a picture, the new one is typed over it, which marks the file's tab
+# as changed, and is held; then control+z takes each stroke back, the last one the value
+# as it was, selected, with the tab's mark gone, so the loop's end meets its start. Nothing
+# is saved, so the project the copy holds stays as it is.
+SELECTED_MS = 500
+EDITED_MS = 2600
+UNDO = ["input key down control", "input key down z", "input key up z"]
+
+
+def editing(name: str, first: list[str], old: str, new: str) -> tuple[Scenes, tuple[int, ...]]:
+    """The editor's pictures, named and numbered on, and how long each shows: the file as
+    the lines before leave it, the caret after the first old it holds, then old selected,
+    new typed in its place, and each stroke taken back."""
+    scenes: Scenes = {f"{name}-0": [*first, SHORT_WAIT, *park(0), f"ide: find {old}",
+                                    "input key down right", ("input key up right",)]}
+    delays = [CLEARED_MS]
+    for at in range(len(old)):
+        scenes[f"{name}-{len(scenes)}"] = [*(["input key down shift"] if at == 0 else []),
+                                           "input key down left", ("input key up left",)]
+        delays.append(STROKE_MS)
+    delays[-1] = SELECTED_MS
+    for at, stroke in enumerate(new):
+        scenes[f"{name}-{len(scenes)}"] = [*(["input key up shift"] if at == 0 else []),
+                                           (f"input text {stroke}",)]
+        delays.append(STROKE_MS)
+    delays[-1] = EDITED_MS
+    for _ in new:
+        scenes[f"{name}-{len(scenes)}"] = [*UNDO, ("input key up control",)]
+        delays.append(STROKE_MS)
+    delays[-1] = SELECTED_MS
+    return scenes, tuple(delays)
+
+
+TERMINAL, TERMINAL_DELAYS = typing(
+    "terminal", [*panels("maximize", "editor", desk=RAYS),
+                 *panels("maximize", "terminal", desk=RAYS),
+                 f"ide: focus {RAYS}.terminal.command-line"], ["ls", "info rays"])
+# The editor's square comes after the graph's, whose box hides its picture first, so the
+# project runs no longer under the squares that do not show it.
+CODE, CODE_DELAYS = editing(
+    "code", ["graph preview tone.picture", *panels("maximize", "graph", desk=RAYS),
+             "open Lamp.comp", *panels("maximize", "editor", desk=RAYS),
+             f"ide: focus {RAYS}.editor.text"],
+    "1.0", "2.0")
+# Three squares side by side, each given the window, and each moving: the graph, a box of
+# it showing the picture its node makes and hiding it again, as graph preview does by
+# turns; a shader, a value of it changed by hand; and the terminal, typed. The menubar
+# hides first, as a drag on its divider does: at the zoom the squares' text reads at, it
+# runs past their width, and the desk tabs at its end would cover its buttons.
+# The graph's square shows ray-cubes' last nodes, where the light gathered becomes the
+# picture: a drag on the ground brings tone's box from where home shows it to the square's
+# middle, and the text's zoom then grows the graph about it. The picture in the box needs
+# the project run, a frame of it a while on a CPU, so it is taken a second of frames after
+# its line, not the run's 300.
+PREVIEW_WAIT = 60
+PREVIEW = {
+    "graph-0": ["ide: param set ide.menubar.bar size 0", *CLEAR, "view load ray-cubes",
+                *HELD, *panels("maximize", "graph", desk=RAYS),
+                f"ide: param set {RAYS}.graph.graph extras no",
+                *arrange(f"{RAYS}.graph.graph"), *pause(5),
+                "input pointer 700 1000", "input button down left",
+                "input pointer 249 1034", "input button up left", *zoom(9),
+                *scroll(600, 500, 5, 1200), "ide: focus"],
+    "graph-1": [f": param set cli.snapshot wait {PREVIEW_WAIT}",
+                "graph preview tone.picture", "ide: focus"],
 }
-# The sections' pictures: the manifest beside its graph, the project in the whole window,
-# the command line, the repository's top in the graph, and the ide inside its own graph.
-# Ray-cubes is held from the perform picture on, as the hold's lines show in the manifest
-# the editor holds. The manifest's graph shows no extras, in the rows MANIFEST_GRAPH places
-# it in, from home, so it fills its square; the repository's top, in the same graph, shows
-# none either, so no file or folder named from a dot. The ide's is too wide for its area, so
-# home fits it, and its picture has the text three steps smaller, for its bars.
-# A hide lets the terminal's nodes go, so the command line's picture shows it again first.
-# The manifest's nodes past its opening comments and its first connections: the
-# editor's wheel moves 3 rows a step, so these steps bring row 131, sky's, to the top.
-MANIFEST_ROWS = -43.34
-# Ray-cubes' graph in three rows, so it fills the square beside the manifest: what feeds
-# the bounces, the bounces, then what draws their light; at zoom 1, on the ground's lines.
-MANIFEST_GRAPH = """\
-place camera = 24 72
-place lamp = 24 192
-place water = 24 288
-place rings = 24 384
-place /view.vlp = 24 480
-place spin = 192 72
-place rays = 192 168
-place place = 384 72
-place bounce1 = 24 600
-place bounce2 = 336 600
-place bounce3 = 648 600
-place sky = 24 960
-place smooth = 216 960
-place meter = 216 1056
-place tone = 408 960
-place screen = 624 960
-"""
+PREVIEW_DELAYS = (1600, 2600)  # hidden, then shown
+TILES = {**PREVIEW, **CODE, **TERMINAL}
+# How a wire is made, a run of its own, moving: triangle-compute, the smallest project
+# whose wire carries an image, held still, its manifest in the editor beside its graph
+# over its picture, the terminal under them. It starts with the wire taken away and the
+# manifest saved so: the screen's box marked, as it samples no image, and its picture
+# black. Then connect is typed, and the wire and the picture show; then view save, and the
+# manifest in the editor gains the connection, as the editor reads a file again that was
+# written under it. The hold shows in the manifest too, as view save writes the graph.
+TC = "ide.desks.triangle-compute"
+WIRE, WIRE_DELAYS = typing(
+    "wire", [*CLEAR, "view load triangle-compute", "param set raster frames_per_turn 0",
+             "open", *panels("hide", "tree", desk=TC), *ratio("top", 0.44, TC),
+             *ratio("side", 0.33, TC), *ratio("dock", 0.68, TC), *zoom(4),
+             f"ide: focus {TC}.terminal.command-line", *typed("disconnect canvas"),
+             *typed("view save"), *[SHORT_WAIT] * 4],
+    ["connect raster.canvas screen.picture", "view save"], settle=4)
+# The command line, typed, in the sections' run: the terminal alone in the window, as
+# ./run.sh --cli gives it alone at a terminal.
+CLI, CLI_DELAYS = typing(
+    "cli", ["ide: mode edit", "ide: zoom reset", *zoom(5),
+            *panels("show", "terminal", desk=RAYS), *panels("maximize", "terminal", desk=RAYS),
+            f"ide: focus {RAYS}.terminal.command-line"], ["help", "ls", "info rays"])
+# The sections' pictures: the project in the whole window, the command line, the
+# repository's top in the graph, and the ide inside its own graph. Ray-cubes is held from
+# the perform picture on, its graph at home first, so each level shown later fits its
+# area. The repository's top shows no extras, so no file or folder named from a dot. The ide's is too wide for its area, so home fits it, and its picture has the
+# text three steps smaller, for its bars. A hide lets the terminal's nodes go, so the
+# command line's pictures show it again first.
 DETAILS = {
-    "manifest": [*CLEAR, "view load ray-cubes", "open",
-                 *panels("hide", "output", "terminal", "tree", desk=RAYS),
-                 f"ide: param set {RAYS}.graph.graph extras no", *home(RAYS), *zoom(3),
-                 *scroll(480, 540, MANIFEST_ROWS, 1920), "ide: focus"],
-    "perform": [*HELD, "ide: mode perform"],
-    "cli": ["ide: mode edit", "ide: zoom reset", *zoom(5),
-            *panels("show", "terminal", desk=RAYS),
-            *panels("maximize", "terminal", desk=RAYS),
-            f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("help"),
-            *typed("ls"), *typed("info rays"), "ide: focus"],
-    "graph-repository": [*panels("maximize", "terminal", "graph", desk=RAYS), *zoom_out(7),
+    "perform": [*CLEAR, "view load ray-cubes",
+                *panels("hide", "output", "terminal", "tree", desk=RAYS),
+                f"ide: param set {RAYS}.graph.graph extras no", *home(RAYS), "ide: focus",
+                *HELD, "ide: mode perform"],
+    **CLI,
+    "graph-repository": [LONG_WAIT, "ide: focus",
+                         *panels("maximize", "terminal", "graph", desk=RAYS), *zoom_out(7),
                          f"ide: param set {RAYS}.graph.graph extras no",
                          *graph("../../"), *pause(60), *fit(960, 560, 1, 1920),
                          "ide: zoom reset", *zoom(5), "ide: focus"],
@@ -444,13 +489,15 @@ CLOSING = {"closing": ["view load life", LIFE_AT_REST, "param set engine generat
                        "param set camera eye 0,0,-2.3", "ide: mode perform",
                        "ide: focus"]}
 CLOSING_SIZE = (2400, 864)  # the most the snapshot reads at this width
-README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"),
-                           Run(DETAILS,
-                               files={"projects/ray-cubes/.vulpen/graph.ini": MANIFEST_GRAPH}),
-                           Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
+README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), Run(WIRE),
+                           Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
                            Run(GRAPHS, size="340x300"),
                            Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE))),
-                  {"tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
+                  {"tile-graph": Animation(tuple(PREVIEW), PREVIEW_DELAYS),
+                   "tile-code": Animation(tuple(CODE), CODE_DELAYS),
+                   "tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
+                   "wire": Animation(tuple(WIRE), WIRE_DELAYS),
+                   "cli": Animation(tuple(CLI), CLI_DELAYS),
                    "dive": Animation(tuple(DIVE), 2200)},
                   {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28),
                    "strip-closing": Row(("closing",), bottom=CLOSING_SIZE[1] // 2)})

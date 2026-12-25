@@ -111,9 +111,9 @@ param set meter size 960,540
 ## How it works
 
 <p align="center">
-  <img src="docs/images/tile-graph.png" alt="The graph inside the first bounce of the ray-cubes example: trace, shadow, shade and reflect, and the wires between them" width="32%" />
-  <img src="docs/images/tile-code.png" alt="Rays.comp, the compute shader that casts a ray a pixel in the ray-cubes example, its pass block's connections from the camera and to the first bounce" width="32%" />
-  <img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" width="32%" />
+  <img src="docs/images/tile-graph.png" alt="Animated: the last nodes of the ray-cubes example in the graph, smooth, tone and screen, the box of tone showing the picture it makes, then hiding it again" width="32%" />
+  <img src="docs/images/tile-code.png" alt="Animated: Lamp.comp, the compute shader of the light in the ray-cubes example, in the editor, a value in its main changed by hand, then taken back" width="32%" />
+  <img src="docs/images/tile-terminal.png" alt="Animated: the terminal, ls and info rays typed and answered on the ray-cubes example" width="32%" />
 </p>
 
 - **Programs are graphs.** A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
@@ -167,8 +167,8 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 <a id="wire"></a>
 ## Wire them as a graph
 
-![The manifest of the ray-cubes example, at its last nodes and first connections, beside the graph it makes, in three rows](docs/images/manifest.png)
-*A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's.*
+![Animated: in the triangle-compute example, connect typed in the terminal joins raster's canvas to screen's picture, and the wire shows in the graph and the triangle in the output panel; then view save, and the manifest in the editor gains the connection](docs/images/wire.png)
+*A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's: `connect` makes one while the project runs, and `view save` writes it into the manifest.*
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
 - **Data stays on the GPU** from node to node, until C++ reads it back.
@@ -234,7 +234,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 <a id="run"></a>
 ## Run it anywhere
 
-![The terminal: help, then ls and info on a project](docs/images/cli.png)
+![Animated: the terminal, help, then ls and info rays typed and answered on a project](docs/images/cli.png)
 *`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window: batch compute, tests, scripts and agents need no display.*
 
 - **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, and replay a session saved with `log save` to the same graph.
