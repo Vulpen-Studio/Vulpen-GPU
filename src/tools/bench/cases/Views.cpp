@@ -910,6 +910,8 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, a view beside taking the window",
                                "Views.cpp/frames, a view woken as a frame cooks",
                                "Views.cpp/frames, views closed and where lines go",
+                               "Views.cpp/frames, what the window shows does not rest",
+                               "Views.cpp/frames, two views taking one window",
                                "Views.cpp/frames, unsaved work over a restart",
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
