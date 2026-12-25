@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Only Desks.cpp includes this header, so what it holds stays in the unnamed namespace of
@@ -162,7 +163,12 @@ std::vector<Part> parts_of(std::string_view line, std::span<const Member> member
   if (words.size() >= 4 && words[0] == "connect") {
     const std::vector<std::string> from = need({}, words[2]);
     std::vector<Part> parts;
+    bool before = false; // said of the reader after it
     for (const std::string_view reader : std::span(words).subspan(3)) {
+      if (!before && reader == VP::before_word) {
+        before = true;
+        continue;
+      }
       std::vector<std::string> needs = need(from, reader);
       auto part = std::ranges::find(parts, needs, &Part::needs);
       if (part == parts.end()) {
@@ -170,7 +176,9 @@ std::vector<Part> parts_of(std::string_view line, std::span<const Member> member
                          .line = std::format("connect {} {}", words[1], words[2])});
         part = std::prev(parts.end());
       }
-      part->line.append(1, ' ').append(reader);
+      part->line.append(1, ' ')
+          .append(std::exchange(before, false) ? std::format("{} ", VP::before_word) : "")
+          .append(reader);
     }
     return parts;
   }
@@ -400,7 +408,9 @@ std::string kept_text(const VP::View &own,
     std::string ends;
     for (const VP::Endpoint &to : connection.to)
       if (here(to) || (from_here && !in_desks(to)))
-        ends.append(1, ' ').append(marks.end(to));
+        ends.append(1, ' ')
+            .append(to.before ? std::format("{} ", VP::before_word) : "")
+            .append(marks.end(to));
     if (!ends.empty())
       text.append("connect ")
           .append(marks.connection(connection.name))

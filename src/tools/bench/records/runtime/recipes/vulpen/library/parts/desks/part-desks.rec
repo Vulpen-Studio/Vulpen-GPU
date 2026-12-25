@@ -1,0 +1,13 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/desks/Desks.cpp and src/runtime/recipes/vulpen/library/parts/desks/Kept.h, a call each (src/tools/bench/bench.py).
+
+## Kept.h/kept_text
+"connect {desk}.trail ide.desks.{desk}.sim.points ide.desks.{desk}.trail.now before ide.desks.{desk}.trail.last"
+"node add ide.desks.{desk}.sim"
+"node add ide.desks.{desk}.trail"
+
+## Kept.h/parts_of
+"connect @.loop ide.panes.out before ide.desks.@.graph.last ide.desks.@.output.in before ide.panes.last" -> "connect @.loop ide.panes.out before ide.desks.@.graph.last" ["graph"]; "connect @.loop ide.panes.out ide.desks.@.output.in" ["output"]; "connect @.loop ide.panes.out before ide.panes.last" []
+"connect @.shown ide.desks.@.graph.out ide.desks.@.output.in ide.panes.in ide.desks.@.output.again" -> "connect @.shown ide.desks.@.graph.out ide.desks.@.output.in ide.desks.@.output.again" ["graph", "output"]; "connect @.shown ide.desks.@.graph.out ide.panes.in" ["graph"]
+"connect before ide.panes.out before ide.panes.before" -> "connect before ide.panes.out before ide.panes.before" []
+"node remove keep ide.desks.@.output" -> "node remove keep ide.desks.@.output" ["output"]
+"param set ide.desks.@.graph.graph heat gpu" -> "param set ide.desks.@.graph.graph heat gpu" ["graph"]

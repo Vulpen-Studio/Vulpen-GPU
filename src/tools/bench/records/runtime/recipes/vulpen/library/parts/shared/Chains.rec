@@ -1,5 +1,9 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/shared/Chains.h, a call each (src/tools/bench/bench.py).
 
+## Chains.h/a reader of the frame before
+closed: ["connect wave.graphs ide.desks.wave.graph.graph.graphs ide.desks.life.graph.graph.before before ide.trail.last"]
+spliced: ["disconnect life.graph2-graphs", "connect life.graph2-graphs ide.desks.life.graph2.graph.graphs ide.desks.life.graph3.graph.before before ide.trail.last", "connect life.graph3-graphs ide.desks.life.graph3.graph.graphs ide.desks.life.graph.graph.before"]
+
 ## Chains.h/chain_closing
 cli's desk by the dockings: ["node remove keep ide.desks.cli"] -> heads ["ide.desks.life.docking", "ide.room.docking"]
 cli's graph: ["node remove keep ide.desks.cli.graph"] -> heads ["ide.desks.life.graph.graph"]

@@ -173,7 +173,7 @@ void connect(Edit &edit, const VP::Connection &connection) {
   std::string line =
       std::format("connect {} {}", connection.name, connection.from.text());
   for (const VP::Endpoint &to : connection.to)
-    line += ' ' + to.text();
+    line += ' ' + to.reader_text();
   send(edit, line);
 }
 

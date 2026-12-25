@@ -144,7 +144,7 @@ inline std::vector<std::string> chain_splicing(const VP::View &view,
     for (const VP::Endpoint &to : in->to)
       line += to.node == before && to.port == before_port
                   ? std::format(" {}.{}", member, before_port)
-                  : " " + to.text();
+                  : " " + to.reader_text();
     lines = {std::format("disconnect {}", in->name), std::move(line)};
   }
   lines.push_back(
@@ -187,7 +187,7 @@ std::vector<std::string> chain_closing(const VP::View &view,
     for (const VP::Endpoint &to :
          out ? std::span(out->to) : std::span<const VP::Endpoint>())
       if (!gone(to.node) && (beside(kept) || (to.port == before_port && to.node == next)))
-        readers.append(1, ' ').append(to.text());
+        readers.append(1, ' ').append(to.reader_text());
     if (handing && !readers.empty())
       lines.push_back(
           std::format("connect {} {}.{}{}", handing->name, kept, port, readers));

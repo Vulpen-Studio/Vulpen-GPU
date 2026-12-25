@@ -412,7 +412,7 @@ class Panes final : public VP::Operator {
                     const std::vector<VP::Endpoint> &to) const {
     std::string line = std::format("{}: connect {} {}", _view, name, from);
     for (const VP::Endpoint &end : to)
-      line += " " + end.text();
+      line += " " + end.reader_text();
     commands.send(line);
   }
 

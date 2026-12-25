@@ -175,11 +175,11 @@ private:
       lines.push_back(std::format("node remove keep {}", node.name));
       std::string line = std::format("connect {} {}", room->name, room->from.text());
       for (const VP::Endpoint &to : staying.area)
-        line += ' ' + to.text();
+        line += ' ' + to.reader_text();
       lines.push_back(std::move(line));
       line = std::format("connect {} {}", tabs->name, staying.tabs.text());
       for (const VP::Endpoint &to : tabs->to)
-        line += ' ' + to.text();
+        line += ' ' + to.reader_text();
       lines.push_back(std::move(line));
     }
     for (const std::string &line : lines)

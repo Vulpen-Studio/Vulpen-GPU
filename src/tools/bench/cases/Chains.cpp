@@ -388,6 +388,32 @@ void cases(Bench &bench) {
           "{}: {}", what, ran(view, lines, dockings, every_docking(), rows.names())));
     }
   });
+
+  // A reader of the frame before beside the chain's own keeps its word in the lines that
+  // name the connection again, without which its loop would be refused (F-389).
+  bench.check("Chains.h/a reader of the frame before", [](Rows &rows) {
+    View view = desks();
+    for (Connection &each : view.connections)
+      if (std::ranges::any_of(each.to, [](const Endpoint &to) {
+            return to.port == before_port && within(to.node, "ide.desks.life");
+          }))
+        each.to.push_back({.node = "ide.trail", .port = "last", .before = true});
+    rows.row(std::format("spliced: {}",
+                         show(chain_splicing(view,
+                                             "ide.desks.life.graph3.graph",
+                                             graphs,
+                                             "ide.desks.life.graph.graph",
+                                             "life.graph3-graphs"),
+                              rows.names())));
+    const std::vector<std::string> members =
+        chain_to(view, chain_head(view, "ide.desks.wave.graph.graph", graphs));
+    const std::vector<std::string> going{"ide.desks.life.graph2"};
+    rows.row(std::format(
+        "closed: {}",
+        show(chain_closing(
+                 view, members, graphs, going, [](std::string_view) { return true; }),
+             rows.names())));
+  });
 }
 
 } // namespace VP::bench
