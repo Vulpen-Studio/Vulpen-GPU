@@ -114,6 +114,8 @@ constexpr std::string_view aside_name = "aside-";
 // waits for either; and the words their bridge's verbs are.
 constexpr std::string_view remote_word = "remote";
 constexpr std::string_view back_word = "back";
+// What brings a conversation of another desk into this one, after its number.
+constexpr std::string_view here_word = "here";
 // What the bridge writes after a line the person allowed, as a quit asks them first.
 constexpr std::string_view allowed_mark = "allowed";
 // The lines that take a step back and make it again, which a person's setting is held by.
@@ -274,7 +276,8 @@ class Agent final : public VP::Operator {
         "asks Claude Code the words, on the person's own login: it answers here and may "
         "run lines here as typed, each a step undo takes back; ai alone says what it "
         "does, every way to use it, its settings and the conversations held here, each "
-        "by its number, 30 days after it was last asked in; ai #<n> with words asks in "
+        "by its number, 30 days after it was last asked in, this desk's first and those "
+        "of each other desk under what they are about; ai #<n> with words asks in "
         "conversation n, and alone goes back to it, in the desk it began in, and says "
         "what ai alone does, or starts it where none is held; ai # lists this desk's "
         "conversations alone; ai /<command> runs any of Claude Code's own commands");
@@ -349,6 +352,9 @@ class Agent final : public VP::Operator {
       return clear(call, only);
     if (rest.empty() && word == "fork")
       return fork(call, only);
+    if (rest.empty() && word == here_word) // go_to takes it after a number
+      throw std::runtime_error("ai /here takes a conversation of another desk by its "
+                               "number, as `ai #3 /here`; `ai` lists them");
     if (word == "remove" && !rest.empty() &&
         std::ranges::all_of(
             rest, [](std::string_view each) { return range_named(each).has_value(); }))
@@ -408,8 +414,8 @@ class Agent final : public VP::Operator {
   }
 
   // ai alone: what claude does now in each conversation it works in, each way to use it,
-  // each setting with the line that changes it, and the conversations held here, the one
-  // the desk goes on in marked.
+  // each setting with the line that changes it, and the conversations held here, this
+  // desk's first and the one it goes on in marked.
   void card(VP::Call &call) const {
     const std::size_t number = current(call);
     begin(call, number);
@@ -452,36 +458,58 @@ class Agent final : public VP::Operator {
                              "outside vulpen.",
                              chat->session,
                              number));
-    const std::vector<Conversation> held = _held.held(call.files());
-    if (!held.empty())
-      call.reply("");
-    list_rows(call, held);
+    for (const auto &[heads, held] : by_desk(call)) {
+      if (!held.empty())
+        call.reply("");
+      if (!heads.empty())
+        call.reply(heads);
+      list_rows(call, held, heads.empty() ? listed_most : others_most);
+    }
   }
 
-  // ai #: the conversations this desk opens, listed as ai alone lists all of them, and
+  // ai #: the conversations this desk opens, listed as ai alone lists them first, and
   // nothing else, which Tab after ai # shows too. Those of another desk are left out, as
   // their lines are refused here.
   void list(VP::Call &call) const {
-    const std::string desk = desk_of(call);
-    std::vector<Conversation> held = _held.held(call.files());
-    std::erase_if(held, [&](const Conversation &each) {
-      return !in_another_desk(call, each.number, each, desk).empty();
-    });
+    const std::vector<Conversation> held = by_desk(call).front().second;
     if (held.empty())
       call.reply("no conversation is held in this desk; `ai <words>` starts one");
-    list_rows(call, held);
+    list_rows(call, held, listed_most);
   }
 
-  // Conversations a row each, the one the desk goes on in marked.
-  void list_rows(VP::Call &call, std::span<const Conversation> held) const {
+  // The conversations held, by the desk each is in, newest first: this desk's under no
+  // heading, though it holds none, then each other's under what they are about and the
+  // line that goes there, the desk asked in last first.
+  std::vector<std::pair<std::string, std::vector<Conversation>>>
+  by_desk(VP::Call &call) const {
+    const std::string here = desk_of(call);
+    std::vector<std::pair<std::string, std::vector<Conversation>>> desks(1);
+    for (Conversation &each : _held.held(call.files())) {
+      const std::optional<Away> away = elsewhere(call, each.number, each, here);
+      const std::string heads =
+          away ? std::format("{}; `{}` goes there:", away->about, away->line)
+               : std::string();
+      auto desk = std::ranges::find(
+          desks, heads, &std::pair<std::string, std::vector<Conversation>>::first);
+      if (desk == desks.end())
+        desk = desks.insert(desk, {heads, {}});
+      desk->second.push_back(std::move(each));
+    }
+    return desks;
+  }
+
+  // Conversations, the newest a row each, at most so many, and the one the desk goes on
+  // in marked.
+  void
+  list_rows(VP::Call &call, std::span<const Conversation> held, std::size_t most) const {
     std::vector<std::size_t> answering;
     for (const Chat *const chat : _chats.all())
       if (chat->answering)
         answering.push_back(chat->number);
     std::vector<std::string> names; // each listed one's own, as ai /name gave it
-    for (const Conversation &each : held.first(std::min(held.size(), listed_most)))
+    for (const Conversation &each : held.first(std::min(held.size(), most)))
       names.push_back(_held.setting(call.files(), each.number, name_setting));
-    for (const std::string &row : rows_of(held, current(call), answering, names))
+    for (const std::string &row : rows_of(held, current(call), answering, names, most))
       call.reply(row);
   }
 
@@ -517,7 +545,8 @@ class Agent final : public VP::Operator {
   // new one, held from now as ai /new holds one, which the desk goes on in from now, and
   // the words after the number are asked in; its log shows again under the answer, as
   // the next look prints it, where none of it showed since this run began. One that began
-  // in another desk stays there, and the line is refused, naming the one that goes there.
+  // in another desk stays there, and the line is refused, naming the one that goes there
+  // and the one that brings it here.
   // Alone, it answers as ai alone does, so an empty line in a conversation's tab, which
   // sends it, shows the card, as the same line typed elsewhere does.
   void
@@ -526,10 +555,22 @@ class Agent final : public VP::Operator {
       throw std::runtime_error("conversations count from #1; `ai` lists them");
     const std::string desk = desk_of(call);
     const std::optional<Conversation> found = _held.find(call.files(), number);
-    if (_retyped != number)
-      if (const std::string refusal = in_another_desk(call, number, found, desk);
-          !refusal.empty())
-        throw std::runtime_error(refusal);
+    const std::optional<Away> away =
+        _retyped == number ? std::nullopt : elsewhere(call, number, found, desk);
+    if (words.size() == 1 &&
+        words[0].substr(words[0].starts_with(own_mark) ? 1 : 0) == here_word)
+      return bring_here(call, number, found, away);
+    if (away)
+      throw std::runtime_error(
+          std::format("#{} is {}; `{}` goes there, `{} {}{} {}{}` brings it here",
+                      number,
+                      away->about,
+                      away->line,
+                      ai_word,
+                      conversation_mark,
+                      number,
+                      own_mark,
+                      here_word));
     // A number none holds starts one only alone: with words after it, as #12 fails on
     // main typed in a conversation's tab, it is their first word, which would be asked
     // in a conversation made for it, without what they were about (F-405).
@@ -553,35 +594,80 @@ class Agent final : public VP::Operator {
     call.reply(std::format("started #{}; `ai <words>` asks in it", number));
   }
 
-  // Why a conversation opens in no desk but its own, with the line that goes there: view
-  // switch, or view load of a project that closed, which brings its desk and its tab back
-  // with it. Empty in its own desk; for one no run kept the desk of; and for one whose
-  // project is gone, renamed or never kept, as nothing brings that desk back: it goes on
-  // in the desk it is opened in, and stays there from then.
-  std::string in_another_desk(VP::Call &call,
-                              std::size_t number,
-                              const std::optional<Conversation> &found,
-                              std::string_view here) const {
+  // The desk a conversation is in, where that is not the one asked from, as a row says
+  // what it is about, and the line that goes there: view switch, or view load of a
+  // project that closed, which brings its desk and its tab back with it. None for one of
+  // this desk; for one no run kept the desk of; and for one whose project is gone,
+  // renamed or never kept, as nothing brings that desk back: it goes on in the desk it is
+  // opened in, and stays there from then.
+  struct Away {
+    std::string about; // as about life
+    std::string line;
+    std::string desk;
+    bool open = true; // whether that desk's view is hosted, so its terminals are there
+  };
+
+  std::optional<Away> elsewhere(VP::Call &call,
+                                std::size_t number,
+                                const std::optional<Conversation> &found,
+                                std::string_view here) const {
     const Chat *const held = _chats.find(number);
     const std::optional<Where> where = held    ? std::optional(held->where)
                                        : found ? _held.where(call.files(), number)
                                                : std::nullopt;
     if (!where)
-      return {};
+      return std::nullopt;
     const std::string desk = desk_of(call, where->desk);
     if (desk == here)
-      return {};
+      return std::nullopt;
     if (desk.empty())
-      return std::format("#{} is the start view's; `view switch` goes there", number);
+      return Away{.about = "the start view's", .line = "view switch"};
     if (call.view(desk))
-      return std::format(
-          "#{} is about {}; `view switch {}` goes there", number, desk, desk);
-    return loads(*where) ? std::format("#{} is about {}, which is closed; `{}` opens it "
-                                       "there",
-                                       number,
-                                       desk,
-                                       load_line(*where))
-                         : std::string();
+      return Away{.about = std::format("about {}", desk),
+                  .line = std::format("view switch {}", desk),
+                  .desk = desk};
+    if (!loads(*where))
+      return std::nullopt;
+    return Away{.about = std::format("about {}, which is closed", desk),
+                .line = load_line(*where),
+                .desk = desk,
+                .open = false};
+  }
+
+  // ai #<n> /here: a conversation of another desk belongs to this one from now, as the
+  // person says so, and its next turn acts here, in this folder. Its tab comes with its
+  // rows, where a terminal of its desk showed them in this run; else its log shows again.
+  // Not while claude answers in it, as that turn's lines and rows are its desk's.
+  void bring_here(VP::Call &call,
+                  std::size_t number,
+                  const std::optional<Conversation> &found,
+                  const std::optional<Away> &away) {
+    if (!found)
+      throw std::runtime_error(
+          std::format("no conversation #{} is held here; `ai` lists them", number));
+    if (!away) {
+      begin(call, go_on(call, number, found->session, desk_of(call)).number);
+      return call.reply(std::format("#{} is in this desk already", number));
+    }
+    if (const Chat *const chat = _chats.find(number); chat && chat->answering)
+      throw std::runtime_error(std::format(
+          "claude answers in #{}, {}; it can come here once that turn is done",
+          number,
+          away->about));
+    refuse_remote(call.files(), number);
+    const bool window = takes(call.commands(), begin_usage);
+    const bool comes =
+        away->open && _chats.showed(window ? away->desk : std::string(), number);
+    Chat &chat = go_on(call, number, found->session, desk_of(call));
+    chat.replay = comes ? 0 : chat.said.rows().size();
+    chat.welcome = window && !comes && chat.said.rows().empty();
+    chat.where.folder =
+        std::filesystem::path(call.resolved(".")).lexically_normal().string();
+    chat.where.view = view_about(call);
+    _held.keep_where(call.files(), number, chat.where);
+    begin(call, number);
+    call.reply(std::format(
+        "brought #{} into this desk, where it stays; it was {}", number, away->about));
   }
 
   // Whether the manifest of a conversation's closed project is still there to load.

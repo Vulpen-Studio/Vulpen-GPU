@@ -35,7 +35,7 @@ struct Chat {
   // The view its lines go to, where the person last asked in it, empty for the start
   // view, whose conversation's lines go to the view lines go to now, and the folder they
   // count their paths from; and the desk it began in, whose terminals show its rows and
-  // its tab, which it stays in.
+  // its tab, which it stays in till ai /here.
   Where where;
   bool came = false; // whether its desk went on in it since the last look
   Said said;

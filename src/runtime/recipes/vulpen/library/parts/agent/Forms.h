@@ -37,8 +37,9 @@ constexpr std::array<Form, 3> forms{
      {"ai #<n> [<words>]",
       "asks in conversation n; alone, goes back to it and shows the card, as ai "
       "alone does, its log after it where this view showed none of it; a number none "
-      "holds starts one"}}};
-constexpr std::array<Form, 22> options{
+      "holds starts one, and one of another desk is refused with the line that goes "
+      "there"}}};
+constexpr std::array<Form, 23> options{
     {{"ai /new", "starts a new conversation beside this one, in a window in its own tab"},
      {"ai /clear",
       "clears claude's context of the conversation, so its next turns cost less: claude "
@@ -51,6 +52,9 @@ constexpr std::array<Form, 22> options{
      {"ai /end",
       "turns the terminal tab talking in the conversation back into the terminal, its "
       "rows kept, or closes a tab ai /new opened; ai #<n> goes back to it"},
+     {"ai /here",
+      "brings a conversation of another desk into this one with its tab, as ai #3 /here, "
+      "where it stays from then; not while claude answers in it"},
      {"ai /name <value>",
       "names the conversation, a word its tab reads after its number, as #3 docking, "
       "and ai's list before its first words; default names it by those words again; "

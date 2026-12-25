@@ -34,6 +34,7 @@ struct Talk {
   SandboxFiles files;
   FakeProcesses processes;
   std::size_t logged = 0; // bytes of conversation #1's log looked at so far
+  std::vector<std::string> replied; // what the line typed last answered, whole
 
   // The views hosted: the start view, and the project life while a case has it open.
   std::map<std::string, View, std::less<>> views;
@@ -89,6 +90,7 @@ struct Talk {
     call.process_port = &processes;
     try {
       node->called(call);
+      replied = call.replies;
       return "answered " + show(call.replies, rows.names());
     } catch (...) {
       return thrown();
@@ -235,6 +237,86 @@ void cases(Bench &bench) {
     rows.row("the start view, life closed -> " + talk.typed({"#"}, rows));
     Files::remove(talk.place / "projects/life/view.vlp");
     rows.row("the start view, life gone -> " + talk.typed({"#"}, rows));
+  });
+
+  // ai alone lists the conversations by their desks: this one's first, then each other's
+  // under the line that goes there, a closed project's too, the newest three a row each.
+  bench.check("Agent.cpp/Agent::by_desk", [](Rows &rows) {
+    Talk talk(rows);
+    talk.life(true);
+    std::size_t step = 0;
+    const auto listed = [&](std::string_view what, std::string_view view) {
+      talk.typed({}, rows, view);
+      std::vector<std::string> &card = talk.replied; // from the row after the settings
+      card.erase(card.begin(), std::ranges::find_if(card, [](const std::string &row) {
+                                 return row.starts_with("tools ");
+                               }) + 1);
+      rows.row(std::format("{} {} -> {}", ++step, what, joined(card, " / ")));
+    };
+    listed("none yet", "");
+    for (int each = 0; each < 5; ++each)
+      talk.typed({"/new"}, rows, "life");
+    listed("the start view, none its own", "");
+    talk.typed({"/new"}, rows);
+    listed("the start view", "");
+    listed("life", "life");
+    talk.life(false);
+    listed("the start view, life closed", "");
+    Files::remove(talk.place / "projects/life/view.vlp");
+    listed("the start view, life gone", "");
+  });
+
+  // ai #<n> /here brings a conversation of another desk into this one with its tab, for
+  // good, a closed project's too; not while claude answers in it. Its log prints again
+  // where its desk closed, as its tab brings no rows then.
+  bench.check("Agent.cpp/Agent::bring_here", [](Rows &rows) {
+    for (const bool closed : {false, true}) {
+      Talk talk(rows);
+      talk.commands.listed = {"type begin [<value>...]"};
+      talk.life(true);
+      talk.typed({"/new"}, rows, "life");
+      Files::save(talk.held("1.log"), "> ai so\nan answer\n");
+      talk.start(0);
+      std::size_t step = 0;
+      const auto at = [&](std::vector<std::string> words, std::string_view view) {
+        std::this_thread::sleep_for(look_every);
+        talk.commands.sent.clear();
+        const std::string answer = talk.typed(words, rows, view);
+        const std::string sent = show(talk.commands.sent, rows.names());
+        talk.node->cooked(); // which prints the log of one whose tab brings none
+        rows.row(std::format("life {} {:02} {}, ai {} -> {}; sent {}",
+                             closed ? "closed" : "open",
+                             ++step,
+                             view.empty() ? "the start view" : view,
+                             joined(words, " "),
+                             words.size() == 1 && answer.starts_with("answered")
+                                 ? std::string("answered")
+                                 : answer,
+                             sent));
+      };
+      at({"#1"}, "life");
+      if (closed)
+        talk.life(false);
+      at({"#1"}, "");
+      at({"#1", "/here"}, "");
+      at({"#1", "/here"}, "");
+      at({"#1"}, "");
+      if (closed)
+        talk.life(true);
+      at({"#1"}, "life");
+      at({"#1", "here"}, "life");
+      talk.typed({"so"}, rows, "life");
+      rows.skip(); // the clock in its receipt
+      at({"#1", "/here"}, "");
+      at({"#9", "/here"}, "");
+      at({"/here"}, "");
+      // One never asked in, there and back, shows what it is for where no tab brought it.
+      at({"/new"}, "");
+      at({"#2", "/here"}, "life");
+      if (closed)
+        talk.life(false);
+      at({"#2", "/here"}, "");
+    }
   });
 
   // What a job was to ask in a conversation whose project closed meanwhile waits, saying

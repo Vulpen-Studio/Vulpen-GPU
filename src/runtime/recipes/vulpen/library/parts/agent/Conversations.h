@@ -55,8 +55,10 @@ constexpr std::array<std::string_view, 7> held_extensions{log_extension,
                                                           where_extension,
                                                           remote_extension,
                                                           asks_extension};
-// The card lists the newest each a row, and the rest by their numbers.
+// The card lists the newest each a row, and the rest by their numbers; fewer of each
+// other desk's, so this desk's stay in sight.
 constexpr std::size_t listed_most = 8;
+constexpr std::size_t others_most = 3;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
 constexpr char range_mark = '-';        // between the first and last of a range, as 1-20
 
@@ -79,8 +81,8 @@ struct Conversation {
 
 // Where a conversation is: the view its lines go to, where a person last asked in it,
 // empty for the start view, and the folder their paths count from, where ai was typed;
-// the view whose desk it began in and stays in, empty for the start view's, and that
-// view's manifest, which says whether one closed can be loaded again.
+// the view whose desk it began in and stays in till ai /here, empty for the start view's,
+// and that view's manifest, which says whether one closed can be loaded again.
 struct Where {
   std::string view;
   std::string folder;
@@ -197,9 +199,10 @@ std::string ago(std::int64_t moment) {
 std::vector<std::string> rows_of(std::span<const Conversation> held,
                                  std::size_t current,
                                  std::span<const std::size_t> answering,
-                                 std::span<const std::string> names) {
+                                 std::span<const std::string> names,
+                                 std::size_t most) {
   std::vector<std::string> rows;
-  const std::size_t listed = std::min(held.size(), listed_most);
+  const std::size_t listed = std::min(held.size(), most);
   for (std::size_t at = 0; at < listed; ++at) {
     const Conversation &each = held[at];
     const std::string named = at < names.size() && !names[at].empty()
