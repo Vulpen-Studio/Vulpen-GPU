@@ -1,0 +1,18 @@
+# The blur part: one shader node with no C++; it blurs its picture along one way and hands
+# the result on as canvas, so two of them, one across and one down, make a soft round blur
+# at the cost of two lines of pixels each, not of a disk. way: 1,0 across, 0,1 down;
+# radius: how far it reaches, a share of the window's height, 0 for none. Its host
+# connects an image to the first's picture, the first's canvas to the second's picture,
+# and the second's canvas to what shows it. canvas: its size in pixels, the window's when
+# left out; at half the window's a blur reads about an eighth as much, and a wide one
+# looks the same.
+[manifest]
+version = 1
+
+# "And he looked up, and said, I see men as trees, walking." Mark 8:24
+
+[node "blur"]
+invocations = 65536
+param       = way=1,0
+param       = radius=0.02
+image       = canvas=R32G32B32A32_SFLOAT

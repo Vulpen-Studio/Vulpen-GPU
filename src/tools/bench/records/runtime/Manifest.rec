@@ -48,6 +48,7 @@ src/runtime/recipes/vulpen/library/components/text-area/view.vlp: 4 nodes, 3 con
 src/runtime/recipes/vulpen/library/components/tooltip/view.vlp: 4 nodes, 3 connections, words #c77721cf2078d17d; kept [glyphs list rects], read from 6 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/agent/view.vlp: 1 nodes, 0 connections, words #909a76d7d09f14de; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/bar/view.vlp: 1 nodes, 0 connections, words #3cfe175cf25696a9; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/parts/blur/view.vlp: 1 nodes, 0 connections, words #ef01f04489ead533; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/camera/view.vlp: 1 nodes, 0 connections, words #6bc3aee59180fecc; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/changes/view.vlp: 1 nodes, 0 connections, words #d0bee0032dce3981; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/command-line/view.vlp: 1 nodes, 0 connections, words #9780261261ea9206; kept [], read from 0 files; 0 folders no node's

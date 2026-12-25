@@ -27,6 +27,7 @@ the device goes -> done
 the frame block after them: address set
 views/library/start/Name comp -> made
 views/library/start/Name draw -> made
+views/library/vulpen/library/parts/blur/Blur comp -> made
 views/library/vulpen/library/parts/curves/Curves draw -> made
 views/library/vulpen/library/parts/glyphs/Glyphs draw -> made
 views/library/vulpen/library/parts/graph/Graph draw -> made

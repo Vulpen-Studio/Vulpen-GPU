@@ -1,0 +1,50 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in; // each invocation every pixel this many from its own
+
+layout(set = 1, binding = 0) uniform Pass {
+  vec2 way;        // a param: 1,0 across or 0,1 down
+  float radius;    // a param: how far it reaches, a share of the window's height
+  Texture picture; // a connection: the image it blurs
+  Image canvas;    // a connection: to the blur the other way, or to what shows it
+} pass;
+
+const float falloff = 4.5; // a Gaussian three deviations wide at the radius
+// Each sample lies between two pixels, so the sampler reads both: the first between the
+// nearest two, each next one a pair on. Past most of them a side they spread apart, so no
+// radius stalls the GPU.
+const float pair = 2.0;
+const float first = 1.5;
+const int most = 64;
+
+// "After that he put his hands again upon his eyes, and made him look up: and he was
+// restored, and saw every man clearly." Mark 8:25
+
+void main() {
+  const ivec2 size = image_size(pass.canvas);
+  const uint pixels = uint(size.x * size.y);
+  const uint threads = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
+  // The radius in canvas pixels along the way, by the window's shape, which the canvas
+  // stands for whatever its own.
+  const vec2 window = vec2(max(frame.resolution, uvec2(1u)));
+  const vec2 height = vec2(size) * vec2(window.y / window.x, 1.0); // in canvas pixels
+  const float reach = max(pass.radius, 0.0) * dot(abs(pass.way), height);
+  const int pairs = clamp(int(ceil(reach / pair)), 0, most);
+  const float spread = max(reach / (pair * float(most)), 1.0);
+  for (uint i = gl_GlobalInvocationID.x; i < pixels; i += threads) {
+    const ivec2 pixel = ivec2(i % uint(size.x), i / uint(size.x));
+    const vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+    vec4 sum = sample_linear(pass.picture, uv);
+    float total = 1.0;
+    for (int k = 0; k < pairs; ++k) {
+      const float along = (first + pair * float(k)) * spread;
+      const float share = along / reach;
+      const float weight = pair * exp(-falloff * share * share);
+      const vec2 apart = pass.way * along / vec2(size);
+      sum += weight * (sample_linear(pass.picture, uv + apart) +
+                       sample_linear(pass.picture, uv - apart));
+      total += 2.0 * weight;
+    }
+    store_rgba32f(pass.canvas, pixel, sum / total);
+  }
+}
