@@ -1182,9 +1182,9 @@ std::string unlike(const View &one, const View &other) {
 
 } // namespace
 
-// Views hosted first, as a connection that takes a view's window needs it hosted, then
-// the connections that go, so no node set or removed is left with one that reads what
-// it no longer has; then the nodes gone, with the nodes inside them, the words of the
+// The views gone first, then the connections that go, so no node set or removed is left
+// with one that reads what it no longer has; then the nodes gone, with the nodes inside
+// them, and the views new, as one may take the name of a node gone; the words of the
 // nodes kept, the nodes new, which node add lists last, and the nodes moved to their
 // places. Last the connections of to past those the copy holds alike and in order, in
 // to's order, as connect lists one last, each by its name: a restart runs them before
@@ -1249,11 +1249,12 @@ std::vector<std::string> Edits::lines(const View &from,
         for (const std::string &value : is)
           arguments.push_back(std::format("{}={}", key, value));
       }
-    if (arguments.size() > 1)
-      run(node_set, "node set", arguments);
+    // The params gone first, as another recipe may have no node a dotted one sets.
     for (const Param &param : was)
       if (std::ranges::find(node.params, param.key, &Param::key) == node.params.end())
         run(param_unset, "param unset", keyed(node, param.key));
+    if (arguments.size() > 1)
+      run(node_set, "node set", arguments);
     for (const Param &param : node.params)
       if (const auto at = std::ranges::find(was, param.key, &Param::key);
           at == was.end() || at->value != param.value) {
@@ -1279,13 +1280,18 @@ std::vector<std::string> Edits::lines(const View &from,
   for (const Child &child : from.children)
     if (!hosts(to, child))
       run(view_close, "view close", {child.name});
-  for (const Child &child : to.children)
-    if (!hosts(made, child))
-      run(view_add, "view add", {child.name, VP::quoted(child.file.generic_string())});
+  // Whether each node a connection joins is one of the view in both, or in both one
+  // inside a recipe: one that changes over goes and comes, and its connections with it.
+  const auto alike = [&](const Connection &connection) {
+    const auto both = [&](const Endpoint &end) {
+      return end.view() || named(from, end.node) == named(to, end.node);
+    };
+    return both(connection.from) && std::ranges::all_of(connection.to, both);
+  };
   std::size_t kept = 0;
   for (auto held = made.connections.begin(); kept < to.connections.size(); ++kept) {
     held = std::ranges::find(held, made.connections.end(), to.connections[kept]);
-    if (held == made.connections.end())
+    if (held == made.connections.end() || !alike(*held))
       break;
     ++held;
   }
@@ -1294,7 +1300,7 @@ std::vector<std::string> Edits::lines(const View &from,
   // same order; none where it gained none, or changed in any other way.
   const auto gained = [&](const Connection &has) -> std::span<const Endpoint> {
     const auto grown = std::ranges::find(to.connections, has.name, &Connection::name);
-    if (grown == to.connections.end() || grown->from != has.from ||
+    if (grown == to.connections.end() || grown->from != has.from || !alike(has) ||
         grown->to.size() <= has.to.size() ||
         !std::ranges::equal(has.to, std::span(grown->to).first(has.to.size())))
       return {};
@@ -1310,28 +1316,41 @@ std::vector<std::string> Edits::lines(const View &from,
   for (const Node &node : from.nodes)
     if (!named(to, node.name) && named(made, node.name))
       run(node_remove, "node remove keep", {node.name});
+  for (const Child &child : to.children)
+    if (!hosts(made, child))
+      run(view_add, "view add", {child.name, VP::quoted(child.file.generic_string())});
   for (const Node &node : to.nodes)
     if (const auto had = std::ranges::find(made.nodes, node.name, &Node::name);
         had != made.nodes.end())
       set(node, *had);
+  const auto add = [&](const Node &node) {
+    // From the first param no word of node add carries, as one with a blank, each by a
+    // line of its own, so the params keep their order.
+    const auto apart = std::ranges::find_if_not(node.params, [](const Param &param) {
+      return carried(std::format("{}={}", param.key, param.value));
+    });
+    Node first = node;
+    first.params.assign(node.params.begin(), apart);
+    std::vector<std::string> arguments{node.name};
+    for (const Word &word : words_of(first))
+      arguments.push_back(std::format("{}={}", word.key, word.value));
+    run(node_add, "node add", arguments);
+    for (const Param &param : std::ranges::subrange(apart, node.params.end())) {
+      std::vector<std::string> setting = keyed(node, param.key);
+      setting.push_back(value_word(param.value));
+      run(param_set, "param set", setting);
+    }
+  };
+  // One inside another new one goes after it, wherever to lists it, as no view holds a
+  // node inside none; the moves then place it.
   for (const Node &node : to.nodes)
-    if (!named(made, node.name)) {
-      // From the first param no word of node add carries, as one with a blank, each by a
-      // line of its own, so the params keep their order.
-      const auto apart = std::ranges::find_if_not(node.params, [](const Param &param) {
-        return carried(std::format("{}={}", param.key, param.value));
-      });
-      Node first = node;
-      first.params.assign(node.params.begin(), apart);
-      std::vector<std::string> arguments{node.name};
-      for (const Word &word : words_of(first))
-        arguments.push_back(std::format("{}={}", word.key, word.value));
-      run(node_add, "node add", arguments);
-      for (const Param &param : std::ranges::subrange(apart, node.params.end())) {
-        std::vector<std::string> setting = keyed(node, param.key);
-        setting.push_back(value_word(param.value));
-        run(param_set, "param set", setting);
-      }
+    for (std::size_t dot = node.name.find('.');; dot = node.name.find('.', dot + 1)) {
+      const std::string_view name = std::string_view(node.name).substr(0, dot);
+      if (const auto outer = std::ranges::find(to.nodes, name, &Node::name);
+          outer != to.nodes.end() && !named(made, name))
+        add(*outer);
+      if (dot == std::string::npos)
+        break;
     }
   if (made.nodes.size() != to.nodes.size())
     fail("the lines make {} nodes where the view has {}",

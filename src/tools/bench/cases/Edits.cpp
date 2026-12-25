@@ -339,8 +339,19 @@ View bare(View view) {
   return view;
 }
 
+// Whether each node inside another has it in the view, or is inside a recipe one uses, as
+// the command port asks of every line's view.
+bool stands(const View &view) {
+  return std::ranges::all_of(view.nodes, [&](const Node &node) {
+    const std::size_t dot = node.name.rfind('.');
+    View copy = view;
+    return dot == std::string::npos || has_node(copy, node.name.substr(0, dot));
+  });
+}
+
 // Whether Edits::lines gives lines from one view to the other that, replayed a line at a
-// time as the command port splits them, make it.
+// time as the command port splits them, make it, each leaving a view that stands where
+// the two do.
 bool make_it(const View &from, const View &to) {
   const std::vector<std::string> others = beside();
   std::vector<std::string> made;
@@ -350,8 +361,12 @@ bool make_it(const View &from, const View &to) {
     return false;
   }
   View replayed = from;
-  for (const std::string &line : made)
+  const bool both = stands(from) && stands(to);
+  for (const std::string &line : made) {
     replay(replayed, line, others);
+    if (both && !stands(replayed))
+      return false;
+  }
   return worlds::whole(bare(replayed)) == worlds::whole(bare(to));
 }
 
@@ -766,20 +781,16 @@ void cases(Bench &bench) {
       },
       domain::Session{});
 
-  // By hand: the ide's case, its file presenting nothing and the run presenting a view
-  // beside it; a node moved before the one in its place, with the node inside it; one
-  // inside moved before its own; a value a line cannot carry, and one kept as it is
-  // while a param beside it changes; the order of connections a line keeps and one it
-  // makes again; a node gone, the connections first; a view hosted and its window
-  // taken, and one from a folder a blank is in, its file in quotes (F-401); a
-  // connection named as its port, which a restart connects by its name; and a
-  // node inside another placed before it, with one between, which moving the other to
-  // its place takes along; params a key each, and as one node set where the keys alone
-  // leave them in another order; dotted ones, on the node in the recipe a node uses;
-  // readers of the frame before, each with its word; and a connection that gained
-  // readers, named by those alone, a line each, which over the file as it is since, a
-  // reader's node renamed there, leaves every end the file gives and costs only the
-  // end that stands no more (bug 42).
+  // By hand, as each row names it: the ide's case, its file presenting nothing and the
+  // run presenting a view beside it; nodes moved with the nodes inside them; values a
+  // line cannot carry as they are, and params a key each or as one node set; views
+  // hosted, one from a folder a blank is in (F-401); a connection named as its port,
+  // which a restart connects by its name; readers of the frame before; a connection that
+  // gained readers, named by those alone, a line each, which over the file as it is
+  // since, a reader's node renamed there, costs only the end that stands no more (bug
+  // 42); and lines in an order of their own (F-417): a node inside another listed before
+  // it, both new, a view named as a node that went, and a recipe exchanged for one with
+  // no node its params set, or for the view's own nodes under a connection that stays.
   bench.check("Edits.cpp/Edits::lines by hand", [](Rows &rows) {
     using worlds::connection;
     using worlds::node;
@@ -845,6 +856,21 @@ void cases(Bench &bench) {
     View back_more = looped;
     back_more.connections.back().to.push_back(
         {.node = "d", .port = "back", .before = true});
+    View early = shows;
+    early.nodes.insert(early.nodes.begin(), node("a.b"));
+    early.nodes.push_back(node("a"));
+    View taken = shows;
+    taken.nodes.pop_back();
+    taken.children = {{.name = "pane", .file = "pane/view.vlp"}};
+    View other = lamp;
+    other.nodes[1].recipe = "torch";
+    other.nodes[1].params = {{"on", "yes"}};
+    View lit_by = lamp;
+    lit_by.nodes[1].params.clear();
+    lit_by.connections = {connection("glow", "tool.light.out", {"probe.in"})};
+    View own = lit_by;
+    own.nodes[1].recipe = "lamp@3f";
+    own.nodes.push_back(node("tool.light"));
     // The file since: its node menus is named bar.
     View renamed = typing;
     renamed.nodes[1].name = "bar";
@@ -872,7 +898,12 @@ void cases(Bench &bench) {
              {"a reader gained", typing, one_more},
              {"two readers gained", typing, two_more},
              {"a reader gained and one gone", typing, one_for_one},
-             {"a reader of the frame before gained", looped, back_more}})
+             {"a reader of the frame before gained", looped, back_more},
+             {"a.b before its own a, both new", shows, early},
+             {"a view hosted, named as a node that went", shows, taken},
+             {"another recipe, light.tint gone", lamp, other},
+             {"the lamp's light a node of the view, b still reading it", lit_by, own},
+             {"and in the lamp again", own, lit_by}})
       rows.row(std::format("{} -> {}", what, lines_shown(from, to)));
     // The lines from a file to the view that ran from it, replayed over the file as it
     // is since, a refused line passed over alone, as a manifest read again replays them.

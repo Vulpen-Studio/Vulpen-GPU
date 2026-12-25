@@ -827,11 +827,13 @@ std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
   }
   _wiring.log.write(Level::warn,
                     Tag::run,
-                    std::format("{}: {} comes back as {} {} it: {}",
+                    std::format("{}: {} comes back as {} {}: {}",
                                 since_saved ? "the lines set aside" : "quit restart",
                                 hosted.name,
                                 hosted.current().file.string(),
-                                from_saved ? "last held" : "holds",
+                                from_saved ? "last held it, and as it was, its manifest "
+                                             "is set aside beside them"
+                                           : "holds it",
                                 why));
   return std::nullopt;
 }

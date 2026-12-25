@@ -717,6 +717,29 @@ void cases(Bench &bench) {
             "view close tc"},
            Level::warn);
   });
+  // Unsaved work whose lines need an order of their own: a node listed before the one it
+  // is inside, both new, and a view named as a node that went, beside a value a line
+  // carries; and a value no line carries, written by hand, which leaves the manifest.
+  bench.check("Views.cpp/frames, unsaved work in an order of its own", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "raster: param set triangle frames_per_turn 300",
+            "raster: node add g",
+            "raster: node add g.a",
+            "raster: node move g.a triangle",
+            "#aside",
+            "raster: node add old",
+            "raster: view save",
+            "raster: node remove keep old",
+            "raster: view add old ../triangle-points/view.vlp",
+            "#aside",
+            "#write triangle/view.vlp [manifest]\nversion = 1\n\n[node \"g\"]\n"
+            "param = text=say \"hi\" now\n",
+            "#reload triangle",
+            "#aside"},
+           Level::warn);
+  });
   // view close refuses while a node of the view, or of a view it hosts however deep,
   // holds work, naming each hold (Edits::let_go); the hold of a view that does not go
   // with it, beside it or its host, keeps no close back.
@@ -913,6 +936,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, what the window shows does not rest",
                                "Views.cpp/frames, two views taking one window",
                                "Views.cpp/frames, unsaved work over a restart",
+                               "Views.cpp/frames, unsaved work in an order of its own",
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, an app's manifest read again",
