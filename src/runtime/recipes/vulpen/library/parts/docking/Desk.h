@@ -92,6 +92,9 @@ struct Desk {
   const VP_VIEW::Terminals *terminals = nullptr;
   const VP_VIEW::Typed *typed = nullptr;
   const VP_VIEW::Metrics *font = nullptr;
+  // The kinds its panels param gained, whose panels show once seated.
+  std::vector<std::string> gained;
+  std::uint64_t binds = 0;               // how often it was bound
   VP_VIEW::Rect docks_area{};            // the last area with size, which a fit fits in
   std::vector<VP_VIEW::Seated> laid_out; // as the docks lay them out now
 
@@ -572,6 +575,20 @@ struct Desk {
       return {low, high};
     const float end = std::max(high, std::min(was_high, low + length));
     return {std::min(low, std::max(was_low, end - length)), end};
+  }
+
+  // Whether a dock's half was empty till its desk added back the kinds its panels are,
+  // which its panels param gained and no show showed yet (show_gained).
+  bool was_empty(const VP::View &view, const Seating &seating) const {
+    std::vector<std::string> panels;
+    if (const VP::Connection *const seats =
+            connection_from(view, seating.split, half_ports[seating.half]))
+      for (const VP::Endpoint &to : seats->to)
+        if (to.port == area_port)
+          panels_in(view, to.node, panels);
+    return std::ranges::all_of(panels, [&](const std::string &panel) {
+      return std::ranges::find(gained, kind_of(panel)) != gained.end();
+    });
   }
 
   // The ratio a dock takes as a kind its desk let go comes back into the half its close
