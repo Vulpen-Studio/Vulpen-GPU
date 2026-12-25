@@ -22,8 +22,8 @@ src/runtime/recipes/vulpen/library/parts/mesh -> false
 (path "recipes/vulpen/library/parts/p/view.vlp") -> "{view \"p\" nodes [] connections [] children []}"
 
 ## Manifest.cpp/Manifest::flatten
-projects/life/view.vlp: 5 nodes, 3 connections, words #ebd891243a12ecaf; kept [], read from 0 files; 0 folders no node's
-projects/ray-cubes/view.vlp: 28 nodes, 25 connections, words #ba03e6b46a285c42; kept [], read from 0 files; 0 folders no node's
+projects/life/view.vlp: 5 nodes, 3 connections, words #4af3bc70925f2abd; kept [], read from 0 files; 0 folders no node's
+projects/ray-cubes/view.vlp: 28 nodes, 25 connections, words #3d8107fc3a55a88c; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-compute/view.vlp: 2 nodes, 1 connections, words #c170a623a100ef55; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-files/view.vlp: 4 nodes, 3 connections, words #dadb6843b4ec2e90; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-points/view.vlp: 5 nodes, 3 connections, words #7d019ba25b24f7b0; kept [], read from 0 files; 0 folders no node's

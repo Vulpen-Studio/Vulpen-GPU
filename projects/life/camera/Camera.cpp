@@ -179,9 +179,9 @@ class Camera final : public VP::Operator {
       throw std::runtime_error(
           "eye, target and up leave no frame: eye must lie off the target, and up off "
           "the line between them");
-    // Every node binds again as its view's schedule is built anew, after any edit of the
-    // view and as its picture moves between the window and a pane, so a camera a person
-    // turned stays turned: it goes home only as its params move home.
+    // A node binds again as its view's picture moves between the window and a pane, and
+    // after an edit that changes a word of it, so a camera a person turned stays turned:
+    // it goes home only as its params move home.
     if (!_placed || target != _home_target || eye != _home_eye || up != _home_up) {
       _home_target = target;
       _home_eye = eye;
