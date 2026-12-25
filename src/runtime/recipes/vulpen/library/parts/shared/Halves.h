@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -197,8 +196,7 @@ inline std::optional<Cut> cut_of(const VP::View &view, std::string_view node) {
   if (!ratio)
     return std::nullopt;
   Cut cut{.along = axis->value == "y" ? 1 : 0};
-  std::from_chars(
-      ratio->value.data(), ratio->value.data() + ratio->value.size(), cut.kept);
+  cut.kept = VP::number_in<float>(ratio->value).value_or(cut.kept);
   const VP::Param *const hides = found->param(hides_param);
   cut.ratio = laid_ratio(cut.kept, hides ? std::string_view(hides->value) : hides_none);
   return cut;

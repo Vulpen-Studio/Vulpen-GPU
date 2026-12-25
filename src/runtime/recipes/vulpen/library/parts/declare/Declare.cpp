@@ -54,7 +54,7 @@ struct Source : Code {
   bool live = false;
 
   bool commented(std::size_t at) const {
-    return trim(rows[at]).starts_with("//");
+    return VP::trim(rows[at]).starts_with("//");
   }
   // A row's code, a commented-out one's as it was before.
   std::string code(std::size_t at) const {
@@ -122,7 +122,8 @@ std::optional<std::pair<std::size_t, std::size_t>> live_span(const Source &sourc
 Rows field_rows(std::string_view code) {
   Rows rows;
   for (const auto each : std::views::split(code, ';'))
-    if (const std::string_view field = trim(std::string_view(each.begin(), each.end()));
+    if (const std::string_view field =
+            VP::trim(std::string_view(each.begin(), each.end()));
         !field.empty())
       rows.push_back(std::format("{}{};", field_indent, field));
   return rows;
@@ -154,7 +155,7 @@ void unfold(Source &source, std::size_t brace, std::size_t close) {
     std::ranges::move(field_rows(std::string_view(close_row).substr(0, shut)),
                       std::back_inserter(block));
   }
-  if (brace != close && trim(std::string_view(close_row).substr(0, shut)).empty())
+  if (brace != close && VP::trim(std::string_view(close_row).substr(0, shut)).empty())
     block.push_back(close_row);
   else
     block.push_back(open_row.substr(0, open_row.find_first_not_of(" \t")) +
@@ -180,8 +181,8 @@ void find_block(Source &source) {
     const std::string_view open_row = source.rows[brace];
     const std::string_view open_code = open_row.substr(0, open_row.find("//"));
     const std::string_view close_row = source.rows[close];
-    if (brace == close || !trim(open_code.substr(open_code.find('{') + 1)).empty() ||
-        !trim(close_row.substr(0, close_row.find('}'))).empty()) {
+    if (brace == close || !VP::trim(open_code.substr(open_code.find('{') + 1)).empty() ||
+        !VP::trim(close_row.substr(0, close_row.find('}'))).empty()) {
       unfold(source, brace, close);
       span = live_span(source, at);
     }
@@ -194,7 +195,7 @@ void find_block(Source &source) {
     if (!source.commented(at) || !opens_block(source.code(at)))
       continue;
     for (std::size_t end = at + 1; end < source.rows.size(); ++end)
-      if (source.commented(end) && trim(source.code(end)).starts_with('}')) {
+      if (source.commented(end) && VP::trim(source.code(end)).starts_with('}')) {
         source.open = at;
         source.close = end;
         source.live = false;
@@ -216,7 +217,7 @@ Source read_source(VP::FilePort &files, const std::filesystem::path &file) {
 std::size_t head_end(const Rows &rows) {
   std::size_t end = 0;
   for (std::size_t at = 0; at < rows.size(); ++at) {
-    const std::string_view code = trim(rows[at]);
+    const std::string_view code = VP::trim(rows[at]);
     if (code.starts_with('#') || buffer_declared(rows[at], false))
       end = at + 1;
     else if (!code.empty() && !code.starts_with("//"))
@@ -232,7 +233,7 @@ void take_hint(Source &source, std::size_t hint, const Declared &field) {
   source.rows[hint] = std::format(
       "{}{} {};", code.substr(0, code.find_first_not_of(" \t")), field.type, field.name);
   while (hint + 1 < source.close && source.commented(hint + 1) &&
-         trim(source.code(hint + 1)).starts_with("//"))
+         VP::trim(source.code(hint + 1)).starts_with("//"))
     source.erase(hint + 1);
 }
 
@@ -255,7 +256,7 @@ void declare(Source &source,
     block.push_back(row(field));
     block.emplace_back(block_close);
     std::size_t at = head_end(source.rows);
-    if (at < source.rows.size() && !trim(source.rows[at]).empty())
+    if (at < source.rows.size() && !VP::trim(source.rows[at]).empty())
       block.emplace_back();
     for (std::string &each : block)
       source.insert(at++, std::move(each));
@@ -324,7 +325,7 @@ bool give_type(VP::FilePort &files,
 
 // Whether a row starts the struct of that name, as `struct Corner {`.
 bool declares_struct(std::string_view row, std::string_view type) {
-  const std::string_view code = trim(row);
+  const std::string_view code = VP::trim(row);
   const std::string declared = std::format("struct {}", type);
   return code.starts_with(declared) &&
          (code.size() == declared.size() || code[declared.size()] == ' ' ||
@@ -376,7 +377,7 @@ Rows shader_contract(VP::FilePort &files, const std::filesystem::path &file) {
     return {};
   Rows rows = rows_of_code(files.read(file.string()));
   const bool both = std::ranges::any_of(rows, [](const std::string &row) {
-    const std::string_view code = trim(row);
+    const std::string_view code = VP::trim(row);
     return code.starts_with(both_open) &&
            (code.size() == both_open.size() || code[both_open.size()] == ' ' ||
             code[both_open.size()] == '/');

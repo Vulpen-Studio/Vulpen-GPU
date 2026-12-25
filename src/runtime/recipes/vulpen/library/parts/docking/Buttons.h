@@ -139,13 +139,14 @@ private:
                                                ? chats_held(view, *terminal)
                                                : std::vector<std::string>();
     const bool shows = seated.area.extent.x != 0 && seated.area.extent.y != 0;
-    return {.label =
-                !chats.empty()
-                    ? std::format("{}{}",
-                                  terminal->chat_line(number<std::size_t>(chats.front())),
-                                  chats.size() > 1 ? std::format(" +{}", chats.size() - 1)
-                                                   : std::string())
-                    : std::string(label),
+    return {.label = !chats.empty()
+                         ? std::format(
+                               "{}{}",
+                               terminal->chat_line(
+                                   VP::number_in<std::size_t>(chats.front()).value_or(0)),
+                               chats.size() > 1 ? std::format(" +{}", chats.size() - 1)
+                                                : std::string())
+                         : std::string(label),
             .command = std::format("panel {} {}", shows ? "hide" : "show", seated.panel),
             .current = shows,
             .menu = closes(desk, seated) ? std::format("menu panel for {}", seated.panel)

@@ -34,14 +34,14 @@ bool inside(std::string_view part, std::string_view text) {
 bool holds_comment(std::string_view row) {
   for (std::size_t at = row.find('#'); at != std::string_view::npos;
        at = row.find('#', at + 1))
-    if (at == 0 || ini_blanks.find(row[at - 1]) != std::string_view::npos)
+    if (at == 0 || blanks.find(row[at - 1]) != std::string_view::npos)
       return true;
   return false;
 }
 
 bool blank_at_an_end(std::string_view text) {
-  return !text.empty() && (ini_blanks.find(text.front()) != std::string_view::npos ||
-                           ini_blanks.find(text.back()) != std::string_view::npos);
+  return !text.empty() && (blanks.find(text.front()) != std::string_view::npos ||
+                           blanks.find(text.back()) != std::string_view::npos);
 }
 
 // Usages as commands declare them: words, then placeholders, an option in brackets.
@@ -55,17 +55,6 @@ constexpr std::array usages{VP::Usage{"quit", ""},
 } // namespace
 
 void cases(Bench &bench) {
-  bench.sweep("Ini.h/trim", ::trim);
-  bench.holds("Ini.h/trim", "trim twice is trim once", [](std::string_view text) {
-    return ::trim(::trim(text)) == ::trim(text);
-  });
-  bench.holds("Ini.h/trim",
-              "no blank at either end, a view into the text",
-              [](std::string_view text) {
-                const std::string_view kept = ::trim(text);
-                return !blank_at_an_end(kept) && inside(kept, text);
-              });
-
   bench.sweep("Ini.h/rows_of", ::rows_of, domain::FileText{});
   bench.holds(
       "Ini.h/rows_of",
@@ -92,8 +81,8 @@ void cases(Bench &bench) {
                 if (!pair)
                   return equals == std::string_view::npos;
                 return pair->first.find('=') == std::string_view::npos &&
-                       pair->first == ::trim(row.substr(0, equals)) &&
-                       pair->second == ::trim(row.substr(equals + 1));
+                       pair->first == trim(row.substr(0, equals)) &&
+                       pair->second == trim(row.substr(equals + 1));
               });
 
   bench.sweep(

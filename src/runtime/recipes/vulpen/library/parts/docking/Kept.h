@@ -1,20 +1,20 @@
 #pragma once
 
 #include "Docks.h"
+#include "runtime/Text.h"
 #include "runtime/View.h"
 #include "shared/Halves.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <format>
 #include <stdexcept>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -110,9 +110,9 @@ std::vector<OldPlace> places_of(std::string_view text) {
       const std::size_t colon = left.rfind(':');
       const std::string_view word =
           colon == left.npos ? std::string_view() : left.substr(colon + 1);
-      const auto [end, error] =
-          std::from_chars(word.data(), word.data() + word.size(), ends[at]);
-      whole = whole && error == std::errc() && end == word.data() + word.size();
+      const std::optional<float> end = VP::number_in<float>(word);
+      whole = whole && end;
+      ends[at] = end.value_or(0.0f);
       left = left.substr(0, colon == left.npos ? 0 : colon);
     }
     if (!whole || left.empty())

@@ -194,7 +194,7 @@ std::vector<Line> lines_of(std::string_view text, std::string_view file = menu_f
     try {
       if (row.text.starts_with('[')) {
         section = row.text.ends_with(']')
-                      ? std::string(trim(row.text.substr(1, row.text.size() - 2)))
+                      ? std::string(VP::trim(row.text.substr(1, row.text.size() - 2)))
                       : std::string();
         if (section.empty())
           throw std::runtime_error("a section is a kind of thing pressed in brackets, as "

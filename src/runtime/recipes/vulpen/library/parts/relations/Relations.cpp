@@ -4,6 +4,7 @@
 // none of its state could move to a header beside it, as the graph part's do.
 #include "Relations.h"
 
+#include "runtime/Text.h"
 #include "runtime/View.h"
 #include "shared/Ids.h"
 #include "shared/Presented.h"
@@ -52,7 +53,6 @@ constexpr std::size_t known_room = 8;     // folders whose relations it keeps, a
 // their curves, laid out once, as a reading past a small one's first frame takes a few;
 // one that takes longer shows the folder then, and its curves as they come.
 constexpr std::uint64_t hold = 15;
-constexpr std::string_view blanks = " \t\r";
 
 // What a file's lines say links it to another, as its name or its extension tells.
 enum class Language : std::uint8_t {
@@ -92,13 +92,6 @@ Language language_of(const std::filesystem::path &file) {
     return Language::shell;
   return std::ranges::find(code, extension) != code.end() ? Language::code
                                                           : Language::none;
-}
-
-std::string_view trim(std::string_view text) {
-  const std::size_t first = text.find_first_not_of(blanks);
-  if (first == std::string_view::npos)
-    return {};
-  return text.substr(first, text.find_last_not_of(blanks) - first + 1);
 }
 
 // The ids a document defines, each to the document, as shared/Ids.h reads a row that
@@ -245,9 +238,10 @@ void line_relations(Listed &listed,
                     Language language,
                     std::string_view line,
                     const Add &add) {
-  const std::string_view said = trim(line);
+  const std::string_view said = VP::trim(line);
   const auto after = [&](std::string_view start) {
-    return said.starts_with(start) ? trim(said.substr(start.size())) : std::string_view();
+    return said.starts_with(start) ? VP::trim(said.substr(start.size()))
+                                   : std::string_view();
   };
   if (language == Language::code && said.starts_with("#include")) {
     const std::string_view name = after("#include");
@@ -266,11 +260,11 @@ void line_relations(Listed &listed,
   } else if (language == Language::shell &&
              (said.starts_with("source ") || said.starts_with(". "))) {
     std::string_view name = said.starts_with(". ") ? after(".") : after("source");
-    name = name.substr(0, name.find_first_of(blanks));
+    name = name.substr(0, name.find_first_of(VP::blanks));
     add(resolved(listed, folder, name, false), VP_VIEW::Layer::code, name);
   } else if (language == Language::manifest && said.starts_with("recipe")) {
     if (const std::size_t equals = said.find('='); equals != std::string_view::npos) {
-      const std::string_view used = trim(said.substr(equals + 1));
+      const std::string_view used = VP::trim(said.substr(equals + 1));
       add(recipe(listed, folder, used), VP_VIEW::Layer::structure, used);
     }
   } else if (language == Language::cmake) {
@@ -336,7 +330,7 @@ std::vector<std::string_view> declared_words(std::string_view line) {
 // shader's in, which names no value.
 std::optional<Varying> varying_in(std::string_view line, std::uint32_t number) {
   constexpr std::string_view location = "location";
-  line = trim(line.substr(0, line.find("//")));
+  line = VP::trim(line.substr(0, line.find("//")));
   if (!line.ends_with(';'))
     return std::nullopt;
   Varying varying{.line = number};
@@ -353,7 +347,7 @@ std::optional<Varying> varying_in(std::string_view line, std::uint32_t number) {
               std::errc{})
         varying.location = value;
     }
-    line = trim(line.substr(close + 1));
+    line = VP::trim(line.substr(close + 1));
   }
   const std::vector<std::string_view> words = declared_words(line);
   if (words.size() != 3 || (words[0] != "in" && words[0] != "out") ||
@@ -477,10 +471,10 @@ std::vector<Declared> declared_names(std::string_view text) {
       static_cast<std::uint32_t>(std::ranges::count(text.substr(0, open), '\n'));
   const std::string_view block = text.substr(open + 1, close - open - 1);
   each_line(block, [&](std::string_view line, std::uint32_t number) {
-    line = trim(line.substr(0, line.find("//")));
+    line = VP::trim(line.substr(0, line.find("//")));
     if (!line.ends_with(';'))
       return;
-    line = trim(line.substr(0, std::min(line.find('['), line.size() - 1)));
+    line = VP::trim(line.substr(0, std::min(line.find('['), line.size() - 1)));
     const std::size_t word = line.find_last_of(" \t*");
     names.push_back(
         {.name = std::string(line.substr(word == std::string_view::npos ? 0 : word + 1)),
@@ -510,8 +504,8 @@ void connection_key(std::string_view line, std::uint32_t number, Wired &wired) {
   const std::size_t equals = line.find('=');
   if (equals == std::string_view::npos)
     return;
-  const std::string_view key = trim(line.substr(0, equals));
-  const std::string_view value = trim(line.substr(equals + 1));
+  const std::string_view key = VP::trim(line.substr(0, equals));
+  const std::string_view value = VP::trim(line.substr(equals + 1));
   if (key == "from") {
     wired.from = value;
     wired.line = number;
@@ -526,7 +520,7 @@ std::vector<Wired> wired_of(std::string_view text,
   std::vector<Wired> wired;
   bool inside = false; // a connection's section
   each_line(text, [&](std::string_view line, std::uint32_t number) {
-    line = trim(line.substr(0, line.find('#')));
+    line = VP::trim(line.substr(0, line.find('#')));
     if (line.starts_with('['))
       inside = connection_head(line, manifest, wired);
     else if (inside)

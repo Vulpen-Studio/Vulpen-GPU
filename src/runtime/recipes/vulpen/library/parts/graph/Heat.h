@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -59,11 +58,8 @@ Heat heat_of(std::string_view text) {
       heat.on = static_cast<Heat::On>(on + 1);
   bool fits = heat.on != Heat::On::none;
   if (colon != std::string_view::npos) {
-    const std::string_view budget = text.substr(colon + 1);
-    const auto [end, error] =
-        std::from_chars(budget.data(), budget.data() + budget.size(), heat.budget);
-    fits = fits && error == std::errc{} && end == budget.data() + budget.size() &&
-           heat.budget > 0.0f;
+    heat.budget = VP::number_in<float>(text.substr(colon + 1)).value_or(0.0f);
+    fits = fits && heat.budget > 0.0f;
   }
   if (!fits)
     throw std::runtime_error(

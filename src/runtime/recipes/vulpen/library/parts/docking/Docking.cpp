@@ -36,7 +36,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -406,7 +405,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (!node || param_value(*node, "seam") != "yes")
       return;
     const std::string_view size = param_value(*node, "size");
-    parting.rows = size.empty() ? 1u : number<std::uint32_t>(size);
+    parting.rows = size.empty() ? 1u : VP::number_in<std::uint32_t>(size).value_or(0);
     if (parting.rows != 0)
       _shown_size = parting.rows;
     parting.shown_rows = _shown_size;
@@ -542,7 +541,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                  connection.from.port == half_ports[0] ? split.first : split.second,
                  cell);
     } else if (end.node.ends_with(bar_node)) {
-      const auto rows = number<std::uint32_t>(param_value(*node, "size"));
+      const std::uint32_t rows =
+          VP::number_in<std::uint32_t>(param_value(*node, "size")).value_or(0);
       VP_VIEW::Rect strip = area;
       strip.extent.y = bar_length(rows, cell.y, area.extent.y);
       const std::string_view panel =

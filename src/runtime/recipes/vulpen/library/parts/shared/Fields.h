@@ -87,7 +87,7 @@ inline std::vector<BufferType> layout_buffers() {
 // A row's code with the // that comments it out taken off, and the blank after it, so a
 // start's hint reads as the row it was; none for a row no // starts.
 inline std::optional<std::string> uncommented(std::string_view row) {
-  if (!trim(row).starts_with("//"))
+  if (!VP::trim(row).starts_with("//"))
     return std::nullopt;
   const std::size_t at = row.find("//");
   const std::size_t past = at + 2 + (row.substr(at + 2).starts_with(' ') ? 1 : 0);
@@ -99,7 +99,7 @@ inline std::optional<BufferType> buffer_declared(std::string_view row, bool comm
   const std::optional<std::string> hint = commented ? uncommented(row) : std::nullopt;
   if (commented && !hint)
     return std::nullopt;
-  const std::string_view code = trim(hint ? std::string_view(*hint) : row);
+  const std::string_view code = VP::trim(hint ? std::string_view(*hint) : row);
   for (std::size_t kind = 0; kind < buffer_macros.size(); ++kind) {
     const std::size_t open = buffer_macros[kind].size();
     const std::size_t comma = code.find(',');
@@ -107,12 +107,12 @@ inline std::optional<BufferType> buffer_declared(std::string_view row, bool comm
     if (!code.starts_with(buffer_macros[kind]) || close == std::string_view::npos ||
         comma > close)
       continue;
-    return BufferType{.name = std::string(trim(code.substr(open, comma - open))),
-                      .element =
-                          std::string(trim(code.substr(comma + 1, close - comma - 1))),
-                      .reads = kind != 1,
-                      .writes = kind != 0,
-                      .commented = commented};
+    return BufferType{
+        .name = std::string(VP::trim(code.substr(open, comma - open))),
+        .element = std::string(VP::trim(code.substr(comma + 1, close - comma - 1))),
+        .reads = kind != 1,
+        .writes = kind != 0,
+        .commented = commented};
   }
   return std::nullopt;
 }
@@ -120,7 +120,7 @@ inline std::optional<BufferType> buffer_declared(std::string_view row, bool comm
 // What a live #include "..." row names; none for any other row.
 inline std::optional<std::string> include_of(std::string_view row) {
   constexpr std::string_view include = "#include \"";
-  const std::string_view code = trim(row);
+  const std::string_view code = VP::trim(row);
   const std::size_t close = code.find('"', include.size());
   if (!code.starts_with(include) || close == std::string_view::npos)
     return std::nullopt;
@@ -205,22 +205,22 @@ inline bool glsl_name(std::string_view name) {
 
 // The field a row's code declares, a comment after it or not; none for any other row.
 inline std::optional<Declared> field_of(std::string_view code) {
-  code = trim(code.substr(0, code.find("//")));
+  code = VP::trim(code.substr(0, code.find("//")));
   if (!code.ends_with(';'))
     return std::nullopt;
-  code = trim(code.substr(0, code.size() - 1));
+  code = VP::trim(code.substr(0, code.size() - 1));
   const std::size_t blank = code.find_first_of(" \t");
   if (blank == std::string_view::npos)
     return std::nullopt;
   Declared field{std::string(code.substr(0, blank)),
-                 std::string(trim(code.substr(blank)))};
+                 std::string(VP::trim(code.substr(blank)))};
   if (!glsl_name(field.type) || !glsl_name(field.name))
     return std::nullopt;
   return field;
 }
 
 inline bool opens_block(std::string_view code) {
-  code = trim(code);
+  code = VP::trim(code);
   return code.starts_with("layout(") &&
          code.find("uniform Pass") != std::string_view::npos;
 }
@@ -233,7 +233,7 @@ inline std::vector<Declared> live_fields(std::string_view text) {
   bool inside = false;
   for (const std::string &row : rows_of_text(text)) {
     const std::string_view line = row;
-    std::string_view code = trim(line.substr(0, line.find("//")));
+    std::string_view code = VP::trim(line.substr(0, line.find("//")));
     if (!inside && !(inside = opens_block(code)))
       continue;
     if (const std::size_t open = code.find('{'); open != std::string_view::npos)
@@ -315,7 +315,7 @@ cpp_fields(VP::FilePort &files, const std::filesystem::path &cpp, const VP::View
   for (const std::string &name : files.list(folder.string()))
     if (name.ends_with(cpp_extension) || name.ends_with(header_extension))
       for (std::string &row : rows_of_text(files.read((folder / name).string())))
-        if (!trim(row).starts_with("//"))
+        if (!VP::trim(row).starts_with("//"))
           code.emplace_back(name, std::move(row));
   const VP::Node *const own = view.node(*node);
   std::vector<CppField> found;
@@ -364,13 +364,13 @@ inline std::optional<std::string> contract_type(std::string_view row) {
   const bool alias = row.starts_with("using ");
   if (!alias && !row.starts_with("struct "))
     return std::nullopt;
-  std::string_view code = trim(row.substr(row.find(' ')));
+  std::string_view code = VP::trim(row.substr(row.find(' ')));
   if (!alias && code.starts_with("alignas(") && code.find(')') != std::string_view::npos)
-    code = trim(code.substr(code.find(')') + 1));
+    code = VP::trim(code.substr(code.find(')') + 1));
   const std::size_t end = code.find_first_of(" {=:;");
   if (end == std::string_view::npos || !glsl_name(code.substr(0, end)))
     return std::nullopt;
-  const std::string_view rest = trim(code.substr(end));
+  const std::string_view rest = VP::trim(code.substr(end));
   const bool defines =
       alias ? rest.starts_with('=')
             : rest.starts_with('{') || rest.starts_with(':') || rest.starts_with("final");

@@ -383,7 +383,7 @@ struct Desk {
     const std::string_view own = alone ? std::string_view() : terminal->own_in(view);
     for (const std::string &chat : chats_held(view, *terminal))
       if (chat != own)
-        tabs.push_back(number<std::size_t>(chat));
+        tabs.push_back(VP::number_in<std::size_t>(chat).value_or(0));
     const auto shown = std::ranges::find(tabs, terminal->shown());
     if (shown == tabs.end() || shown + 1 == tabs.end())
       return {};

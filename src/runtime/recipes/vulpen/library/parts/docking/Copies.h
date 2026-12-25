@@ -188,7 +188,7 @@ void hand_drafts(Edit &edit,
     return std::ranges::find(names, file.filename().string()) != names.end();
   };
   for (const std::string &each : chats)
-    if (const std::size_t chat = number<std::size_t>(each); chat > 0) {
+    if (const std::size_t chat = VP::number_in<std::size_t>(each).value_or(0); chat > 0) {
       const std::filesystem::path going = from.draft(chat);
       const std::filesystem::path coming = to.draft(chat);
       if (listed(kept, going) && !listed(there, coming))

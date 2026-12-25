@@ -1,10 +1,10 @@
 #pragma once
 
+#include "runtime/Text.h"
 #include "runtime/View.h"
 #include "shared/Syntax.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -13,7 +13,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -49,10 +48,8 @@ RowRange range_of(std::string_view word) {
         "{} is no range of rows: rows count from 1, as 3-8, or one, as 12", word));
   };
   const auto number = [&](std::string_view digits) {
-    std::size_t value = 0;
-    const char *const end = digits.data() + digits.size();
-    const auto [past, error] = std::from_chars(digits.data(), end, value);
-    if (error != std::errc() || past != end || value == 0)
+    const std::size_t value = VP::number_in<std::size_t>(digits).value_or(0);
+    if (value == 0)
       throw refused();
     return value;
   };

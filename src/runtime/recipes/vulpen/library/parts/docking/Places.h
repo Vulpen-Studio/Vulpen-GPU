@@ -103,7 +103,8 @@ VP_VIEW::Rect plus_of(const VP_VIEW::Rect &strip, glm::uvec2 cell, bool adds) {
 VP_VIEW::Rect rest_of(const VP::Node &bar, const VP_VIEW::Rect &area, glm::uvec2 cell) {
   const std::string_view edge = param_value(bar, "edge");
   const std::string_view written = param_value(bar, "size");
-  const float size = written.empty() ? 1.0f : number<float>(written);
+  const float size =
+      written.empty() ? 1.0f : VP::number_in<float>(written).value_or(0.0f);
   const glm::length_t along = edge == "left" || edge == "right" ? 0 : 1;
   return bar_cut(area,
                  along,

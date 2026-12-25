@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -29,7 +28,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -255,14 +253,13 @@ class Desks final : public VP::Operator {
   // next frame, which shows the desk: a focus line from the cook that sees the switch
   // would come a frame after them.
   void show_tab(VP::Call &call, std::string_view word) const {
-    std::size_t number = 0;
-    const auto [end, error] =
-        std::from_chars(word.data(), word.data() + word.size(), number);
-    if (error != std::errc() || end != word.data() + word.size())
+    const std::optional<std::size_t> named = VP::number_in<std::size_t>(word);
+    if (!named)
       throw std::runtime_error(std::format(
           "view tab takes the number of a project tab, counted from 1 at the menubar's "
           "left, or 0 for the start view's: {} is none",
           word));
+    const std::size_t number = *named;
     std::vector<const Desk *> tabs;
     for (const Desk &desk : _desks)
       if (project(desk))

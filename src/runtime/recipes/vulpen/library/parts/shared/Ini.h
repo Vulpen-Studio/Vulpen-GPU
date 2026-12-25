@@ -3,13 +3,10 @@
 #include "runtime/Operator.h"
 
 #include <algorithm>
-#include <charconv>
-#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -18,23 +15,12 @@ namespace {
 // "Verily, verily, I say unto you, If a man keep my saying, he shall never see death."
 // John 8:51
 
-// The blanks between a row's words and a value's numbers.
-constexpr std::string_view ini_blanks = " \t\r";
-
 // A row of an .ini that holds more than blanks and a comment: its line, counted from 1,
 // as a mistake names it, and its text, the comment cut and the blanks trimmed.
 struct Row {
   std::size_t line = 0;
   std::string_view text;
 };
-
-// Without the blanks at its ends.
-inline std::string_view trim(std::string_view text) {
-  const std::size_t first = text.find_first_not_of(ini_blanks);
-  if (first == std::string_view::npos)
-    return {};
-  return text.substr(first, text.find_last_not_of(ini_blanks) - first + 1);
-}
 
 // How every part's .ini reads, the palette's theme, the keys' keymap and the files the
 // font and the graph keep, so one rule holds for all of them (RV09): a row a line, a # at
@@ -48,9 +34,9 @@ inline std::vector<Row> rows_of(std::string_view text) {
     ++line;
     std::size_t comment = whole.find('#');
     while (comment != std::string_view::npos && comment != 0 &&
-           ini_blanks.find(whole[comment - 1]) == std::string_view::npos)
+           VP::blanks.find(whole[comment - 1]) == std::string_view::npos)
       comment = whole.find('#', comment + 1);
-    const std::string_view row = trim(whole.substr(0, comment));
+    const std::string_view row = VP::trim(whole.substr(0, comment));
     if (!row.empty())
       rows.push_back({line, row});
   }
@@ -63,7 +49,7 @@ key_value(std::string_view row) {
   const std::size_t equals = row.find('=');
   if (equals == std::string_view::npos)
     return std::nullopt;
-  return std::pair{trim(row.substr(0, equals)), trim(row.substr(equals + 1))};
+  return std::pair{VP::trim(row.substr(0, equals)), VP::trim(row.substr(equals + 1))};
 }
 
 // Whether a command registered now takes a line, as the terminal's type takes one a
@@ -71,23 +57,22 @@ key_value(std::string_view row) {
 inline bool registered(std::string_view line, std::span<const VP::Usage> usages) {
   return std::ranges::any_of(usages, [&](const VP::Usage &usage) {
     const std::string_view name =
-        trim(usage.usage.substr(0, usage.usage.find_first_of("<[")));
+        VP::trim(usage.usage.substr(0, usage.usage.find_first_of("<[")));
     return line.starts_with(name) &&
            (line.size() == name.size() || line[name.size()] == ' ');
   });
 }
 
 // The numbers a value holds, between blanks; none when a word is no number, or one no
-// .ini means, nan or an infinity, which from_chars reads and a caller would round or draw.
+// .ini means, nan or an infinity, which a caller would round or draw.
 inline std::vector<float> numbers_of(std::string_view text) {
   std::vector<float> numbers;
-  for (text = trim(text); !text.empty(); text = trim(text)) {
-    const std::size_t length = std::min(text.find_first_of(ini_blanks), text.size());
-    float number = 0.0f;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + length, number);
-    if (error != std::errc{} || end != text.data() + length || !std::isfinite(number))
+  for (text = VP::trim(text); !text.empty(); text = VP::trim(text)) {
+    const std::size_t length = std::min(text.find_first_of(VP::blanks), text.size());
+    const std::optional<float> number = VP::number_in<float>(text.substr(0, length));
+    if (!number)
       return {};
-    numbers.push_back(number);
+    numbers.push_back(*number);
     text.remove_prefix(length);
   }
   return numbers;

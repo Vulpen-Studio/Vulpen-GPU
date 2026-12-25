@@ -1,6 +1,7 @@
 #pragma once
 
 #include "contracts/Seats.h"
+#include "runtime/Text.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Halves.h"
@@ -8,7 +9,6 @@
 #include "shared/Presented.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -18,7 +18,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -75,12 +74,6 @@ struct Seating {
   }
 };
 
-template <class T> T number(std::string_view text) {
-  T value{};
-  std::from_chars(text.data(), text.data() + text.size(), value);
-  return value;
-}
-
 // What a panel holds: the ports its room goes to, and the port its tabs come from, as a
 // stack's half holds a content too.
 struct Content {
@@ -105,7 +98,8 @@ std::optional<Cut> cut_written(const VP::View &view, std::string_view node) {
   if (!node.ends_with(split_node))
     return std::nullopt;
   const std::string_view written = held_param(view, node, "ratio");
-  const float ratio = written.empty() ? even : number<float>(written);
+  const float ratio =
+      written.empty() ? even : VP::number_in<float>(written).value_or(0.0f);
   return Cut{.along = held_param(view, node, "axis") == "y" ? 1 : 0,
              .ratio = laid_ratio(ratio, held_param(view, node, hides_param)),
              .kept = ratio};
@@ -491,11 +485,8 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
 // within the thousandths param set writes, so a share under one never hides a half, as
 // 0.0004 written 0.000 would (F-366).
 float share_of(std::string_view word, std::string_view side) {
-  float share = 0.0f;
-  const auto [end, error] =
-      std::from_chars(word.data(), word.data() + word.size(), share);
-  if (error != std::errc() || end != word.data() + word.size() || !(share > 0.0f) ||
-      !(share < 1.0f))
+  const float share = VP::number_in<float>(word).value_or(0.0f);
+  if (!(share > 0.0f) || !(share < 1.0f))
     throw std::runtime_error(std::format(
         "share {}: a number more than 0 and less than 1, the room the one moved takes",
         word));

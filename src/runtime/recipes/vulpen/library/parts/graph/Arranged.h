@@ -63,7 +63,8 @@ std::optional<std::pair<std::string, glm::ivec2>> numbered(std::string_view key,
   if ((!sized && !key.starts_with(place_key)) || numbers.size() != 2 ||
       (sized && (numbers[0] <= 0.0f || numbers[1] <= 0.0f)))
     return std::nullopt;
-  const std::string_view name = trim(key.substr((sized ? sized_key : place_key).size()));
+  const std::string_view name =
+      VP::trim(key.substr((sized ? sized_key : place_key).size()));
   if (name.empty())
     return std::nullopt;
   return std::pair{std::string(name),
@@ -102,9 +103,9 @@ std::pair<std::string_view, std::string_view> parted(std::string_view row) {
   for (std::size_t equals = row.find('='); equals != std::string_view::npos;
        equals = row.find('=', equals + 1)) {
     const std::string_view after = row.substr(equals + 1);
-    const std::string_view value = trim(after.substr(0, after.find('#')));
+    const std::string_view value = VP::trim(after.substr(0, after.find('#')));
     if (numbers_of(value).size() == 2)
-      return {trim(row.substr(0, equals)), value};
+      return {VP::trim(row.substr(0, equals)), value};
   }
   return key_value(row).value_or(std::pair{row, std::string_view{}});
 }
@@ -119,7 +120,7 @@ Arranged arranged_of(std::string_view text) {
   std::size_t line = 0;
   for (const std::string_view whole : VP::rows_in(text)) {
     ++line;
-    const std::string_view row = trim(whole);
+    const std::string_view row = VP::trim(whole);
     if (row.empty() || row.starts_with('#'))
       continue;
     const auto [key, value] = parted(row);

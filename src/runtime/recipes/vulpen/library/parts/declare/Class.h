@@ -247,7 +247,7 @@ template <class Each> std::size_t each_code(std::string_view row, Each each) {
 // A row's code without the comment after it, as a // in a string is none; empty for a
 // row commented out.
 std::string_view code_of(std::string_view row) {
-  return trim(row.substr(0, each_code(row, [](std::size_t, char) {})));
+  return VP::trim(row.substr(0, each_code(row, [](std::size_t, char) {})));
 }
 
 // The braces a row's code opens, less those it closes, those in a literal or a comment
@@ -311,7 +311,7 @@ std::optional<std::string> member_of(std::string_view code) {
   if (!code.ends_with(';') || code.find('(') < initial)
     return std::nullopt;
   const std::string_view declared =
-      trim(code.substr(0, std::min(initial, code.size() - 1)));
+      VP::trim(code.substr(0, std::min(initial, code.size() - 1)));
   const std::size_t before = declared.find_last_of(" *&");
   if (before == std::string_view::npos || !glsl_name(declared.substr(before + 1)))
     return std::nullopt;
@@ -330,7 +330,7 @@ std::optional<std::pair<std::string, std::string>> hint_of(std::string_view row,
   const std::string_view member = code.substr(0, std::min(assigns, code.size()));
   std::string_view call = assigns == std::string_view::npos
                               ? std::string_view()
-                              : trim(code.substr(assigns + 3));
+                              : VP::trim(code.substr(assigns + 3));
   if (call.starts_with('&'))
     call.remove_prefix(1);
   const std::string prefix = std::format("{}.", node);
@@ -464,8 +464,8 @@ std::string operator_named(const Code &cpp) {
                     "line declares in",
                     shown(cpp.file)));
   const std::string_view macro = code_of(*named);
-  return std::string(
-      trim(macro.substr(operator_macro.size(), macro.find(')') - operator_macro.size())));
+  return std::string(VP::trim(
+      macro.substr(operator_macro.size(), macro.find(')') - operator_macro.size())));
 }
 
 // The class's bind() with a body, in the class or after it in the .cpp, as Class::bind

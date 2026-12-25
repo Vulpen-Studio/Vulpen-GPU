@@ -2,7 +2,6 @@
 #include "shared/Picture.h"
 
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -23,10 +22,8 @@ constexpr std::string_view all_levels = "all";
 std::uint32_t mip_levels(std::string_view text) {
   if (text == all_levels)
     return VP::all_mip_levels;
-  std::uint32_t count = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), count);
-  if (error != std::errc{} || end != text.data() + text.size() || count == 0)
+  const std::uint32_t count = VP::number_in<std::uint32_t>(text).value_or(0);
+  if (count == 0)
     throw std::runtime_error(
         std::format("mip_levels = {} is no count of levels, nor {}", text, all_levels));
   return count;

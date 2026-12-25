@@ -99,13 +99,13 @@ std::vector<Chord> chords_of(std::string_view keymap,
     try {
       if (equals == std::string_view::npos)
         throw std::runtime_error("a line is a chord, = and the line it sends");
-      Chord chord = chord_of(trim(text.substr(0, equals)), input);
-      chord.command = trim(text.substr(equals + 1));
+      Chord chord = chord_of(VP::trim(text.substr(0, equals)), input);
+      chord.command = VP::trim(text.substr(equals + 1));
       if (std::ranges::any_of(chords, [&](const Chord &given) {
             return given.held == chord.held && given.key == chord.key;
           }))
         throw std::runtime_error(
-            std::format("{} is given twice", trim(text.substr(0, equals))));
+            std::format("{} is given twice", VP::trim(text.substr(0, equals))));
       chords.push_back(std::move(chord));
     } catch (const std::runtime_error &mistake) {
       throw std::runtime_error(std::format("{}:{}: {}", file, row.line, mistake.what()));

@@ -2,13 +2,10 @@
 
 // The part that reads what links the files shown, as the ide runs it beside the graph, so
 // a folder shows here with the tree and the relations it shows with there: its entry
-// takes a name of its own, as the bench gives one a case, and so does its trim, which it
-// writes for itself as the .ini's reader does.
+// takes a name of its own, as the bench gives one a case.
 #undef VP_MODULE_ENTRY
 #define VP_MODULE_ENTRY vp_bench_part_relations
-#define trim relations_trim
 #include "relations/Relations.cpp"
-#undef trim
 
 #include "tools/bench/Bench.h"
 #include "tools/bench/GraphDesk.h"
