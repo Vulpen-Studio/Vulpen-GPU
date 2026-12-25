@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -118,15 +119,13 @@ class Search final : public VP::Operator {
     frame.files().save(path(found_name), text);
     frame.files().remove(path(own(writing_name)));
     frame.files().remove(path(own(done_name)));
-    std::size_t rows = 0;
-    for (std::size_t at = 0; at < text.size() && rows <= places_listed + 1;) {
-      const std::size_t end = std::min(text.find('\n', at), text.size());
-      const std::string_view row = std::string_view(text).substr(at, end - at);
-      std::cout << (rows++ <= places_listed ? row : "and more, in the editor") << '\n';
-      at = end + 1;
-    }
+    const std::vector<std::string_view> rows = VP::rows_in(text);
+    for (const std::string_view row : rows | std::views::take(places_listed + 1))
+      std::cout << row << '\n';
+    if (rows.size() > places_listed + 1)
+      std::cout << "and more, in the editor\n";
     std::cout.flush();
-    if (rows > places_listed + 1)
+    if (rows.size() > places_listed + 1)
       frame.commands().send(std::format("open {}", VP::quoted(path(found_name))));
   }
 

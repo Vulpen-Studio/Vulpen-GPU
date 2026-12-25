@@ -43,14 +43,14 @@ inline std::string_view trim(std::string_view text) {
 // read, and says itself what a row means.
 inline std::vector<Row> rows_of(std::string_view text) {
   std::vector<Row> rows;
-  for (std::size_t line = 1; !text.empty(); ++line) {
-    const std::size_t end = std::min(text.find('\n'), text.size());
-    std::size_t comment = text.find('#');
-    while (comment < end && comment != 0 &&
-           ini_blanks.find(text[comment - 1]) == std::string_view::npos)
-      comment = text.find('#', comment + 1);
-    const std::string_view row = trim(text.substr(0, std::min(comment, end)));
-    text.remove_prefix(std::min(end + 1, text.size()));
+  std::size_t line = 0;
+  for (const std::string_view whole : VP::rows_in(text)) {
+    ++line;
+    std::size_t comment = whole.find('#');
+    while (comment != std::string_view::npos && comment != 0 &&
+           ini_blanks.find(whole[comment - 1]) == std::string_view::npos)
+      comment = whole.find('#', comment + 1);
+    const std::string_view row = trim(whole.substr(0, comment));
     if (!row.empty())
       rows.push_back({line, row});
   }

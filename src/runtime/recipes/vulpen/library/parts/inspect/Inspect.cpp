@@ -87,17 +87,14 @@ Lines lines_of(std::string_view text, std::string_view comment) {
     lines.text = false;
     return lines;
   }
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
-    const std::string_view line = text.substr(at, end - at);
-    const std::size_t first = line.find_first_not_of(" \t\r");
+  for (const std::string_view line : VP::rows_in(text)) {
+    const std::size_t first = line.find_first_not_of(VP::blanks);
     if (first == std::string_view::npos)
       ++lines.blank;
     else if (!comment.empty() && line.substr(first).starts_with(comment))
       ++lines.comment;
     else
       ++lines.code;
-    at = end + 1;
   }
   return lines;
 }
@@ -215,10 +212,7 @@ class Inspect final : public VP::Operator {
     const VP::View &view = call.view();
     const VP::View &running = call.unfolded();
     bool shown = false;
-    for (std::size_t at = 0; at < selected.size();) {
-      const std::size_t end = std::min(selected.find('\n', at), selected.size());
-      const std::string node = selected.substr(at, end - at);
-      at = end + 1;
+    for (const std::string_view node : VP::rows_in(selected)) {
       const bool hosted =
           std::ranges::find(view.children, node, &VP::Child::name) != view.children.end();
       // A node inside a recipe a node uses too, as the graph shows such a node's inside,

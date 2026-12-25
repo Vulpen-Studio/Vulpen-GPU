@@ -110,17 +110,24 @@ std::string joined(const Names &names, std::string_view between = ", ") {
   return text;
 }
 
-// A text's lines that hold anything, without the \r a Windows file ends each with, as
-// views into the text.
-inline std::vector<std::string_view> lines_in(std::string_view text) {
-  std::vector<std::string_view> lines;
+// A text's rows, the empty ones too, so counting them numbers each as an editor does,
+// without the \r a Windows file ends each with, as views into the text; none past the
+// last line break.
+inline std::vector<std::string_view> rows_in(std::string_view text) {
+  std::vector<std::string_view> rows;
   for (std::size_t at = 0; at < text.size();) {
     const std::size_t end = std::min(text.find('\n', at), text.size());
     const std::size_t stop = end > at && text[end - 1] == '\r' ? end - 1 : end;
-    if (stop > at)
-      lines.push_back(text.substr(at, stop - at));
+    rows.push_back(text.substr(at, stop - at));
     at = end + 1;
   }
+  return rows;
+}
+
+// Those of them that hold anything.
+inline std::vector<std::string_view> lines_in(std::string_view text) {
+  std::vector<std::string_view> lines = rows_in(text);
+  std::erase(lines, std::string_view());
   return lines;
 }
 

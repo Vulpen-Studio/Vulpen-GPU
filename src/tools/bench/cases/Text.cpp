@@ -23,20 +23,19 @@ bool inside(std::string_view part, std::string_view text) {
                           part.data() + part.size() <= text.data() + text.size());
 }
 
-// lines_in as its comment says it: the text split at each \n, one \r taken off the end of
-// each line, the lines that hold nothing left out.
-std::vector<std::string_view> lines_as_said(std::string_view text) {
-  std::vector<std::string_view> lines;
+// rows_in as its comment says it: the text split at each \n, one \r taken off the end of
+// each row.
+std::vector<std::string_view> rows_as_said(std::string_view text) {
+  std::vector<std::string_view> rows;
   while (!text.empty()) {
     const std::size_t end = text.find('\n');
     std::string_view line = text.substr(0, end);
     if (line.ends_with('\r'))
       line.remove_suffix(1);
-    if (!line.empty())
-      lines.push_back(line);
+    rows.push_back(line);
     text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
   }
-  return lines;
+  return rows;
 }
 
 std::vector<std::string_view> views_of(const std::vector<std::string> &names) {
@@ -121,11 +120,21 @@ void cases(Bench &bench) {
                 return std::ranges::equal(parts, names);
               });
 
+  bench.sweep("Text.h/rows_in", rows_in, domain::FileText{});
+  bench.holds(
+      "Text.h/rows_in",
+      "the rows its comment says, in order",
+      [](std::string_view text) { return rows_in(text) == rows_as_said(text); },
+      domain::FileText{});
   bench.sweep("Text.h/lines_in", lines_in, domain::FileText{});
   bench.holds(
       "Text.h/lines_in",
-      "the lines its comment says, in order",
-      [](std::string_view text) { return lines_in(text) == lines_as_said(text); },
+      "the rows that hold anything, in order",
+      [](std::string_view text) {
+        std::vector<std::string_view> held = rows_as_said(text);
+        std::erase(held, "");
+        return lines_in(text) == held;
+      },
       domain::FileText{});
   bench.holds(
       "Text.h/lines_in",

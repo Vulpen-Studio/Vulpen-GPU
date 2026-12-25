@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -164,13 +165,10 @@ class Changes final : public VP::Operator {
   void show_diff(VP::Cook &frame) {
     const std::string text = frame.files().read(path(diff_name));
     std::size_t listed = 0;
-    for (std::size_t at = 0; at < text.size() && listed <= files_listed;) {
-      const std::size_t end = std::min(text.find('\n', at), text.size());
-      const std::string_view row = std::string_view(text).substr(at, end - at);
-      if (row.empty())
+    for (const std::string_view row : VP::rows_in(text)) {
+      if (row.empty() || listed > files_listed)
         break;
       std::cout << (listed++ < files_listed ? row : "and more, in the editor") << '\n';
-      at = end + 1;
     }
     std::cout.flush();
     if (text.find('\n') + 1 < text.size())
@@ -182,15 +180,12 @@ class Changes final : public VP::Operator {
   // naming git's code, so a failure stands out (A02).
   void show_git(VP::Cook &frame, std::string_view ended) {
     const std::string text = frame.files().read(path(git_name));
-    std::size_t rows = 0;
-    for (std::size_t at = 0; at < text.size(); ++rows) {
-      const std::size_t end = std::min(text.find('\n', at), text.size());
-      if (rows < git_rows)
-        std::cout << std::string_view(text).substr(at, end - at) << '\n';
-      at = end + 1;
-    }
-    if (rows > git_rows)
-      std::cout << std::format("and {} more rows, in the editor\n", rows - git_rows);
+    const std::vector<std::string_view> rows = VP::rows_in(text);
+    for (const std::string_view row : rows | std::views::take(git_rows))
+      std::cout << row << '\n';
+    if (rows.size() > git_rows)
+      std::cout << std::format("and {} more rows, in the editor\n",
+                               rows.size() - git_rows);
     const std::string_view code = ended.substr(0, ended.find_first_of("\r\n"));
     if (code == "0")
       std::cout << std::format("ran git {}\n", _git_run.words);
@@ -198,7 +193,7 @@ class Changes final : public VP::Operator {
     if (code != "0")
       frame.log(VP::Level::warn,
                 std::format("git {} ended with {}", _git_run.words, code));
-    if (rows > git_rows)
+    if (rows.size() > git_rows)
       frame.commands().send(std::format("open {}", VP::quoted(path(git_name))));
   }
 

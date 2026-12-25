@@ -106,12 +106,9 @@ std::string_view trim(std::string_view text) {
 void define(std::string_view text,
             const std::string &document,
             std::map<std::string, std::string, std::less<>> &ids) {
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
-    if (const std::string_view id = defined_id(text.substr(at, end - at)); !id.empty())
+  for (const std::string_view row : VP::rows_in(text))
+    if (const std::string_view id = defined_id(row); !id.empty())
       ids.try_emplace(std::string(id), document);
-    at = end + 1;
-  }
 }
 
 // Where a line's relation goes, by the layer it is drawn in, and what in the line names
@@ -164,12 +161,10 @@ void find(Listed &listed,
                            .said = std::string(said)});
   };
   const Language language = language_of(file);
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
+  for (const std::string_view row : VP::rows_in(text)) {
     ++line;
-    line_relations(listed, file.parent_path(), language, text.substr(at, end - at), add);
-    cite(text.substr(at, end - at), ids, add);
-    at = end + 1;
+    line_relations(listed, file.parent_path(), language, row, add);
+    cite(row, ids, add);
   }
 }
 
@@ -290,11 +285,8 @@ void line_relations(Listed &listed,
 template <class Line>
 void each_line(std::string_view text, const Line &line, std::uint32_t before = 0) {
   std::uint32_t number = before;
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
-    line(text.substr(at, end - at), ++number);
-    at = end + 1;
-  }
+  for (const std::string_view row : VP::rows_in(text))
+    line(row, ++number);
 }
 
 bool cpp(const std::filesystem::path &file) {

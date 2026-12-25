@@ -116,10 +116,10 @@ std::pair<std::string_view, std::string_view> parted(std::string_view row) {
 // theme now colors every box (A02).
 Arranged arranged_of(std::string_view text) {
   Arranged arranged;
-  for (std::size_t line = 1; !text.empty(); ++line) {
-    const std::size_t end = std::min(text.find('\n'), text.size());
-    const std::string_view row = trim(text.substr(0, end));
-    text.remove_prefix(std::min(end + 1, text.size()));
+  std::size_t line = 0;
+  for (const std::string_view whole : VP::rows_in(text)) {
+    ++line;
+    const std::string_view row = trim(whole);
     if (row.empty() || row.starts_with('#'))
       continue;
     const auto [key, value] = parted(row);

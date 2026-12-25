@@ -59,12 +59,9 @@ constexpr std::string_view hosted_head =
 // Each line of a file's text, but its notes and its empty lines, with its number, handed
 // on until one is refused: the number of that one; none for none.
 template <class Take> std::size_t refused_at(std::string_view text, const Take &take) {
-  for (std::size_t number = 1; !text.empty(); ++number) {
-    const std::size_t end = std::min(text.find('\n'), text.size());
-    std::string_view line = text.substr(0, end);
-    text.remove_prefix(std::min(end + 1, text.size()));
-    if (line.ends_with('\r')) // as a checkout on Windows may write it
-      line.remove_suffix(1);
+  std::size_t number = 0;
+  for (const std::string_view line : VP::rows_in(text)) {
+    ++number;
     if (!line.empty() && !line.starts_with('#') && !take(line))
       return number;
   }
