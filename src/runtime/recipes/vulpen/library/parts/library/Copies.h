@@ -80,13 +80,6 @@ std::string shown(const std::filesystem::path &path) {
   return path.lexically_proximate(std::filesystem::current_path()).generic_string();
 }
 
-// As text, since neither path need exist.
-bool inside(const std::filesystem::path &path, const std::filesystem::path &folder) {
-  const std::filesystem::path relative =
-      path.lexically_normal().lexically_relative(folder.lexically_normal());
-  return !relative.empty() && *relative.begin() != "..";
-}
-
 // What a file includes that a drop copies along, each once, in the order found: a
 // contract or shared code by its path from the view's top, and, in a file of those, a
 // file beside it by its name, as a shared header includes its .cpp.

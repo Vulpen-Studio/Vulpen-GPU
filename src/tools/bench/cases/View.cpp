@@ -4,6 +4,8 @@
 #include "tools/bench/Bench.h"
 #include "tools/bench/Worlds.h"
 
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +52,14 @@ template <> struct Gen<domain::StageFiles> {
 
 void cases(Bench &bench) {
   bench.sweep("View.h/hidden", hidden);
+  bench.sweep("View.h/below", below);
+  bench.holds("View.h/below",
+              "the path from the folder, put under it, is as far from it",
+              [](const std::filesystem::path &path, const std::filesystem::path &folder) {
+                const std::optional<std::filesystem::path> from = below(path, folder);
+                return !from || below(folder / *from, folder) == from;
+              });
+  bench.sweep("View.h/inside", inside);
   bench.sweep("View.h/is_name", is_name, domain::Name{});
   bench.sweep("View.h/is_path", is_path, domain::NodePath{});
   bench.holds(

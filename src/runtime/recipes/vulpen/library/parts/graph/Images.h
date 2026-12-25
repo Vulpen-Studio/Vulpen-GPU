@@ -101,13 +101,13 @@ file_in_view(VP::Call &call, const std::filesystem::path &folder, std::string_vi
        {std::filesystem::path(call.resolved(word)).lexically_normal(),
         (base / given).lexically_normal(),
         std::filesystem::absolute(given).lexically_normal()}) {
-    const std::filesystem::path inside = whole.lexically_relative(base);
-    if (inside.empty() || *inside.begin() == "..")
+    const std::optional<std::filesystem::path> inside = VP::below(whole, base);
+    if (!inside)
       continue;
     const std::vector<std::string> names =
         call.files().list(whole.parent_path().string());
     if (std::ranges::find(names, whole.filename().string()) != names.end())
-      return entry_path(inside);
+      return entry_path(*inside);
   }
   throw std::runtime_error(
       std::format("{} is no file in the folder of {}", word, base.generic_string()));

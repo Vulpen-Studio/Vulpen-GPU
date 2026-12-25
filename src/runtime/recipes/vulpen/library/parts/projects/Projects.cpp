@@ -228,8 +228,7 @@ class Projects final : public VP::Operator {
         _exporter.parent_path().parent_path().parent_path().parent_path();
     for (const auto &[inside, what] :
          {std::pair{view, "the view it exports"}, std::pair{tree, "vulpen's own tree"}})
-      if (const std::filesystem::path below = to.lexically_relative(inside);
-          !below.empty() && *below.begin() != "..")
+      if (VP::inside(to, inside))
         throw std::runtime_error(std::format(
             "{} is inside {}; an export goes to a folder of its own", to.string(), what));
     const std::vector<std::string> held = call.files().list(to.string());
@@ -399,8 +398,7 @@ class Projects final : public VP::Operator {
   // nodes use recipes as they are, which no project's may; so only a project is renamed
   // or copied into one.
   void check_project(VP::Call &call, std::string_view hosted) const {
-    const std::filesystem::path inside = call.view().file.lexically_relative(_apps);
-    if (!inside.empty() && *inside.begin() != "..")
+    if (VP::inside(call.view().file, _apps))
       throw std::runtime_error(std::format(
           "{} is an app beside the library, not a project, so its folder stays as it is; "
           "recipe drop copies a recipe into a project",
@@ -495,8 +493,7 @@ class Projects final : public VP::Operator {
     const VP::View &view = call.view();
     const std::filesystem::path folder = view.file.parent_path();
     for (const VP::Child &child : view.children)
-      if (const std::filesystem::path inside = child.file.lexically_relative(folder);
-          !inside.empty() && *inside.begin() != "..")
+      if (VP::inside(child.file, folder))
         throw std::runtime_error(std::format(
             "{} hosts {} from its folder, whose copy would be a second view named {}, "
             "and the build holds one view of each name",

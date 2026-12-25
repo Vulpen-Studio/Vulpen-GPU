@@ -134,15 +134,12 @@ public:
     };
     bool any = false;
     for (const VP::Moved &moved : files.moved()) {
-      const std::filesystem::path from =
-          std::filesystem::path(moved.from).lexically_relative(top);
-      const std::filesystem::path to =
-          std::filesystem::path(moved.to).lexically_relative(top);
-      if (moved.to.empty() || from.empty() || to.empty() || *from.begin() == ".." ||
-          *to.begin() == "..")
+      const std::optional<std::filesystem::path> from = VP::below(moved.from, top);
+      const std::optional<std::filesystem::path> to = VP::below(moved.to, top);
+      if (moved.to.empty() || !from || !to)
         continue;
       for (const bool file : {false, true})
-        any = renamed(_arranged, key(from, file), key(to, file)) || any;
+        any = renamed(_arranged, key(*from, file), key(*to, file)) || any;
     }
     if (any)
       keep(files);

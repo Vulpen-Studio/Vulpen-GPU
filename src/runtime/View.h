@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,6 +37,24 @@ inline bool hidden(const std::filesystem::path &path) {
   };
   return dotted(normal.filename()) || dotted(normal.parent_path().filename()) ||
          std::ranges::find(normal, std::filesystem::path(session_folder)) != normal.end();
+}
+
+// The path from a folder, "." for the folder itself; none for a path outside it. By
+// their names alone, since neither need exist, so of whole paths: a folder named from ..
+// has no name to compare.
+inline std::optional<std::filesystem::path> below(const std::filesystem::path &path,
+                                                  const std::filesystem::path &folder) {
+  std::filesystem::path relative =
+      path.lexically_normal().lexically_relative(folder.lexically_normal());
+  if (relative.empty() || *relative.begin() == "..")
+    return std::nullopt;
+  return relative;
+}
+
+// Whether the path is the folder or inside it.
+inline bool inside(const std::filesystem::path &path,
+                   const std::filesystem::path &folder) {
+  return below(path, folder).has_value();
 }
 
 // A name joins a manifest's section headers, its endpoints, the command line and a

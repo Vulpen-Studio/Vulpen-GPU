@@ -263,14 +263,14 @@ std::vector<Hosted> hosted_views(VP::Call &call) {
 std::optional<Held> held_by(VP::Call &call, const std::filesystem::path &path) {
   std::optional<Held> nearest;
   for (const Hosted &hosted : hosted_views(call)) {
-    std::filesystem::path inside = path.lexically_relative(hosted.folder);
-    if (inside.empty() || *inside.begin() == "..")
+    std::optional<std::filesystem::path> inside = VP::below(path, hosted.folder);
+    if (!inside)
       continue;
-    if (inside == ".")
-      inside.clear();
-    if (!nearest || std::distance(inside.begin(), inside.end()) <
+    if (*inside == ".")
+      inside->clear();
+    if (!nearest || std::distance(inside->begin(), inside->end()) <
                         std::distance(nearest->inside.begin(), nearest->inside.end()))
-      nearest = Held{hosted.name, hosted.view, inside};
+      nearest = Held{hosted.name, hosted.view, *inside};
   }
   return nearest;
 }
@@ -381,8 +381,9 @@ std::vector<std::string> nodes_for(VP::FilePort &files,
 // goes only once that view is let go, as the view's own folder does.
 void check_holds(VP::Call &call, const std::filesystem::path &path) {
   for (const Hosted &hosted : hosted_views(call)) {
-    const std::filesystem::path inside = hosted.folder.lexically_relative(path);
-    if (inside.empty() || inside == "." || *inside.begin() == "..")
+    if (const std::optional<std::filesystem::path> inside =
+            VP::below(hosted.folder, path);
+        !inside || *inside == ".")
       continue;
     throw std::runtime_error(
         hosted.name.empty()
@@ -1018,10 +1019,8 @@ class Files final : public VP::Operator {
     for (; !listed(files, at / manifest, ""); at = at.parent_path())
       if (at == at.parent_path())
         return false;
-    if (at == folder) {
-      const std::filesystem::path inside = folder.lexically_relative(_recipes);
-      return !inside.empty() && *inside.begin() != "..";
-    }
+    if (at == folder)
+      return VP::inside(folder, _recipes);
     const std::optional<std::string> node = node_of(folder.lexically_relative(at));
     return node && named(files.manifest((at / manifest).string()), *node);
   }
@@ -1036,11 +1035,8 @@ class Files final : public VP::Operator {
     if (!held)
       return {};
     std::vector<std::string> nodes = nodes_for(call.files(), *held, folder, brought);
-    const std::filesystem::path inside =
-        std::filesystem::absolute(held->view->file.parent_path())
-            .lexically_normal()
-            .lexically_relative(_recipes);
-    if (!nodes.empty() && !inside.empty() && *inside.begin() != "..")
+    if (!nodes.empty() &&
+        VP::inside(std::filesystem::absolute(held->view->file.parent_path()), _recipes))
       throw std::runtime_error(std::format(
           "view {} is an app, whose nodes use the library's recipes as they are, so it "
           "holds no folder of its own, as node {} would; a project holds them",
@@ -1159,8 +1155,7 @@ class Files final : public VP::Operator {
           break;
         }
     const std::filesystem::path trash = root / kept_folder / trash_folder;
-    if (const std::filesystem::path inside = path.lexically_relative(trash);
-        !inside.empty() && *inside.begin() != "..")
+    if (VP::inside(path, trash))
       return std::nullopt;
     const std::string now = stamp(std::chrono::system_clock::now());
     for (std::size_t number = 1;; ++number)

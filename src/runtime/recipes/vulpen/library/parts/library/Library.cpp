@@ -95,7 +95,7 @@ class Library final : public VP::Operator {
 
   // A view the recipes hold uses recipes as they are (V11), so it has no drops to check.
   void check_drops(VP::Cook &frame, std::string_view name, const VP::View &view) {
-    if (view.file.empty() || inside(view.file.parent_path(), _recipes))
+    if (view.file.empty() || VP::inside(view.file.parent_path(), _recipes))
       return;
     for (const VP::Node &node : view.nodes) {
       if (node.recipe.find(fingerprint_mark) == std::string::npos)
@@ -276,12 +276,12 @@ class Library final : public VP::Operator {
   // one.
   std::filesystem::path view_folder(VP::Call &call) const {
     const std::filesystem::path folder = call.view().file.parent_path();
-    if (inside(folder, _recipes))
+    if (VP::inside(folder, _recipes))
       throw std::runtime_error(std::format(
           "{} is {}, which holds no nodes of yours; view new <name> starts a project to "
           "make them in",
           from_recipes(folder),
-          inside(folder, _library) || !inside(folder, _library.parent_path())
+          VP::inside(folder, _library) || !VP::inside(folder, _library.parent_path())
               ? "a recipe"
               : "an app, vulpen's own"));
     return folder;
@@ -624,7 +624,7 @@ class Library final : public VP::Operator {
         throw std::runtime_error(std::format(
             "{} is in no view: a drop copies a node's folder, or a recipe's", word));
     if (at == folder) {
-      if (!inside(folder, _recipes))
+      if (!VP::inside(folder, _recipes))
         throw std::runtime_error(std::format(
             "{} is a view's own folder: a drop copies a node's, or a recipe's", word));
       return source_of(call, folder.filename().string());

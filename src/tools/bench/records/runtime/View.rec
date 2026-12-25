@@ -211,6 +211,244 @@
 ~("a/9a.", " :.9a") -> "a/9a.. :.9a"
 ~("aa_.9Za", "a-Z/") -> "aa_.9Za.a-Z/"
 
+## View.h/below
+(path "", path "") -> path "."
+(path "", path ".") -> path "."
+(path "", path "..") -> none
+(path "", path "../a") -> path "."
+(path "", path "./a") -> none
+(path "", path ".hidden") -> none
+(path "", path "\xc3\xa9") -> none
+(path "", path "a b") -> none
+(path "", path "a") -> none
+(path "", path "a/") -> none
+(path "", path "a/../b") -> none
+(path "", path "a/./b") -> none
+(path "", path "a/.b/c") -> none
+(path "", path "a/b") -> none
+(path ".", path "") -> path "."
+(path ".", path ".") -> path "."
+(path ".", path "..") -> none
+(path ".", path "../a") -> path "."
+(path ".", path "./a") -> none
+(path ".", path ".hidden") -> none
+(path ".", path "\xc3\xa9") -> none
+(path ".", path "a b") -> none
+(path ".", path "a") -> none
+(path ".", path "a/") -> none
+(path ".", path "a/../b") -> none
+(path ".", path "a/./b") -> none
+(path ".", path "a/.b/c") -> none
+(path ".", path "a/b") -> none
+(path "..", path "") -> none
+(path "..", path ".") -> none
+(path "..", path "..") -> path "."
+(path "..", path "../a") -> none
+(path "..", path "./a") -> none
+(path "..", path ".hidden") -> none
+(path "..", path "\xc3\xa9") -> none
+(path "..", path "a b") -> none
+(path "..", path "a") -> none
+(path "..", path "a/") -> none
+(path "..", path "a/../b") -> none
+(path "..", path "a/./b") -> none
+(path "..", path "a/.b/c") -> none
+(path "..", path "a/b") -> none
+(path "../a", path "") -> none
+(path "../a", path ".") -> none
+(path "../a", path "..") -> path "a"
+(path "../a", path "../a") -> path "."
+(path "../a", path "./a") -> none
+(path "../a", path ".hidden") -> none
+(path "../a", path "\xc3\xa9") -> none
+(path "../a", path "a b") -> none
+(path "../a", path "a") -> none
+(path "../a", path "a/") -> none
+(path "../a", path "a/../b") -> none
+(path "../a", path "a/./b") -> none
+(path "../a", path "a/.b/c") -> none
+(path "../a", path "a/b") -> none
+(path "./a", path "") -> path "a"
+(path "./a", path ".") -> path "a"
+(path "./a", path "..") -> none
+(path "./a", path "../a") -> path "a"
+(path "./a", path "./a") -> path "."
+(path "./a", path ".hidden") -> none
+(path "./a", path "\xc3\xa9") -> none
+(path "./a", path "a b") -> none
+(path "./a", path "a") -> path "."
+(path "./a", path "a/") -> path "."
+(path "./a", path "a/../b") -> none
+(path "./a", path "a/./b") -> none
+(path "./a", path "a/.b/c") -> none
+(path "./a", path "a/b") -> none
+(path ".hidden", path "") -> path ".hidden"
+(path ".hidden", path ".") -> path ".hidden"
+(path ".hidden", path "..") -> none
+(path ".hidden", path "../a") -> path ".hidden"
+(path ".hidden", path "./a") -> none
+(path ".hidden", path ".hidden") -> path "."
+(path ".hidden", path "\xc3\xa9") -> none
+(path ".hidden", path "a b") -> none
+(path ".hidden", path "a") -> none
+(path ".hidden", path "a/") -> none
+(path ".hidden", path "a/../b") -> none
+(path ".hidden", path "a/./b") -> none
+(path ".hidden", path "a/.b/c") -> none
+(path ".hidden", path "a/b") -> none
+(path "\xc3\xa9", path "") -> path "\xc3\xa9"
+(path "\xc3\xa9", path ".") -> path "\xc3\xa9"
+(path "\xc3\xa9", path "..") -> none
+(path "\xc3\xa9", path "../a") -> path "\xc3\xa9"
+(path "\xc3\xa9", path "./a") -> none
+(path "\xc3\xa9", path ".hidden") -> none
+(path "\xc3\xa9", path "\xc3\xa9") -> path "."
+(path "\xc3\xa9", path "a b") -> none
+(path "\xc3\xa9", path "a") -> none
+(path "\xc3\xa9", path "a/") -> none
+(path "\xc3\xa9", path "a/../b") -> none
+(path "\xc3\xa9", path "a/./b") -> none
+(path "\xc3\xa9", path "a/.b/c") -> none
+(path "\xc3\xa9", path "a/b") -> none
+(path "a b", path "") -> path "a b"
+(path "a b", path ".") -> path "a b"
+(path "a b", path "..") -> none
+(path "a b", path "../a") -> path "a b"
+(path "a b", path "./a") -> none
+(path "a b", path ".hidden") -> none
+(path "a b", path "\xc3\xa9") -> none
+(path "a b", path "a b") -> path "."
+(path "a b", path "a") -> none
+(path "a b", path "a/") -> none
+(path "a b", path "a/../b") -> none
+(path "a b", path "a/./b") -> none
+(path "a b", path "a/.b/c") -> none
+(path "a b", path "a/b") -> none
+(path "a", path "") -> path "a"
+(path "a", path ".") -> path "a"
+(path "a", path "..") -> none
+(path "a", path "../a") -> path "a"
+(path "a", path "./a") -> path "."
+(path "a", path ".hidden") -> none
+(path "a", path "\xc3\xa9") -> none
+(path "a", path "a b") -> none
+(path "a", path "a") -> path "."
+(path "a", path "a/") -> path "."
+(path "a", path "a/../b") -> none
+(path "a", path "a/./b") -> none
+(path "a", path "a/.b/c") -> none
+(path "a", path "a/b") -> none
+(path "a/", path "") -> path "a/"
+(path "a/", path ".") -> path "a/"
+(path "a/", path "..") -> none
+(path "a/", path "../a") -> path "a/"
+(path "a/", path "./a") -> path "."
+(path "a/", path ".hidden") -> none
+(path "a/", path "\xc3\xa9") -> none
+(path "a/", path "a b") -> none
+(path "a/", path "a") -> path "."
+(path "a/", path "a/") -> path "."
+(path "a/", path "a/../b") -> none
+(path "a/", path "a/./b") -> none
+(path "a/", path "a/.b/c") -> none
+(path "a/", path "a/b") -> none
+(path "a/../b", path "") -> path "b"
+(path "a/../b", path ".") -> path "b"
+(path "a/../b", path "..") -> none
+(path "a/../b", path "../a") -> path "b"
+(path "a/../b", path "./a") -> none
+(path "a/../b", path ".hidden") -> none
+(path "a/../b", path "\xc3\xa9") -> none
+(path "a/../b", path "a b") -> none
+(path "a/../b", path "a") -> none
+(path "a/../b", path "a/") -> none
+(path "a/../b", path "a/../b") -> path "."
+(path "a/../b", path "a/./b") -> none
+(path "a/../b", path "a/.b/c") -> none
+(path "a/../b", path "a/b") -> none
+(path "a/./b", path "") -> path "a/b"
+(path "a/./b", path ".") -> path "a/b"
+(path "a/./b", path "..") -> none
+(path "a/./b", path "../a") -> path "a/b"
+(path "a/./b", path "./a") -> path "b"
+(path "a/./b", path ".hidden") -> none
+(path "a/./b", path "\xc3\xa9") -> none
+(path "a/./b", path "a b") -> none
+(path "a/./b", path "a") -> path "b"
+(path "a/./b", path "a/") -> path "b"
+(path "a/./b", path "a/../b") -> none
+(path "a/./b", path "a/./b") -> path "."
+(path "a/./b", path "a/.b/c") -> none
+(path "a/./b", path "a/b") -> path "."
+(path "a/.b/c", path "") -> path "a/.b/c"
+(path "a/.b/c", path ".") -> path "a/.b/c"
+(path "a/.b/c", path "..") -> none
+(path "a/.b/c", path "../a") -> path "a/.b/c"
+(path "a/.b/c", path "./a") -> path ".b/c"
+(path "a/.b/c", path ".hidden") -> none
+(path "a/.b/c", path "\xc3\xa9") -> none
+(path "a/.b/c", path "a b") -> none
+(path "a/.b/c", path "a") -> path ".b/c"
+(path "a/.b/c", path "a/") -> path ".b/c"
+(path "a/.b/c", path "a/../b") -> none
+(path "a/.b/c", path "a/./b") -> none
+(path "a/.b/c", path "a/.b/c") -> path "."
+(path "a/.b/c", path "a/b") -> none
+(path "a/b", path "") -> path "a/b"
+(path "a/b", path ".") -> path "a/b"
+(path "a/b", path "..") -> none
+(path "a/b", path "../a") -> path "a/b"
+(path "a/b", path "./a") -> path "b"
+(path "a/b", path ".hidden") -> none
+(path "a/b", path "\xc3\xa9") -> none
+(path "a/b", path "a b") -> none
+(path "a/b", path "a") -> path "b"
+(path "a/b", path "a/") -> path "b"
+(path "a/b", path "a/../b") -> none
+(path "a/b", path "a/./b") -> path "."
+(path "a/b", path "a/.b/c") -> none
+(path "a/b", path "a/b") -> path "."
+holds: the path from the folder, put under it, is as far from it, over 237 rows
+~(path "", path "../d e/.c") -> none
+~(path "", path ".c/../d e") -> none
+~(path "", path "a/.") -> none
+~(path "", path "a/b/.c") -> none
+~(path "", path "d e") -> none
+~(path ".", path "../../a") -> none
+~(path ".", path ".c/d e/.") -> none
+~(path ".", path "d e/../a") -> none
+~(path "..", path "./../.c") -> none
+~(path "..", path "./d e") -> none
+~(path "../../.c", path "") -> none
+~(path "../b", path "") -> none
+~(path "../b/.c", path "") -> none
+~(path "../d e/..", path ".") -> none
+~(path "./.", path "") -> path "."
+~(path "./../d e", path "") -> none
+~(path "./.c/d e", path "b/d e/d e") -> none
+~(path ".c", path "./.c/a") -> none
+~(path ".c", path "a") -> none
+~(path ".c/.c", path ".././.c") -> path ".c/.c"
+~(path ".c/.c", path ".c/.") -> path ".c"
+~(path ".c/.c", path "b/d e/.c") -> none
+~(path ".c/.c/.", path "d e") -> none
+~(path ".c/.c/d e", path "b") -> none
+~(path ".c/b", path "") -> path ".c/b"
+~(path ".c/b/b", path ".c/b/..") -> path "b/b"
+~(path ".c/d e/.", path "a") -> none
+~(path "a", path "a/.c/d e") -> none
+~(path "a/../d e", path "a/b") -> none
+~(path "a/.c", path ".c/.c/.") -> none
+~(path "a/.c/..", path "b/.c") -> none
+~(path "b", path "./b") -> path "."
+~(path "b/.c", path "") -> path "b/.c"
+~(path "b/b", path "") -> path "b/b"
+~(path "b/b", path "..") -> none
+~(path "b/d e", path "b/../.c") -> none
+~(path "d e", path "a") -> none
+~(path "d e/.", path "a") -> none
+~(path "d e/./.c", path "a/.c") -> none
+
 ## View.h/draws_into_window
 (view "chain" #756c4f17) -> false
 (view "empty" #983bd7a3) -> false
@@ -678,6 +916,245 @@
 ~([], "a.") -> false
 ~([], "e2b6") -> false
 ~([], "ee3,5-7") -> false
+
+## View.h/inside
+(path "", path "") -> true
+(path "", path ".") -> true
+(path "", path "..") -> false
+(path "", path "../a") -> true
+(path "", path "./a") -> false
+(path "", path ".hidden") -> false
+(path "", path "\xc3\xa9") -> false
+(path "", path "a b") -> false
+(path "", path "a") -> false
+(path "", path "a/") -> false
+(path "", path "a/../b") -> false
+(path "", path "a/./b") -> false
+(path "", path "a/.b/c") -> false
+(path "", path "a/b") -> false
+(path ".", path "") -> true
+(path ".", path ".") -> true
+(path ".", path "..") -> false
+(path ".", path "../a") -> true
+(path ".", path "./a") -> false
+(path ".", path ".hidden") -> false
+(path ".", path "\xc3\xa9") -> false
+(path ".", path "a b") -> false
+(path ".", path "a") -> false
+(path ".", path "a/") -> false
+(path ".", path "a/../b") -> false
+(path ".", path "a/./b") -> false
+(path ".", path "a/.b/c") -> false
+(path ".", path "a/b") -> false
+(path "..", path "") -> false
+(path "..", path ".") -> false
+(path "..", path "..") -> true
+(path "..", path "../a") -> false
+(path "..", path "./a") -> false
+(path "..", path ".hidden") -> false
+(path "..", path "\xc3\xa9") -> false
+(path "..", path "a b") -> false
+(path "..", path "a") -> false
+(path "..", path "a/") -> false
+(path "..", path "a/../b") -> false
+(path "..", path "a/./b") -> false
+(path "..", path "a/.b/c") -> false
+(path "..", path "a/b") -> false
+(path "../a", path "") -> false
+(path "../a", path ".") -> false
+(path "../a", path "..") -> true
+(path "../a", path "../a") -> true
+(path "../a", path "./a") -> false
+(path "../a", path ".hidden") -> false
+(path "../a", path "\xc3\xa9") -> false
+(path "../a", path "a b") -> false
+(path "../a", path "a") -> false
+(path "../a", path "a/") -> false
+(path "../a", path "a/../b") -> false
+(path "../a", path "a/./b") -> false
+(path "../a", path "a/.b/c") -> false
+(path "../a", path "a/b") -> false
+(path "./a", path "") -> true
+(path "./a", path ".") -> true
+(path "./a", path "..") -> false
+(path "./a", path "../a") -> true
+(path "./a", path "./a") -> true
+(path "./a", path ".hidden") -> false
+(path "./a", path "\xc3\xa9") -> false
+(path "./a", path "a b") -> false
+(path "./a", path "a") -> true
+(path "./a", path "a/") -> true
+(path "./a", path "a/../b") -> false
+(path "./a", path "a/./b") -> false
+(path "./a", path "a/.b/c") -> false
+(path "./a", path "a/b") -> false
+(path ".hidden", path "") -> true
+(path ".hidden", path ".") -> true
+(path ".hidden", path "..") -> false
+(path ".hidden", path "../a") -> true
+(path ".hidden", path "./a") -> false
+(path ".hidden", path ".hidden") -> true
+(path ".hidden", path "\xc3\xa9") -> false
+(path ".hidden", path "a b") -> false
+(path ".hidden", path "a") -> false
+(path ".hidden", path "a/") -> false
+(path ".hidden", path "a/../b") -> false
+(path ".hidden", path "a/./b") -> false
+(path ".hidden", path "a/.b/c") -> false
+(path ".hidden", path "a/b") -> false
+(path "\xc3\xa9", path "") -> true
+(path "\xc3\xa9", path ".") -> true
+(path "\xc3\xa9", path "..") -> false
+(path "\xc3\xa9", path "../a") -> true
+(path "\xc3\xa9", path "./a") -> false
+(path "\xc3\xa9", path ".hidden") -> false
+(path "\xc3\xa9", path "\xc3\xa9") -> true
+(path "\xc3\xa9", path "a b") -> false
+(path "\xc3\xa9", path "a") -> false
+(path "\xc3\xa9", path "a/") -> false
+(path "\xc3\xa9", path "a/../b") -> false
+(path "\xc3\xa9", path "a/./b") -> false
+(path "\xc3\xa9", path "a/.b/c") -> false
+(path "\xc3\xa9", path "a/b") -> false
+(path "a b", path "") -> true
+(path "a b", path ".") -> true
+(path "a b", path "..") -> false
+(path "a b", path "../a") -> true
+(path "a b", path "./a") -> false
+(path "a b", path ".hidden") -> false
+(path "a b", path "\xc3\xa9") -> false
+(path "a b", path "a b") -> true
+(path "a b", path "a") -> false
+(path "a b", path "a/") -> false
+(path "a b", path "a/../b") -> false
+(path "a b", path "a/./b") -> false
+(path "a b", path "a/.b/c") -> false
+(path "a b", path "a/b") -> false
+(path "a", path "") -> true
+(path "a", path ".") -> true
+(path "a", path "..") -> false
+(path "a", path "../a") -> true
+(path "a", path "./a") -> true
+(path "a", path ".hidden") -> false
+(path "a", path "\xc3\xa9") -> false
+(path "a", path "a b") -> false
+(path "a", path "a") -> true
+(path "a", path "a/") -> true
+(path "a", path "a/../b") -> false
+(path "a", path "a/./b") -> false
+(path "a", path "a/.b/c") -> false
+(path "a", path "a/b") -> false
+(path "a/", path "") -> true
+(path "a/", path ".") -> true
+(path "a/", path "..") -> false
+(path "a/", path "../a") -> true
+(path "a/", path "./a") -> true
+(path "a/", path ".hidden") -> false
+(path "a/", path "\xc3\xa9") -> false
+(path "a/", path "a b") -> false
+(path "a/", path "a") -> true
+(path "a/", path "a/") -> true
+(path "a/", path "a/../b") -> false
+(path "a/", path "a/./b") -> false
+(path "a/", path "a/.b/c") -> false
+(path "a/", path "a/b") -> false
+(path "a/../b", path "") -> true
+(path "a/../b", path ".") -> true
+(path "a/../b", path "..") -> false
+(path "a/../b", path "../a") -> true
+(path "a/../b", path "./a") -> false
+(path "a/../b", path ".hidden") -> false
+(path "a/../b", path "\xc3\xa9") -> false
+(path "a/../b", path "a b") -> false
+(path "a/../b", path "a") -> false
+(path "a/../b", path "a/") -> false
+(path "a/../b", path "a/../b") -> true
+(path "a/../b", path "a/./b") -> false
+(path "a/../b", path "a/.b/c") -> false
+(path "a/../b", path "a/b") -> false
+(path "a/./b", path "") -> true
+(path "a/./b", path ".") -> true
+(path "a/./b", path "..") -> false
+(path "a/./b", path "../a") -> true
+(path "a/./b", path "./a") -> true
+(path "a/./b", path ".hidden") -> false
+(path "a/./b", path "\xc3\xa9") -> false
+(path "a/./b", path "a b") -> false
+(path "a/./b", path "a") -> true
+(path "a/./b", path "a/") -> true
+(path "a/./b", path "a/../b") -> false
+(path "a/./b", path "a/./b") -> true
+(path "a/./b", path "a/.b/c") -> false
+(path "a/./b", path "a/b") -> true
+(path "a/.b/c", path "") -> true
+(path "a/.b/c", path ".") -> true
+(path "a/.b/c", path "..") -> false
+(path "a/.b/c", path "../a") -> true
+(path "a/.b/c", path "./a") -> true
+(path "a/.b/c", path ".hidden") -> false
+(path "a/.b/c", path "\xc3\xa9") -> false
+(path "a/.b/c", path "a b") -> false
+(path "a/.b/c", path "a") -> true
+(path "a/.b/c", path "a/") -> true
+(path "a/.b/c", path "a/../b") -> false
+(path "a/.b/c", path "a/./b") -> false
+(path "a/.b/c", path "a/.b/c") -> true
+(path "a/.b/c", path "a/b") -> false
+(path "a/b", path "") -> true
+(path "a/b", path ".") -> true
+(path "a/b", path "..") -> false
+(path "a/b", path "../a") -> true
+(path "a/b", path "./a") -> true
+(path "a/b", path ".hidden") -> false
+(path "a/b", path "\xc3\xa9") -> false
+(path "a/b", path "a b") -> false
+(path "a/b", path "a") -> true
+(path "a/b", path "a/") -> true
+(path "a/b", path "a/../b") -> false
+(path "a/b", path "a/./b") -> true
+(path "a/b", path "a/.b/c") -> false
+(path "a/b", path "a/b") -> true
+~(path "", path ".c") -> false
+~(path "", path ".c/..") -> true
+~(path "", path ".c/.c") -> false
+~(path "", path ".c/b") -> false
+~(path "", path "d e/.c/a") -> false
+~(path "", path "d e/b") -> false
+~(path ".", path "a/a") -> false
+~(path "..", path "d e") -> false
+~(path "../.", path "") -> false
+~(path "../.c/.c", path "./.c/b") -> false
+~(path "../b", path "") -> false
+~(path "../b", path "d e/.c/..") -> false
+~(path "./.", path "a") -> false
+~(path "./../a", path "") -> false
+~(path "./../b", path ".c/..") -> false
+~(path "./.c", path "b/b/..") -> false
+~(path "./d e/.c", path "../d e") -> true
+~(path ".c/b", path ".") -> true
+~(path "a", path "../..") -> false
+~(path "a", path "d e/d e/..") -> false
+~(path "a/..", path "./b/b") -> false
+~(path "a/.c", path "") -> true
+~(path "a/a", path ".") -> true
+~(path "b", path "") -> true
+~(path "b", path "../a/d e") -> false
+~(path "b", path "d e/./.c") -> false
+~(path "b/.", path "../../d e") -> false
+~(path "b/a/a", path "") -> true
+~(path "b/b", path "a/./a") -> false
+~(path "b/d e", path "a/./.") -> false
+~(path "d e", path "") -> true
+~(path "d e", path "a") -> false
+~(path "d e", path "b/.") -> false
+~(path "d e", path "b/b/.c") -> false
+~(path "d e", path "d e") -> true
+~(path "d e/.c", path "a/.c/d e") -> false
+~(path "d e/.c/..", path "") -> true
+~(path "d e/a/.c", path "") -> true
+~(path "d e/d e", path "a/b") -> false
+~(path "d e/d e/.", path "") -> true
+~(path "d e/d e/a", path "") -> true
 
 ## View.h/is_name
 ("") -> false

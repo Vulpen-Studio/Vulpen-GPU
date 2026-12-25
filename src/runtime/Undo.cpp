@@ -809,11 +809,10 @@ std::vector<Item> differ(const std::vector<Item> &one, const std::vector<Item> &
 std::optional<std::filesystem::path> moved(const std::filesystem::path &path,
                                            const std::filesystem::path &from,
                                            const std::filesystem::path &to) {
-  const std::filesystem::path relative =
-      path.lexically_normal().lexically_relative(from.lexically_normal());
-  if (relative.empty() || *relative.begin() == "..")
+  const std::optional<std::filesystem::path> relative = below(path, from);
+  if (!relative)
     return std::nullopt;
-  return relative == "." ? to : to / relative;
+  return *relative == "." ? to : to / *relative;
 }
 
 // The file, or the first path in the folder, that own refuses; a hidden one is a
@@ -836,13 +835,6 @@ first_not(const std::filesystem::path &root, bool linked, const Own &own) {
     else if (!own(*entry))
       return entry->path();
   return std::nullopt;
-}
-
-// Whether the path is the folder or inside it.
-bool inside(const std::filesystem::path &path, const std::filesystem::path &folder) {
-  const std::filesystem::path relative =
-      path.lexically_normal().lexically_relative(folder.lexically_normal());
-  return !relative.empty() && *relative.begin() != "..";
 }
 
 } // namespace

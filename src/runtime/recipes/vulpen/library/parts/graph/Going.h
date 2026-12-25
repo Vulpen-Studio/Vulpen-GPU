@@ -108,10 +108,8 @@ struct Going {
     if (!level.source().flat)
       return;
     if (const std::filesystem::path folder(relations.asked); !folder.empty()) {
-      const std::filesystem::path below =
-          folder.lexically_relative(std::filesystem::path(relations.top));
-      if (!relations.top.empty() && !below.empty() && below != "." &&
-          *below.begin() != "..") {
+      const std::optional<std::filesystem::path> below = VP::below(folder, relations.top);
+      if (!relations.top.empty() && below && *below != ".") {
         eye.leave(folder.lexically_normal().generic_string());
         show_folder(port.commands(), folder.parent_path());
       }

@@ -579,9 +579,7 @@ std::string top_of(VP::FilePort &files,
                    const std::filesystem::path &before) {
   if (const std::optional<std::filesystem::path> top = repository_top(files, shown))
     return top->string();
-  const std::filesystem::path below = shown.lexically_relative(before);
-  return !before.empty() && !below.empty() && *below.begin() != ".." ? before.string()
-                                                                     : shown.string();
+  return (!before.empty() && VP::inside(shown, before) ? before : shown).string();
 }
 
 // A folder a tool keeps its state in, as a build tree, which CMake marks with its cache,

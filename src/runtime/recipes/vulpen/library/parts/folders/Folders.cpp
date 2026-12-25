@@ -7,6 +7,7 @@
 #include "contracts/Trees.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
+#include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/HandOn.h"
 #include "shared/Ini.h"
@@ -290,21 +291,21 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
       return;
     _followed_views.emplace_back(current);
     const std::filesystem::path folder = view->file.parent_path().lexically_normal();
-    const std::filesystem::path below = folder.lexically_relative(_root);
-    if (!below.empty() && below != "." && *below.begin() != "..")
-      reveal(frame.commands(), folder, below, true);
+    if (const std::optional<std::filesystem::path> below = VP::below(folder, _root);
+        below && *below != ".")
+      reveal(frame.commands(), folder, *below, true);
   }
 
   // A path tree show takes, from the root: a file or a folder under it. The root, a path
   // outside it, or one naming nothing is refused (A02).
   std::filesystem::path below_root(VP::FilePort &files,
                                    const std::filesystem::path &path) const {
-    const std::filesystem::path below = path.lexically_relative(_root);
-    if (below.empty() || *below.begin() == "..")
+    const std::optional<std::filesystem::path> below = VP::below(path, _root);
+    if (!below)
       throw std::runtime_error(std::format("{} is outside {}, the folder the tree shows",
                                            path.generic_string(),
                                            _root.generic_string()));
-    if (below == ".")
+    if (*below == ".")
       throw std::runtime_error(std::format(
           "{} is the folder the tree shows, its tab: tree show takes what it holds",
           path.generic_string()));
@@ -314,7 +315,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
         std::ranges::find(names, name + '/') == names.end())
       throw std::runtime_error(
           std::format("{} is no file or folder", path.generic_string()));
-    return below;
+    return *below;
   }
 
   // A desk's tree for a view outside its root shows that view's own files: from the top
@@ -330,8 +331,7 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     if (!view)
       return;
     const std::filesystem::path folder = view->file.parent_path().lexically_normal();
-    const std::filesystem::path below = folder.lexically_relative(_root);
-    if (!below.empty() && *below.begin() != "..")
+    if (VP::inside(folder, _root))
       return;
     _root = repository_top(frame.files(), folder).value_or(folder);
     _outside = true;
