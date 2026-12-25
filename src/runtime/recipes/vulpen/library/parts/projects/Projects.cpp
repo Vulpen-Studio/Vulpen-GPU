@@ -3,6 +3,7 @@
 #include "shared/Words.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -26,7 +27,7 @@ constexpr std::uint64_t export_checks_every = 60;
 // a script that died without a word frees the next export, saying so (A02).
 constexpr std::uint64_t export_checks_most = 30 * 60;
 // The folder, in the system's temporary one, where each export writes how it ended, a
-// file a line, which a cook lists and reads. The script makes it as it writes there,
+// file of its own, which a cook lists and reads. The script makes it as it writes there,
 // and it stays for the next export.
 constexpr std::string_view export_results = "vulpen-exports";
 
@@ -192,8 +193,13 @@ class Projects final : public VP::Operator {
     check_export_to(call, folder, to);
     const std::filesystem::path results =
         std::filesystem::temp_directory_path() / export_results;
+    // Named by when it starts too, so the result an export left unread, as one a restart
+    // or an ending left running, is never taken for this one's.
     const std::filesystem::path result =
-        results / std::format("{:x}.txt", std::hash<std::string>{}(to));
+        results /
+        std::format("{:x}-{:x}.txt",
+                    std::hash<std::string>{}(to),
+                    std::chrono::system_clock::now().time_since_epoch().count());
     call.commands().send(std::format("{}: view save", hosted));
     const std::vector<std::string> arguments{"-DVIEW=" + folder.string(),
                                              "-DTO=" + to,
