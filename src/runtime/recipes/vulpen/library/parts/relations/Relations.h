@@ -89,14 +89,15 @@ struct Known {
 // it writes, C++ loading a shader by its SPIR-V's name, and in a folder shown, a
 // manifest's connection between the files of its nodes. No compiler is asked: it reads
 // the lines that say so, as they are on disk, a little a frame, again as what is shown
-// changes and as Poll says while it is small. A folder read lately shows what was
-// found then at once, while it is read again.
+// changes and as Poll says, a large folder only once a name in it changed. A folder read
+// lately shows what was found then at once, while it is read again.
 class Relations final : public VP::Operator {
 public:
   void bind(VP::Bind &node) override;
   void cook(VP::Cook &frame) override;
 
 private:
+  bool renamed(VP::FilePort &files);
   void start(VP::FilePort &files, const VP::View *view);
   bool step(VP::FilePort &files, std::chrono::steady_clock::time_point until);
   bool read_slice(VP::FilePort &files, Listed &listed);

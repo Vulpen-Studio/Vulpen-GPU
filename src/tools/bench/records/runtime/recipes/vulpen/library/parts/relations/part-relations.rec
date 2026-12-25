@@ -1,0 +1,11 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/relations/Relations.cpp and src/runtime/recipes/vulpen/library/parts/relations/Relations.h, a call each (src/tools/bench/bench.py).
+
+## Relations.cpp/a folder changed on disk
+1 small, shown, seven seconds -> read 4 times; files [a.h, b.cpp]; links [b.cpp > a.h]
+2 small, a file made, seven seconds -> read 3 times; files [a.h, b.cpp, n.cpp]; links [b.cpp > a.h, n.cpp > a.h]
+3 small, a file's include gone, seven seconds -> read 4 times; files [a.h, b.cpp, n.cpp]; links [n.cpp > a.h]
+4 small, the file removed, seven seconds -> read 3 times; files [a.h, b.cpp]; links []
+5 large, shown, seven seconds -> read 1 times; files [a.h, b.cpp]; links [b.cpp > a.h]
+6 large, a file made, seven seconds -> read 1 times; files [a.h, b.cpp, n.cpp]; links [b.cpp > a.h, n.cpp > a.h]
+7 large, a file's include gone, seven seconds -> read 0 times; files [a.h, b.cpp, n.cpp]; links [b.cpp > a.h, n.cpp > a.h]
+8 large, the file removed, seven seconds -> read 1 times; files [a.h, b.cpp]; links []

@@ -648,10 +648,10 @@ void Relations::bind(VP::Bind &node) {
 // first_time reads at once, so a small reading's relations come with the boxes, and the
 // rest frame_time a frame; a folder shows with its relations once they are read, for
 // hold frames at most, and then alone, as a view's boxes show at once and its curves as
-// they come; and again once Poll says, while the last reading was small, a little a
-// frame, so a file changed on disk shows. No frame waits on a large reading whole
-// (VK02). Only how many frames a reading takes depends on the time; what it finds does
-// not (C01).
+// they come; and again once Poll says, a little a frame, so a file changed on disk
+// shows: after a small reading always, after a large one once a name in the folder's
+// boxes changed. No frame waits on a large reading whole (VK02). Only how many frames a
+// reading takes depends on the time; what it finds does not (C01).
 void Relations::cook(VP::Cook &frame) {
   const auto now = std::chrono::steady_clock::now();
   _poll.hear(frame.input(), frame.seconds());
@@ -678,15 +678,35 @@ void Relations::cook(VP::Cook &frame) {
       publish_tree();
     return;
   }
-  if (!_reading && (_bytes > small || !_poll.due(frame.seconds())))
-    return;
-  if (!_reading)
+  if (!_reading) {
+    if (!_poll.due(frame.seconds()))
+      return;
+    if (_bytes > small && !renamed(frame.files())) {
+      _poll.read(frame.seconds());
+      return;
+    }
     start(frame.files(), view);
+  }
   ++_frames;
   if (step(frame.files(), now + frame_time))
     publish(frame);
   else if (_holding && _frames >= hold)
     publish_tree();
+}
+
+// Whether a file or folder the folder shown names came or went since it was read, as
+// listing it and the folders in it again says, which a large folder is asked in place of
+// a reading: its boxes show the names as they are at once, with the curves it had till
+// the reading that follows. A tree whose listing alone is no small reading is not asked.
+bool Relations::renamed(VP::FilePort &files) {
+  if (_folder.empty() || _relations->tree.nodes.size() > small / listing)
+    return false;
+  VP::View tree = tree_of(files, _folder, std::filesystem::path(_top).parent_path());
+  if (same(tree, _relations->tree))
+    return false;
+  _relations->tree = std::move(tree);
+  ++_relations->changes;
+  return true;
 }
 
 // A reading begun: the folder's tree and the top going up stops at, the folder to walk
