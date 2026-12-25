@@ -442,7 +442,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         if (std::exchange(_terminals_seen[terminal->name()], holding) && !holding &&
             current && holds_chats_alone(*current, *terminal))
           frame.commands().send(
-              spare(terminal->name())
+              spare(*current, terminal->name(), terminals_port)
                   ? std::format("{}: panel close {}", _view, terminal->name())
                   : std::format("{}: param set {} {} {}",
                                 _view,
@@ -499,6 +499,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     std::erase_if(_pins_seen, gone);
     std::erase_if(_decks_seen, gone);
     std::erase_if(_terminals_seen, gone);
+    std::erase_if(_editors_seen, gone);
   }
 
   // A stack one of whose halves holds nothing any more, as a desk's nodes went with its
@@ -828,16 +829,40 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // Whether a line finds a kind left out: closed, or held by no panel a dock seats in
   // that view, which the panels its last cook seated are a frame or two behind (F-402).
   bool left_out(const VP::View &view, std::string_view kind) const {
-    const auto holds = [&](const VP::Node &node) {
-      const std::string_view bar = node.name;
-      if (!bar.ends_with(bar_node) || !owns(bar) || !feeding(view, bar))
-        return false;
-      const std::vector<std::string> kinds =
-          kinds_of(view, bar.substr(0, bar.size() - bar_node.size()));
-      return std::ranges::find(kinds, kind) != kinds.end();
-    };
     return closed(view, kind) || (std::ranges::find(_kinds, kind) != _kinds.end() &&
-                                  std::ranges::none_of(view.nodes, holds));
+                                  panel_with(view, kind).empty());
+  }
+
+  // The panels the docks seat, hidden or not, as a line finds them in that view, where
+  // those the last cook seated are a frame or two behind (F-402).
+  std::vector<std::string> panels_seated(const VP::View &view) const {
+    std::vector<std::string> panels;
+    for (const VP::Node &node : view.nodes)
+      if (node.recipe == panel_recipe && owns(node.name) &&
+          feeding(view, node.name + std::string(bar_node)))
+        panels.push_back(node.name);
+    return panels;
+  }
+
+  // The first of them that holds a kind; empty for none.
+  std::string panel_with(const VP::View &view, std::string_view kind) const {
+    for (std::string &panel : panels_seated(view)) {
+      const std::vector<std::string> kinds = kinds_of(view, panel);
+      if (std::ranges::find(kinds, kind) != kinds.end())
+        return std::move(panel);
+    }
+    return {};
+  }
+
+  // Why a line finds no panel by a name, and the panel holding its kind now, as a copy
+  // does once the panel it was split off closed.
+  std::string unfound(const VP::View &view, std::string_view panel) const {
+    const std::string_view kind = kind_of(top_of(_parent, panel));
+    const std::string with = owns(panel) ? panel_with(view, kind) : std::string();
+    return std::format("{} is no panel a dock seats, nor a node one holds{}",
+                       panel,
+                       with.empty() ? std::string()
+                                    : std::format("; {} holds the {}", with, kind));
   }
 
   // The line adding a kind back: its panels param naming it beside those given, in the
@@ -1567,8 +1592,20 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // every dock above it does, each panel then kept a cell as a show keeps it. A panel of
   // a kind its desk let go, as panel close lets it go, comes back as show brings it, and
   // a maximize once it shows gives it the room, as focus does the keys.
-  void maximize(VP::Call &call, const std::string &panel) override {
+  // A node a panel holds is that panel, its tab in front, as show has it; one whose tab
+  // was behind another gives no room back, as nobody saw it have the room.
+  void maximize(VP::Call &call, const std::string &named) override {
     keep_current(call);
+    std::string panel = named;
+    std::vector<std::string> front;
+    if (const VP::View &now = *call.view(_view);
+        !seating_of(now, named + std::string(bar_node)))
+      if (const std::optional<Holder> holder = holder_named(call, now, named)) {
+        front = fronts(now, *holder);
+        panel = holder->panel;
+      }
+    for (const std::string &line : front)
+      send(call, line);
     const VP::View &view = *call.view(_view);
     std::vector<Seating> way; // from the panel up, read before a line changes the view
     for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
@@ -1587,7 +1624,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                                     panel));
     }
     if (way.empty())
-      throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
+      throw std::runtime_error(unfound(view, panel));
     const auto all = [](const Seating &seating) {
       return seating.gives_none(1 - seating.half);
     };
@@ -1596,7 +1633,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // A panel that has all the desk, but for the docks seated in the room a maximize
     // holds while it held, which show it, gives the room back; in that room, by the docks
     // that maximize hid a half of, so one hidden before stays so.
-    if (std::ranges::all_of(way, [&](const Seating &seating) {
+    if (front.empty() && std::ranges::all_of(way, [&](const Seating &seating) {
           return all(seating) ||
                  (seated_held(view, seating.split) && !seating.gives_none(seating.half));
         })) {
@@ -2040,6 +2077,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       return call.reply(std::format("closed {}, a copy alone: its kind stays", panel));
     }
     const std::vector<std::string> going = kinds_closing(call, panel);
+    const auto closes_kind = [&](const std::string &kind) {
+      return std::ranges::find(going, kind) != going.end();
+    };
     // Those the view names now, so a close before it in its frame holds (F-402).
     const std::vector<std::string> panels = panels_named(*call.view(_view));
     std::string listed;
@@ -2059,11 +2099,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
               "drops them",
               panel,
               editor->unsaved()));
-    for (const Seated &seated : _seated)
-      if (std::ranges::any_of(going, [&](const std::string &kind) {
-            return has_kind(seated.kind, kind);
-          }))
-        forget_place(call, seated.panel);
+    for (const std::string &each : panels_seated(*call.view(_view)))
+      if (std::ranges::any_of(kinds_of(*call.view(_view), each), closes_kind))
+        forget_place(call, each);
     remove_copies(call, going);
     remove_rooms(call, going);
     send(call, std::format("param set {} {} {}", _name, panels_param, listed));
@@ -2077,9 +2115,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // desk's lines add, as a desk's own docking seats. A node a panel holds goes alone or
   // not at all, so a tab's x, which names its node, never takes a whole kind.
   std::vector<std::string> kinds_closing(VP::Call &call, const std::string &panel) const {
-    const auto found = std::ranges::find(_seated, panel, &Seated::panel);
-    if (found == _seated.end()) {
-      const std::optional<Holder> holder = holder_named(call, *call.view(_view), panel);
+    const VP::View &view = *call.view(_view);
+    if (!seating_of(view, panel + std::string(bar_node))) {
+      const std::optional<Holder> holder = holder_named(call, view, panel);
       throw std::runtime_error(
           holder ? std::format("{} stays, as no other of its kind does; panel close {} "
                                "lets its kind go",
@@ -2088,8 +2126,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                  : std::format("{} is no panel a dock seats", panel));
     }
     std::vector<std::string> going;
+    const std::vector<std::string> kinds = kinds_of(view, panel);
     for (const std::string &kind : _kinds)
-      if (nested() && has_kind(found->kind, kind))
+      if (nested() && std::ranges::find(kinds, kind) != kinds.end())
         going.push_back(kind);
     if (going.empty())
       throw std::runtime_error(std::format(
@@ -2124,17 +2163,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       remove_copy(call, editor->name(), editors_port);
       return true;
     }
-    // One a line of this frame added has bound no operator yet, so no chain's object
-    // names it: the view chains it all the same, and a script closing the copy it just
-    // split runs as the lines typed frames apart do (V08).
-    if (const VP_VIEW::Graph *const graph = graph_of(held);
-        graph ? spare(graph->name()) : spare(view, held.tabs.node, graphs_port)) {
+    // By the view, as one a line of this frame added has bound no operator yet, so no
+    // chain's object names it: a script closing the copy it just split, or the one it
+    // split it off, runs as the lines typed frames apart do (V08).
+    if (spare(view, held.tabs.node, graphs_port)) {
       remove_graph(call, held.tabs.node);
       return true;
     }
-    if (const VP_VIEW::Terminal *const terminal = terminal_in(held);
-        terminal ? spare(terminal->name())
-                 : spare(view, held.tabs.node, terminals_port)) {
+    if (spare(view, held.tabs.node, terminals_port)) {
       remove_copy(call, held.tabs.node, terminals_port);
       return true;
     }
@@ -2153,21 +2189,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // seating it, where the docking part added that too; else that dock's half stays
   // empty, where the desk's lines seat the kind as it comes back.
   void remove_rooms(VP::Call &call, std::span<const std::string> going) {
-    const auto closing = [&](std::string_view kinds) {
-      bool any = false;
-      while (!kinds.empty()) {
-        const std::size_t comma = std::min(kinds.find(", "), kinds.size());
-        if (std::ranges::find(going, kinds.substr(0, comma)) == going.end())
-          return false;
-        any = true;
-        kinds.remove_prefix(std::min(comma + 2, kinds.size()));
-      }
-      return any;
-    };
-    std::vector<std::string> rooms;
-    for (const Seated &seated : _seated)
-      if (_written_read && !node_in(_written, seated.panel) && closing(seated.kind))
-        rooms.push_back(seated.panel);
+    std::vector<std::string> rooms = panels_seated(*call.view(_view));
+    std::erase_if(rooms, [&](const std::string &room) {
+      const std::vector<std::string> kinds = kinds_of(*call.view(_view), room);
+      return !_written_read || node_in(_written, room) || kinds.empty() ||
+             !std::ranges::all_of(kinds, [&](const std::string &kind) {
+               return std::ranges::find(going, kind) != going.end();
+             });
+    });
     for (const std::string &room : rooms) {
       if (!feeding(*call.view(_view), room + std::string(bar_node)))
         continue;
@@ -2179,19 +2208,22 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // The copies a split or a plus added of the kinds a close lets go, each with what it
   // came with, as pins' previews.
   void remove_copies(VP::Call &call, std::span<const std::string> going) {
-    const auto copies = [&](const auto *chain) {
-      std::vector<std::string> names;
-      if (chain && std::ranges::find(going, kind_of_chain(chain)) != going.end())
-        for (const auto *const each : *chain)
-          if (owns(each->name()) && added(each->name()))
-            names.push_back(each->name());
+    const auto copies = [&](const auto *chain, std::string_view port) {
+      const VP::View &view = *call.view(_view);
+      const VP::Connection *const last = connection_into(view, _name, port);
+      if (!last || std::ranges::find(going, kind_of_chain(chain)) == going.end())
+        return std::vector<std::string>();
+      std::vector<std::string> names =
+          chain_to(view, chain_head(view, last->from.node, port));
+      std::erase_if(names,
+                    [&](const std::string &each) { return !owns(each) || !added(each); });
       return names;
     };
-    for (const std::string &editor : copies(_editors))
+    for (const std::string &editor : copies(_editors, editors_port))
       remove_copy(call, editor, editors_port);
-    for (const std::string &graph : copies(_graphs))
+    for (const std::string &graph : copies(_graphs, graphs_port))
       remove_graph(call, graph);
-    for (const std::string &terminal : copies(_terminals))
+    for (const std::string &terminal : copies(_terminals, terminals_port))
       if (node_in(*call.view(_view), terminal))
         remove_copy(call, terminal, terminals_port);
     // Pins and decks chain by nothing, so by the kind each was given as it came (F-382).
@@ -2348,14 +2380,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
          seating;
          seating = seating_of(view, seating->split))
       way.push_back(*seating);
-    std::optional<Holder> holder = way.empty() ? holder_of(view, panel) : std::nullopt;
-    if (way.empty() && !holder && &call.view() == &view)
-      holder = holder_unfolded(call.unfolded(), panel);
-    if (holder) {
-      for (const std::string &line : fronts(view, *holder))
-        send(call, line);
-      return show_panel(call, holder->panel);
-    }
+    if (way.empty())
+      if (const std::optional<Holder> holder = holder_named(call, view, panel)) {
+        for (const std::string &line : fronts(view, *holder))
+          send(call, line);
+        return show_panel(call, holder->panel);
+      }
     if (way.empty() && unseated(view, panel) && find_place(call, panel))
       return show_panel(call, panel, true);
     // A close this frame, or the one before, left the panel standing till its desk's
@@ -2368,8 +2398,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return panel;
     }
     if (way.empty())
-      throw std::runtime_error(
-          std::format("{} is no panel a dock seats, nor a node one holds", panel));
+      throw std::runtime_error(unfound(view, panel));
     for (auto seating = way.begin(); seating != way.end(); ++seating) {
       if (!seating->gives_none(seating->half))
         continue;
@@ -3656,15 +3685,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // terminal by its node in the chain, while another of its desk stays, pins the docking
   // part added by their node; false for any other.
   bool remove_added(VP::Call &call, const VP::View &view, const std::string &node) {
-    const auto named = [&](const auto *chain) {
-      return chain && std::ranges::any_of(
-                          *chain, [&](const auto *each) { return each->name() == node; });
-    };
-    if (named(_graphs) && spare(node)) {
+    if (spare(view, node, graphs_port)) {
       remove_graph(call, node);
       return true;
     }
-    if (named(_terminals) && spare(node)) {
+    if (spare(view, node, terminals_port)) {
       remove_copy(call, node, terminals_port);
       return true;
     }
@@ -4106,20 +4131,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // Whether another graph or terminal of its desk stays as this one goes, so its x takes
   // it rather than hiding its panel: each is a tab like the others, the one its desk's
-  // lines added too, and the last hides.
-  bool spare(std::string_view node) const {
-    const auto others = [&](const auto *chain) {
-      return chain &&
-             std::ranges::any_of(
-                 *chain, [&](const auto *each) { return each->name() == node; }) &&
-             std::ranges::count_if(
-                 *chain, [&](const auto *each) { return owns(each->name()); }) > 1;
-    };
-    return owns(node) && (others(_graphs) || others(_terminals));
-  }
-
-  // So too by the view alone, for a node whose port hands a chain on: whether another
-  // member of that chain is its desk's too.
+  // lines added too, and the last hides. Told by the port handing its chain on, as the
+  // view chains them, so one a line of this frame added counts (V08).
   bool spare(const VP::View &view, std::string_view node, std::string_view port) const {
     if (!owns(node) || !connection_from(view, node, port))
       return false;

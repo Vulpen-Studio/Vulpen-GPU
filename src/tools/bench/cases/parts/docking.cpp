@@ -571,6 +571,9 @@ void cases(Bench &bench) {
          "panel maximize ~.output; panel maximize ~.output; panel maximize "
          "~.graph.graph; panel maximize ~.graph.graph; panel maximize graph; panel "
          "maximize ~.dock; panel maximize ~.none"},
+        {"by a tab behind another",
+         "panel move ~.graph-panel ~.graph-panel middle; panel maximize ~.graph.graph; "
+         "panel maximize ~.graph2.graph; panel maximize ~.graph2.graph"},
         {"the one maximized moves out of its dock",
          "panel maximize ~.graph-panel; panel show ~.terminal-panel; panel move "
          "~.graph-panel ~.terminal-panel right; panel maximize ~.graph-panel"},
@@ -676,7 +679,8 @@ void cases(Bench &bench) {
          "panel hide ~.graph.graph"},
         {"its first closed while a copy stays",
          "panel move ~.graph-panel ~.graph-panel right; panel close ~.graph-panel; panel "
-         "close ~.graph-panel; panel show ~.graph-panel"},
+         "close ~.graph-panel; panel show ~.graph-panel; panel maximize ~.graph-panel; "
+         "panel close ~.graph2-panel; panel show ~.graph-panel"},
         {"its place taken as the first merges",
          "panel move ~.graph-panel ~.graph-panel right; panel move ~.graph-panel "
          "~.graph2-panel middle"},
