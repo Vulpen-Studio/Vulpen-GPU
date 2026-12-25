@@ -879,6 +879,8 @@ void cases(Bench &bench) {
          "point 640 100; press; point 400 100; point 700 100; release; param set "
          "~.top.split ratio 0.547"},
         {"a seam dragged to its end", "point 300 474; press; point 300 10; release"},
+        {"a seam dragged as the room takes another size",
+         "point 640 100; press; point 500 100; room 1000 600; point 400 100; release"},
         {"a strip pressed, and what its panel holds then",
          "point 700 25; press; panel move grab ~.graph.graph; release; panel move grab "
          "~.graph.graph; point 10 25; press; panel move grab ~.tree.folders; release"},

@@ -577,7 +577,11 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (_slid && _slid->held) {
         // As the split keeps it, so a desk beside another dragged shut keeps its way
         // back, which its project tab shows but gives no room, and a desk's seam stops
-        // a cell short of the next, as the split reads the view.
+        // a cell short of the next, as the split reads the view; over the room it has
+        // now, as the window may take another size or zoom since the press.
+        if (const auto now = std::ranges::find(_seams, _slid->split, &Seam::split);
+            now != _seams.end())
+          static_cast<Seam &>(*_slid) = *now;
         const Slid &slid = *_slid;
         const float at =
             ratio_at(slid.whole, slid.along, slid.ratio, _pointer[slid.along]);
