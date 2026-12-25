@@ -81,7 +81,8 @@ inline void Scroll::release() {
 }
 
 inline std::optional<VP_VIEW::Rect> Scroll::thumb(const VP_VIEW::Rect &track) const {
-  if (_shown == 0 || (first() == 0 && _shown >= _rows))
+  if (track.extent.x == 0 || track.extent.y == 0 || _shown == 0 ||
+      (first() == 0 && _shown >= _rows))
     return std::nullopt;
   const float length = this->length(track);
   const float room = static_cast<float>(track.extent[_along]) - length;
@@ -93,8 +94,12 @@ inline std::optional<VP_VIEW::Rect> Scroll::thumb(const VP_VIEW::Rect &track) co
   return thumb;
 }
 
+// An area narrower than a bar has no track, as one would lie outside it: a panel hidden
+// beside another keeps its height and no width, and its thumb showed over the seam.
 inline VP_VIEW::Rect Scroll::track(const VP_VIEW::Rect &along) const {
   const glm::ivec2 extent(along.extent);
+  if (extent[1 - _along] < width)
+    return {.offset = along.offset};
   if (_along == 0)
     return {.offset = along.offset + glm::ivec2(0, extent.y - width),
             .extent = {static_cast<std::uint32_t>(std::max(extent.x - width, 0)),

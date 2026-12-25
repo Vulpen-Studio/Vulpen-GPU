@@ -155,6 +155,24 @@ void cases(Bench &bench) {
                       show(::Scroll().track(along), rows.names()),
                       show(::Scroll(::Scroll::Axis::across).track(along), rows.names())));
   });
+  bench.holds("Scroll.cpp/Scroll::track",
+              "a track lies inside the area it is handed, down or across, in any size to "
+              "64 pixels each way, so a panel with no room shows no bar beside it",
+              [](bool across) {
+                const ::Scroll scroll(across ? ::Scroll::Axis::across
+                                             : ::Scroll::Axis::down);
+                for (std::uint32_t wide = 0; wide <= 64; ++wide)
+                  for (std::uint32_t high = 0; high <= 64; ++high) {
+                    const VP_VIEW::Rect along{.offset = {10, 20}, .extent = {wide, high}};
+                    const VP_VIEW::Rect track = scroll.track(along);
+                    const glm::ivec2 from = track.offset - along.offset;
+                    const glm::ivec2 past = from + glm::ivec2(track.extent);
+                    if (from.x < 0 || from.y < 0 || past.x > static_cast<int>(wide) ||
+                        past.y > static_cast<int>(high))
+                      return false;
+                  }
+                return true;
+              });
   bench.sweep(
       "Scroll.cpp/Scroll::length",
       [](std::size_t rows, std::size_t shown, std::size_t last, std::uint32_t high) {

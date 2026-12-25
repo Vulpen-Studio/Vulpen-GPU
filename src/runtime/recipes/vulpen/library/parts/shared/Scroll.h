@@ -52,10 +52,10 @@ public:
   // While the thumb is held, the pointer moves it, and the rows with it.
   void drag(glm::vec2 at, const VP_VIEW::Rect &track);
   void release();
-  // The thumb on the track while a row does not show; none while all do.
+  // The thumb on the track while a row does not show; none while all do, or on no track.
   std::optional<VP_VIEW::Rect> thumb(const VP_VIEW::Rect &track) const;
   // The track down the right edge of what scrolls, or across its bottom edge, left of
-  // the other, so the two never meet.
+  // the other, so the two never meet; none, inside what is narrower than a bar.
   VP_VIEW::Rect track(const VP_VIEW::Rect &along) const;
 
 private:

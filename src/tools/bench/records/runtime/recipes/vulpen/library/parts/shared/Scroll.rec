@@ -1430,11 +1430,12 @@ holds: the row shows after, while it is a row there is, over 224 rows
 ~(9380226442314566576, 7, 5, 2048) -> (300,103)+(10,117)
 
 ## Scroll.cpp/Scroll::track
-(-5,7)+(5,5) -> down (-10,7)+(10,5), across (-5,2)+(0,10)
-(0,0)+(0,0) -> down (-10,0)+(10,0), across (0,-10)+(0,10)
+(-5,7)+(5,5) -> down (-5,7)+(0,0), across (-5,7)+(0,0)
+(0,0)+(0,0) -> down (0,0)+(0,0), across (0,0)+(0,0)
 (0,0)+(10,10) -> down (0,0)+(10,10), across (0,0)+(0,10)
 (0,0)+(11,3000) -> down (1,0)+(10,3000), across (0,2990)+(1,10)
 (10,20)+(300,200) -> down (300,20)+(10,200), across (10,210)+(290,10)
+holds: a track lies inside the area it is handed, down or across, in any size to 64 pixels each way, so a panel with no room shows no bar beside it, over 2 rows
 
 ## Scroll.cpp/Scroll::wheel
 (-0) -> 40
