@@ -138,6 +138,8 @@ void Graph::cook(VP::Cook &frame) {
       going().show_view(frame.commands());
     show(shown);
   }
+  if (_panes.show(entries_view(_project, shown)))
+    _level.lay_anew();
   const VP::View *const beside = frame.view(shown);
   if (_places.read(frame,
                    folder   ? std::filesystem::path(_relations->top)
@@ -843,9 +845,9 @@ void Graph::follow_panes(VP::Cook &frame) {
                   "{}: param set {} {} {}", _view, _name, interact_param, interact));
     _interact = interact;
   }
-  if (std::optional<std::vector<std::string>> entries = _panes.follow(carried)) {
-    send_previews(frame.commands(), own(), *entries);
-    _panes.name(*std::move(entries));
+  if (std::optional<Previews> previews = _panes.follow(carried)) {
+    send_previews(frame.commands(), own(), *previews);
+    _panes.take(*std::move(previews));
     _level.lay_anew();
   }
 }

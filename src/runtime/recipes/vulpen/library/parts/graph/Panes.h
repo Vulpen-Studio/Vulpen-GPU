@@ -170,23 +170,62 @@ private:
   std::filesystem::path _top;
 };
 
+// What the previews param names, parted by the view the graph shows, so what was asked
+// for in one view waits while a view inside it shows, and is not looked for there.
+struct Previews {
+  std::string view;              // the name its entries go by; none for the desk's own
+  std::vector<std::string> here; // without it
+  std::vector<std::string> elsewhere;
+};
+
+Previews parted(std::span<const std::string> named, std::string_view view) {
+  Previews parts{.view = std::string(view), .here = {}, .elsewhere = {}};
+  for (const std::string &each : named)
+    if (const auto [of, entry] = view_entry(each); of == view)
+      parts.here.emplace_back(entry);
+    else
+      parts.elsewhere.push_back(each);
+  return parts;
+}
+
+// The entries as the param holds them.
+std::vector<std::string> whole(const Previews &previews) {
+  std::vector<std::string> named = previews.elsewhere;
+  for (const std::string &entry : previews.here)
+    named.push_back(previews.view.empty()
+                        ? entry
+                        : std::format("{}{}{}", previews.view, range_mark, entry));
+  return named;
+}
+
 // The one owner of what the previews param names, an entry each: an image by node.port,
 // or a file by its path from the view's folder and its range. A box shows the first it
 // holds. Each that says whether the boxes are to be laid out again says so as a box
 // showing one, or no longer, grows or shrinks for it.
 class Panes {
 public:
-  const std::vector<std::string> &entries() const {
-    return _entries;
+  Previews previews() const {
+    return {.view = _view, .here = _entries, .elsewhere = _elsewhere};
+  }
+
+  // The view the graph shows, by the name its entries go by.
+  bool show(std::string_view view) {
+    return view != _view && take(parted(whole(previews()), view));
+  }
+
+  bool name(std::span<const std::string> named) {
+    return take(parted(named, _view));
   }
 
   // The entries, and the node each is of, which each box asks every frame; how an image
   // no longer asked for looked goes, so one asked for again fills its box whole. Whether
   // the boxes are to be laid out again.
-  bool name(std::vector<std::string> entries) {
-    if (entries == _entries)
+  bool take(Previews previews) {
+    _view = std::move(previews.view);
+    _elsewhere = std::move(previews.elsewhere);
+    if (previews.here == _entries)
       return false;
-    _entries = std::move(entries);
+    _entries = std::move(previews.here);
     _nodes.clear();
     for (const std::string &entry : _entries)
       _nodes.push_back(entry_node(entry));
@@ -263,7 +302,7 @@ public:
   // folder, goes, so nothing reads a file that is no more, nor keeps a pane for it. None
   // when no entry changed, as each move is read twice, the second finding them moved
   // already.
-  std::optional<std::vector<std::string>> follow(const Carried &carried) {
+  std::optional<Previews> follow(const Carried &carried) {
     std::vector<std::string> entries;
     for (const std::string &entry : _entries) {
       std::string after;
@@ -289,7 +328,7 @@ public:
     }
     if (entries == _entries)
       return std::nullopt;
-    return entries;
+    return Previews{.view = _view, .here = std::move(entries), .elsewhere = _elsewhere};
   }
 
   // What a box shows, one entry a box: the first that names its node or a node inside it,
@@ -469,8 +508,10 @@ private:
     _unread.erase(entry);
   }
 
-  std::vector<std::string> _entries;
-  std::vector<std::string> _nodes; // the node each is of, by its place
+  std::string _view; // the name the view shown goes by, none for the desk's own
+  std::vector<std::string> _entries;   // of the view shown
+  std::vector<std::string> _elsewhere; // of another, as the param holds them
+  std::vector<std::string> _nodes;     // the node each of the view shown is of
   std::string _stand_ins;
   bool _of_view = false;
   // The images the nodes of the view shown make, by node.port, and the ports they were

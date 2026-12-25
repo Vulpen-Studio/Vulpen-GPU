@@ -53,6 +53,14 @@ std::string_view showing(VP::Call &call, const Own &graph) {
                    graph.level.shown());
 }
 
+// The name a view's previews entries go by: none for the view the graph's desk is for, so
+// a name it is given later changes none, and in a graph of no desk, which shows whichever
+// view is current.
+std::string_view entries_view(const std::optional<std::string> &project,
+                              std::string_view shown) {
+  return !project || shown == *project ? std::string_view() : shown;
+}
+
 // Whether a node of the view shown makes an image, by node.port: from that view's ports
 // as the line runs, while the line addresses it, as the terminal of the graph's desk
 // does, so a script's line before any frame and one beside a hidden graph find what a
@@ -73,10 +81,12 @@ bool makes(VP::Call &call,
 
 // The previews param as the line finds it, as the lines before it left it, those of its
 // own frame too, as the param reaches the graph only at the next frame's bind (C02).
-std::vector<std::string> previews_now(VP::Call &call, const Own &graph) {
+Previews previews_now(VP::Call &call, const Own &graph) {
   const VP::View *const own = call.view(graph.view);
-  return own ? split_names(VP::unquoted(held_param(*own, graph.name, previews_param)))
-             : graph.panes.entries();
+  return parted(
+      own ? split_names(VP::unquoted(held_param(*own, graph.name, previews_param)))
+          : whole(graph.panes.previews()),
+      entries_view(graph.project, showing(call, graph)));
 }
 
 // A file a line names, as its path from the view's folder, as entry_path names it: given
@@ -129,7 +139,8 @@ pins_for(const VP::View &own, const std::string &pins, std::string_view image) {
 // does not take the pointer at once.
 void send_previews(VP::CommandPort &commands,
                    const Own &graph,
-                   const std::vector<std::string> &previewed) {
+                   const Previews &previews) {
+  const std::vector<std::string> previewed = whole(previews);
   commands.send(
       previewed.empty()
           ? std::format("{}: param unset {} {}", graph.view, graph.name, previews_param)
@@ -140,10 +151,10 @@ void send_previews(VP::CommandPort &commands,
                         VP::quoted(joined_names(previewed))));
   if (graph.interact.empty())
     return;
-  const auto shown = std::ranges::find_if(previewed, [&](const std::string &entry) {
+  const auto shown = std::ranges::find_if(previews.here, [&](const std::string &entry) {
     return VP::within(entry_node(entry), graph.interact);
   });
-  if (shown == previewed.end() ||
+  if (shown == previews.here.end() ||
       (shown->find('/') != std::string::npos && !graph.panes.drawn_alone(*shown)))
     commands.send(
         std::format("{}: param unset {} {}", graph.view, graph.name, interact_param));
@@ -218,17 +229,16 @@ void preview_code(VP::Call &call, const Own &graph) {
   const std::size_t at = graph.level.holding(node);
   const std::string_view box =
       at == no_box ? std::string_view(node) : std::string_view(graph.level.box(at).name);
-  const std::vector<std::string> asked = previews_now(call, graph);
-  const bool hides =
-      words.size() == 1 && std::ranges::any_of(asked, [&](const std::string &each) {
-        return file_entry(each).first == file;
-      });
-  std::vector<std::string> previewed;
-  for (const std::string &each : asked)
-    if (!VP::within(entry_node(each), box))
-      previewed.push_back(each);
+  Previews previewed = previews_now(call, graph);
+  const bool hides = words.size() == 1 &&
+                     std::ranges::any_of(previewed.here, [&](const std::string &each) {
+                       return file_entry(each).first == file;
+                     });
+  std::erase_if(previewed.here, [&](const std::string &each) {
+    return VP::within(entry_node(each), box);
+  });
   if (!hides)
-    previewed.push_back(entry);
+    previewed.here.push_back(entry);
   send_previews(call.commands(), graph, previewed);
   call.reply(hides ? std::format("hid {}'s rows behind {}'s", file, box)
                    : std::format("showed {} behind {}'s rows", entry, box));
@@ -265,14 +275,13 @@ void preview_image(VP::Call &call, const Own &graph) {
   const std::size_t at = graph.level.holding(VP::port_node(image));
   const std::string_view box =
       at == no_box ? VP::port_node(image) : std::string_view(graph.level.box(at).name);
-  const std::vector<std::string> asked = previews_now(call, graph);
-  const bool hides = std::ranges::find(asked, image) != asked.end();
-  std::vector<std::string> previewed;
-  for (const std::string &each : asked)
-    if (!VP::within(entry_node(each), box))
-      previewed.push_back(each);
+  Previews previewed = previews_now(call, graph);
+  const bool hides = std::ranges::find(previewed.here, image) != previewed.here.end();
+  std::erase_if(previewed.here, [&](const std::string &each) {
+    return VP::within(entry_node(each), box);
+  });
   if (!hides)
-    previewed.push_back(image);
+    previewed.here.push_back(image);
   else
     graph.panes.fill(image); // shown again, it fills its box whole
   send_previews(call.commands(), graph, previewed);

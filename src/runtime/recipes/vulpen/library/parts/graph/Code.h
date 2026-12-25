@@ -76,6 +76,17 @@ file_entry(std::string_view entry) {
   return {entry.substr(0, mark), entry.substr(mark + 1)};
 }
 
+// The view a previews entry is of, by the name before its first range_mark, as
+// inner:sim/Sim.comp, and the entry without it; no name for one of the view the graph's
+// desk is for. A path holds a / before its range, and an image's node.port holds no mark,
+// so neither reads as a view.
+std::pair<std::string_view, std::string_view> view_entry(std::string_view entry) {
+  const std::size_t mark = entry.find(range_mark);
+  if (mark == std::string_view::npos || mark > entry.find('/'))
+    return {{}, entry};
+  return {entry.substr(0, mark), entry.substr(mark + 1)};
+}
+
 // The node a file of a view is of, by its path from the view's folder: its folder's path,
 // dotted (RV08), or the top node's for a file beside the manifest, as ./Glow.frag.
 std::string node_of_file(std::string_view path) {
