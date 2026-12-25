@@ -16,9 +16,10 @@ __pycache__/
 
 # Each person's projects, and a project that is a git repository of its own; .gitkeep
 # keeps the folder, and the example projects are everyone's, the triangle's variants in
-# a folder of their own
+# a folder of their own, and so is the README that shows them
 /projects/*
 !/projects/.gitkeep
+!/projects/README.md
 !/projects/life/
 !/projects/ray-cubes/
 !/projects/triangles/
