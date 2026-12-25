@@ -18,6 +18,7 @@
 #include "Boxes.h"
 #include "Code.h"
 #include "Covered.h"
+#include "Eye.h"
 #include "Heat.h"
 #include "Hover.h"
 #include "Layers.h"
@@ -154,9 +155,7 @@ private:
   void name_tab(VP::Cook &frame);
   void show_view(VP::CommandPort &commands) const;
   void show_folder(VP::CommandPort &commands, const std::filesystem::path &folder) const;
-  void home();
   std::optional<std::pair<glm::vec2, glm::vec2>> reach() const;
-  void follow_font();
   void follow_menu();
   void follow(VP::Cook &frame, bool room, const VP::Event &event);
   void press(VP::Cook &frame, std::uint32_t presses);
@@ -173,9 +172,7 @@ private:
   std::pair<std::string, std::string> ground(VP::Cook &frame) const;
   void go_in(VP::Cook &frame);
   std::size_t box_of(std::string_view left) const;
-  void focus(std::string_view left);
-  void show_asked(VP::Cook &frame);
-  void fit_box(const Placed &placed);
+  void look(VP::Cook &frame);
   // A box's folder, as an absolute path: a folder's, a node's, a view's or a stray's.
   std::filesystem::path folder_of(std::size_t box) const;
   void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
@@ -437,23 +434,7 @@ private:
   std::string _more;  // and a box's row standing for the rest, as it counts them
   Places _places;     // where a person put the boxes, and the file keeping that
   std::size_t _lines = 0; // the lines undo could take back as this frame's cook began
-  PanZoom _pan_zoom;
-  float _home_zoom = 1.0f; // as near as home is, leave_share of which zooming out goes up
-  float _drawn = 1.0f;     // the font's glyphs' zoom, cell over base wide, in _pan_zoom
-  glm::uvec2 _homed{};     // the area's size home was worked out for
-  // Until the frame home is worked out in, which needs the boxes laid out in the area.
-  bool _homing = false;
-  // Shown from home, or the box graph show asked for in focus, which no drag on the
-  // ground or on a box and no wheel has left since.
-  bool _at_home = false;
-  // The box a level up was left from, which the level shown next shows in focus: a node's
-  // or a view's name, or a folder, as an absolute path; empty for none.
-  std::string _left;
-  // The file or the folder graph show asked for, by its path, which the level shown next
-  // keeps in focus, and whether it was selected there yet, once a box showed it; empty
-  // for none, as a person moved the graph or went to another level.
-  std::string _showing;
-  bool _showing_selected = false;
+  Eye _eye;
   std::optional<Grab> _grab;
   // What a press that gave it the focus selects, sent at its next cook, once the focus
   // has taken effect, as the chain's last hands select to the graph in focus; none for

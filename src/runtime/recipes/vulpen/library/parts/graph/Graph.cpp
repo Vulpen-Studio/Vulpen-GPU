@@ -255,7 +255,9 @@ void Graph::cook(VP::Cook &frame) {
   const bool room = edited && flat && _area->extent.x != 0 && _area->extent.y != 0 &&
                     cell.x != 0 && cell.y != 0 && _font->font.cell.x != 0;
   if (room)
-    follow_font();
+    _eye.follow_font(static_cast<float>(_font->font.cell.x) /
+                         static_cast<float>(_font->font.base.x),
+                     glm::vec2(_area->extent));
   // What the boxes show under their rows, before they are laid out for it, room or not,
   // so the layout and the commands read this frame's images and rows (C02).
   follow_made(frame);
@@ -269,26 +271,16 @@ void Graph::cook(VP::Cook &frame) {
     }
   };
   lay_out();
-  if (!_at_home && !_homing)
-    _showing.clear(); // a person moved the graph, which stays where they moved it
-  // Home again as the area changes size while at home, as the window is maximized.
-  if (room && (std::exchange(_homing, false) || (_at_home && _area->extent != _homed))) {
-    home();
-    _home_zoom = _pan_zoom.zoom;
-    _at_home = _left.empty();
-    if (!_left.empty())
-      focus(std::exchange(_left, {}));
-    else if (!_showing.empty())
-      show_asked(frame);
-  }
+  if (room && _eye.due(_area->extent))
+    look(frame);
   follow_menu();
   // A press may send a line that edits the view shown, as open does the ide's own, or
   // closes it; the boxes, built from the view before, stay until the next frame.
   for (const VP::Event &event : frame.input().events())
     follow(frame, room, event);
   lay_out(); // as a drag placed a box
-  frame.set(_pan, _pan_zoom.pan);
-  frame.set(_zoom, _pan_zoom.zoom);
+  frame.set(_pan, _eye.look().pan);
+  frame.set(_zoom, _eye.zoom());
   frame.set(_spacing, static_cast<float>(line_spacing));
   if (room) {
     _hovered = under(_pointer);
@@ -693,12 +685,10 @@ void Graph::key(VP::Cook &frame, std::string_view key) {
   } else if (key == "escape") {
     frame.commands().send("focus");
   } else if (key == PanZoom::home_key) {
-    _left.clear();
-    _showing.clear();
-    _homing = true;
+    _eye.go_home();
   } else if (key == leave_key) {
     leave(frame);
-    _left.clear(); // the level up shows from home, as h shows it; the wheel's, in focus
+    _eye.forget(); // the level up shows from home, as h shows it; the wheel's, in focus
   } else if (key == enter_key) {
     go_in(frame);
   } else if (key == every_key && _control) {
@@ -723,30 +713,28 @@ void Graph::go_in(VP::Cook &frame) {
     enter(frame, at);
 }
 
-// The box graph show asked for in the middle of the area, kept there as home is kept:
-// again as each reading lays the level out anew, as a folder's files and relations come
-// frames after its folders, until a person moves the graph. Selected the first time a box
-// shows it.
-void Graph::show_asked(VP::Cook &frame) {
-  const std::size_t at = box_of(_showing);
+// Where the eye aims, once the boxes are laid out: home; from there the box a level up
+// was left from, in the middle of the pointer, or of the area with the pointer out of it;
+// or the box graph show asked for, again as each reading lays the level out anew, as a
+// folder's files and relations come frames after its folders.
+void Graph::look(VP::Cook &frame) {
+  _eye.home(reach(), _area->extent);
+  const Aim::Kind kind = _eye.aim().kind;
+  const std::size_t at = kind == Aim::Kind::home ? no_box : box_of(_eye.aim().name);
+  if (kind == Aim::Kind::left)
+    _eye.forget();
   if (at >= _layout.placed().size())
     return;
-  fit_box(_layout.placed()[at]);
-  if (!std::exchange(_showing_selected, true))
+  const Placed &placed = _layout.placed()[at];
+  if (kind == Aim::Kind::left) {
+    _eye.focus(placed,
+               inside(*_area, _pointer) ? _pointer - glm::vec2(_area->offset)
+                                        : glm::vec2(_area->extent) / 2.0f);
+    return;
+  }
+  _eye.fit(placed, _area->extent);
+  if (_eye.selects())
     select(frame.commands(), std::span(&_boxes.boxes[at].name, 1));
-}
-
-// A box as home shows all of them: at the font's zoom, so its text is the editor's, or as
-// much farther as it needs to fit the area, wide or tall, with home's margin round it;
-// never farther than home. Whole pixels, as home's, so text at the font's zoom stays
-// sharp.
-void Graph::fit_box(const Placed &placed) {
-  const glm::vec2 room(_area->extent);
-  const glm::vec2 size = glm::max(glm::vec2(placed.extent), 1.0f);
-  const glm::vec2 fits = glm::max(room - 2.0f * glm::vec2(margin_of()), 1.0f) / size;
-  _pan_zoom.zoom = std::max(std::min({_drawn, fits.x, fits.y}), _home_zoom);
-  const glm::vec2 centre = glm::vec2(placed.at) + size / 2.0f;
-  _pan_zoom.pan = glm::round(room / 2.0f - centre * _pan_zoom.zoom);
 }
 
 // The box a level shows a thing in: a node's or a view's by its name or its folder's
@@ -762,24 +750,6 @@ std::size_t Graph::box_of(std::string_view left) const {
         std::ranges::any_of(rows_in(_boxes, at), names, &BoxRow::opens))
       return at;
   return no_box;
-}
-
-// The box left shown in the middle of the pointer, or of the area with the pointer out
-// of it, as near as two steps of the wheel short of going into it, but never farther
-// than home. Home stays as near as home was, so the steps to go up again stay as many.
-void Graph::focus(std::string_view left) {
-  const std::size_t at = box_of(left);
-  if (at >= _layout.placed().size())
-    return;
-  const Placed &placed = _layout.placed()[at];
-  _pan_zoom.zoom = std::max(std::min(enter_zoom, PanZoom::most) * _drawn /
-                                std::pow(PanZoom::step, static_cast<float>(focus_steps)),
-                            _home_zoom);
-  const glm::vec2 middle = inside(*_area, _pointer) ? _pointer
-                                                    : glm::vec2(_area->offset) +
-                                                          glm::vec2(_area->extent) / 2.0f;
-  const glm::vec2 centre = glm::vec2(placed.at) + glm::vec2(placed.extent) / 2.0f;
-  _pan_zoom.pan = middle - glm::vec2(_area->offset) - centre * _pan_zoom.zoom;
 }
 
 // A box as a line names it, as its menu's lines do: a node, a view or a folder no node
@@ -816,7 +786,7 @@ void Graph::show(std::string_view name) {
   if (_selected_in != name)
     _selection.clear();
   _tab_named = false;
-  _homing = true;
+  _eye.aim_again();
   _grab.reset();
   _select_from.reset();
   _built_edited = nullptr;
@@ -833,8 +803,8 @@ void Graph::build(VP::FilePort &files,
                   const VP::View *flat,
                   std::span<const VP::NodePort> ports) {
   const std::string &folder = _relations->folder;
-  if (_inside != _built_inside || folder != _built_folder || _at_home)
-    _homing = true;
+  if (_inside != _built_inside || folder != _built_folder || _eye.kept())
+    _eye.aim_again();
   _built_edited = edited;
   _built_flat = flat;
   _built_inside = _inside;
@@ -950,25 +920,6 @@ void Graph::name_tab(VP::Cook &frame) {
   _tabs->back().close = std::format("{}: panel hide {}", _view, _name);
 }
 
-// All the graph draws in the middle of the area, a margin round it, whatever the area's
-// shape: at the font's zoom, so the boxes' text is the size the editor's is, the font's
-// glyphs one to one, or as much farther as it needs to fit, wide or tall. Whole pixels
-// from the area's top left, so text at the font's zoom stays as sharp as the font made.
-void Graph::home() {
-  _pan_zoom.home();
-  _homed = _area->extent;
-  const std::optional<std::pair<glm::vec2, glm::vec2>> drawn = reach();
-  if (!drawn)
-    return;
-  const auto [low, high] = *drawn;
-  const glm::vec2 room(_area->extent);
-  const glm::vec2 size = glm::max(high - low, 1.0f);
-  const glm::vec2 fits = glm::max(room - 2.0f * glm::vec2(margin_of()), 1.0f) / size;
-  _pan_zoom.zoom = std::min({_drawn, fits.x, fits.y});
-  _pan_zoom.pan =
-      glm::round((room - size * _pan_zoom.zoom) / 2.0f - low * _pan_zoom.zoom);
-}
-
 // The top left and the bottom right of what the graph draws, on the ground: its boxes,
 // and the wires of the layers shown, whose channels run above, below and beside the
 // boxes; none without a box.
@@ -991,25 +942,6 @@ std::optional<std::pair<glm::vec2, glm::vec2>> Graph::reach() const {
         high = glm::max(high, point);
       }
   return std::pair(low, high);
-}
-
-// The font's zoom, as zoom in changes it, is the graph's too, as a browser's zoom is the
-// page's: the boxes keep their size on the ground, laid out in the font's cell at zoom 1,
-// and the graph draws as much nearer or farther as the font's glyphs grew wide, so at
-// home its text is the editor's, glyph for glyph, and control with + never changes how a
-// box fits the ground's lines. At home it goes home again, as the panels' bars grow with
-// the text; elsewhere it zooms about the area's middle.
-void Graph::follow_font() {
-  const float drawn =
-      static_cast<float>(_font->font.cell.x) / static_cast<float>(_font->font.base.x);
-  if (drawn == _drawn)
-    return;
-  const float by = drawn / std::exchange(_drawn, drawn);
-  const glm::vec2 middle = glm::vec2(_area->extent) / 2.0f;
-  _pan_zoom.pan = glm::round(middle - (middle - _pan_zoom.pan) * by);
-  _pan_zoom.zoom *= by;
-  _home_zoom *= by;
-  _homing = _homing || _at_home;
 }
 
 // The menu a right press asked for shows once the focus moved from where that press found
@@ -1041,8 +973,7 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     } else if (_zooming && room) {
       turn(frame, (event.at.x - _pointer.x) / PanZoom::drag_step, *_zooming);
     } else if (_dragging) {
-      _pan_zoom.pan += event.at - _pointer;
-      _at_home = false;
+      _eye.move(event.at - _pointer);
     }
     _pointer = event.at;
   } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
@@ -1257,7 +1188,7 @@ Graph::menu_of(VP::Cook &frame, std::size_t at, bool by_row) const {
     if (row < box.ports && box.role == VP_VIEW::role("node")) {
       const Placed &placed = _layout.placed()[at];
       const float middle = on_screen(glm::vec2(placed.at)).x +
-                           static_cast<float>(placed.extent.x) * _pan_zoom.zoom / 2.0f;
+                           static_cast<float>(placed.extent.x) * _eye.zoom() / 2.0f;
       const bool right =
           under.text.empty() || (!under.written.empty() && _pointer.x >= middle);
       const bool joined = (right ? under.written_layers : under.read_layers) != 0;
@@ -1370,7 +1301,7 @@ void Graph::drag(glm::vec2 to) {
     _places.hold(_boxes, placed);
   }
   grab.moved = true;
-  const glm::vec2 moved = (to - grab.from) / _pan_zoom.zoom;
+  const glm::vec2 moved = (to - grab.from) / _eye.zoom();
   // The box grabbed snaps to the ground's lines, the others going as far; with shift,
   // along the axis it went farther on alone, the other as it was.
   glm::ivec2 by{line_near(static_cast<float>(grab.at.x) + moved.x) - grab.at.x,
@@ -1396,7 +1327,7 @@ void Graph::pull(glm::vec2 to) {
     _places.remember(_lines);
     _places.hold(_boxes, _layout.placed());
   }
-  const glm::vec2 by = (to - grab.from) / _pan_zoom.zoom;
+  const glm::vec2 by = (to - grab.from) / _eye.zoom();
   const Pulled &first = grab.pulled.front();
   glm::ivec2 low = first.at;
   glm::ivec2 high = first.at + first.extent;
@@ -1444,7 +1375,7 @@ void Graph::move_divider(glm::vec2 to) {
     _places.remember(_lines);
   const Pulled &pulled = grab.pulled.front();
   const float wanted =
-      static_cast<float>(pulled.split) + (to.y - grab.from.y) / _pan_zoom.zoom;
+      static_cast<float>(pulled.split) + (to.y - grab.from.y) / _eye.zoom();
   const std::int32_t split =
       Layout::split_near(pulled.rows_natural, pulled.extent.y, wanted, _laid_cell);
   const glm::ivec2 from = pulled.at;
@@ -1487,7 +1418,7 @@ void Graph::nudge(VP::Cook &frame, glm::ivec2 way) {
     if (selected(box.name))
       _places.put(box.name, _places.arranged().places.at(box.name) + by);
   _laid = false;
-  _at_home = false;
+  _eye.stay();
   _places.save(frame);
 }
 
@@ -1512,7 +1443,7 @@ void Graph::undo(VP::Cook &frame, bool again) {
   if (_grab || !_places.take_back(again, lines))
     return;
   _laid = false;
-  _at_home = false;
+  _eye.stay();
   _places.save(frame);
 }
 
@@ -1525,7 +1456,7 @@ void Graph::keep_places(VP::Cook &frame) {
   if (!_laid || _boxes.boxes.empty() || _layout.placed().size() != _boxes.boxes.size())
     return;
   _places.hold(_boxes, _layout.placed());
-  _at_home = false;
+  _eye.stay();
   _places.save(frame);
 }
 
@@ -1542,7 +1473,7 @@ void Graph::release(VP::Cook &frame, bool room) {
     return;
   const Grab grab = *std::exchange(_grab, std::nullopt);
   if (grab.moved) {
-    _at_home = false; // so the boxes a person arranged stay where they see them
+    _eye.stay(); // so the boxes a person arranged stay where they see them
     _places.save(frame);
     return;
   }
@@ -1583,7 +1514,7 @@ bool Graph::open(VP::Cook &frame, std::size_t at) {
 // and a cell past it, as wide as the row draws it at zoom 1.
 bool Graph::on_text(std::size_t at, std::string_view text) const {
   const float from = on_screen(glm::vec2(_layout.placed()[at].at)).x;
-  return (_pointer.x - from) / _pan_zoom.zoom <=
+  return (_pointer.x - from) / _eye.zoom() <=
          static_cast<float>((name_margin + text.size() + 1) * _laid_cell.x);
 }
 
@@ -1595,7 +1526,7 @@ std::size_t Graph::row_under(std::size_t at) const {
   if (placed.split < static_cast<std::int32_t>(placed.extent.y) &&
       _pointer.y >= divider_of(at))
     return _boxes.boxes[at].rows; // its preview, past its rows
-  const float slot = ((_pointer.y - on_screen(glm::vec2(placed.at)).y) / _pan_zoom.zoom -
+  const float slot = ((_pointer.y - on_screen(glm::vec2(placed.at)).y) / _eye.zoom() -
                       static_cast<float>(pad)) /
                          static_cast<float>(_laid_cell.y) -
                      1.0f;
@@ -1609,24 +1540,16 @@ std::size_t Graph::row_under(std::size_t at) const {
 // The wheel zooms by steps, about the pointer, which stays over the same place of the
 // graph, and a middle drag about where it was pressed, a step each PanZoom::drag_step
 // pixels it goes sideways, right nearer and left farther; the wheel's turn sideways does
-// nothing yet. Zoomed in to three times as near as zoom 1, or as near as it goes, the
-// graph shows the inside of the box under that place, as a second press does; zoomed out
-// to leave_share as near
-// as home, as far as it goes here, a level up, once the level it left last shows: a turn
-// goes on while the level up is read, which would take it up a level each step. Where
-// the wheel and a drag on the ground took the graph is not kept, so a view shows from
-// home again.
+// nothing yet. As near as it goes in here, the graph shows the inside of the box under
+// that place, as a second press does; as far out, a level up, once the level it left last
+// shows: a turn goes on while the level up is read, which would take it up a level each
+// step. Where the wheel and a drag on the ground took the graph is not kept, so a view
+// shows from home again.
 void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
-  const float farthest = _home_zoom * leave_share;
-  _pan_zoom.wheel(
-      steps, about - glm::vec2(_area->offset), farthest, PanZoom::most * _drawn);
-  _at_home = false;
-  if (steps < 0.0f && _pan_zoom.zoom <= farthest) {
-    if (_left.empty())
-      leave(frame);
-    return;
-  }
-  if (steps <= 0.0f || _pan_zoom.zoom < std::min(enter_zoom, PanZoom::most) * _drawn)
+  const Eye::Reached reached = _eye.turn(steps, about - glm::vec2(_area->offset));
+  if (reached == Eye::Reached::out && _eye.aim().kind != Aim::Kind::left)
+    leave(frame);
+  if (reached != Eye::Reached::in)
     return;
   if (const std::size_t at = hit(about); at != no_box && _boxes.boxes[at].role)
     enter(frame, at);
@@ -1639,16 +1562,15 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
 // switching to no view: a person looks into a project from where they are, and switches
 // to it, or loads it, only by the menu or a line. False for a box with no inside.
 template <class Port> bool Graph::enter(Port &port, std::size_t at) {
-  _showing.clear(); // another level, where the box asked for stays out of focus
   const Box &entered = _boxes.boxes[at];
   if (!entered.role) {
     if (row_under(at) != title_row)
       return false;
     leave(port);
-    _left.clear(); // from home, as , goes up
+    _eye.forget(); // from home, as , goes up
     return true;
   }
-  _left.clear(); // a level gone into starts at home
+  _eye.forget(); // a level gone into starts at home
   if (entered.view) {
     const VP::View *const view = port.view(entered.name);
     if (!view || view->file.empty())
@@ -1688,7 +1610,6 @@ void Graph::into_folder(Port &port, const std::filesystem::path &folder) {
 // comes frames after the folder asked: a press before it, as , pressed fast, finds none
 // yet or another repository's, and goes no further up, so it never leaves the repository.
 template <class Port> void Graph::leave(Port &port) {
-  _showing.clear();
   if (!_built_flat)
     return;
   if (const std::filesystem::path folder(_relations->asked); !folder.empty()) {
@@ -1696,7 +1617,7 @@ template <class Port> void Graph::leave(Port &port) {
         folder.lexically_relative(std::filesystem::path(_relations->top));
     if (!_relations->top.empty() && !below.empty() && below != "." &&
         *below.begin() != "..") {
-      _left = folder.lexically_normal().generic_string();
+      _eye.leave(folder.lexically_normal().generic_string());
       show_folder(port.commands(), folder.parent_path());
     }
     return;
@@ -1704,18 +1625,18 @@ template <class Port> void Graph::leave(Port &port) {
   if (_boxes.scope.empty()) {
     const VP::View *const view = port.view(_shown);
     if (const std::optional<std::string> host = host_of(port, _shown)) {
-      _left = _shown;
+      _eye.leave(_shown);
       port.commands().send(host->empty() ? std::string("view switch")
                                          : std::format("view switch {}", *host));
     } else if (view && !view->file.empty()) {
-      _left = view->file.parent_path().lexically_normal().generic_string();
+      _eye.leave(view->file.parent_path().lexically_normal().generic_string());
       show_folder(port.commands(), view->file.parent_path().parent_path());
     }
     return;
   }
   if (_inside != _boxes.scope)
     return;
-  _left = _boxes.scope;
+  _eye.leave(_boxes.scope);
   _inside = _boxes.above;
   port.commands().send(
       _inside.empty() ? std::format("{}: param unset {} inside", _view, _name)
@@ -1826,7 +1747,7 @@ void Graph::cd(VP::Call &call) {
   // Another level, where the box graph show asked for stays out of focus.
   const auto go = [&] {
     show_panel(call.commands(), _view, _name);
-    _showing.clear();
+    _eye.forget();
   };
   const auto goes_in = [](const Box &box) { return box.view || box.has_inside; };
   const std::string_view to = call.arguments().front();
@@ -1844,7 +1765,7 @@ void Graph::cd(VP::Call &call) {
   } else if (to == "..") {
     go();
     leave(call);
-    _left.clear();
+    _eye.forget();
     call.reply("went up a level");
   } else if (to == "/" && !folder.empty()) {
     go();
@@ -1959,11 +1880,7 @@ void Graph::show_path(VP::Call &call) {
   const bool there = at_level(call, holding);
   if (!there)
     into_folder(call, holding);
-  _left.clear();
-  _showing = path.generic_string();
-  _showing_selected = false;
-  _at_home = true;
-  _homing = _homing || there;
+  _eye.ask(path.generic_string(), there);
   call.reply(std::format("showed {} in the {}", typed_path(path), _kind));
 }
 
@@ -2004,8 +1921,7 @@ void Graph::arrange_anew(VP::FilePort &files) {
   _places.remember(_lines);
   _places.forget(_boxes);
   _laid = false;
-  _showing.clear();
-  _homing = true;
+  _eye.go_home();
   _places.keep(files);
 }
 
@@ -2464,7 +2380,7 @@ std::optional<VP_VIEW::Rect> Graph::toggle_of(std::size_t at) const {
   const glm::vec2 from = on_screen(glm::vec2(placed.at));
   const float right = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent))).x;
   const float band =
-      static_cast<float>(pad + static_cast<std::int32_t>(_laid_cell.y)) * _pan_zoom.zoom;
+      static_cast<float>(pad + static_cast<std::int32_t>(_laid_cell.y)) * _eye.zoom();
   const float side = std::round(band * toggle_size);
   if (side < toggle_least)
     return std::nullopt;
@@ -2677,7 +2593,7 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
   add(inside);
   const float band =
       from.y +
-      static_cast<float>(pad + static_cast<std::int32_t>(_laid_cell.y)) * _pan_zoom.zoom;
+      static_cast<float>(pad + static_cast<std::int32_t>(_laid_cell.y)) * _eye.zoom();
   VP_VIEW::Rect banner = between(
       from + width, {to.x - width, std::min(band, to.y - width)}, VP_VIEW::role("panel"));
   banner.blend_role = shown.role.value_or(VP_VIEW::role("border"));
@@ -2707,7 +2623,7 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
                 lit ? VP_VIEW::role("accent") : edge));
   }
   const std::span<const BoxRow> rows = rows_in(_boxes, at);
-  const float half = mark_size * _pan_zoom.zoom / 2.0f;
+  const float half = mark_size * _eye.zoom() / 2.0f;
   for (std::size_t row = 0; row < shown.ports; ++row)
     for (const bool right : {false, true})
       if (!(right ? rows[row].written : rows[row].text).empty() &&
@@ -2959,7 +2875,7 @@ void Graph::write_row(glm::vec2 at,
                       const VP_VIEW::Rect &room,
                       std::span<const VP_VIEW::Rect> over,
                       Labels &written) const {
-  const glm::vec2 size = glm::vec2(cell) * _pan_zoom.zoom;
+  const glm::vec2 size = glm::vec2(cell) * _eye.zoom();
   const VP_VIEW::Rect whole = cut(
       between(at, at + glm::vec2(static_cast<float>(row.size()) * size.x, size.y), role),
       room);
@@ -2981,7 +2897,7 @@ void Graph::write_row(glm::vec2 at,
     written.add({.offset = offset,
                  .extent = glm::uvec2(glm::max(glm::ivec2(high) - offset, glm::ivec2(0))),
                  .role = role,
-                 .scale = _pan_zoom.zoom / _drawn,
+                 .scale = _eye.text_scale(),
                  .cut = glm::uvec2(glm::max(glm::ivec2(low) - offset, glm::ivec2(0)))},
                 row.substr(first, last - first));
   }
@@ -3049,7 +2965,7 @@ void Graph::curves_under(glm::vec2 point) {
   curves_near(_layout.routes(),
               _layout.waypoints(),
               _manhattan,
-              _pan_zoom,
+              _eye.look(),
               glm::vec2(_area->offset),
               point,
               _hovered_curves);
@@ -3147,7 +3063,7 @@ float Graph::corner(std::span<const glm::vec2> way, std::size_t at) const {
     return 0.0f;
   const float half_lane = static_cast<float>(_laid_cell.x) / 2.0f;
   return std::min({half_lane, glm::length(in) / 2.0f, glm::length(out) / 2.0f}) *
-         _pan_zoom.zoom;
+         _eye.zoom();
 }
 
 std::size_t Graph::hit(glm::vec2 at) const {
@@ -3203,7 +3119,7 @@ glm::vec2 Graph::port_of(std::size_t box, std::size_t row, bool right) const {
 }
 
 glm::vec2 Graph::on_screen(glm::vec2 at) const {
-  return glm::vec2(_area->offset) + _pan_zoom.on_screen(at);
+  return glm::vec2(_area->offset) + _eye.look().on_screen(at);
 }
 
 VP_VIEW::Rect Graph::box(std::size_t at) const {

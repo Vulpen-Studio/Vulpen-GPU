@@ -82,16 +82,6 @@ constexpr float corner_out = 6.0f;
 constexpr float corner_arm = 12.0f;
 constexpr float corner_width = 2.0f;
 constexpr float corner_share = 0.25f; // of the box's shorter side, the most either takes
-// Zoomed in this near, the graph shows the inside of the box under the pointer, however
-// many boxes home made room for, so a box is gone into as close at
-// every level; zoomed out to this share of as near as home is, as far as the wheel goes
-// here, a level up: a quarter, then 1.3 times as far again, so a few turns past where
-// the boxes grow small do not leave by chance.
-constexpr float enter_zoom = 3.0f;
-constexpr float leave_share = 0.25f / 1.3f;
-// The steps of the wheel a level gone up to stops short of going in again, so a little
-// more zoom goes back where the zooming out began.
-constexpr int focus_steps = 2;
 constexpr std::string_view enter_key = "."; // into the box selected, or under the pointer
 constexpr std::string_view leave_key = ","; // up a level
 constexpr std::string_view every_key = "a"; // with control, every box selected
