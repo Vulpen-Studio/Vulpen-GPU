@@ -771,10 +771,12 @@ public:
   }
 };
 
-// Views as none are hosted: a step changes files alone.
-class NoViews final : public ViewLookup {
+// Views as none are hosted: a step changes files alone. A fake that hosts some derives
+// from it, overriding what its case asks of them.
+class NoViews : public ViewLookup {
 public:
   explicit NoViews(FilePort &files) : _files(files) {}
+  virtual ~NoViews() = default;
   const View *find(std::string_view) override {
     return nullptr;
   }

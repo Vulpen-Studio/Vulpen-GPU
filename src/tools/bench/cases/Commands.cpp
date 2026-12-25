@@ -150,9 +150,9 @@ namespace {
 
 // The views a port looks in: the one vulpen started with, named by none, and game,
 // which it hosts. What the port asks of them is kept, a line each.
-class Views final : public ViewLookup {
+class Views final : public NoViews {
 public:
-  explicit Views(FilePort &files) : _files(files) {
+  explicit Views(FilePort &files) : NoViews(files) {
     _start.name = "start";
     _game.name = "game";
   }
@@ -167,17 +167,8 @@ public:
   const View *unfolded(std::string_view name) override {
     return find(name);
   }
-  std::span<const Cost> costs(std::string_view) override {
-    return {};
-  }
-  std::span<const NodePort> ports(std::string_view) override {
-    return {};
-  }
   void write(std::string_view name) override {
     asked.push_back(std::format("write {}", shown(name)));
-  }
-  bool unread(std::string_view) override {
-    return false;
   }
   std::vector<std::string> names() override {
     return game_hosted ? std::vector<std::string>{"", "game"}
@@ -198,10 +189,6 @@ public:
   std::optional<std::string> host_of(std::string_view name) override {
     return name == "game" ? std::optional<std::string>("") : std::nullopt;
   }
-  std::vector<std::string> beside(std::string_view) override {
-    return {};
-  }
-  void check(std::string_view, const View &) override {}
   void begin_step(std::string_view line, std::string_view view) override {
     asked.push_back("begin step " + escaped(line) +
                     (view.empty() ? std::string() : " in " + std::string(view)));
@@ -219,33 +206,14 @@ public:
   void join_step(std::size_t group) override {
     asked.push_back(std::format("join step {}", group));
   }
-  FilePort &files() override {
-    return _files;
-  }
-  std::size_t done(std::string_view) const override {
-    return 0;
-  }
   bool played() override {
     return played_alone;
-  }
-  std::optional<std::uint32_t>
-  preview(std::string_view, std::string_view, std::string_view) override {
-    return std::nullopt;
-  }
-  Alone preview_alone(std::string_view,
-                      std::string_view,
-                      std::string_view,
-                      std::string_view,
-                      glm::uvec2,
-                      std::string_view) override {
-    return {};
   }
 
 private:
   static std::string shown(std::string_view name) {
     return name.empty() ? "the start view" : std::string(name);
   }
-  FilePort &_files;
   View _start;
   View _game;
 };

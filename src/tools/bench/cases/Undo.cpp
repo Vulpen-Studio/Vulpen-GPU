@@ -108,9 +108,9 @@ std::vector<std::string_view> words(std::string_view text) {
 // The views ./run.sh --ide hosts: the cli, the view vulpen started with, hosting the ide,
 // both apps, the ide holding two desks' layout nodes, and the projects wave and tri. An
 // edit replaces its view as Views::replace does, noting the view to the step first.
-class AppViews final : public ViewLookup {
+class AppViews final : public NoViews {
 public:
-  explicit AppViews(FilePort &files) : _files(files) {
+  explicit AppViews(FilePort &files) : NoViews(files) {
     _views[""].nodes = {{.name = "terminal"}};
     View &app = _views["ide"];
     app.nodes = {{.name = "menubar", .params = {{"x", "0"}}},
@@ -220,23 +220,9 @@ public:
   const View *unfolded(std::string_view name) override {
     return find(name);
   }
-  std::span<const Cost> costs(std::string_view) override {
-    return {};
-  }
-  std::span<const NodePort> ports(std::string_view) override {
-    return {};
-  }
-  void write(std::string_view) override {}
-  bool unread(std::string_view) override {
-    return false;
-  }
   std::vector<std::string> names() override {
     return {"", "ide", "wave", "tri"};
   }
-  std::vector<std::string> unkept(std::string_view) override {
-    return {};
-  }
-  void put_back(std::string_view) override {}
   void replace(std::string_view name, View view) override {
     View &now = _views.at(std::string(name));
     undo->note(name, name == "wave" || name == "tri", now, view);
@@ -260,43 +246,18 @@ public:
   std::optional<std::string> host_of(std::string_view name) override {
     return name.empty() ? std::nullopt : std::optional<std::string>("");
   }
-  std::vector<std::string> beside(std::string_view) override {
-    return {};
-  }
-  void check(std::string_view, const View &) override {}
-  void begin_step(std::string_view, std::string_view) override {}
   // As the views end a step: a part's answer's, as the rows' own steps end by hand.
   void end_step(std::optional<Groups> groups) override {
     undo->end(groups);
   }
-  void drop_step() override {}
   void join_step(std::size_t group) override {
     undo->join(group);
-  }
-  FilePort &files() override {
-    return _files;
-  }
-  std::size_t done(std::string_view) const override {
-    return 0;
   }
   bool played() override {
     return false; // an app among them
   }
-  std::optional<std::uint32_t>
-  preview(std::string_view, std::string_view, std::string_view) override {
-    return std::nullopt;
-  }
-  Alone preview_alone(std::string_view,
-                      std::string_view,
-                      std::string_view,
-                      std::string_view,
-                      glm::uvec2,
-                      std::string_view) override {
-    return {};
-  }
 
 private:
-  FilePort &_files;
   std::map<std::string, View, std::less<>> _views;
   std::vector<Connection> _made; // the ide's as it starts
 };

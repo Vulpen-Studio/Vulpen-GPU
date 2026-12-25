@@ -238,10 +238,10 @@ private:
 
 // The start view, named by none, which hosts the projects a story names, and the ide
 // beside it, each as the lines so far left it, and as the next frame runs it.
-class DeskViews final : public ViewLookup {
+class DeskViews final : public NoViews {
 public:
   DeskViews(FilePort &files, Recipes &recipes, View ide)
-      : _files(files), _recipes(recipes) {
+      : NoViews(files), _recipes(recipes) {
     _start.name = "cli";
     _start.children.push_back({.name = "ide"});
     replace("ide", std::move(ide));
@@ -257,23 +257,9 @@ public:
   const View *unfolded(std::string_view name) override {
     return name.empty() ? &_start : name == "ide" ? _flat.get() : nullptr;
   }
-  std::span<const Cost> costs(std::string_view) override {
-    return {};
-  }
-  std::span<const NodePort> ports(std::string_view) override {
-    return {};
-  }
-  void write(std::string_view) override {}
-  bool unread(std::string_view) override {
-    return false;
-  }
   std::vector<std::string> names() override {
     return {"", "ide"};
   }
-  std::vector<std::string> unkept(std::string_view) override {
-    return {};
-  }
-  void put_back(std::string_view) override {}
   // As Views takes one: the view before it goes, so nothing may read it past a line.
   void replace(std::string_view name, View view) override {
     if (name != "ide")
@@ -296,35 +282,11 @@ public:
         names.push_back(child.name);
     return names;
   }
-  void check(std::string_view, const View &) override {}
-  void begin_step(std::string_view, std::string_view) override {}
-  void end_step(std::optional<Groups>) override {}
-  void drop_step() override {}
-  void join_step(std::size_t) override {}
-  FilePort &files() override {
-    return _files;
-  }
-  std::size_t done(std::string_view) const override {
-    return 0;
-  }
   bool played() override {
     return false;
   }
-  std::optional<std::uint32_t>
-  preview(std::string_view, std::string_view, std::string_view) override {
-    return std::nullopt;
-  }
-  Alone preview_alone(std::string_view,
-                      std::string_view,
-                      std::string_view,
-                      std::string_view,
-                      glm::uvec2,
-                      std::string_view) override {
-    return {};
-  }
 
 private:
-  FilePort &_files;
   Recipes &_recipes;
   View _start;
   std::unique_ptr<View> _ide;
