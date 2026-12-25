@@ -1188,8 +1188,12 @@ bool Library::mapped(const std::filesystem::path &file) {
   return handle != nullptr;
 }
 
+// Not by std::system, which ignores Ctrl+C in this whole process while its command runs:
+// one typed as a build ran ended the build alone. The command reads an ended input, so it
+// takes no line typed for vulpen.
 int Shell::run(const std::string &command) {
-  return std::system(command.c_str());
+  std::FILE *const shell = popen(command.c_str(), "we");
+  return shell ? pclose(shell) : -1;
 }
 
 namespace {
@@ -1212,10 +1216,9 @@ void Shell::start(const std::string &program, std::span<const std::string> argum
   std::string line = single_quoted(program);
   for (const std::string &argument : arguments)
     line.append(" ").append(single_quoted(argument));
-  if (std::system(std::format("command -v {} >/dev/null || exit 1; {} >/dev/null 2>&1 &",
-                              single_quoted(program),
-                              line)
-                      .c_str()) != 0)
+  if (run(std::format("command -v {} >/dev/null || exit 1; {} >/dev/null 2>&1 &",
+                      single_quoted(program),
+                      line)) != 0)
     fail("{} is not on the PATH", program);
 }
 

@@ -32,7 +32,7 @@ shell that started it reads a stop by.
 
 What no view save kept before a restart is not kept after it either (RA04; not on
 Windows): a wave the cli hosts is changed by a line typed, which writes its manifest,
-vulpen restarts, and the new one is sent SIGTERM. The stop must put the manifest back as
+vulpen restarts, and the new one is sent SIGINT. The stop must put the manifest back as
 it was hosted, and set the line aside in the cli's .vulpen folder. A save point lost with
 the restart would leave the change in the file and set nothing aside.
 
@@ -154,7 +154,7 @@ def carried(vulpen: str, folder: Path) -> list[str]:
         if "restarted: replayed" in line:
             typed = manifest.read_text(encoding="utf-8")
         elif typed and FRAME.search(line):
-            process.terminate()  # not SIGINT, which a live build's shell keeps from it
+            process.send_signal(signal.SIGINT)
             break
     said += process.stdout
     process.wait()
@@ -169,9 +169,9 @@ def carried(vulpen: str, folder: Path) -> list[str]:
         log.unlink()
         shutil.rmtree(log.with_suffix(""))  # the copies of the files beside it
     found = []
-    if not typed or process.returncode != -signal.SIGTERM or problems(output):
+    if not typed or process.returncode != -signal.SIGINT or problems(output):
         found.append(f"a run with work typed ended with {process.returncode}, not by "
-                     f"SIGTERM after its restart")
+                     f"SIGINT after its restart")
     if typed == hosted or manifest.read_text(encoding="utf-8") != hosted:
         found.append("a stop after a restart did not put the manifest back as hosted")
     if TYPED not in lines.splitlines():
