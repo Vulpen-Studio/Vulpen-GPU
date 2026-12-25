@@ -167,14 +167,6 @@ bool runs(const std::filesystem::path &file) {
   return ending == ".cpp" || std::ranges::find(stages, ending) != stages.end();
 }
 
-// What a person wrote around one line of a manifest, so a save puts it back.
-struct Note {
-  std::string above; // the comment lines over it
-  std::string after; // the comment that ends it, with the blanks before it
-};
-// By the place of the line each belongs to; "" holds the comments after the last line.
-using Notes = std::map<std::string, Note, std::less<>>;
-
 // A line's place: a section's header, or one word of it. A word that may repeat is told
 // apart by what it names: a param by its key, an image, a to and a before by their port.
 std::string
@@ -418,6 +410,41 @@ void Reader::note(const std::string &line, std::string_view text, std::string at
                            line.find('#') == std::string::npos ? "" : line.substr(end)};
 }
 
+// A line's place once the node old is named now: its section's, where that is the node's
+// or one's inside it, or a connection's named inside it, and its reader's port. One named
+// as the node is keeps its name, as a rename of the node leaves it.
+std::string
+renamed_place(std::string_view at, std::string_view old, std::string_view now) {
+  const std::size_t name = at.find(' ');
+  const std::size_t key = at.find('\n');
+  if (key == std::string_view::npos)
+    return std::string(at);
+  const std::size_t value = at.find('\n', key + 1) + 1;
+  const auto follow = [&](std::string_view named) {
+    return within(named, old) ? std::format("{}{}", now, named.substr(old.size()))
+                              : std::string(named);
+  };
+  std::string section(at.substr(0, key));
+  if (name < key)
+    if (const std::string_view kind = at.substr(0, name),
+        named = at.substr(name + 1, key - name - 1);
+        kind == "node" || (kind == "connection" && named != old))
+      section = std::format("{} {}", kind, follow(named));
+  const std::string_view word = at.substr(key + 1, value - key - 2);
+  const bool reads = word == "to" || word == before_word;
+  return std::format("{}\n{}\n{}",
+                     section,
+                     word,
+                     reads ? follow(at.substr(value)) : std::string(at.substr(value)));
+}
+
+Notes renamed_notes(Notes notes, std::string_view old, std::string_view now) {
+  Notes renamed;
+  for (auto &[at, note] : notes)
+    renamed.insert_or_assign(renamed_place(at, old, now), std::move(note));
+  return renamed;
+}
+
 // A child's file only when it is not <name>/view.vlp beside the manifest, from the
 // manifest's folder.
 std::vector<Word> words(const Child &child, const std::filesystem::path &folder) {
@@ -434,21 +461,20 @@ std::vector<Word> words(const Connection &connection) {
   return words;
 }
 
-void put(std::string &text,
-         const Notes &notes,
-         const std::string &at,
-         std::string_view line) {
-  if (const auto found = notes.find(at); found != notes.end())
+void put(std::string &text, Notes &notes, const std::string &at, std::string_view line) {
+  if (const auto found = notes.find(at); found != notes.end()) {
     text.append(found->second.above).append(line).append(found->second.after);
-  else
+    found->second.written = true;
+  } else {
     text.append(line);
+  }
   text.push_back('\n');
 }
 
 // A blank line before every section but the first, and its keys aligned, as a person
 // lays a manifest out.
 void section(std::string &text,
-             const Notes &notes,
+             Notes &notes,
              std::string_view kind,
              std::string_view name,
              const std::vector<Word> &words) {
@@ -470,8 +496,9 @@ void section(std::string &text,
         std::format("{:<{}} = {}", word.key, width, word.value));
 }
 
-// The view in the words load reads, with what a person wrote around each line.
-std::string text(const View &view, const Notes &notes) {
+// The view in the words load reads, with what a person wrote around each line, which is
+// marked written.
+std::string text(const View &view, Notes &notes) {
   std::string text;
   section(text, notes, "manifest", {}, {{"version", std::to_string(manifest_version)}});
   for (const Child &child : view.children)
@@ -485,8 +512,10 @@ std::string text(const View &view, const Notes &notes) {
         std::ranges::find(view.children, connection.from.node, &Child::name) !=
             view.children.end())
       section(text, notes, "connection", connection.name, words(connection));
-  if (const auto end = notes.find(""); end != notes.end())
+  if (const auto end = notes.find(""); end != notes.end()) {
     text.append("\n").append(end->second.above);
+    end->second.written = true;
+  }
   return text;
 }
 
@@ -845,23 +874,44 @@ bool Manifest::app(const View &view) {
 Recipes::Recipes() = default;
 Recipes::~Recipes() = default;
 
-// The comments come from the file being replaced, read as a load reads it. One that does
-// not load, as a file a person broke in an editor, has none to give, and the view built
-// in the session is no less worth keeping.
 std::vector<std::string> Manifest::save(const View &view) {
+  Comments none;
+  return save(view, none);
+}
+
+// The comments come from the file being replaced, read as a load reads it, and for a line
+// that file lacks from the save that took the line out. One that does not load, as a file
+// a person broke in an editor, has none to give, and the view built in the session is no
+// less worth keeping. A node the view still has was renamed back, or by its folder alone,
+// so its comments stay.
+std::vector<std::string> Manifest::save(const View &view, Comments &comments) {
   Reader reader(view.file);
   std::error_code missing;
+  std::vector<std::string> said;
+  Notes notes;
   try {
     if (std::filesystem::exists(view.file, missing))
       reader.read();
+    notes = reader.notes();
   } catch (const std::exception &refused) {
-    Files::save(view.file, text(view, {}));
-    return {std::format("the comments of {} are dropped, as it does not load: {}",
-                        view.file.string(),
-                        refused.what())};
+    said.push_back(std::format("the comments of {} are dropped, as it does not load: {}",
+                               view.file.string(),
+                               refused.what()));
   }
-  Files::save(view.file, text(view, reader.notes()));
-  return {};
+  Notes out = comments.out;
+  for (const auto &[old, now] : comments.renamed)
+    if (std::ranges::find(view.nodes, old, &Node::name) == view.nodes.end()) {
+      notes = renamed_notes(std::move(notes), old, now);
+      out = renamed_notes(std::move(out), old, now);
+    }
+  notes.merge(out); // where the file has the line, what it says there now
+  Files::save(view.file, text(view, notes));
+  std::erase_if(notes, [](const auto &each) {
+    const Note &note = each.second;
+    return note.written || (note.above.empty() && note.after.empty());
+  });
+  comments = {.out = std::move(notes)};
+  return said;
 }
 
 } // namespace VP

@@ -407,8 +407,39 @@ void Ports::rename(std::string_view from, std::string_view to) {
                     hides ? std::string() : moved.string()});
   listing_changed(absolute(from));
   listing_changed(absolute(to));
-  if (folder && !view.empty())
+  if (folder && !view.empty()) {
     unbuild(view, path);
+    comments_follow(view, path, normal(absolute(to)));
+  }
+}
+
+// Each manifest's from its first save, or rename in its view, on.
+Comments &Ports::comments_of(const std::filesystem::path &manifest) {
+  std::unique_ptr<Comments> &held = _comments[manifest];
+  if (!held)
+    held = std::make_unique<Comments>();
+  return *held;
+}
+
+// The comments of a node's lines in its view's manifest go with its folder, which is its
+// name (RV08); those of a view, with the view's.
+void Ports::comments_follow(const std::filesystem::path &view,
+                            const std::filesystem::path &from,
+                            const std::filesystem::path &to) {
+  const auto node = [&](const std::filesystem::path &folder) {
+    std::string name;
+    for (const std::filesystem::path &part : folder.lexically_relative(view))
+      name += (name.empty() ? "" : ".") + part.string();
+    return name;
+  };
+  if (from == view) {
+    if (auto held = _comments.extract(from / manifest_file)) {
+      held.key() = to / manifest_file;
+      _comments.insert(std::move(held));
+    }
+  } else if (view_of(to) == view) {
+    comments_of(view / manifest_file).renamed.emplace_back(node(from), node(to));
+  }
 }
 
 void Ports::make(std::string_view folder) {
@@ -441,7 +472,8 @@ void Ports::save(const View &view, std::string_view file) {
                             !std::filesystem::exists(moved.file, none) &&
                             std::filesystem::exists(absolute(file), none))
     Files::copy(absolute(file), moved.file);
-  for (const std::string &dropped : Manifest::save(moved))
+  for (const std::string &dropped :
+       Manifest::save(moved, comments_of(normal(absolute(file)))))
     _log.write(Level::warn, Tag::run, dropped);
 }
 

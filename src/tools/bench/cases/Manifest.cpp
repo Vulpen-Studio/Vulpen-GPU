@@ -128,7 +128,8 @@ std::filesystem::path manifest_in(const Rows &rows) {
 std::string saved_text(const std::filesystem::path &file) {
   Reader reader(file);
   const View view = reader.read();
-  return text(view, reader.notes());
+  Notes notes = reader.notes();
+  return text(view, notes);
 }
 
 // The first line two texts differ at, as a row names it.
@@ -217,6 +218,47 @@ void cases(Bench &bench) {
         }
       });
 
+  // The comments of a line a save takes out come back with the line, but where the file
+  // says otherwise by then; and a renamed node's go along, those of the nodes inside it,
+  // of a connection inside it and of its readers too, there and back (F-432).
+  bench.check("Manifest.cpp/Manifest::save, comments of lines out and back",
+              [](Rows &rows) {
+                const std::string head = "[manifest]\nversion = 1\n\n# over b\n[node "
+                                         "\"b\"]\n";
+                const std::string whole =
+                    head + "# over speed\nparam = speed=1  # after speed\n\n# over b.in\n"
+                           "[node \"b.in\"]\n\n# over b.own\n[connection \"b.own\"]\n"
+                           "from = b.out\n# over the reader\nto   = b.in.a  # after it\n";
+                const std::filesystem::path file = manifest_in(rows);
+                Files::save(file, whole);
+                const View full = Manifest::load(file);
+                View bare = Manifest::empty(file);
+                Comments comments;
+                const auto saved = [&](const View &view) {
+                  Manifest::save(view, comments);
+                  return Files::text(file);
+                };
+                rows.row("1 with no node -> " + saved(bare));
+                rows.row("2 whole again -> " + first_difference(whole, saved(full)));
+                saved(bare);
+                Files::save(file, "[manifest]\nversion = 1\n\n# by hand\n[node \"b\"]\n");
+                rows.row("3 whole, b back by hand with a comment -> " + saved(full));
+                Files::save(file, whole);
+                View renamed = full;
+                for (Node &node : renamed.nodes)
+                  node.name.replace(0, 1, "c.d");
+                renamed.connections[0].name = "c.d.own";
+                renamed.connections[0].from.node = "c.d";
+                renamed.connections[0].to[0].node = "c.d.in";
+                comments.renamed.emplace_back("b", "c.d");
+                rows.row("4 b named c.d -> " + saved(renamed));
+                comments.renamed.emplace_back("c.d", "b");
+                rows.row("5 named b again -> " + first_difference(whole, saved(full)));
+                comments.renamed.emplace_back("b", "e");
+                rows.row("6 b's folder moved, not the node -> " +
+                         first_difference(whole, saved(full)));
+              });
+
   // A reader of the frame before, as a save writes it, its keys padded to before's, and
   // read back with its word; a word no connection takes, refused naming the words.
   bench.check("Manifest.cpp/a reader of the frame before", [](Rows &rows) {
@@ -258,13 +300,14 @@ void cases(Bench &bench) {
           reads += each.read.size();
         }
         std::ranges::sort(kept);
+        Notes none;
         rows.row(
             std::format("{}: {} nodes, {} connections, words #{:016x}; kept [{}], read "
                         "from {} files; {} folders no node's",
                         relative.generic_string(),
                         flat.nodes.size(),
                         flat.connections.size(),
-                        hash_of(text(flat, {})),
+                        hash_of(text(flat, none)),
                         joined(kept, " "),
                         reads,
                         unnamed));

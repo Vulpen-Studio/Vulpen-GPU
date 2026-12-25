@@ -270,6 +270,14 @@ two image lines -> the same
 two param lines -> the same
 two to lines -> the same
 
+## Manifest.cpp/Manifest::save, comments of lines out and back
+1 with no node -> [manifest]\nversion = 1\n
+2 whole again -> the same
+3 whole, b back by hand with a comment -> [manifest]\nversion = 1\n\n# by hand\n[node "b"]\n# over speed\nparam = speed=1  # after speed\n\n# over b.in\n[node "b.in"]\n\n# over b.own\n[connection "b.own"]\nfrom = b.out\n# over the reader\nto   = b.in.a  # after it\n
+4 b named c.d -> [manifest]\nversion = 1\n\n# over b\n[node "c.d"]\n# over speed\nparam = speed=1  # after speed\n\n# over b.in\n[node "c.d.in"]\n\n# over b.own\n[connection "c.d.own"]\nfrom = c.d.out\n# over the reader\nto   = c.d.in.a  # after it\n
+5 named b again -> the same
+6 b's folder moved, not the node -> the same
+
 ## Manifest.cpp/a reader of the frame before
 after -> throws "<root>/m/view.vlp:10: unknown word after in a connection; its words are from, to and before"
 to and before -> the same; read as {view "m" nodes [a at "m/view.vlp:4", b at "m/view.vlp:6"] connections [c: a.out -> [b.in, before b.back]] children []}

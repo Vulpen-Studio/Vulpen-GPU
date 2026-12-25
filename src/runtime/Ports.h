@@ -18,6 +18,7 @@ class Log;
 class RawTerminal;
 class Speakers;
 class Window;
+struct Comments;
 struct Recipes;
 
 // "Behold, I stand at the door, and knock: if any man hear my voice, and open the door, I
@@ -158,6 +159,10 @@ private:
   void listing_changed(const std::filesystem::path &path);
   void unbuild(const std::filesystem::path &view,
                const std::filesystem::path &folder) const;
+  Comments &comments_of(const std::filesystem::path &manifest);
+  void comments_follow(const std::filesystem::path &view,
+                       const std::filesystem::path &from,
+                       const std::filesystem::path &to);
   std::string_view text(File file) override;
   void save(File file, std::string_view text) override;
   std::string read(std::string_view file) override;
@@ -238,6 +243,8 @@ private:
   // frame before's.
   std::vector<Moved> _moved;
   std::size_t _moved_before = 0;
+  // Of each manifest saved, what its saves took out and the renames in its view.
+  std::map<std::filesystem::path, std::unique_ptr<Comments>> _comments;
   bool _relisted = false; // since relisted last asked
   void window(Call &call);
 
