@@ -95,7 +95,8 @@ private:
   std::filesystem::path _copy;
 };
 
-// The shell that runs a command line, as std::system does.
+// The shell that runs a command line, as std::system does, but Ctrl+C reaches this
+// process too while one runs.
 class Shell {
 public:
   // Waits for the command; 0 when it succeeded.
