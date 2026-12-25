@@ -20,7 +20,7 @@
 
 <p align="center">
   <b><br />Write C++ and GLSL side by side. Wire them as a graph. Change them while they run.</b><br />
-  A platform for GPU programs on Vulkan, for real-time graphics and compute alike. A program is raw C++ and GLSL that share names, structs and buffers, wired as nodes in a small manifest. It is plain text and every action is a command, so a project lives in git, runs with or without a window, and is scripted, replayed and tested with no GPU at all. For games, simulations and live visuals, on Linux and Windows.
+  A platform for GPU programs on Vulkan, for real-time graphics and compute alike. A program is raw C++ and GLSL that share names, structs and buffers, wired as nodes in a small manifest. A project is nothing but readable files, and every action is a command, so it lives in git, runs with or without a window, and is scripted, replayed and tested with no GPU at all. For games, simulations and live visuals, on Linux and Windows.
 </p>
 
 <p align="center">
@@ -177,7 +177,7 @@ A project is a view: one manifest, `view.vlp`, and a folder for each node. A con
 - **Data stays on the GPU** from node to node, until C++ reads it back.
 - **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels.
 - **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe you can drop into any project.
-- **Plain text on open standards.** A project is a manifest and folders of C++20 and GLSL on Vulkan 1.1, so it diffs, reviews and merges like any other code. The host's own compiler builds the C++, and glslang the shaders.
+- **Readable files on open standards.** A project is a manifest and folders of C++20 and GLSL on Vulkan 1.1, so it diffs, reviews and merges like any other code. The host's own compiler builds the C++, and glslang the shaders.
 
 <details>
 <summary><b>More on the language</b></summary>
