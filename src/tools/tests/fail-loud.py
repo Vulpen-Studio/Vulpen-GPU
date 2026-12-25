@@ -154,10 +154,10 @@ CASES = {
                          "two connections are named a"),
     "port-twice": (HEAD + PAIRS + SUM
                    + connection("a", "pairs.pairs", "sum.values", "sum.values"),
-                   "sum.values joins two connections"),
+                   "sum.values joins connection a twice"),
     "port-in-two": (HEAD + PAIRS + SUM + connection("a", "pairs.pairs", "sum.values")
                     + connection("b", "pairs.pairs", "sum.values"),
-                    "pairs.pairs joins two connections"),
+                    "pairs.pairs joins two connections, a and b"),
     "truncated-spirv": (HEAD + FILL.replace("fill", "truncated"),
                         "Truncated.comp.spv is truncated"),
     "empty-spirv": (HEAD + FILL.replace("fill", "empty"), "Empty.comp.spv is not SPIR-V"),

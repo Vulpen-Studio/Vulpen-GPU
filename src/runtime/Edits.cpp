@@ -279,13 +279,15 @@ void check_ports(const View &view, const Connection &connection) {
   std::vector<const Endpoint *> checked;
   const auto check = [&](const Endpoint &end) {
     const auto at = [&](const Endpoint &other) { return same(end, other); };
-    const bool joined =
-        std::ranges::any_of(checked, [&](const Endpoint *other) { return at(*other); }) ||
-        std::ranges::any_of(view.connections, [&](const Connection &other) {
+    if (std::ranges::any_of(checked, [&](const Endpoint *other) { return at(*other); }))
+      fail("{} joins connection {} twice", end.text(), connection.name);
+    const auto held =
+        std::ranges::find_if(view.connections, [&](const Connection &other) {
           return at(other.from) || std::ranges::any_of(other.to, at);
         });
-    if (joined)
-      fail("{} joins two connections, or one twice", end.text());
+    if (held != view.connections.end())
+      fail(
+          "{} joins two connections, {} and {}", end.text(), held->name, connection.name);
     checked.push_back(&end);
   };
   check(connection.from);
@@ -580,12 +582,16 @@ void disconnect(View &view, Arguments arguments, const Around &) {
               arguments.front());
 }
 
+// A param set line's value: one in quotes, as one holding a blank, is what they hold, as
+// a manifest gives it, so whatever reads the param reads it alike from either (F-388).
+std::string_view given_value(Arguments arguments) {
+  return trim(unquoted(arguments[2]));
+}
+
 // A node inside a recipe a node uses keeps its params in that node, as the manifest
 // writes them.
-// A value in quotes, as one holding a blank, is what they hold, as a manifest gives it,
-// so whatever reads the param reads it alike from either (F-388).
 void param_set(View &view, Arguments arguments, const Around &around) {
-  const std::string_view value = trim(unquoted(arguments[2]));
+  const std::string_view value = given_value(arguments);
   check_name("param", arguments[1]);
   check_value(arguments[1], value);
   if (value.empty())
@@ -797,10 +803,11 @@ constexpr std::array edits{
          node_was_set},
     Edit{"connect [<name>] <port> <port>...",
          "joins the port that writes a buffer to the ports that read it; with no name, "
-         "named for the writer's port, numbered on while taken; a connection named "
-         "again, from the port it is from, takes the readers given beside its own; "
-         "before a port, the word before makes it a reader of the frame before, which "
-         "runs before the writer, so two nodes may feed each other",
+         "in the connection that port is in already, else one named for it, numbered on "
+         "while taken; a connection named again, from the port it is from, takes the "
+         "readers given beside its own; before a port, the word before makes it a reader "
+         "of the frame before, which runs before the writer, so two nodes may feed each "
+         "other",
          connect_ports,
          connected},
     Edit{"disconnect <connection>", "removes a connection", disconnect, disconnected},
@@ -819,8 +826,9 @@ constexpr std::array edits{
          view_add,
          view_added},
     Edit{"view close [<view>]",
-         "stops hosting a view, with none the current one, letting go of the connections "
-         "that take its window; its files stay; refused while a node of it holds work, "
+         "stops hosting a view, with none the one the line addresses, else the current "
+         "one, letting go of the connections that take its window; its files stay; "
+         "refused while a node of it holds work, "
          "as an editor's changes, as quit is, or a project's files differ from its last "
          "view save",
          view_close,
@@ -834,13 +842,17 @@ constexpr std::array edits{
 
 constexpr std::string_view close_force = "view close force [<view>]";
 
-// The view a view close names, or with none the current one, which the log then keeps
-// by name (V08); the start view is no view a view hosts.
-std::vector<std::string_view> closing(Call &call, std::string_view current) {
+// The view a view close names, or with none the one the line addresses, as `<view>: view
+// close`, else the current one, which the log then keeps by name (V08); the start view is
+// no view a view hosts.
+std::vector<std::string_view>
+closing(Call &call, std::string_view addressed, std::string_view current) {
   std::vector<std::string_view> arguments(call.arguments().begin(),
                                           call.arguments().end());
   if (!arguments.empty())
     return arguments;
+  if (!addressed.empty())
+    current = addressed;
   if (current.empty())
     throw std::runtime_error("lines go to the view vulpen started with, which runs until "
                              "the end; quit ends it, and view close <view> closes a view "
@@ -870,9 +882,9 @@ void host_once(ViewLookup &views, Arguments arguments) {
   }
 }
 
-// A node remove never takes away every node that reads the terminal: with none, the
-// terminal takes no line again, quit neither, and a run with no window ends only by a
-// kill.
+// No node remove, and no node set of a recipe or an operator, takes away every node that
+// reads the terminal: with none, the terminal takes no line again, quit neither, and a
+// run with no window ends only by a kill.
 void keep_terminal(const Commands &port, std::string_view view, std::string_view node) {
   const std::vector<std::string_view> readers = port.terminal_readers();
   const auto node_of = [](std::string_view reader) {
@@ -882,9 +894,20 @@ void keep_terminal(const Commands &port, std::string_view view, std::string_view
         return reader.substr(0, reader.find(':')) == view &&
                within(node_of(reader), node);
       }))
-    fail("{} reads the terminal, as no other node does, so it stays: without "
+    fail("{} reads the terminal, as no other node does, so it stays as it is: without "
          "it the terminal takes no line, quit neither",
          node_of(readers.front()));
+}
+
+// Whether a line gives a node other code to run: a node set of its recipe or operator.
+bool other_code(const View &view, const View &edited, std::string_view name) {
+  const auto named = [&](const View &in) {
+    return std::ranges::find(in.nodes, name, &Node::name);
+  };
+  const auto was = named(view);
+  const auto is = named(edited);
+  return was != view.nodes.end() && is != edited.nodes.end() &&
+         (was->recipe != is->recipe || was->operator_name != is->operator_name);
 }
 
 // The param a param set line sets, or the connection a connect line makes, alone: what
@@ -896,7 +919,8 @@ View named_by(bool param, const View &edited, Arguments arguments) {
   if (param) {
     Node &node = line.nodes.emplace_back();
     node.name = arguments[0];
-    node.params.push_back({std::string(arguments[1]), std::string(arguments[2])});
+    node.params.push_back(
+        {std::string(arguments[1]), std::string(given_value(arguments))});
   } else if (const auto made =
                  std::ranges::find(edited.connections, arguments[0], &Connection::name);
              made != edited.connections.end()) {
@@ -906,8 +930,9 @@ View named_by(bool param, const View &edited, Arguments arguments) {
 }
 
 // The name a line left out, as its edit chooses it, which the log keeps (V08): a node's
-// node1 on, the first free; a connection's its writer's port, or the view whose window
-// it takes; a view's its folder; each numbered on while taken, as camera2.
+// node1 on, the first free; a connection's the one its writer's port is in already, as
+// named again, else that port, or the view whose window it takes; a view's its folder;
+// each numbered on while taken, as camera2, by a view as by a node, which share names.
 std::string
 chosen_name(Change change, const View &view, Arguments arguments, ViewLookup &views) {
   const std::vector<std::string> hosted = views.names();
@@ -917,17 +942,21 @@ chosen_name(Change change, const View &view, Arguments arguments, ViewLookup &vi
     base = "node";
     for (const Node &node : view.nodes)
       taken.emplace_back(node.name);
+    for (const Child &child : view.children)
+      taken.emplace_back(child.name);
   } else if (change == connect_ports) {
     const Endpoint from = Edits::endpoint(arguments[1]);
     base = from.view() ? from.node : from.port;
     for (const Connection &connection : view.connections)
-      if (connection.name == base && connection.from.text() == from.text())
-        return base; // joined, as named again
+      if (connection.from.text() == from.text())
+        return connection.name; // joined, as named again
       else
         taken.emplace_back(connection.name);
   } else {
     base = std::filesystem::path(arguments[1]).parent_path().filename().string();
     taken.assign(hosted.begin(), hosted.end());
+    for (const Node &node : view.nodes)
+      taken.emplace_back(node.name);
   }
   const auto free = [&](std::string_view name) {
     return std::ranges::find(taken, name) == taken.end();
@@ -1419,7 +1448,7 @@ void Edits::command(Call &call) {
                                           call.arguments().end());
   for (std::size_t index = 0; index < edits.size(); ++index)
     if (call.is(_commands[index]) && edits[index].change == view_close) {
-      arguments = closing(call, current);
+      arguments = closing(call, _port.addressed(), current);
       if (const std::optional<std::string> host = _views.host_of(arguments.front()))
         address = *host;
     }
@@ -1428,10 +1457,12 @@ void Edits::command(Call &call) {
     fail("no view is named {}", address);
   // Ports alone past two, as connect lamp.light a.light b.light, the grammar takes as
   // named for the first, as a drop names its connections with dots: a first word the
-  // running view lists as a port its node writes is that port, and the name left out.
+  // running view lists as a port its node writes is that port, and the name left out; but
+  // the port given twice names a connection as its port.
   for (std::size_t index = 0; index < edits.size(); ++index)
     if (call.is(_commands[index]) && edits[index].change == connect_ports &&
         arguments.size() > 2 && !arguments.front().empty() &&
+        arguments.front() != arguments[1] &&
         std::ranges::any_of(_views.ports(address), [&](const NodePort &port) {
           return port.writes && port.kind != "value" &&
                  std::format("{}.{}", port.node, port.name) == arguments.front();
@@ -1459,6 +1490,9 @@ void Edits::command(Call &call) {
       if (edits[index].change == node_remove)
         keep_terminal(_port, address, arguments.front());
       edits[index].change(edited, arguments, {_port.where(), beside});
+      if (edits[index].change == node_set &&
+          other_code(*found, edited, arguments.front()))
+        keep_terminal(_port, address, arguments.front());
       const bool param = edits[index].change == param_set;
       if (param || edits[index].change == connect_ports)
         _views.check(address, named_by(param, edited, arguments));

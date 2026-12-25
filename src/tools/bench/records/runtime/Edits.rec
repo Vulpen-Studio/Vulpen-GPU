@@ -410,13 +410,13 @@ y set again, x as it was -> [param set screen y 3]
 ## Edits.cpp/connect_ports
 (view "chain" #756c4f17, "a b", "a.out", "a.out") -> throws runtime_error: "connection a b is not a name, or names joined by dots: a name holds letters, digits, _ and -"
 (view "chain" #756c4f17, "a", "a.out", "a.") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
-(view "chain" #756c4f17, "a", "a.out", "a.in") -> throws runtime_error: "a.out joins two connections, or one twice"
-(view "chain" #756c4f17, "a", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
-(view "chain" #756c4f17, "a", "a.out", "b.in") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "chain" #756c4f17, "a", "a.out", "a.in") -> throws runtime_error: "a.out joins two connections, ab and a"
+(view "chain" #756c4f17, "a", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and a"
+(view "chain" #756c4f17, "a", "a.out", "b.in") -> throws runtime_error: "a.out joins two connections, ab and a"
 (view "chain" #756c4f17, "a", "tool.light.out", "a.out") -> throws runtime_error: "connection a is from tool.light, which is no node"
 (view "chain" #756c4f17, "a", "ui.panel.rects", "a.out") -> throws runtime_error: "connection a is from ui.panel, which is no node"
-(view "chain" #756c4f17, "rects", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
-(view "chain" #756c4f17, "ui.panel.text", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "chain" #756c4f17, "rects", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and rects"
+(view "chain" #756c4f17, "ui.panel.text", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and ui.panel.text"
 (view "empty" #983bd7a3, "a", "a", "a.out") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
 (view "empty" #983bd7a3, "a", "a.out", ".in") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
 (view "empty" #983bd7a3, "a", "a.out", "a.out") -> throws runtime_error: "connection a is from a, which is no node"
@@ -461,7 +461,7 @@ y set again, x as it was -> [param set screen y 3]
 (view "one" #ea05330d, ".a", "a.out", "c.in") -> throws runtime_error: "connection .a is not a name, or names joined by dots: a name holds letters, digits, _ and -"
 (view "one" #ea05330d, ".a", "zz.in", "a.out") -> throws runtime_error: "connection .a is not a name, or names joined by dots: a name holds letters, digits, _ and -"
 (view "one" #ea05330d, "1a", ".in", "a.out") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "1a", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "1a", "a.out", "a.out") -> throws runtime_error: "a.out joins connection 1a twice"
 (view "one" #ea05330d, "1a", "a.out", "tool.light.out") -> throws runtime_error: "connection 1a is to tool.light, which is no node"
 (view "one" #ea05330d, "1a", "a.out", "ui.panel.rects") -> throws runtime_error: "connection 1a is to ui.panel, which is no node"
 (view "one" #ea05330d, "1a", "c.in", "a.out") -> throws runtime_error: "connection 1a is from c, which is no node"
@@ -495,7 +495,7 @@ y set again, x as it was -> [param set screen y 3]
 (view "one" #ea05330d, "a", "a.out", "a.") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "a", "a.out", "a.b.c") -> throws runtime_error: "connection a is to a.b, which is no node"
 (view "one" #ea05330d, "a", "a.out", "a.in") -> "+connection a: a.out -> [a.in]"
-(view "one" #ea05330d, "a", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "a", "a.out", "a.out") -> throws runtime_error: "a.out joins connection a twice"
 (view "one" #ea05330d, "a", "a.out", "b.in") -> throws runtime_error: "connection a is to b, which is no node"
 (view "one" #ea05330d, "a", "a.out", "b.out") -> throws runtime_error: "connection a is to b, which is no node"
 (view "one" #ea05330d, "a", "a.out", "c.in") -> throws runtime_error: "connection a is to c, which is no node"
@@ -547,91 +547,91 @@ y set again, x as it was -> [param set screen y 3]
 (view "one" #ea05330d, "ab", "a.", "a.out") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "ab", "a.in", "a.out") -> "+connection ab: a.in -> [a.out]"
 (view "one" #ea05330d, "ab", "a.out", "a.b.c") -> throws runtime_error: "connection ab is to a.b, which is no node"
-(view "one" #ea05330d, "ab", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "ab", "a.out", "a.out") -> throws runtime_error: "a.out joins connection ab twice"
 (view "one" #ea05330d, "ab", "a.out", "zz.in") -> throws runtime_error: "connection ab is to zz, which is no node"
 (view "one" #ea05330d, "ab", "b.in", "a.out") -> throws runtime_error: "connection ab is from b, which is no node"
 (view "one" #ea05330d, "b", "a.out", "a.") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "b", "a.out", "a.in") -> "+connection b: a.out -> [a.in]"
-(view "one" #ea05330d, "b", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "b", "a.out", "a.out") -> throws runtime_error: "a.out joins connection b twice"
 (view "one" #ea05330d, "b", "a.out", "b.in") -> throws runtime_error: "connection b is to b, which is no node"
 (view "one" #ea05330d, "b", "show.picture", "a.out") -> throws runtime_error: "connection b is from show, which is no node"
 (view "one" #ea05330d, "b", "x:y", "a.out") -> throws runtime_error: "x:y is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "c", "", "a.out") -> throws runtime_error: " is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "c", "a.out", "a") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "c", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "c", "a.out", "a.out") -> throws runtime_error: "a.out joins connection c twice"
 (view "one" #ea05330d, "c", "a.out", "b.out") -> throws runtime_error: "connection c is to b, which is no node"
 (view "one" #ea05330d, "c", "game:", "a.out") -> throws runtime_error: "connection c is from game:, but this view hosts no view game, nor is one beside it"
 (view "one" #ea05330d, "contracts", "", "a.out") -> throws runtime_error: " is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "contracts", "a.out", "a") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "contracts", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "contracts", "a.out", "a.out") -> throws runtime_error: "a.out joins connection contracts twice"
 (view "one" #ea05330d, "contracts", "a.out", "b.out") -> throws runtime_error: "connection contracts is to b, which is no node"
 (view "one" #ea05330d, "contracts", "game:", "a.out") -> throws runtime_error: "connection contracts is from game:, but this view hosts no view game, nor is one beside it"
 (view "one" #ea05330d, "game", ".in", "a.out") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "game", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "game", "a.out", "a.out") -> throws runtime_error: "a.out joins connection game twice"
 (view "one" #ea05330d, "game", "a.out", "tool.light.out") -> throws runtime_error: "connection game is to tool.light, which is no node"
 (view "one" #ea05330d, "game", "a.out", "ui.panel.rects") -> throws runtime_error: "connection game is to ui.panel, which is no node"
 (view "one" #ea05330d, "game", "c.in", "a.out") -> throws runtime_error: "connection game is from c, which is no node"
 (view "one" #ea05330d, "probe", "a.out", "") -> throws runtime_error: " is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "probe", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "probe", "a.out", "a.out") -> throws runtime_error: "a.out joins connection probe twice"
 (view "one" #ea05330d, "probe", "a.out", "game:") -> throws runtime_error: "connection probe is to game:, but a view's window only leaves it, for the view that hosts it"
 (view "one" #ea05330d, "probe", "tool.light.out", "a.out") -> throws runtime_error: "connection probe is from tool.light, which is no node"
 (view "one" #ea05330d, "probe", "ui.panel.rects", "a.out") -> throws runtime_error: "connection probe is from ui.panel, which is no node"
 (view "one" #ea05330d, "rects", "a", "a.out") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "rects", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "rects", "a.out", "a.out") -> throws runtime_error: "a.out joins connection rects twice"
 (view "one" #ea05330d, "rects", "a.out", "show.picture") -> throws runtime_error: "connection rects is to show, which is no node"
 (view "one" #ea05330d, "rects", "a.out", "x:y") -> throws runtime_error: "x:y is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "rects", "b.out", "a.out") -> throws runtime_error: "connection rects is from b, which is no node"
 (view "one" #ea05330d, "root", "a.out", "a.") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "root", "a.out", "a.in") -> "+connection root: a.out -> [a.in]"
-(view "one" #ea05330d, "root", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "root", "a.out", "a.out") -> throws runtime_error: "a.out joins connection root twice"
 (view "one" #ea05330d, "root", "a.out", "b.in") -> throws runtime_error: "connection root is to b, which is no node"
 (view "one" #ea05330d, "root", "show.picture", "a.out") -> throws runtime_error: "connection root is from show, which is no node"
 (view "one" #ea05330d, "root", "x:y", "a.out") -> throws runtime_error: "x:y is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "shared", ".in", "a.out") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "shared", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "shared", "a.out", "a.out") -> throws runtime_error: "a.out joins connection shared twice"
 (view "one" #ea05330d, "shared", "a.out", "tool.light.out") -> throws runtime_error: "connection shared is to tool.light, which is no node"
 (view "one" #ea05330d, "shared", "a.out", "ui.panel.rects") -> throws runtime_error: "connection shared is to ui.panel, which is no node"
 (view "one" #ea05330d, "shared", "c.in", "a.out") -> throws runtime_error: "connection shared is from c, which is no node"
 (view "one" #ea05330d, "show", "", "a.out") -> throws runtime_error: " is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "show", "a.out", "a") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "show", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "show", "a.out", "a.out") -> throws runtime_error: "a.out joins connection show twice"
 (view "one" #ea05330d, "show", "a.out", "b.out") -> throws runtime_error: "connection show is to b, which is no node"
 (view "one" #ea05330d, "show", "game:", "a.out") -> throws runtime_error: "connection show is from game:, but this view hosts no view game, nor is one beside it"
 (view "one" #ea05330d, "tool", "a.b.c", "a.out") -> throws runtime_error: "connection tool is from a.b, which is no node"
 (view "one" #ea05330d, "tool", "a.out", ".in") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "tool", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "tool", "a.out", "a.out") -> throws runtime_error: "a.out joins connection tool twice"
 (view "one" #ea05330d, "tool", "a.out", "c.in") -> throws runtime_error: "connection tool is to c, which is no node"
 (view "one" #ea05330d, "tool", "zz.in", "a.out") -> throws runtime_error: "connection tool is from zz, which is no node"
 (view "one" #ea05330d, "tool.light", "a.out", "a.") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "tool.light", "a.out", "a.in") -> "+connection tool.light: a.out -> [a.in]"
-(view "one" #ea05330d, "tool.light", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "tool.light", "a.out", "a.out") -> throws runtime_error: "a.out joins connection tool.light twice"
 (view "one" #ea05330d, "tool.light", "a.out", "b.in") -> throws runtime_error: "connection tool.light is to b, which is no node"
 (view "one" #ea05330d, "tool.light", "show.picture", "a.out") -> throws runtime_error: "connection tool.light is from show, which is no node"
 (view "one" #ea05330d, "tool.light", "x:y", "a.out") -> throws runtime_error: "x:y is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "ui", ".in", "a.out") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "ui", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "ui", "a.out", "a.out") -> throws runtime_error: "a.out joins connection ui twice"
 (view "one" #ea05330d, "ui", "a.out", "tool.light.out") -> throws runtime_error: "connection ui is to tool.light, which is no node"
 (view "one" #ea05330d, "ui", "a.out", "ui.panel.rects") -> throws runtime_error: "connection ui is to ui.panel, which is no node"
 (view "one" #ea05330d, "ui", "c.in", "a.out") -> throws runtime_error: "connection ui is from c, which is no node"
 (view "one" #ea05330d, "ui.panel", "a.", "a.out") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "ui.panel", "a.in", "a.out") -> "+connection ui.panel: a.in -> [a.out]"
 (view "one" #ea05330d, "ui.panel", "a.out", "a.b.c") -> throws runtime_error: "connection ui.panel is to a.b, which is no node"
-(view "one" #ea05330d, "ui.panel", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "ui.panel", "a.out", "a.out") -> throws runtime_error: "a.out joins connection ui.panel twice"
 (view "one" #ea05330d, "ui.panel", "a.out", "zz.in") -> throws runtime_error: "connection ui.panel is to zz, which is no node"
 (view "one" #ea05330d, "ui.panel", "b.in", "a.out") -> throws runtime_error: "connection ui.panel is from b, which is no node"
 (view "one" #ea05330d, "ui.panel.text", "a", "a.out") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "ui.panel.text", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "ui.panel.text", "a.out", "a.out") -> throws runtime_error: "a.out joins connection ui.panel.text twice"
 (view "one" #ea05330d, "ui.panel.text", "a.out", "show.picture") -> throws runtime_error: "connection ui.panel.text is to show, which is no node"
 (view "one" #ea05330d, "ui.panel.text", "a.out", "x:y") -> throws runtime_error: "x:y is not node.port, or view: for a hosted view's window"
 (view "one" #ea05330d, "ui.panel.text", "b.out", "a.out") -> throws runtime_error: "connection ui.panel.text is from b, which is no node"
 (view "one" #ea05330d, "window", "a.out", "") -> throws runtime_error: " is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "window", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "window", "a.out", "a.out") -> throws runtime_error: "a.out joins connection window twice"
 (view "one" #ea05330d, "window", "a.out", "game:") -> throws runtime_error: "connection window is to game:, but a view's window only leaves it, for the view that hosts it"
 (view "one" #ea05330d, "window", "tool.light.out", "a.out") -> throws runtime_error: "connection window is from tool.light, which is no node"
 (view "one" #ea05330d, "window", "ui.panel.rects", "a.out") -> throws runtime_error: "connection window is from ui.panel, which is no node"
 (view "one" #ea05330d, "zz", "a.b.c", "a.out") -> throws runtime_error: "connection zz is from a.b, which is no node"
 (view "one" #ea05330d, "zz", "a.out", ".in") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
-(view "one" #ea05330d, "zz", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, or one twice"
+(view "one" #ea05330d, "zz", "a.out", "a.out") -> throws runtime_error: "a.out joins connection zz twice"
 (view "one" #ea05330d, "zz", "a.out", "c.in") -> throws runtime_error: "connection zz is to c, which is no node"
 (view "one" #ea05330d, "zz", "zz.in", "a.out") -> throws runtime_error: "connection zz is from zz, which is no node"
 (view "uses" #3db38939, "a", "a.out", "a.out") -> throws runtime_error: "connection a is from a, which is no node"
@@ -695,7 +695,7 @@ holds: refused, it leaves the view as it was, over 123 rows
 ## Edits.cpp/connect_ports again
 chain, connect ab a.out a.in -> ~connection ab: a.out -> [b.in, a.in]
 chain, connect ab a.out b.in -> unchanged
-chain, connect ab a.out c.in -> throws "c.in joins two connections, or one twice"; the view after: unchanged
+chain, connect ab a.out c.in -> throws "c.in joins two connections, bc and ab"; the view after: unchanged
 chain, connect ab a.out game: -> throws "connection ab is to game:, but a view's window only leaves it, for the view that hosts it"; the view after: unchanged
 chain, connect ab a.out zz.in -> throws "connection ab is to zz, which is no node"; the view after: unchanged
 
@@ -706,7 +706,7 @@ chain, connect fb a.more before a.x -> throws "connection fb: a would read itsel
 chain, connect fb a.more before b.x -> throws "connection fb: b.x is read the frame before, but b also reads a this frame; a reader of the frame before runs before its writer"
 chain, connect fb a.more before c.x -> throws "connection fb: c.x is read the frame before, but c also reads a through b; a reader of the frame before runs before its writer"
 chain, connect fb c.out a.back -> throws "connection fb would close a cycle through a"
-chain, connect fb c.out a.back before a.back -> throws "a.back joins two connections, or one twice"
+chain, connect fb c.out a.back before a.back -> throws "a.back joins connection fb twice"
 chain, connect fb c.out before -> throws "before names no port after it, as fb c.out before <port>"
 chain, connect fb c.out before a.back -> +connection fb: c.out -> [before a.back]
 chain, connect fb c.out before a.back before a.back -> +connection fb: c.out -> [before a.back]
@@ -964,13 +964,13 @@ readers [:term tri:shell], :ui removed -> passes
 readers [:term tri:shell], tri:shell removed -> passes
 readers [:term tri:shell], tri:term removed -> passes
 readers [:term], :other removed -> passes
-readers [:term], :term removed -> throws runtime_error: "term reads the terminal, as no other node does, so it stays: without it the terminal takes no line, quit neither"
+readers [:term], :term removed -> throws runtime_error: "term reads the terminal, as no other node does, so it stays as it is: without it the terminal takes no line, quit neither"
 readers [:term], :ui removed -> passes
 readers [:term], tri:shell removed -> passes
 readers [:term], tri:term removed -> passes
 readers [:ui.term], :other removed -> passes
 readers [:ui.term], :term removed -> passes
-readers [:ui.term], :ui removed -> throws runtime_error: "ui.term reads the terminal, as no other node does, so it stays: without it the terminal takes no line, quit neither"
+readers [:ui.term], :ui removed -> throws runtime_error: "ui.term reads the terminal, as no other node does, so it stays as it is: without it the terminal takes no line, quit neither"
 readers [:ui.term], tri:shell removed -> passes
 readers [:ui.term], tri:term removed -> passes
 readers [], :other removed -> passes
@@ -982,7 +982,7 @@ readers [tri:term], :other removed -> passes
 readers [tri:term], :term removed -> passes
 readers [tri:term], :ui removed -> passes
 readers [tri:term], tri:shell removed -> passes
-readers [tri:term], tri:term removed -> throws runtime_error: "term reads the terminal, as no other node does, so it stays: without it the terminal takes no line, quit neither"
+readers [tri:term], tri:term removed -> throws runtime_error: "term reads the terminal, as no other node does, so it stays as it is: without it the terminal takes no line, quit neither"
 
 ## Edits.cpp/key_and_value
 ("") -> throws runtime_error: " is not word=value"
@@ -2050,6 +2050,12 @@ holds: refused, it leaves the view as it was, over 279 rows
 ~(view "drawn" #e710788c, "show", "invocations=4") -> throws runtime_error: "no node is named show"
 ~(view "drawn" #e9c8d7b7, ".a", "recipe=lamp@") -> throws runtime_error: "no node is named .a"
 ~(view "drawn" #eef33be7, "ui.panel.text", "log=info") -> throws runtime_error: "no node is named ui.panel.text"
+
+## Edits.cpp/other_code
+!! exited -6
+!! printed after the last row: "terminate called after throwing an instance of 'std::runtime_err...tool uses none\n" (177 characters, hash 772fde2275253880)
+tool recipe=lamp -> false
+tool recipe=torch -> true
 
 ## Edits.cpp/param_set
 (view "chain" #756c4f17, "a b", "x", "1") -> throws runtime_error: "no node is named a b"

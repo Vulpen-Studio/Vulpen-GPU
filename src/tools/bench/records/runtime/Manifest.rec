@@ -119,7 +119,7 @@ src/runtime/recipes/vulpen/library/parts/viewport/view.vlp: 1 nodes, 0 connectio
 ("[manifest]\nversion = 1\n[node \"a\"]\n[node \"a.b\"]\nparam = x=1\n") -> "{view \"m\" nodes [a at \"m/view.vlp:3\", a.b param=\"x=1\" at \"m/view.vlp:4\"] connections [] children []}"
 ("[manifest]\nversion = 1\n[node \"a\"]\n[node \"a\"]\n") -> throws runtime_error: "<root>/m/view.vlp:4: two nodes or views are named a"
 ("[manifest]\nversion = 1\n[node \"a\"]\n[node \"b\"]\n[connection \"c\"]\nfrom = a.out\nto = b.in\n") -> "{view \"m\" nodes [a at \"m/view.vlp:3\", b at \"m/view.vlp:4\"] connections [c: a.out -> [b.in]] children []}"
-("[manifest]\nversion = 1\n[node \"a\"]\n[node \"b\"]\n[connection \"c\"]\nfrom = a.out\nto = b.in\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:5: b.in joins two connections, or one twice"
+("[manifest]\nversion = 1\n[node \"a\"]\n[node \"b\"]\n[connection \"c\"]\nfrom = a.out\nto = b.in\nto = b.in\n") -> throws runtime_error: "<root>/m/view.vlp:5: b.in joins connection c twice"
 ("[manifest]\nversion = 1\n[node \"a\"]\nfile = A.comp\n") -> throws runtime_error: "<root>/m/view.vlp:4: a node's files are what its folder holds: put a file in the folder of node a to add it"
 ("[manifest]\nversion = 1\n[node \"a\"]\ninvocations\n") -> throws runtime_error: "<root>/m/view.vlp:4: expected `word = value`"
 ("[manifest]\nversion = 1\n[node \"a\"]\nlog = info") -> "{view \"m\" nodes [a log=\"info\" at \"m/view.vlp:3\"] connections [] children []}"
@@ -200,7 +200,7 @@ src/runtime/recipes/vulpen/library/parts/viewport/view.vlp: 1 nodes, 0 connectio
 ("[manifest]\nversion = 1\n[node \"a\"]\n[node \"a.b\"]\nparam = x=1\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n"
 ("[manifest]\nversion = 1\n[node \"a\"]\n[node \"a\"]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...iews are named a" (179 characters, hash a02f11bee529ad07)
 ("[manifest]\nversion = 1\n[node \"a\"]\n[node \"b\"]\n[connection \"c\"]\nfrom = a.out\nto = b.in\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n"
-("[manifest]\nversion = 1\n[node \"a\"]\n[node \"b\"]\n[connection \"c\"]\nfrom = a.out\nto = b.in\nto = b.in\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...ns, or one twice" (189 characters, hash cde60cd8b10078f6)
+("[manifest]\nversion = 1\n[node \"a\"]\n[node \"b\"]\n[connection \"c\"]\nfrom = a.out\nto = b.in\nto = b.in\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...nnection c twice" (178 characters, hash 1469448904094e65)
 ("[manifest]\nversion = 1\n[node \"a\"]\nfile = A.comp\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...node a to add it" (235 characters, hash 322878d0106bb0bc)
 ("[manifest]\nversion = 1\n[node \"a\"]\ninvocations\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...d `word = value`" (172 characters, hash d911967645099495)
 ("[manifest]\nversion = 1\n[node \"a\"]\nlog = info") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n"

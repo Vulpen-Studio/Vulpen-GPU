@@ -713,6 +713,23 @@ void cases(Bench &bench) {
     for (const std::string &line : said)
       rows.row(line);
   });
+  // Whether a node set gives a node other code, which the last terminal's reader keeps.
+  bench.check("Edits.cpp/other_code", [](Rows &rows) {
+    const View view = worlds::first_hour()[4];
+    for (const std::vector<std::string_view> &line :
+         std::vector<std::vector<std::string_view>>{{"tool", "recipe=torch"},
+                                                    {"tool", "recipe=lamp"},
+                                                    {"tool", "recipe="},
+                                                    {"tool", "param=a=1", "log=info"},
+                                                    {"probe", "operator=Probe"},
+                                                    {"probe", "vertex_count=3"}}) {
+      View edited = view;
+      node_set(edited, line, {});
+      rows.row(std::format(
+          "{} -> {}", joined(line, " "), other_code(view, edited, line.front())));
+    }
+    rows.row(std::format("no node of that name -> {}", other_code(view, view, "zz")));
+  });
   // A connect word with no dot names no port: refused, suggesting a port of that node the
   // running view lists, one it writes for the first word, else one it reads, the first
   // the list gives of those, never a value; and a hosted view's window by its name.

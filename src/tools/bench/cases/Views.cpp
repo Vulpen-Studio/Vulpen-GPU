@@ -213,8 +213,8 @@ std::string framed_views(Views &views) {
 // reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
 // node of that view holds work, as an editor its unsaved file (Commands::hold), which
 // the next line sees, as a hold lasts the frame after the one it was made in; and
-// "#image", "#alone", "#connections", "#connect", "#restart" and "#aside", as each says
-// where it is read.
+// "#terminal", "#image", "#alone", "#connections", "#connect", "#restart" and "#aside",
+// as each says where it is read.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
@@ -340,6 +340,10 @@ void framed(Rows &rows,
         const std::string_view rest = line.substr(7);
         const std::size_t space = rest.find(' ');
         Files::save(folder / rest.substr(0, space), rest.substr(space + 1));
+      } else if (line.starts_with("#terminal ")) {
+        // "#terminal view/node": that node reads the terminal, which lasts as a hold.
+        const std::size_t slash = line.find('/');
+        run->commands.reads_terminal(line.substr(10, slash - 10), line.substr(slash + 1));
       } else if (line.starts_with("#hold ")) {
         const std::string_view rest = line.substr(6);
         const std::size_t slash = rest.find('/');
@@ -513,7 +517,9 @@ void cases(Bench &bench) {
   });
   // Connect lines whose name is left out: two ports, three ports the first of which the
   // running view lists as written (the grammar's name left out), a name and two ports,
-  // and words naming a node with no port, which the refusal suggests one for.
+  // and words naming a node with no port, which the refusal suggests one for. A port in
+  // a connection of another name already takes the reader into that one, and the port
+  // given twice names a connection as its port.
   bench.check("Views.cpp/connect lines, a name left out", [](Rows &rows) {
     session(rows,
             {"connect wave.values probe.values",
@@ -521,11 +527,18 @@ void cases(Bench &bench) {
              "connect again wave.values probe.values",
              "connect wave probe.values",
              "connect wave.values probe",
-             "connect probe.values wave.values wave.values"});
+             "connect probe.values wave.values wave.values",
+             "disconnect values",
+             "connect feed wave.values probe.values",
+             "node add more",
+             "connect wave.values more.values",
+             "disconnect feed",
+             "connect wave.values wave.values probe.values"});
   });
   // Param set and connect lines the running bind refuses as they run (Schedule::check):
   // a param the node reads none of, one of the wrong type, ends naming no port, and a
-  // port its node reads where a connection's writer goes; then lines it takes.
+  // port its node reads where a connection's writer goes; then lines it takes, a value in
+  // quotes as without them.
   bench.check("Views.cpp/param set and connect lines the bind checks", [](Rows &rows) {
     session(rows,
             {"param set wave nothere 1",
@@ -535,7 +548,9 @@ void cases(Bench &bench) {
              "connect x probe.samples wave.nothere",
              "connect y probe.nothere probe.samples",
              "connect z wave.speed probe.samples",
-             "param set wave amplitude 2"});
+             "param set wave amplitude 2",
+             "param set wave amplitude \"3\"",
+             "param set wave amplitude \"a b\""});
   });
   bench.check("Views.cpp/view show and image clear", [](Rows &rows) {
     // A line names the view it goes to; a front end names the current one for it.
@@ -759,10 +774,27 @@ void cases(Bench &bench) {
             "view close raster",
             "view close force raster"});
   });
+  // No line gives the last node reading the terminal other code to run, nor removes it;
+  // its other words are the person's to set, and another reading it too frees them all.
+  bench.check("Views.cpp/frames, the last node reading the terminal", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"#terminal /probe",
+            "node set probe operator=Wave",
+            "#terminal /probe",
+            "node remove keep probe",
+            "#terminal /probe",
+            "node set probe log=error",
+            "#terminal /probe",
+            "node set wave operator=Wave",
+            "#terminal /wave",
+            "node set probe operator=Probe"});
+  });
   // Views closed, and where the lines that went to one go then. A view beside one that
   // goes keeps its connections from others. An app's view, which a plain view save
   // leaves; two apps of one recipes' folder share the name it builds by. The current view
-  // closed, its lines go on to the project hosted before it, past an app.
+  // closed, its lines go on to the project hosted before it, past an app. A line that
+  // names its view and no other closes that one, wherever lines go.
   bench.check("Views.cpp/frames, views closed and where lines go", [](Rows &rows) {
     framed(rows,
            {"recipes/vulpen/library",
@@ -780,7 +812,11 @@ void cases(Bench &bench) {
             "view switch tc",
             "view close force tc",
             "view list",
-            "view close nothere"});
+            "view close nothere",
+            "view add tc ../triangle-compute/view.vlp",
+            "view switch raster",
+            "tc: view close",
+            "view close"});
   });
   // A live build's reload: the view the build tree mirrors by the name given, its
   // manifest read again once an editor changed it, with the edits since it last held the
@@ -938,6 +974,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, unsaved work over a restart",
                                "Views.cpp/frames, unsaved work in an order of its own",
                                "Views.cpp/frames, view close while a node holds work",
+                               "Views.cpp/frames, the last node reading the terminal",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, an app's manifest read again",
                                "Views.cpp/frames, apps alone and pictures of a person's",
