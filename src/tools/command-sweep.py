@@ -63,8 +63,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import (BUILD_S, BUILT, ERROR, IDE, LOGGED, QUIT_S,  # noqa: E402
-                     SNAPSHOT, TAIL_LINES, Ended, Live, cli,
+from harness import (BUILD_S, BUILDS_ON, BUILT, ERROR, IDE, LOGGED,  # noqa: E402
+                     QUIT_S, SNAPSHOT, TAIL_LINES, Ended, Live, cli,
                      hosting_ide)  # the tests' folder is no package
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,10 +120,12 @@ NOTHING = re.compile(r"no node|no view is named|is no node|unknown|holds no\b"
 SILENT = ("input ", "focus", "panel move", "type ")
 # A warning a line asked for: the GPU the next launch takes, or keeps where no GPU of the
 # other kind meets the floor, as where lavapipe is the only one, a stuck button's answer,
-# which warns rather than refuses; and git's own verdict on words it does not take, as
-# git 1e30, which comes once git ends, a line or more after the git line.
+# which warns rather than refuses; git's own verdict on words it does not take, as
+# git 1e30, which comes once git ends, a line or more after the git line; and what a run
+# says as it quits: that it waits for its live build, and each file quit force puts back.
 EXPECTED_WARNINGS = re.compile(r"the next launch (?:prefers|takes the \S+ GPU still)"
-                               r"|\bcli\.changes: git .* ended with \d+$")
+                               r"|\bcli\.changes: git .* ended with \d+$"
+                               rf"|{BUILDS_ON}|quit force put back ")
 # A byte a terminal obeys rather than shows, as an escape sequence: never in what it says.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # Memory left on the machine below which, or held by vulpen above which, the run is
