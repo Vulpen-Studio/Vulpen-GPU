@@ -184,8 +184,8 @@ class DockingMarks final : public VP::Operator {
     const bool tipped = !_pointed->tip.empty();
     const VP_VIEW::Rect row = tipped ? tip_row(cell) : VP_VIEW::Rect{};
     if (tipped) {
-      rects[written++] = around(row, tip_margin + tip_frame, VP_VIEW::role("border"));
-      rects[written++] = around(row, tip_margin, VP_VIEW::role("panel"));
+      rects[written++] = grown(row, tip_margin + tip_frame, VP_VIEW::role("border"));
+      rects[written++] = grown(row, tip_margin, VP_VIEW::role("panel"));
     }
     frame.write(_rects, written);
     write_marks(frame, cell, tipped, row);
@@ -274,14 +274,6 @@ class DockingMarks final : public VP::Operator {
     return {.offset = {std::max(right - edge - wide, edge),
                        mark.offset.y + static_cast<std::int32_t>(mark.extent.y) + edge},
             .extent = {static_cast<std::uint32_t>(wide), cell.y}};
-  }
-
-  // A Rect by pixels larger each way than another, in a role, as a tip's frame and fill.
-  static VP_VIEW::Rect
-  around(const VP_VIEW::Rect &rect, std::int32_t by, std::uint32_t role) {
-    return {.offset = rect.offset - by,
-            .extent = rect.extent + glm::uvec2(static_cast<std::uint32_t>(2 * by)),
-            .role = role};
   }
 
   // An x a panel shown, in the middle of its close mark's cells, and a plus before it,

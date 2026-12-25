@@ -73,12 +73,6 @@ constexpr float within_clear = 0.8f;
 // A label and a mark an Item, and a tip.
 constexpr std::uint32_t label_room = 2 * row_room + 1;
 
-VP_VIEW::Rect grown(const VP_VIEW::Rect &rect, std::int32_t by, std::uint32_t role) {
-  return {.offset = rect.offset - by,
-          .extent = rect.extent + glm::uvec2(static_cast<std::uint32_t>(2 * by)),
-          .role = role};
-}
-
 std::int32_t right_of(const VP_VIEW::Rect &rect) {
   return rect.offset.x + static_cast<std::int32_t>(rect.extent.x);
 }

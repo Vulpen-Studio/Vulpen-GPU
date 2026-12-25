@@ -31,6 +31,7 @@ VP_BOTH_END
 
 #ifdef __cplusplus
 
+#include <cstdint>
 #include <vector>
 
 namespace VP_VIEW {
@@ -44,6 +45,13 @@ inline bool contains(const Rect &rect, glm::vec2 point) {
   const glm::vec2 from(rect.offset);
   const glm::vec2 to = from + glm::vec2(rect.extent);
   return point.x >= from.x && point.x < to.x && point.y >= from.y && point.y < to.y;
+}
+
+// A Rect by pixels larger each way than another, in a role, as a tip's frame and fill.
+inline Rect grown(const Rect &rect, std::int32_t by, std::uint32_t role) {
+  return {.offset = rect.offset - by,
+          .extent = rect.extent + glm::uvec2(static_cast<std::uint32_t>(2 * by)),
+          .role = role};
 }
 
 } // namespace VP_VIEW
