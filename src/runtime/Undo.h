@@ -105,7 +105,7 @@ private:
   static bool made_by(const Step &step,
                       std::size_t made,
                       const std::filesystem::directory_entry &entry);
-  void files_first(Step &step, bool again);
+  void restore(Step &step, bool again);
   void take_files_back(const Step &step);
   void bring_files_again(Step &step);
   void remove_tree(const std::filesystem::path &path);

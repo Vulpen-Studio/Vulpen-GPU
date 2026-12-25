@@ -1034,18 +1034,9 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   check(*at, again);
   if (!again)
     check_made(*at);
-  files_first(*at, again);
+  restore(*at, again);
   Step step = std::move(*at);
   from.erase(at);
-  // What undo puts back is no later line's change.
-  _restoring = true;
-  try {
-    restore_views(step, again, false);
-  } catch (...) {
-    _restoring = false;
-    throw;
-  }
-  _restoring = false;
   // Once the views are back, as a save point comes back to a project the step closed.
   if (again)
     std::ranges::for_each(step.joined, [](const auto &change) { change(true); });
@@ -1072,15 +1063,20 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
 }
 
 // The views are built from the files, so the files go first, and the other way again
-// when a view would not unfold, which keeps the step.
-void Undo::files_first(Step &step, bool again) {
+// when a view would not unfold, or not be hosted, as one closed whose manifest does not
+// read now: then the step stays, for once it does (A02).
+void Undo::restore(Step &step, bool again) {
   const auto files = [&](bool forth) {
     forth ? bring_files_again(step) : take_files_back(step);
   };
   files(again);
+  _restoring = true; // what undo puts back is no later line's change
   try {
     restore_views(step, again, true);
+    restore_views(step, again, false);
+    _restoring = false;
   } catch (...) {
+    _restoring = false;
     files(!again);
     throw;
   }
@@ -1345,6 +1341,7 @@ void Undo::remove_tree(const std::filesystem::path &path) {
 // what the record before it of the same view left, as the views are replaced in turn.
 void Undo::restore_views(const Step &step, bool again, bool check) {
   std::map<std::string, View, std::less<>> checked;
+  std::vector<std::pair<std::string, View>> replaced; // as they were
   for (std::size_t at = 0; at <= step.answers; ++at)
     for (const bool project : {false, true})
       for (const Step::Viewed &viewed : step.views) {
@@ -1365,7 +1362,15 @@ void Undo::restore_views(const Step &step, bool again, bool check) {
             return stamped(viewed.name, item, viewed.moment);
           });
         if (!check) {
-          _views.replace(viewed.name, std::move(back));
+          View was = *found;
+          try {
+            _views.replace(viewed.name, std::move(back));
+          } catch (const std::exception &failure) {
+            for (auto &[name, view] : replaced | std::views::reverse)
+              _views.replace(name, std::move(view));
+            fail("{}; nothing changed", failure.what());
+          }
+          replaced.emplace_back(viewed.name, std::move(was));
           continue;
         }
         try {

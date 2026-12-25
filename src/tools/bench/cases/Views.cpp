@@ -893,6 +893,28 @@ void cases(Bench &bench) {
             "raster: undo",
             "#text triangle/view.vlp"});
   });
+  // Undo of a close while the view's manifest does not read: refused, the step kept, so
+  // undo brings the view back once it reads (F-430); and redo of the line that hosted it.
+  bench.check("Views.cpp/frames, undo of a close its file refuses", [](Rows &rows) {
+    const std::string reads = "#write triangle/view.vlp [manifest]\nversion = 1\n\n"
+                              "[node \"triangle\"]\nvertex_count = 3\n"
+                              "param = frames_per_turn=600\n";
+    const std::string broken = "#write triangle/view.vlp [node";
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "view close raster",
+            broken,
+            "undo",
+            reads,
+            "undo",
+            "undo",
+            broken,
+            "redo",
+            reads,
+            "redo",
+            "redo"});
+  });
   // An app's manifest read again: the view as it ran from the file read before, as
   // lines over the file as it is now, reloaded by the name the apps build by. A node gone
   // took a reader of ab in its place, and the file changed cd beside it, as by hand: cd
@@ -1037,6 +1059,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, a forced close refused",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, undo beside a manifest written by hand",
+                               "Views.cpp/frames, undo of a close its file refuses",
                                "Views.cpp/frames, an app's manifest read again",
                                "Views.cpp/frames, apps alone and pictures of a person's",
                                "Views.cpp/frames, images shown and cleared",
