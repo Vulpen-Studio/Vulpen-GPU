@@ -24,13 +24,13 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
+  <a href="#quick-start">Try it</a> ·
   <a href="#what-you-get">What you get</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#the-language">The language</a> ·
-  <a href="#the-ide">The ide</a> ·
-  <a href="#the-cli">The cli</a> ·
-  <a href="#build-and-test">Build and test</a> ·
+  <a href="#write">Write</a> ·
+  <a href="#wire">Wire</a> ·
+  <a href="#change">Change</a> ·
+  <a href="#run">Run</a> ·
+  <a href="#the-project">The project</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -39,36 +39,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0" /></a>
 </p>
 
-## What you get
+<a id="quick-start"></a>
+## Try it
 
-<p align="center">
-  <img src="docs/images/tile-graph.png" alt="The graph inside the first bounce of the ray-cubes example: trace, shadow, shade and reflect, and the wires between them" width="32%" />
-  <img src="docs/images/tile-code.png" alt="Rays.comp, the compute shader that casts a ray a pixel in the ray-cubes example, its pass block's connections from the camera and to the first bounce" width="32%" />
-  <img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" width="32%" />
-</p>
-
-- **Programs are graphs.** A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
-- **C++ and GLSL meet by name.** A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
-- **Every action is a command.** Anything the ide does, its presses and drags included, can be typed, scripted with `--source`, or replayed from a log, with no window at all.
-
-## Features
-
-- **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
-- **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs. [More below](#fractal-development).
-- **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels.
-- **Plain text on open standards.** A project is a manifest and folders of C++20 and GLSL on Vulkan 1.1, so it diffs, reviews and merges like any other code. The host's own compiler builds the C++, and glslang the shaders.
-- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe you can drop into any project.
-- **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
-- **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
-- **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
-- **Exportable.** `view export` builds a project as a program of its own, for Linux or Windows; its players get none of its source code.
-- **Extensive logging.** Every run's log names the machine and its GPU driver. A failed run leaves its last lines and a session to replay; a crash leaves its stack as well.
-- **Broad hardware support.** Vulkan 1.1 and up: x64 and ARM64 processors on Linux, x64 on Windows, NVIDIA and AMD graphics cards, and even the CPU alone, with no graphics card, through lavapipe.
-- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
-
-## Quick start
-
-With the [prerequisites](#prerequisites) below installed, on Linux:
+With the [prerequisites](#prerequisites) below installed:
 
 ```bash
 git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
@@ -76,48 +50,16 @@ cd Vulpen
 ./run.sh                 # builds the live preset and opens the ide
 ```
 
-On Windows, in PowerShell:
+On Windows, in PowerShell, the last line is `.\run.ps1`.
 
-```powershell
-git clone https://github.com/Vulpen-Studio/Vulpen-GPU.git Vulpen
-cd Vulpen
-.\run.ps1                # builds the live preset and opens the ide
-```
+Then make the light your own, in a minute:
 
-In the ide's terminal, type `view load ray-cubes`, then double-click a file in the graph to open it. Save a C++ or GLSL file, and the running project swaps the change in.
+1. **Load it.** In the ide's terminal, type `view load ray-cubes`: one light over dark water, ray traced while you watch.
+2. **Open its shader.** Type `open Lamp.comp`, and the light's GLSL opens in the editor.
+3. **Change it while it runs.** In the line that sets `bright`, change `1.0` to `0.2`, and save. The light dims while it runs.
+4. **See it whole.** <kbd>F1</kbd> gives the project the whole window. <kbd>F1</kbd> or <kbd>Shift</kbd>+<kbd>Esc</kbd> brings the ide back, since <kbd>Esc</kbd> alone goes to the project.
 
-- <kbd>F1</kbd> gives the project the whole window. <kbd>F1</kbd> or <kbd>Shift</kbd>+<kbd>Esc</kbd> brings the ide back, since <kbd>Esc</kbd> alone goes to the project.
-- <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
-
-Ray-cubes casts 1920 by 1080 rays whatever the window's size, which an integrated GPU draws slowly. These five lines cast a quarter of them, about three times as fast and less sharp:
-
-```
-param set rays size 960,540
-node set rays invocations=518400
-param set smooth size 960,540
-param set tone size 960,540
-param set meter size 960,540
-```
-
-### Your own node
-
-<img src="docs/images/strip-triangles.png" alt="The graphs of the seven triangle projects in projects/triangles, each one idea further than the last" width="100%" />
-
-Now make your own, in the same terminal:
-
-1. **Start a project.** `view new hello` makes the project `hello` in `projects/`, and the lines you type go to it from now on.
-2. **Add a node.** `new sway/Sway.cpp sway/Sway.vert sway/Sway.frag` makes the node `sway`: a folder whose files are its code. A triangle sways in the output panel, as `Sway.cpp` hands `Sway.vert` the time each frame.
-3. **Change it while it runs.** Double-click `Sway.vert` in the graph, change `0.25` to `0.5` in its `main`, and save: the triangle sways twice as far.
-4. **Keep it.** `view save` writes the node into the project's `view.vlp`.
-
-Two rules carry all data:
-
-- **Inside a node, files join by name.** `node.value<float>("phase")` in `Sway.cpp` fills `float phase;` in `Sway.vert`.
-- **Between nodes, a wire joins them.** `connect wave.results echo.values` hands node `wave`'s results to node `echo`, and `view save` writes it into the manifest. Given `before` ahead of a reader, as `connect wave.results before echo.values`, `echo` runs first and reads what `wave` wrote the frame before, so two nodes can feed each other.
-
-<img src="docs/images/strip-two-rules.svg" alt="Inside a node, phase in Sway.cpp fills phase in Sway.vert by name; between nodes, a wire hands wave's results to echo's values" width="100%" />
-
-**Try more.** Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment one number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
+Next, [make your own node](#write) in four steps.
 
 > [!NOTE]
 > Vulpen needs a driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
@@ -151,21 +93,64 @@ GLFW, GLM, stb, tinyobjloader, sokol_audio and the Vulkan Memory Allocator come 
 
 </details>
 
-## The language
+<details>
+<summary><b>On a slow GPU</b></summary>
 
-A project is a view: one manifest, `view.vlp`, and a folder for each node. A node is a C++ class, shaders, or both. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's.
+Ray-cubes casts 1920 by 1080 rays whatever the window's size, which an integrated GPU draws slowly. These five lines cast a quarter of them, about three times as fast and less sharp:
 
-![The manifest of the ray-cubes example, at its last nodes and first connections, beside the graph it makes, in three rows](docs/images/manifest.png)
+```
+param set rays size 960,540
+node set rays invocations=518400
+param set smooth size 960,540
+param set tone size 960,540
+param set meter size 960,540
+```
 
-- **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
-- **Data stays on the GPU** from node to node, until C++ reads it back.
-- **C++ runs its own compute.** In `cook`, a node's C++ can call `frame.dispatch(n)` to run its compute shader over `n` invocations: once for each call, so several times in a frame, or not at all. Vulpen places the barriers between the runs.
+</details>
+
+## What you get
+
+<p align="center">
+  <img src="docs/images/tile-graph.png" alt="The graph inside the first bounce of the ray-cubes example: trace, shadow, shade and reflect, and the wires between them" width="32%" />
+  <img src="docs/images/tile-code.png" alt="Rays.comp, the compute shader that casts a ray a pixel in the ray-cubes example, its pass block's connections from the camera and to the first bounce" width="32%" />
+  <img src="docs/images/tile-terminal.png" alt="The terminal: ls and info rays typed and answered on the ray-cubes example" width="32%" />
+</p>
+
+- **Programs are graphs.** A small manifest names the nodes and the connections between them. The graph is that manifest as it runs, and Vulpen places every Vulkan barrier from it.
+- **C++ and GLSL meet by name.** A node's C++ asks for its shaders' values, buffers and images by the names the shaders give them, checked against SPIR-V reflection before the first frame.
+- **Every action is a command.** Anything the ide does, its presses and drags included, can be typed, scripted with `--source`, or replayed from a log, with no window at all.
+
+<a id="write"></a>
+## Write C++ and GLSL side by side
+
+A node is a folder whose files are its code: a C++ class, shaders, or both. Two rules carry all data:
+
+- **Inside a node, files join by name.** `node.value<float>("phase")` in `Sway.cpp` fills `float phase;` in `Sway.vert`.
+- **Between nodes, a wire joins them.** `connect wave.results echo.values` hands node `wave`'s results to node `echo`, and `view save` writes it into the manifest.
+
+<img src="docs/images/strip-two-rules.svg" alt="Inside a node, phase in Sway.cpp fills phase in Sway.vert by name; between nodes, a wire hands wave's results to echo's values" width="100%" />
+
 - **Contracts, not copies.** What two nodes share is a contract in `contracts/`: a struct that can be written once, in a header both C++ and GLSL include. Vulpen checks that the two agree on it before the first frame.
-- **A small manifest language.** A few words, each with a closed set of values.
-- **Recipes grow by addition.** In the library, the smallest recipes are parts, and a bigger recipe uses smaller ones and connects them, never copying their code.
+- **C++ runs its own compute.** In `cook`, a node's C++ can call `frame.dispatch(n)` to run its compute shader over `n` invocations: once for each call, so several times in a frame, or not at all. Vulpen places the barriers between the runs.
+
+<details>
+<summary><b>Make your own node, in four steps</b></summary>
+
+Now make your own, in the same terminal:
+
+1. **Start a project.** `view new hello` makes the project `hello` in `projects/`, and the lines you type go to it from now on.
+2. **Add a node.** `new sway/Sway.cpp sway/Sway.vert sway/Sway.frag` makes the node `sway`: a folder whose files are its code. A triangle sways in the output panel, as `Sway.cpp` hands `Sway.vert` the time each frame.
+3. **Change it while it runs.** Double-click `Sway.vert` in the graph, change `0.25` to `0.5` in its `main`, and save: the triangle sways twice as far.
+4. **Keep it.** `view save` writes the node into the project's `view.vlp`.
+
+Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment one number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
+
+</details>
 
 <details>
 <summary><b>Learn it from the triangles</b></summary>
+
+<img src="docs/images/strip-triangles.png" alt="The graphs of the seven triangle projects in projects/triangles, each one idea further than the last" width="100%" />
 
 The projects in [`projects/triangles/`](projects/triangles) draw the same turning triangle, each one idea further than the last. Run one with `./run.sh --<name>`, or type `view load <name>` in the ide, and read its `view.vlp` first.
 
@@ -181,19 +166,62 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 
 </details>
 
-### Fractal development
+<a id="wire"></a>
+## Wire them as a graph
+
+A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's.
+
+![The manifest of the ray-cubes example, at its last nodes and first connections, beside the graph it makes, in three rows](docs/images/manifest.png)
+
+- **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
+- **Data stays on the GPU** from node to node, until C++ reads it back.
+- **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels.
+- **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe you can drop into any project.
+- **Plain text on open standards.** A project is a manifest and folders of C++20 and GLSL on Vulkan 1.1, so it diffs, reviews and merges like any other code. The host's own compiler builds the C++, and glslang the shaders.
+
+<details>
+<summary><b>More on the language</b></summary>
+
+- **A small manifest language.** A few words, each with a closed set of values.
+- **Recipes grow by addition.** In the library, the smallest recipes are parts, and a bigger recipe uses smaller ones and connects them, never copying their code.
+- **Two nodes can feed each other.** Given `before` ahead of a reader, as `connect wave.results before echo.values`, `echo` runs first and reads what `wave` wrote the frame before, so two nodes can feed each other.
+
+</details>
+
+<a id="change"></a>
+## Change them while they run
+
+`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel: drag its tab to move it. Double-click a file in the tree or in the graph to open it, and change it while the project runs.
+
+![The ide: the file tree beside the graph of ray-cubes, two of its boxes showing previews; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
+*The graph shows a node's image, or rows of a file, in its box, as `graph preview` asks. Beside the terminal, `ai` holds conversations with Claude Code on your own login.*
+
+- **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
+- **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs.
+- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
+
+<details>
+<summary><b>Fractal development</b></summary>
 
 ![A dive through Vulpen in its own graph: the repository, src, the runtime, the recipes, the library, its parts, the graph part, and the ide inside its own graph](docs/images/dive.png)
 *Animated: the repository, `src/`, the runtime, the recipes, the library, its parts and the part that draws the graph, then the ide inside its own graph.*
 
 We call it fractal development: in a running Vulpen you develop your own project, and Vulpen itself. Vulpen is fractal and extends itself from itself at the lowest possible abstraction level, so one editor and one graph reach every layer of the run: your project's nodes swap in as you save them, the ide's own panels are recipes that swap in the same way, and even the engine's base classes in [`src/baseclasses/`](src/baseclasses) change from inside the run. `quit restart` builds Vulpen again, and the new Vulpen goes on in the same view from the same frame, replaying the edits not yet saved.
 
-## The ide
+</details>
 
-`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, an editor, the graph, the output panel with the project running in it, and a terminal. Each is a panel: drag its tab to move it. Double-click a file in the tree or in the graph to open it, and change it while the project runs.
+<a id="claude-in-the-terminal"></a>
+<details>
+<summary><b>Claude in the terminal</b></summary>
 
-![The ide: the file tree beside the graph of ray-cubes, two of its boxes showing previews; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
-*The graph shows a node's image, or rows of a file, in its box, as `graph preview` asks. Beside the terminal, `ai` holds conversations with Claude Code on your own login.*
+Type `ai` and your words at either terminal, and Claude Code answers there, on your own Claude login. It can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
+
+</details>
+
+<details>
+<summary><b>More of the ide</b></summary>
+
+- <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
 
 ![The ray-cubes example in perform mode, filling the window](docs/images/perform.png)
 *Perform mode, <kbd>F1</kbd>: the project in the whole window, as it would run on its own.*
@@ -204,14 +232,28 @@ We call it fractal development: in a running Vulpen you develop your own project
 ![The ide's own graph: its recipes and the wires between them](docs/images/graph-ide.png)
 *The ide is a view too, made of the library's recipes, so Vulpen is edited with Vulpen.*
 
-## The cli
+</details>
 
-`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph. `--size 1280x720` gives a run with no window its frame size, for the pictures the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves.
+<a id="run"></a>
+## Run it anywhere
+
+`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window. Batch compute, tests, scripts and agents need no display, and a session saved with `log save` replays to the same graph.
 
 ![The terminal: help, then ls and info on a project](docs/images/cli.png)
 
+- **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
+- **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
+- **Broad hardware support.** Vulkan 1.1 and up: x64 and ARM64 processors on Linux, x64 on Windows, NVIDIA and AMD graphics cards, and even the CPU alone, with no graphics card, through lavapipe.
+- **Exportable.** `view export` builds a project as a program of its own, for Linux or Windows; its players get none of its source code.
+
+### Build and test
+
+`python3 src/tools/check.py quick`, or `python src\tools\check.py quick` on Windows, configures, builds and tests in about a minute, as CI does on every push. The tests run on lavapipe, Mesa's Vulkan on the CPU, so they need no GPU.
+
 <details>
 <summary><b>The commands, and how a run ends</b></summary>
+
+`--size 1280x720` gives a run with no window its frame size, for the pictures the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part saves.
 
 `help` lists every command and what it does; `help view` lists those that start with `view`.
 
@@ -237,19 +279,19 @@ The ide adds its panels' commands, such as `panel move` and `cd`.
 
 </details>
 
-## Claude in the terminal
+<details>
+<summary><b>Input, window and logs</b></summary>
 
-Type `ai` and your words at either terminal, and Claude Code answers there, on your own Claude login. It can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
+- **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
+- **Extensive logging.** Every run's log names the machine and its GPU driver. A failed run leaves its last lines and a session to replay; a crash leaves its stack as well.
 
-## Build and test
-
-`python3 src/tools/check.py quick`, or `python src\tools\check.py quick` on Windows, configures, builds and tests in about a minute, as CI does on every push. The tests run on lavapipe, Mesa's Vulkan on the CPU, so they need no GPU.
-
-![Ray-cubes on lavapipe: its graph twice, each box filled by what its node costs a frame, on the GPU and on the CPU; under them the terminal answering probe stats, and the project as it draws there](docs/images/heat.png)
-*The gpu and cpu buttons under the graph fill each box by what its node costs a frame, and `probe stats` prints the numbers. Here lavapipe draws it all on the CPU.*
+</details>
 
 <details>
 <summary><b>Every way to run, build and check</b></summary>
+
+![Ray-cubes on lavapipe: its graph twice, each box filled by what its node costs a frame, on the GPU and on the CPU; under them the terminal answering probe stats, and the project as it draws there](docs/images/heat.png)
+*The gpu and cpu buttons under the graph fill each box by what its node costs a frame, and `probe stats` prints the numbers. Here lavapipe draws it all on the CPU.*
 
 | Linux | Windows | What it does |
 | --- | --- | --- |
@@ -276,19 +318,12 @@ The tests run headless, and on lavapipe the `wave` golden reads the same on ever
 
 </details>
 
-## Documentation
+## The project
 
-[Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design; the [include map](docs/architecture/include-map.md) is the engine on one page. [Statistics](docs/statistics) keep the line counts, start-up times and soak results.
-
-## Upstream
-
-Vulpen stays with GLSL and carries its share of it. Whatever its development finds wrong in the shader compiler is reported and fixed upstream, in Khronos' [glslang](https://github.com/KhronosGroup/glslang).
-
-- Merged: [#4594](https://github.com/KhronosGroup/glslang/pull/4594), a write to a readonly member through a buffer reference is refused.
-
-## Versions
-
-Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. By [principle](docs/architecture/principles.md), a change keeps what a project touches as it was wherever it reasonably can. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
+- **Documentation.** [Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design; the [include map](docs/architecture/include-map.md) is the engine on one page. [Statistics](docs/statistics) keep the line counts, start-up times and soak results.
+- **Upstream.** Vulpen stays with GLSL and carries its share of it. Whatever its development finds wrong in the shader compiler is reported and fixed upstream, in Khronos' [glslang](https://github.com/KhronosGroup/glslang).
+  - Merged: [#4594](https://github.com/KhronosGroup/glslang/pull/4594), a write to a readonly member through a buffer reference is refused.
+- **Versions.** Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. By [principle](docs/architecture/principles.md), a change keeps what a project touches as it was wherever it reasonably can. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
 
 <img src="docs/images/strip-closing.png" alt="Game of Life's cells round a sphere, rising like a horizon" width="100%" />
 
