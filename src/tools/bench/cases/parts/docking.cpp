@@ -411,6 +411,30 @@ void cases(Bench &bench) {
         rows.row(std::format(
             "to bring {} to the front: {}", name, said(::fronts(view, *holder))));
   });
+  // The places a docking's param holds, read and written again; refused where a word is
+  // no place, as a hand may leave it.
+  bench.check("Kept.h/places_of", [](Rows &rows) {
+    for (const std::string_view text : {"",
+                                        "tree-panel:0:0.125:0:0.65",
+                                        "a:0:1:0:1,b.c:0.1:0.2004:0.25:1",
+                                        "tree-panel",
+                                        "tree-panel:0:0.125:0",
+                                        ":0:1:0:1",
+                                        "a:0:1:0:",
+                                        "a:0:1:0:1x",
+                                        "a:0:1:0:1,,b"})
+      try {
+        std::vector<::OldPlace> places = ::places_of(text);
+        for (::OldPlace &place : places)
+          place.panel = "ide.desks.cli." + place.panel;
+        rows.row(std::format("{} -> {}",
+                             show(text, rows.names()),
+                             ::places_named("ide.desks.cli.docking", places)));
+      } catch (const std::exception &refused) {
+        rows.row(
+            std::format("{} -> refused: {}", show(text, rows.names()), refused.what()));
+      }
+  });
   bench.check("List.h/List", [](Rows &rows) {
     for (const std::string_view steps :
          {// The pointer on it, along the menubar, and off it either side and below.
@@ -581,6 +605,13 @@ void cases(Bench &bench) {
          "~.graph-panel; panel show ~.output-panel"},
         {"a kind closed before",
          "panel close ~.tree-panel; swap; panel show ~.tree-panel"},
+        {"a seam set over a hidden panel's place before",
+         "panel hide ~.output-panel; param set ~.dock.split ratio 0.4; swap; panel show "
+         "~.output-panel"},
+        {"a panel moved into the maximized one's room before",
+         "panel maximize ~.graph-panel; panel move ~.terminal-panel ~.graph-panel "
+         "bottom; panel hide ~.terminal-panel; swap; panel show ~.terminal-panel; swap; "
+         "panel maximize ~.graph-panel"},
         {"copies a move added",
          "panel move ~.graph-panel ~.graph-panel right; panel move ~.terminal-panel "
          "~.terminal-panel right; swap; panel close ~.graph2-panel; panel close "

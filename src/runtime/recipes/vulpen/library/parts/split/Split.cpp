@@ -32,6 +32,8 @@ constexpr std::string_view font_port = "font";
 // Rect another gave, lays out a dock. Given a whole, as a desk's room, its ratio is of
 // the whole, so every seam of the tree is a share of one Rect and a drag moves its own
 // alone; the drag then stops a cell short of the nearest seam inside either half (F-366).
+// Told to hide a half, it gives the other all of its Rect and keeps its ratio, so both
+// showing again show where they were.
 class Split final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string axis = node.param<std::string>("axis");
@@ -41,6 +43,9 @@ class Split final : public VP::Operator {
     if (!(_ratio >= 0.0f && _ratio <= 1.0f)) // NaN too
       throw std::runtime_error(
           std::format("param ratio = {}: a share from 0 to 1", _ratio));
+    const std::string hides = node.param<std::string>(hides_param);
+    check_word(hides_param, hides, {hides_none, half_ports[0], half_ports[1]});
+    _ratio = laid_ratio(_ratio, hides);
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>(area_port);
@@ -109,7 +114,7 @@ class Split final : public VP::Operator {
   }
 
   glm::length_t _along = 0; // 0 for x, 1 for y
-  float _ratio = 0;
+  float _ratio = 0;         // the one it lays its halves out at
   std::string _name;
   std::string _view; // the one it runs in, where its ratio is set
   const VP_VIEW::Rect *_area = nullptr;

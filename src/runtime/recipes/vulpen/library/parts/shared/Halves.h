@@ -27,9 +27,10 @@ namespace {
 // finds where each panel and its tab strip show, alike (RV09), a seam dragged too: a
 // split divides a Rect in two along an axis, the first taking its ratio of the room the
 // seam between them leaves, or, given a whole, as a desk's room, the seam starting at
-// that ratio of the whole's room and the halves kept to the Rect (F-366); a ratio of 0 or
-// 1 gives one half the whole and the other none, with no seam, as a panel hidden; and a
-// bar cuts rows of text off a Rect's edge, a pad either side of them.
+// that ratio of the whole's room and the halves kept to the Rect (F-366); a split
+// hiding a half gives it none and the other the whole, with no seam, its ratio kept for
+// when both show again, as a panel hidden; so does a ratio of 0 or 1, which keeps none;
+// and a bar cuts rows of text off a Rect's edge, a pad either side of them.
 constexpr std::int32_t seam_width = 4; // in pixels: the gap a press on a split grabs
 constexpr std::uint32_t bar_pad = 4;   // in pixels, either side of a bar's text cells
 // A ratio keeps the three decimals param set writes, while dragged too, so letting go
@@ -41,6 +42,9 @@ constexpr float ratio_steps = 1000.0f;
 constexpr std::string_view area_port = "area";
 constexpr std::array<std::string_view, 2> half_ports{"first", "second"};
 constexpr std::string_view whole_port = "whole";
+// The param of a split naming the half it gives no room, first or second, or none.
+constexpr std::string_view hides_param = "hides";
+constexpr std::string_view hides_none = "none";
 
 struct Halves {
   VP_VIEW::Rect first{};
@@ -163,10 +167,23 @@ inline float kept_open(float ratio, std::uint32_t whole, std::uint32_t cell) {
                       : std::clamp(ratio, least, 1.0f - least);
 }
 
-// How a split cuts, as a view holds it: along x, 0, or y, 1, at its ratio.
+// Whether a ratio leaves both halves room, a seam between them.
+inline bool both_show(float ratio) {
+  return ratio > 0.0f && ratio < 1.0f;
+}
+
+// The ratio a split lays its halves out at: its own, or, hiding one, the end that gives
+// the other all.
+inline float laid_ratio(float ratio, std::string_view hides) {
+  return hides == half_ports[0] ? 0.0f : hides == half_ports[1] ? 1.0f : ratio;
+}
+
+// How a split cuts, as a view holds it: along x, 0, or y, 1, at the ratio it lays its
+// halves out at; and the ratio it is set to, which one hiding a half keeps.
 struct Cut {
   glm::length_t along = 0;
   float ratio = 0.0f;
+  float kept = 0.0f;
 };
 
 // What reads a node's cut from a view, as the part handing it reads views; none for a
@@ -184,7 +201,9 @@ inline std::optional<Cut> cut_of(const VP::View &view, std::string_view node) {
     return std::nullopt;
   Cut cut{.along = axis->value == "y" ? 1 : 0};
   std::from_chars(
-      ratio->value.data(), ratio->value.data() + ratio->value.size(), cut.ratio);
+      ratio->value.data(), ratio->value.data() + ratio->value.size(), cut.kept);
+  const VP::Param *const hides = found->param(hides_param);
+  cut.ratio = laid_ratio(cut.kept, hides ? std::string_view(hides->value) : hides_none);
   return cut;
 }
 

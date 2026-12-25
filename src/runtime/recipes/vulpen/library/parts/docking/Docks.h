@@ -13,7 +13,6 @@
 #include <cstddef>
 #include <format>
 #include <functional>
-#include <map>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -63,8 +62,8 @@ constexpr std::string_view panel_recipe = "panel";
 constexpr std::string_view dock_recipe = "dock";
 
 // The dock's split seating a node, by the node its area endpoint names, as ide.top.split
-// or ide.editor-panel.bar: which half, and the dock's ratio, which a dock that gives none
-// takes as halving.
+// or ide.editor-panel.bar: which half, and the ratio the split lays its halves out at
+// (Cut), halving for a dock that sets none.
 struct Seating {
   std::string split;
   std::size_t half = 0;
@@ -105,41 +104,37 @@ const VP::Connection *named(const VP::View &view, std::string_view name) {
   return found == view.connections.end() ? nullptr : &*found;
 }
 
+// A dock's split as the view the lines so far left holds it, as written, its dock's
+// split.axis, split.ratio and split.hides, or as it runs, its own; none for a node no
+// dock's split.
+std::optional<Cut> cut_written(const VP::View &view, std::string_view node) {
+  if (!node.ends_with(split_node))
+    return std::nullopt;
+  const std::string_view written = held_param(view, node, "ratio");
+  const float ratio = written.empty() ? even : number<float>(written);
+  return Cut{.along = held_param(view, node, "axis") == "y" ? 1 : 0,
+             .ratio = laid_ratio(ratio, held_param(view, node, hides_param)),
+             .kept = ratio};
+}
+
 // As the view the lines so far left holds it, so a line before the first frame finds it
 // too; none for a node no dock's split seats.
 std::optional<Seating> seating_of(const VP::View &view, std::string_view seated) {
   const VP::Connection *const into = feeding(view, seated);
   if (!into || !into->from.node.ends_with(split_node))
     return std::nullopt;
-  Seating seating{.split = into->from.node,
-                  .half = into->from.port == half_ports[0] ? 0u : 1u,
-                  .ratio = 0.5f};
-  const std::string_view dock =
-      std::string_view(seating.split).substr(0, seating.split.size() - split_node.size());
-  const auto node = std::ranges::find(view.nodes, dock, &VP::Node::name);
-  if (node != view.nodes.end())
-    if (const std::string_view ratio = param_value(*node, "split.ratio"); !ratio.empty())
-      seating.ratio = number<float>(ratio);
-  return seating;
-}
-
-// A dock's split as the view the lines so far left holds it, as written, its dock's
-// split.axis and split.ratio, or as it runs, its own; none for a node no dock's split.
-std::optional<Cut> cut_written(const VP::View &view, std::string_view node) {
-  if (!node.ends_with(split_node))
-    return std::nullopt;
-  const std::string_view ratio = held_param(view, node, "ratio");
-  return Cut{.along = held_param(view, node, "axis") == "y" ? 1 : 0,
-             .ratio = ratio.empty() ? even : number<float>(ratio)};
+  return Seating{.split = into->from.node,
+                 .half = into->from.port == half_ports[0] ? 0u : 1u,
+                 .ratio = cut_written(view, into->from.node)->ratio};
 }
 
 // A seat's place along an axis before a move and after it, each once every panel shows,
-// and what a rescale moves: the ratios lines set, and those docks keep while they give a
-// half none, as a hide or a maximize keeps them.
+// and what a rescale moves: the ratios of the docks that show a seam, and those docks
+// hiding a half keep.
 struct Rescale {
   glm::length_t along = 0;
   std::pair<float, float> was, now;
-  std::vector<std::pair<std::string, float>> lines, kept;
+  std::vector<std::pair<std::string, float>> shown, kept;
   std::vector<std::string> panels; // each the seat holds, whose kept place moves too
 
   // A ratio in the place it had moved to the same share of the place it has, in the
@@ -159,13 +154,12 @@ struct Rescale {
 };
 
 // Each seam along the axis of the splits a seat holds, counting in the whole, moved in
-// proportion; a dock giving a half none keeps its ratio, and the one it kept, by its
-// split in kept, moves so, so its half shows in proportion again (F-366). A hidden half's
-// splits too, and each panel listed, as the place a hide kept for it moves so too.
-// Depth bounds a view whose connections would cycle.
+// proportion; the ratio a dock hiding a half keeps moves so too, so its half shows in
+// proportion again (F-366). A hidden half's splits too, and each panel listed, as the
+// place a hide kept for it moves so too. Depth bounds a view whose connections would
+// cycle.
 void rescaled(const VP::View &view,
               std::string_view seat,
-              const std::map<std::string, float, std::less<>> &kept,
               Rescale &rescale,
               std::size_t depth = 0) {
   if (seat.ends_with(bar_node))
@@ -173,20 +167,15 @@ void rescaled(const VP::View &view,
   const std::optional<Cut> cut = cut_written(view, seat);
   if (!cut || depth > view.connections.size())
     return;
-  if (cut->along == rescale.along && connected(view, seat, whole_port)) {
-    const auto held = kept.find(seat);
-    if (cut->ratio > 0.0f && cut->ratio < 1.0f) {
-      if (const float ratio = rescale.scaled(cut->ratio); ratio != cut->ratio)
-        rescale.lines.emplace_back(seat, ratio);
-    } else if (held != kept.end() && held->second > 0.0f && held->second < 1.0f) {
-      rescale.kept.emplace_back(seat, rescale.scaled(held->second));
-    }
-  }
+  if (cut->along == rescale.along && both_show(cut->kept) &&
+      connected(view, seat, whole_port))
+    if (const float ratio = rescale.scaled(cut->kept); ratio != cut->kept)
+      (both_show(cut->ratio) ? rescale.shown : rescale.kept).emplace_back(seat, ratio);
   for (const std::string_view half : half_ports)
     if (const VP::Connection *const seats = connection_from(view, seat, half))
       for (const VP::Endpoint &to : seats->to)
         if (to.port == area_port)
-          rescaled(view, to.node, kept, rescale, depth + 1);
+          rescaled(view, to.node, rescale, depth + 1);
 }
 
 // Whether a dock above a seat gives its half none, as a hide or a maximize does.

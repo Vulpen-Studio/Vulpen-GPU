@@ -36,6 +36,11 @@
 # comes, and a dock's half that seats no panel gets no room. Its copies param, which it
 # and the desks keep, names the nodes beside it that lines like panel move added, so it
 # knows its copies from the desk's own once it is built again or a run starts anew.
+# What its lines leave for the lines after them it keeps so too, each in the step it
+# belongs to, so an undo takes it back and a restart finds it: a panel hides by its dock's
+# split hiding a half, its ratio staying; maximized names the docks a maximize hid a half
+# of, seated those a panel moved into the room it holds sits in, and places where each
+# hidden panel lay, so a show gives it that room back.
 # Its rules for a chain of editors, graphs or terminals hold for the panels of the kind
 # the chain's last says, by its kind param, as its app names it: a panel of the editors'
 # kind stays while one holds unsaved files, one of the terminals' shows a terminal's own

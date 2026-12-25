@@ -111,11 +111,12 @@ which must take back its fit, the docks as the third, the same run without the s
 leaves them. A replay of the first two's logs must lay the docks out as the runs did
 (V08). One more moves the triangle's desk left of the cli's by a share under a
 thousandth, and the log it saves must seat the room's new dock at a thousandth, as 0
-would hide the desk. No node of any run may stop, as one whose menu.ini or keymap is not
+would hide the desk. Two more hide panels, by panel hide and by a maximize, and a start
+after each, from the desk it kept, must give them back as large as they were. No node of any run may stop, as one whose menu.ini or keymap is not
 as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
-starts from the desk's files of panels. Each run's script first sends window pointer
+but those starts from the desk's files of panels. Each run's script first sends window pointer
 ignore, so a person's mouse over its window, which on Windows opens over the whole screen,
 presses nothing between the script's; then the lines the desks part adds the desk by, as
 a restart's replay brings the desk back, so it is built for the first frame, as the
@@ -232,10 +233,11 @@ SEAM = re.compile(r"^node add ide\.desks\.\{desk\}\.dock .*\bsplit\.ratio=(\S+)"
 # panel move refuses, naming both.
 INTO = "ide: panel move ide.desks.cli.output-panel ide.desks.cli.graph-panel middle"
 KINDS = "ide.desks.cli.output-panel holds output and ide.desks.cli.graph-panel holds graph"
-# A dock as the desk keeps it, its axis and ratio, and what a half of a dock's split seats,
-# a dock's split or a panel's bar.
+# A dock as the desk keeps it, its axis, its ratio and the half it hides, and what a half
+# of a dock's split seats, a dock's split or a panel's bar.
 DOCK = re.compile(r"^node add ide\.desks\.\{desk\}\.([\w-]+) recipe=dock "
-                  r"param=split\.axis=([xy]) param=split\.ratio=(\S+)", re.M)
+                  r"param=split\.axis=([xy]) param=split\.ratio=(\S+)"
+                  r"(?: param=split\.hides=(first|second))?", re.M)
 HALF = re.compile(r"^connect \S+ ide\.desks\.\{desk\}\.([\w-]+)\.split\.(first|second) "
                   r"(.+)$", re.M)
 SEAT = re.compile(r"^ide\.desks\.\{desk\}\.([\w-]+)\.(?:split|bar)\.area$")
@@ -249,6 +251,14 @@ def seam_at(whole: tuple[int, int], ratio: float) -> int:
     room = whole[1] - (min(SEAM_WIDE, whole[1]) if cut else 0)
     share = min(max(ratio, 0.0), 1.0)
     return whole[0] + (room if share >= 1 else int(room * share + 0.5))
+
+
+def docks_in(laid: str) -> dict[str, tuple[str, float]]:
+    """Each dock a desk's lines add, by its name: its axis, and the ratio its split lays
+    its halves out at, 0 or 1 while it hides one."""
+    ends = {"first": 0.0, "second": 1.0}
+    return {name: (axis, ends.get(hides, float(ratio)))
+            for name, axis, ratio, hides in DOCK.findall(laid)}
 
 
 def room_of(width: int, height: int) -> tuple[list[int], list[int]]:
@@ -277,8 +287,8 @@ def sizes(laid: str, width: int, height: int) -> dict[str, list[int]]:
     """Each panel's width and height as the desk's lines lay it out in a window that
     size, by its node, as tree-panel: every dock's seam at its ratio of the room below the
     menubar, its halves kept to its own area, as the split part lays them out."""
-    docks = {name: (0 if axis == "x" else 1, float(ratio))
-             for name, axis, ratio in DOCK.findall(laid)}
+    docks = {name: (0 if axis == "x" else 1, ratio)
+             for name, (axis, ratio) in docks_in(laid).items()}
     seats = {(dock, half): [found.group(1) for end in ends.split()
                             if (found := SEAT.match(end))]
              for dock, half, ends in HALF.findall(laid)}
@@ -683,6 +693,15 @@ AS_TYPED = {"restored after a show": [*PAST, *[f"ide: panel maximize {DESK}.grap
 # reads the close before it and the kind stays, where it answered and the panel went a
 # frame later (F-402); the log replays to the same docks (V08).
 RESHOWN = [f"ide: panel close {DESK}.tree-panel", f"ide: panel show {DESK}.tree-panel"]
+# What a run hides, and what the next start gives back from the desk it kept: the sizes as
+# they were, and hidden still what hid before a maximize (F-398).
+STARTED = [("hidden", [f"ide: panel hide {DESK}.terminal-panel",
+                       f"ide: panel hide {DESK}.tree-panel"],
+            [f"ide: panel show {DESK}.tree-panel", f"ide: panel show {DESK}.terminal-panel"],
+            LAID),
+           ("maximized", [f"ide: panel hide {DESK}.output-panel",
+                          f"ide: panel maximize {DESK}.graph-panel"],
+            [f"ide: panel maximize {DESK}.graph-panel"], {**LAID, "side": 1.0})]
 LATER = 4  # frames at least before each later line, so a fit that waited came
 FRAME_S = 60  # seconds a frame may take, a log save showing it ran
 # The replay's docks may land a thousandth apart from the run's, as each ratio is sent
@@ -885,9 +904,9 @@ def drive(folder: Path, name: str, lines: list[str], frames: int = FRAMES,
 
 
 def docks() -> dict[str, float]:
-    """The ratio each dock of the start view's desk keeps, as its desk.log keeps it."""
+    """The ratio each dock of the start view's desk is laid out at, by its desk.log."""
     laid = DESKS[0].read_text(encoding="utf-8") if DESKS[0].exists() else ""
-    return {dock: float(ratio) for dock, _, ratio in DOCK.findall(laid)}
+    return {dock: ratio for dock, (_, ratio) in docks_in(laid).items()}
 
 
 def frames(going: Run, folder: Path, count: int) -> None:
@@ -905,6 +924,23 @@ def frames(going: Run, folder: Path, count: int) -> None:
                          + "\n".join(going.problems))
             time.sleep(0.01)
         sync.unlink()
+
+
+def started(folder: Path, name: str, lines: list[str]) -> dict[str, float]:
+    """The docks a run leaves that starts from the desk the run before kept, as a person's
+    next start does: the lines typed some frames in, once the desk is laid."""
+    going = Run(sys.argv[1], [CLI, IDE, "--fps", 0, "--log", "info"], headless=False,
+                typed=True)
+    going.type(IGNORED)
+    for line in lines:
+        frames(going, folder, LATER)
+        going.type(line)
+    frames(going, folder, LATER)
+    going.stop()
+    if going.problems:
+        sys.exit(f"ide: expected a start after the {name} run to take every line, got:\n"
+                 + "\n".join(going.problems))
+    return docks()
 
 
 def lived(folder: Path, name: str, setup: list[str], lines: list[str],
@@ -1053,7 +1089,7 @@ def test() -> None:
                 sys.exit(f"ide: expected the {name} run to leave {count} panels, each "
                          f"{least[0]} by {least[1]} or more, got {shown} from the desk\n"
                          f"{laid}\nand:\n{said}")
-            kept = {dock: float(ratio) for dock, _, ratio in DOCK.findall(laid)}
+            kept = {dock: ratio for dock, (_, ratio) in docks_in(laid).items()}
             if any(abs(kept.get(dock, -1) - ratio) > 0.0005
                    for dock, ratio in ratios.items()):
                 sys.exit(f"ide: expected the {name} run to leave the docks at {ratios}, "
@@ -1075,6 +1111,12 @@ def test() -> None:
             if name in CELLED and shown.get(CELLED[name], [0, 0])[0] < CELL_WIDE:
                 sys.exit(f"ide: expected the {name} run to leave {CELLED[name]} a cell "
                          f"wide, got {shown} from the desk\n{laid}\nand:\n{said}")
+        for name, hiding, showing, ratios in STARTED:
+            drive(folder, name, [], typed="".join(f"{line}\n" for line in hiding))
+            laid = started(folder, name, showing)
+            if not alike(laid, ratios):
+                sys.exit(f"ide: expected a start after the {name} run to give back what it "
+                         f"hid as it was, the docks at {ratios}, got {laid}")
         behind = [f"view load {TRIANGLE}", *desk(TRIANGLE.name)]
         before, _ = lived(folder, "behind unshown", behind, [], [*SHOWN[:2], SWITCHED])
         for name, setup, lines, later in (("undid", [], UNDID, []),

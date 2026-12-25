@@ -5,6 +5,7 @@
 #include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
+#include <exception>
 #include <format>
 #include <span>
 #include <string>
@@ -155,6 +156,26 @@ void cases(Bench &bench) {
               domain::AxisWord{},
               domain::RatioWord{},
               domain::Type{});
+
+  // At 0.3, hiding neither half, each, and one by a word it does not take: the other gets
+  // the whole area, with no seam to press.
+  bench.check("Split.cpp/Split::cook", [](Rows &rows) {
+    for (const std::string hides : {"none", "first", "second", "third"}) {
+      Framed frame({{"axis", "x"}, {"ratio", "0.3"}, {"hides", hides}});
+      frame.node.port<VP_VIEW::Rect>("area") = {.offset = {0, 0}, .extent = {100, 50}};
+      try {
+        frame.node.bound();
+        frame.node.cooked();
+        rows.row(std::format("hiding {} -> first {}, second {}, rects {}",
+                             hides,
+                             show(frame.node.port<VP_VIEW::Rect>("first"), rows.names()),
+                             show(frame.node.port<VP_VIEW::Rect>("second"), rows.names()),
+                             show(frame.rects(), rows.names())));
+      } catch (const std::exception &refused) {
+        rows.row(std::format("hiding {} -> refused: {}", hides, refused.what()));
+      }
+    }
+  });
 
   // An area of 100 by 50 split at half: the rects drawn; the pointer over the seam lights
   // it; a press there grabs it, the Rects follow the pointer, and letting go sends param

@@ -3,7 +3,8 @@
 # between them that a drag moves, for a rects node to draw. Given a font's metrics at its
 # font input, a drag leaves each half at least a cell of text. Given a Rect at its whole
 # input, as a desk's room, its ratio counts in that whole, so a drag moves its seam alone
-# and stops a cell short of the nearest seam on either side.
+# and stops a cell short of the nearest seam on either side. Hiding a half, first or
+# second, it gives the other all of its Rect and keeps its ratio for when both show.
 [manifest]
 version = 1
 
@@ -13,3 +14,4 @@ version = 1
 [node "split"]
 param = axis=x
 param = ratio=0.5
+param = hides=none
