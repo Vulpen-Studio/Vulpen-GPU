@@ -282,10 +282,9 @@ The tests run headless, and on lavapipe the `wave` golden reads the same on ever
 
 ## Upstream
 
-Vulpen stays with GLSL and carries its share of it. It hands every buffer to its shaders as a device address (`GL_EXT_buffer_reference`), and what that work finds in the compiler is reported and fixed in [glslang](https://github.com/KhronosGroup/glslang), the Khronos reference front end for GLSL and the compiler Vulpen builds its shaders with. As of December 2026, one fix is merged and six are in review:
+Vulpen stays with GLSL and carries its share of it. Whatever its development finds wrong in the shader compiler is reported and fixed upstream, in Khronos' [glslang](https://github.com/KhronosGroup/glslang).
 
 - Merged: [#4594](https://github.com/KhronosGroup/glslang/pull/4594), a write to a readonly member through a buffer reference is refused.
-- In review: [#4595](https://github.com/KhronosGroup/glslang/pull/4595), [#4597](https://github.com/KhronosGroup/glslang/pull/4597), [#4598](https://github.com/KhronosGroup/glslang/pull/4598), [#4599](https://github.com/KhronosGroup/glslang/pull/4599), [#4600](https://github.com/KhronosGroup/glslang/pull/4600) and [#4601](https://github.com/KhronosGroup/glslang/pull/4601): constant buffer references, `+=` and `-=` on a reference, 64-bit offsets, bools in blocks, and unsized arrays that are not last.
 
 ## Versions
 
