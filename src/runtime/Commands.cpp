@@ -594,7 +594,8 @@ Command Commands::add(std::string_view usage,
                       CommandHandler &handler,
                       Primitive primitive,
                       std::optional<std::string_view> view,
-                      bool by_node) {
+                      bool by_node,
+                      std::optional<Command> same) {
   std::vector<std::string_view> words = words_in(usage);
   if (words.empty() || help.empty())
     fail("command `{}` needs a usage and a help to register (RV04)", usage);
@@ -635,7 +636,7 @@ Command Commands::add(std::string_view usage,
   for (auto word = arguments; word != words.end(); ++word)
     placeholders.push_back(*std::ranges::find(kinds, word->substr(1, word->size() - 2)));
   // From 1, so a Command no add returned matches none.
-  const Command command{++_added};
+  const Command command = same ? *same : Command{++_added};
   _specs.push_back({.name = {name.begin(), name.end()},
                     .placeholders = std::move(placeholders),
                     .more = more,

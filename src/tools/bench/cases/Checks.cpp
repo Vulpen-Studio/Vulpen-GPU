@@ -119,7 +119,7 @@ void cases(Bench &bench) {
     unbuilt.errors = {"is not built yet: the live build builds it"};
     rows.row("land, not built: " + waits_for(unbuilt, land));
     unbuilt.unbuilt = false;
-    unbuilt.rebuilding = true;
+    unbuilt.saved = true;
     rows.row("land, saved since built: " + waits_for(unbuilt, land));
     Bound counting;
     counting.node = &engine;

@@ -19,6 +19,8 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <tuple>
+#include <utility>
 
 namespace VP {
 
@@ -267,7 +269,7 @@ public:
 
   Command command(std::string_view usage, std::string_view help) override {
     try {
-      return _bound.commands.emplace_back(_commands.add(
+      const Command command = _bound.commands.emplace_back(_commands.add(
           usage,
           help,
           *_bound.op,
@@ -275,6 +277,8 @@ public:
           _schedule._project ? std::optional<std::string_view>(_schedule._name)
                              : std::nullopt,
           true));
+      _bound.settled.commands.push_back({command, std::string(usage), std::string(help)});
+      return command;
     } catch (const std::runtime_error &failure) {
       _bound.errors.emplace_back(failure.what());
       return {};
@@ -520,7 +524,7 @@ private:
                       type_name(held->type.c_str()),
                       held->size));
     else
-      return held->object.get();
+      return _bound.settled.objects.emplace_back(held->object.get());
     return stand_in(kind);
   }
 
@@ -717,6 +721,11 @@ Bound Schedule::bind(const Node &node,
         std::format("log = {} is not error, warn, info or debug", node.log));
   take_log(bound, _view, node);
   Bound *const old = replaced ? replaced->find(node.name) : nullptr;
+  if (old && binds_alike(bound, *old, *replaced)) {
+    if (!old->asked_view && keep(bound, *old, *replaced))
+      return bound;
+    bound.way = Bound::Way::alike;
+  }
   // Its every error would be what the build has not made yet, and the view vulpen started
   // with fails loud on any, as ever, as does a view whose last build failed. A project's
   // node with no operator to keep, as one of a project just hosted, waits too while its
@@ -807,12 +816,13 @@ Bound Schedule::bind(const Node &node,
   }
   if (bound.op)
     bound.module_built = _wiring.modules.built_at(module);
-  bound.rebuilding = waits_for_build(_name) && saved_since_built(bound);
+  bound.live = waits_for_build(_name);
   // At its first bind, as vulpen starts or hosts its view, a file saved after the build
   // it runs means that build failed or has not run since, which only the build's own
   // lines before the run said: it runs the old code, as a failed live build leaves it,
   // and says so (A02).
-  if (const std::string *saved = replaced ? nullptr : saved_after_build(bound))
+  const std::string *const saved = replaced ? nullptr : saved_after_build(bound);
+  if (saved)
     bound.warnings.push_back(
         std::format("runs the code built before {} was saved: its build failed, or has "
                     "not run since",
@@ -832,7 +842,154 @@ Bound Schedule::bind(const Node &node,
   // left them out said why, else it missed it, which is said here (RC04).
   if (bound.errors.empty() && !bound.shaders_named.empty() && !bound.loaded())
     bound.errors.emplace_back("its shaders did not load, and no check said why");
+  // The warning of an old build is a first bind's alone.
+  bound.settled.whole = bound.errors.empty() && bound.stand_ins.empty() && !saved;
+  bound.settled.warnings = bound.warnings.size();
   return bound;
+}
+
+// Whether a bind of the node would ask what the replaced schedule's asked, and be told
+// the same: its words, the connections at its ports, its code, the level it logs at,
+// where it draws, what counts its invocations and the objects it reads are as they were.
+// The view its operator read as it bound is for the caller to ask about. A node a person
+// wrote may read what an object holds as it binds, so in a project one binds again with
+// each writer that did; the library's parts read it as they cook, so in an app a writer
+// that bound again for the view alone, as a dock does at every line, leaves its readers
+// as they were.
+bool Schedule::binds_alike(const Bound &bound,
+                           const Bound &old,
+                           const Schedule &replaced) const {
+  const Node &node = *bound.node;
+  if (!old.settled.whole || !bound.errors.empty() || !bound.warnings.empty() ||
+      old.log != bound.log || old.quiet != bound.quiet || *old.node != node ||
+      (runs_operator(node) && !old.op))
+    return false;
+  if (_name != replaced._name || _view.name != replaced._view.name ||
+      _into != replaced._into || _window != replaced._window ||
+      _wiring.samples != replaced._wiring.samples)
+    return false;
+  // The draw two nodes make together is paired once both bound, and a DrawCount is its
+  // writer's to fill or refuse.
+  const Field *const counts = old.field(node.instance_count);
+  if (is_vertex(node) || is_fragment(node) || (counts && counts->type == draw_count_type))
+    return false;
+  for (auto now = _joined.lower_bound({node.name, {}}),
+            then = replaced._joined.lower_bound({node.name, {}});
+       ;
+       ++now, ++then) {
+    const bool more = now != _joined.end() && now->first.first == node.name;
+    if (more != (then != replaced._joined.end() && then->first.first == node.name))
+      return false;
+    if (!more)
+      break;
+    if (now->first.second != then->first.second || *now->second != *then->second)
+      return false;
+  }
+  if (!node.invocations_port.empty()) {
+    Bound counted_now{.node = &node};
+    if (counted(counted_now) != old.invocations || !counted_now.errors.empty())
+      return false;
+  }
+  for (std::size_t at = 0; at < old.inputs.size(); ++at) {
+    const Connection *const connection = connection_of(node.name, old.inputs[at]);
+    const Held *const read = connection ? held(connection->name) : nullptr;
+    if (!read || read->object.get() != old.settled.objects.at(at))
+      return false;
+    const Bound &writer = _bound[_places.at(connection->from.node)];
+    if (writer.way == Bound::Way::anew || (_project && writer.way == Bound::Way::alike))
+      return false;
+  }
+  for (const std::string &port : old.outputs) {
+    const std::string name = buffer_name(node.name, port);
+    if (held(name) || std::ranges::find(replaced._objects, name, &Held::name) ==
+                          replaced._objects.end())
+      return false;
+  }
+  // Last, as only a look at the disk answers it.
+  for (std::size_t at = 0; at < old.spirv.size(); ++at) {
+    std::error_code gone;
+    if (std::filesystem::last_write_time(old.spirv[at], gone) != old.built[at] || gone)
+      return false;
+  }
+  return true;
+}
+
+// Makes bound the node as the schedule replaced bound it, with all its bind made: its
+// commands registered again in its turn, so names go to the nodes a load would give them,
+// and the objects it writes handed on. False, with nothing changed, where another node
+// took a command of its name since. What the old one said stays with it, which
+// say_messages asks.
+bool Schedule::keep(Bound &bound, Bound &old, Schedule &replaced) {
+  std::vector<Command> commands;
+  try {
+    for (const Bound::Settled::Line &line : old.settled.commands)
+      commands.push_back(_wiring.commands.add(
+          line.usage,
+          line.help,
+          *old.op,
+          Primitive::no,
+          _project ? std::optional<std::string_view>(_name) : std::nullopt,
+          true,
+          line.command));
+  } catch (const std::runtime_error &) {
+    for (const Command command : commands)
+      _wiring.commands.remove(command);
+    return false;
+  }
+  const Node &node = *bound.node;
+  bound = std::move(old);
+  old.errors = std::exchange(bound.errors, {});
+  old.warnings = bound.warnings;
+  bound.node = &node;
+  bound.way = Bound::Way::kept;
+  bound.commands = std::move(commands);
+  bound.warnings.resize(bound.settled.warnings);
+  bound.waits = 0;
+  bound.saved.reset();
+  bound.runs = nullptr;
+  for (const std::string &port : bound.outputs) {
+    const auto object =
+        std::ranges::find(replaced._objects, buffer_name(node.name, port), &Held::name);
+    _objects.push_back(std::move(*object));
+    replaced._objects.erase(object);
+  }
+  log(Level::debug, Tag::nod, bound, "stays as bound");
+  if constexpr (VP_BINDS_AGAIN)
+    prove_kept(bound);
+  return true;
+}
+
+// In a sanitizer's build a node kept binds once more all the same, and what it asks for
+// and is given must be what it had: a bind that depends on more than binds_alike asks
+// about is an error of its node there, in every test that build runs.
+void Schedule::prove_kept(Bound &bound) {
+  if (!bound.op)
+    return;
+  for (Bound::Written &upload : bound.uploads) { // as a bind leaves them
+    upload.buffer = nullptr;
+    upload.used = nullptr;
+  }
+  const std::size_t warnings = bound.warnings.size();
+  Bound had;
+  had.files = std::exchange(bound.files, {});
+  std::apply(
+      [&](auto &...now) {
+        std::apply([&](auto &...then) { (std::swap(now, then), ...); }, had.asked());
+      },
+      bound.asked());
+  drop_commands(bound);
+  Binder binder(*this, bound, nullptr);
+  try {
+    const Log::Speaking speaking(_wiring.log, {_name, bound.node->name, bound.log});
+    bound.op->bind(binder);
+  } catch (const std::exception &failure) {
+    bound.errors.emplace_back(failure.what());
+  }
+  close_files(had);
+  if (bound.asked_view || bound.warnings.size() != warnings ||
+      bound.asked() != had.asked())
+    bound.errors.emplace_back("was kept as bound, but its bind asks otherwise now, or is "
+                              "told otherwise: Schedule::binds_alike misses why");
 }
 
 void Schedule::drop_operators(const std::vector<std::string> &modules) {
@@ -982,6 +1139,7 @@ void Schedule::cook(std::uint64_t frame, double seconds, VkExtent2D resolution) 
                  .count());
     } catch (const std::exception &failure) {
       bound.errors.emplace_back(failure.what());
+      bound.settled.whole = false; // so its next bind sets it right
       forget_runs(bound);
       drop_commands(bound);
       _wiring.log.write(Level::error,

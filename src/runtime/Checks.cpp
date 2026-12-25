@@ -51,7 +51,7 @@ const Node &awaited(const Bound &writer,
                     const View &view,
                     std::span<const Bound> bound,
                     const std::map<std::string_view, std::size_t> &places) {
-  if (writer.unbuilt || writer.rebuilding)
+  if (writer.unbuilt || writer.rebuilding())
     return *writer.node;
   for (const Connection &connection : view.connections) {
     const auto from = places.find(connection.from.node);
@@ -70,7 +70,7 @@ const Node &awaited(const Bound &writer,
 std::string waits_for(const Bound &writer, const Node &built) {
   if (&built != writer.node)
     return std::format("waits for {}, which waits for {}", writer.node->name, built.name);
-  if (writer.unbuilt || writer.rebuilding)
+  if (writer.unbuilt || writer.rebuilding())
     return std::format("waits for {}, which the live build builds", built.name);
   return std::format("waits for {}, which {}", built.name, writer.errors.front());
 }

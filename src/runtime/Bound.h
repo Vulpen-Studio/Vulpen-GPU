@@ -21,6 +21,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // The schedule is three files, which share what this header holds and no other file
@@ -333,6 +334,8 @@ struct Bound {
     Field element; // as C++ writes it, which a reader's shader must hold
     const Buffer *buffer = nullptr;
     std::uint32_t *used = nullptr;
+
+    bool operator==(const Written &) const = default;
   };
   std::vector<Written> uploads;
   // An image its C++ fills, by Texture::index: the port, the image's name, as the
@@ -342,6 +345,8 @@ struct Bound {
     std::string port;
     std::string name;
     const PixelFormat *format = nullptr;
+
+    bool operator==(const Filled &) const = default;
   };
   std::vector<Filled> textures;
   std::vector<Command> commands;    // registered while it bound
@@ -370,10 +375,10 @@ struct Bound {
   // How many of its errors only wait for such a node, as a reader of what it writes: when
   // all of them, it says so quietly too.
   std::size_t waits = 0;
-  // A hosted view's node whose shader or C++ was saved since it was built, which the live
-  // build builds and binds again: its errors may be the old code's, as a field or an
-  // input a line just declared and connected is in none of it, so it says them quietly.
-  bool rebuilding = false;
+  // The live build builds it again as a file of it is saved; and whether one was since it
+  // was built, once an error of its asked (rebuilding).
+  bool live = false;
+  mutable std::optional<bool> saved;
   // A dispatch's threads, as its word gives them or the buffer at its port counts them.
   std::uint32_t invocations = 0;
   // The runs its C++ asks for each frame, which its dispatch's pass reads; the schedule
@@ -385,6 +390,47 @@ struct Bound {
   // Its operator read the view as it bound, so the ports it asked for may follow the
   // connections, as a deck's rooms do, and only its next bind knows them.
   bool asked_view = false;
+  // How it came to be bound, against the schedule replaced: anew; anew too, though
+  // nothing but the view its bind reads may have changed; or kept as it was bound there,
+  // its operator's bind not called (Schedule::binds_alike).
+  enum class Way : std::uint8_t { anew, alike, kept };
+  Way way = Way::anew;
+  // What its bind left that the next schedule needs to keep it: whether it ended with
+  // nothing refused, waited for or said that the next bind would not say; its warnings
+  // then, before the view's checks added theirs; the commands its operator registered,
+  // with their words; and by inputs, the objects it reads.
+  struct Settled {
+    struct Line {
+      Command command;
+      std::string usage;
+      std::string help;
+
+      bool operator==(const Line &other) const { // each bind registers it anew
+        return usage == other.usage && help == other.help;
+      }
+    };
+    bool whole = false;
+    std::size_t warnings = 0;
+    std::vector<Line> commands;
+    std::vector<const void *> objects;
+  } settled;
+
+  // All its operator's bind asked for and was given, which a bind of a node kept would
+  // ask for and be given again: VP_BINDS_AGAIN holds it to that.
+  auto asked() {
+    return std::tie(set_by_operator,
+                    read_by_operator,
+                    readbacks,
+                    uploads,
+                    textures,
+                    outputs,
+                    inputs,
+                    output_types,
+                    input_types,
+                    stand_ins,
+                    settled.commands,
+                    settled.objects);
+  }
 
   bool loaded() const {
     return !shaders.empty();
@@ -392,8 +438,14 @@ struct Bound {
   // Whether its errors only wait for a build, its own or a writer's, so it says them
   // quietly, as the build says why if it cannot.
   bool only_waits() const {
-    return unbuilt || rebuilding || waits == errors.size();
+    return unbuilt || waits == errors.size() || rebuilding();
   }
+  // Whether its shader or C++ was saved since it was built, so the live build builds and
+  // binds it again: its errors may be the old code's, as a field or an input a line just
+  // declared and connected is in none of it, so it says them quietly. Its files' times
+  // are looked up as the first error asks, as most nodes have none, and what they said
+  // stays: the next schedule asks how loud this one spoke.
+  bool rebuilding() const;
   // Whether its bind found every port and param it has: its operator's bind, if it runs
   // one, and its shaders, if it names any, ran through.
   bool whole() const {
@@ -454,6 +506,12 @@ inline const std::string *saved_after_build(const Bound &bound) {
 
 inline bool saved_since_built(const Bound &bound) {
   return saved_after_build(bound) != nullptr;
+}
+
+inline bool Bound::rebuilding() const {
+  if (!saved)
+    saved = live && saved_since_built(*this);
+  return *saved;
 }
 
 // The object a connection between C++ nodes carries (native C++). Its writer's module

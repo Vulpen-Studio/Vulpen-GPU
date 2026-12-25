@@ -214,6 +214,9 @@ private:
   static Joined joined_of(const View &view);
 
   Bound bind(const Node &node, const std::filesystem::path &folder, Schedule *replaced);
+  bool binds_alike(const Bound &bound, const Bound &old, const Schedule &replaced) const;
+  bool keep(Bound &bound, Bound &old, Schedule &replaced);
+  void prove_kept(Bound &bound);
   void load_shaders(Bound &bound, const std::filesystem::path &folder, Bound *old);
   bool check_counts(Bound &bound) const;
   std::uint32_t counted(Bound &bound) const;

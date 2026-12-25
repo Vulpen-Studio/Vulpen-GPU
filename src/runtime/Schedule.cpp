@@ -238,7 +238,7 @@ Schedule::Schedule(const Wiring &wiring,
                                      : VK_NULL_HANDLE),
       _into(into), _project(project) {
   const std::vector<const Node *> nodes = order(view);
-  // Every node registers its commands again as it binds, so no command stays behind
+  // Every node registers its commands again in its turn, so no command stays behind
   // with a node that went, and none blocks a node that takes its name.
   if (replaced)
     for (Bound &bound : replaced->_bound)

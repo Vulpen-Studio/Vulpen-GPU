@@ -182,6 +182,26 @@ the device goes -> done
 6 loaded again as it was, once more: says 0
 the device goes -> done
 
+## Schedule.cpp/a node kept as it was bound
+mistakes echo bound -> "bound\n", wrong kept, give kept, take kept
+mistakes echo kept -> "kept\n", wrong kept, give kept, take kept
+mistakes node set give log=error -> "set node give: log = error\n", wrong kept, give bound, take bound
+mistakes node set paint log=error -> "set node paint: log = error\n", wrong kept, give kept, take kept
+mistakes node set wrong operator=Echo -> "set node wrong: operator = Echo\n", wrong bound, give kept, take kept
+mistakes started -> "", wrong bound and left out: the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin WrongName WrongType, so its node names the one it runs, as operator = <name>; VP_OPERATOR(<class>) registers one, give bound, take bound
+the device goes -> done
+triangle-files connect spin clock.spin corners.spin -> "connected clock.spin to corners.spin as spin\n", clock bound, corners bound
+triangle-files connect turn clock.spin corners.spin -> "connected clock.spin to corners.spin as turn\n", clock bound, corners bound
+triangle-files disconnect spin -> "disconnected spin, from clock.spin to corners.spin\n", clock bound, corners bound and left out: the operator reads spin, which no connection reaches: connect another node's output to it
+triangle-files disconnect spin -> "disconnected spin, from clock.spin to corners.spin\n", clock bound, corners bound and left out: the operator reads spin, which no connection reaches: connect another node's output to it
+triangle-files node add beside -> "added node beside\n", clock kept, corners kept
+triangle-files node remove keep beside -> "removed node beside, keeping its folder\n", clock kept, corners kept
+triangle-files node set blend log=error -> "set node blend: log = error\n", clock kept, corners kept
+triangle-files node set corners log=error -> "set node corners: log = error\n", clock kept, corners bound
+triangle-files param set clock frames_per_turn 300 -> "set clock's frames_per_turn to 300\n", clock bound, corners bound
+triangle-files reload -> "", clock kept, corners kept
+triangle-files started -> "", clock bound, corners bound
+
 ## Schedule.cpp/a node whose module a build holds
 a build runs: a schedule, ok false, 2 nodes
 a build runs: after them, node probe: waits, "waits for its view's build to end and swap in, so its code runs beside code from the same build"
@@ -320,33 +340,27 @@ mistakes 2 node set paint log=warn: {mem} skew: keeps skew.skews and what it hol
 mistakes 2 node set paint log=warn: {mem} skew: keeps skew.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} sum: keeps sum.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} wrong: keeps wrong.values and what it holds
-mistakes 2 node set paint log=warn: {nod} both: keeps its operator
-mistakes 2 node set paint log=warn: {nod} both: keeps its pipeline
+mistakes 2 node set paint log=warn: {nod} both: stays as bound
 mistakes 2 node set paint log=warn: {nod} draw: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} fill: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} frame: keeps its operator
-mistakes 2 node set paint log=warn: {nod} frame: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} give: keeps its operator
+mistakes 2 node set paint log=warn: {nod} fill: stays as bound
+mistakes 2 node set paint log=warn: {nod} frame: stays as bound
+mistakes 2 node set paint log=warn: {nod} give: stays as bound
 mistakes 2 node set paint log=warn: {nod} input: keeps its operator
-mistakes 2 node set paint log=warn: {nod} look: keeps its operator
-mistakes 2 node set paint log=warn: {nod} look: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} maker: keeps its operator
-mistakes 2 node set paint log=warn: {nod} pairs: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} picture: keeps its operator
-mistakes 2 node set paint log=warn: {nod} picture: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} runs: keeps its operator
-mistakes 2 node set paint log=warn: {nod} runs: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} scene: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} scratch: keeps its operator
-mistakes 2 node set paint log=warn: {nod} shape: keeps its operator
-mistakes 2 node set paint log=warn: {nod} shape: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} sign: keeps its operator
+mistakes 2 node set paint log=warn: {nod} look: stays as bound
+mistakes 2 node set paint log=warn: {nod} maker: stays as bound
+mistakes 2 node set paint log=warn: {nod} pairs: stays as bound
+mistakes 2 node set paint log=warn: {nod} picture: stays as bound
+mistakes 2 node set paint log=warn: {nod} runs: stays as bound
+mistakes 2 node set paint log=warn: {nod} scene: stays as bound
+mistakes 2 node set paint log=warn: {nod} scratch: stays as bound
+mistakes 2 node set paint log=warn: {nod} shape: stays as bound
+mistakes 2 node set paint log=warn: {nod} sign: stays as bound
 mistakes 2 node set paint log=warn: {nod} skew: keeps its operator
 mistakes 2 node set paint log=warn: {nod} skew: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} stamp: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} sum: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} take: keeps its operator
-mistakes 2 node set paint log=warn: {nod} twin: keeps its operator
+mistakes 2 node set paint log=warn: {nod} stamp: stays as bound
+mistakes 2 node set paint log=warn: {nod} sum: stays as bound
+mistakes 2 node set paint log=warn: {nod} take: stays as bound
+mistakes 2 node set paint log=warn: {nod} twin: stays as bound
 mistakes 2 node set paint log=warn: {nod} wrong: keeps its pipeline
 mistakes 3 a frame at no size: {mem} both: keeps both.pairs and what it holds
 mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
@@ -370,30 +384,30 @@ mistakes 3 a frame at no size: {mem} wrong: keeps wrong.values and what it holds
 mistakes 3 a frame at no size: {nod} both: keeps its operator
 mistakes 3 a frame at no size: {nod} both: keeps its pipeline
 mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
-mistakes 3 a frame at no size: {nod} fill: keeps its pipeline
+mistakes 3 a frame at no size: {nod} fill: stays as bound
 mistakes 3 a frame at no size: {nod} frame: keeps its operator
 mistakes 3 a frame at no size: {nod} frame: keeps its pipeline
-mistakes 3 a frame at no size: {nod} give: keeps its operator
+mistakes 3 a frame at no size: {nod} give: stays as bound
 mistakes 3 a frame at no size: {nod} input: keeps its operator
 mistakes 3 a frame at no size: {nod} look: keeps its operator
 mistakes 3 a frame at no size: {nod} look: keeps its pipeline
-mistakes 3 a frame at no size: {nod} maker: keeps its operator
-mistakes 3 a frame at no size: {nod} pairs: keeps its pipeline
+mistakes 3 a frame at no size: {nod} maker: stays as bound
+mistakes 3 a frame at no size: {nod} pairs: stays as bound
 mistakes 3 a frame at no size: {nod} picture: keeps its operator
 mistakes 3 a frame at no size: {nod} picture: keeps its pipeline
 mistakes 3 a frame at no size: {nod} runs: keeps its operator
 mistakes 3 a frame at no size: {nod} runs: keeps its pipeline
-mistakes 3 a frame at no size: {nod} scene: keeps its pipeline
-mistakes 3 a frame at no size: {nod} scratch: keeps its operator
+mistakes 3 a frame at no size: {nod} scene: stays as bound
+mistakes 3 a frame at no size: {nod} scratch: stays as bound
 mistakes 3 a frame at no size: {nod} shape: keeps its operator
 mistakes 3 a frame at no size: {nod} shape: keeps its pipeline
-mistakes 3 a frame at no size: {nod} sign: keeps its operator
+mistakes 3 a frame at no size: {nod} sign: stays as bound
 mistakes 3 a frame at no size: {nod} skew: keeps its operator
 mistakes 3 a frame at no size: {nod} skew: keeps its pipeline
-mistakes 3 a frame at no size: {nod} stamp: keeps its pipeline
-mistakes 3 a frame at no size: {nod} sum: keeps its pipeline
-mistakes 3 a frame at no size: {nod} take: keeps its operator
-mistakes 3 a frame at no size: {nod} twin: keeps its operator
+mistakes 3 a frame at no size: {nod} stamp: stays as bound
+mistakes 3 a frame at no size: {nod} sum: stays as bound
+mistakes 3 a frame at no size: {nod} take: stays as bound
+mistakes 3 a frame at no size: {nod} twin: stays as bound
 mistakes 3 a frame at no size: {nod} wrong: keeps its pipeline
 mistakes 5 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 the device goes -> done
@@ -402,7 +416,7 @@ triangle-compute 1 started, a frame at 64 by 64: {nod} raster: pass block of 32 
 triangle-compute 1 started, a frame at 64 by 64: {nod} raster: pipeline from Raster.comp
 triangle-compute 1 started, a frame at 64 by 64: {nod} screen: pass block of 16 bytes: Texture picture at 0
 triangle-compute 1 started, a frame at 64 by 64: {nod} screen: pipeline from Screen.frag and Screen.vert
-triangle-compute 2 node set screen log=warn: {nod} raster: keeps its pipeline
+triangle-compute 2 node set screen log=warn: {nod} raster: stays as bound
 triangle-compute 5 a frame at 64 by 64 again: {mem} raster: raster.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 wave 1 started, a frame at 64 by 64: {mem} probe: probe.samples of 32 bytes read back by the CPU
 wave 1 started, a frame at 64 by 64: {mem} wave: values of 4096 bytes on the GPU
@@ -412,8 +426,7 @@ wave 1 started, a frame at 64 by 64: {nod} wave: new operator Wave
 wave 1 started, a frame at 64 by 64: {nod} wave: pass block of 16 bytes: float amplitude at 0, float phase at 4, float[] values at 8
 wave 1 started, a frame at 64 by 64: {nod} wave: pipeline from Wave.comp
 wave 2 node set probe log=warn: {mem} wave: keeps values and what it holds
-wave 2 node set probe log=warn: {nod} wave: keeps its operator
-wave 2 node set probe log=warn: {nod} wave: keeps its pipeline
+wave 2 node set probe log=warn: {nod} wave: stays as bound
 
 ## Schedule.cpp/every project
 projects/life/view.vlp: a schedule, ok true, 5 nodes

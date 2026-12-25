@@ -634,6 +634,93 @@ void cases(Bench &bench) {
       });
     });
   });
+  // A line binds again the nodes it touches and those that read their objects, and keeps
+  // the others as they were bound, their operator's bind not called (binds_alike): a
+  // param, a log word, a connection gone, back and back by another name, a node beside
+  // them, and a build's swap of nothing; and a node kept still answers its command. A row
+  // a step: the line's answer, how each operator's node came to be bound, and what a
+  // frame then left out.
+  bench.check("Schedule.cpp/a node kept as it was bound", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    for (const char *const project :
+         {"projects/triangles/triangle-files", "src/tools/tests/mistakes"})
+      copy_built(rows.repo() / project,
+                 folder / std::filesystem::path(project).filename());
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::info); });
+      for (const auto &[project, watched, lines] :
+           std::vector<std::tuple<std::string,
+                                  std::vector<std::string>,
+                                  std::vector<std::string>>>{
+               {"triangle-files",
+                {"clock", "corners"},
+                {"",
+                 "node set blend log=error",
+                 "param set clock frames_per_turn 300",
+                 "node set corners log=error",
+                 "disconnect spin",
+                 "connect spin clock.spin corners.spin",
+                 "node add beside",
+                 "disconnect spin",
+                 "connect turn clock.spin corners.spin",
+                 "node remove keep beside",
+                 "reload"}},
+               {"mistakes",
+                {"wrong", "give", "take"},
+                {"",
+                 "node set wrong operator=Echo",
+                 "echo bound",
+                 "node set paint log=error",
+                 "echo kept",
+                 "node set give log=error"}}}) {
+        const std::vector<std::string> said = rows.quiet([&] {
+          std::vector<std::string> shown;
+          Session session(*stage, debug_mirror(rows));
+          session.start(*stage, folder / project / "view.vlp");
+          for (const std::string &line : lines) {
+            std::string answer;
+            if (line == "reload")
+              session.views->reload(std::vector<std::string>{project});
+            else if (!line.empty())
+              answer = session.commands.send_typed(line, (folder / project).string());
+            stage->engine.wait();
+            session.views->rebuild();
+            std::string ways;
+            for (Schedule *const schedule : session.views->schedules()) {
+              schedule->cook(shown.size(), 0, {64, 64});
+              schedule->take_clears();
+              schedule->take_copies();
+              for (const Bound &bound : schedule->*reach(ScheduleBound{}))
+                if (std::ranges::find(watched, bound.node->name) != watched.end())
+                  ways += std::format(
+                      ", {} {}{}",
+                      bound.node->name,
+                      bound.way == Bound::Way::kept    ? "kept"
+                      : bound.way == Bound::Way::alike ? "bound again for the view"
+                                                       : "bound",
+                      bound.errors.empty() ? ""
+                                           : " and left out: " + bound.errors.front());
+            }
+            session.commands.frame();
+            shown.push_back(std::format("{} {} -> {}{}",
+                                        project,
+                                        line.empty() ? "started" : line,
+                                        escaped(answer),
+                                        ways));
+          }
+          stage->engine.wait();
+          return shown;
+        });
+        for (const std::string &each : said)
+          rows.row(here(each, folder));
+      }
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   // A mistake is said once until its node changes (A02): the fail-loud view says its own
   // as it starts, nothing more while it is rebuilt as it was, as a build's swap and new
   // window samples rebuild it, nor as a line changes another node, as each press in the
@@ -1042,6 +1129,7 @@ void cases(Bench &bench) {
                                "Schedule.cpp/a node whose shader a build writes",
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
+                               "Schedule.cpp/a node kept as it was bound",
                                "Schedule.cpp/a mistake said once until its node changes",
                                "Schedule.cpp/a cook's file and an end that throws",
                                "Schedule.cpp/the fail-loud view, more mistakes",

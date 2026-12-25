@@ -852,14 +852,16 @@ protected:
   ~CommandHandler() = default;
 };
 
-// A node's behaviour. State in its members lasts until its folder's module is swapped;
-// bind runs at load and again after every swap. A key, a click or a typed line reaches
-// a node as a command or as input cook reads. end runs once before the operator goes:
-// its view closes, the run ends, its module is swapped, or a rebuild leaves its node
-// out or gives it another operator. What the node holds outside the run, as a program it
-// asked to work, it lets go there, through the file port as anywhere else (A05), where a
-// destructor reaches no port. Last, so a module built before it calls the others where
-// they were.
+// A node's behaviour. State in its members lasts until its folder's module is swapped.
+// bind runs at load, again after every swap, and again as what it asked for may have
+// changed: its node, a connection at its ports, a node whose object it reads, or the
+// view, for one that reads it; any other line leaves the node as it bound. A key, a click
+// or a typed line reaches a node as a command or as input cook reads. end runs once
+// before the operator goes: its view closes, the run ends, its module is swapped, or a
+// rebuild leaves its node out or gives it another operator. What the node holds outside
+// the run, as a program it asked to work, it lets go there, through the file port as
+// anywhere else (A05), where a destructor reaches no port. Last, so a module built before
+// it calls the others where they were.
 class Operator : public CommandHandler {
 public:
   virtual ~Operator() = default;
