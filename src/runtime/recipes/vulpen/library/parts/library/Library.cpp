@@ -443,12 +443,7 @@ class Library final : public VP::Operator {
       }
     for (std::size_t next = 0; next < included.size(); ++next) {
       const std::filesystem::path file = included[next];
-      if (const std::filesystem::path twin = twin_of(file);
-          !twin.empty() && std::ranges::find(included, twin) == included.end()) {
-        const std::filesystem::path from = included_from(files, top, twin);
-        if (listed_file(files, from))
-          included.push_back(twin);
-      }
+      take_twin(files, top, file, included);
       if (const std::optional<std::string> as =
               listed_as(files.list((view / file.parent_path()).string()),
                         file.filename().string())) {
@@ -487,12 +482,7 @@ class Library final : public VP::Operator {
     std::string named;
     for (std::size_t next = 0; next < included.size(); ++next) {
       const std::filesystem::path file = included[next];
-      if (const std::filesystem::path twin = twin_of(file);
-          !twin.empty() && std::ranges::find(included, twin) == included.end()) {
-        const std::filesystem::path from = included_from(files, top, twin);
-        if (listed_file(files, from))
-          included.push_back(twin);
-      }
+      take_twin(files, top, file, included);
       const std::filesystem::path from = included_from(files, top, file);
       if (!listed_file(files, from) || !listed_file(files, view / file))
         continue;
@@ -524,6 +514,18 @@ class Library final : public VP::Operator {
     if (extension == glsl_contract)
       return std::filesystem::path(file).replace_extension(cpp_contract);
     return {};
+  }
+
+  // A contract's twin among the files a copy includes, once, where the top or vulpen's
+  // library holds it.
+  void take_twin(VP::FilePort &files,
+                 const std::filesystem::path &top,
+                 const std::filesystem::path &file,
+                 std::vector<std::filesystem::path> &included) const {
+    const std::filesystem::path twin = twin_of(file);
+    if (!twin.empty() && std::ranges::find(included, twin) == included.end() &&
+        listed_file(files, included_from(files, top, twin)))
+      included.push_back(twin);
   }
 
   // Where a contract or shared code a copy includes is read from: the top it came from,
