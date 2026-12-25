@@ -224,6 +224,43 @@ void cases(Bench &bench) {
     framed("another file named at once", 9.2, true);
   });
 
+  // Two desks beside each other and a terminal of none, as the view in use goes from one
+  // to the other, into a view inside a project and back: a desk's terminal keeps to its
+  // own desk's folder, in its prompt and on its tab, and one of no desk follows; the log
+  // keeps to the view in use, whichever terminal tells it.
+  bench.check("CommandLine.cpp/CommandLine::follow", [](Rows &rows) {
+    const std::filesystem::path top = std::filesystem::current_path();
+    const auto view = [&](std::string name, std::string_view folder) {
+      return VP::View{.name = std::move(name), .file = top / folder / "view.vlp"};
+    };
+    for (const std::string_view desk : {":", "life", ""}) {
+      Seated terminal;
+      std::map<std::string, VP::View, std::less<>> &views = terminal.node.cook.views;
+      VP::View start = view("cli", "cli");
+      start.children = {{.name = "life"}, {.name = "wave"}};
+      VP::View life = view("life", "projects/life");
+      life.children = {{.name = "inner"}};
+      views.emplace("", std::move(start));
+      views.emplace("life", std::move(life));
+      views.emplace("inner", view("inner", "projects/life/inner"));
+      views.emplace("wave", view("wave", "projects/wave"));
+      if (!desk.empty())
+        terminal.node.bind.params.emplace_back("project", desk);
+      terminal.node.bound();
+      terminal.commands.kept.emplace();
+      for (const std::string_view current : {"", "life", "inner", "wave", ""}) {
+        terminal.commands.now = current;
+        terminal.framed();
+        rows.row(std::format("the desk of {}, {} in use -> {} | {} | the log keeps to {}",
+                             desk.empty() ? "none" : desk,
+                             current.empty() ? "the start view" : current,
+                             terminal.node.port<VP_VIEW::Items>("tabs").front().label,
+                             terminal.rows(),
+                             show(*terminal.commands.kept, rows.names())));
+      }
+    }
+  });
+
   // Tab finishes a word, or lists what it may become: a name holding a blank in quotes,
   // which stay open in a folder, and a word on a later row of a line as on its first.
   bench.check("CommandLine.cpp/CommandLine::complete_word", [](Rows &rows) {

@@ -215,6 +215,8 @@ public:
   // them; none set, refused.
   std::optional<std::string> now;
   std::optional<std::vector<Logged>> logged;
+  // The views the log was told to keep to last, where a case asks; none set, refused.
+  std::optional<std::vector<std::string>> kept;
   // The lines undo could take back, as a case sets them; none set, refused.
   std::optional<std::size_t> steps;
 
@@ -235,8 +237,10 @@ public:
       unanswered("commands", "log");
     return *logged;
   }
-  void keep_log_to(std::span<const std::string>) override {
-    unanswered("commands", "keep_log_to");
+  void keep_log_to(std::span<const std::string> views) override {
+    if (!kept)
+      unanswered("commands", "keep_log_to");
+    kept.emplace(views.begin(), views.end());
   }
   std::string_view current() override {
     if (!now)

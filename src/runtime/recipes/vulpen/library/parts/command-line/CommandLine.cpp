@@ -1172,21 +1172,24 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     changed = true;
   }
 
-  // Lines go to the command port's current view, which view switch moves, so both
-  // terminals, the graph and the output panel follow one; found again once it changed,
-  // as a line typed may change it, or its own folder did, which a bind reads. The prompt
-  // names its folder from where vulpen started, as a shell names one: its own, as cd
-  // typed here moved it, else that view's, as prompt_folder finds it; the view vulpen
-  // started with has none to show. A line typed counts its relative paths from that
-  // folder, as a shell does, and with none from where vulpen started.
+  // Lines go to the command port's current view, which view switch moves; found again
+  // once it changed, as a line typed may change it, or its own folder did, which a bind
+  // reads. What it shows is its desk's: with desks beside each other, one in use says
+  // nothing about where another's terminals are, so the prompt and its tab keep to the
+  // view its desk is for, as desk_view finds it, as the graph does. The prompt names its
+  // folder from where vulpen started, as a shell names one: its own, as cd typed here
+  // moved it, else that view's, as prompt_folder finds it; the view vulpen started with
+  // has none to show. A line typed counts its relative paths from that folder, as a shell
+  // does, and with none from where vulpen started.
   void follow(VP::Cook &frame) {
     const std::string_view now = frame.commands().current();
     if (_followed && now == _view)
       return;
     _followed = true;
     _view = now;
-    const std::filesystem::path folder = prompt_folder(
-        _own_folder, _view, [&](std::string_view name) { return frame.view(name); });
+    const auto view_of = [&](std::string_view name) { return frame.view(name); };
+    _at = std::string(desk_view(view_of, _project, _view, _at));
+    const std::filesystem::path folder = prompt_folder(_own_folder, _at, view_of);
     // The folder vulpen started in names none, as a graph at the start view's top does,
     // so the prompt reads as at the top either way.
     const std::filesystem::path near =
@@ -2152,9 +2155,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP_VIEW::Item own_item() const {
     const std::string_view folder = std::string_view(_folder).substr(
         0, _folder.ends_with('/') ? _folder.size() - 1 : _folder.size());
-    const std::string_view where = _view.empty() && !folder.empty()
+    const std::string_view where = _at.empty() && !folder.empty()
                                        ? folder.substr(folder.rfind('/') + 1)
-                                       : std::string_view(_view);
+                                       : std::string_view(_at);
     const Tab &own = _kept_tabs.own();
     const std::string_view copy = copy_number(_name);
     return {.label = own.chat != 0 ? chat_label(own.chat, own.unseen)
@@ -5645,6 +5648,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::string _graph;             // the graph its place pairs it with; empty for none
   std::vector<Brought> _brought;  // since the frame before, in the order they came
   std::string _view;              // the current view, as last found; empty for the host
+  std::string _at;                // the view its desk is for, or one inside it, it shows
   std::string _folder;            // its own or that view's, as the prompt shows it
   std::string _own_folder;        // its folder param, absolute, as cd typed here set it
   bool _followed = false;         // until the first frame finds the current view

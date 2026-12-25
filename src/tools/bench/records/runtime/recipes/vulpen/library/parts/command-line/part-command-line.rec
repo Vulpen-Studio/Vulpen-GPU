@@ -17,6 +17,23 @@
 "open pl\nsta", 1 -> / / >  / open pl / status 
 "status\nopen pl", 1 -> / / >  / status / open /  plain.txt 
 
+## CommandLine.cpp/CommandLine::follow
+the desk of :, inner in use -> terminal | / / >  | the log keeps to ["inner"]
+the desk of :, life in use -> terminal | / / >  | the log keeps to ["life", "inner"]
+the desk of :, the start view in use -> terminal | / / >  | the log keeps to []
+the desk of :, the start view in use -> terminal | / / >  | the log keeps to []
+the desk of :, wave in use -> terminal | / / >  | the log keeps to ["wave"]
+the desk of life, inner in use -> terminal - inner | projects/life/inner / >  | the log keeps to ["inner"]
+the desk of life, life in use -> terminal - life | projects/life / >  | the log keeps to ["life", "inner"]
+the desk of life, the start view in use -> terminal - inner | projects/life/inner / >  | the log keeps to []
+the desk of life, the start view in use -> terminal - life | projects/life / >  | the log keeps to []
+the desk of life, wave in use -> terminal - inner | projects/life/inner / >  | the log keeps to ["wave"]
+the desk of none, inner in use -> terminal - inner | projects/life/inner / >  | the log keeps to ["inner"]
+the desk of none, life in use -> terminal - life | projects/life / >  | the log keeps to ["life", "inner"]
+the desk of none, the start view in use -> terminal | / / >  | the log keeps to []
+the desk of none, the start view in use -> terminal | / / >  | the log keeps to []
+the desk of none, wave in use -> terminal - wave | projects/wave / >  | the log keeps to ["wave"]
+
 ## CommandLine.cpp/CommandLine::read_ids
 a file named -> ["warn: param ids: /node/one.md: cannot be read"]
 an edit the frame after -> []
