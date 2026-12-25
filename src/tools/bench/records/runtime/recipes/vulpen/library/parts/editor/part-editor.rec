@@ -61,14 +61,6 @@ a.png -> true
 a.png/b -> false
 a.webp -> false
 
-## Editor.cpp/named, folder
-/ -> named true, folder true
-<here>/. -> named true, folder true
-<here>/d -> named true, folder true
-<here>/d/ -> named true, folder true
-<here>/f.txt -> named true, folder false
-<here>/gone -> named false, folder false
-
 ## Editor.cpp/not_text_at
 ASCII -> text
 UTF-8 -> text

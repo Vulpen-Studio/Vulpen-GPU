@@ -221,7 +221,7 @@ class Library final : public VP::Operator {
     for (std::string recipe : folders(files, top))
       if (recipe != std::format("{}/", VP::contracts_folder) &&
           recipe != std::format("{}/", VP::shared_folder) &&
-          holds(files, top / recipe, VP::manifest_file))
+          listed_file(files, top / recipe / VP::manifest_file))
         add(top, std::move(recipe));
     return found;
   }
@@ -446,7 +446,7 @@ class Library final : public VP::Operator {
       if (const std::filesystem::path twin = twin_of(file);
           !twin.empty() && std::ranges::find(included, twin) == included.end()) {
         const std::filesystem::path from = included_from(files, top, twin);
-        if (holds(files, from.parent_path(), from.filename().string()))
+        if (listed_file(files, from))
           included.push_back(twin);
       }
       if (const std::optional<std::string> as =
@@ -490,12 +490,11 @@ class Library final : public VP::Operator {
       if (const std::filesystem::path twin = twin_of(file);
           !twin.empty() && std::ranges::find(included, twin) == included.end()) {
         const std::filesystem::path from = included_from(files, top, twin);
-        if (holds(files, from.parent_path(), from.filename().string()))
+        if (listed_file(files, from))
           included.push_back(twin);
       }
       const std::filesystem::path from = included_from(files, top, file);
-      if (!holds(files, from.parent_path(), from.filename().string()) ||
-          !holds(files, view / file.parent_path(), file.filename().string()))
+      if (!listed_file(files, from) || !listed_file(files, view / file))
         continue;
       const std::string theirs = files.read(from.string());
       includes_of(theirs, file.parent_path(), included);
@@ -533,7 +532,7 @@ class Library final : public VP::Operator {
                                       const std::filesystem::path &top,
                                       const std::filesystem::path &file) const {
     const std::filesystem::path own = top / file;
-    if (top != _library && holds(files, own.parent_path(), own.filename().string()))
+    if (top != _library && listed_file(files, own))
       return own;
     return in_library(file);
   }
@@ -614,7 +613,7 @@ class Library final : public VP::Operator {
     if (folder.filename().empty())
       folder = folder.parent_path();
     std::filesystem::path at = folder;
-    for (; !holds(files, at, VP::manifest_file); at = at.parent_path())
+    for (; !listed_file(files, at / VP::manifest_file); at = at.parent_path())
       if (at == at.parent_path())
         throw std::runtime_error(std::format(
             "{} is in no view: a drop copies a node's folder, or a recipe's", word));
@@ -847,7 +846,7 @@ class Library final : public VP::Operator {
                                   ? std::string(call.arguments()[1])
                                   : free_recipe(files, *node);
     const Found target = target_of(files, named, part, *node);
-    const bool again = holds(files, target.folder, VP::manifest_file);
+    const bool again = listed_file(files, target.folder / VP::manifest_file);
     check_kind(files, target, part, root);
     // Read before the node set below, which replaces the view.
     const std::string made =
@@ -1027,7 +1026,7 @@ class Library final : public VP::Operator {
     try {
       nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes;
     } catch (const std::exception &) {
-      if (library && holds(files, target.folder, VP::manifest_file))
+      if (library && listed_file(files, target.folder / VP::manifest_file))
         throw std::runtime_error(std::format(
             "the manifest of recipe {} does not read, so recipe make cannot count the "
             "nodes a save would cut down: mend it where it is, or recipe make {} <name> "
@@ -1126,7 +1125,7 @@ class Library final : public VP::Operator {
     // Saved before the files the node no longer holds go, so a save that fails leaves the
     // old recipe's files there (F-200). Those read from the folder rather than the old
     // recipe, which a re-make mends where it no longer reads.
-    const bool again = holds(files, target.folder, VP::manifest_file);
+    const bool again = listed_file(files, target.folder / VP::manifest_file);
     for (const std::string &file : node.files)
       files.save((target.folder / file).string(),
                  files.read((node.folder / file).string()));

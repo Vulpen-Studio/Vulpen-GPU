@@ -195,14 +195,6 @@ void cases(Bench &bench) {
           std::format("{} -> {}", escaped(row), show(include_of(row), rows.names())));
   });
 
-  bench.check("Fields.h/listed_file", [](Rows &rows) {
-    const std::filesystem::path top = planted_view(rows);
-    SandboxFiles files;
-    for (const std::string_view file :
-         {"sum/Sum.comp", "sum", "sum/Gone.comp", "gone/Sum.comp"})
-      rows.row(std::format("{} -> {}", file, listed_file(files, top / file)));
-  });
-
   bench.check("Fields.h/resolved_include", [](Rows &rows) {
     const std::filesystem::path top = planted_view(rows);
     SandboxFiles files;

@@ -97,19 +97,6 @@ std::string shown(const std::filesystem::path &path) {
   return path.lexically_proximate(std::filesystem::current_path()).generic_string();
 }
 
-// What its folder lists of a path: a file's name, a folder's with a / after it.
-bool listed(VP::FilePort &files,
-            const std::filesystem::path &path,
-            std::string_view end) {
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  return std::ranges::find(names, path.filename().string() + std::string(end)) !=
-         names.end();
-}
-
-bool there(VP::FilePort &files, const std::filesystem::path &path) {
-  return listed(files, path, "") || listed(files, path, "/");
-}
-
 // The name its folder lists that is one with the path's where a system reads names but
 // for case, as listed; none where it lists none such. A name a line makes, or moves to,
 // is taken so on every system, as a project moves between them (F-234).
@@ -124,7 +111,7 @@ void check_free(VP::FilePort &files,
                 const std::filesystem::path &path,
                 const std::filesystem::path &own = {}) {
   for (std::filesystem::path at = path; at.has_relative_path(); at = at.parent_path()) {
-    if (at != path && there(files, at))
+    if (at != path && listed_path(files, at))
       return;
     const std::optional<std::string> held = taken(files, at);
     if (!held || (!own.empty() && at.parent_path() == own.parent_path() &&
@@ -571,7 +558,7 @@ class Files final : public VP::Operator {
   // undo records what a line changes, and would keep a copy of all that goes.
   void cook(VP::Cook &cook) override {
     for (const std::filesystem::path &trash : std::exchange(_filled, {}))
-      if (there(cook.files(), trash)) {
+      if (listed_path(cook.files(), trash)) {
         const std::string oldest = stamp(std::chrono::system_clock::now() - trash_kept);
         for (const std::string &name : cook.files().list(trash.string()))
           if (name.ends_with('/') && stamped(name) && name < oldest)
@@ -658,7 +645,7 @@ class Files final : public VP::Operator {
         call.files().save(path.string(), *text);
       // None was there as the line began, so a folder there now is one a file of the
       // line was saved into (F-238).
-      else if (!there(call.files(), path))
+      else if (!listed_path(call.files(), path))
         call.files().make(path.string());
       names.append(names.empty() ? "" : ", ").append(shown(path)).append(text ? "" : "/");
     }
@@ -735,7 +722,7 @@ class Files final : public VP::Operator {
             const std::filesystem::path &from,
             const std::filesystem::path &to,
             bool copy) const {
-    if (!there(call.files(), from))
+    if (!listed_path(call.files(), from))
       throw std::runtime_error(std::format("{} is not there", shown(from)));
     check_free(call.files(), to, copy ? std::filesystem::path() : from);
     if (!copy) {
@@ -745,7 +732,7 @@ class Files final : public VP::Operator {
         return rename_node(call, *left, *node, from, to);
     }
     const std::optional<Held> held = held_by(call, to);
-    if (copy && held && listed(call.files(), from, "/") && drops(call.files(), from))
+    if (copy && held && listed_folder(call.files(), from) && drops(call.files(), from))
       if (const std::optional<std::string> name = node_of(held->inside);
           name && !name->empty())
         return call.reply(
@@ -754,7 +741,7 @@ class Files final : public VP::Operator {
                                              VP::quoted(from.string() + '/'),
                                              *name)));
     std::vector<Graphed> graphs;
-    for (std::string &node : adopted(call, held, listed(call.files(), from, "/"), from))
+    for (std::string &node : adopted(call, held, listed_folder(call.files(), from), from))
       graphed(graphs, held->name).adds.push_back({std::move(node), {}});
     std::string also; // what a rename renamed in the files besides
     if (copy) {
@@ -804,7 +791,7 @@ class Files final : public VP::Operator {
     const std::optional<std::filesystem::path> other = recipe_named(files, name, from);
     if (!other)
       return;
-    const bool holds = listed(files, *other / VP::manifest_file, "");
+    const bool holds = listed_file(files, *other / VP::manifest_file);
     throw std::runtime_error(std::format(
         "{} names {} {} already{}, and a recipe is found by its name alone, so the users "
         "of {} would {}: name it otherwise",
@@ -827,7 +814,7 @@ class Files final : public VP::Operator {
     const bool library = parts.size() == 4 && parts[0] == "vulpen" &&
                          parts[1] == "library" &&
                          (parts[2] == "parts" || parts[2] == "components");
-    return (grouped || library) && listed(files, folder / VP::manifest_file, "");
+    return (grouped || library) && listed_file(files, folder / VP::manifest_file);
   }
 
   // The folder of a recipe named so but the one at own, in vulpen's library's kinds or a
@@ -855,7 +842,7 @@ class Files final : public VP::Operator {
       if (const std::optional<std::string> held = listed_as(folders, name))
         if (const std::filesystem::path folder = top / *held;
             folder != own && (top.parent_path() == library ||
-                              listed(files, folder / VP::manifest_file, "")))
+                              listed_file(files, folder / VP::manifest_file)))
           return folder;
     }
     return std::nullopt;
@@ -1013,7 +1000,7 @@ class Files final : public VP::Operator {
   // it names it, or a recipe's own, in any group of them.
   bool drops(VP::FilePort &files, const std::filesystem::path &folder) const {
     std::filesystem::path at = folder;
-    for (; !listed(files, at / manifest, ""); at = at.parent_path())
+    for (; !listed_file(files, at / manifest); at = at.parent_path())
       if (at == at.parent_path())
         return false;
     if (at == folder)
@@ -1087,12 +1074,12 @@ class Files final : public VP::Operator {
                      bool force,
                      std::vector<std::filesystem::path> &filled) {
     VP::FilePort &files = call.files();
-    if (!there(files, path))
+    if (!listed_path(files, path))
       throw std::runtime_error(std::format("{} is not there", shown(path)));
     const std::optional<Held> left = held_by(call, path);
     check_kept(call, left, path, false);
     const std::optional<Kept> kept = trash_for(call, left, path);
-    const bool folder = listed(files, path, "/");
+    const bool folder = listed_folder(files, path);
     const std::optional<std::string> node = folder ? node_at(left) : std::nullopt;
     // A link holds nothing a remove takes: the link goes, what it leads to stays (F-235).
     const bool link = files.linked(path.string());
@@ -1146,8 +1133,8 @@ class Files final : public VP::Operator {
     else
       for (std::filesystem::path at = path.parent_path(); at != at.parent_path();
            at = at.parent_path())
-        if (listed(call.files(), at / kept_folder, "/") ||
-            there(call.files(), at / repository_mark)) {
+        if (listed_folder(call.files(), at / kept_folder) ||
+            listed_path(call.files(), at / repository_mark)) {
           root = at;
           break;
         }
@@ -1159,7 +1146,7 @@ class Files final : public VP::Operator {
       if (std::filesystem::path kept =
               trash / (number == 1 ? now : std::format("{}-{}", now, number)) /
               path.lexically_relative(root);
-          !there(call.files(), kept))
+          !listed_path(call.files(), kept))
         return Kept{trash, kept};
   }
 
@@ -1172,21 +1159,6 @@ class Files final : public VP::Operator {
                   ? count(files, folder / bare(name))
                   : 1;
     return held;
-  }
-
-  // Deepest first, as the port takes a folder its last file leaves empty, then the folder
-  // itself, unless that took it already. A link, a folder's too, goes as the link, so
-  // nothing it leads to, outside the folder, is ever deleted through it (F-235).
-  static void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
-    if (files.linked(folder.string()))
-      return files.remove(folder.string());
-    for (const std::string &name : files.list(folder.string()))
-      if (name.ends_with('/'))
-        remove_all(files, folder / bare(name));
-      else
-        files.remove((folder / name).string());
-    if (there(files, folder))
-      files.remove(folder.string());
   }
 
   std::filesystem::path _recipes; // the recipes' folder: vulpen's, its apps, the groups

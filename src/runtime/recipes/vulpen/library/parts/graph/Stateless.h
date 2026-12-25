@@ -4,6 +4,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "Boxes.h"
 #include "Layout.h"
@@ -203,10 +204,7 @@ std::string said_path(const std::filesystem::path &path) {
 // why, so a line refused moves nothing; one for the graph and a terminal alike. A root,
 // as / or C:\, which no folder lists, is one while it lists anything.
 void must_be_folder(VP::FilePort &files, const std::filesystem::path &path) {
-  const bool root = path == path.parent_path();
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  if (root ? names.empty()
-           : std::ranges::find(names, path.filename().string() + '/') == names.end())
+  if (!listed_folder(files, path))
     throw std::runtime_error(std::format("{} is no folder", said_path(path)));
 }
 
@@ -259,14 +257,6 @@ strays_of(VP::FilePort &files, const VP::View &edited, std::string_view inside) 
     strays.push_back(name);
   }
   return strays;
-}
-
-// Whether a path names a folder, as its folder lists it with a / after its name, as the
-// editor part tells one, which open hands the graph rather than the editor.
-bool folder_named(VP::FilePort &files, const std::filesystem::path &path) {
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  return path.filename().empty() ||
-         std::ranges::find(names, path.filename().string() + '/') != names.end();
 }
 
 // The view vulpen hosts whose folder this is, by the name lines address it with, empty

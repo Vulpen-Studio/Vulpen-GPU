@@ -13,6 +13,7 @@
 #include "shared/Connections.h"
 #include "shared/Hash.h"
 #include "shared/Panels.h"
+#include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "Kept.h"
 
@@ -309,7 +310,7 @@ class Desks final : public VP::Operator {
         !std::ranges::empty(projects(*frame.view(""), _view)))
       return;
     const std::string path = (folder / kept_folder / hosted_file).string();
-    if (!exists(frame.files(), path))
+    if (!listed_file(frame.files(), path))
       return;
     std::string text;
     try {
@@ -903,7 +904,7 @@ class Desks final : public VP::Operator {
          std::array{&std::as_const(_files), own_files(view)})
       for (const Lines &file : files ? std::span(*files) : std::span<const Lines>()) {
         const std::string_view text = frame.files().text(file.file);
-        if (text.empty() && !exists(frame.files(), file.path))
+        if (text.empty() && !listed_file(frame.files(), file.path))
           return refused(std::format("{} names no file {}", _name, file.path));
         if (const std::size_t number = refused_at(text, [&](std::string_view line) {
               return lay(frame, line, desk, mark, laying);

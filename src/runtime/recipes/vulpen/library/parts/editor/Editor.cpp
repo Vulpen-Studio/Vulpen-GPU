@@ -2,6 +2,7 @@
 #include "runtime/View.h"
 #include "shared/Chains.h"
 #include "shared/Ini.h"
+#include "shared/Paths.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
@@ -73,33 +74,6 @@ std::optional<std::size_t> not_text_at(std::string_view bytes) {
         return at;
   }
   return std::nullopt;
-}
-
-// Whether a file or a folder is there, as its folder lists it; normal first, so ./ names
-// the folder it stands in, which lists no . in it. A root, as / or C:\, which no folder
-// lists, is there while it lists anything.
-bool named(VP::FilePort &files, std::filesystem::path path) {
-  path = path.lexically_normal();
-  if (path.filename().empty())
-    path = path.parent_path();
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  if (path == path.parent_path())
-    return !names.empty();
-  const std::string name = path.filename().string();
-  return std::ranges::find(names, name) != names.end() ||
-         std::ranges::find(names, name + '/') != names.end();
-}
-
-// Whether a path names a folder, as its folder lists it with a / after its name, or a
-// root, as named finds one.
-bool folder(VP::FilePort &files, std::filesystem::path path) {
-  path = path.lexically_normal();
-  if (path.filename().empty())
-    path = path.parent_path();
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  if (path == path.parent_path())
-    return !names.empty();
-  return std::ranges::find(names, path.filename().string() + '/') != names.end();
 }
 
 // A target of open's, <view>:<node>, while that view runs: the view and the node.
@@ -232,7 +206,7 @@ class Editor final : public VP::Operator {
     const auto window = running(call, _window);
     const std::string named =
         shown(path.empty() ? call.view().file : std::filesystem::path(path));
-    if (!path.empty() && folder(call.files(), path) &&
+    if (!path.empty() && listed_folder(call.files(), path) &&
         registered("cd", call.commands().usages())) {
       call.commands().send(std::format("cd {}", VP::quoted(path)));
       call.reply(std::format("opened {} by cd", named));
@@ -286,7 +260,7 @@ class Editor final : public VP::Operator {
                             word,
                             files));
     }
-    if (!named(call.files(), word)) {
+    if (!listed_path(call.files(), word)) {
       const std::filesystem::path path(word);
       const std::vector<std::filesystem::path> there =
           held(call, path.filename().string());

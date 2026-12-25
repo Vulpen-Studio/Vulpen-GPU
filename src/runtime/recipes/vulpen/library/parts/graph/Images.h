@@ -3,6 +3,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/Paths.h"
 #include "Boxes.h"
 #include "Code.h"
 #include "Level.h"
@@ -104,9 +105,7 @@ file_in_view(VP::Call &call, const std::filesystem::path &folder, std::string_vi
     const std::optional<std::filesystem::path> inside = VP::below(whole, base);
     if (!inside)
       continue;
-    const std::vector<std::string> names =
-        call.files().list(whole.parent_path().string());
-    if (std::ranges::find(names, whole.filename().string()) != names.end())
+    if (listed_file(call.files(), whole))
       return entry_path(*inside);
   }
   throw std::runtime_error(

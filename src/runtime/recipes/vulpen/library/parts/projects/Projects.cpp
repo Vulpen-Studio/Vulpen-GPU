@@ -1,5 +1,6 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Paths.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -530,9 +531,7 @@ class Projects final : public VP::Operator {
     const std::filesystem::path to = file.parent_path().parent_path() / name;
     // Refused before the view is saved and closed, so it stays hosted: the move refuses a
     // name taken where it is, as a folder that holds no view.
-    const std::vector<std::string> beside = call.files().list(to.parent_path().string());
-    if (std::ranges::find(beside, name) != beside.end() ||
-        std::ranges::find(beside, name + '/') != beside.end())
+    if (listed_path(call.files(), to))
       throw std::runtime_error(std::format(
           "{} exists already; view rename takes a name free there", to.string()));
     call.commands().send(std::format("{}: view save", hosted));

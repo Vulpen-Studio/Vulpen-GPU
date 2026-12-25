@@ -28,6 +28,49 @@ inline std::vector<std::string> names_in(VP::FilePort &files, const std::string 
   }
 }
 
+// A path as the folder holding it lists it: no . or .. in it, and no / at its end.
+inline std::filesystem::path as_listed(std::filesystem::path path) {
+  path = path.lexically_normal();
+  return path.filename().empty() ? path.parent_path() : path;
+}
+
+// Whether a file is there, by what its folder lists, as an empty one reads the same as
+// none.
+inline bool listed_file(VP::FilePort &files, const std::filesystem::path &path) {
+  const std::vector<std::string> names = files.list(path.parent_path().string());
+  return std::ranges::find(names, path.filename().string()) != names.end();
+}
+
+// Whether a folder is there, which its own folder lists with a / after its name. A root,
+// as / or C:\, which no folder lists, is there while it lists anything.
+inline bool listed_folder(VP::FilePort &files, const std::filesystem::path &given) {
+  const std::filesystem::path path = as_listed(given);
+  const std::vector<std::string> names = files.list(path.parent_path().string());
+  return path == path.parent_path()
+             ? !names.empty()
+             : std::ranges::find(names, path.filename().string() + '/') != names.end();
+}
+
+// Whether a file or a folder is there.
+inline bool listed_path(VP::FilePort &files, const std::filesystem::path &path) {
+  return listed_file(files, as_listed(path)) || listed_folder(files, path);
+}
+
+// Deletes a folder and all it holds, by the file port, which the last file of a folder
+// may take with it. A link, a folder's too, goes as the link, so nothing it leads to,
+// outside the folder, is ever deleted through it (F-235).
+inline void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
+  if (files.linked(folder.string()))
+    return files.remove(folder.string());
+  for (const std::string &name : files.list(folder.string()))
+    if (name.ends_with('/'))
+      remove_all(files, folder / std::string_view(name).substr(0, name.size() - 1));
+    else
+      files.remove((folder / name).string());
+  if (listed_path(files, folder))
+    files.remove(folder.string());
+}
+
 // The top of the repository a folder is in: the nearest folder, from it up, that holds
 // .git, a folder or, as a worktree's, a file; none outside one. One rule for the parts
 // that stop there, as the graph going up and a tree showing a project's files (RV09).

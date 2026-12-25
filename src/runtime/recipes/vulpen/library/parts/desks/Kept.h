@@ -3,6 +3,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Panels.h"
+#include "shared/Paths.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -419,13 +420,6 @@ std::string kept_text(const VP::View &own,
   return text;
 }
 
-// Whether a file is there, as an empty one reads the same as none.
-bool exists(VP::FilePort &files, const std::string &path) {
-  const std::filesystem::path file(path);
-  const std::vector<std::string> names = files.list(file.parent_path().string());
-  return std::ranges::find(names, file.filename().string()) != names.end();
-}
-
 // The folder of a view's manifest, as a move names it; none for no view.
 std::filesystem::path folder_of(VP::Cook &frame, std::string_view view) {
   const VP::View *const hosted = frame.view(view);
@@ -436,7 +430,7 @@ std::filesystem::path folder_of(VP::Cook &frame, std::string_view view) {
 // be read, as the log says.
 std::string read_kept(VP::Cook &frame, const std::filesystem::path &folder) {
   const std::string path = (folder / kept_folder / desk_file).string();
-  if (folder.empty() || !exists(frame.files(), path))
+  if (folder.empty() || !listed_file(frame.files(), path))
     return {};
   try {
     return frame.files().read(path);
@@ -452,7 +446,7 @@ std::string left_out(VP::Cook &frame, std::string_view line) {
   const std::vector<std::string_view> words = VP::words_in(line);
   if (words.size() == 4 && words[0] == "view" && words[1] == "add")
     return frame.view(words[2]) ? std::format("{} is hosted already", words[2])
-           : !exists(frame.files(), std::string(VP::unquoted(words[3])))
+           : !listed_file(frame.files(), std::string(VP::unquoted(words[3])))
                ? std::format("{} is gone", words[3])
                : std::string();
   if (words.size() == 3 && words[0] == "view" && words[1] == "switch")

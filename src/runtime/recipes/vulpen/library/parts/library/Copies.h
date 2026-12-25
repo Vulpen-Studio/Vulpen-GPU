@@ -56,13 +56,6 @@ std::vector<std::string> folders(VP::FilePort &files, const std::filesystem::pat
   return found;
 }
 
-bool holds(VP::FilePort &files,
-           const std::filesystem::path &folder,
-           std::string_view name) {
-  const std::vector<std::string> names = files.list(folder.string());
-  return std::ranges::find(names, name) != names.end();
-}
-
 // Whether a folder of a kind's, as the file port names them, is the shared code's.
 bool shared_code(std::string_view kind, std::string_view folder) {
   return kind.substr(0, kind.size() - 1) == parts && folder == VP::shared_folder;

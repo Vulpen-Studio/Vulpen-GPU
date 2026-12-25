@@ -21,6 +21,18 @@ projects/a/node -> true
 projects/a/node/ -> false
 projects/a/view.vlp -> true
 
+## Paths.h/listed_file, listed_folder and listed_path
+closed -> file false, folder true, either true
+gone/view.vlp -> file false, folder false, either false
+projects/a/gone -> file false, folder false, either false
+projects/a/node -> file false, folder true, either true
+projects/a/node/ -> file false, folder true, either true
+projects/a/node/. -> file false, folder true, either true
+projects/a/node/inner/.. -> file false, folder true, either true
+projects/a/view.vlp -> file true, folder false, either true
+projects/a/view.vlp/ -> file false, folder false, either true
+the root -> file false, folder true, either true
+
 ## Paths.h/names_in
 . -> ["closed/", "library/", "projects/"]
 closed -> []
@@ -37,6 +49,9 @@ projects/a/view.vlp -> []
 "image@1a2b" from projects/a -> ""
 "list" from projects/a -> "<here>/library/parts/list"
 "own" from projects/a -> "<here>/projects/a/parts/own"
+
+## Paths.h/remove_all
+projects/a, a link to library in it -> projects/a gone, library ["components/", "parts/"]
 
 ## Paths.h/repository_top
 a file .git in library: library -> library

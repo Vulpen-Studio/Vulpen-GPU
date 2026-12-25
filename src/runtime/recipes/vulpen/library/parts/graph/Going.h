@@ -5,6 +5,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "Boxes.h"
 #include "Eye.h"
@@ -162,10 +163,7 @@ struct Going {
     if (path.filename().empty())
       path = path.parent_path();
     const std::filesystem::path holding = path.parent_path();
-    const std::vector<std::string> names = call.files().list(holding.string());
-    const std::string name = path.filename().string();
-    if (std::ranges::find(names, name) == names.end() &&
-        std::ranges::find(names, name + '/') == names.end())
+    if (!listed_path(call.files(), path))
       throw std::runtime_error(std::format("{} is no file or folder", typed_path(path)));
     show_panel(call.commands(), own_view, own_name);
     const bool there = at_level(call, holding);

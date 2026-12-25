@@ -3,6 +3,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/PanZoom.h"
+#include "shared/Paths.h"
 #include "Boxes.h"
 #include "Code.h"
 #include "Layout.h"
@@ -498,10 +499,7 @@ private:
     code = {.file = opened, .version = version};
     anew = true;
     const std::string_view text = frame.files().text(opened);
-    const std::vector<std::string> names =
-        text.empty() ? frame.files().list(path.parent_path().string())
-                     : std::vector<std::string>{};
-    if (text.empty() && std::ranges::find(names, path.filename().string()) == names.end())
+    if (text.empty() && !listed_file(frame.files(), path))
       throw std::runtime_error(std::format("{}: cannot be read", path.string()));
     code.rows =
         code_rows(text, file, rows ? std::optional(range_of(*rows)) : std::nullopt);

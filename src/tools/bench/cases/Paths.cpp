@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 // The library's shared/Paths.h: where the names a file says lead, as the relations part
@@ -118,6 +119,47 @@ void cases(Bench &bench) {
           "{} -> {}",
           folder,
           shown_names(names_in(files, (root / folder).string()), rows.names())));
+  });
+
+  // A file, a folder and what is neither, by their names, by a path with a / after it or
+  // a . or .. in it, and the root, which no folder lists.
+  bench.check("Paths.h/listed_file, listed_folder and listed_path", [](Rows &rows) {
+    const std::filesystem::path root = planted_tree(rows);
+    Watched files;
+    const auto row = [&](std::string_view said, const std::filesystem::path &path) {
+      rows.row(std::format("{} -> file {}, folder {}, either {}",
+                           said,
+                           listed_file(files, path),
+                           listed_folder(files, path),
+                           listed_path(files, path)));
+    };
+    for (const std::string_view path : {"projects/a/view.vlp",
+                                        "projects/a/view.vlp/",
+                                        "projects/a/node",
+                                        "projects/a/node/",
+                                        "projects/a/node/.",
+                                        "projects/a/node/inner/..",
+                                        "projects/a/gone",
+                                        "gone/view.vlp",
+                                        "closed"})
+      row(path, root / path);
+    row("the root", root.root_path());
+  });
+
+  // A folder in a folder, and one linked, whose own files stay.
+  bench.check("Paths.h/remove_all", [](Rows &rows) {
+    const std::filesystem::path root = planted_tree(rows);
+    Watched files;
+    std::error_code failed;
+    std::filesystem::create_directory_symlink(
+        root / "library", root / "projects/a/lent", failed);
+    if (failed)
+      throw std::runtime_error("no link to a folder can be made here");
+    remove_all(files, root / "projects/a");
+    rows.row(std::format(
+        "projects/a, a link to library in it -> projects/a {}, library {}",
+        listed_folder(files, root / "projects/a") ? "there" : "gone",
+        shown_names(names_in(files, (root / "library").string()), rows.names())));
   });
 
   // The nearest folder up that holds .git, a folder or a worktree's file. A folder with

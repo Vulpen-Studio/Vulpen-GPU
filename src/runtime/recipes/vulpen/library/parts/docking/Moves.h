@@ -11,6 +11,7 @@
 #include "Showing.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Paths.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -219,9 +220,7 @@ void move_file(Edit &edit,
         std::format("{} has changes: write saves them before it moves", file));
   const std::string text = add_editor(edit, editor, panel, target, side);
   const std::filesystem::path path(file);
-  const std::vector<std::string> beside =
-      edit.call.files().list(path.parent_path().string());
-  if (std::ranges::find(beside, path.filename().string()) == beside.end()) {
+  if (!listed_file(edit.call.files(), path)) {
     edit.later.showing = {.line =
                               std::format("{}: tab new {}", edit.desk.view_name, text),
                           .binds = edit.desk.binds};

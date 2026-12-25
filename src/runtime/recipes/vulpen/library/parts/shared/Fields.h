@@ -5,6 +5,7 @@
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Ini.h"
+#include "shared/Paths.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -125,12 +126,6 @@ inline std::optional<std::string> include_of(std::string_view row) {
   if (!code.starts_with(include) || close == std::string_view::npos)
     return std::nullopt;
   return std::string(code.substr(include.size(), close - include.size()));
-}
-
-// Whether a file is there, by what its folder lists.
-inline bool listed_file(VP::FilePort &files, const std::filesystem::path &path) {
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  return std::ranges::find(names, path.filename().string()) != names.end();
 }
 
 // Where an include resolves for the build: beside the file, else in the nearest folder

@@ -12,6 +12,7 @@
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Fields.h"
+#include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "shared/Words.h"
 
@@ -682,11 +683,7 @@ class Menus final : public VP::Operator {
           std::filesystem::absolute(std::filesystem::path(named)).lexically_normal();
       const std::filesystem::path bare =
           path.filename().empty() ? path.parent_path() : path;
-      const std::vector<std::string> names =
-          call.files().list(bare.parent_path().string());
-      const bool folder =
-          std::ranges::find(names, bare.filename().string() + '/') != names.end();
-      return typed(call, folder ? bare : bare.parent_path());
+      return typed(call, listed_folder(call.files(), bare) ? bare : bare.parent_path());
     }
     const VP::View *const view = call.view(call.commands().current());
     const std::filesystem::path own =
@@ -702,12 +699,8 @@ class Menus final : public VP::Operator {
       return folder_of(call, node);
     if (const VP::View *const hosted = call.view(named))
       return typed(call, std::filesystem::absolute(hosted->file.parent_path()));
-    if (view) {
-      const std::vector<std::string> names =
-          call.files().list(own.parent_path().string());
-      if (std::ranges::find(names, own.filename().string() + '/') != names.end())
-        return typed(call, own);
-    }
+    if (view && listed_folder(call.files(), own))
+      return typed(call, own);
     return {};
   }
 

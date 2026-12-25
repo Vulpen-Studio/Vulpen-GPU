@@ -302,24 +302,6 @@ void cases(Bench &bench) {
          {"a.png", "a.PNG", "a.jpeg", "a.JPG", "a.webp", "a", ".png", "a.png/b"})
       rows.row(std::format("{} -> {}", path, image(path)));
   });
-
-  // Whether a path names a file or a folder, as its folder lists it: a file, a folder, a
-  // root, ./ and a name not there.
-  bench.check("Editor.cpp/named, folder", [](Rows &rows) {
-    const std::filesystem::path place = planted(rows, {"f.txt=", "d"});
-    SandboxFiles files;
-    for (const std::filesystem::path &path : {place / "f.txt",
-                                              place / "d",
-                                              place / "d" / "",
-                                              place / ".",
-                                              place / "gone",
-                                              std::filesystem::path("/")})
-      rows.row(here(std::format("{} -> named {}, folder {}",
-                                path.string(),
-                                named(files, path),
-                                folder(files, path)),
-                    place));
-  });
 }
 
 } // namespace VP::bench

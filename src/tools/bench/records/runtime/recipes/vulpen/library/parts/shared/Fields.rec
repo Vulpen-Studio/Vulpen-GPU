@@ -523,12 +523,6 @@ sum/Sum.cpp -> ["totals"]
 ## Fields.h/layout_buffers
 [FloatsIn of float reads, FloatsOut of float writes, Floats of float reads writes]
 
-## Fields.h/listed_file
-gone/Sum.comp -> false
-sum -> false
-sum/Gone.comp -> false
-sum/Sum.comp -> true
-
 ## Fields.h/live_fields
 "#include \"baseclasses/GpuLayout.glsl\"\n#include \"contracts/Co...loat local;\n}\n" (513 characters, hash 3bd2a9bfbd1e6647) -> [float speed, Image target, Corners corners, uint count, Totals totals]
 "#include \"baseclasses/GpuLayout.glsl\"\nlayout(set = 1, binding = 0) uniform Pass {\n  vec4 tint;\n  Texture picture;\n} pass;\n" -> [vec4 tint, Texture picture]

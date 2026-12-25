@@ -3,6 +3,7 @@
 #include "contracts/Relation.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Paths.h"
 #include "Boxes.h"
 #include "Hover.h"
 #include "Layers.h"
@@ -54,7 +55,7 @@ Asked path_asked(VP::Cook &frame, const Level &level, const std::filesystem::pat
   const VP::View *const view = level.of_folder() ? nullptr : frame.view(level.shown());
   if (view && path.lexically_normal() == view->file.lexically_normal())
     return {"manifest", typed_path(path)};
-  if (!folder_named(frame.files(), path))
+  if (!listed_folder(frame.files(), path))
     return {"file", typed_path(path)};
   const std::vector<std::string> names = frame.files().list(path.string());
   const bool project =
