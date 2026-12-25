@@ -1,0 +1,72 @@
+#include "Operations.h"
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in; // each invocation every pixel this many from its own
+
+layout(set = 1, binding = 0) uniform Pass {
+  uint by;        // from its C++: the operation, as Operations.h numbers them
+  float amount;   // a param: how much of it counts
+  Texture first;  // connections: the images it blends, in this order; one no connection
+  Texture second; // brings is left out
+  Texture third;
+  Texture fourth;
+  Image canvas;   // a connection: to the next effect, or what shows it
+} pass;
+
+const float least = 0.001; // what divides, so black divides as nearly black does
+
+// "So we, being many, are one body in Christ, and every one members one of another."
+// Romans 12:5
+
+vec3 worked(vec3 below, vec4 layer) {
+  switch (pass.by) {
+  case by_add:
+    return below + layer.rgb;
+  case by_subtract:
+    return below - layer.rgb;
+  case by_multiply:
+    return below * layer.rgb;
+  case by_divide:
+    return below / max(layer.rgb, vec3(least));
+  case by_min:
+    return min(below, layer.rgb);
+  case by_max:
+    return max(below, layer.rgb);
+  case by_screen: // light past white stays, which 1 - (1 - a) * (1 - b) would darken
+    return below + layer.rgb * max(1.0 - below, vec3(0.0));
+  case by_difference:
+    return abs(below - layer.rgb);
+  default: // by_over: colors are premultiplied, as every draw blends
+    return layer.rgb + below * (1.0 - layer.a);
+  }
+}
+
+// The canvas covers what either covers, whatever the operation.
+vec4 laid(vec4 below, vec4 layer) {
+  const vec4 whole =
+      vec4(worked(below.rgb, layer), layer.a + below.a * (1.0 - layer.a));
+  const vec4 blended = mix(below, whole, pass.amount);
+  return vec4(max(blended.rgb, vec3(0.0)), clamp(blended.a, 0.0, 1.0));
+}
+
+void main() {
+  const uint inputs[] =
+      uint[](pass.first.index, pass.second.index, pass.third.index, pass.fourth.index);
+  const ivec2 size = image_size(pass.canvas);
+  const uint pixels = uint(size.x * size.y);
+  const uint threads = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
+  for (uint i = gl_GlobalInvocationID.x; i < pixels; i += threads) {
+    const ivec2 pixel = ivec2(i % uint(size.x), i / uint(size.x));
+    const vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+    vec4 color = vec4(0.0);
+    bool begun = false;
+    for (int k = 0; k < inputs.length(); ++k) {
+      if (inputs[k] == 0u)
+        continue;
+      const vec4 layer = sample_linear(Texture(inputs[k]), uv);
+      color = begun ? laid(color, layer) : layer;
+      begun = true;
+    }
+    store_rgba32f(pass.canvas, pixel, color);
+  }
+}

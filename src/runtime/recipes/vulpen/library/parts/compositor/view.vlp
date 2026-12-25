@@ -1,0 +1,20 @@
+# The compositor part: one node whose operator is Compositor; it blends up to four images
+# into one by the operation its param names and hands it on as canvas, at the window's
+# size: first, then second, third and fourth laid on it in turn. operation: over, add,
+# subtract, multiply, divide, min, max, screen or difference, worked on light rather than
+# on the bytes a window stores; amount: how much of each one laid on counts, 0 for none, 1
+# for all. Its host connects two to four images to those inputs, each stretched over the
+# canvas, and leaves the others out; for two operations, two compositors in a row. canvas
+# holds floats, so a sum past white reaches the next effect whole; below black it stops at
+# black.
+[manifest]
+version = 1
+
+# "In whom ye also are builded together for an habitation of God through the Spirit."
+# Ephesians 2:22
+
+[node "compositor"]
+invocations = 65536
+param       = operation=over
+param       = amount=1
+image       = canvas=R32G32B32A32_SFLOAT

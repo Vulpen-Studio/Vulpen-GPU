@@ -52,6 +52,7 @@ src/runtime/recipes/vulpen/library/parts/blur/view.vlp: 1 nodes, 0 connections, 
 src/runtime/recipes/vulpen/library/parts/camera/view.vlp: 1 nodes, 0 connections, words #6bc3aee59180fecc; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/changes/view.vlp: 1 nodes, 0 connections, words #d0bee0032dce3981; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/command-line/view.vlp: 1 nodes, 0 connections, words #9780261261ea9206; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/parts/compositor/view.vlp: 1 nodes, 0 connections, words #459aef446a458207; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/curves/view.vlp: 1 nodes, 0 connections, words #d882385314d67370; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/deck/view.vlp: 1 nodes, 0 connections, words #33d1c32bc3998e3f; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/declare/view.vlp: 1 nodes, 0 connections, words #dc5802a60a0f9560; kept [], read from 0 files; 0 folders no node's
