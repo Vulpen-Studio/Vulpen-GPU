@@ -193,7 +193,7 @@ private:
   void focus(std::string_view left);
   void show_asked(VP::Cook &frame);
   void fit_box(const Placed &placed);
-  // A folder box's folder, as an absolute path.
+  // A box's folder, as an absolute path: a folder's, a node's, a view's or a stray's.
   std::filesystem::path folder_of(std::size_t box) const;
   void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
   void drag(glm::vec2 to);

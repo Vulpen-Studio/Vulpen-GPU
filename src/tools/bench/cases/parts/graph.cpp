@@ -105,7 +105,9 @@ void cases(Bench &bench) {
   });
   bench.check("Graph.cpp/graph show", [](Rows &rows) {
     static constexpr Story stories[] = {
-        {"where it shows already", "graph show notes.txt; selected; graph show wip"},
+        {"where it shows already",
+         "graph show notes.txt; selected; graph show wip; selected; graph show draw; "
+         "selected; graph show inner; selected"},
         {"in a node's folder", "graph show draw/Draw.vert; selected; graph show sim"},
         {"outside the view",
          "graph show ../lib/Lib.h; selected; graph show ../README.md; graph show ../lib"},

@@ -358,7 +358,7 @@ the toggle that hands an image the pointer 7: release ->
 ## Graph.cpp/graph show
 in a node's folder 1: graph show draw/Draw.vert -> showed <here>/game/draw/Draw.vert in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw] [game: select draw]; draws 13 rects, 6 labels, 5 curves #8ada7653, 1.0000 at 328.00,216.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/draw]
 in a node's folder 2: selected -> draw
-in a node's folder 3: graph show sim -> showed <here>/game/sim in the graph; sent [ide: panel show ide.graph] [ide: param unset ide.relations folder]; draws 29 rects, 19 labels, 15 curves #987215e8, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
+in a node's folder 3: graph show sim -> showed <here>/game/sim in the graph; sent [ide: panel show ide.graph] [ide: param unset ide.relations folder] [game: select sim]; draws 29 rects, 19 labels, 15 curves #b5b58945, 1.0000 at 16.00,216.00; is at <here>/game [graph > cd ../start| - game]
 outside the view 1: graph show ../lib/Lib.h -> showed <here>/lib/Lib.h in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [game: select]; draws 3 rects, 1 labels, 0 curves #b5a08f43, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
 outside the view 2: selected -> nothing is selected
 outside the view 3: graph show ../README.md -> showed <here>/README.md in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>] [game: select repo/README.md]; draws 12 rects, 11 labels, 10 curves #1cfec767, 1.0000 at -80.00,264.00; is at <here> [graph > cd ../start| - repo]
@@ -373,7 +373,12 @@ shown, and then moved by hand 7: graph show nothere -> refused: throws runtime_e
 shown, and then moved by hand 8: graph show ../nothere/a -> refused: throws runtime_error: "<here>/nothere/a is no file or folder"
 where it shows already 1: graph show notes.txt -> showed <here>/game/notes.txt in the graph; sent [ide: panel show ide.graph] [game: select /notes.txt]; draws 23 rects, 14 labels, 15 curves #d949a576, 1.0000 at 328.00,24.00; is at <here>/game [graph > cd ../start| - game]
 where it shows already 2: selected -> <here>/game/notes.txt
-where it shows already 3: graph show wip -> showed <here>/game/wip in the graph; sent [ide: panel show ide.graph]; draws 29 rects, 19 labels, 15 curves #a98fbb29, 1.0000 at 100.00,138.00
+where it shows already 3: graph show wip -> showed <here>/game/wip in the graph; sent [ide: panel show ide.graph] [game: select wip]; draws 29 rects, 19 labels, 15 curves #54e9a9c7, 1.0000 at 172.00,228.00
+where it shows already 4: selected -> wip
+where it shows already 5: graph show draw -> showed <here>/game/draw in the graph; sent [ide: panel show ide.graph] [game: select draw]; draws 17 rects, 12 labels, 15 curves #8ed4c3d6, 1.0000 at -128.00,204.00
+where it shows already 6: selected -> draw
+where it shows already 7: graph show inner -> showed <here>/game/inner in the graph; sent [ide: panel show ide.graph] [game: select inner]; draws 23 rects, 14 labels, 15 curves #d0621a18, 1.0000 at 328.00,96.00
+where it shows already 8: selected -> inner
 
 ## Graph.cpp/its params
 an area and a font 1: area 400,300 -> ; draws 29 rects, 19 labels, 15 curves #da3f7f9a, 0.6377 at 9.00,47.00; is at <here>/game [graph > cd ../start| - game]

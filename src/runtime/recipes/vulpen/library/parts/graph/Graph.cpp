@@ -745,16 +745,15 @@ void Graph::fit_box(const Placed &placed) {
   _pan_zoom.pan = glm::round(room / 2.0f - centre * _pan_zoom.zoom);
 }
 
-// The box a level shows a thing in: a node's or a view's by its name, a folder's or a
-// file's by its path, and a file paired with its header by the header's box, which
-// shows it in a row; no_box for none.
+// The box a level shows a thing in: a node's or a view's by its name or its folder's
+// path, a folder's or a file's by its path, and a file paired with its header by the
+// header's box, which shows it in a row; no_box for none.
 std::size_t Graph::box_of(std::string_view left) const {
-  const bool folders = !_relations->folder.empty();
-  const auto names = [&](const std::filesystem::path &file) {
-    return !file.empty() && same_place(file, left);
+  const auto names = [&](const std::filesystem::path &path) {
+    return !path.empty() && same_place(path, left);
   };
   for (std::size_t at = 0; at < _boxes.boxes.size(); ++at)
-    if ((folders ? same_place(folder_of(at), left) : _boxes.boxes[at].name == left) ||
+    if (_boxes.boxes[at].name == left || names(folder_of(at)) ||
         names(_boxes.boxes[at].opens) ||
         std::ranges::any_of(rows_in(_boxes, at), names, &BoxRow::opens))
       return at;
@@ -793,7 +792,15 @@ std::string Graph::line_name(std::size_t at) const {
 }
 
 std::filesystem::path Graph::folder_of(std::size_t box) const {
-  return folder_path(_relations->top, _boxes.boxes[box].name);
+  const Box &shown = _boxes.boxes[box];
+  if (!_relations->folder.empty())
+    return folder_path(_relations->top, shown.name);
+  if (!shown.view)
+    return _base / VP::path_of(shown.name);
+  for (const BoxRow &row : rows_in(_boxes, box))
+    if (!row.opens.empty())
+      return row.opens.parent_path(); // where its manifest is
+  return {};
 }
 
 // The tab names the view, which shows from home. A selection in another view goes, and
