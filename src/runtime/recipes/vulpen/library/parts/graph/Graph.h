@@ -18,6 +18,7 @@
 #include "Boxes.h"
 #include "Code.h"
 #include "Covered.h"
+#include "Drawing.h"
 #include "Eye.h"
 #include "Heat.h"
 #include "Hover.h"
@@ -162,12 +163,6 @@ private:
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
   void follow_panes(VP::Cook &frame);
-  void write(VP::Cook &frame, glm::uvec2 cell);
-  void
-  write_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written, std::size_t at) const;
-  void write_corners(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
-  void write_select_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
-  void write_previews(VP::Cook &frame);
   void preview_code(VP::Call &call);
   std::string file_in_view(VP::Call &call,
                            const std::filesystem::path &folder,
@@ -177,23 +172,9 @@ private:
   bool makes(VP::Call &call, std::string_view shown, std::string_view image) const;
   void send_previews(VP::CommandPort &commands,
                      const std::vector<std::string> &previewed) const;
-  void write_code(std::span<const CodeRow> code,
-                  glm::vec2 text,
-                  glm::uvec2 cell,
-                  const VP_VIEW::Rect &room,
-                  Labels &written) const;
   bool on_interacting(glm::vec2 point) const;
   void hand(VP::Cook &frame);
   void pan_image(glm::vec2 to);
-  void write_labels(VP::Cook &frame, glm::uvec2 cell);
-  void write_row(glm::vec2 at,
-                 std::string_view row,
-                 std::uint32_t role,
-                 glm::uvec2 cell,
-                 const VP_VIEW::Rect &room,
-                 std::span<const VP_VIEW::Rect> over,
-                 Labels &written) const;
-  void write_curves(VP::Cook &frame);
   // Where what the level shows lies on screen, as the eye is now.
   Sight sight() const;
   void write_tip();
@@ -202,9 +183,6 @@ private:
   // The curves near enough a point on screen, where no box lies; none while a drag goes
   // on.
   void curves_under(glm::vec2 point);
-  bool hovered(std::size_t end) const;
-  bool layer_shown(std::size_t end) const;
-  float corner(std::span<const glm::vec2> way, std::size_t at) const;
   VP_VIEW::Rect select_box(glm::vec2 from) const;
 
   const VP_VIEW::Rect *_area = nullptr;
@@ -249,19 +227,13 @@ private:
   // The first's folder param, as its bind read the view: where cd typed there moved it,
   // which the tab's words count from, as that terminal runs them; empty for none.
   std::string _prompt_own;
-  VP_VIEW::Place *_place = nullptr;  // where it is, which its tab and the panels name
-  VP_VIEW::Place *_here = nullptr;   // the last's: where the graph lines act on is
-  std::string _placed;               // the folder asked as the place last followed it
-  VP::Upload<VP_VIEW::Rect> _ground; // its area, which its own shaders draw lines on
+  VP_VIEW::Place *_place = nullptr; // where it is, which its tab and the panels name
+  VP_VIEW::Place *_here = nullptr;  // the last's: where the graph lines act on is
+  std::string _placed;              // the folder asked as the place last followed it
   VP::Value<glm::vec2> _pan;
   VP::Value<float> _zoom;
   VP::Value<float> _spacing; // the ground's lines', which the boxes snap to
-  VP::Upload<VP_VIEW::Rect> _rects;
-  VP::Upload<VP_VIEW::Label> _labels;
-  VP::Upload<VP_VIEW::Character> _characters;
-  VP::Upload<VP_VIEW::Curve> _curves;
-  // What each node's box shows of the image its node makes, behind its rows.
-  VP::Upload<VP_VIEW::Preview> _previews;
+  Drawing _drawing;
   VP_VIEW::Items *_tabs = nullptr;
   // A layer each, a kind of cost each, manhattan and extras, along the graph's bottom
   // edge.
@@ -270,7 +242,7 @@ private:
   VP_VIEW::Items *_tip = nullptr;
   VP_VIEW::Rect *_tip_place = nullptr;
   // The curves the pointer is over, by end, each with how near, the nearest first.
-  std::vector<std::pair<float, std::size_t>> _hovered_curves;
+  std::vector<Near> _hovered_curves;
   std::size_t _hovered_more = no_box; // a box whose row for the rest the pointer is over
   Heating _heating; // what the boxes show the cost of, and what each costs this frame
   Shown _layers = every_layer; // as its relations param names them
@@ -286,14 +258,7 @@ private:
   const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
   std::vector<std::string> _closing; // the views the last delete closed, as named then
   std::size_t _closing_done = 0;     // and what undo held then
-  // By place in the order drawn, what of the boxes drawn after a box hides it, kept so a
-  // frame allocates nothing for them.
-  std::vector<VP_VIEW::Rect> _covers;
-  std::vector<VP_VIEW::Rect> _over;
-  std::string _title; // a box's title as its width shows it, kept so a frame allocates
-                      // none
-  std::string _more;  // and a box's row standing for the rest, as it counts them
-  Places _places;     // where a person put the boxes, and the file keeping that
+  Places _places;         // where a person put the boxes, and the file keeping that
   std::size_t _lines = 0; // the lines undo could take back as this frame's cook began
   Eye _eye;
   std::optional<Grab> _grab;

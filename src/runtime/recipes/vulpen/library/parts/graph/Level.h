@@ -5,6 +5,7 @@
 #include "Arranged.h"
 #include "Boxes.h"
 #include "Covered.h"
+#include "Layers.h"
 #include "Layout.h"
 #include "Stateless.h"
 
@@ -134,6 +135,12 @@ public:
 
   const Placed &placed(std::size_t at) const {
     return _layout.placed()[at];
+  }
+
+  // Whether a curve's layer shows, by its end, of the layers given: a layer hidden hides
+  // its curves alone, so no box moves as a layer turns.
+  bool shows(std::size_t end, Shown layers) const {
+    return (layers & bit_of(_boxes.ends[end].layer)) != 0;
   }
 
   // The font's cell the boxes are laid out in.
