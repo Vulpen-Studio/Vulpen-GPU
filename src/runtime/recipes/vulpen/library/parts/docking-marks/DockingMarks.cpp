@@ -42,9 +42,10 @@ constexpr std::uint32_t frame_rects = 4;
 constexpr std::int32_t focus_ring = 2;
 constexpr float focus_fade = 0.5f;
 // A panel with no strip has no frame, as what it holds draws its own: the one holding the
-// node in focus, while another shows, gets a line this many pixels high in the accent
-// along its top instead, as of two desks beside each other the current one, along the
-// menubar's lower edge.
+// node in focus, while another shows, gets a line in the accent along its top instead, as
+// of two desks beside each other the current one. It fills the seam above the panel, the
+// menubar's divider or another desk's, so it is as high as the line of a menubar's button
+// and covers nothing the panel shows; this many pixels inside the panel where no seam is.
 constexpr std::uint32_t top_line = 2;
 constexpr std::string_view close_text = "x";
 constexpr std::string_view plus_text = "+";
@@ -92,6 +93,28 @@ VP_VIEW::Rect focus_around(const VP_VIEW::Rect &area,
         from[along] = start[along] + spare / 2;
     }
   return {.offset = from, .extent = glm::uvec2(to - from)};
+}
+
+// Where the line along a panel's top goes: the seam that ends where the panel begins, as
+// far as the panel is wide, or the panel's own first pixels where none does.
+VP_VIEW::Rect line_over(const VP_VIEW::Rect &area,
+                        const VP_VIEW::Rect &parting,
+                        std::span<const VP_VIEW::Rect> seams) {
+  const std::int32_t left = area.offset.x;
+  const std::int32_t right = left + static_cast<std::int32_t>(area.extent.x);
+  const auto above = [&](const VP_VIEW::Rect &seam) {
+    return seam.extent.y != 0 &&
+           seam.offset.y + static_cast<std::int32_t>(seam.extent.y) == area.offset.y &&
+           seam.offset.x <= left &&
+           seam.offset.x + static_cast<std::int32_t>(seam.extent.x) >= right;
+  };
+  const auto over = std::ranges::find_if(seams, above);
+  const VP_VIEW::Rect *const seam = above(parting)        ? &parting
+                                    : over != seams.end() ? &*over
+                                                          : nullptr;
+  return {.offset = {left, seam ? seam->offset.y : area.offset.y},
+          .extent = {area.extent.x, seam ? seam->extent.y : top_line},
+          .role = VP_VIEW::role("accent")};
 }
 
 // Draws what a docking part marks its panels with, over them, from the seats that part
@@ -155,9 +178,8 @@ class DockingMarks final : public VP::Operator {
     } else if (framed && std::ranges::count_if(seated, [](const VP_VIEW::Seated &each) {
                            return each.area.extent.x != 0 && each.area.extent.y != 0;
                          }) > 1)
-      rects[written++] = {.offset = seated[*framed].area.offset,
-                          .extent = {seated[*framed].area.extent.x, top_line},
-                          .role = VP_VIEW::role("accent")};
+      rects[written++] =
+          line_over(seated[*framed].area, _seats->parting.seam, _seats->seams);
     if (_pointed->drop)
       written += drop_at(rects.subspan(written), *_pointed->drop);
     const bool tipped = !_pointed->tip.empty();
