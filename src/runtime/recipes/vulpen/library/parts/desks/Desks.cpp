@@ -127,9 +127,10 @@ class Desks final : public VP::Operator {
     _name = node.name();
     _view = node.view_name();
     _view_tab = node.command("view tab <value>",
-                             "shows the project of the menubar's project tab the number "
-                             "counts to, from 1 at the left, as a press on the tab does; "
-                             "alt+1 to alt+4 send it for the first four");
+                             "shows the desk of the menubar's project tab the number "
+                             "counts to, from 1 at the left, or with 0 the start view's, "
+                             "alone, as a press on the tab does: desks beside it go back "
+                             "to their tabs; alt+1 to alt+4 send it for the first four");
     const std::filesystem::path folder = node.view().file.parent_path();
     const auto files = [&](std::string_view param) {
       std::vector<Lines> read;
@@ -247,25 +248,28 @@ class Desks final : public VP::Operator {
   }
 
   // The project of the project tab a number counts to, from 1 at the menubar's left, as
-  // the tabs list them, switched to as a press on the tab does, which sends this line;
-  // refused naming the numbers there are tabs for. The keys go to its desk with the
-  // switch, as the keys part hands on those that came after the press only at the next
-  // frame, which shows the desk: a focus line from the cook that sees the switch would
-  // come a frame after them.
+  // the tabs list them, or with 0 the start view, switched to as a press on the tab does,
+  // which sends this line; refused naming the numbers there are tabs for. Its desk shows
+  // alone: those beside it go back among the others first, each as a drag back would put
+  // it, which leaves one already among them as it is, so a drag alone lays desks beside
+  // each other, and a press into one there keeps them so. The keys go to its desk with
+  // the switch, as the keys part hands on those that came after the press only at the
+  // next frame, which shows the desk: a focus line from the cook that sees the switch
+  // would come a frame after them.
   void show_tab(VP::Call &call, std::string_view word) const {
     std::size_t number = 0;
     const auto [end, error] =
         std::from_chars(word.data(), word.data() + word.size(), number);
-    if (error != std::errc() || end != word.data() + word.size() || number == 0)
+    if (error != std::errc() || end != word.data() + word.size())
       throw std::runtime_error(std::format(
           "view tab takes the number of a project tab, counted from 1 at the menubar's "
-          "left: {} is none",
+          "left, or 0 for the start view's: {} is none",
           word));
     std::vector<const Desk *> tabs;
     for (const Desk &desk : _desks)
       if (project(desk))
         tabs.push_back(&desk);
-    if (tabs.empty())
+    if (number != 0 && tabs.empty())
       throw std::runtime_error("the menubar shows no project tab, as no project is "
                                "hosted: view load <project> hosts one");
     if (number > tabs.size())
@@ -277,13 +281,23 @@ class Desks final : public VP::Operator {
                     "shows one",
                     tabs.size(),
                     tabs.size()));
-    const std::string &view = tabs[number - 1]->view;
-    call.commands().send(std::format("view switch {}", view));
-    give_keys(*call.view(_view), call.commands(), *tabs[number - 1]);
+    // The start view's desk is none before the first frame's cook, which brings it.
+    const Desk *const shown = number == 0 ? desk_for("") : tabs[number - 1];
+    const std::string seat = seat_of(*call.view(_view));
+    for (const Desk &desk : _desks)
+      call.commands().send(
+          std::format("{}: panel move {}.{} {} middle", _view, _name, desk.name, seat));
+    call.commands().send(number == 0 ? std::string(switch_line)
+                                     : std::format("{} {}", switch_line, shown->view));
+    if (shown)
+      give_keys(*call.view(_view), call.commands(), *shown);
     call.reply(
-        std::format("switched to {}, the menubar's project tab {}: lines go to it now",
-                    view,
-                    number));
+        number == 0
+            ? std::string("switched to the start view: lines go to it now")
+            : std::format(
+                  "switched to {}, the menubar's project tab {}: lines go to it now",
+                  shown->view,
+                  number));
   }
 
   // The projects the last run left hosted, from the start view's hosted.log, and the one
@@ -1585,14 +1599,15 @@ class Desks final : public VP::Operator {
   // A tab each desk, at the end of the strip that shows them, so they stay in view:
   // filled in the accent's color while its desk shows, as edit is while on, its label
   // blue while another does, as one of them is on. First the start view's, named for its
-  // folder, as cli, switched to by view switch, so the desk a person started in never
+  // folder, as cli, switched to by view tab 0, so the desk a person started in never
   // hides behind the projects; it never closes, as the window is theirs. Then the GUI's
   // own, named for its view, as ide, while it shows: its close mark sends view switch,
   // back to the start view's, which hides the tab and keeps the desk as it was, changes
   // and all, for view switch to its view, as a press into its box in the graph sends, to
   // show again. Then a project's each, whose press switches to its view by view tab,
   // which gives its desk the keys at once; its close mark closes the project, as the desk
-  // is the project's, and a drag of it out of the strip moves the desk, which it grabs.
+  // is the project's. A press on the start view's or a project's shows its desk alone,
+  // and a drag of it out of the strip moves the desk, which it grabs.
   void name_tabs() {
     if (std::exchange(_tabs_named, true))
       return;
@@ -1609,8 +1624,9 @@ class Desks final : public VP::Operator {
       if (desk.view.empty())
         _tabs->push_back(
             {.label = _start,
-             .command = std::string(switch_line),
+             .command = "view tab 0",
              .current = desk.name == _shown,
+             .grab = std::format("panel move grab {}.{}", _name, desk.name),
              .toggles = true,
              .role = desk.name == _shown ? std::nullopt : std::optional(hosted_role),
              .end = true});

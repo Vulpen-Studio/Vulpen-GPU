@@ -729,6 +729,12 @@ NEAR = 0.0005
 # The triangle's desk moved left of the cli's in the room with a share under a
 # thousandth: the room's new dock keeps a thousandth, as 0.000 would hide that desk.
 SHARED = "ide: panel move ide.desks.triangle ide.desks.cli left 0.0004"
+# A press on a desk's tab, by the line it sends, shows that desk alone, whichever of the
+# two a drag put beside the other: the lines, and the desks laid beside another after each.
+ALONE = {SHARED: 1, "view tab 0": 0,
+         "ide: panel move ide.desks.cli ide.desks.triangle right": 1, "view tab 1": 0}
+LAYING = "ide: panel lines ide.room.desks-panel"
+LAID_BESIDE = re.compile(r"panel move ide\.desks\.\S+ ide\.desks\.\S+ \w+")
 ROOM_DOCK = re.compile(r"^ide: node add ide\.room\.dock\d* recipe=dock "
                        r".*\bsplit\.ratio=(\S+)$", re.M)
 
@@ -943,6 +949,35 @@ def frames(going: Run, folder: Path, count: int) -> None:
                          + "\n".join(going.problems))
             time.sleep(0.01)
         sync.unlink()
+
+
+def beside(folder: Path, lines: list[str]) -> list[int]:
+    """How many desks lie beside another after each line, as the room's docking lays them
+    out: the start view's desk and the triangle's, each line typed some frames in."""
+    script = folder / "beside.txt"
+    script.write_text("\n".join([IGNORED, *desk(), f"view load {TRIANGLE}",
+                                 *desk(TRIANGLE.name)]) + "\n", encoding="utf-8")
+    for path in DESKS:
+        path.unlink(missing_ok=True)
+    going = Run(sys.argv[1], [CLI, IDE, "--fps", 0, "--log", "info", "--source", script],
+                headless=False, listen=True, typed=True)
+    counts = []
+    for line in lines:
+        frames(going, folder, LATER)
+        going.type(line)
+        frames(going, folder, LATER)
+        going.type(LAYING)
+        going.type("view list")  # whose first row, the start view's, ends the answer
+        said = ""
+        counts.append(0)
+        while not said.startswith(": "):
+            said = going.wait_for("", FRAME_S)
+            counts[-1] += bool(LAID_BESIDE.match(said))
+    going.stop()
+    if going.problems:
+        sys.exit("ide: expected the desks to go beside each other and back, got:\n"
+                 + "\n".join(going.problems))
+    return counts
 
 
 def started(folder: Path, name: str, lines: list[str]) -> dict[str, float]:
@@ -1219,6 +1254,9 @@ def test() -> None:
         if [float(ratio) for ratio in ROOM_DOCK.findall(logged)] != [0.001]:
             sys.exit(f"ide: expected {SHARED} to seat the room's new dock at 0.001, "
                      f"got the log\n{logged}\nand:\n{said}")
+        if (laid_out := beside(folder, list(ALONE))) != list(ALONE.values()):
+            sys.exit(f"ide: expected a desk's tab to show it alone, so {ALONE} desks beside "
+                     f"another after each line, got {laid_out}")
         performed = drive(folder, "performed view", PERFORM)
         if "{!!!}" in performed:
             sys.exit(f"ide: expected the chord to give the triangle the window, got:\n"
