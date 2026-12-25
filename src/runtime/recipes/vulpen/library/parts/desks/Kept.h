@@ -84,6 +84,13 @@ std::string_view kept_for(std::string_view text) {
   return rest.substr(0, rest.find('\n'));
 }
 
+// What a desk's file holds of the desk as it stands: all before the lines of the panels
+// left out, which another run takes from this file, or from the desk's files of lines
+// once those changed, whose order is another.
+std::string_view standing(std::string_view text) {
+  return text.substr(0, text.find(waiting_head));
+}
+
 // A line of a file with the desk's name and its view's for each mark in it.
 std::string marked(std::string_view line, std::string_view desk, std::string_view view) {
   std::string text;

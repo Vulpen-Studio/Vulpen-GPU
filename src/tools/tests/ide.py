@@ -112,8 +112,12 @@ leaves them. A replay of the first two's logs must lay the docks out as the runs
 (V08). One more moves the triangle's desk left of the cli's by a share under a
 thousandth, and the log it saves must seat the room's new dock at a thousandth, as 0
 would hide the desk. Two more hide panels, by panel hide and by a maximize, and a start
-after each, from the desk it kept, must give them back as large as they were. No node of any run may stop, as one whose menu.ini or keymap is not
-as its top says would.
+after each, from the desk it kept, must give them back as large as they were. One lays
+its desk from a copy of docks.log, closes the tree's panel, writes a comment into the copy
+and quits to restart: the desk is laid anew from the changed file, as after a pull while a
+session ran, and must come without the panel closed and with the output's, which has no
+picture to show, still hidden, as a new start lays it. No node of any run may
+stop, as one whose menu.ini or keymap is not as its top says would.
 The zoom a person keeps in the library's font folder, and the panels as they left them
 beside the ide's manifest, are set aside while it runs, and put back after; every run
 but those starts from the desk's files of panels. Each run's script first sends window pointer
@@ -708,6 +712,13 @@ STARTED = [("hidden", [f"ide: panel hide {DESK}.terminal-panel",
                           f"ide: panel maximize {DESK}.graph-panel"],
             [f"ide: panel maximize {DESK}.graph-panel"], {**LAID, "side": 1.0}),
            ("copied", COPIED, [BACK], LAID)]
+# A kind let go, then the desk laid anew from files of lines that changed, as it says.
+DOCKS_FILE = "docks.log"
+CLOSING = f"ide: panel close {DESK}.tree-panel"
+RELAID = "changed, so it comes as they have it"
+WAITING = "# The lines of the panels left out"  # in a desk's file, before those that wait
+TREE_PANEL = re.compile(r"^node add ide\.desks\.\{desk\}\.tree-panel ", re.M)
+OUTPUT_HID = re.compile(r"^node add ide\.desks\.\{desk\}\.side .*split\.hides=second", re.M)
 LATER = 4  # frames at least before each later line, so a fit that waited came
 FRAME_S = 60  # seconds a frame may take, a log save showing it ran
 # The replay's docks may land a thousandth apart from the run's, as each ratio is sent
@@ -974,6 +985,36 @@ def lived(folder: Path, name: str, setup: list[str], lines: list[str],
     return docks(), saved
 
 
+def relaid(folder: Path) -> str:
+    """The desk kept by a run that closed the tree's panel and restarted once a file of
+    lines its desk comes from changed: a copy, as no run writes the ide's own files, which
+    the desks part's param names in that one's place."""
+    copied = folder / DOCKS_FILE
+    shutil.copyfile(IDE.parent / DOCKS_FILE, copied)
+    files = re.search(r"^param\s*=\s*files=(\S+)$", IDE.read_text(encoding="utf-8"), re.M)
+    script = folder / "relaid.txt"
+    script.write_text(f"{IGNORED}\nide: param set ide.desks files "
+                      f"{files.group(1).replace(DOCKS_FILE, str(copied))}\n",
+                      encoding="utf-8")
+    for path in DESKS:
+        path.unlink(missing_ok=True)
+    going = Run(sys.argv[1], [CLI, IDE, "--fps", 0, "--log", "info", "--source", script],
+                headless=False, listen=True, typed=True)
+    frames(going, folder, LATER)
+    going.type(CLOSING)
+    frames(going, folder, LATER)
+    with copied.open("a", encoding="utf-8") as file:
+        file.write("# changed while a session ran\n")
+    going.type("quit restart")
+    going.wait_for(RELAID, SWAP_TIMEOUT)
+    frames(going, folder, LATER)
+    going.stop()
+    if going.problems:
+        sys.exit("ide: expected a restart onto changed files of lines to take every line, "
+                 "got:\n" + "\n".join(going.problems))
+    return DESKS[0].read_text(encoding="utf-8") if DESKS[0].exists() else ""
+
+
 def replayed(name: str, saved: Path) -> dict[str, float]:
     """The docks a run of the log saved leaves, from the desk's files of panels too."""
     for path in DESKS:
@@ -1123,6 +1164,11 @@ def test() -> None:
             if not alike(laid, ratios):
                 sys.exit(f"ide: expected a start after the {name} run to give back what it "
                          f"hid as it was, the docks at {ratios}, got {laid}")
+        laid = relaid(folder)
+        if TREE_PANEL.search(laid.split(WAITING)[0]) or not OUTPUT_HID.search(laid):
+            sys.exit(f"ide: expected a desk laid anew at a restart to leave out the tree's "
+                     f"panel, closed before it, and to hide the output's, got the desk\n"
+                     f"{laid}")
         behind = [f"view load {TRIANGLE}", *desk(TRIANGLE.name)]
         before, _ = lived(folder, "behind unshown", behind, [], [*SHOWN[:2], SWITCHED])
         for name, setup, lines, later in (("undid", [], UNDID, []),

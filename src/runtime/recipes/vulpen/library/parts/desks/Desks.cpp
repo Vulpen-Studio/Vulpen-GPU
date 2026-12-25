@@ -1181,7 +1181,8 @@ class Desks final : public VP::Operator {
       if (desk.laid.empty()) {
         const std::string kept(kept_for(desk.saved));
         const std::string now = fingerprint_of(frame, desk.view);
-        const bool same = !kept.empty() && under(kept) == desk.saved;
+        // A panel left out waits by the files as they are now, so its lines say nothing.
+        const bool same = !kept.empty() && standing(under(kept)) == standing(desk.saved);
         desk.laid = same ? kept : now;
         // The run before laid this very desk from files that changed since, and a
         // restart carried it as it ran: with the old lines' wiring, which the parts as
