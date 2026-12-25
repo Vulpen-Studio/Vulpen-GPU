@@ -1,3 +1,5 @@
+// Longer than a file should be (CPP12): one engine file's cases, which one bench
+// builds, and a split would be a bench of its own.
 #include "runtime/Views.cpp"
 
 #include "baseclasses/Passes.h"
@@ -774,6 +776,26 @@ void cases(Bench &bench) {
             "view close raster",
             "view close force raster"});
   });
+  // A forced close the views refuse, as a recipe of the host is broken on disk since,
+  // puts no file back: once the recipe is whole a plain close still names the file no
+  // save kept, and the forced one goes on.
+  bench.check("Views.cpp/frames, a forced close refused", [](Rows &rows) {
+    const std::string join = "recipes/vulpen/library/parts/join/view.vlp ";
+    framed(rows,
+           {"recipes/custom/app/view.vlp=[manifest]\nversion = 1\n\n[node \"a\"]\n"
+            "recipe = join\n"},
+           {"view add raster ../triangle/view.vlp",
+            "raster: param set triangle frames_per_turn 300",
+            "#write " + join + "[manifest",
+            "view close force raster",
+            "#aside",
+            "#write " + join + "[manifest]\nversion = 1\n\n[node \"join\"]\n",
+            "view close raster",
+            "view close force raster"},
+           Level::error,
+           {"join"},
+           "recipes/custom/app/view.vlp");
+  });
   // No line gives the last node reading the terminal other code to run, nor removes it;
   // its other words are the person's to set, and another reading it too frees them all.
   bench.check("Views.cpp/frames, the last node reading the terminal", [](Rows &rows) {
@@ -975,6 +997,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, unsaved work in an order of its own",
                                "Views.cpp/frames, view close while a node holds work",
                                "Views.cpp/frames, the last node reading the terminal",
+                               "Views.cpp/frames, a forced close refused",
                                "Views.cpp/frames, a reload after a live build",
                                "Views.cpp/frames, an app's manifest read again",
                                "Views.cpp/frames, apps alone and pictures of a person's",

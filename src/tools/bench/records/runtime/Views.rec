@@ -57,6 +57,18 @@ the device goes -> done
 10 view list -> ": <here>/wave/view.vlp, current\n"; views start [wave probe] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (455 characters, hash da34b46f9cb3f090)
 the device goes -> done
 
+## Views.cpp/frames, a forced close refused
+00 started; rebuilt false, pulled false; views start [a] runs 1 of 1; passes none
+01 view add raster ../triangle/view.vlp -> "hosts view raster, from <here>/triangle/view.vlp\n"; rebuilt true, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+02 raster: param set triangle frames_per_turn 300 -> "set triangle's frames_per_turn to 300\n"; rebuilt true, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+03 #write recipes/vulpen/library/parts/join/view.vlp "[manifest"; rebuilt false, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+04 view close force raster -> ""; logged "{!!!} app/view.vlp:4: node a: <here>/recipes/vulpen/library/parts/join/view.vlp:1: a section header ends in ]"; rebuilt false, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+05 #aside -> view add raster triangle/view.vlp | raster: param set triangle frames_per_turn 300; rebuilt false, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+06 #write recipes/vulpen/library/parts/join/view.vlp "[manifest]\nversion = 1\n\n[node \"join\"]\n"; rebuilt false, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+07 view close raster -> ""; logged "{!!!} view close raster would lose what no view save kept: view.... undo takes back" (162 characters, hash c8a9295e82084816); rebuilt false, pulled false; views start [a] runs 1 of 1; raster [triangle] runs 1 of 1; passes draw 3 r1 w0 into window
+08 view close force raster -> "closed view raster, its files put back as its last view save left them\n"; rebuilt true, pulled false; views start [a] runs 1 of 1; passes none
+the device goes -> done
+
 ## Views.cpp/frames, a reload after a live build
 00 started; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; passes dispatch 16 r1 w1, dispatch 1 r1 w1
 01 view add raster ../triangle/view.vlp -> "hosts view raster, from <here>/triangle/view.vlp\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; passes dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
