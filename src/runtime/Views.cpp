@@ -675,6 +675,9 @@ bool Views::rests(const Hosted &hosted, const Unread &unread) const {
   // go into it, as the ide's, so no read of one could keep it awake (F-412).
   if (hosted.into == Schedule::Into::window)
     return false;
+  // Asleep it would miss the key or the button let go, and hold it from then on.
+  if (hosted.schedule->pressed())
+    return false;
   const auto presenting = [&](const std::unique_ptr<Hosted> &other) {
     return other.get() != &hosted && !other->removed && other->parent == hosted.parent &&
            presents(*other);

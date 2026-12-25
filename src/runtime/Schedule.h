@@ -125,6 +125,9 @@ public:
   // and it hands on no work and no draws, so the passes are gathered again as it changes.
   void rest(bool rests);
   bool resting() const;
+  // Whether a node of the view read a key or a button pressed, handed the pointer, that
+  // is not let go yet (Ports::pressed_in): the view rests only once it read that too.
+  bool pressed() const;
   // Its view closed in the middle of a frame, as by a line a node's cook runs: its nodes
   // cook no more and their commands go at once, as each reads its own view, gone now,
   // until the rebuild before the next frame drops the schedule.

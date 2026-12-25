@@ -86,7 +86,8 @@ public:
   // a view beside it presents views, as the ide presents the projects, and no connection
   // taking its window was read the frame before, as a project no deck shows, or one
   // whose every picture had no room, in a hidden panel; or while the view hosting it
-  // rests. One with no such view beside it, as a project the cli alone hosts, never rests
+  // rests; but not while a key or a button it read pressed is held, whose end it reads
+  // too. One with no such view beside it, as a project the cli alone hosts, never rests
   // (V07). A view that shows an image in its window's place (view show) runs only what
   // that image needs, and the views taking its window sample it there; rebuilt: the
   // schedules are new, so each takes that again. A view previewed by another, as a

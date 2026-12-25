@@ -232,6 +232,51 @@ void cases(Bench &bench) {
       rig.ports.hand_pointer("game", "v", "menu.items.a", shown);
       rig.commands.run("input pointer 400 300");
       frame("handed over a picture, the pointer past it");
+      // A button let go reaches who read it pressed: before a menu took the hold, in it,
+      // or handed the pointer, which no hold keeps from it (F-436).
+      frame("let go, all buttons down still");
+      rig.commands.run("input button up left");
+      rig.commands.run("input button up middle");
+      rig.commands.run("input button up right");
+      frame("no hold, all let go");
+      rig.commands.run("input button down left");
+      frame("pressed with no hold");
+      rig.commands.run("input button down right");
+      rig.ports.hold_pointer("v", "all");
+      frame("pressed under a hold of the whole view");
+      rig.commands.run("input button down middle");
+      rig.commands.run("input button up left");
+      rig.commands.run("input button up right");
+      rig.ports.hold_pointer("v", "menu.items.a");
+      frame("under a menu's hold, both let go");
+      rig.commands.run("input button up middle");
+      rig.ports.hold_pointer("v", "menu.items.a");
+      frame("under a menu's hold, what was pressed in it let go");
+      const auto game = [&](std::string_view what) {
+        rig.ports.frame();
+        const std::string reads = rig.read("game", "a", false);
+        text +=
+            std::format("{}: game, drawn into an image, reads {}; it holds a press {}, "
+                        "v {}\n",
+                        what,
+                        reads,
+                        rig.ports.pressed_in("game"),
+                        rig.ports.pressed_in("v"));
+      };
+      rig.commands.run("input button down left");
+      rig.commands.run("input key down w");
+      rig.ports.hand_pointer("game", "v", "menu.items.a", shown);
+      game("pressed handed");
+      rig.commands.run("input button down right");
+      rig.ports.hold_pointer("v", "all");
+      game("held by v alone, another pressed");
+      rig.commands.run("input button up right");
+      rig.commands.run("input button up left");
+      rig.ports.hold_pointer("v", "all");
+      game("held by v alone, both buttons let go");
+      rig.commands.run("input key up w");
+      rig.ports.hold_pointer("v", "all");
+      game("held by v alone, the key let go");
       rig.ports.unread("v", "a", "pointer");
       text += std::format("unread: v a pointer {}, v a keys {}\n",
                           rig.ports.was_unread("v", "a", "pointer"),

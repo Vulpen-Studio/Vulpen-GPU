@@ -1111,6 +1111,10 @@ void Schedule::check_end(const View &view,
        port_names(ports));
 }
 
+bool Schedule::pressed() const {
+  return _wiring.ports.pressed_in(_name);
+}
+
 // Each node's cook is timed, a node in error none; while the view rests, no node cooks.
 void Schedule::cook(std::uint64_t frame, double seconds, VkExtent2D resolution) {
   if (_resting)

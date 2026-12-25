@@ -215,8 +215,8 @@ std::string framed_views(Views &views) {
 // view" is what a live build reloads, the view the build tree mirrors by that name;
 // "#hold view/node what" says a node of that view holds work, as an editor its unsaved
 // file (Commands::hold), which the next line sees, as a hold lasts the frame after the
-// one it was made in; and "#wake", "#terminal", "#image", "#alone", "#connections",
-// "#connect", "#restart" and "#aside", as each says where it is read.
+// one it was made in; and "#wake", "#terminal", "#press", "#release", "#image", "#alone",
+// "#connections", "#connect", "#restart" and "#aside", as each says where it is read.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
@@ -358,6 +358,20 @@ void framed(Rows &rows,
         run->commands.hold(rest.substr(slash + 1, space - slash - 1),
                            rest.substr(space + 1),
                            rest.substr(0, slash));
+      } else if (line.starts_with("#press ")) {
+        // "#press view key": the key pressed while a node hands that view the pointer.
+        const std::size_t space = line.find(' ', 7);
+        run->ports.hand_pointer(line.substr(7, space - 7), "", "a", {});
+        run->ports.frame();
+        run->ports.add({.kind = Event::Kind::key,
+                        .down = true,
+                        .name = std::string(line.substr(space + 1))});
+        run->ports.hand_pointer(line.substr(7, space - 7), "", "a", {});
+        run->ports.frame();
+      } else if (line.starts_with("#release ")) {
+        // "#release key": let go, nothing handed the pointer now.
+        run->ports.add({.kind = Event::Kind::key, .name = std::string(line.substr(9))});
+        run->ports.frame();
       } else if (line.starts_with("#image ")) {
         // "#image from view/image, ...": each image of another view asked for the view
         // from, as a node of it does (Cook::preview), answering the slot handed or none.
@@ -653,6 +667,21 @@ void cases(Bench &bench) {
             "#read tc/screen/picture",
             "tc: disconnect show",
             "view close force tc"});
+  });
+  // A view that read a key pressed, handed the pointer, rests only once it is let go,
+  // which it reads too; a key pressed in tc, which presents it, keeps it awake no longer
+  // (F-436).
+  bench.check("Views.cpp/frames, a view at rest once its key is let go", [](Rows &rows) {
+    framed(rows,
+           {},
+           {"view add raster ../triangle/view.vlp",
+            "view add tc ../triangle-compute/view.vlp",
+            "tc: disconnect canvas",
+            "#connect tc show raster: screen.picture",
+            "#press raster s",
+            "#unread tc/screen/picture",
+            "#release s",
+            "#press tc s"});
   });
   // What the window shows does not rest (F-412). tc presents raster and holds the window,
   // as the ide does with a project; then rc, beside both, takes raster's window too, as a

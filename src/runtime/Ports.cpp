@@ -520,10 +520,10 @@ void note_held(std::vector<std::string> &down, const Event &event) {
 // What a node reads of the input but all of it as the window gave it, from one of the
 // lists frame() fills: while a node outside the one it is in holds the pointer,
 // everything but the presses and the wheel, so nothing under an open menu takes them,
-// and in another view drawn into an image not the moves either, its pointer nowhere, nor
-// the keys pressed and the text typed, which a person types into the GUI beside it; and
-// in a view handed the pointer, everything, the pointer over its window as the GUI shows
-// it.
+// and a button it read pressed before still let go; and in another view drawn into an
+// image not the moves either, its pointer nowhere, nor the keys pressed and the text
+// typed, which a person types into the GUI beside it; and in a view handed the pointer,
+// everything, the pointer over its window as the GUI shows it.
 class Ports::Filtered final : public InputPort {
 public:
   enum class Pointer : std::uint8_t { window, none, handed };
@@ -635,15 +635,31 @@ void Ports::frame() {
   _unpointed.clear();
   _handed.clear();
   if (_held.holds) {
-    std::ranges::copy_if(_events, std::back_inserter(_unheld), [](const Event &event) {
-      return event.kind != Event::Kind::button && event.kind != Event::Kind::wheel;
+    // A button let go still comes to who read it pressed, before this hold or handed the
+    // pointer, as each key does, so no drag goes on, nor a key stays held, with nothing
+    // pressed.
+    const auto ends = [&](const Event &event, auto &&read) {
+      return event.kind == Event::Kind::button && !event.down &&
+             std::ranges::any_of(_pressed, [&](const Pressed &press) {
+               return press.name == event.name && read(press.under);
+             });
+    };
+    const auto before_this = [&](const Holder &under) {
+      return !under.holds || under.view != _held.view || under.inside != _held.inside;
+    };
+    const auto in_a_view = [](const Holder &under) {
+      return !under.holds || !under.handed.empty();
+    };
+    std::ranges::copy_if(_events, std::back_inserter(_unheld), [&](const Event &event) {
+      return (event.kind != Event::Kind::button && event.kind != Event::Kind::wheel) ||
+             ends(event, before_this);
     });
-    // A key let go still comes, so a view that saw it pressed as it was handed the
-    // pointer never keeps it held.
-    std::ranges::copy_if(_unheld, std::back_inserter(_unpointed), [](const Event &event) {
-      return event.kind == Event::Kind::focus ||
-             (event.kind == Event::Kind::key && !event.down);
-    });
+    std::ranges::copy_if(
+        _events, std::back_inserter(_unpointed), [&](const Event &event) {
+          return event.kind == Event::Kind::focus ||
+                 (event.kind == Event::Kind::key && !event.down) ||
+                 ends(event, in_a_view);
+        });
   }
   if (!_held.handed.empty())
     for (const Event &event : _events) {
@@ -651,6 +667,27 @@ void Ports::frame() {
       if (event.kind == Event::Kind::pointer)
         _handed.back().at = over(_held.shown, event.at);
     }
+  for (const Event &event : _events)
+    note_pressed(event);
+}
+
+// A key or a button pressed is held until it is let go; a key's repeats change nothing.
+void Ports::note_pressed(const Event &event) {
+  if (event.kind != Event::Kind::key && event.kind != Event::Kind::button)
+    return;
+  const auto same = [&](const Pressed &press) {
+    return press.kind == event.kind && press.name == event.name;
+  };
+  if (!event.down)
+    std::erase_if(_pressed, same);
+  else if (std::ranges::none_of(_pressed, same))
+    _pressed.push_back({event.kind, event.name, _held});
+}
+
+bool Ports::pressed_in(std::string_view view) const {
+  return std::ranges::any_of(_pressed, [&](const Pressed &press) {
+    return press.under.holds && press.under.handed == view;
+  });
 }
 
 // The holder's own view is the GUI a person types into, drawn into an image too, as a run

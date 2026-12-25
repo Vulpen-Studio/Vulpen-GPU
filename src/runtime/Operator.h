@@ -310,7 +310,8 @@ public:
   // only while a GUI hands it the pointer (Cook::hand_pointer), and then over its own
   // window. Otherwise it reads no move, press or turn, as the pointer is over none of its
   // window, and no key pressed or text typed, as a person types those into the GUI
-  // beside it. It still reads each key let go, so no key it saw pressed stays held.
+  // beside it. It still reads each key let go, and each button it saw pressed, so none
+  // stays held.
   virtual std::span<const Event> events() const = 0;
   // Where the pointer is, zero until it first moves. For a view drawing into the window,
   // it is the frame block's cursor. For one drawn into an image, it is where the hand
@@ -712,7 +713,7 @@ public:
   // Keeps the pointer's presses and the wheel for the nodes inside the node this one is
   // in, as an open menu keeps them from what it covers. From the frame after the node
   // calls it until the frame after its last call, every other node, of every view, sees
-  // the pointer move but nothing pressed, let go or turned.
+  // the pointer move but nothing pressed or turned, nor let go but what it saw pressed.
   virtual void hold_pointer() = 0;
   // Each node's ports of a view, by the view's name as costs takes it, in the order the
   // view runs its nodes; none for a view of no such name. Read it while the node cooks;

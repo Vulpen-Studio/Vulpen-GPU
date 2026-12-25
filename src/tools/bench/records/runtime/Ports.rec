@@ -228,13 +228,23 @@ handed over a picture, the pointer a quarter in: menu.items.b reads [pointer (15
 handed over a picture, the pointer past it: menu.items.b reads [pointer (400,300)]; other reads [pointer (400,300)]; game's reads [pointer (799,399)]
 handed to game: menu.items.b reads [button down "right" x1]; other reads []; game's reads [button down "right" x1]
 handed with no picture, the pointer moved: menu.items.b reads [pointer (5,5)]; other reads [pointer (5,5)]; game's reads [pointer (5,5)]
-held as the frame before cooked: a view drawn into an image, outside the hold, reads []
-held as the frame before cooked: menu.items.b reads [button up "left", button down "left" x1, wheel (0,1), key down "a"]; other reads [key down "a"]; game's reads [key down "a"]
-held as the frame before cooked: menu.items2, named alike but beside the menu, reads [key down "a"]
-held as the frame before cooked: the holder's own view drawn into an image, outside the hold, reads [key down "a"]
+held as the frame before cooked: a view drawn into an image, outside the hold, reads [button up "left"]
+held as the frame before cooked: menu.items.b reads [button up "left", button down "left" x1, wheel (0,1), key down "a"]; other reads [button up "left", key down "a"]; game's reads [button up "left", key down "a"]
+held as the frame before cooked: menu.items2, named alike but beside the menu, reads [button up "left", key down "a"]
+held as the frame before cooked: the holder's own view drawn into an image, outside the hold, reads [button up "left", key down "a"]
+held by v alone, another pressed: game, drawn into an image, reads []; it holds a press true, v false
+held by v alone, both buttons let go: game, drawn into an image, reads [button up "left"]; it holds a press true, v false
+held by v alone, the key let go: game, drawn into an image, reads [key up "w"]; it holds a press false, v false
+let go, all buttons down still: menu.items.b reads []; other reads []; game's reads []
 let go: menu.items.b reads [button down "middle" x1]; other reads [button down "middle" x1]; game's reads [button down "middle" x1]
+no hold, all let go: menu.items.b reads [button up "left", button up "middle", button up "right"]; other reads [button up "left", button up "middle", button up "right"]; game's reads [button up "left", button up "middle", button up "right"]
+pressed handed: game, drawn into an image, reads [button down "left" x1, key down "w"]; it holds a press true, v false
+pressed under a hold of the whole view: menu.items.b reads [button down "right" x1]; other reads [button down "right" x1]; game's reads []
+pressed with no hold: menu.items.b reads [button down "left" x1]; other reads [button down "left" x1]; game's reads [button down "left" x1]
 the frame after: menu.items.b reads []; other reads []; game's reads []
 three moves around a press: menu.items.b reads [pointer (2,2), button down "left" x1, pointer (3,3)]; other reads [pointer (2,2), button down "left" x1, pointer (3,3)]; game's reads [pointer (2,2), button down "left" x1, pointer (3,3)]
+under a menu's hold, both let go: menu.items.b reads [button down "middle" x1, button up "left", button up "right"]; other reads [button up "left", button up "right"]; game's reads [button up "left", button up "right"]
+under a menu's hold, what was pressed in it let go: menu.items.b reads [button up "middle"]; other reads []; game's reads []
 unread: v a pointer true, v a keys false
 
 ## Ports.cpp/key

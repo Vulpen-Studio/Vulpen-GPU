@@ -55,12 +55,12 @@ public:
 
   // The input as a node of a view reads it this frame: all of it, unless a node outside
   // the one it is in held the pointer the frame before (Cook::hold_pointer); then the
-  // pointer's moves but nothing pressed, let go or turned, and for another view than the
-  // holder's drawn into an image, no wheel, press or move of it at all, nor a key pressed
-  // or text typed, as the GUI holding it shows the view somewhere else than under the
-  // pointer and is what a person types into. A view handed the pointer reads it whole,
-  // over its own window, as the GUI shows it. windowed: whether the view draws into the
-  // window, rather than into an image or nowhere.
+  // pointer's moves but nothing pressed or turned, nor let go but what it read pressed,
+  // and for another view than the holder's drawn into an image, no wheel, press or move
+  // of it at all, nor a key pressed or text typed, as the GUI holding it shows the view
+  // somewhere else than under the pointer and is what a person types into. A view handed
+  // the pointer reads it whole, over its own window, as the GUI shows it. windowed:
+  // whether the view draws into the window, rather than into an image or nowhere.
   InputPort &input(std::string_view view, std::string_view node, bool windowed);
   void hold_pointer(std::string_view view, std::string_view node);
   // As hold_pointer, the nodes of the view named to taking the presses too, over the
@@ -75,6 +75,9 @@ public:
   void unread(std::string_view view, std::string_view node, std::string_view port);
   bool
   was_unread(std::string_view view, std::string_view node, std::string_view port) const;
+  // Whether a view handed the pointer read a key or a button pressed that is not let go
+  // yet, which it reads too, so the view must not rest before.
+  bool pressed_in(std::string_view view) const;
   // An event for the next frame, from the window or the input command; the pointer's
   // moves in a row keep only the last. A press of a button held already comes after the
   // release that never came, so no node keeps a drag from before it.
@@ -149,9 +152,17 @@ private:
     Shown shown;
     bool holds = false;
   };
+  // A key or a button a node read pressed that is not let go yet, and the hold it was
+  // pressed under, which says who read it.
+  struct Pressed {
+    Event::Kind kind = Event::Kind::key;
+    std::string name;
+    Holder under;
+  };
 
   Open &opened(File file);
   void refresh(Open &open);
+  void note_pressed(const Event &event);
   // Where a write to path lands, and where a read of it finds it (keep_apart).
   std::filesystem::path written(const std::filesystem::path &path) const;
   std::filesystem::path readable(const std::filesystem::path &path) const;
@@ -233,6 +244,7 @@ private:
   std::vector<Event> _unheld;    // while it does, this frame's but presses and the wheel
   std::vector<Event> _unpointed; // and but its moves, the keys pressed and text too
   std::vector<Event> _handed;    // this frame's, the pointer over the window handed
+  std::vector<Pressed> _pressed;
   std::unique_ptr<Filtered> _unheld_input;
   std::unique_ptr<Filtered> _unpointed_input;
   std::unique_ptr<Filtered> _handed_input;

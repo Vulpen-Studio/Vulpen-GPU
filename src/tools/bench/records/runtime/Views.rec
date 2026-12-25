@@ -80,6 +80,18 @@ the device goes -> done
 07 #reload wave; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle extra] runs 2 of 2; passes dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
 the device goes -> done
 
+## Views.cpp/frames, a view at rest once its key is let go
+00 started; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; passes dispatch 16 r1 w1, dispatch 1 r1 w1
+01 view add raster ../triangle/view.vlp -> "hosts view raster, from <here>/triangle/view.vlp\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; passes dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
+02 view add tc ../triangle-compute/view.vlp -> "hosts view tc, from <here>/triangle-compute/view.vlp\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; tc [raster screen | canvas raster.canvas>screen.picture] runs 2 of 2; passes dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
+03 tc: disconnect canvas -> "disconnected canvas, from raster.canvas to screen.picture\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; tc [raster screen] runs 2 of 2; passes dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
+04 #connect tc show raster: screen.picture; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; tc [raster screen | show raster:>screen.picture] runs 2 of 2; passes draw 3 r1 w0 into image 1, dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
+05 #press raster s; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; tc [raster screen | show raster:>screen.picture] runs 2 of 2; passes draw 3 r1 w0 into image 1, dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
+06 #unread tc/screen/picture; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; tc [raster screen | show raster:>screen.picture] runs 2 of 2; passes draw 3 r1 w0 into image 1, dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
+07 #release s; rebuilt false, pulled true; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] rests; tc [raster screen | show raster:>screen.picture] runs 2 of 2; passes dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
+08 #press tc s; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] rests; tc [raster screen | show raster:>screen.picture] runs 2 of 2; passes dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
+the device goes -> done
+
 ## Views.cpp/frames, a view beside taking the window
 00 started; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; passes dispatch 16 r1 w1, dispatch 1 r1 w1
 01 view add raster ../triangle/view.vlp -> "hosts view raster, from <here>/triangle/view.vlp\n"; rebuilt true, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; raster [triangle] runs 1 of 1; passes dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r1 w0 into window
