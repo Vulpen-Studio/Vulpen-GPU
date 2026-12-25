@@ -10,8 +10,17 @@ a file not there -> uploads []; logged ["error: <here>/gone.png is empty, or not
 a.png's version as before -> uploads []; logged []
 a.png's version moved -> uploads ["image 0 2x1, 4294967295 levels, 8 bytes #8869e677"]; logged []
 a.png, every level -> uploads ["image 0 2x1, 4294967295 levels, 8 bytes #8869e677"]; logged []
+b.png named, no picture -> uploads ["image 0 1x1, 1 levels, 4 bytes #4d25767f"]; logged ["error: <here>/b.png is no image stb_image reads: unknown image type"]
+b.png, a frame later -> uploads []; logged []
 b.png, no picture -> uploads []; logged ["error: <here>/b.png is no image stb_image reads: unknown image type"]
+bound again, as after a rebuild -> uploads []; logged []
+c.png named again -> uploads ["image 0 2x1, 1 levels, 8 bytes #8869e677"]; logged []
+c.png named in a.png's place, its version as a.png's -> uploads ["image 0 2x1, 4294967295 levels, 8 bytes #8869e677"]; logged []
+its image emptied, as image clear does -> uploads ["image 0 2x1, 1 levels, 8 bytes #8869e677"]; logged []
 no file -> uploads []; logged []
+no file named -> uploads ["image 0 1x1, 1 levels, 4 bytes #4d25767f"]; logged []
+no file, a frame later -> uploads []; logged []
+one level asked -> uploads ["image 0 2x1, 1 levels, 8 bytes #8869e677"]; logged []
 
 ## Picture.cpp/mip_levels
 ("") -> throws runtime_error: "mip_levels =  is no count of levels, nor all"

@@ -106,7 +106,7 @@ void cases(Bench &bench) {
   // not decode, or is not there, named in the log, nothing uploaded.
   bench.check("Picture.cpp/Picture::cook", [](Rows &rows) {
     const std::filesystem::path folder =
-        planted(rows, {"a.png=" + png(), "b.png=no picture"});
+        planted(rows, {"a.png=" + png(), "b.png=no picture", "c.png=" + png()});
     const auto step = [&](Running<Picture> &node, std::string_view what) {
       rows.row(here(std::format("{} -> {}", what, cooked(node, rows.names())), folder));
     };
@@ -126,6 +126,31 @@ void cases(Bench &bench) {
          "b.png, no picture");
     step(*made({{"file", (folder / "gone.png").string()}, {"mip_levels", "1"}}),
          "a file not there");
+    // Another file named while it runs, its version the same count as the one before's,
+    // shows; one that does not decode, or none named, takes the picture before away once.
+    const auto named = [&](std::string_view key, std::string value) {
+      std::erase_if(a->bind.params,
+                    [&](const auto &param) { return param.first == key; });
+      if (!value.empty())
+        a->bind.params.emplace_back(key, std::move(value));
+      a->bound();
+    };
+    named("file", (folder / "c.png").string());
+    step(*a, "c.png named in a.png's place, its version as a.png's");
+    named("mip_levels", "1");
+    step(*a, "one level asked");
+    named("mip_levels", "1");
+    step(*a, "bound again, as after a rebuild");
+    a->cook.filled.clear();
+    step(*a, "its image emptied, as image clear does");
+    named("file", (folder / "b.png").string());
+    step(*a, "b.png named, no picture");
+    step(*a, "b.png, a frame later");
+    named("file", (folder / "c.png").string());
+    step(*a, "c.png named again");
+    named("file", "");
+    step(*a, "no file named");
+    step(*a, "no file, a frame later");
   });
 }
 

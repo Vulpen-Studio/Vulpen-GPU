@@ -1,6 +1,7 @@
 #include "runtime/Operator.h"
 #include "shared/Picture.h"
 
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -33,31 +35,52 @@ std::uint32_t mip_levels(std::string_view text) {
 // The picture file its file param names, decoded into its picture, sRGB as a file holds
 // its colors: read again once it changes on disk, so art saved elsewhere shows at once.
 // A file it cannot read or decode is named in the log, and the picture keeps what it
-// held.
+// held; one named in another's place shows none until it decodes, as with none named, so
+// no other file's picture shows under its name.
 class Picture final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    _file = node.sets("file") ? node.param<std::string>("file") : "";
-    _mip_levels = mip_levels(node.param<std::string>("mip_levels"));
+    const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
+    const std::uint32_t levels = mip_levels(node.param<std::string>("mip_levels"));
+    // Each file counts its own versions, so the last decoded says nothing of another's.
+    const bool renamed = std::exchange(_file, file) != file;
+    if (std::exchange(_mip_levels, levels) != levels || renamed)
+      _decoded.reset();
     _picture = node.texture<glm::u8vec4>("picture");
     _watched = _file.empty() ? VP::File{} : node.file(_file);
   }
 
   void cook(VP::Cook &frame) override {
     if (_file.empty())
-      return;
+      return clear(frame);
     const std::uint64_t read = frame.files().version(_watched);
-    if (_decoded == read)
+    // Emptied, as by image clear or a change of its format, it is filled again.
+    const bool emptied = !_held.empty() && frame.empty(_picture);
+    if (_decoded == read && !emptied)
       return;
+    if (emptied)
+      _held.clear();
     _decoded = read; // decoded once, whether it decodes or not, until it changes
     try {
       const Pixels pixels = decoded(frame.files().text(_watched), _file);
       frame.upload(_picture, pixels.rgba, pixels.size, _mip_levels);
+      _held = _file;
     } catch (const std::runtime_error &failure) {
       frame.log(VP::Level::error, failure.what());
+      clear(frame);
     }
   }
 
+  // The picture of a file no longer named goes, for one clear pixel, which samples as a
+  // Texture nothing fills does.
+  void clear(VP::Cook &frame) {
+    if (_held.empty() || _held == _file)
+      return;
+    _held.clear();
+    frame.upload(_picture, std::array{glm::u8vec4(0)}, {1, 1});
+  }
+
   std::string _file; // the param's, as an absolute path; empty for none
+  std::string _held; // the file whose picture it holds; empty for none
   std::uint32_t _mip_levels = 1;
   VP::Texture<glm::u8vec4> _picture;
   VP::File _watched;
