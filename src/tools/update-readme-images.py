@@ -29,13 +29,12 @@ import struct
 import subprocess
 import sys
 import tempfile
-import time
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import windowless  # noqa: E402 (the tests' folder is no package)
+from harness import IDE, Ended, Live, cli, hosting_ide  # noqa: E402 (tests is no package)
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "docs" / "images"
@@ -43,18 +42,12 @@ NAME = "Vulpen"  # the copy's folder, named as the repository is, which the grap
 # The theme the ide's palette reads, in the copy; a run's own theme goes over it.
 THEME = Path("src/runtime/recipes/vulpen/library/parts/palette/theme.ini")
 TIMEOUT_S = 120     # for a line, a picture, or the run's end
-POLL_S = 0.01
 FRAMES_A_LINE = 3   # at least, from one line of a scene to the next
 # From a scene's last line to its picture: the relations part reads 64 KB a frame, so the
 # repository's top takes about 160 to show its curves.
 SETTLE_FRAMES = 300
-ERROR = "{!!!}"
-# Before the first frame, from the folder holding the copy, so the ide draws into the
-# snapshot's picture from its first and never opens a window.
-SETUP = f"""view add ide {NAME}/src/runtime/recipes/vulpen/ide/view.vlp
-node add cli.snapshot recipe=snapshot param=wait={SETTLE_FRAMES}
-connect snapshot ide: cli.snapshot.picture
-"""
+# From the folder holding the copy, where the setup's file stands.
+SETUP = hosting_ide(f"{NAME}/{IDE}", f"param=wait={SETTLE_FRAMES}")
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -577,72 +570,36 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
     for path, text in run.files.items():
         (tree / path).parent.mkdir(parents=True, exist_ok=True)
         (tree / path).write_text(text, encoding="utf-8")
-    (into / "setup.txt").write_text(SETUP, encoding="utf-8")
-    said = into / "said.txt"
-    files = (into / f"{count}" for count in itertools.count())
-    with said.open("w") as out:
-        vulpen = subprocess.Popen([binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--size",
-                                   run.size, "--fps", "0", "--source", into / "setup.txt"],
-                                  cwd=tree, env=windowless(), text=True, stdin=subprocess.PIPE,
-                                  stdout=out, stderr=subprocess.STDOUT)
-
-        def wait_for(file: Path, after: str) -> None:
-            deadline = time.monotonic() + TIMEOUT_S
-            while not file.exists():
-                if vulpen.poll() is not None or time.monotonic() > deadline:
-                    vulpen.kill()
-                    sys.exit(f"vulpen saved no {file.name} after {after}:\n"
-                             f"{said.read_text(errors='replace')}")
-                time.sleep(POLL_S)
-
-        # Each line saving a file is written once the one before saved its own, so it runs
-        # a frame later at least, and the next line of the scene once what this one set off
-        # has passed from node to node, as a person types.
-        def send(line: str) -> None:
-            vulpen.stdin.write(f"{line}\n")
-            for _ in range(FRAMES_A_LINE):
-                file = next(files)
-                vulpen.stdin.write(f"log save {file}\n")
-                vulpen.stdin.flush()
-                wait_for(file, line)
-
-        # The desks part adds the ide's desk in the first frame, built for the next: a log
-        # saved first, so a scene's first line, which may name the desk, runs after it.
-        settled = next(files)
-        vulpen.stdin.write(f"log save {settled}\n")
-        vulpen.stdin.flush()
-        wait_for(settled, "the start")
-        pictures = {}
+    files = {name: into / f"{name}.png" for name in run.scenes}
+    vulpen = Live(binary, cli(into / "setup.txt", SETUP, run.size), cwd=tree,
+                  timeout=TIMEOUT_S)
+    try:
+        # The desks part adds the ide's desk in the first frame, built for the next: a
+        # frame passed first, so a scene's first line, which may name the desk, runs
+        # after it.
+        vulpen.frames()
         if frames > 1:
-            send(f": param set cli.snapshot frames {frames}")
+            vulpen.send(f": param set cli.snapshot frames {frames}", frames=FRAMES_A_LINE)
         for name, lines in run.scenes.items():
             together = lines[-1] if lines and isinstance(lines[-1], tuple) else ()
+            # A line once what the one before set off has passed from node to node, as a
+            # person types.
             for line in lines[:len(lines) - bool(together)]:
-                send(line)
-            pictures[name] = into / f"{name}.png"
-            # In one write, so they reach vulpen for one frame.
-            vulpen.stdin.write("".join(f"{line}\n" for line in together)
-                               + f": param set cli.snapshot file {pictures[name]}\n")
-            vulpen.stdin.flush()
+                vulpen.send(line, frames=FRAMES_A_LINE)
+            vulpen.type(*together, f": param set cli.snapshot file {files[name]}")
             # A frame at a time, so each waits TIMEOUT_S at most, however long it records.
-            for file in ([pictures[name]] if frames == 1 else
-                         [Path(recorded(pictures[name], frames) % count)
+            for file in ([files[name]] if frames == 1 else
+                         [Path(recorded(files[name], frames) % count)
                           for count in range(1, frames + 1)]):
-                wait_for(file, name)
-        # The scenes hold ray-cubes still by params no view save keeps, which plain quit
-        # refuses to lose; the copy goes once the run ends, so nothing is lost.
-        vulpen.stdin.write("quit force\n")
-        vulpen.stdin.close()
-        try:
-            code = vulpen.wait(TIMEOUT_S)
-        except subprocess.TimeoutExpired:  # not left running on the copy and the GPU
-            vulpen.kill()
-            sys.exit(f"vulpen did not end after quit force:\n"
-                     f"{said.read_text(errors='replace')}")
-    errors = [line for line in said.read_text(errors="replace").splitlines() if ERROR in line]
-    if code != 0 or errors:
-        sys.exit(f"vulpen exited {code}:\n" + "\n".join(errors))
-    return pictures
+                vulpen.wait(file.exists)
+    except Ended as why:
+        sys.exit(f"{why}:\n" + "\n".join(vulpen.tail()))
+    # The scenes hold ray-cubes still by params no view save keeps, which plain quit
+    # refuses to lose; the copy goes once the run ends, so nothing is lost.
+    code = vulpen.end(force=True, within=TIMEOUT_S)
+    if code != 0 or vulpen.wrong:
+        sys.exit(f"vulpen exited {code}:\n" + "\n".join(vulpen.wrong))
+    return files
 
 
 def chunks(png: bytes) -> list[tuple[bytes, bytes]]:

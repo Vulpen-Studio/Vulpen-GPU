@@ -49,8 +49,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from harness import EXAMPLES, ROOT, environment, matches, problems, run, unmark
-from soak import BUILDS_ON  # what a run says that ends while its build goes on
+from harness import BUILDS_ON, EXAMPLES, ROOT, environment, matches, problems, run, unmark
 
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
 SCRIPT = """\

@@ -35,33 +35,26 @@ import itertools
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
-import time
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import PROBLEM, windowless  # noqa: E402 (the tests' folder is no package)
+from harness import (ERROR, FAILED, IDE, ROOT, WARNING, Ended, Live, cli,  # noqa: E402
+                     hosting_ide)  # the tests' folder is no package
 
-ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "projects"
 COPY = "re-"           # a copy's name: re-<example>
 # For a frame, or the run's end. A line waits while the ide makes a new project's desk,
 # some 150 commands at one a frame. That took 100 seconds on a laptop's GPU hosting ten
 # projects beside check.py full's sweep, and two minutes with more running there.
 TIMEOUT_S = 600
-POLL_S = 0.01
 FRAMES_A_LINE = 3      # at least, from one line to the next
+SIZE = "1280x720"
 SETTLE_FRAMES = 30     # a window of frames, as the live build goes on beside them
-SETTLE_S = 0.5         # between windows, so the live build's watch sees each change
-SETTLE_ROUNDS = 240    # at most, before the build counts as never idle
-QUIT_S = 3             # for quit to end the run, before quit force
-TAIL_LINES = 20        # of what vulpen said last, when it ends or hangs
-ERROR = "{!!!}"
 # A draw's five stages, by a letter each, in the order the draw runs them.
 STAGES = {"v": ".vert", "c": ".tesc", "e": ".tese", "g": ".geom", "f": ".frag"}
 # What the ide keeps of a person's session: the file each desk keeps of itself beside
@@ -69,10 +62,6 @@ STAGES = {"v": ".vert", "c": ".tesc", "e": ".tese", "g": ".geom", "f": ".frag"}
 # view's keeps, and it would host again; and its font's zoom, which the library's part
 # keeps. Lines typed into a terminal zoomed far in did not all run.
 SESSION_FILES = ("desk.log", "hosted.log", "font.ini")
-SETUP = f"""view add ide {ROOT}/src/runtime/recipes/vulpen/ide/view.vlp
-node add cli.snapshot recipe=snapshot
-connect snapshot ide: cli.snapshot.picture
-"""
 
 
 @dataclass
@@ -220,10 +209,10 @@ def stages_checked(example: Example, run: "Run", findings: list["Finding"],
     whole draw drew its picture, and every other set warned, in the example, naming the
     files new writes to make it whole, a lone .vert or .frag that too; nothing else as the
     last line binds them all again, and none refused. Then the project goes."""
-    said = run.send(settled("disconnect stage"))
+    said = run.step(settled("disconnect stage"))
     # A warning is said once, as its node first binds, until that node changes (A02), so
     # the sets' warnings are looked for in all the example said.
-    with run.said.open(errors="replace") as text:
+    with run.kept.open(errors="replace") as text:
         text.seek(run.begun)
         warned = bound(text.read().splitlines(), example.copy)
     wanted = ["node shot: picture samples no image"]
@@ -241,7 +230,7 @@ def stages_checked(example: Example, run: "Run", findings: list["Finding"],
                     for want in wanted if not any(want in met for met in warned))
     findings.extend(Finding(example.name, f"{name} drew no picture", [str(shot)])
                     for name, shot in shots.items() if not shot.exists() or not drew(shot))
-    run.send(gone(example.copy))
+    run.step(gone(example.copy))
 
 
 def fields_of(shader: Path) -> list[tuple[str, str]]:
@@ -279,7 +268,7 @@ def declare_checked(example: Example, run: "Run", findings: list["Finding"]) -> 
     set or connected, and each line a node's C++ got builds and binds; the two shaders
     of a node hold one pass block, in one order; the C++ holds each row once, live; the
     files the menus offered are those made, and the connections those the lines made."""
-    said = run.send(settled("param set n tint 0.6"))
+    said = run.step(settled("param set n tint 0.6"))
     if problems := bound(said, example.copy):
         findings.append(Finding(example.name, "a node met a problem once built", problems))
     folder = PROJECTS / example.copy
@@ -308,7 +297,7 @@ def declare_checked(example: Example, run: "Run", findings: list["Finding"]) -> 
                        "to = r.corner"):
         if connection not in lines:
             findings.append(Finding(example.name, f"no {connection} saved", lines))
-    run.send(gone(example.copy))
+    run.step(gone(example.copy))
 
 
 # The files of joined, a .cpp made in one line with a .comp and one with a draw, by path:
@@ -340,7 +329,7 @@ def joined_checked(example: Example, run: "Run", findings: list["Finding"],
     """Once built, both pairs bind with nothing to say; each file holds live the rows of
     the ways it was joined by, once each, and its pass block only their fields; its
     comments name its node and its C++, no placeholder left; and the draw drew."""
-    said = run.send(settled(f"param set shot file {shot}"))
+    said = run.step(settled(f"param set shot file {shot}"))
     if problems := bound(said, example.copy):
         findings.append(Finding(example.name, "a joined node met a problem once built",
                                 problems))
@@ -362,7 +351,7 @@ def joined_checked(example: Example, run: "Run", findings: list["Finding"],
                                     [f"wanted {fields}", f"holds {held}"]))
     if not shot.exists() or not drew(shot):
         findings.append(Finding(example.name, "the joined draw drew no picture", [str(shot)]))
-    run.send(gone(example.copy))
+    run.step(gone(example.copy))
 
 
 def examples(scratch: Path) -> list[Example]:
@@ -1040,163 +1029,54 @@ class Finding:
 # A problem a view's node meets as it binds names where its words come from, the view's
 # manifest or a sourced file's line, and the node; a line's refusal names neither.
 BOUND = re.compile(r"\{!!!\} \S+ node \S+: ")
-WARNING = "{ ! }"
-# A node's warning as it binds, as a Texture nothing fills yet, says what a copy half made
-# lacks, as its errors do: judged once the copy is whole and loads again.
-BOUND_WARNING = re.compile(r"\{ ! \} \S+ node \S+: ")
-STARTED = "a file changed; building"
-# A live build builds each view vulpen hosts by itself, naming those that failed.
-FAILED = re.compile(r"live: the build of .+ failed")
-TAGGED = re.compile(r"\{[^}]*\}")
-# What a compiler, make or cmake says of a file a line removed or renamed while the build
-# read it: the build failed on the lines, not on the code (the report's open call on what
-# the live build builds).
-VANISHED = re.compile(r"No such file|unable to open input file|No rule to make target"
-                      r"|Cannot find source file")
-# The head of an error cmake names over the lines under it, which hold its words.
-CMAKE_HEAD = re.compile(r"^CMake Error at .*:$")
 # What vulpen says once the modules were built against other engine headers than its own:
 # none swaps in, so the run would only wait for builds that never take.
 STALE = re.compile(r"built against other engine headers|cannot load into this vulpen")
 
 
-class Ended(Exception):
-    """vulpen ended, or stopped answering, before the run was done."""
-
-
-class Run:
-    """The cli hosting the ide, at the debug level, so the live build says when it starts,
-    its output in a file read as it grows. What it says that no line asked for, a warning,
-    a build failing on code, a validation message or a sanitizer report, gathers in
-    problems."""
+class Run(Live):
+    """The cli hosting the ide, taking an example's steps, at the debug level, so the live
+    build says when it starts."""
 
     def __init__(self, binary: Path, said: Path, scratch: Path):
-        self.said, self.scratch, self.read = said, scratch, 0
-        self.barriers = 0
-        self.building = False
-        self.last = ""  # the line sent last, which a run that ends names
-        self.begun = 0  # where in said the example replayed now began
-        self.problems: list[tuple[str, list[str]]] = []
-        (scratch / "setup.txt").write_text(SETUP)
-        self.out = said.open("w")
-        self.vulpen = subprocess.Popen(
-            [binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--fps", "0", "--size",
-             "1280x720", "--log", "debug", "--source", scratch / "setup.txt"],
-            cwd=ROOT, env=windowless(), text=True, stdin=subprocess.PIPE, stdout=self.out,
-            stderr=subprocess.STDOUT)
+        self.kept = said
+        self.begun = 0  # where in kept the example replayed now began
+        said.write_text("")
+        super().__init__(binary, cli(scratch / "setup.txt", hosting_ide(ROOT / IDE), SIZE,
+                                     "--log", "debug"), said, cwd=ROOT, timeout=TIMEOUT_S)
 
-    def frames(self, count: int) -> None:
-        for _ in range(count):
-            self.barriers += 1
-            mark = self.scratch / f"frame-{self.barriers}"
-            self.vulpen.stdin.write(f"log save {mark}\n")
-            self.vulpen.stdin.flush()
-            deadline = time.monotonic() + TIMEOUT_S
-            while not mark.exists():
-                if self.vulpen.poll() is not None:
-                    raise Ended(f"vulpen ended, exit {self.vulpen.returncode}, after "
-                                f"{self.last!r}")
-                if time.monotonic() > deadline:
-                    self.vulpen.kill()
-                    self.vulpen.wait()
-                    raise Ended(f"vulpen stopped answering after {self.last!r}")
-                time.sleep(POLL_S)
-            mark.unlink()
-
-    def new(self) -> list[str]:
-        """What it said since this was last asked, following the live build as it goes."""
-        with self.said.open(errors="replace") as said:
-            said.seek(self.read)
-            text = said.read()
-            self.read = said.tell()
-        lines = text.splitlines()
-        for at, line in enumerate(lines):
+    def follow(self, said: list[str]) -> None:
+        for line in said:
             if STALE.search(line):
                 raise Ended(f"the binary is older than the tree's engine headers, so no "
                             f"module it builds loads: build vulpen first ({line.strip()})")
-            if STARTED in line:
-                self.building = True
-            elif "built in" in line or FAILED.search(line):
-                self.building = False
-            if FAILED.search(line):
-                self.failed(lines[at + 1:])
-            elif WARNING in line and not BOUND_WARNING.search(line):
-                self.problems.append(("a warning", [line.strip()]))
-            elif PROBLEM.search(line):
-                self.problems.append(("a validation message or sanitizer report",
-                                      [line.strip()]))
-        return lines
+        super().follow(said)
 
-    def failed(self, after: list[str]) -> None:
-        """A live build that failed, by what the compilers said, which follows untagged.
-        One that says a file is gone, and names no error beside that, failed on the lines
-        that moved the file: a compiler says it in an error of its own, make in a line
-        that is none, and cmake under an error's head."""
-        said = []
-        for line in after:
-            if TAGGED.search(line):
-                break
-            said.append(line.strip())
-        errors = [line for line in said if "error" in line.lower() and "***" not in line
-                  and not CMAKE_HEAD.search(line)]
-        vanished = any(VANISHED.search(line) for line in said)
-        if not vanished or not all(VANISHED.search(line) for line in errors):
-            self.problems.append(("the live build failed", errors[:8] or said[-8:]))
-
-    def send(self, step: Step) -> list[str]:
-        if step.settled and not self.idle():
+    def step(self, step: Step) -> list[str]:
+        if step.settled and not self.idle(SETTLE_FRAMES):
             self.problems.append(("the live build never went idle", []))
         if step.elsewhere:
             with (ROOT / step.elsewhere).open("a") as file:
                 file.write("// changed by another program\n")
             self.last = f"a change to {step.elsewhere} from outside"
-        if step.lines:
-            self.last = step.lines[-1]
-        if step.ide:
-            # The docking part hands the focus on by a line, which the keys part takes a
-            # frame after that.
-            for line, frames in (("ide: panel focus terminal", 2),
-                                 (f"input text {step.lines[0]}", 1),
-                                 ("input key down enter", 1), ("input key up enter", 1)):
-                self.vulpen.stdin.write(line + "\n")
-                self.frames(frames)
-        else:
-            self.vulpen.stdin.write("".join(line + "\n" for line in step.lines))
-        self.frames(FRAMES_A_LINE)
-        return self.new()
-
-    def idle(self) -> bool:
-        """Until the live build saw every file the lines changed and built them: two windows
-        of frames running with no build; whether that came before the last round."""
-        quiet = 0
-        for _ in range(SETTLE_ROUNDS):
-            time.sleep(SETTLE_S)
-            self.frames(SETTLE_FRAMES)
-            self.new()
-            quiet = 0 if self.building else quiet + 1
-            if quiet == 2:
-                return True
-        return False
-
-    # quit, as a person ends the run, which refuses while a node holds work, then quit
-    # force.
-    def end(self) -> int:
-        self.vulpen.stdin.write("quit\n")
-        self.vulpen.stdin.flush()
-        try:
-            code = self.vulpen.wait(QUIT_S)
-        except subprocess.TimeoutExpired:
-            self.vulpen.stdin.write("quit force\n")
-            self.vulpen.stdin.close()
-            code = self.vulpen.wait(TIMEOUT_S)
-        self.out.close()
-        return code
+        if not step.ide:
+            return self.send(*step.lines, frames=FRAMES_A_LINE)
+        # The docking part hands the focus on by a line, which the keys part takes a
+        # frame after that.
+        said = []
+        self.last = step.lines[0]
+        for line, frames in (("ide: panel focus terminal", 2),
+                             (f"input text {step.lines[0]}", 1),
+                             ("input key down enter", 1), ("input key up enter", 1)):
+            self.write(f"{line}\n", flush=False)
+            said += self.frames(frames)
+        return said + self.frames(FRAMES_A_LINE)
 
 
 def refusals(lines: list[str]) -> list[str]:
     """The refusals of the lines run: problems no binding node met. A live build's
     failure is none of them: it ends when it ends, beside whatever line came last, and
-    Run.failed judges it by what the compilers said, so one that lost a file a line
+    Live.failed judges it by what the compilers said, so one that lost a file a line
     removed is no refusal of the line after it."""
     return [line.strip() for line in lines
             if ERROR in line and not BOUND.search(line) and not FAILED.search(line)]
@@ -1251,12 +1131,12 @@ def forget(binary: Path, name: str) -> None:
 def check(example: Example, run: Run, findings: list[Finding]) -> None:
     if not example.compared:
         return
-    if not run.idle():
+    if not run.idle(SETTLE_FRAMES):
         findings.append(Finding(example.name, "the live build never went idle", []))
-    said = run.send(ok(f"view close {example.copy}"))
-    said += run.send(ok(f"view load {example.copy}"))
-    run.frames(SETTLE_FRAMES)
-    if problems := bound(said + run.new(), example.copy):
+    said = run.step(ok(f"view close {example.copy}"))
+    said += run.step(ok(f"view load {example.copy}"))
+    said += run.frames(SETTLE_FRAMES)
+    if problems := bound(said, example.copy):
         findings.append(Finding(example.name, "problems as the saved copy loads", problems))
     original, copy = folder_of(example.name), PROJECTS / example.copy
     if not (copy / "view.vlp").exists():
@@ -1309,15 +1189,6 @@ def unmeant(code: int | None, said: Path, sent: list[Step]) -> str | None:
     return f"vulpen said {why!r}" if why else f"vulpen ended with exit {code}, unsaid"
 
 
-def last_said(said: Path) -> list[str]:
-    """What vulpen said last, but the frames' barriers and the memory it made, as a run
-    that ends or hangs says why there."""
-    lines = [line.rstrip() for line in said.read_text(errors="replace").splitlines()
-             if "log save" not in line and "saved the session to" not in line
-             and "{mem}" not in line]
-    return lines[-TAIL_LINES:]
-
-
 def running() -> list[str]:
     """The vulpen runs of this tree's builds, by their process and program: Linux names
     each process's program in /proc, and elsewhere none is found."""
@@ -1362,28 +1233,28 @@ def main() -> None:
             run = Run(binary, said, Path(scratch))
             run.frames(FRAMES_A_LINE)
             for step in (ok("help"), ok("recipe list"), ok('complete node ""')):
-                run.send(step)
+                run.step(step)
             for example in chosen:
                 at = example.name
                 print(f"{example.name}: {len(example.steps)} steps", flush=True)
-                run.begun = run.read
+                run.begun = run.kept.stat().st_size
                 for step in example.steps:
                     sent += len(step.lines)
-                    judge(example.name, step, run.send(step), findings)
+                    judge(example.name, step, run.step(step), findings)
                     gathered(example.name, run, findings)
                 (example.check or check)(example, run, findings)
                 gathered(example.name, run, findings)
             at = "end"
             if not arguments.keep:
                 for example in filter(lambda example: example.compared, chosen):
-                    run.send(gone(example.copy))
+                    run.step(gone(example.copy))
             gathered(at, run, findings)
             code = run.end()
             if why := unmeant(code, said, [step for example in chosen
                                            for step in example.steps]):
-                findings.append(Finding(at, why, last_said(said)))
+                findings.append(Finding(at, why, run.tail()))
         except Ended as ended:
-            findings.append(Finding(at, str(ended), last_said(said)))
+            findings.append(Finding(at, str(ended), run.tail()))
         finally:
             put_back(before)
     print(f"{len(chosen)} examples, {sent} lines, {len(findings)} findings, exit {code}")

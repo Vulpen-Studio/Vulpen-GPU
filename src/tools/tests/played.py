@@ -89,7 +89,7 @@ def main() -> None:
                 alone.process.kill()
         finally:
             unmount(vulpen, view)
-    failures = [problem for problem in problems("\n".join(alone.problems))]
+    failures = [problem for problem in problems("\n".join(alone.wrong))]
     if PLAYED not in said:
         failures.append(f"quit did not end the run as played: {said.strip()}")
     if CHANGE not in kept:

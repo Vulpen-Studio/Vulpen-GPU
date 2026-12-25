@@ -63,11 +63,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import PROBLEM, windowless  # noqa: E402 (the tests' folder is no package)
+from harness import (BUILD_S, BUILT, ERROR, IDE, LOGGED, QUIT_S,  # noqa: E402
+                     SNAPSHOT, TAIL_LINES, Ended, Live, cli,
+                     hosting_ide)  # the tests' folder is no package
 
 ROOT = Path(__file__).resolve().parents[2]
-CLI = Path("src/runtime/recipes/vulpen/cli/view.vlp")
-IDE = Path("src/runtime/recipes/vulpen/ide/view.vlp")
 # The start desk's editor, which takes the files of a project's desk as the project
 # closes, changes and all, and the param naming the files it holds, as info shows it,
 # its = lined up under the other words'.
@@ -80,14 +80,10 @@ GPU_CHOICE = Path("src/runtime/recipes/vulpen/cli/.vulpen/gpu.ini")
 RUN_LOCK = "running.lock"  # what a run holds open in its start view's .vulpen/ while it runs
 PARTS = ("sweep", "tab", "walk", "gui", "seen")
 SIZE = "1280x720"
-# The ide's window taken as an image, from the start or the frame it comes back, as no
-# display is here to open it on.
-SNAPSHOT = "connect snapshot ide: cli.snapshot.picture"
 # For a frame to pass, or a restart's build. A line's frames wait while the ide makes a new
 # view's desk, as examples-replay.py's do: 84 seconds on a laptop's GPU hosting ten views.
 TIMEOUT_S = 600
 JOBS = str(os.cpu_count() or 1)  # a build's count of jobs, as check.py's
-POLL_S = 0.005
 FRAMES_A_LINE = 2      # at least, from one line to the next
 # What a walk leaves after each line, as a person typing does: vulpen counts a part's
 # line of the 3 frames after a person's (answer_frames, in Commands.cpp) as that line's
@@ -95,39 +91,12 @@ FRAMES_A_LINE = 2      # at least, from one line to the next
 # would have the parts' answers to the one before counted as its, and the log would
 # replay to other views (V08).
 WALK_FRAMES = 4
-SETTLE_S = 0.4         # between looks at whether the live build is idle
-SETTLE_ROUNDS = 150
-QUIT_S = 5
-# A run that ends while its live build or quit restart's runs ends once the build does:
-# seconds for that, and what the run says of either.
-BUILD_S = 600
-WAITS_FOR_BUILD = "a build runs: "
-TAIL_LINES = 12
 # Of a restart's or a replay's finding: the answers shown that differ, the lines of each
 # that differ, and the lines the report keeps of a finding.
 DIFFERING_ANSWERS = 6
 DIFFERING_LINES = 8
 REPORTED_LINES = 40
-# A frame's mark: help given a word no command starts with, which it refuses so.
-MARK = "help zz-"
-MARKED = "no command starts with zz-"
-QUIET = (MARK, MARKED, "{mem}", "{nod}", "{gpu}", "{dbg}")
 ENDS = "{!!!} the run ends "  # a run's last line, which says how it ended
-# How a run that took the marks ends, as each is a line refused on purpose: with 1, its
-# last line naming the first, as the view it went to fills it in.
-MARKS_REFUSED = re.compile(r"the run ends with 1: a piped line was refused: (?:\S+: )?"
-                           r"help zz-\d+$")
-ERROR = "{!!!}"
-WARNING = "{ ! }"
-# A line of the log, by its tag, after the time or the blanks in its place; anything else
-# is a command's answer.
-LOGGED = re.compile(r"^(?: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d | {21})\{([^}]*)\} ?(.*)$")
-STARTED = "a file changed; building"
-BUILT = re.compile(r"built in [\d.]+ s and swapped|live: the build of .+ failed")
-FAILED = re.compile(r"live: the build of .+ failed")
-# What a compiler says of a file a line removed while the build read it: the build failed
-# on the line, not on the code.
-VANISHED = re.compile(r"No such file|unable to open input file|No rule to make target")
 # A problem a node meets as it binds, naming the line that last gave it words and itself:
 # the state's, which the views' comparison judges, not a line refused.
 BOUND = re.compile(r"(?:\S+:\d+ )?node \S+: ")
@@ -155,9 +124,6 @@ SILENT = ("input ", "focus", "panel move", "type ")
 # git 1e30, which comes once git ends, a line or more after the git line.
 EXPECTED_WARNINGS = re.compile(r"the next launch (?:prefers|takes the \S+ GPU still)"
                                r"|\bcli\.changes: git .* ended with \d+$")
-# A node's warning as it binds, as a Texture a disconnect left unfilled or a value a param
-# unset left unset: what the line made of the node, as its errors are.
-BOUND_WARNING = re.compile(r"\{ ! \} \S+ node \S+: ")
 # A byte a terminal obeys rather than shows, as an escape sequence: never in what it says.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # Memory left on the machine below which, or held by vulpen above which, the run is
@@ -298,10 +264,6 @@ def usage_of(text: str) -> Usage:
     return Usage(text, words, kinds, more, optional)
 
 
-class Ended(Exception):
-    """vulpen ended, or stopped answering, while lines were still to come."""
-
-
 # Set once the sweep said its memory guard is off.
 UNGUARDED = threading.Event()
 
@@ -333,30 +295,16 @@ def held_kb(pid: int) -> int:
     return 0
 
 
-class Vulpen:
-    """The copy's vulpen, the cli at its top and no display, at the debug level, so the
-    live build says when it starts. Lines go to its terminal on standard input; a frame
-    has passed once a refusal sent after them comes back, as each frame reads what came
-    since the one before. What it says goes to a file, read as it grows."""
+class Vulpen(Live):
+    """The copy's vulpen, the cli at its top and no display, killed where the machine's
+    memory runs low; at the debug level, so the live build says when it starts."""
 
-    def __init__(self, tree: Path, said: Path, setup: list[str], top: Path = CLI):
-        self.tree, self.said = tree, said
-        self.marks = 0
-        self.last = "the start"
-        self.building = False
-        self.problems: list[tuple[str, list[str]]] = []
+    def __init__(self, tree: Path, said: Path, setup: list[str]):
         # Warnings an earlier line asked for, by what they say, as a walk keeps them.
         self.asked: list[str] = []
-        script = said.with_suffix(".setup")
-        script.write_text("".join(line + "\n" for line in setup), newline="\n")
-        self.out = said.open("a")
-        self.start = self.read = self.out.tell()
-        self.process = subprocess.Popen(
-            [tree / "out/build/debug/vulpen", top, "--fps", "0", "--size", SIZE,
-             "--log", "debug", "--source", script],
-            cwd=tree, env=windowless(), text=True, stdin=subprocess.PIPE, stdout=self.out,
-            stderr=subprocess.STDOUT)
-        self.killed = ""
+        super().__init__(tree / "out/build/debug/vulpen",
+                         cli(said.with_suffix(".setup"), setup, SIZE, "--log", "debug"),
+                         said, cwd=tree, timeout=TIMEOUT_S)
         self.watching = True
         threading.Thread(target=self.watch, daemon=True).start()
 
@@ -371,95 +319,16 @@ class Vulpen:
                 return
             time.sleep(0.05)
 
-    def alive(self) -> bool:
-        return self.process.poll() is None
-
-    def write(self, text: str) -> None:
-        try:
-            self.process.stdin.write(text)
-            self.process.stdin.flush()
-        except (BrokenPipeError, OSError, ValueError):
-            raise Ended(self.why_ended())
-
-    def why_ended(self) -> str:
-        if self.killed:
-            return f"{self.killed}, after {self.last!r}"
-        code = self.process.poll()
-        if code is None:
-            return f"vulpen stopped answering after {self.last!r}"
-        return f"vulpen ended, exit {code}, after {self.last!r}"
-
-    def new(self) -> list[str]:
-        with self.said.open("rb") as said:
-            said.seek(self.read)
-            data = said.read()
-        cut = data.rfind(b"\n") + 1  # a line half written waits for its end
-        self.read += cut
-        return data[:cut].decode(errors="replace").splitlines()
-
-    def frames(self, count: int = 1, timeout: float = TIMEOUT_S) -> list[str]:
-        """What it said while count frames passed, but the marks."""
-        said = []
-        for _ in range(count):
-            self.marks += 1
-            mark = f"{MARKED}{self.marks};"
-            self.write(f"{MARK}{self.marks}\n")
-            deadline = time.monotonic() + timeout
-            while True:
-                lines = self.new()
-                done = any(mark in line for line in lines)
-                said += [line for line in lines if MARK not in line and MARKED not in line]
-                if done:
-                    break
-                if not self.alive() or time.monotonic() > deadline:
-                    if self.alive():
-                        # Said here, as Windows gives a killed run exit 1, as a failed one's.
-                        self.killed = f"vulpen passed no frame in {timeout:.0f} s"
-                        self.process.kill()
-                        self.process.wait()
-                    self.notice(said)
-                    raise Ended(self.why_ended())
-                time.sleep(POLL_S)
-        self.notice(said)
-        return said
-
-    def notice(self, said: list[str]) -> None:
-        """Follows the live build, and gathers what no line asked for."""
-        for at, line in enumerate(said):
-            if STARTED in line:
-                self.building = True
-            elif BUILT.search(line):
-                self.building = False
-            if FAILED.search(line):
-                failed(said[at + 1:], self.problems)
-            elif (warned(line) and not EXPECTED_WARNINGS.search(line) and
-                  not BOUND_WARNING.search(line) and
-                  not any(asked in line for asked in self.asked)):
-                self.problems.append(("a warning", [line.strip()]))
-            elif PROBLEM.search(line):
-                self.problems.append(("a validation message or sanitizer report",
-                                      [line.strip()]))
+    def expected(self, line: str) -> bool:
+        return bool(EXPECTED_WARNINGS.search(line)) or any(asked in line
+                                                           for asked in self.asked)
 
     def send(self, *lines: str, frames: int = FRAMES_A_LINE) -> list[str]:
-        """The lines in one frame, and what was said until frames had passed."""
-        self.last = lines[-1] if lines else self.last
-        self.write("".join(line + "\n" for line in lines))
-        return self.frames(frames)
+        return super().send(*lines, frames=frames)
 
     def answer(self, line: str) -> list[str]:
         """A line's answer alone: what the command replied, and its refusals."""
         return answers(self.send(line))
-
-    def idle(self) -> bool:
-        """Once the live build saw every change and built it: two looks with no build."""
-        quiet = 0
-        for _ in range(SETTLE_ROUNDS):
-            time.sleep(SETTLE_S)
-            self.frames(3)
-            quiet = 0 if self.building else quiet + 1
-            if quiet == 2:
-                return True
-        return False
 
     def restart(self) -> list[str]:
         """quit restart, until the new vulpen replayed what it carries, or refused."""
@@ -486,74 +355,9 @@ class Vulpen:
             said += self.frames(1)
         return said + self.frames(3)
 
-    def ends(self, timeout: float = QUIT_S) -> None:
-        """Waits until it ended, timeout at most, or as long as a build may take where it
-        says it waits for one of its own. Killed then, it would leave that build running
-        alone with its log held: on Windows the next run's build of the copy fails on that
-        file, and on any system the two build side by side."""
-        try:
-            self.process.wait(timeout)
-        except subprocess.TimeoutExpired:
-            with self.said.open(encoding="utf-8", errors="replace") as said:
-                said.seek(self.start)
-                if WAITS_FOR_BUILD not in said.read():
-                    raise
-            self.process.wait(BUILD_S)
-
-    def end(self, force: bool = False) -> int | None:
+    def end(self, force: bool = False, within: float = QUIT_S) -> int:
         self.watching = False
-        if self.alive():
-            try:
-                self.write("quit force\n" if force else "quit\n")
-                self.ends()
-            except (Ended, subprocess.TimeoutExpired):
-                try:
-                    self.write("quit force\n")
-                    self.ends()
-                except (Ended, subprocess.TimeoutExpired):
-                    self.process.kill()
-                    self.process.wait()
-        try:
-            self.process.stdin.close()
-        except OSError:
-            pass
-        self.out.close()
-        return self.process.returncode
-
-    def ending(self) -> str:
-        """The run's last line, which says how it ended, marks and all; empty for none."""
-        with self.said.open(encoding="utf-8", errors="replace") as said:
-            said.seek(self.start)
-            return next((line.strip() for line in reversed(said.read().splitlines())
-                         if ENDS in line), "")
-
-    def tail(self) -> list[str]:
-        """What it said last, but the marks and what nodes and the GPU say as they start,
-        as a run that ends or hangs says why there."""
-        with self.said.open(encoding="utf-8", errors="replace") as said:
-            said.seek(self.start)
-            lines = [line.rstrip() for line in said.read().splitlines()
-                     if not any(noise in line for noise in QUIET)]
-        return lines[-TAIL_LINES:]
-
-
-def failed(after: list[str], problems: list) -> None:
-    """A live build that failed, by what the compilers said, which follows untagged."""
-    said = []
-    for line in after:
-        if LOGGED.match(line):
-            break
-        said.append(line.strip())
-    errors = [line for line in said if "error" in line.lower() and "***" not in line]
-    if not errors or not all(VANISHED.search(line) for line in errors):
-        problems.append(("the live build failed", errors[:8] or said[-8:]))
-
-
-def warned(line: str) -> bool:
-    """Whether the log gave the line as a warning. One that only quotes a warning, as a
-    place a search found in a file that holds one, is no warning."""
-    logged = LOGGED.match(line)
-    return bool(logged) and f"{{{logged.group(1)}}}" == WARNING
+        return super().end(force, within)
 
 
 def answers(said: list[str]) -> list[str]:
@@ -724,8 +528,7 @@ class Copy:
     def start(self, state: State) -> Vulpen:
         """A new vulpen in the state, the copy put back first."""
         self.put_back()
-        setup = [f"view add ide {self.tree / IDE}", "node add cli.snapshot recipe=snapshot",
-                 SNAPSHOT] if state.ide else []
+        setup = hosting_ide(self.tree / IDE) if state.ide else []
         vulpen = Vulpen(self.tree, self.said, setup)
         said = vulpen.frames(3)
         for name in state.loads:
@@ -1316,8 +1119,7 @@ def quit_line(copy: Copy, state: State, line: str) -> None:
             vulpen.end(force=True)
             return
         # It ends before its next frame, so no frame passes to wait for.
-        vulpen.last = line
-        vulpen.write(line + "\n")
+        vulpen.type(line)
         try:
             vulpen.ends()
             said = vulpen.new()
@@ -1329,8 +1131,7 @@ def quit_line(copy: Copy, state: State, line: str) -> None:
         if vulpen.alive() == (line == "quit force" or not held_work):
             copy.find(state.name, f"{line} {'did not end' if vulpen.alive() else 'ended'}"
                       f" the run", line, answers(said))
-        elif not vulpen.alive() and vulpen.process.returncode != 0 and not (
-                vulpen.process.returncode == 1 and MARKS_REFUSED.search(vulpen.ending())):
+        elif not vulpen.alive() and vulpen.process.returncode != 0:
             copy.find(state.name, f"{line} ended with exit {vulpen.process.returncode}",
                       line, vulpen.tail())
     except Ended as why:

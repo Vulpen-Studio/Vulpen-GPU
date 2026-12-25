@@ -11,19 +11,17 @@ Usage: python3 src/tools/fetch-statistics.py [--binary PATH]
 import argparse
 import importlib.util
 import platform
-import queue
 import re
 import statistics
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import windowless  # noqa: E402 (the tests' folder is no package)
+from harness import Ended, Live, cli  # noqa: E402 (the tests' folder is no package)
 
 ROOT = Path(__file__).resolve().parents[2]
 STATISTICS = ROOT / "docs" / "statistics"
@@ -53,13 +51,6 @@ PROJECTS = ("triangle", "triangle-wire", "wave")
 ROUNDS = 40    # the lines, or the readings, a cost is the median of
 FRAMES = 3     # a line is timed until this many frames began after it
 SETTLE = 300   # frames before a state is timed: the graph reads the tree over about 160
-ANSWER_S = 60  # for a line's answer, or the run's end
-# A frame's mark, as command-sweep.py's: help refuses a word no command starts with, so a
-# run that took marks ends with 1, its last line naming one.
-MARK = "help zz-{}"
-MARKED = "no command starts with zz-{};"
-MARKS_REFUSED = "the run ends with 1: a piped line was refused"
-ERROR = "{!!!}"
 IN_ALL = re.compile(r"in all: ([\d.]+) ms on the CPU(?:, ([\d.]+) ms on the GPU)?")
 
 # Comment markers: line comment, block comment open, block comment close.
@@ -249,72 +240,23 @@ def tool(name: str):
     return module
 
 
-class Ide:
+class Ide(Live):
     """The cli hosting the ide with no window, run from a copy of this tree as
     update-readme-images.py takes its pictures: the run keeps its session beside the copy,
-    so a person's own, running from this tree, stays as it is. Lines go in on standard
-    input, and a mark's refusal read back says a frame took them."""
+    so a person's own, running from this tree, stays as it is."""
 
     def __init__(self, binary: Path, into: Path):
         readme = tool("update-readme-images.py")
         tree = into / readme.NAME
         readme.copy_tree(tree)
-        (into / "setup.txt").write_text(readme.SETUP, encoding="utf-8")
-        self.run = subprocess.Popen(
-            [binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--size", IDE_SIZE, "--fps",
-             "0", "--source", into / "setup.txt"], cwd=tree, env=windowless(), text=True,
-            errors="replace", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT)
-        self.said: list[str] = []
-        self.lines: queue.Queue = queue.Queue()  # each line said, then None as the run ends
-        self.marks = 0
-        self.reader = threading.Thread(target=self.read, daemon=True)
-        self.reader.start()
+        super().__init__(binary, cli(into / "setup.txt", readme.SETUP, IDE_SIZE), cwd=tree)
 
-    def read(self) -> None:
-        for line in self.run.stdout:
-            self.said.append(line.rstrip("\n"))
-            self.lines.put(line)
-        self.lines.put(None)
-
-    def failed(self, why: str) -> None:
-        self.run.kill()
-        sys.exit(f"the ide's costs: {why}:\n" + "\n".join(self.said[-40:]))
-
-    def type(self, line: str) -> None:
-        self.run.stdin.write(f"{line}\n")
-        self.run.stdin.flush()
-
-    def wait_for(self, words: str) -> str:
-        deadline = time.monotonic() + ANSWER_S
-        while True:
-            try:
-                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
-            except queue.Empty:
-                line = None
-            if line is None:
-                self.failed(f"the run never said {words!r}")
-            if words in line:
-                return line
-
-    def frame(self) -> None:
-        self.marks += 1
-        self.type(MARK.format(self.marks))
-        self.wait_for(MARKED.format(self.marks))
-
-    def settle(self) -> None:
-        for _ in range(SETTLE):
-            self.frame()
-
-    def idle(self) -> list[str]:
+    def idle_costs(self) -> list[str]:
         """What an idle frame costs on the CPU and on the GPU, as probe stats sums the
         ide's nodes: the median of ROUNDS readings, as one frame's differs from the
         next's; a dash for a GPU that times no pass."""
-        read = []
-        for _ in range(ROUNDS):
-            self.type("ide: probe stats")
-            read.append(IN_ALL.search(self.wait_for("in all:")).groups())
-            self.frame()
+        read = [IN_ALL.search("\n".join(self.send("ide: probe stats"))).groups()
+                for _ in range(ROUNDS)]
         cpu, gpu = ([float(cost) for cost in costs if cost] for costs in zip(*read))
         return [f"{statistics.median(cpu):.3f} ms",
                 f"{statistics.median(gpu):.3f} ms" if gpu else "-"]
@@ -323,31 +265,13 @@ class Ide:
         """What one of the lines costs, taken in turn: the median time from the line to
         the last of FRAMES frames after it, less that of the frames alone, so the frames
         the edit's rebuild lands in are counted and the pipe's own time is not."""
-        def timed(line: str) -> float:
+        def timed(*line: str) -> float:
             start = time.perf_counter()
-            if line:
-                self.run.stdin.write(f"{line}\n")
-            for _ in range(FRAMES):
-                self.frame()
+            self.send(*line, frames=FRAMES)
             return (time.perf_counter() - start) * MS_PER_S
-        alone = statistics.median(timed("") for _ in range(ROUNDS))
+        alone = statistics.median(timed() for _ in range(ROUNDS))
         taken = statistics.median(timed(lines[at % len(lines)]) for at in range(ROUNDS))
         return f"{taken - alone:.2f} ms"
-
-    def end(self) -> None:
-        """Ends the run, and fails on any error it said but its marks' refusals: a node
-        in error or a line refused would have timed something else (A02)."""
-        self.type("quit force")
-        self.run.stdin.close()
-        try:
-            code = self.run.wait(ANSWER_S)
-        except subprocess.TimeoutExpired:
-            self.failed("the run did not end after quit force")
-        self.reader.join(ANSWER_S)
-        wrong = [line for line in self.said if ERROR in line and MARKS_REFUSED not in line
-                 and MARKED.format("")[:-1] not in line]
-        if code != 1 or wrong:
-            self.failed(f"the run ended with {code}, saying {len(wrong)} errors of its own")
 
 
 def ide_costs(binary: Path) -> list[str]:
@@ -355,17 +279,18 @@ def ide_costs(binary: Path) -> list[str]:
     with tempfile.TemporaryDirectory() as temporary:
         ide = Ide(binary.resolve(), Path(temporary))
         try:
-            ide.settle()
-            idle, edit, move = ide.idle(), ide.cost(EDIT), ide.cost(MOVE)
+            ide.frames(SETTLE)
+            idle, edit, move = ide.idle_costs(), ide.cost(EDIT), ide.cost(MOVE)
             for project in PROJECTS:
-                ide.type(f"view load {project}")
-                ide.settle()
+                ide.send(f"view load {project}", frames=SETTLE)
             cells = [*idle, edit, ide.cost(EDIT), move, ide.cost(MOVE)]
-            ide.end()
-        finally:
-            if ide.run.poll() is None:  # not left running on the copy and the GPU
-                ide.run.kill()
-                ide.run.wait()
+        except Ended as why:
+            sys.exit(f"the ide's costs: {why}:\n" + "\n".join(ide.tail()))
+        finally:  # not left running on the copy and the GPU
+            code = ide.end(force=True)
+        # A node in error or a line refused would have timed something else (A02).
+        if code != 0 or ide.wrong:
+            sys.exit(f"the ide's costs: vulpen exited {code}:\n" + "\n".join(ide.wrong))
     return cells
 
 
