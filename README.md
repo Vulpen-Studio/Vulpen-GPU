@@ -188,7 +188,7 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 <a id="change"></a>
 ## Change them while they run
 
-![The ide: the file tree beside the graph of ray-cubes, two of its boxes showing previews; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
+![The ide: the file tree beside the graph of life, one of its boxes showing rows of its shader; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
 *`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, the graph, a terminal, `ai` and the project running. Double-click a file in the tree or in the graph to open it in the editor, and change it while the project runs.*
 
 - **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
@@ -295,7 +295,7 @@ The ide adds its panels' commands, such as `panel move` and `cd`.
 | `./run.sh --cli` | `.\run.ps1 --cli` | the command line alone, at the terminal |
 | `./run.sh --triangle` | `.\run.ps1 --triangle` | one project of [`projects/`](projects) alone, in its own window |
 | `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; `engine seed` sows them anew |
-| `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | a light over water and mirror cubes, ray traced in compute shaders, three bounces deep: the project in the pictures above |
+| `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | a light over water and mirror cubes, ray traced in compute shaders, three bounces deep: the project in most of the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
 | `./run.sh --debug …` | `.\run.ps1 --debug …` | the `debug` preset, unoptimized, for a debugger, in place of `live`, which is optimized, checks its containers on Linux and swaps a saved node in while it runs |
@@ -321,7 +321,7 @@ The tests run headless, and on lavapipe the `wave` golden reads the same on ever
   - Merged: [#4594](https://github.com/KhronosGroup/glslang/pull/4594), a write to a readonly member through a buffer reference is refused.
 - **Versions.** Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. By [principle](docs/architecture/principles.md), a change keeps what a project touches as it was wherever it reasonably can. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
 
-<img src="docs/images/strip-closing.png" alt="Game of Life's cells round a sphere, rising like a horizon" width="100%" />
+<img src="docs/images/strip-closing.png" alt="Game of Life's cells on a sphere of light, rising over a dusk horizon" width="100%" />
 
 ## License
 

@@ -13,11 +13,12 @@ layout(location = 0) out vec4 pixel;
 const float fade = 1.6; // how fast the light a wall stands in fades up it
 
 // A cube is a mirror with no color of its own: a wall shows the light it stands on,
-// brightest at its foot, and the top the sky, as either lies the way the eye's ray
-// leaves it.
+// brightest at its foot, and the top the night sky, as either lies the way the eye's ray
+// leaves it. The horizon's light shows in none: across the sphere's middle its line would
+// light the tops as bright as the sphere under them.
 void main() {
   const vec3 mirrored = reflect(unit(way), unit(normal));
   const vec3 met = dot(mirrored, outward) < 0.0 ? exp(-fade * height) * light.rgb
-                                                : sky(mirrored);
+                                                : night(mirrored);
   pixel = shown(met + glow(way, middle, light.a) * light.rgb);
 }

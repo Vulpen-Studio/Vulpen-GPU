@@ -646,7 +646,10 @@ projects/life/view.vlp: port engine.face_side: value read uint, joined
 projects/life/view.vlp: port engine.frames_per_generation: value read uint, joined
 projects/life/view.vlp: port engine.generations: value read -
 projects/life/view.vlp: port engine.seeded: buffer read Cell, joined
+projects/life/view.vlp: port lamp.breath: value read float, joined
 projects/life/view.vlp: port lamp.color: value read vec3, joined
+projects/life/view.vlp: port lamp.frames_per_loop: value read uint, joined
+projects/life/view.vlp: port lamp.front: value read vec3, joined
 projects/life/view.vlp: port lamp.high: value read float, joined
 projects/life/view.vlp: port lamp.light: buffer written Light, joined
 projects/life/view.vlp: port seed-cells.alive_percent: value read uint, joined
@@ -657,7 +660,6 @@ projects/life/view.vlp: port sky.depth: image written DepthTest
 projects/life/view.vlp: port sky.light: buffer read Light, joined
 projects/life/view.vlp: port sky.pixel: image written -
 projects/life/view.vlp: port sphere.camera: buffer read Camera, joined
-projects/life/view.vlp: port sphere.color: value read vec3, joined
 projects/life/view.vlp: port sphere.depth: image written DepthWrite
 projects/life/view.vlp: port sphere.light: buffer read Light, joined
 projects/life/view.vlp: port sphere.pixel: image written -

@@ -1,16 +1,27 @@
 // The light the sphere gives, written once for all it reaches: the sphere itself, the
-// cells standing on it and the air round it.
+// cells standing on it and the air round it. Brighter once a loop, as ray-cubes' lamp.
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Light.glsl"
 
 layout(local_size_x = 1) in; // one lamp
 
 layout(set = 1, binding = 0) uniform Pass {
-  vec3 color;      // a param: how bright it is where it shows whole, white being about 1
-  float high;      // a param: how high the air round the sphere glows, of its radius
-  LightsOut light; // a connection: to sphere, cells and sky
+  vec3 color;           // a param: how bright where it shows whole, white being about 1
+  vec3 front;           // a param: how bright the sphere is in its middle
+  float high;           // a param: how high the air round it glows, of its radius
+  float breath;         // a param: how much brighter it gets
+  uint frames_per_loop; // a param: 0 holds it
+  LightsOut light;      // a connection: to sphere, cells and sky
 } pass;
 
+const float turn = 6.28318530718; // radians in a whole turn
+
+// Counted from the frame index, so it never drifts, and a loop's end meets its start.
 void main() {
-  pass.light.at[0] = Light(vec4(pass.color, pass.high));
+  const uint frames = pass.frames_per_loop;
+  const float phase = frames == 0u ? 0.0 : float(frame.index % frames) / float(frames);
+  const float swell = 0.5 - 0.5 * cos(turn * phase);
+  const float bright = 1.0 + pass.breath * swell;
+  pass.light.at[0] =
+      Light(vec4(bright * pass.color, pass.high), vec4(bright * pass.front, 1.0));
 }

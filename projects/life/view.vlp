@@ -7,8 +7,8 @@
 # from near by: lamp says how bright, sphere draws it, dimmer toward its middle so its
 # cells stand out, and sky draws ray-cubes' night behind it, with the glow round the
 # sphere. The cubes are mirrors, as ray-cubes' are, with no ray traced: a wall shows the
-# light it stands on, a top the sky. Run ./run.sh --life, and drag in perform mode to turn
-# the sphere; engine seed starts the cells again, from what seed-cells sows now.
+# light it stands on, a top the night sky. Run ./run.sh --life, and drag in perform mode
+# to turn the sphere; engine seed starts the cells again, from what seed-cells sows now.
 
 [manifest]
 version = 1
@@ -55,18 +55,21 @@ param  = glide_speed=0
 param  = ground_margin=0.5
 
 # The sphere the cells stand on, the cube's faces bent round as the cells' are, 32
-# squares a side: 6 * 32 * 32 squares, six vertices each. color is how bright it is in
-# its middle, less than lamp's, which its edge comes to.
+# squares a side: 6 * 32 * 32 squares, six vertices each.
 [node "sphere"]
 vertex_count = 36864
-param        = color=0.36,0.18,0.075
 
 # The light: color is how bright it shows at the sphere's edge and at the cubes' feet,
-# white being about 1, and high how far past the edge the air glows, of its radius.
+# white being about 1, front how bright the sphere is in its middle, high how far past the
+# edge the air glows, of its radius, and breath how much brighter it all gets, once a
+# loop, as a share of that; frames_per_loop=0 holds it.
 [node "lamp"]
 invocations = 1
 param       = color=1.25,1.03,0.75
+param       = front=0.36,0.18,0.075
 param       = high=0.15
+param       = breath=0.5
+param       = frames_per_loop=360
 
 # One triangle over the window, behind the rest.
 [node "sky"]

@@ -7,14 +7,13 @@
 layout(set = 1, binding = 0) uniform Pass {
   Cameras camera;   // a connection: the eye the sphere is seen from, which a drag turns
   Lights light;     // a connection: lamp's, which the sphere gives
-  vec3 color;       // a param: its own, dimmer than its edge, so its cells stand out on it
   DepthWrite depth; // the sphere hides the cells on its far side
 } pass;
 
 layout(location = 0) out vec3 way;         // from the eye, in the camera's frame, as middle
 layout(location = 1) flat out vec3 middle; // the sphere's
 layout(location = 2) flat out vec4 light;
-layout(location = 3) flat out vec3 color;
+layout(location = 3) flat out vec3 front;
 
 // The squares along a side of each of the cube's six faces the sphere is drawn of, two
 // triangles each: vertex_count = 6 faces * 32 * 32 squares * 6 vertices = 36864. Each
@@ -34,6 +33,6 @@ void main() {
   way = in_view(point - camera.eye.xyz, camera);
   middle = in_view(-camera.eye.xyz, camera);
   light = pass.light.at[0].color;
-  color = pass.color;
+  front = pass.light.at[0].front.rgb;
   gl_Position = seen(point, camera);
 }

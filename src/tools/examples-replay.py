@@ -650,9 +650,11 @@ def examples(scratch: Path) -> list[Example]:
            "node set cells vertex_count=30 instance_count=cells"),
         ok("recipe drop camera camera", "param set camera eye 0,0,-3"),
         ok(f"copy {at(e.name, 'sphere')}/ {at(e.copy, 'sphere')}/"),
-        ok("node set sphere vertex_count=36864 param=color=0.36,0.18,0.075"),
+        ok("node set sphere vertex_count=36864"),
         ok(f"copy {at(e.name, 'lamp')}/ {at(e.copy, 'lamp')}/",
-           "node set lamp invocations=1 param=color=1.25,1.03,0.75 param=high=0.15"),
+           "node set lamp invocations=1 param=color=1.25,1.03,0.75 "
+           "param=front=0.36,0.18,0.075 param=high=0.15 param=breath=0.5 "
+           "param=frames_per_loop=360"),
         ok(f"copy {at(e.name, 'sky')}/ {at(e.copy, 'sky')}/",
            "node set sky vertex_count=3"),
         ok("connect seeded seed-cells.seeded engine.seeded"),

@@ -133,10 +133,11 @@ def zoom_out(steps: int) -> list[str]:
 
 
 # The desks whose panels the scenes arrange: the one the ide adds for the view vulpen
-# started with, ray-cubes' once it loads, which shows while it is current, and the ide's
-# own once a view switch makes it current.
+# started with, ray-cubes' and life's once each loads, which show while it is current, and
+# the ide's own once a view switch makes it current.
 DESK = "ide.desks.cli"
 RAYS = "ide.desks.ray-cubes"
+LIFE = "ide.desks.life"
 IDE = "ide.desks.ide"
 
 
@@ -205,6 +206,7 @@ INSIDE_IDE = ["view switch ide", *panels("maximize", "graph", desk=IDE),
 LOOPING = ("lamp", "water", "spin")
 HELD = ["param set camera frames_per_turn 0",
         *(f"param set {node} frames_per_loop 0" for node in LOOPING)]
+LIFE_AT_REST = "param set lamp frames_per_loop 0"  # life's light, likewise
 # Each picture, by its file's name, and the lines that make it, from where the scene
 # before left the ide. Whatever turns is held still, and each ends with no focus, so no
 # caret blinks: the picture is the same at whatever frame it is taken. No line shows an
@@ -350,17 +352,20 @@ DETAILS = {
 # conversations and the project. The plus of the terminal's panel starts a conversation,
 # whose tab then splits off into a panel of its own; a tab split off shows no welcome, so
 # that panel's plus starts a second, which does. The editor stays hidden, for the room.
+# The project is life, its cells held after a set count of generations from the seed the
+# terminal starts them from again, and its light at rest.
 IDE_AT_WORK = {
-    "ide": [*CLEAR, *typed("view load ray-cubes"), *HELD,
-            *panels("hide", "editor", desk=RAYS),
-            f"ide: panel move {RAYS}.output-panel {RAYS}.terminal-panel right 0.34",
-            f"ide: focus {RAYS}.terminal.command-line", *CLEAR, *typed("info rays"),
-            *typed("graph preview tone.picture"),
-            *typed("graph preview rays/Rays.comp 1-8"),
-            f"ide: panel move {RAYS}.terminal-panel {RAYS}.terminal-panel middle", *pause(3),
-            f"ide: panel move {RAYS}.terminal-panel {RAYS}.terminal-panel right 0.5",
-            f"ide: panel move {RAYS}.terminal2-panel {RAYS}.terminal2-panel middle",
-            *pause(3), *ratio("top", 0.14, RAYS), *ratio("dock", 0.45, RAYS), *zoom(2),
+    "ide": [*CLEAR, *typed("view load life"),
+            *panels("hide", "editor", desk=LIFE),
+            f"ide: panel move {LIFE}.output-panel {LIFE}.terminal-panel right 0.34",
+            f"ide: focus {LIFE}.terminal.command-line", *CLEAR, *typed("info lamp"),
+            *typed("graph preview lamp/Lamp.comp 20-27"),
+            *typed("param set engine generations 20"), *typed("engine seed"),
+            LIFE_AT_REST,
+            f"ide: panel move {LIFE}.terminal-panel {LIFE}.terminal-panel middle", *pause(3),
+            f"ide: panel move {LIFE}.terminal-panel {LIFE}.terminal-panel right 0.5",
+            f"ide: panel move {LIFE}.terminal2-panel {LIFE}.terminal2-panel middle",
+            *pause(3), *ratio("top", 0.14, LIFE), *ratio("dock", 0.45, LIFE), *zoom(2),
             "ide: focus"],
 }
 
@@ -435,7 +440,7 @@ GRAPHS = {f"triangles-{name}": [*(["view close"] if at else []), f"view load {na
 # The closing band: life as it starts, in perform mode, held after a set count of
 # generations, the upper half of its window, so the sphere rises from the band's foot.
 # Its eye nearer than life's 3, so the sphere's top half nearly fills the band's height.
-CLOSING = {"closing": ["view load life", "param set engine generations 20",
+CLOSING = {"closing": ["view load life", LIFE_AT_REST, "param set engine generations 20",
                        "param set camera eye 0,0,-2.3", "ide: mode perform",
                        "ide: focus"]}
 CLOSING_SIZE = (2400, 864)  # the most the snapshot reads at this width
