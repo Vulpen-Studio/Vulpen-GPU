@@ -91,6 +91,8 @@ void cases(Bench &bench) {
       },
       domain::NodePath{});
 
+  bench.sweep("View.h/is_node_file", is_node_file, domain::Name{});
+  bench.sweep("View.h/short_name", short_name, domain::NodePath{});
   bench.sweep("View.h/within", within, domain::NodePath{}, domain::NodePath{});
   bench.holds(
       "View.h/within",

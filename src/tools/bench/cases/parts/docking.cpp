@@ -301,7 +301,6 @@ void cases(Bench &bench) {
                            escaped(kind),
                            ::has_kind("graph, terminal", kind)));
   });
-  bench.sweep("Docks.h/short_name", ::short_name, domain::NodePath{});
   bench.sweep("Docks.h/parent_of", ::parent_of, domain::NodePath{});
   bench.sweep("Docks.h/top_of", ::top_of, domain::NodePath{}, domain::NodePath{});
   bench.sweep("Docks.h/seated_by", ::seated_by, domain::NodePath{});

@@ -130,7 +130,7 @@ private:
   // them, as ai #3, not as a terminal.
   static VP_VIEW::Item
   button_of(const Desk &desk, const VP::View &view, const Seated &seated) {
-    std::string_view label = short_name(seated.panel);
+    std::string_view label = VP::short_name(seated.panel);
     if (label.ends_with(panel_suffix))
       label.remove_suffix(panel_suffix.size());
     const std::optional<Content> held = content_of(view, seated.panel);

@@ -292,7 +292,6 @@ std::string button_text(const VP_VIEW::Items &buttons) {
 } // namespace
 
 void cases(Bench &bench) {
-  bench.sweep("Panes.cpp/short_name", short_name, domain::Type{});
   bench.sweep("Panes.cpp/split_port", split_port, domain::Type{});
   bench.sweep("Panes.cpp/Panes::words", reach(PanesWords{}), domain::Type{});
 

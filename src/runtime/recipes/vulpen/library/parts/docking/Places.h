@@ -429,7 +429,7 @@ bool holds_chats_alone(const VP::View &view, const VP_VIEW::Terminal &terminal) 
 // The param of a terminal's content naming the conversations its terminal holds a tab
 // of, as command-line.chats, which a copy leaves out, so a conversation has one tab.
 std::string chats_of(std::string_view terminal) {
-  return std::format("{}.{}", short_name(terminal), chats_param);
+  return std::format("{}.{}", VP::short_name(terminal), chats_param);
 }
 
 // The conversations a terminal holds a tab of, as its chats param names them in the

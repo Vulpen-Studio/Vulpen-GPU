@@ -286,66 +286,6 @@ two to lines -> the same
 after -> throws "<root>/m/view.vlp:10: unknown word after in a connection; its words are from, to and before"
 to and before -> the same; read as {view "m" nodes [a at "m/view.vlp:4", b at "m/view.vlp:6"] connections [c: a.out -> [b.in, before b.back]] children []}
 
-## Manifest.cpp/listed
-("") -> false
-("-") -> true
-(".") -> false
-("1") -> true
-("A9") -> true
-("\xc3\xa9") -> true
-("_") -> true
-("a b") -> true
-("a") -> true
-("a-b") -> true
-("a.b") -> true
-("a/b") -> true
-("a:b") -> true
-("a\r") -> false
-("a\t") -> false
-("a_b") -> true
-("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> true
-("root") -> true
-~("  ") -> false
-~(" ") -> false
-~(" /--0_") -> false
-~(" //-Z ") -> false
-~(" 0-:") -> false
-~(" 90:_Z") -> false
-~(" Z") -> false
-~("-/") -> true
-~("-0a") -> true
-~("-_/a.a") -> true
-~("-a-") -> true
-~(".-0 a.") -> false
-~("..aa0") -> false
-~("._ ") -> false
-~(".aaa9-") -> false
-~("//:.:Z") -> true
-~("/:") -> true
-~("/Z9Z9") -> true
-~("/Z_Z_0") -> true
-~("/a. 0/") -> true
-~("0") -> true
-~("0-") -> true
-~("0.-_") -> true
-~("0Z_/0_") -> true
-~("9") -> true
-~("9.-") -> true
-~("9._Z0") -> true
-~("90") -> true
-~("9_0") -> true
-~("9a.:a-") -> true
-~(":") -> true
-~(":a") -> true
-~("Za._9") -> true
-~("_-") -> true
-~("_//Z9") -> true
-~("_9.a:") -> true
-~("_Za /") -> true
-~("a-a ") -> false
-~("a/:Z0a") -> true
-~("a90") -> true
-
 ## Manifest.cpp/names_in
 a x x.y x.y: throws "view.vlp:9: node x.y is named twice in the view as it runs: a recipe a node uses unfolds a node of that name too"
 a x x.y: a x x.y

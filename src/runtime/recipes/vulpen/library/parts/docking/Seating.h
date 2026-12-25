@@ -94,10 +94,11 @@ void join(Edit &edit, const Content &content, const std::string &target) {
              .from = contents[half].tabs,
              .to = {{tabs_of, std::format("{}-{}", half_ports[half], tabs_port)}}});
   }
-  connect(edit,
-          {.name = free_name(edit, std::format("{}-{}", short_name(stack), tabs_port)),
-           .from = {tabs_of, std::string(tabs_port)},
-           .to = tabs.to});
+  connect(
+      edit,
+      {.name = free_name(edit, std::format("{}-{}", VP::short_name(stack), tabs_port)),
+       .from = {tabs_of, std::string(tabs_port)},
+       .to = tabs.to});
 }
 
 // The dock the docking's room fed stays its outermost, as a desk's lines seat the desk
@@ -154,7 +155,7 @@ void keep_outermost(Edit &edit, const Outermost &was) {
     if (connection.name == room && !named(edit.view(), was.room))
       connection.name = was.room;
     else if (connection.name != room && into != connection.to.end())
-      connection.name = free_name(edit, short_name(seated_by(into->node)));
+      connection.name = free_name(edit, VP::short_name(seated_by(into->node)));
     connect(edit, connection);
   }
   for (std::size_t at = 0; at < splits.size(); ++at) {
@@ -192,7 +193,7 @@ void reseat(Edit &edit,
   std::ranges::replace_if(
       connection.to, [&](const VP::Endpoint &end) { return end.node == node; }, to);
   const std::string_view seated = std::string_view(to.node).substr(0, to.node.rfind('.'));
-  connection.name = free_name(edit, short_name(seated));
+  connection.name = free_name(edit, VP::short_name(seated));
   connect(edit, connection);
 }
 
@@ -207,7 +208,7 @@ void seat_halves(Edit &edit,
   const std::array halves_of{first ? panel : target, first ? target : panel};
   for (std::size_t at = 0; at < halves_of.size(); ++at)
     connect(edit,
-            {.name = free_name(edit, short_name(halves_of[at])),
+            {.name = free_name(edit, VP::short_name(halves_of[at])),
              .from = {split, std::string(half_ports[at])},
              .to = {{seat_of(edit.view(), halves_of[at]), std::string(area_port)}}});
 }
@@ -546,7 +547,7 @@ bool find_place(Edit &edit, const std::string &panel) {
     for (const std::string_view half : half_ports)
       if (!connection_from(view, dock + std::string(split_node), half)) {
         connect(edit,
-                {.name = free_name(edit, short_name(panel)),
+                {.name = free_name(edit, VP::short_name(panel)),
                  .from = {dock + std::string(split_node), std::string(half)},
                  .to = {{panel + std::string(bar_node), std::string(area_port)}}});
         return true;

@@ -344,8 +344,7 @@ class Inspect final : public VP::Operator {
   static void
   list(const VP::View &view, const VP::Node &node, std::size_t depth, Rows &rows) {
     const std::string indent(2 * depth, ' ');
-    const std::string_view name =
-        std::string_view(node.name).substr(node.name.rfind('.') + 1);
+    const std::string_view name = VP::short_name(node.name);
     rows.emplace_back(indent + std::string(name) + '/', recipe_note(node.recipe, name));
     for (const std::string &file : node.files)
       rows.emplace_back(indent + "  " + file, "");
@@ -577,8 +576,7 @@ class Inspect final : public VP::Operator {
     const std::string_view name = costs[at].node;
     const Weight &sum = tree.sums[at];
     rows.emplace_back(
-        std::string(2 * depth, ' ')
-            .append(depth == 0 ? name : name.substr(name.rfind('.') + 1)),
+        std::string(2 * depth, ' ').append(depth == 0 ? name : VP::short_name(name)),
         column(sum.cpu, most_cpu, sum.cooks, false) + ' ' +
             column(sum.gpu, most_gpu, sum.runs, sum.untimed) +
             (sum.runs ? std::format(" {:>{}}", sum.barriers, barriers_heading.size())

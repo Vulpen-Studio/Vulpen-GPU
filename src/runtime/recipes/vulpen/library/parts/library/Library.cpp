@@ -324,7 +324,7 @@ class Library final : public VP::Operator {
     }
     for (const std::string_view kept : {VP::contracts_folder, VP::shared_folder})
       taken.emplace_back(kept);
-    const std::string base = node.name.substr(node.name.rfind('.') + 1);
+    const std::string base(VP::short_name(node.name));
     for (std::size_t number = 1;; ++number) {
       std::string name = number == 1 ? base : std::format("{}{}", base, number);
       if ((name == own && !library) ||
@@ -1079,19 +1079,6 @@ class Library final : public VP::Operator {
     return *file.begin() == VP::shared_folder ? _library / parts / file : _library / file;
   }
 
-  // Whether a name in a node's folder is one of its files, by the manifest's own rule
-  // (Manifest.cpp's listed), which no part reaches: none hidden, no editor's backup or
-  // auto-save (~, #), none a manifest line cannot hold, and not the manifest.
-  static bool listed(std::string_view file) {
-    constexpr std::string_view blanks = " \t\r";
-    return !file.empty() && !file.ends_with('/') && !file.starts_with('.') &&
-           !file.ends_with('~') &&
-           file.find_first_of("#\n\r") == std::string_view::npos &&
-           blanks.find(file.front()) == std::string_view::npos &&
-           blanks.find(file.back()) == std::string_view::npos &&
-           file != VP::manifest_file;
-  }
-
   // The node's files, and the contracts and shared code they include that neither the
   // recipe's group nor vulpen's library holds, which go to the group's; one either holds
   // otherwise is refused, as their other recipes read it (V11). A recipe made again
@@ -1148,7 +1135,8 @@ class Library final : public VP::Operator {
                  files.read((view / file).string()));
     if (again)
       for (const std::string &file : files.list(target.folder.string()))
-        if (listed(file) && std::ranges::find(node.files, file) == node.files.end())
+        if (VP::is_node_file(file) &&
+            std::ranges::find(node.files, file) == node.files.end())
           files.remove((target.folder / file).string());
     VP::Node own = node;
     own.name = target.name;

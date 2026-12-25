@@ -425,15 +425,10 @@ free_node(const VP::View &view, std::string_view wanted, std::string_view end = 
   return name;
 }
 
-// A connection named for what it seats, as the manifest's own are, past the last dot.
-std::string_view short_name(std::string_view node) {
-  return node.substr(node.rfind('.') + 1);
-}
-
 // What a panel is, as its button names it but for the number a second one of a kind
 // takes: editor of ide.editor2-panel.
 std::string_view kind_of(std::string_view panel) {
-  std::string_view kind = short_name(panel);
+  std::string_view kind = VP::short_name(panel);
   if (kind.ends_with(panel_suffix))
     kind.remove_suffix(panel_suffix.size());
   while (!kind.empty() && kind.back() >= '0' && kind.back() <= '9')

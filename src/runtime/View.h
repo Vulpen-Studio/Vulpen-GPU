@@ -102,6 +102,18 @@ inline std::filesystem::path path_of(std::string_view node) {
   return path / node;
 }
 
+// Whether a name in a node's folder is one of its files. A manifest reads # as a comment
+// and a line as one value, and trims a value's edges, so a name holding those cannot be
+// listed; nor are hidden files, editor backups, the manifest, and folders, which the file
+// port names with a / at the end.
+inline bool is_node_file(std::string_view name) {
+  constexpr std::string_view trimmed = " \t";
+  return !name.empty() && name.front() != '.' && !name.ends_with('~') &&
+         !name.ends_with('/') && name.find_first_of("#\n\r") == std::string_view::npos &&
+         trimmed.find(name.front()) == std::string_view::npos &&
+         trimmed.find(name.back()) == std::string_view::npos && name != manifest_file;
+}
+
 // The view the recipes build as, the library's, and each app's beside it, whose own node
 // is named like its folder already, as nodes.cmake names it.
 inline constexpr std::string_view library_view = "library";
@@ -111,6 +123,11 @@ inline constexpr std::string_view library_view = "library";
 // it are named from the top, as ever, so no folder there is named root. The library's
 // recipes have none: each is named like its folder already, root as any other name.
 inline constexpr std::string_view top_node = "root";
+
+// A node's last name, of the nodes it is inside and its own, or a port's of node.port.
+inline std::string_view short_name(std::string_view node) {
+  return node.substr(node.rfind('.') + 1);
+}
 
 // Whether the node named is the other or inside it, by their names.
 inline bool within(std::string_view node, std::string_view other) {

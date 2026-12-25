@@ -1211,6 +1211,66 @@ holds: the path from the folder, put under it, is as far from it, over 237 rows
 ~("_0Z:.") -> false
 ~("_Z9/Z") -> false
 
+## View.h/is_node_file
+("") -> false
+("-") -> true
+(".") -> false
+("1") -> true
+("A9") -> true
+("\xc3\xa9") -> true
+("_") -> true
+("a b") -> true
+("a") -> true
+("a-b") -> true
+("a.b") -> true
+("a/b") -> true
+("a:b") -> true
+("a\r") -> false
+("a\t") -> false
+("a_b") -> true
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> true
+("root") -> true
+~("  -.") -> false
+~(" .-9 ") -> false
+~(" a0") -> false
+~("- _0:") -> true
+~("-.009") -> true
+~("-0//") -> false
+~("-:-") -> true
+~(". .") -> false
+~(".._") -> false
+~(".Za_9") -> false
+~("/ :00/") -> false
+~("/:_") -> true
+~("/Z") -> true
+~("/_") -> true
+~("/aZ_.") -> true
+~("0-") -> true
+~("0-/a") -> true
+~("0-0") -> true
+~("09") -> true
+~("09. ") -> false
+~("09//a") -> true
+~("0a./_-") -> true
+~("9") -> true
+~("9-:") -> true
+~("90-") -> true
+~("9_9 Z.") -> true
+~(":") -> true
+~(":Z") -> true
+~(":a ") -> false
+~("Z") -> true
+~("Z/. 0 ") -> false
+~("Z0Za") -> true
+~("Z_") -> true
+~("_ -") -> true
+~("_-_") -> true
+~("_:") -> true
+~("___ -") -> true
+~("a.") -> true
+~("a.9_:9") -> true
+~("a9.aZ") -> true
+
 ## View.h/is_path
 ("") -> false
 (".") -> false
@@ -1576,6 +1636,68 @@ holds: a node's folder and its name lead back to each other (RV08), over 55 rows
 ~("_:") -> "_:"
 ~("a.._9_Z.") -> "a.._9_Z"
 ~("a.90:_:") -> "a"
+
+## View.h/short_name
+("") -> ""
+(".") -> ""
+(".a") -> "a"
+("\xc3\xa9.a") -> "a"
+("a b") -> "a b"
+("a") -> "a"
+("a.") -> ""
+("a..b") -> "b"
+("a.b ") -> "b "
+("a.b") -> "b"
+("a.b.c") -> "c"
+("a.root") -> "root"
+("a/b") -> "a/b"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad)) -> "b"
+("root") -> "root"
+("root.a") -> "a"
+~(" -_.::_Z") -> "::_Z"
+~(" 00") -> " 00"
+~(" 09a") -> " 09a"
+~(" 9") -> " 9"
+~(" __ 0") -> " __ 0"
+~("- -./a") -> "/a"
+~("-") -> "-"
+~("-/  .") -> ""
+~("-:9") -> "-:9"
+~(".-0:9a9") -> "-0:9a9"
+~("...0/") -> "0/"
+~(".:") -> ":"
+~(".Z") -> "Z"
+~("/") -> "/"
+~("/9-..0") -> "0"
+~("/:Z.") -> ""
+~("/Z/-/_Z") -> "/Z/-/_Z"
+~("/aa:.a-") -> "a-"
+~("0") -> "0"
+~("0-//") -> "0-//"
+~("0.9a0") -> "9a0"
+~("0:-99/ _") -> "0:-99/ _"
+~("0:-:Z") -> "0:-:Z"
+~("0:0:_") -> "0:0:_"
+~("0Z/") -> "0Z/"
+~("9") -> "9"
+~("9/.0Z9") -> "0Z9"
+~("90 9Z") -> "90 9Z"
+~("99-0// -") -> "99-0// -"
+~("99:_") -> "99:_"
+~("9a.Z-.") -> ""
+~(":- -.9") -> "9"
+~(":-/-a .") -> ""
+~(":./") -> "/"
+~(":9_aZ/9") -> ":9_aZ/9"
+~("Z -_9 ") -> "Z -_9 "
+~("Z") -> "Z"
+~("Z._a/Z") -> "_a/Z"
+~("_/-") -> "_/-"
+~("_Z9") -> "_Z9"
+~("__ 0Z_:") -> "__ 0Z_:"
+~("a9") -> "a9"
+~("a:.-/") -> "-/"
+~("a_0-") -> "a_0-"
 
 ## View.h/within
 ("", "") -> true

@@ -456,7 +456,7 @@ inline std::string_view copy_number(std::string_view own) {
   if (dot == std::string_view::npos)
     return {};
   const std::string_view host = own.substr(0, dot);
-  const std::string_view last = host.substr(host.rfind('.') + 1);
+  const std::string_view last = VP::short_name(host);
   return last.substr(std::min(last.find_last_not_of("0123456789") + 1, last.size()));
 }
 

@@ -406,7 +406,6 @@ void cases(Bench &bench) {
                       folder,
                       Manifest::app(View{.file = rows.repo() / folder / manifest_file})));
   });
-  bench.sweep("Manifest.cpp/listed", listed, domain::Name{});
   bench.sweep("Manifest.cpp/runs", runs);
   bench.sweep(
       "Manifest.cpp/place",

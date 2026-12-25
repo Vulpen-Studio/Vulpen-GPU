@@ -117,14 +117,6 @@ std::filesystem::path recipe_folder(const std::filesystem::path &recipes,
   return library / recipe_kinds.front() / recipe;
 }
 
-// A manifest reads # as a comment and a line as one value, and trims a value's edges,
-// so a name holding those cannot be listed; nor are hidden files and editor backups.
-bool listed(std::string_view name) {
-  return !name.empty() && name.front() != '.' && !name.ends_with('~') &&
-         name.find_first_of("#\n\r") == std::string_view::npos && trim(name) == name &&
-         name != manifest_file;
-}
-
 // An exported program's players get none of its view's code: a file built from one stands
 // for it, as a shader's SPIR-V or the mark of a C++ file it links in (CMakeLists.txt).
 std::string_view source_of(std::string_view name) {
@@ -145,7 +137,7 @@ std::vector<std::string> files_in(const std::filesystem::path &folder) {
        std::filesystem::directory_iterator(folder, missing)) {
     std::error_code gone; // a file an editor is replacing may vanish mid-listing
     std::string name(source_of(entry.path().filename().string()));
-    if (entry.is_regular_file(gone) && listed(name))
+    if (entry.is_regular_file(gone) && is_node_file(name))
       files.push_back(std::move(name));
   }
   std::ranges::sort(files);

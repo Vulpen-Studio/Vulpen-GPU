@@ -161,7 +161,7 @@ void forget_place(Edit &edit, std::string_view panel) {
 std::string free_name(Edit &edit, std::string_view wanted) {
   const VP::View &view = edit.view();
   const std::string base =
-      edit.desk.nested() ? std::format("{}.{}", short_name(edit.desk.parent), wanted)
+      edit.desk.nested() ? std::format("{}.{}", VP::short_name(edit.desk.parent), wanted)
                          : std::string(wanted);
   std::string name = base;
   for (std::size_t count = 2; named(view, name); ++count)

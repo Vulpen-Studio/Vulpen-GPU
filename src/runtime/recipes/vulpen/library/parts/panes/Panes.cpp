@@ -32,11 +32,6 @@ constexpr std::string_view room_suffix = "-room";
 // as perform mode would, its button named for it, as a param's is.
 constexpr std::string_view interact_param = "interact";
 
-// The last name of a node inside others, as a connection named for it takes it.
-std::string_view short_name(std::string_view node) {
-  return node.substr(node.rfind('.') + 1);
-}
-
 // A port of a node inside a pane, as its params name them, as image.area: the node, and
 // the port.
 std::pair<std::string_view, std::string_view> split_port(std::string_view inside) {
@@ -386,7 +381,7 @@ class Panes final : public VP::Operator {
         rooms.push_back({std::format("{}.{}", node, inside), std::string(port)});
       }
       send_connect(commands,
-                   std::format("{}{}", short_name(node), room_suffix),
+                   std::format("{}{}", VP::short_name(node), room_suffix),
                    std::format("{}.{}", added[at].second, added[at].first),
                    rooms);
       if (grown)
@@ -454,9 +449,9 @@ class Panes final : public VP::Operator {
       for (const std::string &picture : _pictures)
         to += std::format(" {}.{}", pane.node, picture);
       presenting_made = presenting_made || presented;
-      std::string name = presented
-                             ? std::string(presenting)
-                             : std::format("{}{}", window_prefix, short_name(pane.node));
+      std::string name =
+          presented ? std::string(presenting)
+                    : std::format("{}{}", window_prefix, VP::short_name(pane.node));
       lines.push_back({std::move(name), pane.view, std::move(to)});
     }
     if (!presenting_made && hosts(_selected) && !_to.empty())

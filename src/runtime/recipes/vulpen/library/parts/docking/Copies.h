@@ -121,7 +121,7 @@ void remove_graph(Edit &edit, const std::string graph) {
       each.to.insert(each.to.begin(), had->to.begin(), had->to.end());
       send(edit, std::format("disconnect {}", had->name));
     }
-    const std::string nest = std::format("{}.", short_name(edit.desk.parent));
+    const std::string nest = std::format("{}.", VP::short_name(edit.desk.parent));
     each.name = free_name(edit,
                           edit.desk.nested() && each.name.starts_with(nest)
                               ? std::string_view(each.name).substr(nest.size())
@@ -289,10 +289,11 @@ void add_pins(Edit &edit,
       side);
   send(edit, std::format("node add {} recipe={}", drawn, previews_recipe));
   send(edit, std::format("node move {} {}", drawn, edit.desk.docking));
-  connect(edit,
-          {.name = free_name(edit, std::format("{}-{}", short_name(into), previews_port)),
-           .from = {into, std::string(previews_port)},
-           .to = {{drawn, std::string(previews_port)}}});
+  connect(
+      edit,
+      {.name = free_name(edit, std::format("{}-{}", VP::short_name(into), previews_port)),
+       .from = {into, std::string(previews_port)},
+       .to = {{drawn, std::string(previews_port)}}});
 }
 
 // A content goes from a stack, named as its tab's close mark names it: a graph or a
@@ -400,8 +401,8 @@ Copy add_copy(Edit &edit,
   if (!finder.empty()) {
     const std::string found = finder_fresh + finder_room.substr(finder.size());
     connect(edit,
-            {.name = free_name(edit,
-                               std::format("{}-{}", short_name(finder_fresh), rest_port)),
+            {.name = free_name(
+                 edit, std::format("{}-{}", VP::short_name(finder_fresh), rest_port)),
              .from = {found, std::string(rest_port)},
              .to = copy.content.area});
     copy.content.area = {{found, std::string(area_port)}};
@@ -411,7 +412,7 @@ Copy add_copy(Edit &edit,
            node,
            chain_port,
            last,
-           free_name(edit, std::format("{}-{}", short_name(fresh), chain_port))))
+           free_name(edit, std::format("{}-{}", VP::short_name(fresh), chain_port))))
     send(edit, line);
   return copy;
 }

@@ -987,18 +987,16 @@ void Relations::relate_wires() {
     const std::string_view node = VP::port_node(end);
     return node.empty() || node == VP::top_node ? top : top / VP::path_of(node);
   };
-  const auto port_of = [](std::string_view end) {
-    return end.substr(end.rfind('.') + 1);
-  };
   for (const Wired &wired : _wired) {
     if (wired.from.find('.') == std::string::npos)
       continue; // a view's window, which no file of this folder writes
     const auto writer =
-        port_file(folder_of(wired, wired.from), port_of(wired.from), true);
+        port_file(folder_of(wired, wired.from), VP::short_name(wired.from), true);
     for (const std::string &to : wired.to) {
-      const auto reader = to.find('.') == std::string::npos
-                              ? std::nullopt
-                              : port_file(folder_of(wired, to), port_of(to), false);
+      const auto reader =
+          to.find('.') == std::string::npos
+              ? std::nullopt
+              : port_file(folder_of(wired, to), VP::short_name(to), false);
       if (writer && reader && writer->first != reader->first)
         _found.push_back({.from = writer->first.generic_string(),
                           .to = reader->first.generic_string(),
