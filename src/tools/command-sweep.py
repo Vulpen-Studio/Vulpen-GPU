@@ -812,6 +812,8 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
         (pristine / name / SCRAP).write_text("scrap\n", newline="\n")
     (pristine / "decoy" / "folder").mkdir(parents=True)
     (pristine / "decoy" / "folder" / "a.txt").write_text("a\n", newline="\n")
+    for name in ("alpha", "beta"):
+        (pristine / "decoy" / f"{name}.txt").write_text(f"{name}\n", newline="\n")
     (pristine / "decoy" / "script.txt").write_text("ls\nview list\n", newline="\n")
     (pristine / "decoy" / "binary.bin").write_bytes(random.Random(1).randbytes(1 << 20))
     for name in SANDBOX:
@@ -1791,13 +1793,15 @@ class Seen:
     the current one; a line @restart is quit restart, carried through, and @hand a
     comment written into the ide's manifest, which it reads again. @swap and a part's
     file saves it again and waits for its live build, and @same says the nodes of kept
-    must read as they did at the start, as info answers for each."""
+    must read as they did at the start, as info answers for each. Its last line's answer
+    holds says."""
     what: str
     state: State
     lines: list[str]
     views: tuple[str, ...]
     refused: str | None = None   # what a line of it should be refused for
     kept: tuple[str, ...] = ()   # the nodes @same reads
+    says: str = ""               # what the last line answers
 
 
 PROJECT = State("project", loads=("bf-one",), current="bf-one")
@@ -1881,6 +1885,17 @@ SEEN = [
           "ide: panel hide ide.desks.cli.terminal-panel", "@swap docking/Docking.cpp",
           "ide: undo", "@same"],
          ("ide",), kept=DOCKS),
+    # A file removed keeps its tab while it has changes, and its path is free on disk. One
+    # renamed onto that path takes it, and the tab without a file takes a name of its own:
+    # with one path for both, close and caret reached the first of the two (F-407).
+    Seen("a file renamed onto the path of one removed, whose tab holds changes",
+         State("ide"),
+         ['ide: open "{decoy}/alpha.txt"', 'ide: open "{decoy}/beta.txt"',
+          " ;; ".join(["ide: focus ide.desks.cli.editor.text", *TYPING]),
+          'ide: remove force "{decoy}/beta.txt"',
+          'ide: rename "{decoy}/alpha.txt" "{decoy}/beta.txt"',
+          'ide: close "{decoy}/beta.txt"', "ide: caret"],
+         ("ide",), says="untitled-1:"),
 ]
 
 
@@ -1917,6 +1932,7 @@ def seen(copy: Copy) -> None:
                 else:
                     said += vulpen.send(*(
                         part.strip().replace("{tree}", str(copy.tree))
+                        .replace("{decoy}", str(copy.decoy))
                         .replace("{three}", str(copy.tree / place("bf-three")))
                         for part in line.split(";;")))
                 usage = usage_of({"@restart": "quit restart",
@@ -1924,9 +1940,13 @@ def seen(copy: Copy) -> None:
                 copy.tried.append(Tried("seen", sequence.what, usage.text, "seen", line,
                                         "refused" if refusals(said) else "ran",
                                         [short(text, copy.tree) for text in answers(said)]))
+            last = answers(said)[-1:]
             vulpen.idle()
             views = tuple(hosted(vulpen))
             errors = refusals(said)
+            if sequence.says not in "".join(last):
+                copy.find(sequence.what, f"the last line does not say {sequence.says!r}",
+                          " ;; ".join(sequence.lines), last)
             if sequence.refused is None and errors:
                 copy.find(sequence.what, "a line was refused", " ;; ".join(sequence.lines),
                           errors)
