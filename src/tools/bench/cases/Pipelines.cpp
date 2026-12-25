@@ -99,6 +99,14 @@ StageSets stage_sets(const Rows &rows) {
   std::istringstream listed(Files::text(build / VP_VIEWS_FILE));
   for (std::string line; std::getline(listed, line);)
     views.insert(line);
+  // Nor one mounted from outside the repository, as a person's game run from this tree.
+  std::istringstream mounted(Files::text(build / VP_MOUNTED_FILE));
+  for (std::string line; std::getline(mounted, line);) {
+    const std::filesystem::path from =
+        std::filesystem::path(line).lexically_relative(rows.repo());
+    if (from.empty() || *from.begin() == "..")
+      views.erase(std::filesystem::path(line).filename().string());
+  }
   for (const auto &entry : std::filesystem::recursive_directory_iterator(build)) {
     const std::filesystem::path relative = entry.path().lexically_relative(build);
     if (!entry.is_regular_file() || entry.path().extension() != ".spv" ||
