@@ -673,7 +673,8 @@ void Graph::answer_selection(VP::Call &call, bool choosing) {
 void Graph::key(VP::Cook &frame, std::string_view key) {
   const bool chosen = !_level.selection().empty();
   if ((key == "delete" || key == "backspace") && chosen) {
-    erase(frame, key == "delete");
+    remove_selected(frame, _level, sight(), key == "delete", _closing);
+    _grab.reset();
   } else if (const glm::ivec2 way = arrow_of(key); way != glm::ivec2(0) && chosen) {
     nudge(frame, way);
   } else if (key == undo_key && _control) {
@@ -925,8 +926,8 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
   } else if (event.kind == VP::Event::Kind::button && event.name == "right") {
     // A menu shown already opens again in place, keeping the focus it took.
     if (event.down && room && inside(*_area, _pointer) && !_grab && !_dragging &&
-        !on_interacting(_pointer) && context(frame) && _menu_shown.empty())
-      _menu_asked = _typed->focus;
+        !on_interacting(_pointer))
+      context(frame);
   } else if (event.kind == VP::Event::Kind::button && event.name == "middle") {
     if (!event.down)
       _zooming.reset();
@@ -1038,6 +1039,20 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   _dragging = true;
 }
 
+// A right press opens the menu of what lies under the pointer, as menu.ini names a kind
+// of thing, with the names its lines take; the ground's, its level's, for none.
+void Graph::context(VP::Cook &frame) {
+  _hovered = sight().under(_pointer);
+  curves_under(_pointer); // where this press is, which may come in the frame of its move
+  const std::optional<std::string> line =
+      menu_line(frame, _level, sight(), _hovered_curves, _pointer);
+  if (!line)
+    return;
+  frame.commands().send(*line);
+  if (_menu_shown.empty())
+    _menu_asked = _typed->focus;
+}
+
 // A press's select, at once while the graph has the focus; else held for its next cook,
 // as the chain's last hands select to the graph in focus, which the focus line the press
 // sent makes it only then: so a first press in a graph beside another selects here, and
@@ -1049,143 +1064,6 @@ void Graph::select_after(VP::CommandPort &commands,
     _held_select = std::move(nodes);
   else
     select(commands, nodes);
-}
-
-// Of what the pointer is on: a box, or a row of it naming a file or a folder; a curve, a
-// connection's or a relation's, which names the files at its ends; or the ground. A box
-// selected among others names every box selected of its kind, whose lines run once for
-// each. A name holding a blank goes in quotes (F-374).
-bool Graph::context(VP::Cook &frame) {
-  std::string kind;
-  std::vector<std::string> names;
-  _hovered = sight().under(_pointer);
-  curves_under(_pointer); // where this press is, which may come in the frame of its move
-  if (const std::size_t at = _hovered.box; at != no_box) {
-    std::string name;
-    std::tie(kind, name) = menu_of(frame, at, true);
-    names.push_back(std::move(name));
-    const std::span<const std::string> selection = _level.selection();
-    if (selection.size() > 1 && _level.selected(_level.box(at).name))
-      for (const std::string &chosen : selection)
-        if (const std::size_t box = _level.find(chosen); box != no_box)
-          if (auto [other, named] = menu_of(frame, box, false);
-              (other == kind || (node_kind(other) && node_kind(kind))) &&
-              std::ranges::find(names, named) == names.end())
-            names.push_back(std::move(named));
-    // In the order they were selected, so a pair's first is the one selected first.
-    std::ranges::stable_sort(names, {}, [&](const std::string &each) {
-      return std::ranges::find(selection, each) - selection.begin();
-    });
-    kind = kind_of_several(kind, names.size());
-  } else if (!_hovered_curves.empty()) {
-    const End &end = _level.boxes().ends[_hovered_curves.front().second];
-    if (end.layer == VP_VIEW::Layer::flow &&
-        end.wire < _level.boxes().connections.size()) {
-      kind = "connection";
-      names.push_back(_level.boxes().connections[end.wire].name);
-    } else if (end.layer != VP_VIEW::Layer::flow) {
-      kind = "relation";
-      for (const auto &[box, row] :
-           {std::pair(end.from, end.from_row), std::pair(end.to, end.to_row)})
-        if (const std::filesystem::path &opens = row < _level.box(box).rows
-                                                     ? _level.rows(box)[row].opens
-                                                     : _level.box(box).opens;
-            !opens.empty())
-          names.push_back(typed_path(opens));
-    }
-  }
-  if (names.empty()) {
-    std::string name;
-    std::tie(kind, name) = ground(frame);
-    if (name.empty())
-      return false;
-    names.push_back(std::move(name));
-  }
-  // A background's menu ends with what the terminal does for the whole project, muted.
-  std::string line =
-      std::format("menu {}{} for", kind, background(kind) ? " project" : "");
-  for (const std::string &name : names)
-    line.append(" ").append(VP::quoted(name));
-  frame.commands().send(line);
-  return true;
-}
-
-// What kind of thing a box is, as menu.ini names it, and its name as a line takes it;
-// with by_row, the row under the pointer: one naming a file or a folder, a port of a
-// node, by the side the pointer is on, loose or joined, as node.port, or a node inside,
-// by its name. A view's manifest at its top is one, as is a folder that holds a project.
-std::pair<std::string, std::string>
-Graph::menu_of(VP::Cook &frame, std::size_t at, bool by_row) const {
-  const Box &box = _level.box(at);
-  const std::size_t row = by_row ? sight().row_under(at, _pointer) : title_row;
-  if (row != title_row && row < box.rows) {
-    const BoxRow &under = _level.rows(at)[row];
-    if (!under.opens.empty())
-      return path_kind(frame, under.opens);
-    if (!under.node.empty())
-      return node_menu(frame, under.node);
-    if (row < box.ports && box.role == VP_VIEW::role("node")) {
-      const Placed &placed = _level.placed(at);
-      const float middle = sight().on_screen(glm::vec2(placed.at)).x +
-                           static_cast<float>(placed.extent.x) * _eye.zoom() / 2.0f;
-      const bool right =
-          under.text.empty() || (!under.written.empty() && _pointer.x >= middle);
-      const bool joined = (right ? under.written_layers : under.read_layers) != 0;
-      return {joined ? "joined" : "port",
-              std::format("{}.{}", box.name, right ? under.written : under.text)};
-    }
-  }
-  if (box.view)
-    return {"view", box.name};
-  if (box.stray)
-    return {"stray", box.name};
-  if (box.role == VP_VIEW::role("node"))
-    return node_menu(frame, box.name);
-  if (!box.opens.empty())
-    return path_kind(frame, box.opens);
-  if (box.folder)
-    return path_kind(frame, _level.folder(at));
-  return ground(frame);
-}
-
-// A node, one a person made or one a drop copied, which a sync brings up to its recipe.
-std::pair<std::string, std::string> Graph::node_menu(VP::Cook &frame,
-                                                     std::string_view name) const {
-  const VP::View *const view = frame.view(_level.shown());
-  const auto node = view ? std::ranges::find(view->nodes, name, &VP::Node::name)
-                         : std::vector<VP::Node>::const_iterator();
-  const bool dropped =
-      view && node != view->nodes.end() && node->recipe.find('@') != std::string::npos;
-  return {dropped ? "dropped" : "node", std::string(name)};
-}
-
-// A file, the manifest of the view shown, a folder, or a folder holding a project, which
-// view load hosts.
-std::pair<std::string, std::string>
-Graph::path_kind(VP::Cook &frame, const std::filesystem::path &path) const {
-  const VP::View *const view =
-      _relations->folder.empty() ? frame.view(_level.shown()) : nullptr;
-  if (view && path.lexically_normal() == view->file.lexically_normal())
-    return {"manifest", typed_path(path)};
-  if (!folder_named(frame.files(), path))
-    return {"file", typed_path(path)};
-  const std::vector<std::string> names = frame.files().list(path.string());
-  const bool project =
-      std::ranges::find(names, std::string(manifest_name)) != names.end();
-  return {project ? "project-folder" : "folder", typed_path(path)};
-}
-
-// The level shown: a folder's, by its path, a node's inside, by the node's name, or a
-// view's top, by its folder; none for a view with no folder.
-std::pair<std::string, std::string> Graph::ground(VP::Cook &frame) const {
-  if (!_relations->folder.empty())
-    return {"level", typed_path(_relations->folder)};
-  if (!_inside.empty())
-    return {"inside", _inside};
-  const VP::View *const view = frame.view(_level.shown());
-  if (!view || view->file.empty())
-    return {};
-  return {"ground", typed_path(view->file.parent_path())};
 }
 
 // A corner pressed selects its box as a press on it does, held while the press gives the
@@ -1826,54 +1704,6 @@ void Graph::arrange_anew(VP::FilePort &files) {
   _level.lay_anew();
   _eye.go_home();
   _places.keep(files);
-}
-
-// Each box selected goes as a right press on it offers: remove, or for a view it hosts
-// view close, pressed in the menus for every box of a kind at once, which hand each line
-// to the terminal's type, so it shows the line and its answer and undo takes it back, as
-// the menu's own press (V06); a node with files in its folder is refused, naming remove
-// force. Views the delete before asked to close and that are still there, as view close
-// refused them over what no view save kept, go as view close force, so a second press
-// closes them anyway, while nothing was saved or changed since, which undo counts; else
-// it asks again. A node inside another selected goes with that one, and what no
-// menu removes, as what lies outside and the view's own manifest, stays.
-void Graph::erase(VP::Cook &frame, bool force) {
-  std::vector<std::pair<std::string, std::vector<std::string>>> kinds; // names, by kind
-  const std::span<const std::string> selection = _level.selection();
-  for (const std::string &name : selection) {
-    const std::size_t box = _level.find(name);
-    if (box == no_box || std::ranges::any_of(selection, [&](const std::string &other) {
-          return name != other && VP::within(name, other);
-        }))
-      continue;
-    const auto [kind, named] = menu_of(frame, box, false);
-    if (kind.empty() || background(kind) || kind == "manifest")
-      continue;
-    auto found = std::ranges::find(
-        kinds, kind, &std::pair<std::string, std::vector<std::string>>::first);
-    if (found == kinds.end())
-      found = kinds.insert(kinds.end(), {kind, {}});
-    found->second.push_back(named);
-  }
-  std::vector<std::string> closing;
-  for (const auto &[kind, names] : kinds) {
-    if (kind == "view")
-      closing = names;
-    const bool again =
-        kind == "view" && names == _closing && frame.commands().done() == _closing_done;
-    std::string line =
-        std::format("menu press {} {} for",
-                    kind,
-                    kind == "view"            ? again ? "view close force" : "view close"
-                    : force && kind != "file" ? "remove force"
-                                              : "remove");
-    for (const std::string &name : names)
-      line.append(" ").append(VP::quoted(name));
-    frame.commands().send(line);
-  }
-  _closing = std::move(closing);
-  _closing_done = frame.commands().done();
-  _grab.reset();
 }
 
 const std::string &Graph::ini() const {

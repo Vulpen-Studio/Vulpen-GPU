@@ -34,6 +34,9 @@ constexpr float curve_reach = 4.0f; // how near the pointer comes to be over a c
 // The rows a tip shows, at most, the last then saying how many more there are.
 constexpr std::size_t tip_rows = 16;
 
+// A curve near a point, by its end, with how near it is.
+using Near = std::pair<float, std::size_t>;
+
 // How far a point is from a straight piece of a curve.
 float away(glm::vec2 point, glm::vec2 from, glm::vec2 to) {
   const glm::vec2 along = to - from;
@@ -55,7 +58,7 @@ void curves_near(std::span<const Route> routes,
                  const PanZoom &pan_zoom,
                  glm::vec2 offset,
                  glm::vec2 point,
-                 std::vector<std::pair<float, std::size_t>> &near) {
+                 std::vector<Near> &near) {
   near.clear();
   for (std::size_t end = 0; end < routes.size(); ++end) {
     float least = std::numeric_limits<float>::max();

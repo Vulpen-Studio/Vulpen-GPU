@@ -9,6 +9,7 @@
 #include "Covered.h"
 #include "Eye.h"
 #include "Heat.h"
+#include "Hover.h"
 #include "Layers.h"
 #include "Layout.h"
 #include "Level.h"
@@ -39,9 +40,6 @@ namespace {
 
 // "This they said, tempting him, that they might have to accuse him. But Jesus stooped
 // down, and with his finger wrote on the ground, as though he heard them not." John 8:6
-
-// A curve near a point, by its end, with how near it is.
-using Near = std::pair<float, std::size_t>;
 
 // All a frame draws, borrowed: what the graph shows and where, and what of it the pointer
 // is on or a gesture holds, so the drawing reads no gesture and no key itself.

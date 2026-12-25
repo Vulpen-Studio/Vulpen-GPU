@@ -25,6 +25,7 @@
 #include "Layers.h"
 #include "Layout.h"
 #include "Level.h"
+#include "Menus.h"
 #include "Panes.h"
 #include "Places.h"
 #include "Sight.h"
@@ -119,17 +120,7 @@ private:
   void follow_menu();
   void follow(VP::Cook &frame, bool room, const VP::Event &event);
   void press(VP::Cook &frame, std::uint32_t presses);
-  // A right press opens the menu of what lies under the pointer, as menu.ini names a kind
-  // of thing, with the names its lines take; the ground's, its level's, for none. Whether
-  // it asked for one.
-  bool context(VP::Cook &frame);
-  std::pair<std::string, std::string>
-  menu_of(VP::Cook &frame, std::size_t at, bool by_row) const;
-  std::pair<std::string, std::string> node_menu(VP::Cook &frame,
-                                                std::string_view name) const;
-  std::pair<std::string, std::string> path_kind(VP::Cook &frame,
-                                                const std::filesystem::path &path) const;
-  std::pair<std::string, std::string> ground(VP::Cook &frame) const;
+  void context(VP::Cook &frame);
   void go_in(VP::Cook &frame);
   void look(VP::Cook &frame);
   void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
@@ -161,7 +152,6 @@ private:
   void preview(VP::Call &call) override;
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
-  void erase(VP::Cook &frame, bool force);
   void follow_panes(VP::Cook &frame);
   void preview_code(VP::Call &call);
   std::string file_in_view(VP::Call &call,
@@ -256,8 +246,7 @@ private:
   Level _level; // what the graph shows, which it alone builds, lays out and selects in
   Source _now;  // what this frame would build it from, kept so a frame allocates nothing
   const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
-  std::vector<std::string> _closing; // the views the last delete closed, as named then
-  std::size_t _closing_done = 0;     // and what undo held then
+  Closing _closing;
   Places _places;         // where a person put the boxes, and the file keeping that
   std::size_t _lines = 0; // the lines undo could take back as this frame's cook began
   Eye _eye;

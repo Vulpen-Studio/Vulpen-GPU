@@ -66,6 +66,13 @@ public:
                      glm::vec2(across, _level.layout().row_in(box, row, _level.cell())));
   }
 
+  // Halfway across a box, where its port rows' left half ends.
+  float middle(std::size_t at) const {
+    const Placed &placed = _level.placed(at);
+    return on_screen(glm::vec2(placed.at)).x +
+           static_cast<float>(placed.extent.x) * _eye.zoom() / 2.0f;
+  }
+
   // The part of a box under the divider below its rows, inside its border, on screen,
   // where its preview shows; none tall for a box showing none.
   VP_VIEW::Rect pane(std::size_t at) const {
