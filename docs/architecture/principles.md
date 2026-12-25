@@ -42,6 +42,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 - **A05 Fit the architecture in place.** New or important code is shaped to attach at the seams that already exist and to use the modules, ports and types already there, never to grow a parallel path beside them. When it cannot fit, the architecture changes first, as its own step (A00), and the code then lands on it. Code that fits reads like the rest, and the one-page map stays true.
 - **A06 Includes flow.** The include graph is layered, so a change flows one way through it. No file is both included by many files and includes many itself: that hub turns a flow into a web. Wide fan-out belongs at the top, and wide fan-in at the bottom.
 - **A07 What comes from elsewhere is a program.** A project, a script and an agent's line run with the person's rights. One runs only when the person named it, and the program says what it will build or start where a person would not expect it.
+- **A08 What is built on it keeps working.** A change keeps what a person's project touches as it was, wherever it reasonably can. Work made on a base that shifts under it is lost, and with it the reason to build there.
 
 ## Coding
 
@@ -81,6 +82,7 @@ Principles are must-haves that leave room for interpretation; they may pull agai
 
 - **GLSL01** Shared code comes from shared includes, never copy-paste.
 - **GLSL02** No undefined or vendor-dependent behavior (derivatives in non-uniform control flow, uninitialized reads, out-of-range indices), so every GPU gives the same result. Lavapipe goldens hide undefined behavior that other vendors expose.
+- **GLSL03 We stay with GLSL and carry our share of it.** A language lasts as long as its users mend it.
 
 ### Vulkan
 
