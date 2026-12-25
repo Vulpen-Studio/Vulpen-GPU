@@ -67,6 +67,6 @@ void main() {
       color = begun ? laid(color, layer) : layer;
       begun = true;
     }
-    store_rgba32f(pass.canvas, pixel, color);
+    store_rgba16f(pass.canvas, pixel, color);
   }
 }

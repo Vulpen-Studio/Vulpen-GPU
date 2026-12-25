@@ -15,4 +15,4 @@ version = 1
 invocations = 65536
 param       = way=1,0
 param       = radius=0.02
-image       = canvas=R32G32B32A32_SFLOAT
+image       = canvas=R16G16B16A16_SFLOAT

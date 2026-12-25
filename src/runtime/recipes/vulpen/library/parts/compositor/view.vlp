@@ -17,4 +17,4 @@ version = 1
 invocations = 65536
 param       = operation=over
 param       = amount=1
-image       = canvas=R32G32B32A32_SFLOAT
+image       = canvas=R16G16B16A16_SFLOAT

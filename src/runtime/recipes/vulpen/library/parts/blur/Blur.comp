@@ -45,6 +45,6 @@ void main() {
                        sample_linear(pass.picture, uv - apart));
       total += 2.0 * weight;
     }
-    store_rgba32f(pass.canvas, pixel, sum / total);
+    store_rgba16f(pass.canvas, pixel, sum / total);
   }
 }

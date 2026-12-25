@@ -23,4 +23,4 @@ param       = gamma=1
 param       = contrast=1
 param       = brightness=0
 param       = saturation=1
-image       = canvas=R32G32B32A32_SFLOAT
+image       = canvas=R16G16B16A16_SFLOAT
