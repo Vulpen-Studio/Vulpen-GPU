@@ -64,12 +64,10 @@ void Graph::bind(VP::Bind &node) {
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   _extras = !node.sets("extras") || extras_of(node.param<std::string>("extras"));
   look_buttons(*_buttons, _manhattan, _extras, _view, _name);
-  _place = &node.output<VP_VIEW::Place>(place_port);
-  _place->graph = _name;
+  _tab.bind(node);
   _here = &node.output<VP_VIEW::Place>("here");
   chain(node);
   _drawing.bind(node);
-  _tabs = &node.output<VP_VIEW::Items>("tabs");
   _pan = node.value<glm::vec2>("pan");
   _zoom = node.value<float>("zoom");
   _spacing = node.value<float>("spacing");
@@ -85,24 +83,6 @@ void Graph::chain(VP::Bind &node) {
            std::ranges::any_of(
                c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
   });
-  // Its place reaches the menus too, which a press in any graph opens.
-  _prompts.clear();
-  const std::span<const VP::Node> nodes = node.view().nodes;
-  for (const VP::Connection &connection : connections)
-    if (connection.from.node == _name && connection.from.port == place_port)
-      for (const VP::Endpoint &to : connection.to)
-        if (const auto found = std::ranges::find(nodes, to.node, &VP::Node::name);
-            found != nodes.end() && found->recipe == terminal_recipe)
-          _prompts.push_back(to.node);
-  // A press on its tab's words runs them in its terminal, which counts their paths from
-  // its own folder, so they are named again as cd there moves it.
-  if (const std::string_view own =
-          _prompts.empty() ? std::string_view()
-                           : held_param(node.view(), _prompts.front(), prompt_param);
-      own != _prompt_own) {
-    _prompt_own = own;
-    _tab_named = false;
-  }
   _before = connected(node.view(), _name, before_port)
                 ? &node.input<VP_VIEW::Graphs>(before_port)
                 : nullptr;
@@ -196,10 +176,10 @@ void Graph::cook(VP::Cook &frame) {
                 frame.commands().current(),
                 _level.shown()));
   const bool folder = !_relations->folder.empty();
-  if (_tabs->empty() || shown != _level.shown()) {
+  if (_tab.unnamed() || shown != _level.shown()) {
     // While the param names a folder, which the folder read lags as a reading comes after
     // the line unsetting it.
-    if (!_tabs->empty() && !_relations->asked.empty())
+    if (!_tab.unnamed() && !_relations->asked.empty())
       going().show_view(frame.commands());
     show(shown);
   }
@@ -241,10 +221,9 @@ void Graph::cook(VP::Cook &frame) {
     keep_places(frame);
   if (!(_now == _level.source()))
     build(frame.files(), edited, flat);
-  else if (_relations->asked != _placed)
-    place(edited, flat);
-  if (!std::exchange(_tab_named, true))
-    name_tab(frame);
+  else if (_tab.lags(*_relations))
+    _tab.follow(*_relations, _level, edited, flat);
+  _tab.name(frame, {_view, _name, _kind, *_relations, _level});
   const glm::uvec2 cell = _font->font.base;
   const bool room = edited && flat && _area->extent.x != 0 && _area->extent.y != 0 &&
                     cell.x != 0 && cell.y != 0 && _font->font.cell.x != 0;
@@ -356,11 +335,11 @@ void Graph::arrange(VP::Call &call) {
 }
 
 const VP_VIEW::Place &Graph::place() const {
-  return *_place;
+  return _tab.place();
 }
 
 bool Graph::focused(std::string_view focus) const {
-  return focus == _name || std::ranges::find(_prompts, focus) != _prompts.end();
+  return focus == _name || _tab.reaches(focus);
 }
 
 // The graph in focus, or whose terminal is, or the one of those in focus last, or with
@@ -475,7 +454,7 @@ void Graph::look(VP::Cook &frame) {
 void Graph::show(std::string_view name) {
   _level.show(name);
   _heating.stale();
-  _tab_named = false;
+  _tab.stale();
   _eye.aim_again();
   _grab.reset();
   _select_from.reset();
@@ -514,69 +493,9 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
                      _extras);
   }
   _level.build(_now, std::move(boxes), std::move(base));
-  _tab_named = false;
-  place(edited, flat);
+  _tab.stale();
+  _tab.follow(*_relations, _level, edited, flat);
   _grab.reset();
-}
-
-// The tab names where the graph is, a word a level, joined as one tab, a press on a word
-// going there as cd and the inside param go: its own word for the view vulpen started
-// with, a copy's numbered, then the views hosting the view shown, that view and the nodes
-// whose inside shows, or the folders down to the one shown, from the folder holding its
-// repository's top, so the repository's name leads them. Where it is takes no line. A
-// press types the line in this graph's terminal, so its path counts from that terminal's
-// folder, as the prompt's do. The tab's close mark takes the graph away while another of
-// its desk stays, else hides its panel, as a terminal's own tab's does. It names the view
-// the graph runs in, as the panel's close mark does: the docking finds a node inside a
-// recipe, as this one inside its graph-editor, only by a line to its own view, and a
-// press goes to the current one.
-void Graph::name_tab(VP::Cook &frame) {
-  _tabs->clear();
-  const auto word = [&](std::string label, std::string line) {
-    _tabs->push_back({.label = std::move(label),
-                      .command = std::move(line),
-                      .current = true,
-                      .joined = !_tabs->empty()});
-  };
-  const std::filesystem::path typed_at =
-      _prompts.empty() ? std::filesystem::path(_place->folder)
-                       : prompt_folder(_prompt_own,
-                                       frame.commands().current(),
-                                       [&](std::string_view v) { return frame.view(v); });
-  const std::filesystem::path prompt =
-      typed_at.empty() ? std::filesystem::current_path() : typed_at;
-  const auto cd = [&](const std::filesystem::path &folder) {
-    return std::format("cd {}", VP::quoted(typed_path(folder, prompt)));
-  };
-  const VP::View *const top = frame.view("");
-  const std::string_view copy = copy_number(_name);
-  word(std::format("{}{}{}", _kind, copy.empty() ? "" : " ", copy),
-       top ? cd(top->file.parent_path()) : std::string());
-  if (const std::filesystem::path folder(_relations->folder); !folder.empty()) {
-    std::filesystem::path at = std::filesystem::path(_relations->top).parent_path();
-    for (const std::filesystem::path &name : folder.lexically_relative(at)) {
-      at /= name;
-      word(std::format("{}{}", _tabs->size() == 1 ? " - " : "/", name.generic_string()),
-           cd(at));
-    }
-  } else {
-    std::vector<std::string> views; // the view shown, after the views hosting it
-    for (std::optional<std::string> view = _level.shown(); view && !view->empty();
-         view = host_of(frame, *view))
-      views.insert(views.begin(), *view);
-    for (const std::string &view : views)
-      if (const VP::View *const hosted = frame.view(view))
-        word(std::format(" - {}", view), cd(hosted->file.parent_path()));
-    const std::string_view scope = _level.boxes().scope;
-    for (std::size_t from = 0; from < scope.size();) {
-      const std::size_t end = std::min(scope.find('.', from), scope.size());
-      word(std::format("{}{}", from == 0 ? " - " : ".", scope.substr(from, end - from)),
-           std::format("{}: param set {} inside {}", _view, _name, scope.substr(0, end)));
-      from = end + 1;
-    }
-  }
-  _tabs->back().command.clear();
-  _tabs->back().close = std::format("{}: panel hide {}", _view, _name);
 }
 
 // The top left and the bottom right of what the graph draws, on the ground: its boxes,
@@ -902,28 +821,6 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
     going().enter(frame, at);
 }
 
-// The folder of what shows, as it changes: the folder asked, as soon as a line asks it,
-// as ls lists it, not once it is read, which takes seconds for a repository; or the
-// folder of the node whose inside shows, which holds its files and the nodes inside it
-// (RV08), or of the view; none at the top of the start view, which shows no folder, as
-// cd answers / there.
-void Graph::place(const VP::View *edited, const VP::View *flat) {
-  _placed = _relations->asked;
-  std::filesystem::path folder(_relations->asked);
-  if (folder.empty() && edited && flat) {
-    const auto scope =
-        std::ranges::find(flat->nodes, _level.boxes().scope, &VP::Node::name);
-    const bool top = _level.boxes().scope.empty() || scope == flat->nodes.end();
-    folder = !top                     ? scope->folder
-             : _level.shown().empty() ? std::filesystem::path()
-                                      : edited->file.parent_path();
-  }
-  if (_place->folder != folder.string()) {
-    _place->folder = folder.string();
-    _tab_named = false; // its words count from the place
-  }
-}
-
 // The boxes shown leave the .ini, where they were put and the sizes they were given, so
 // the graph lays them out alone again and shows them from home; the boxes of the other
 // levels the .ini keeps stay. Saved at once, and taken back by control with z, as a drag.
@@ -1094,10 +991,10 @@ void Graph::cd(VP::Call &call) {
   const auto sent = [](const VP::Event &event) {
     return event.kind == VP::Event::Kind::key && event.down && event.name == "enter";
   };
-  if (const auto typed = std::ranges::find(_prompts, _typed->focus);
-      typed != _prompts.end() && std::ranges::any_of(_typed->to(*typed), sent))
-    return cd_terminal(call, _view, *typed);
-  going().cd(call, *_place);
+  if (const std::string &typed = _typed->focus;
+      _tab.reaches(typed) && std::ranges::any_of(_typed->to(typed), sent))
+    return cd_terminal(call, _view, typed);
+  going().cd(call, _tab.place());
 }
 
 void Graph::show_path(VP::Call &call) {

@@ -33,6 +33,7 @@
 #include "Places.h"
 #include "Selecting.h"
 #include "Sight.h"
+#include "Tab.h"
 #include "Tip.h"
 
 #include <algorithm>
@@ -97,7 +98,6 @@ private:
   void key(VP::Cook &frame, std::string_view key);
   void show(std::string_view name);
   void build(VP::FilePort &files, const VP::View *edited, const VP::View *flat);
-  void name_tab(VP::Cook &frame);
   std::optional<std::pair<glm::vec2, glm::vec2>> reach() const;
   void follow_menu();
   void follow(VP::Cook &frame, bool room, const VP::Event &event);
@@ -119,7 +119,6 @@ private:
   void show_path(VP::Call &call) override;
   void pin(VP::Call &call) override;
   void preview(VP::Call &call) override;
-  void place(const VP::View *edited, const VP::View *flat);
   void follow_panes(VP::Cook &frame);
   void preview_code(VP::Call &call);
   bool on_interacting(glm::vec2 point) const;
@@ -176,18 +175,12 @@ private:
   bool _head = false; // it answers the graph's commands for all of them
   std::string
       _last; // the graph in focus last, or its terminal, which the commands act on
-  std::vector<std::string> _prompts; // the terminals its place reaches, as named
-  // The first's folder param, as its bind read the view: where cd typed there moved it,
-  // which the tab's words count from, as that terminal runs them; empty for none.
-  std::string _prompt_own;
-  VP_VIEW::Place *_place = nullptr; // where it is, which its tab and the panels name
-  VP_VIEW::Place *_here = nullptr;  // the last's: where the graph lines act on is
-  std::string _placed;              // the folder asked as the place last followed it
+  Tab _tab;  // where it is, as its place and its tab's words say it
+  VP_VIEW::Place *_here = nullptr; // the last's: where the graph lines act on is
   VP::Value<glm::vec2> _pan;
   VP::Value<float> _zoom;
   VP::Value<float> _spacing; // the ground's lines', which the boxes snap to
   Drawing _drawing;
-  VP_VIEW::Items *_tabs = nullptr;
   // A layer each, a kind of cost each, manhattan and extras, along the graph's bottom
   // edge.
   VP_VIEW::Items *_buttons = nullptr;
@@ -203,8 +196,7 @@ private:
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
   std::optional<std::string> _project;
-  std::string _kind;       // of the panel its app shows it in, as its kind param names it
-  bool _tab_named = false; // the tab names what shows, named again only as that changes
+  std::string _kind; // of the panel its app shows it in, as its kind param names it
   Level _level; // what the graph shows, which it alone builds, lays out and selects in
   Source _now;  // what this frame would build it from, kept so a frame allocates nothing
   const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
