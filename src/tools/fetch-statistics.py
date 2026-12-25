@@ -10,7 +10,6 @@ Usage: python3 src/tools/fetch-statistics.py [--binary PATH]
 """
 import argparse
 import importlib.util
-import os
 import platform
 import queue
 import re
@@ -22,6 +21,9 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path, PurePosixPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
+from harness import windowless  # noqa: E402 (the tests' folder is no package)
 
 ROOT = Path(__file__).resolve().parents[2]
 STATISTICS = ROOT / "docs" / "statistics"
@@ -258,13 +260,9 @@ class Ide:
         tree = into / readme.NAME
         readme.copy_tree(tree)
         (into / "setup.txt").write_text(readme.SETUP, encoding="utf-8")
-        # No display, so nothing opens on the person's screen, and no Claude Code, whose
-        # answers would come by the clock.
-        env = {key: value for key, value in os.environ.items()
-               if key not in ("DISPLAY", "WAYLAND_DISPLAY")} | {"VULPEN_CLAUDE": ""}
         self.run = subprocess.Popen(
             [binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--size", IDE_SIZE, "--fps",
-             "0", "--source", into / "setup.txt"], cwd=tree, env=env, text=True,
+             "0", "--source", into / "setup.txt"], cwd=tree, env=windowless(), text=True,
             errors="replace", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT)
         self.said: list[str] = []

@@ -45,6 +45,14 @@ def environment(headless: bool = True) -> dict[str, str]:
     return env
 
 
+def windowless() -> dict[str, str]:
+    """environment()'s for a headless run whose lines may ask for a window, as a scene's or
+    a mutation's: with no display it fails loud instead of opening one on the person's
+    screen."""
+    return {key: value for key, value in environment().items()
+            if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
+
+
 def run(vulpen: str, arguments: list, headless: bool = True,
         timeout: float = 600, env: dict[str, str] | None = None,
         typed: str = "") -> tuple[int, str]:

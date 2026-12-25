@@ -26,7 +26,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from harness import EXAMPLES, environment, problems, run
+from harness import EXAMPLES, problems, run, windowless
 
 SEED_VIEW = EXAMPLES / "wave" / "view.vlp"
 # A script of every edit, which leaves the wave graph whole, then hosts an empty view and
@@ -105,10 +105,7 @@ def main() -> None:
         options.seed = time.strftime("%Y%m%d")
     chance = random.Random(int(options.seed))
     seed = SEED_SCRIPT if options.commands else SEED_VIEW.read_text(encoding="utf-8")
-    # A mutation may make a node draw; with no display it fails loud instead of flashing
-    # a window.
-    env = {key: value for key, value in environment().items()
-           if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    env = windowless()  # a mutation may make a node draw
     refused = 0
     with tempfile.TemporaryDirectory() as temporary:
         # A copy of the whole view (V03), named wave, so it finds the modules and SPIR-V

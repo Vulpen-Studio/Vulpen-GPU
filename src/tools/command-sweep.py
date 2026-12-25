@@ -63,7 +63,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import PROBLEM  # noqa: E402 (the tests' folder is no package)
+from harness import PROBLEM, windowless  # noqa: E402 (the tests' folder is no package)
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = Path("src/runtime/recipes/vulpen/cli/view.vlp")
@@ -349,17 +349,12 @@ class Vulpen:
         self.asked: list[str] = []
         script = said.with_suffix(".setup")
         script.write_text("".join(line + "\n" for line in setup), newline="\n")
-        env = {key: value for key, value in os.environ.items()
-               if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
-        # The walks send ai lines: set empty, no turn asks the person's Claude Code, as
-        # agent.py reads it, and each ends as on a machine without one.
-        env["VULPEN_CLAUDE"] = ""
         self.out = said.open("a")
         self.start = self.read = self.out.tell()
         self.process = subprocess.Popen(
             [tree / "out/build/debug/vulpen", top, "--fps", "0", "--size", SIZE,
              "--log", "debug", "--source", script],
-            cwd=tree, env=env, text=True, stdin=subprocess.PIPE, stdout=self.out,
+            cwd=tree, env=windowless(), text=True, stdin=subprocess.PIPE, stdout=self.out,
             stderr=subprocess.STDOUT)
         self.killed = ""
         self.watching = True

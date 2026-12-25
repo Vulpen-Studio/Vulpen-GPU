@@ -24,7 +24,6 @@ Usage: python3 src/tools/update-readme-images.py [--binary PATH [--hero-avif | -
 """
 import argparse
 import itertools
-import os
 import shutil
 import struct
 import subprocess
@@ -34,6 +33,9 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
+from harness import windowless  # noqa: E402 (the tests' folder is no package)
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "docs" / "images"
@@ -577,17 +579,11 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
         (tree / path).write_text(text, encoding="utf-8")
     (into / "setup.txt").write_text(SETUP, encoding="utf-8")
     said = into / "said.txt"
-    # No display, so a scene that would open a window fails loud instead of covering the
-    # person's screen. No Claude Code either, as the tests set it: the ai part fetches the
-    # plan's use for a terminal shown, which would put the person's in a picture, and when
-    # it comes depends on the clock.
-    env = {key: value for key, value in os.environ.items()
-           if key not in ("DISPLAY", "WAYLAND_DISPLAY")} | {"VULPEN_CLAUDE": ""}
     files = (into / f"{count}" for count in itertools.count())
     with said.open("w") as out:
         vulpen = subprocess.Popen([binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--size",
                                    run.size, "--fps", "0", "--source", into / "setup.txt"],
-                                  cwd=tree, env=env, text=True, stdin=subprocess.PIPE,
+                                  cwd=tree, env=windowless(), text=True, stdin=subprocess.PIPE,
                                   stdout=out, stderr=subprocess.STDOUT)
 
         def wait_for(file: Path, after: str) -> None:

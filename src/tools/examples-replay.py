@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import PROBLEM  # noqa: E402 (the tests' folder is no package)
+from harness import PROBLEM, windowless  # noqa: E402 (the tests' folder is no package)
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "projects"
@@ -1078,13 +1078,11 @@ class Run:
         self.begun = 0  # where in said the example replayed now began
         self.problems: list[tuple[str, list[str]]] = []
         (scratch / "setup.txt").write_text(SETUP)
-        env = {key: value for key, value in os.environ.items()
-               if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
         self.out = said.open("w")
         self.vulpen = subprocess.Popen(
             [binary, "src/runtime/recipes/vulpen/cli/view.vlp", "--fps", "0", "--size",
              "1280x720", "--log", "debug", "--source", scratch / "setup.txt"],
-            cwd=ROOT, env=env, text=True, stdin=subprocess.PIPE, stdout=self.out,
+            cwd=ROOT, env=windowless(), text=True, stdin=subprocess.PIPE, stdout=self.out,
             stderr=subprocess.STDOUT)
 
     def frames(self, count: int) -> None:
