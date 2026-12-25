@@ -39,6 +39,18 @@ namespace {
 constexpr std::string_view bar_recipe = "bar";
 // The keys part's, whose focus names the node the panel framed holds.
 constexpr std::string_view typed_port = "typed";
+// Where a panel's strip, and a dock's split, take the font's metrics.
+constexpr std::string_view font_port = "font";
+// The port an editor's text nodes chain by, the editors they hand on, as the text part
+// names it; the one taking the editors before is Chains.h's.
+constexpr std::string_view editors_port = "editors";
+// So too a graph's and a terminal's, and the port a graph hands where it is to the
+// terminal whose prompt shows it, which pairs them.
+constexpr std::string_view graphs_port = "graphs";
+constexpr std::string_view terminals_port = "terminals";
+constexpr std::string_view place_port = "place";
+
+using VP_VIEW::Seated;
 
 // A dock seated in the room a maximize holds, its axis, and where it lies along it, in
 // the room as it is, as a line finds it before it changes the view.
@@ -94,9 +106,9 @@ struct Desk {
   const VP_VIEW::Metrics *font = nullptr;
   // The kinds its panels param gained, whose panels show once seated.
   std::vector<std::string> gained;
-  std::uint64_t binds = 0;               // how often it was bound
-  VP_VIEW::Rect docks_area{};            // the last area with size, which a fit fits in
-  std::vector<VP_VIEW::Seated> laid_out; // as the docks lay them out now
+  std::uint64_t binds = 0;      // how often it was bound
+  VP_VIEW::Rect docks_area{};   // the last area with size, which a fit fits in
+  std::vector<Seated> laid_out; // as the docks lay them out now
 
   // A node as the manifest writes it; none for one it does not, or while it is not read.
   const VP::Node *in_manifest(std::string_view node) const {
