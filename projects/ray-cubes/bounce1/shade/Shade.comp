@@ -36,7 +36,7 @@ vec3 found_at(Hit hit, vec3 eye, float lit) {
   const float share = light.ball.w / away;
   const float facing = max(dot(hit.normal, toward), 0.0) / away * lit;
   const vec3 met = pass.ambient + facing * share * share * light.color.rgb;
-  return (1.0 - fresnel(vec3(look.a), dot(hit.normal, eye))) * look.rgb * met;
+  return (1.0 - fresnel(look.a, dot(hit.normal, eye))) * look.rgb * met;
 }
 
 // A ray that ended finds nothing, so its hit and lit go unread.

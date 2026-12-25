@@ -35,9 +35,8 @@ void main() {
   const vec3 leaning = lean > 0.0 ? vec3(cube.turn.y, 0.0, cube.turn.z) / lean : up;
   const mat3 axes = turned(leaning, lean) * turned(up, cube.turn.x) / half_side;
   pass.instances.at[i] = Instance(vec4(cube.center.xyz, half_diagonal * half_side),
-                                  vec4(axes[0], 0.0),
+                                  vec4(axes[0], cube.turn.w),
                                   vec4(axes[1], 0.0),
-                                  vec4(axes[2], 0.0),
-                                  cube.color);
+                                  vec4(axes[2], 0.0));
   pass.count.at[i] = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
 }

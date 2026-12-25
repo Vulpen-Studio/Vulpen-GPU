@@ -38,7 +38,7 @@ void main() {
                       hit.normal,
                       which);
   if (far > 0.0)
-    hit.look = packUnorm4x8(pass.instances.at[which].color);
+    hit.look = packUnorm4x8(vec4(vec3(0.0), pass.instances.at[which].x.w));
   const float down = -ray.direction.y;
   const float water_far = down > tiny ? ray.origin.y / down : -1.0;
   if (nearer(water_far, far)) {

@@ -1,6 +1,6 @@
-// The cubes at rest: afloat in loose rings round the lamp, a way left open to it, each its
-// own color, size, heading, mirror and motion, from a hash of its place, so every run lays
-// them out alike (C01).
+// The cubes at rest: mirrors afloat in loose rings round the lamp, a way left open to it,
+// each its own size, heading and motion, from a hash of its place, so every run lays them
+// out alike (C01).
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Cube.glsl"
 #include "shared/Hash.glsl"
@@ -12,34 +12,26 @@ layout(set = 1, binding = 0) uniform Pass {
   float spacing;  // a param: how far apart they lie, about
   float open;     // a param: the share of the rings left open, about the way to x
   float side;     // a param: a cube's side, give or take a third
+  float mirror;   // a param: how much of what meets a cube, head on, it mirrors; 1 for all
   CubesOut cubes; // a connection: to spin
 } pass;
 
 const float turn = 6.28318530718; // radians in a whole turn
 // Of a turn, from each cube to the next, as a sunflower's seeds, so no two line up.
 const float golden = 0.61803398875;
-const vec2 sizes = vec2(0.67, 1.33);   // of side, the smallest and the largest
-const float afloat = 0.45;             // of half its side, how far its middle is up
-const vec2 mirrors = vec2(0.25, 0.75); // how much a cube mirrors head on, least and most
-const vec2 bobs = vec2(0.02, 0.07);    // how high a cube bobs, least and most
-const vec2 leans = vec2(0.04, 0.13);   // how far it leans, in radians
-const int color_count = 5;
-const vec3 colors[color_count] = vec3[](vec3(0.02, 0.12, 0.75), // sapphire
-                                        vec3(0.01, 0.50, 0.36), // emerald
-                                        vec3(0.90, 0.40, 0.05), // amber
-                                        vec3(0.75, 0.03, 0.07), // ruby
-                                        vec3(0.38, 0.06, 0.75)); // amethyst
+const vec2 sizes = vec2(0.67, 1.33); // of side, the smallest and the largest
+const float afloat = 0.45;           // of half its side, how far its middle is up
+const vec2 bobs = vec2(0.02, 0.07);  // how high a cube bobs, least and most
+const vec2 leans = vec2(0.04, 0.13); // how far it leans, in radians
 
 void main() {
   const uint i = gl_GlobalInvocationID.x;
   const float away = sqrt(pass.inner * pass.inner + pass.spacing * pass.spacing * float(i));
   const float at = turn * (0.5 * pass.open + (1.0 - pass.open) * fract(float(i) * golden));
   const float half_side = 0.5 * pass.side * mix(sizes.x, sizes.y, hash(i, 1u));
-  const uint color = min(uint(hash(i, 2u) * float(color_count)), uint(color_count) - 1u);
   pass.cubes.at[i] =
       Cube(vec4(away * cos(at), afloat * half_side, away * sin(at), half_side),
-           vec4(turn * hash(i, 3u), 0.0, 0.0, 0.0),
-           vec4(colors[color], mix(mirrors.x, mirrors.y, hash(i, 4u))),
+           vec4(turn * hash(i, 3u), 0.0, 0.0, pass.mirror),
            vec4(hash(i, 5u) < 0.5 ? -1.0 : 1.0, mix(bobs.x, bobs.y, hash(i, 6u)),
                 mix(leans.x, leans.y, hash(i, 7u)), hash(i, 8u)));
 }

@@ -1,4 +1,4 @@
-// The light over the water, swelling once a loop.
+// The light over the water, brighter once a loop.
 // "And God said, Let there be light: and there was
 // light." Genesis 1:3
 #include "baseclasses/GpuLayout.glsl"
@@ -6,20 +6,20 @@
 #include "shared/Loop.glsl"
 
 layout(local_size_x = 1) in; // one lamp
-
 layout(set = 1, binding = 0) uniform Pass {
   vec3 center;          // a param: where it is
   vec3 color;           // a param: how bright
   float radius;         // a param: how wide
-  float breath;         // a param: how much it swells
+  float breath;         // a param: how much brighter
   uint frames_per_loop; // a param: 0 holds it
   LightsOut light;      // a connection: to every bounce
 } pass;
 
 void main() {
   const float phase = loop_phase(pass.frames_per_loop);
-  const float swell = pass.breath * sin(turn * phase);
+  const float swell = 0.5 - 0.5 * cos(turn * phase);
+  const float bright = 1.0 + pass.breath * swell;
   pass.light.at[0] =
       Light(vec4(pass.center, pass.radius),
-            vec4((1.0 + swell) * pass.color, 1.0));
+            vec4(bright * pass.color, 1.0));
 }

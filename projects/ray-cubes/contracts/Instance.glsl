@@ -4,10 +4,10 @@
 struct Instance {
   vec4 center; // xyz: its middle; w: the radius of the sphere around it, which a ray that
                // misses misses it
-  vec4 x;      // xyz: its own x axis over half its side, which scales a ray into it
+  vec4 x;      // xyz: its own x axis over half its side, which scales a ray into it;
+               // w: how much it mirrors, head on
   vec4 y;      // likewise its y axis
   vec4 z;      // and its z axis
-  vec4 color;  // rgb: its color; a: how much it mirrors, head on
 };
 
 VP_READS(Instances, Instance);

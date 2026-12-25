@@ -306,8 +306,8 @@ TILES = {
 # home fits it, and its picture has the text three steps smaller, for its bars.
 # A hide lets the terminal's nodes go, so the command line's picture shows it again first.
 # The manifest's nodes past its opening comments and its first connections: the
-# editor's wheel moves 3 rows a step, so these steps bring row 133, sky's, to the top.
-MANIFEST_ROWS = -44.00
+# editor's wheel moves 3 rows a step, so these steps bring row 131, sky's, to the top.
+MANIFEST_ROWS = -43.34
 # Ray-cubes' graph in three rows, so it fills the square beside the manifest: what feeds
 # the bounces, the bounces, then what draws their light; at zoom 1, on the ground's lines.
 MANIFEST_GRAPH = """\

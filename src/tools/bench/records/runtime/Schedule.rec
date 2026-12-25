@@ -725,7 +725,6 @@ projects/ray-cubes/view.vlp: pass draw of 3 vertices, 1 instances, into the wind
 projects/ray-cubes/view.vlp: port bounce1.reflect.bounced: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port bounce1.reflect.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce1.reflect.rays: buffer read Ray, joined
-projects/ray-cubes/view.vlp: port bounce1.reflect.tint: value read float, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.after: buffer written vec4, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.ambient: value read float, joined
 projects/ray-cubes/view.vlp: port bounce1.shade.before: buffer read vec4, joined
@@ -748,7 +747,6 @@ projects/ray-cubes/view.vlp: port bounce1.trace.water: buffer read Water, joined
 projects/ray-cubes/view.vlp: port bounce2.reflect.bounced: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port bounce2.reflect.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce2.reflect.rays: buffer read Ray, joined
-projects/ray-cubes/view.vlp: port bounce2.reflect.tint: value read float, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.after: buffer written vec4, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.ambient: value read float, joined
 projects/ray-cubes/view.vlp: port bounce2.shade.before: buffer read vec4, joined
@@ -771,7 +769,6 @@ projects/ray-cubes/view.vlp: port bounce2.trace.water: buffer read Water, joined
 projects/ray-cubes/view.vlp: port bounce3.reflect.bounced: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port bounce3.reflect.hits: buffer read Hit, joined
 projects/ray-cubes/view.vlp: port bounce3.reflect.rays: buffer read Ray, joined
-projects/ray-cubes/view.vlp: port bounce3.reflect.tint: value read float, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.after: buffer written vec4, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.ambient: value read float, joined
 projects/ray-cubes/view.vlp: port bounce3.shade.before: buffer read vec4, joined
@@ -821,6 +818,7 @@ projects/ray-cubes/view.vlp: port rays.rays: buffer written Ray, joined
 projects/ray-cubes/view.vlp: port rays.size: value read uvec2, joined
 projects/ray-cubes/view.vlp: port rings.cubes: buffer written Cube, joined
 projects/ray-cubes/view.vlp: port rings.inner: value read float, joined
+projects/ray-cubes/view.vlp: port rings.mirror: value read float, joined
 projects/ray-cubes/view.vlp: port rings.open: value read float, joined
 projects/ray-cubes/view.vlp: port rings.side: value read float, joined
 projects/ray-cubes/view.vlp: port rings.spacing: value read float, joined

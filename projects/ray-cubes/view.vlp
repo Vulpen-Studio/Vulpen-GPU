@@ -37,13 +37,13 @@ param  = glide_speed=0
 param  = ground_margin=0.5
 
 # The light, in the middle, over the water: color is how bright the ball is to look at,
-# white being 1, and breath the share of it that comes and goes.
+# white being 1, and breath how much brighter it gets, once a loop, as a share of that.
 [node "lamp"]
 invocations = 1
 param       = center=0,1.7,0
 param       = color=45,37,27
 param       = radius=0.45
-param       = breath=0.1
+param       = breath=0.5
 param       = frames_per_loop=360
 
 [node "water"]
@@ -53,14 +53,15 @@ param       = mirror=0.02
 param       = waves=1
 param       = frames_per_loop=360
 
-# A cube an invocation, the first the nearest to the lamp; spin moves each of rings'
-# cubes, so it runs as many invocations as rest brings.
+# A cube an invocation, the first the nearest to the lamp; a mirror below 1 dims what they
+# show. spin moves each of rings' cubes, so it runs as many invocations as rest brings.
 [node "rings"]
 invocations = 32
 param       = inner=2.6
 param       = spacing=1.4
 param       = open=0.2
 param       = side=1.15
+param       = mirror=1
 
 [node "spin"]
 invocations = rest
@@ -94,7 +95,6 @@ param       = mist=0.06
 
 [node "bounce1.reflect"]
 invocations = hits
-param       = tint=0.6
 
 [node "bounce2"]
 
@@ -111,7 +111,6 @@ param       = mist=0.06
 
 [node "bounce2.reflect"]
 invocations = hits
-param       = tint=0.6
 
 [node "bounce3"]
 
@@ -128,7 +127,6 @@ param       = mist=0.06
 
 [node "bounce3.reflect"]
 invocations = hits
-param       = tint=0.6
 
 [node "sky"]
 invocations = rays
