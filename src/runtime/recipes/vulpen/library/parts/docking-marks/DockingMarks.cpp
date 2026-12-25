@@ -32,12 +32,13 @@ constexpr std::int32_t ring = 2; // how wide the frame where a drop puts a panel
 // which show through, so the place reads at a glance and what it covers still reads.
 constexpr float drop_clear = 0.8f;
 constexpr std::uint32_t frame_rects = 4;
-// The frame round the panel holding the node in focus: two pixels wide, inside the panel,
-// so it never covers the seams between panels, in the text's color faded halfway toward
-// the ground, a light grey, so it marks the panel without drawing the eye from what the
-// panel shows, nor reading as a thing selected, which the accent marks. Every other panel
-// shown has the same frame in the border's color, near the panel's own, so where each
-// panel ends shows too, quieter than the one in focus.
+// The frame round each panel shown: two pixels wide, inside the panel, in the border's
+// color, near the panel's own, so where each panel ends shows. Over it, round the panel
+// holding the node in focus, as wide a line in the text's color faded halfway toward the
+// ground, a light grey, so it marks the panel without drawing the eye from what the panel
+// shows, nor reading as a thing selected, which the accent marks. A side two panels share
+// has one line, in the middle of the seam between them, so the focus going from one to
+// the other lights the same pixels.
 constexpr std::int32_t focus_ring = 2;
 constexpr float focus_fade = 0.5f;
 // A panel with no strip has no frame, as what it holds draws its own: the one holding the
@@ -63,14 +64,40 @@ constexpr std::uint32_t tip_room = 256; // characters
 constexpr std::string_view frame_param = "frame";
 constexpr std::array<std::string_view, 4> frame_sides{"top", "bottom", "left", "right"};
 // The seam above the area and the frame's sides, then a frame round each panel shown, as
-// many as show marks, the one in focus taking its top line in its frame's place where it
-// has no strip, then a drop's, and its fill, then a tip's.
+// many as show marks, the line round the one in focus, or along its top where it has no
+// strip, and the seam under the pointer, then a drop's, and its fill, then a tip's.
 constexpr std::uint32_t rect_room = 1 + static_cast<std::uint32_t>(frame_sides.size()) +
-                                    (close_room + 1) * frame_rects + 1 + tip_rects;
+                                    (close_room + 2) * frame_rects + 1 + 1 + tip_rects;
+
+// What the line round the panel in focus goes round: the panel's area, but at a side a
+// seam parts from another panel's, out to where the line lies in that seam's middle. A
+// seam runs along the whole side of each panel it parts, as a dock's halves share it.
+VP_VIEW::Rect focus_around(const VP_VIEW::Rect &area,
+                           std::span<const VP_VIEW::Rect> seams) {
+  const glm::ivec2 low = area.offset;
+  const glm::ivec2 high = low + glm::ivec2(area.extent);
+  glm::ivec2 from = low;
+  glm::ivec2 to = high;
+  for (const VP_VIEW::Rect &seam : seams)
+    for (const glm::length_t along : {0, 1}) {
+      const glm::length_t across = 1 - along;
+      const glm::ivec2 start = seam.offset;
+      const glm::ivec2 end = start + glm::ivec2(seam.extent);
+      const std::int32_t spare = end[along] - start[along] - focus_ring;
+      if (spare < 0 || start[across] >= high[across] || end[across] <= low[across])
+        continue;
+      if (start[along] == high[along])
+        to[along] = start[along] + spare / 2 + focus_ring;
+      else if (end[along] == low[along])
+        from[along] = start[along] + spare / 2;
+    }
+  return {.offset = from, .extent = glm::uvec2(to - from)};
+}
 
 // Draws what a docking part marks its panels with, over them, from the seats that part
 // hands it and what the pointer does there, reading no input and no view (RV11): a
-// frame round each panel shown, the one holding the node in focus in the text's color;
+// frame round each panel shown, and a line in the text's color round the one holding the
+// node in focus, on the seams it shares;
 // where a drop would put the panel dragged; an x at the end of each panel's tab strip
 // and a plus before it; the line a press on one sends, below it, while the pointer rests
 // there; the seam above the area, and the sides of its frame.
@@ -103,23 +130,31 @@ class DockingMarks final : public VP::Operator {
     std::uint32_t ringed = 0;
     for (std::size_t at = 0; at < seated.size() && ringed + 1 < close_room; ++at) {
       const VP_VIEW::Rect &area = seated[at].area;
-      if (at == framed || area.extent.x == 0 || area.extent.y == 0 ||
-          seated[at].strip.extent.y == 0)
+      if (area.extent.x == 0 || area.extent.y == 0 || seated[at].strip.extent.y == 0)
         continue;
       ++ringed;
       written += ring_round(
           rects.subspan(written), area, focus_ring, {.role = VP_VIEW::role("border")});
     }
-    if (framed && seated[*framed].strip.extent.y != 0)
+    if (framed && seated[*framed].strip.extent.y != 0) {
       written += ring_round(rects.subspan(written),
-                            seated[*framed].area,
+                            focus_around(seated[*framed].area, _seats->seams),
                             focus_ring,
                             {.role = VP_VIEW::role("text"),
                              .blend_role = VP_VIEW::role("background"),
                              .blend = focus_fade});
-    else if (framed && std::ranges::count_if(seated, [](const VP_VIEW::Seated &each) {
-                         return each.area.extent.x != 0 && each.area.extent.y != 0;
-                       }) > 1)
+      // The seam the pointer is on stays lit whole, as its split lights it.
+      const auto lit =
+          std::ranges::find_if(_seats->seams, [&](const VP_VIEW::Rect &seam) {
+            return VP_VIEW::contains(seam, _pointed->at);
+          });
+      if (lit != _seats->seams.end())
+        rects[written++] = {.offset = lit->offset,
+                            .extent = lit->extent,
+                            .role = VP_VIEW::role("accent")};
+    } else if (framed && std::ranges::count_if(seated, [](const VP_VIEW::Seated &each) {
+                           return each.area.extent.x != 0 && each.area.extent.y != 0;
+                         }) > 1)
       rects[written++] = {.offset = seated[*framed].area.offset,
                           .extent = {seated[*framed].area.extent.x, top_line},
                           .role = VP_VIEW::role("accent")};
