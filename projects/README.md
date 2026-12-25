@@ -11,7 +11,7 @@ The examples that come with Vulpen. From the repository's top, `./run.sh --<name
 
 ## ray-cubes
 
-One light over dark water, mirrored in the waves and in the cubes afloat around it. Compute shaders trace it, three bounces deep. In perform mode, a drag turns the camera.
+One light over dark water, mirrored in the waves and in the cubes afloat around it. Compute shaders trace it, three bounces deep. Drag to turn the camera.
 
 `./run.sh --ray-cubes` · [files](ray-cubes)
 
@@ -19,16 +19,17 @@ One light over dark water, mirrored in the waves and in the cubes afloat around 
 
 ## life
 
-98,304 cells on a glowing sphere, stepped on the GPU and drawn as cubes. In perform mode, a drag turns the sphere; `engine seed` sows the cells anew.
+98,304 cells on a glowing sphere, stepped on the GPU and drawn as cubes. Click to set a glider, which flies the way the mouse was going, and drag to turn the sphere; `engine seed` sows the cells anew.
 
 `./run.sh --life` · [files](life)
 
-<img src="../docs/images/strip-closing.png" alt="life: the cells of Conway's Game of Life standing on a sphere of light" width="100%" />
+<img src="../docs/images/life.png" alt="life: the cells of Conway's Game of Life standing on a sphere of light, a dusk horizon behind it" width="100%" />
 
 ## triangles
 
 The same turning triangle in seven projects, each one idea further than the last. New to Vulpen? Start here, and read each `view.vlp` first.
 
+<img src="../docs/images/triangle.png" alt="The triangle each project draws: red, green and blue at its corners, blended across its face" width="100%" />
 <img src="../docs/images/strip-triangles.png" alt="The graphs of the seven triangle projects, from a single node to several joined by wires" width="100%" />
 
 1. [`triangle-shaders`](triangles/triangle-shaders): one node, GLSL alone

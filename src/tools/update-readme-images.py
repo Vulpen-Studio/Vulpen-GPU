@@ -521,10 +521,17 @@ CLOSING = {"closing": ["view load life", LIFE_AT_REST, "param set engine generat
                        "param set camera eye 0,0,-2.3", "ide: mode perform",
                        "ide: focus"]}
 CLOSING_SIZE = (2400, 864)  # the most the snapshot reads at this width
+# What projects/README.md shows beside the README's own: life whole, held as the closing
+# band is, and the triangle its seven projects draw, held upright, as wide as their graphs.
+LIFE_WHOLE = {"life": ["view load life", LIFE_AT_REST, "param set engine generations 20",
+                       "ide: mode perform", "ide: focus"]}
+THE_TRIANGLE = {"upright": ["view load triangle", "param set triangle frames_per_turn 0",
+                            "ide: mode perform", "ide: focus"]}
 README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), Run(WIRE),
                            Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
                            Run(GRAPHS, size="340x300"),
-                           Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE))),
+                           Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE)),
+                           Run(LIFE_WHOLE), Run(THE_TRIANGLE, size="2400x864")),
                   {"tile-graph": Animation(*zip(*PREVIEWING)),
                    "tile-code": Animation(tuple(CODE), CODE_DELAYS),
                    "tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
@@ -532,7 +539,8 @@ README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), R
                    "cli": Animation(tuple(CLI), CLI_DELAYS),
                    "dive": Animation(tuple(DIVE), 2200)},
                   {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28),
-                   "strip-closing": Row(("closing",), bottom=CLOSING_SIZE[1] // 2)})
+                   "strip-closing": Row(("closing",), bottom=CLOSING_SIZE[1] // 2),
+                   "triangle": Row(("upright",), top=120, bottom=120)})
 # Taken by hand only, as their bytes differ from run to run.
 BY_HAND = Pictures(IMAGES, (Run(HEAT),))
 

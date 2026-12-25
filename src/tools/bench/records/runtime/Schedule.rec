@@ -53,6 +53,7 @@ engine2 counting its own, connections listed from the end: port cells.light: buf
 engine2 counting its own, connections listed from the end: port cells.pixel: image written -
 engine2 counting its own, connections listed from the end: port engine.frames_per_generation: value read uint, joined
 engine2 counting its own, connections listed from the end: port engine.generations: value read -
+engine2 counting its own, connections listed from the end: port engine2.camera: buffer read Camera
 engine2 counting its own, connections listed from the end: port engine2.cell_a: buffer written Cell
 engine2 counting its own, connections listed from the end: port engine2.cell_b: buffer written Cell
 engine2 counting its own, connections listed from the end: port engine2.cells: buffer written Cell, joined
@@ -618,7 +619,7 @@ projects/life/view.vlp: node sky: cooks false, runs true
 projects/life/view.vlp: node sphere: cooks false, runs true
 projects/life/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 projects/life/view.vlp: pass dispatch of 1536 groups, reads 0, writes 1
-projects/life/view.vlp: pass dispatch of 1536 groups, reads 3, writes 3
+projects/life/view.vlp: pass dispatch of 1536 groups, reads 4, writes 3
 projects/life/view.vlp: pass draw of 3 vertices, 1 instances, into the window
 projects/life/view.vlp: pass draw of 30 vertices, counted instances, into the window
 projects/life/view.vlp: pass draw of 36864 vertices, 1 instances, into the window
@@ -639,6 +640,7 @@ projects/life/view.vlp: port cells.cells: buffer read Cell, joined
 projects/life/view.vlp: port cells.depth: image written DepthWrite
 projects/life/view.vlp: port cells.light: buffer read Light, joined
 projects/life/view.vlp: port cells.pixel: image written -
+projects/life/view.vlp: port engine.camera: buffer read Camera, joined
 projects/life/view.vlp: port engine.cell_a: buffer written Cell
 projects/life/view.vlp: port engine.cell_b: buffer written Cell
 projects/life/view.vlp: port engine.cells: buffer written Cell, joined

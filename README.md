@@ -294,7 +294,7 @@ The ide adds its panels' commands, such as `panel move` and `cd`.
 | `./run.sh` | `.\run.ps1` | builds Vulpen and opens the ide (`--ide`, the default) |
 | `./run.sh --cli` | `.\run.ps1 --cli` | the command line alone, at the terminal |
 | `./run.sh --triangle` | `.\run.ps1 --triangle` | one project of [`projects/`](projects) alone, in its own window |
-| `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; `engine seed` sows them anew |
+| `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; a click sets a glider, and `engine seed` sows the cells anew |
 | `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | a light over water and mirror cubes, ray traced in compute shaders, three bounces deep: the project in most of the pictures above |
 | `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |

@@ -7,8 +7,9 @@
 # from near by: lamp says how bright, sphere draws it, dimmer toward its middle so its
 # cells stand out, and sky draws ray-cubes' night behind it, with the glow round the
 # sphere. The cubes are mirrors, as ray-cubes' are, with no ray traced: a wall shows the
-# light it stands on, a top the night sky. Run ./run.sh --life, and drag in perform mode
-# to turn the sphere; engine seed starts the cells again, from what seed-cells sows now.
+# light it stands on, a top the night sky. Run ./run.sh --life: a drag turns the sphere
+# and a click sets a glider where it lands, flying the way the mouse was going; engine
+# seed starts the cells again, from what seed-cells sows now.
 
 [manifest]
 version = 1
@@ -24,7 +25,8 @@ param       = seed=1
 # invocations, 6 * 128 * 128 = 98304; a cell at a face's edge has its neighbours on the
 # next face, and one at a cube's corner, where three faces meet, has seven. The operator
 # steps the cells a generation every frames_per_generation frames, and 0 holds them
-# still; generations, when set, holds them after so many.
+# still; generations, when set, holds them after so many. The camera says where on the
+# sphere a click lands, and which of its face's diagonals the glider it sets flies along.
 [node "engine"]
 invocations = 98304
 param       = face_side=128
@@ -85,6 +87,7 @@ to   = cells.cells
 
 [connection "camera"]
 from = camera.camera
+to   = engine.camera
 to   = cells.camera
 to   = sphere.camera
 to   = sky.camera

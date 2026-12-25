@@ -20,3 +20,10 @@ vec4 seen(vec3 at, Camera camera) {
   const vec2 lens = lens_of(camera);
   return vec4(view.x * lens.x, -view.y * lens.y, view.z - camera.right.w, view.z);
 }
+
+// The way in the world from the eye through a pixel of the window, as seen puts it there.
+vec3 way_through(vec2 pixel, Camera camera) {
+  const vec2 aside = (2.0 * pixel / vec2(frame.resolution) - 1.0) / lens_of(camera);
+  return normalize(camera.ahead.xyz + aside.x * camera.right.xyz -
+                   aside.y * camera.up.xyz);
+}

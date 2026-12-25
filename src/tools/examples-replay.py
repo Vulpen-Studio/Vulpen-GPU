@@ -659,7 +659,8 @@ def examples(scratch: Path) -> list[Example]:
            "node set sky vertex_count=3"),
         ok("connect seeded seed-cells.seeded engine.seeded"),
         ok("connect cells engine.cells cells.cells"),
-        ok("connect camera camera.camera cells.camera sphere.camera sky.camera"),
+        ok("connect camera camera.camera engine.camera cells.camera sphere.camera "
+           "sky.camera"),
         ok("connect light lamp.light sphere.light cells.light sky.light"),
         ok("view save"),
         ok(f"view save as {COPY}life-two"),
