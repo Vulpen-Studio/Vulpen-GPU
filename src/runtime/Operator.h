@@ -65,7 +65,8 @@ template <> inline constexpr std::string_view glsl_type<glm::uvec4> = "uvec4";
 
 // The name of each pixel C++ may fill an image with; the loader compares it with the
 // pixel the image's format takes, byte for byte. A 16-bit float is its bits, as
-// glm::packHalf gives them.
+// glm::packHalf gives them, and a uint32 a pixel packed whole, as glm::packUnorm3x10_1x2
+// and glm::packF2x11_1x10 give A2B10G10R10_UNORM_PACK32's and B10G11R11_UFLOAT_PACK32's.
 template <class T> inline constexpr std::string_view pixel_type{};
 template <> inline constexpr std::string_view pixel_type<std::uint8_t> = "uint8";
 template <> inline constexpr std::string_view pixel_type<glm::u8vec2> = "u8vec2";
@@ -73,6 +74,7 @@ template <> inline constexpr std::string_view pixel_type<glm::u8vec4> = "u8vec4"
 template <> inline constexpr std::string_view pixel_type<std::uint16_t> = "uint16";
 template <> inline constexpr std::string_view pixel_type<glm::u16vec2> = "u16vec2";
 template <> inline constexpr std::string_view pixel_type<glm::u16vec4> = "u16vec4";
+template <> inline constexpr std::string_view pixel_type<std::uint32_t> = "uint32";
 template <> inline constexpr std::string_view pixel_type<float> = "float";
 template <> inline constexpr std::string_view pixel_type<glm::vec2> = "vec2";
 template <> inline constexpr std::string_view pixel_type<glm::vec4> = "vec4";
@@ -492,7 +494,8 @@ public:
   template <class T> Texture<T> texture(std::string_view port) {
     static_assert(
         !pixel_type<T>.empty(),
-        "a pixel is a uint8, uint16 or float, or a glm vector of 2 or 4 of them");
+        "a pixel is a uint8, uint16 or float, a glm vector of 2 or 4 of them, or a "
+        "uint32 that packs one");
     return {texture_index(port, pixel_type<T>)};
   }
   // A number, or a glm vector of them, read as the shader would read it (parse_param),

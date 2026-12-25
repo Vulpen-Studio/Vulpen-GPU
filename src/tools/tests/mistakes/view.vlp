@@ -113,6 +113,14 @@ vertex_count = 3
 [node "stamp"]
 invocations = 64
 
+# Stores one color into an image of each format a dispatch stores into, which dyed samples
+# in the same frame, reads back, and stops when one holds another.
+[node "dyes"]
+invocations = 64
+
+[node "dyed"]
+invocations = 64
+
 # A vertex node, which hands each pixel's place to ink, its fragment node, as varyings.
 [node "brush"]
 vertex_count = 3

@@ -1,0 +1,40 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(set = 1, binding = 0) uniform Pass {
+  Image r8; // an image of each format a dispatch stores into, by the name GLSL gives it
+  Image rg8;
+  Image rgba8;
+  Image rgb10_a2;
+  Image r16;
+  Image rgba16;
+  Image r16f;
+  Image rg16f;
+  Image rgba16f;
+  Image r11f_g11f_b10f;
+  Image r32f;
+  Image rg32f;
+  Image rgba32f;
+} pass;
+
+// Its red past white, so a format that holds light tells itself from one that does not;
+// the rest what a byte holds exactly.
+const vec4 color = vec4(4.0, 0.2, 0.4, 1.0);
+
+void main() {
+  const ivec2 pixel = ivec2(gl_GlobalInvocationID.x, 0);
+  store_r8(pass.r8, pixel, color.r);
+  store_rg8(pass.rg8, pixel, color.rg);
+  store(pass.rgba8, pixel, color);
+  store_rgb10_a2(pass.rgb10_a2, pixel, color);
+  store_r16(pass.r16, pixel, color.r);
+  store_rgba16(pass.rgba16, pixel, color);
+  store_r16f(pass.r16f, pixel, color.r);
+  store_rg16f(pass.rg16f, pixel, color.rg);
+  store_rgba16f(pass.rgba16f, pixel, color);
+  store_r11f_g11f_b10f(pass.r11f_g11f_b10f, pixel, color.rgb);
+  store_r32f(pass.r32f, pixel, color.r);
+  store_rg32f(pass.rg32f, pixel, color.rg);
+  store_rgba32f(pass.rgba32f, pixel, color);
+}

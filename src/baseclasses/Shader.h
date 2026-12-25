@@ -85,6 +85,9 @@ public:
   // none.
   const std::vector<Varying> &outputs() const;
   const std::vector<Varying> &inputs() const;
+  // The formats of the images it stores into, each once, as GLSL names them, as rgba16f:
+  // a store of another format than its image's leaves what each vendor likes (GLSL02).
+  const std::vector<std::string_view> &stores() const;
 
 private:
   std::vector<std::uint32_t> _words;
@@ -95,6 +98,7 @@ private:
   std::array<std::uint32_t, 3> _workgroup_size{};
   std::vector<Varying> _outputs;
   std::vector<Varying> _inputs;
+  std::vector<std::string_view> _stores;
 };
 
 } // namespace VP

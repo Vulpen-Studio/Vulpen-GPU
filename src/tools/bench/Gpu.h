@@ -82,7 +82,7 @@ template <> struct Gen<VkExtent2D> {
 // The formats a node's image takes, as runtime/Bound.h's pixel_formats lists them, which
 // a case of baseclasses does not include, as includes flow up (A06); then the window's,
 // none, a depth and a compressed one, which no caller passes. Each by its name.
-inline constexpr std::array<std::pair<VkFormat, std::string_view>, 14> formats{{
+inline constexpr std::array<std::pair<VkFormat, std::string_view>, 18> formats{{
     {VK_FORMAT_R8G8B8A8_UNORM, "R8G8B8A8_UNORM"},
     {VK_FORMAT_R8_UNORM, "R8_UNORM"},
     {VK_FORMAT_R8G8_UNORM, "R8G8_UNORM"},
@@ -93,6 +93,10 @@ inline constexpr std::array<std::pair<VkFormat, std::string_view>, 14> formats{{
     {VK_FORMAT_R32_SFLOAT, "R32_SFLOAT"},
     {VK_FORMAT_R32G32_SFLOAT, "R32G32_SFLOAT"},
     {VK_FORMAT_R32G32B32A32_SFLOAT, "R32G32B32A32_SFLOAT"},
+    {VK_FORMAT_A2B10G10R10_UNORM_PACK32, "A2B10G10R10_UNORM_PACK32"},
+    {VK_FORMAT_R16_UNORM, "R16_UNORM"},
+    {VK_FORMAT_R16G16B16A16_UNORM, "R16G16B16A16_UNORM"},
+    {VK_FORMAT_B10G11R11_UFLOAT_PACK32, "B10G11R11_UFLOAT_PACK32"},
     {VK_FORMAT_B8G8R8A8_SRGB, "B8G8R8A8_SRGB"},
     {VK_FORMAT_UNDEFINED, "UNDEFINED"},
     {VK_FORMAT_D32_SFLOAT, "D32_SFLOAT"},

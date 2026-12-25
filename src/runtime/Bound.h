@@ -145,40 +145,45 @@ inline std::optional<std::uint32_t> instance_number(const Node &node) {
 }
 
 // The formats an image may take (V04), by Vulkan's names (VK04), each with the pixel C++
-// fills it with, byte for byte, as pixel_type names it.
+// fills it with, byte for byte, as pixel_type names it, and the name GLSL gives it, by
+// which GpuLayout.glsl declares the array and the store of an image a dispatch stores
+// into; none for sRGB, which no GPU stores into. A GPU need not take each: one it cannot
+// sample filtered, draw into or store into, as asked, is refused by its name, as a linear
+// sampler would read it as each vendor likes (GLSL02).
 struct PixelFormat {
   std::string_view name;
   VkFormat format = VK_FORMAT_UNDEFINED;
   std::string_view pixel;
   std::uint32_t bytes = 0;
+  std::string_view stored;
 };
-inline constexpr std::array<PixelFormat, 10> pixel_formats{
-    {{"R8_UNORM", VK_FORMAT_R8_UNORM, "uint8", 1},
-     {"R8G8_UNORM", VK_FORMAT_R8G8_UNORM, "u8vec2", 2},
-     {"R8G8B8A8_UNORM", VK_FORMAT_R8G8B8A8_UNORM, "u8vec4", 4},
-     {"R8G8B8A8_SRGB", VK_FORMAT_R8G8B8A8_SRGB, "u8vec4", 4},
-     {"R16_SFLOAT", VK_FORMAT_R16_SFLOAT, "uint16", 2},
-     {"R16G16_SFLOAT", VK_FORMAT_R16G16_SFLOAT, "u16vec2", 4},
-     {"R16G16B16A16_SFLOAT", VK_FORMAT_R16G16B16A16_SFLOAT, "u16vec4", 8},
-     {"R32_SFLOAT", VK_FORMAT_R32_SFLOAT, "float", 4},
-     {"R32G32_SFLOAT", VK_FORMAT_R32G32_SFLOAT, "vec2", 8},
-     {"R32G32B32A32_SFLOAT", VK_FORMAT_R32G32B32A32_SFLOAT, "vec4", 16}}};
+inline constexpr std::array<PixelFormat, 14> pixel_formats{
+    {{"R8_UNORM", VK_FORMAT_R8_UNORM, "uint8", 1, "r8"},
+     {"R8G8_UNORM", VK_FORMAT_R8G8_UNORM, "u8vec2", 2, "rg8"},
+     {"R8G8B8A8_UNORM", VK_FORMAT_R8G8B8A8_UNORM, "u8vec4", 4, "rgba8"},
+     {"R8G8B8A8_SRGB", VK_FORMAT_R8G8B8A8_SRGB, "u8vec4", 4, ""},
+     {"A2B10G10R10_UNORM_PACK32",
+      VK_FORMAT_A2B10G10R10_UNORM_PACK32,
+      "uint32",
+      4,
+      "rgb10_a2"},
+     {"R16_UNORM", VK_FORMAT_R16_UNORM, "uint16", 2, "r16"},
+     {"R16G16B16A16_UNORM", VK_FORMAT_R16G16B16A16_UNORM, "u16vec4", 8, "rgba16"},
+     {"R16_SFLOAT", VK_FORMAT_R16_SFLOAT, "uint16", 2, "r16f"},
+     {"R16G16_SFLOAT", VK_FORMAT_R16G16_SFLOAT, "u16vec2", 4, "rg16f"},
+     {"R16G16B16A16_SFLOAT", VK_FORMAT_R16G16B16A16_SFLOAT, "u16vec4", 8, "rgba16f"},
+     {"B10G11R11_UFLOAT_PACK32",
+      VK_FORMAT_B10G11R11_UFLOAT_PACK32,
+      "uint32",
+      4,
+      "r11f_g11f_b10f"},
+     {"R32_SFLOAT", VK_FORMAT_R32_SFLOAT, "float", 4, "r32f"},
+     {"R32G32_SFLOAT", VK_FORMAT_R32G32_SFLOAT, "vec2", 8, "rg32f"},
+     {"R32G32B32A32_SFLOAT", VK_FORMAT_R32G32B32A32_SFLOAT, "vec4", 16, "rgba32f"}}};
 // What an image takes when its node gives it no format.
 inline constexpr std::string_view default_format = "R8G8B8A8_UNORM";
 // What an image a dispatch stores into takes when its node gives it no format: rgba8.
 inline constexpr std::string_view stored_format = "R8G8B8A8_UNORM";
-// The formats a dispatch stores into, those every Vulkan device stores into (RVK01),
-// each with the array GpuLayout.glsl declares it by, as a store's format must match
-// its image's. As for any image, a GPU that cannot filter the format is refused, as a
-// linear sampler would read it as each vendor likes (GLSL02): some cannot, 32-bit floats.
-struct StoredFormat {
-  std::string_view name;
-  std::string_view array;
-};
-inline constexpr std::array<StoredFormat, 3> stored_formats{
-    {{"R8G8B8A8_UNORM", "images"},
-     {"R32_SFLOAT", "images_r32f"},
-     {"R32G32B32A32_SFLOAT", "images_rgba32f"}}};
 // What a view's window renders into while the view hosting it takes it: sRGB, as the
 // window prefers, so the view's draws blend and band as they would in a window of their
 // own.

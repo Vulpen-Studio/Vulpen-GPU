@@ -52,6 +52,8 @@ views/mistakes/count/Count comp -> made
 views/mistakes/crowd/Crowd draw -> made
 views/mistakes/deep/Deep comp -> made
 views/mistakes/draw/Draw draw -> made
+views/mistakes/dyed/Dyed comp -> made
+views/mistakes/dyes/Dyes comp -> made
 views/mistakes/fill/Fill comp -> made
 views/mistakes/frame/Frame comp -> made
 views/mistakes/levels/Levels comp -> made
@@ -125,12 +127,16 @@ all gone -> pools [0,0]
 the device goes -> done
 
 ## Pipelines.cpp/Pipelines::render_pass
+(A2B10G10R10_UNORM_PACK32) -> "#1; asked again, the same: true"
+(B10G11R11_UFLOAT_PACK32) -> "#1; asked again, the same: true"
 (B8G8R8A8_SRGB) -> "#1; asked again, the same: true"
 (BC1_RGB_UNORM_BLOCK) -> "#1; asked again, the same: true"; printed "VUID-VkSubpassDescription-pColorAttachments-02648(ERROR / SPEC):...    Objects: 0\n" (949 characters, hash 03b9ac818b04ae1d)
 (D32_SFLOAT) -> "#1; asked again, the same: true"; printed "VUID-VkSubpassDescription-pColorAttachments-02648(ERROR / SPEC):...    Objects: 0\n" (1081 characters, hash 24c13998cb92d26d)
 (R16G16B16A16_SFLOAT) -> "#1; asked again, the same: true"
+(R16G16B16A16_UNORM) -> "#1; asked again, the same: true"
 (R16G16_SFLOAT) -> "#1; asked again, the same: true"
 (R16_SFLOAT) -> "#1; asked again, the same: true"
+(R16_UNORM) -> "#1; asked again, the same: true"
 (R32G32B32A32_SFLOAT) -> "#1; asked again, the same: true"
 (R32G32_SFLOAT) -> "#1; asked again, the same: true"
 (R32_SFLOAT) -> "#1; asked again, the same: true"

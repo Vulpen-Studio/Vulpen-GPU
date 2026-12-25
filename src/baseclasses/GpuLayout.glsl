@@ -126,13 +126,12 @@ struct DepthWrite {
 // an Image, which the engine makes zeroed, at the size a param of the Image's name gives,
 // as param = heights=256,256, or else at the frame's, in the format the node's image word
 // gives it. A store's format must match its image's, so the array is declared once a
-// format: R8G8B8A8_UNORM, the default, as images[]; R32_SFLOAT and R32G32B32A32_SFLOAT
-// as their own; each a format every GPU stores into, so a store needs no feature past
-// the floor's but storage image dynamic indexing. A GPU that cannot filter one, as some
-// cannot 32-bit floats, refuses it, as it refuses any image so (GLSL02).
+// format, named by how GLSL names it: images[] for R8G8B8A8_UNORM, the default, and
+// VP_STORES below for the others. The loader refuses a store that matches no image of its
+// pass block, and a format this GPU cannot store into or filter (GLSL02): every GPU
+// stores R8G8B8A8_UNORM, R16G16B16A16_SFLOAT and the 32-bit floats, and nearly every one
+// the rest, but some cannot filter 32-bit floats.
 layout(set = 0, binding = 2, rgba8) uniform writeonly image2D images[];
-layout(set = 0, binding = 2, r32f) uniform writeonly image2D images_r32f[];
-layout(set = 0, binding = 2, rgba32f) uniform writeonly image2D images_rgba32f[];
 
 struct Image {
   uint index;
@@ -158,16 +157,28 @@ void store(Image image, ivec2 pixel, vec4 color) {
     imageStore(images[image.index], pixel, color);
 }
 
-// The same into an R32_SFLOAT image, and into an R32G32B32A32_SFLOAT one.
-void store_r32f(Image image, ivec2 pixel, float value) {
-  if (stores_at(image, pixel))
-    imageStore(images_r32f[image.index], pixel, vec4(value));
-}
-
-void store_rgba32f(Image image, ivec2 pixel, vec4 color) {
-  if (stores_at(image, pixel))
-    imageStore(images_rgba32f[image.index], pixel, color);
-}
+// The same into an image of another format, as store_rgba16f(pass.canvas, pixel, color)
+// into an R16G16B16A16_SFLOAT one: each its array and its store, which takes as many
+// channels as the format holds.
+#define VP_STORES(store_as, format, Color, color)                                        \
+  layout(set = 0, binding = 2, format) uniform writeonly image2D images_##format[];      \
+  void store_as(Image image, ivec2 pixel, Color value) {                                 \
+    if (stores_at(image, pixel))                                                         \
+      imageStore(images_##format[image.index], pixel, color);                            \
+  }
+VP_STORES(store_r8, r8, float, vec4(value)) // R8_UNORM
+VP_STORES(store_rg8, rg8, vec2, vec4(value, 0.0, 0.0)) // R8G8_UNORM
+VP_STORES(store_rgb10_a2, rgb10_a2, vec4, value) // A2B10G10R10_UNORM_PACK32
+VP_STORES(store_r16, r16, float, vec4(value)) // R16_UNORM
+VP_STORES(store_rgba16, rgba16, vec4, value) // R16G16B16A16_UNORM
+VP_STORES(store_r16f, r16f, float, vec4(value)) // R16_SFLOAT
+VP_STORES(store_rg16f, rg16f, vec2, vec4(value, 0.0, 0.0)) // R16G16_SFLOAT
+VP_STORES(store_rgba16f, rgba16f, vec4, value) // R16G16B16A16_SFLOAT
+// B10G11R11_UFLOAT_PACK32, for light without alpha at half the size of rgba16f
+VP_STORES(store_r11f_g11f_b10f, r11f_g11f_b10f, vec3, vec4(value, 1.0))
+VP_STORES(store_r32f, r32f, float, vec4(value)) // R32_SFLOAT
+VP_STORES(store_rg32f, rg32f, vec2, vec4(value, 0.0, 0.0)) // R32G32_SFLOAT
+VP_STORES(store_rgba32f, rgba32f, vec4, value) // R32G32B32A32_SFLOAT
 
 // The two triangles of a quad, as its corners from the top left, so a draw of six
 // vertices an instance places a rectangle an instance.

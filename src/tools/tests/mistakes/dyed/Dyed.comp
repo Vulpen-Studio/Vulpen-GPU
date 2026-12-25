@@ -1,0 +1,35 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in;
+
+VP_WRITES(Colors, vec4);
+
+layout(set = 1, binding = 0) uniform Pass {
+  Texture r8; // connections: the images dyes stores, in Dyed.cpp's order
+  Texture rg8;
+  Texture rgba8;
+  Texture rgb10_a2;
+  Texture r16;
+  Texture rgba16;
+  Texture r16f;
+  Texture rg16f;
+  Texture rgba16f;
+  Texture r11f_g11f_b10f;
+  Texture r32f;
+  Texture rg32f;
+  Texture rgba32f;
+  Colors colors; // read back by the operator: the first pixel of each
+} pass;
+
+const vec4 unfed = vec4(-1.0); // what no format stored holds, for one no connection brings
+
+void main() {
+  const uint images[] =
+      uint[](pass.r8.index, pass.rg8.index, pass.rgba8.index, pass.rgb10_a2.index,
+             pass.r16.index, pass.rgba16.index, pass.r16f.index, pass.rg16f.index,
+             pass.rgba16f.index, pass.r11f_g11f_b10f.index, pass.r32f.index,
+             pass.rg32f.index, pass.rgba32f.index);
+  const uint i = gl_GlobalInvocationID.x;
+  const bool fed = i < images.length() && images[i] != 0u;
+  pass.colors.at[i] = fed ? sample_nearest(Texture(images[i]), vec2(0.0)) : unfed;
+}

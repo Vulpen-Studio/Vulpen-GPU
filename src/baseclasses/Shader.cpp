@@ -31,6 +31,7 @@ constexpr std::uint32_t op_execution_mode = 16;
 constexpr std::uint32_t op_type_int = 21;
 constexpr std::uint32_t op_type_float = 22;
 constexpr std::uint32_t op_type_vector = 23;
+constexpr std::uint32_t op_type_image = 25;
 constexpr std::uint32_t op_type_array = 28;
 constexpr std::uint32_t op_type_runtime_array = 29;
 constexpr std::uint32_t op_type_struct = 30;
@@ -67,6 +68,27 @@ constexpr std::uint32_t storage_uniform = 2;
 constexpr std::uint32_t storage_output = 3;
 constexpr std::uint32_t storage_push_constant = 9;
 constexpr std::uint32_t storage_physical_storage_buffer = 5349;
+// An image type's operands, past its opcode: whether a sampler or a store reaches it, and
+// its format, an index into the formats' names as GLSL gives them.
+constexpr std::size_t image_sampled = 6;
+constexpr std::size_t image_format = 7;
+constexpr std::uint32_t sampled_no = 2;
+constexpr std::array<std::string_view, 16> image_formats{"no",
+                                                         "rgba32f",
+                                                         "rgba16f",
+                                                         "r32f",
+                                                         "rgba8",
+                                                         "rgba8_snorm",
+                                                         "rg32f",
+                                                         "rg16f",
+                                                         "r11f_g11f_b10f",
+                                                         "r16f",
+                                                         "rgba16",
+                                                         "rgb10_a2",
+                                                         "rg16",
+                                                         "rg8",
+                                                         "r16",
+                                                         "r8"};
 // Its universal limits: the most members a struct holds.
 constexpr std::uint32_t struct_members_most = 16383;
 } // namespace spirv
@@ -103,6 +125,7 @@ struct Module {
   // while the engine places the barriers from that declaration (V10).
   std::unordered_map<std::uint32_t, std::uint32_t> pointer_types, read_only;
   std::vector<std::uint32_t> written_read_only;
+  std::vector<std::string_view> stores; // the formats of the images it stores into
 
   // An index past what SPIR-V allows comes only from a damaged file, which would ask for
   // gigabytes, or past index + 1 wrapping to 0, write beyond the list.
@@ -195,11 +218,28 @@ void writes(Module &module, std::uint32_t pointer) {
     module.written_read_only.push_back(block);
 }
 
+// An image a shader loads to store into it, as an image declared writeonly is loaded for
+// nothing else; its format, once.
+void stores(Module &module, std::uint32_t type_id) {
+  const auto type = module.types.find(type_id);
+  if (type == module.types.end() || type->second.at(0) != spirv::op_type_image ||
+      at(type->second, spirv::image_sampled) != spirv::sampled_no)
+    return;
+  const std::uint32_t format = at(type->second, spirv::image_format);
+  const std::string_view named = format < spirv::image_formats.size()
+                                     ? spirv::image_formats[format]
+                                     : spirv::image_formats.front();
+  if (std::ranges::find(module.stores, named) == module.stores.end())
+    module.stores.push_back(named);
+}
+
 void read(Module &module, std::uint32_t opcode, std::span<const std::uint32_t> operands) {
   if (opcode >= spirv::op_atomic_exchange && opcode <= spirv::op_atomic_xor)
     return writes(module, at(operands, 2));
   switch (opcode) {
     case spirv::op_load:
+      stores(module, at(operands, 0));
+      [[fallthrough]];
     case spirv::op_function_parameter:
       module.pointer_types[at(operands, 1)] = at(operands, 0);
       break;
@@ -248,6 +288,7 @@ void read(Module &module, std::uint32_t opcode, std::span<const std::uint32_t> o
     case spirv::op_type_int:
     case spirv::op_type_float:
     case spirv::op_type_vector:
+    case spirv::op_type_image:
     case spirv::op_type_array:
     case spirv::op_type_runtime_array:
     case spirv::op_type_struct:
@@ -488,6 +529,7 @@ Shader::Shader(const std::filesystem::path &spirv) : _words(read_words(spirv)) {
   }
   naming(spirv, [&] {
     _workgroup_size = module.workgroup_size;
+    _stores = std::move(module.stores);
     _outputs = varyings_of(module, module.outputs);
     _inputs = varyings_of(module, module.inputs);
     std::tie(_fields, _block_size) = pass_block(module);
@@ -533,6 +575,10 @@ const std::vector<Varying> &Shader::outputs() const {
 
 const std::vector<Varying> &Shader::inputs() const {
   return _inputs;
+}
+
+const std::vector<std::string_view> &Shader::stores() const {
+  return _stores;
 }
 
 } // namespace VP

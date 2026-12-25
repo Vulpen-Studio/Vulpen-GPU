@@ -25,11 +25,39 @@ namespace {
 
 // "And Thomas answered and said unto him, My Lord and my God." John 20:28
 
-std::string format_names() {
+// The formats an image takes, or those a dispatch stores into.
+std::string format_names(bool stored) {
   std::string names;
   for (const PixelFormat &format : pixel_formats)
-    names += (names.empty() ? "" : ", ") + std::string(format.name);
+    if (!stored || !format.stored.empty())
+      names += (names.empty() ? "" : ", ") + std::string(format.name);
   return names;
+}
+
+// A store of another format than its image's leaves what each vendor likes (GLSL02), so
+// each format the shader stores is that of an image its pass block names (A02). One no
+// dispatch stores into, or there is not, check_images names.
+void check_stores(const Bound &bound) {
+  const auto format_of = [&](const Field &field) {
+    return port_format(*bound.node, field.name, stored_format);
+  };
+  for (const std::string_view stored : bound.stage(compute_stage).stores()) {
+    if (std::ranges::any_of(bound.fields, [&](const Field &field) {
+          const PixelFormat *const format = field.image() ? format_of(field) : nullptr;
+          return field.image() &&
+                 (!format || format->stored.empty() || format->stored == stored);
+        }))
+      continue;
+    const Field &image = *std::ranges::find_if(bound.fields, &Field::image);
+    const auto fits = std::ranges::find(pixel_formats, stored, &PixelFormat::stored);
+    fail("{} is {}, but the shader stores {} pixels{}",
+         image.name,
+         format_of(image)->name,
+         stored,
+         fits == pixel_formats.end()
+             ? std::string()
+             : std::format(": image = {}={} fits it", image.name, fits->name));
+  }
 }
 
 // One more reason a node waits for the build, rather than an error of its own.
@@ -469,11 +497,13 @@ void Schedule::check_shaders(const Bound &bound) const {
   for (const Field &field : bound.fields)
     if (const PixelFormat *const format =
             field.image() ? port_format(*bound.node, field.name, stored_format) : nullptr;
-        format && !_wiring.resources.samples(format->format, Fill::store))
+        format && !format->stored.empty() &&
+        !_wiring.resources.samples(format->format, Fill::store))
       fail("{}: this GPU cannot store into, or filter, {} images, or cannot "
            "index images[] (shaderStorageImageArrayDynamicIndexing)",
            field.name,
            format->name);
+  check_stores(bound);
 }
 
 namespace {
@@ -995,16 +1025,13 @@ void Schedule::check_images() {
             std::format("image {}={}: no such format; an image takes {}",
                         image.port,
                         image.format,
-                        format_names()));
-      else if (stored && std::ranges::find(stored_formats,
-                                           std::string_view(image.format),
-                                           &StoredFormat::name) == stored_formats.end())
-        bound.errors.push_back(std::format(
-            "image {}={}: a dispatch stores into R8G8B8A8_UNORM (images[]), R32_SFLOAT "
-            "(images_r32f[]) or R32G32B32A32_SFLOAT (images_rgba32f[]) images, as "
-            "GpuLayout.glsl declares them",
-            image.port,
-            image.format));
+                        format_names(false)));
+      else if (stored && pixel_format(image.format)->stored.empty())
+        bound.errors.push_back(
+            std::format("image {}={}: no GPU stores into it; a dispatch stores into {}",
+                        image.port,
+                        image.format,
+                        format_names(true)));
       else if (!bound.fills(image.port) && image.port != bound.output && !stored)
         bound.errors.push_back(std::format("image {}={}: neither its operator fills, "
                                            "its draw renders nor its dispatch stores an "

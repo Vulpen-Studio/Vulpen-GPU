@@ -20,7 +20,8 @@ image clear of a port that fills no image, a key there is not, a count of sample
 GPU draws no window with, a buffer C++ fills for another node's shader whose members sit
 elsewhere, given no room, or that nothing reads, a draw's image taken to no Texture, or
 given a format there is not, a draw that stores into an image, an image a dispatch
-stores into given another format than images[] declares, a draw's image given a size
+stores into given a format no GPU stores into, or another than its shader stores, a
+draw's image given a size
 that is no width and height, or a size while it draws into the window, a size that is no
 width and height, or taken to no Texture, a draw's depth taken on from the window it
 draws into, a dispatch that declares a depth, a DrawCount C++ writes, a draw whose .frag
@@ -40,7 +41,8 @@ C++ fills an image with reach a shader pixel for pixel, through the node's own T
 through a connection and as 16-bit floats, stay through a rebuild, and come back after
 image clear when the node fills them again. The image a draw renders into reaches a
 dispatch after it in the same frame, pixel for pixel, at the size --size gives a run
-with no window, and so does the image a dispatch stores into, that of a draw whose
+with no window, and so does the image a dispatch stores into, in each format one may
+take, that of a draw whose
 instances a dispatch counted on the GPU, whose depth a later pass samples, that of a
 draw split over a vertex node and a fragment node, that of one whose param gives its
 image a size of its own, which it reads as its resolution, and the window of a view its
@@ -124,6 +126,9 @@ PARTS = (Path(__file__).resolve().parents[2] / "runtime" / "recipes" / "vulpen" 
 # The library's parts that put text and an image on screen: the image first, in the
 # window's Rect, then rects and glyphs, so the sign and its text draw over it.
 TEXT = ("palette", "font", "viewport", "image", "rects", "glyphs")
+BOUND = Path(__file__).resolve().parents[2] / "runtime" / "Bound.h"
+# A row of its pixel_formats a dispatch stores into: its name, and GLSL's.
+STORED = re.compile(r'\{"(\w+)",\s*VK_FORMAT_\w+,\s*"\w+",\s*\d+,\s*"(\w+)"\}')
 NODE = re.compile(r'^\[node "([^".]+)', re.MULTILINE)
 CUT = ("truncated", "empty")  # nodes whose SPIR-V this script writes, cut short
 
@@ -258,8 +263,12 @@ CASES = {
     "store-draw": (HEAD + '[node "smear"]\nvertex_count = 3\n' + LOOK
                    + connection("smeared", "smear.color", "look.painted"),
                    "canvas: a draw's shaders store into no image"),
-    "store-format": (HEAD + STAMP + "image = canvas=R8_UNORM\n",
-                     "image canvas=R8_UNORM: a dispatch stores into R8G8B8A8_UNORM (images[]), R32_SFLOAT"),
+    "store-format": (HEAD + STAMP + "image = canvas=R8G8B8A8_SRGB\n",
+                     "image canvas=R8G8B8A8_SRGB: no GPU stores into it; a dispatch stores into "
+                     "R8_UNORM, R8G8_UNORM, R8G8B8A8_UNORM, A2B10G10R10_UNORM_PACK32"),
+    "store-other": (HEAD + STAMP + "image = canvas=R16G16B16A16_SFLOAT\n",
+                    "canvas is R16G16B16A16_SFLOAT, but the shader stores rgba8 pixels: "
+                    "image = canvas=R8G8B8A8_UNORM fits it"),
     "store-reader": (HEAD + STAMP + SUM + connection("stamped", "stamp.canvas", "sum.values"),
                      "connection stamped: stamp stores an image, which values is no Texture"),
     "store-size": (HEAD + STAMP + "param = canvas=big\n",
@@ -594,6 +603,21 @@ def stored(vulpen: str, folder: Path) -> str | None:
     return None
 
 
+def dyed(vulpen: str, folder: Path) -> str | None:
+    """Why a color a dispatch stored into an image of each format one stores into, as
+    runtime/Bound.h lists them, did not reach a dispatch after it, or None."""
+    formats = STORED.findall(BOUND.read_text(encoding="utf-8"))
+    view = view_in(folder, "dyed", HEAD + '[node "dyes"]\ninvocations = 64\n'
+                   + "".join(f"image = {glsl}={name}\n" for name, glsl in formats)
+                   + '[node "dyed"]\ninvocations = 64\n'
+                   + "".join(connection(glsl, f"dyes.{glsl}", f"dyed.{glsl}")
+                             for _, glsl in formats))
+    code, output = run(vulpen, [view, "--frames", 4, "--fps", 0, "--size", "64x48"])
+    if code != 0 or problems(output):
+        return f"dyed: expected the color dyes stored in each format, got exit {code}:\n{output}"
+    return None
+
+
 def counted(vulpen: str, folder: Path) -> str | None:
     """Why a draw whose instance count count added up on the GPU did not reach look pixel
     for pixel, or its depth did not reach seen, at the size --size gives a run with no
@@ -883,6 +907,7 @@ def main() -> None:
                             text(vulpen, folder),
                             offscreen(vulpen, folder),
                             stored(vulpen, folder),
+                            dyed(vulpen, folder),
                             counted(vulpen, folder),
                             halves(vulpen, folder),
                             sized(vulpen, folder),

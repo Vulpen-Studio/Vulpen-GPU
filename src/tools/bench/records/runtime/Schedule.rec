@@ -200,7 +200,7 @@ the device goes -> done
 the device goes -> done
 
 ## Schedule.cpp/a mistake said once until its node changes
-1 started: says 21, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
+1 started: says 35, first { ! } mistakes/view.vlp: folder levels/ is no node's, but every folder is a node: give it a section [node "levels"], or move it out
 2 loaded again as it was, as a build swaps in: says 0
 3 its draws made again, as for new window samples: says 0
 4 node set paint log=warn: says 0
@@ -289,6 +289,8 @@ mistakes 1 started, a frame at 64 by 64: {mem} both: both.sums of 16 bytes read 
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.sums of 16 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} dyed: dyed.colors of 1024 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} dyed: dyed.colors of 1024 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} fill: values of 256 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
@@ -336,6 +338,12 @@ mistakes 1 started, a frame at 64 by 64: {nod} draw: pass block of 16 bytes: flo
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pass block of 16 bytes: float[] values at 0
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pipeline from Draw.frag and Draw.vert
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pipeline from Draw.frag and Draw.vert
+mistakes 1 started, a frame at 64 by 64: {nod} dyed: new operator Dyed
+mistakes 1 started, a frame at 64 by 64: {nod} dyed: new operator Dyed
+mistakes 1 started, a frame at 64 by 64: {nod} dyed: pass block of 224 bytes: Texture r8 at 0, Texture rg8 at 16, Texture rgba8 at 32, Texture rgb10_a2 at 48, Texture r16 at 64, Texture rgba16 at 80, Texture r16f at 96, Texture rg16f at 112, Texture rgba16f at 128, Texture r11f_g11f_b10f at 144, Texture r32f at 160, Texture rg32f at 176, Texture rgba32f at 192, writeonly vec4[] colors at 208
+mistakes 1 started, a frame at 64 by 64: {nod} dyed: pass block of 224 bytes: Texture r8 at 0, Texture rg8 at 16, Texture rgba8 at 32, Texture rgb10_a2 at 48, Texture r16 at 64, Texture rgba16 at 80, Texture r16f at 96, Texture rg16f at 112, Texture rgba16f at 128, Texture r11f_g11f_b10f at 144, Texture r32f at 160, Texture rg32f at 176, Texture rgba32f at 192, writeonly vec4[] colors at 208
+mistakes 1 started, a frame at 64 by 64: {nod} dyed: pipeline from Dyed.comp
+mistakes 1 started, a frame at 64 by 64: {nod} dyed: pipeline from Dyed.comp
 mistakes 1 started, a frame at 64 by 64: {nod} fill: pass block of 16 bytes: float amount at 0, writeonly float[] values at 8
 mistakes 1 started, a frame at 64 by 64: {nod} fill: pipeline from Fill.comp
 mistakes 1 started, a frame at 64 by 64: {nod} frame: new operator Frame
@@ -411,6 +419,7 @@ mistakes 1 started, a frame at 64 by 64: {nod} wrong: pipeline from Wrong.comp
 mistakes 2 node set fill log=warn: {mem} both: keeps both.pairs and what it holds
 mistakes 2 node set fill log=warn: {mem} both: keeps both.sums and what it holds
 mistakes 2 node set fill log=warn: {mem} draw: keeps draw.values and what it holds
+mistakes 2 node set fill log=warn: {mem} dyed: keeps dyed.colors and what it holds
 mistakes 2 node set fill log=warn: {mem} frame: keeps frame.seen and what it holds
 mistakes 2 node set fill log=warn: {mem} look: keeps look.texels and what it holds
 mistakes 2 node set fill log=warn: {mem} maker: keeps maker.shapes and what it holds
@@ -429,6 +438,7 @@ mistakes 2 node set fill log=warn: {mem} sum: keeps sum.sums and what it holds
 mistakes 2 node set fill log=warn: {mem} wrong: keeps wrong.values and what it holds
 mistakes 2 node set fill log=warn: {nod} both: stays as bound
 mistakes 2 node set fill log=warn: {nod} draw: keeps its pipeline
+mistakes 2 node set fill log=warn: {nod} dyed: stays as bound
 mistakes 2 node set fill log=warn: {nod} frame: stays as bound
 mistakes 2 node set fill log=warn: {nod} give: stays as bound
 mistakes 2 node set fill log=warn: {nod} input: keeps its operator
@@ -452,6 +462,7 @@ mistakes 2 node set fill log=warn: {nod} wrong: keeps its pipeline
 mistakes 2 node set paint log=warn: {mem} both: keeps both.pairs and what it holds
 mistakes 2 node set paint log=warn: {mem} both: keeps both.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} draw: keeps draw.values and what it holds
+mistakes 2 node set paint log=warn: {mem} dyed: keeps dyed.colors and what it holds
 mistakes 2 node set paint log=warn: {mem} frame: keeps frame.seen and what it holds
 mistakes 2 node set paint log=warn: {mem} look: keeps look.texels and what it holds
 mistakes 2 node set paint log=warn: {mem} maker: keeps maker.shapes and what it holds
@@ -469,6 +480,7 @@ mistakes 2 node set paint log=warn: {mem} sum: keeps sum.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} wrong: keeps wrong.values and what it holds
 mistakes 2 node set paint log=warn: {nod} both: stays as bound
 mistakes 2 node set paint log=warn: {nod} draw: keeps its pipeline
+mistakes 2 node set paint log=warn: {nod} dyed: stays as bound
 mistakes 2 node set paint log=warn: {nod} frame: stays as bound
 mistakes 2 node set paint log=warn: {nod} give: stays as bound
 mistakes 2 node set paint log=warn: {nod} input: keeps its operator
@@ -494,6 +506,8 @@ mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
 mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
 mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
 mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
+mistakes 3 a frame at no size: {mem} dyed: keeps dyed.colors and what it holds
+mistakes 3 a frame at no size: {mem} dyed: keeps dyed.colors and what it holds
 mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
 mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
 mistakes 3 a frame at no size: {mem} look: keeps look.texels and what it holds
@@ -531,6 +545,10 @@ mistakes 3 a frame at no size: {nod} both: keeps its pipeline
 mistakes 3 a frame at no size: {nod} both: keeps its pipeline
 mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
 mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
+mistakes 3 a frame at no size: {nod} dyed: keeps its operator
+mistakes 3 a frame at no size: {nod} dyed: keeps its operator
+mistakes 3 a frame at no size: {nod} dyed: keeps its pipeline
+mistakes 3 a frame at no size: {nod} dyed: keeps its pipeline
 mistakes 3 a frame at no size: {nod} frame: keeps its operator
 mistakes 3 a frame at no size: {nod} frame: keeps its operator
 mistakes 3 a frame at no size: {nod} frame: keeps its pipeline
@@ -988,11 +1006,13 @@ the device goes -> done
 mistakes: a cook said {!!!} node frame: the frame block held 640 480 0 0 0 0, where the engine wrote 0 0 0 0 0 0; its operator stops
 mistakes: a cook said {!!!} node frame: the frame block held 640 480 0 0 0.016666668 1, where the engine wrote 0 0 0 0 0.016666668 1; its operator stops
 mistakes: a cook said {!!!} node input: the first frame holds 0 events, not the 9 the input lines made; its operator stops
-mistakes: a schedule, ok false, 29 nodes
+mistakes: a schedule, ok false, 31 nodes
 mistakes: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
 mistakes: after them, node both: cooks true, runs true
 mistakes: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+mistakes: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
 mistakes: after them, node fill: cooks false, runs true
 mistakes: after them, node frame: cooks true, runs true
 mistakes: after them, node give: cooks true, runs false
@@ -1023,6 +1043,8 @@ mistakes: node blot: left out, "a fragment node declares no pass block yet: the 
 mistakes: node both: cooks false, runs true
 mistakes: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+mistakes: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
 mistakes: node fill: cooks false, runs true
 mistakes: node frame: cooks false, runs true
 mistakes: node give: cooks false, runs false
@@ -1052,6 +1074,7 @@ mistakes: pass dispatch of 1 groups, reads 0, writes 0, stores
 mistakes: pass dispatch of 1 groups, reads 0, writes 1
 mistakes: pass dispatch of 1 groups, reads 0, writes 1
 mistakes: pass dispatch of 1 groups, reads 0, writes 1
+mistakes: pass dispatch of 1 groups, reads 0, writes 1
 mistakes: pass dispatch of 1 groups, reads 1, writes 1
 mistakes: pass dispatch of 1 groups, reads 1, writes 1
 mistakes: pass dispatch of 1 groups, reads 1, writes 1
@@ -1063,8 +1086,22 @@ mistakes: port both.pairs: buffer read Pair, joined
 mistakes: port both.sums: buffer written float
 mistakes: port brush.shade: varying written float at 1, alike ink.shade
 mistakes: port brush.uv: varying written vec2 at 0, alike ink.uv
-mistakes: port draw.color: image written -, alike picture.picture
+mistakes: port draw.color: image written -, alike picture.picture, dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 mistakes: port draw.values: buffer written float
+mistakes: port dyed.colors: buffer written vec4
+mistakes: port dyed.r11f_g11f_b10f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.r16: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.r16f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.r32f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.r8: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rg16f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rg32f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rg8: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rgb10_a2: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rgba16: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rgba16f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rgba32f: image read Texture, alike draw.color, stamp.canvas, scene.color
+mistakes: port dyed.rgba8: image read Texture, alike draw.color, stamp.canvas, scene.color
 mistakes: port fill.amount: value read float, joined
 mistakes: port fill.values: buffer written float, joined
 mistakes: port frame.after: value read float, joined
@@ -1082,7 +1119,7 @@ mistakes: port pairs.pairs: buffer written vec2
 mistakes: port picture.picture: image read Texture, alike draw.color, stamp.canvas, scene.color
 mistakes: port picture.texels: buffer written float
 mistakes: port runs.counts: buffer written float
-mistakes: port scene.color: image written -, alike picture.picture
+mistakes: port scene.color: image written -, alike picture.picture, dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 mistakes: port shape.shapes: buffer read Shape, joined
 mistakes: port shape.sums: buffer written float
 mistakes: port sign.characters: buffer written -
@@ -1092,7 +1129,7 @@ mistakes: port skew.skews: buffer read Skewed, joined
 mistakes: port skew.sums: buffer written float
 mistakes: port smudge.shade: varying read float at 2
 mistakes: port smudge.uv: varying read vec3 at 0
-mistakes: port stamp.canvas: image written Image, alike picture.picture
+mistakes: port stamp.canvas: image written Image, alike picture.picture, dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 mistakes: port sum.sums: buffer written float
 mistakes: port sum.values: buffer read float, joined
 mistakes: port take.count: object read vp_mistakes::Count, joined
@@ -1133,11 +1170,13 @@ wave: three frames -> done
 src/tools/tests/mistakes/view.vlp: a cook said {!!!} node frame: the frame block held 640 480 0 0 0 0, where the engine wrote 0 0 0 0 0 0; its operator stops
 src/tools/tests/mistakes/view.vlp: a cook said {!!!} node frame: the frame block held 640 480 0 0 0.016666668 1, where the engine wrote 0 0 0 0 0.016666668 1; its operator stops
 src/tools/tests/mistakes/view.vlp: a cook said {!!!} node input: the first frame holds 0 events, not the 9 the input lines made; its operator stops
-src/tools/tests/mistakes/view.vlp: a schedule, ok false, 29 nodes
+src/tools/tests/mistakes/view.vlp: a schedule, ok false, 31 nodes
 src/tools/tests/mistakes/view.vlp: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
 src/tools/tests/mistakes/view.vlp: after them, node both: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+src/tools/tests/mistakes/view.vlp: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+src/tools/tests/mistakes/view.vlp: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
 src/tools/tests/mistakes/view.vlp: after them, node fill: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: after them, node frame: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node give: cooks true, runs false
@@ -1168,6 +1207,8 @@ src/tools/tests/mistakes/view.vlp: node blot: left out, "a fragment node declare
 src/tools/tests/mistakes/view.vlp: node both: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+src/tools/tests/mistakes/view.vlp: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+src/tools/tests/mistakes/view.vlp: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
 src/tools/tests/mistakes/view.vlp: node fill: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node frame: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node give: cooks false, runs false
@@ -1198,6 +1239,7 @@ src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
+src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
 src/tools/tests/mistakes/view.vlp: pass dispatch of 1 groups, reads 1, writes 1
@@ -1209,8 +1251,22 @@ src/tools/tests/mistakes/view.vlp: port both.pairs: buffer read Pair, joined
 src/tools/tests/mistakes/view.vlp: port both.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port brush.shade: varying written float at 1, alike ink.shade
 src/tools/tests/mistakes/view.vlp: port brush.uv: varying written vec2 at 0, alike ink.uv
-src/tools/tests/mistakes/view.vlp: port draw.color: image written -, alike picture.picture
+src/tools/tests/mistakes/view.vlp: port draw.color: image written -, alike picture.picture, dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 src/tools/tests/mistakes/view.vlp: port draw.values: buffer written float
+src/tools/tests/mistakes/view.vlp: port dyed.colors: buffer written vec4
+src/tools/tests/mistakes/view.vlp: port dyed.r11f_g11f_b10f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.r16: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.r16f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.r32f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.r8: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rg16f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rg32f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rg8: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rgb10_a2: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rgba16: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rgba16f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rgba32f: image read Texture, alike draw.color, stamp.canvas, scene.color
+src/tools/tests/mistakes/view.vlp: port dyed.rgba8: image read Texture, alike draw.color, stamp.canvas, scene.color
 src/tools/tests/mistakes/view.vlp: port fill.amount: value read float, joined
 src/tools/tests/mistakes/view.vlp: port fill.values: buffer written float, joined
 src/tools/tests/mistakes/view.vlp: port frame.after: value read float, joined
@@ -1228,7 +1284,7 @@ src/tools/tests/mistakes/view.vlp: port pairs.pairs: buffer written vec2
 src/tools/tests/mistakes/view.vlp: port picture.picture: image read Texture, alike draw.color, stamp.canvas, scene.color
 src/tools/tests/mistakes/view.vlp: port picture.texels: buffer written float
 src/tools/tests/mistakes/view.vlp: port runs.counts: buffer written float
-src/tools/tests/mistakes/view.vlp: port scene.color: image written -, alike picture.picture
+src/tools/tests/mistakes/view.vlp: port scene.color: image written -, alike picture.picture, dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 src/tools/tests/mistakes/view.vlp: port shape.shapes: buffer read Shape, joined
 src/tools/tests/mistakes/view.vlp: port shape.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port sign.characters: buffer written -
@@ -1238,7 +1294,7 @@ src/tools/tests/mistakes/view.vlp: port skew.skews: buffer read Skewed, joined
 src/tools/tests/mistakes/view.vlp: port skew.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port smudge.shade: varying read float at 2
 src/tools/tests/mistakes/view.vlp: port smudge.uv: varying read vec3 at 0
-src/tools/tests/mistakes/view.vlp: port stamp.canvas: image written Image, alike picture.picture
+src/tools/tests/mistakes/view.vlp: port stamp.canvas: image written Image, alike picture.picture, dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 src/tools/tests/mistakes/view.vlp: port sum.sums: buffer written float
 src/tools/tests/mistakes/view.vlp: port sum.values: buffer read float, joined
 src/tools/tests/mistakes/view.vlp: port take.count: object read vp_mistakes::Count, joined
@@ -1250,11 +1306,13 @@ the device goes -> done
 ## Schedule.cpp/the fail-loud view, more mistakes
 mistakes+: a cook said {!!!} node frame: the frame block held 640 480 0 0 0 0, where the engine wrote 0 0 0 0 0 0; its operator stops
 mistakes+: a cook said {!!!} node input: the first frame holds 0 events, not the 9 the input lines made; its operator stops
-mistakes+: a schedule, ok false, 29 nodes
+mistakes+: a schedule, ok false, 31 nodes
 mistakes+: after them, node blot: left out, "a fragment node declares no pass block yet: the vertex node it draws with holds the draw's, and hands on what the fragment shader needs as varyings"
 mistakes+: after them, node both: cooks true, runs true
 mistakes+: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+mistakes+: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes+: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
 mistakes+: after them, node fill: cooks false, runs true
 mistakes+: after them, node frame: cooks false, runs true
 mistakes+: after them, node give: cooks true, runs false
@@ -1284,6 +1342,8 @@ mistakes+: node blot: left out, "a fragment node declares no pass block yet: the
 mistakes+: node both: cooks false, runs true
 mistakes+: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
+mistakes+: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes+: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
 mistakes+: node fill: cooks false, runs true
 mistakes+: node frame: cooks false, runs true
 mistakes+: node give: cooks false, runs false
@@ -1311,6 +1371,7 @@ mistakes+: node twin: cooks false, runs false
 mistakes+: node wrong: left out, "the C++ of mistakes/wrong registers Echo NoHelp Refuse Twin Wron...>) registers one" (172 characters, hash 7a57279f7ee86290)
 mistakes+: pass dispatch of 1 groups, reads 0, writes 0, stores
 mistakes+: pass dispatch of 1 groups, reads 0, writes 1
+mistakes+: pass dispatch of 1 groups, reads 0, writes 1
 mistakes+: pass dispatch of 1 groups, reads 1, writes 1
 mistakes+: pass dispatch of 1 groups, reads 1, writes 1
 mistakes+: pass dispatch of 2 groups, reads 0, writes 1
@@ -1321,8 +1382,22 @@ mistakes+: port both.pairs: buffer read Pair, joined
 mistakes+: port both.sums: buffer written float
 mistakes+: port brush.shade: varying written float at 1, alike ink.shade
 mistakes+: port brush.uv: varying written vec2 at 0, alike ink.uv
-mistakes+: port draw.color: image written -
+mistakes+: port draw.color: image written -, alike dyed.r8, dyed.rg8, dyed.rgba8, dyed.rgb10_a2, dyed.r16, dyed.rgba16, dyed.r16f, dyed.rg16f, dyed.rgba16f, dyed.r11f_g11f_b10f, dyed.r32f, dyed.rg32f, dyed.rgba32f
 mistakes+: port draw.values: buffer written float
+mistakes+: port dyed.colors: buffer written vec4
+mistakes+: port dyed.r11f_g11f_b10f: image read Texture, alike draw.color
+mistakes+: port dyed.r16: image read Texture, alike draw.color
+mistakes+: port dyed.r16f: image read Texture, alike draw.color
+mistakes+: port dyed.r32f: image read Texture, alike draw.color
+mistakes+: port dyed.r8: image read Texture, alike draw.color
+mistakes+: port dyed.rg16f: image read Texture, alike draw.color
+mistakes+: port dyed.rg32f: image read Texture, alike draw.color
+mistakes+: port dyed.rg8: image read Texture, alike draw.color
+mistakes+: port dyed.rgb10_a2: image read Texture, alike draw.color
+mistakes+: port dyed.rgba16: image read Texture, alike draw.color
+mistakes+: port dyed.rgba16f: image read Texture, alike draw.color
+mistakes+: port dyed.rgba32f: image read Texture, alike draw.color
+mistakes+: port dyed.rgba8: image read Texture, alike draw.color
 mistakes+: port fill.amount: value read float, joined
 mistakes+: port fill.values: buffer written float, joined
 mistakes+: port frame.after: value read float, joined

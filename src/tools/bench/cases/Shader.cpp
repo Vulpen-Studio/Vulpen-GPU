@@ -75,7 +75,8 @@ std::string reflected(const Shader &shader) {
                      shader.frame_size(),
                      show(shader.workgroup_size(), names),
                      show(shader.outputs(), names),
-                     show(shader.inputs(), names));
+                     show(shader.inputs(), names)) +
+         (shader.stores().empty() ? "" : " stores " + show(shader.stores(), names));
 }
 
 // A copy of the words damaged as the seed picks: cut after some word, one bit flipped,

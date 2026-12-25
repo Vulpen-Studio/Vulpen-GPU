@@ -166,221 +166,156 @@ the device goes -> done
 ~(998245, 0, readback) -> buffer #1 of 998245 bytes readback, 998245 mapped, address 16-aligned
 
 ## Resources.cpp/Resources::image
-(0x0, B8G8R8A8_SRGB, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x0, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(0x0, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, D32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x0, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R16G16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x0, R16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(0x0, R16_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x0, R32G32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R8G8B8A8_SRGB, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R8G8B8A8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x0, R8G8B8A8_UNORM, depth) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...    Objects: 0\n" (920 characters, hash 96291254adc03722)
-(0x0, R8G8B8A8_UNORM, draw) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R8G8B8A8_UNORM, store) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x0, R8G8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x0, R8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, B8G8R8A8_SRGB, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(0x64, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, D32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R16G16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, R16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(0x64, R16_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, R32G32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R8G8B8A8_SRGB, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R8G8B8A8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R8G8B8A8_UNORM, depth) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...    Objects: 0\n" (920 characters, hash 96291254adc03722)
 (0x64, R8G8B8A8_UNORM, draw) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, R8G8B8A8_UNORM, store) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(0x64, R8G8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (0x64, R8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(16384x1, B8G8R8A8_SRGB, copy) -> image #2 16384x1 B8G8R8A8_SRGB copy, view #1
-(16384x1, BC1_RGB_UNORM_BLOCK, copy) -> image #2 16384x1 BC1_RGB_UNORM_BLOCK copy, view #1
+(16384x1, B10G11R11_UFLOAT_PACK32, copy) -> image #2 16384x1 B10G11R11_UFLOAT_PACK32 copy, view #1
 (16384x1, D32_SFLOAT, copy) -> image #2 16384x1 D32_SFLOAT copy, view #1; printed "UNASSIGNED-CoreValidation-DrawState-InvalidImageAspect(ERROR / S...10, name: NULL\n" (497 characters, hash 805e7307709ef509)
-(16384x1, R16G16B16A16_SFLOAT, copy) -> image #2 16384x1 R16G16B16A16_SFLOAT copy, view #1
 (16384x1, R16G16_SFLOAT, copy) -> image #2 16384x1 R16G16_SFLOAT copy, view #1
-(16384x1, R16_SFLOAT, copy) -> image #2 16384x1 R16_SFLOAT copy, view #1
+(16384x1, R16_UNORM, copy) -> image #2 16384x1 R16_UNORM copy, view #1
 (16384x1, R32G32B32A32_SFLOAT, copy) -> image #2 16384x1 R32G32B32A32_SFLOAT copy, view #1
-(16384x1, R32G32_SFLOAT, copy) -> image #2 16384x1 R32G32_SFLOAT copy, view #1
 (16384x1, R32_SFLOAT, copy) -> image #2 16384x1 R32_SFLOAT copy, view #1
 (16384x1, R8G8B8A8_SRGB, copy) -> image #2 16384x1 R8G8B8A8_SRGB copy, view #1
 (16384x1, R8G8B8A8_UNORM, copy) -> image #2 16384x1 R8G8B8A8_UNORM copy, view #1
-(16384x1, R8G8B8A8_UNORM, depth) -> image #2 16384x1 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
-(16384x1, R8G8B8A8_UNORM, draw) -> image #2 16384x1 R8G8B8A8_UNORM draw, view #1
 (16384x1, R8G8B8A8_UNORM, store) -> image #2 16384x1 R8G8B8A8_UNORM store, view #1
-(16384x1, R8G8_UNORM, copy) -> image #2 16384x1 R8G8_UNORM copy, view #1
 (16384x1, R8_UNORM, copy) -> image #2 16384x1 R8_UNORM copy, view #1
-(16385x1, B8G8R8A8_SRGB, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
+(16385x1, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, D32_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R16G16_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, R16_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
+(16385x1, R16_UNORM, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, R32G32_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R32_SFLOAT, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R8G8B8A8_SRGB, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R8G8B8A8_UNORM, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, R8G8B8A8_UNORM, depth) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, R8G8B8A8_UNORM, draw) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R8G8B8A8_UNORM, store) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, R8G8_UNORM, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (16385x1, R8_UNORM, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(1x1, B8G8R8A8_SRGB, copy) -> image #2 1x1 B8G8R8A8_SRGB copy, view #1
-(1x1, BC1_RGB_UNORM_BLOCK, copy) -> image #2 1x1 BC1_RGB_UNORM_BLOCK copy, view #1
+(1x1, B10G11R11_UFLOAT_PACK32, copy) -> image #2 1x1 B10G11R11_UFLOAT_PACK32 copy, view #1
 (1x1, D32_SFLOAT, copy) -> image #2 1x1 D32_SFLOAT copy, view #1; printed "UNASSIGNED-CoreValidation-DrawState-InvalidImageAspect(ERROR / S...10, name: NULL\n" (497 characters, hash 805e7307709ef509)
-(1x1, R16G16B16A16_SFLOAT, copy) -> image #2 1x1 R16G16B16A16_SFLOAT copy, view #1
 (1x1, R16G16_SFLOAT, copy) -> image #2 1x1 R16G16_SFLOAT copy, view #1
-(1x1, R16_SFLOAT, copy) -> image #2 1x1 R16_SFLOAT copy, view #1
+(1x1, R16_UNORM, copy) -> image #2 1x1 R16_UNORM copy, view #1
 (1x1, R32G32B32A32_SFLOAT, copy) -> image #2 1x1 R32G32B32A32_SFLOAT copy, view #1
-(1x1, R32G32_SFLOAT, copy) -> image #2 1x1 R32G32_SFLOAT copy, view #1
 (1x1, R32_SFLOAT, copy) -> image #2 1x1 R32_SFLOAT copy, view #1
 (1x1, R8G8B8A8_SRGB, copy) -> image #2 1x1 R8G8B8A8_SRGB copy, view #1
 (1x1, R8G8B8A8_UNORM, copy) -> image #2 1x1 R8G8B8A8_UNORM copy, view #1
 (1x1, R8G8B8A8_UNORM, depth) -> image #2 1x1 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
 (1x1, R8G8B8A8_UNORM, draw) -> image #2 1x1 R8G8B8A8_UNORM draw, view #1
-(1x1, R8G8B8A8_UNORM, store) -> image #2 1x1 R8G8B8A8_UNORM store, view #1
-(1x1, R8G8_UNORM, copy) -> image #2 1x1 R8G8_UNORM copy, view #1
 (1x1, R8_UNORM, copy) -> image #2 1x1 R8_UNORM copy, view #1
-(1x16384, B8G8R8A8_SRGB, copy) -> image #2 1x16384 B8G8R8A8_SRGB copy, view #1
-(1x16384, BC1_RGB_UNORM_BLOCK, copy) -> image #2 1x16384 BC1_RGB_UNORM_BLOCK copy, view #1
+(1x16384, B10G11R11_UFLOAT_PACK32, copy) -> image #2 1x16384 B10G11R11_UFLOAT_PACK32 copy, view #1
 (1x16384, D32_SFLOAT, copy) -> image #2 1x16384 D32_SFLOAT copy, view #1; printed "UNASSIGNED-CoreValidation-DrawState-InvalidImageAspect(ERROR / S...10, name: NULL\n" (497 characters, hash 805e7307709ef509)
-(1x16384, R16G16B16A16_SFLOAT, copy) -> image #2 1x16384 R16G16B16A16_SFLOAT copy, view #1
 (1x16384, R16G16_SFLOAT, copy) -> image #2 1x16384 R16G16_SFLOAT copy, view #1
-(1x16384, R16_SFLOAT, copy) -> image #2 1x16384 R16_SFLOAT copy, view #1
+(1x16384, R16_UNORM, copy) -> image #2 1x16384 R16_UNORM copy, view #1
 (1x16384, R32G32B32A32_SFLOAT, copy) -> image #2 1x16384 R32G32B32A32_SFLOAT copy, view #1
-(1x16384, R32G32_SFLOAT, copy) -> image #2 1x16384 R32G32_SFLOAT copy, view #1
 (1x16384, R32_SFLOAT, copy) -> image #2 1x16384 R32_SFLOAT copy, view #1
 (1x16384, R8G8B8A8_SRGB, copy) -> image #2 1x16384 R8G8B8A8_SRGB copy, view #1
 (1x16384, R8G8B8A8_UNORM, copy) -> image #2 1x16384 R8G8B8A8_UNORM copy, view #1
 (1x16384, R8G8B8A8_UNORM, depth) -> image #2 1x16384 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
 (1x16384, R8G8B8A8_UNORM, draw) -> image #2 1x16384 R8G8B8A8_UNORM draw, view #1
-(1x16384, R8G8B8A8_UNORM, store) -> image #2 1x16384 R8G8B8A8_UNORM store, view #1
-(1x16384, R8G8_UNORM, copy) -> image #2 1x16384 R8G8_UNORM copy, view #1
 (1x16384, R8_UNORM, copy) -> image #2 1x16384 R8_UNORM copy, view #1
-(1x16385, B8G8R8A8_SRGB, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
+(1x16385, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, D32_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R16G16_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, R16_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
+(1x16385, R16_UNORM, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, R32G32_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R32_SFLOAT, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R8G8B8A8_SRGB, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R8G8B8A8_UNORM, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R8G8B8A8_UNORM, depth) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R8G8B8A8_UNORM, draw) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, R8G8B8A8_UNORM, store) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, R8G8_UNORM, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
 (1x16385, R8_UNORM, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(4096x1, B8G8R8A8_SRGB, copy) -> image #2 4096x1 B8G8R8A8_SRGB copy, view #1
-(4096x1, BC1_RGB_UNORM_BLOCK, copy) -> image #2 4096x1 BC1_RGB_UNORM_BLOCK copy, view #1
+(4096x1, B10G11R11_UFLOAT_PACK32, copy) -> image #2 4096x1 B10G11R11_UFLOAT_PACK32 copy, view #1
 (4096x1, D32_SFLOAT, copy) -> image #2 4096x1 D32_SFLOAT copy, view #1; printed "UNASSIGNED-CoreValidation-DrawState-InvalidImageAspect(ERROR / S...10, name: NULL\n" (497 characters, hash 805e7307709ef509)
-(4096x1, R16G16B16A16_SFLOAT, copy) -> image #2 4096x1 R16G16B16A16_SFLOAT copy, view #1
 (4096x1, R16G16_SFLOAT, copy) -> image #2 4096x1 R16G16_SFLOAT copy, view #1
-(4096x1, R16_SFLOAT, copy) -> image #2 4096x1 R16_SFLOAT copy, view #1
+(4096x1, R16_UNORM, copy) -> image #2 4096x1 R16_UNORM copy, view #1
 (4096x1, R32G32B32A32_SFLOAT, copy) -> image #2 4096x1 R32G32B32A32_SFLOAT copy, view #1
-(4096x1, R32G32_SFLOAT, copy) -> image #2 4096x1 R32G32_SFLOAT copy, view #1
 (4096x1, R32_SFLOAT, copy) -> image #2 4096x1 R32_SFLOAT copy, view #1
 (4096x1, R8G8B8A8_SRGB, copy) -> image #2 4096x1 R8G8B8A8_SRGB copy, view #1
 (4096x1, R8G8B8A8_UNORM, copy) -> image #2 4096x1 R8G8B8A8_UNORM copy, view #1
 (4096x1, R8G8B8A8_UNORM, depth) -> image #2 4096x1 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
 (4096x1, R8G8B8A8_UNORM, draw) -> image #2 4096x1 R8G8B8A8_UNORM draw, view #1
-(4096x1, R8G8B8A8_UNORM, store) -> image #2 4096x1 R8G8B8A8_UNORM store, view #1
-(4096x1, R8G8_UNORM, copy) -> image #2 4096x1 R8G8_UNORM copy, view #1
 (4096x1, R8_UNORM, copy) -> image #2 4096x1 R8_UNORM copy, view #1
-(4294967295x1, B8G8R8A8_SRGB, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
+(4294967295x1, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, D32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R16G16_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, R16_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
+(4294967295x1, R16_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, R32G32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R8G8B8A8_SRGB, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R8G8B8A8_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, R8G8B8A8_UNORM, depth) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, R8G8B8A8_UNORM, draw) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R8G8B8A8_UNORM, store) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, R8G8_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x1, R8_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, B8G8R8A8_SRGB, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
+(4294967295x4294967295, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, D32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R16G16_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, R16_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
+(4294967295x4294967295, R16_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, R32G32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R32_SFLOAT, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R8G8B8A8_SRGB, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R8G8B8A8_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R8G8B8A8_UNORM, depth) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R8G8B8A8_UNORM, draw) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, R8G8B8A8_UNORM, store) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, R8G8_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
 (4294967295x4294967295, R8_UNORM, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(64x0, B8G8R8A8_SRGB, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(64x0, BC1_RGB_UNORM_BLOCK, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(64x0, B10G11R11_UFLOAT_PACK32, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, D32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(64x0, R16G16B16A16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R16G16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(64x0, R16_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(64x0, R16_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R32G32B32A32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(64x0, R32G32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R32_SFLOAT, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R8G8B8A8_SRGB, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R8G8B8A8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(64x0, R8G8B8A8_UNORM, depth) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...    Objects: 0\n" (920 characters, hash 96291254adc03722)
-(64x0, R8G8B8A8_UNORM, draw) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R8G8B8A8_UNORM, store) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
-(64x0, R8G8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
 (64x0, R8_UNORM, copy) -> throws runtime_error: "vmaCreateImage failed: VkResult -3"
+(64x64, A2B10G10R10_UNORM_PACK32, copy) -> image #2 64x64 A2B10G10R10_UNORM_PACK32 copy, view #1
+(64x64, A2B10G10R10_UNORM_PACK32, depth) -> image #2 64x64 A2B10G10R10_UNORM_PACK32 depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2662 characters, hash 15b9b1e9e09de34f)
+(64x64, A2B10G10R10_UNORM_PACK32, draw) -> image #2 64x64 A2B10G10R10_UNORM_PACK32 draw, view #1
+(64x64, B10G11R11_UFLOAT_PACK32, copy) -> image #2 64x64 B10G11R11_UFLOAT_PACK32 copy, view #1
+(64x64, B10G11R11_UFLOAT_PACK32, store) -> image #2 64x64 B10G11R11_UFLOAT_PACK32 store, view #1
 (64x64, B8G8R8A8_SRGB, copy) -> image #2 64x64 B8G8R8A8_SRGB copy, view #1
 (64x64, B8G8R8A8_SRGB, depth) -> image #2 64x64 B8G8R8A8_SRGB depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2486 characters, hash 741b03e6a37d83e2)
 (64x64, B8G8R8A8_SRGB, draw) -> image #2 64x64 B8G8R8A8_SRGB draw, view #1
-(64x64, B8G8R8A8_SRGB, store) -> image #2 64x64 B8G8R8A8_SRGB store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1978 characters, hash 60944c0fb29da1fa)
 (64x64, BC1_RGB_UNORM_BLOCK, copy) -> image #2 64x64 BC1_RGB_UNORM_BLOCK copy, view #1
 (64x64, BC1_RGB_UNORM_BLOCK, depth) -> image #2 64x64 BC1_RGB_UNORM_BLOCK depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2383 characters, hash 1fc23d2ffc7ddbca)
 (64x64, BC1_RGB_UNORM_BLOCK, draw) -> image #2 64x64 BC1_RGB_UNORM_BLOCK draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1912 characters, hash 622220cef2e0c568)
-(64x64, BC1_RGB_UNORM_BLOCK, store) -> image #2 64x64 BC1_RGB_UNORM_BLOCK store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1869 characters, hash 9ac6777f0777c22d)
 (64x64, D32_SFLOAT, copy) -> image #2 64x64 D32_SFLOAT copy, view #1; printed "UNASSIGNED-CoreValidation-DrawState-InvalidImageAspect(ERROR / S...10, name: NULL\n" (497 characters, hash 805e7307709ef509)
-(64x64, D32_SFLOAT, depth) -> image #2 64x64 D32_SFLOAT depth, view #1
-(64x64, D32_SFLOAT, draw) -> image #2 64x64 D32_SFLOAT draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2532 characters, hash f5035be440409737)
 (64x64, D32_SFLOAT, store) -> image #2 64x64 D32_SFLOAT store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2489 characters, hash f44d1456d3f1d2fe)
 (64x64, R16G16B16A16_SFLOAT, copy) -> image #2 64x64 R16G16B16A16_SFLOAT copy, view #1
 (64x64, R16G16B16A16_SFLOAT, depth) -> image #2 64x64 R16G16B16A16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2647 characters, hash 74faff28cc8fee9d)
 (64x64, R16G16B16A16_SFLOAT, draw) -> image #2 64x64 R16G16B16A16_SFLOAT draw, view #1
-(64x64, R16G16B16A16_SFLOAT, store) -> image #2 64x64 R16G16B16A16_SFLOAT store, view #1
+(64x64, R16G16B16A16_UNORM, copy) -> image #2 64x64 R16G16B16A16_UNORM copy, view #1
+(64x64, R16G16B16A16_UNORM, depth) -> image #2 64x64 R16G16B16A16_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2644 characters, hash 60fcf4bad446f5d3)
+(64x64, R16G16B16A16_UNORM, draw) -> image #2 64x64 R16G16B16A16_UNORM draw, view #1
 (64x64, R16G16_SFLOAT, copy) -> image #2 64x64 R16G16_SFLOAT copy, view #1
-(64x64, R16G16_SFLOAT, depth) -> image #2 64x64 R16G16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2629 characters, hash fdef5b940a43c394)
-(64x64, R16G16_SFLOAT, draw) -> image #2 64x64 R16G16_SFLOAT draw, view #1
 (64x64, R16G16_SFLOAT, store) -> image #2 64x64 R16G16_SFLOAT store, view #1
 (64x64, R16_SFLOAT, copy) -> image #2 64x64 R16_SFLOAT copy, view #1
 (64x64, R16_SFLOAT, depth) -> image #2 64x64 R16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2672 characters, hash 23b0d8c2c4a2ec74)
 (64x64, R16_SFLOAT, draw) -> image #2 64x64 R16_SFLOAT draw, view #1
-(64x64, R16_SFLOAT, store) -> image #2 64x64 R16_SFLOAT store, view #1
+(64x64, R16_UNORM, copy) -> image #2 64x64 R16_UNORM copy, view #1
+(64x64, R16_UNORM, store) -> image #2 64x64 R16_UNORM store, view #1
 (64x64, R32G32B32A32_SFLOAT, copy) -> image #2 64x64 R32G32B32A32_SFLOAT copy, view #1
-(64x64, R32G32B32A32_SFLOAT, depth) -> image #2 64x64 R32G32B32A32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2647 characters, hash b62afd9627c64ad1)
-(64x64, R32G32B32A32_SFLOAT, draw) -> image #2 64x64 R32G32B32A32_SFLOAT draw, view #1
 (64x64, R32G32B32A32_SFLOAT, store) -> image #2 64x64 R32G32B32A32_SFLOAT store, view #1
 (64x64, R32G32_SFLOAT, copy) -> image #2 64x64 R32G32_SFLOAT copy, view #1
 (64x64, R32G32_SFLOAT, depth) -> image #2 64x64 R32G32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2629 characters, hash e18ee3ed406be1ec)
 (64x64, R32G32_SFLOAT, draw) -> image #2 64x64 R32G32_SFLOAT draw, view #1
-(64x64, R32G32_SFLOAT, store) -> image #2 64x64 R32G32_SFLOAT store, view #1
 (64x64, R32_SFLOAT, copy) -> image #2 64x64 R32_SFLOAT copy, view #1
-(64x64, R32_SFLOAT, depth) -> image #2 64x64 R32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2717 characters, hash eb879d85bd6abcef)
-(64x64, R32_SFLOAT, draw) -> image #2 64x64 R32_SFLOAT draw, view #1
 (64x64, R32_SFLOAT, store) -> image #2 64x64 R32_SFLOAT store, view #1
 (64x64, R8G8B8A8_SRGB, copy) -> image #2 64x64 R8G8B8A8_SRGB copy, view #1
-(64x64, R8G8B8A8_SRGB, depth) -> image #2 64x64 R8G8B8A8_SRGB depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2486 characters, hash c60906a04d13ef62)
-(64x64, R8G8B8A8_SRGB, draw) -> image #2 64x64 R8G8B8A8_SRGB draw, view #1
 (64x64, R8G8B8A8_SRGB, store) -> image #2 64x64 R8G8B8A8_SRGB store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1978 characters, hash bf6c73ff5c33379a)
 (64x64, R8G8B8A8_UNORM, copy) -> image #2 64x64 R8G8B8A8_UNORM copy, view #1
 (64x64, R8G8B8A8_UNORM, depth) -> image #2 64x64 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
@@ -389,60 +324,57 @@ the device goes -> done
 (64x64, R8G8_UNORM, copy) -> image #2 64x64 R8G8_UNORM copy, view #1
 (64x64, R8G8_UNORM, depth) -> image #2 64x64 R8G8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2620 characters, hash 2bb6ae83b08fe58a)
 (64x64, R8G8_UNORM, draw) -> image #2 64x64 R8G8_UNORM draw, view #1
-(64x64, R8G8_UNORM, store) -> image #2 64x64 R8G8_UNORM store, view #1
 (64x64, R8_UNORM, copy) -> image #2 64x64 R8_UNORM copy, view #1
-(64x64, R8_UNORM, depth) -> image #2 64x64 R8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2666 characters, hash 9cde79c49cd1ac65)
-(64x64, R8_UNORM, draw) -> image #2 64x64 R8_UNORM draw, view #1
 (64x64, R8_UNORM, store) -> image #2 64x64 R8_UNORM store, view #1
 the device goes -> done
-~(104x46, R8G8_UNORM, draw) -> image #2 104x46 R8G8_UNORM draw, view #1
-~(106x129, R32_SFLOAT, copy) -> image #2 106x129 R32_SFLOAT copy, view #1
-~(110x208, BC1_RGB_UNORM_BLOCK, draw) -> image #2 110x208 BC1_RGB_UNORM_BLOCK draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1912 characters, hash 622220cef2e0c568)
-~(114x232, D32_SFLOAT, store) -> image #2 114x232 D32_SFLOAT store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2489 characters, hash f44d1456d3f1d2fe)
-~(117x104, B8G8R8A8_SRGB, depth) -> image #2 117x104 B8G8R8A8_SRGB depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2486 characters, hash 741b03e6a37d83e2)
-~(132x48, R8_UNORM, draw) -> image #2 132x48 R8_UNORM draw, view #1
-~(133x229, R16G16_SFLOAT, copy) -> image #2 133x229 R16G16_SFLOAT copy, view #1
-~(137x133, BC1_RGB_UNORM_BLOCK, copy) -> image #2 137x133 BC1_RGB_UNORM_BLOCK copy, view #1
-~(137x253, R16_SFLOAT, depth) -> image #2 137x253 R16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2672 characters, hash 23b0d8c2c4a2ec74)
-~(138x235, R16G16_SFLOAT, depth) -> image #2 138x235 R16G16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2629 characters, hash fdef5b940a43c394)
-~(139x152, R8G8_UNORM, depth) -> image #2 139x152 R8G8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2620 characters, hash 2bb6ae83b08fe58a)
-~(152x256, R8G8B8A8_SRGB, copy) -> image #2 152x256 R8G8B8A8_SRGB copy, view #1
-~(160x104, R8_UNORM, copy) -> image #2 160x104 R8_UNORM copy, view #1
-~(161x206, R8G8B8A8_UNORM, copy) -> image #2 161x206 R8G8B8A8_UNORM copy, view #1
-~(163x204, BC1_RGB_UNORM_BLOCK, store) -> image #2 163x204 BC1_RGB_UNORM_BLOCK store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1869 characters, hash 9ac6777f0777c22d)
-~(169x156, R16_SFLOAT, depth) -> image #2 169x156 R16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2672 characters, hash 23b0d8c2c4a2ec74)
-~(174x114, R8G8_UNORM, store) -> image #2 174x114 R8G8_UNORM store, view #1
-~(183x190, R8G8B8A8_SRGB, depth) -> image #2 183x190 R8G8B8A8_SRGB depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2486 characters, hash c60906a04d13ef62)
-~(185x9, R8G8B8A8_UNORM, store) -> image #2 185x9 R8G8B8A8_UNORM store, view #1
-~(188x59, R8G8B8A8_SRGB, draw) -> image #2 188x59 R8G8B8A8_SRGB draw, view #1
+~(104x46, D32_SFLOAT, draw) -> image #2 104x46 D32_SFLOAT draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2532 characters, hash f5035be440409737)
+~(106x129, BC1_RGB_UNORM_BLOCK, copy) -> image #2 106x129 BC1_RGB_UNORM_BLOCK copy, view #1
+~(110x208, R16_SFLOAT, draw) -> image #2 110x208 R16_SFLOAT draw, view #1
+~(114x232, R32G32_SFLOAT, store) -> image #2 114x232 R32G32_SFLOAT store, view #1
+~(117x104, D32_SFLOAT, depth) -> image #2 117x104 D32_SFLOAT depth, view #1
+~(132x48, D32_SFLOAT, draw) -> image #2 132x48 D32_SFLOAT draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2532 characters, hash f5035be440409737)
+~(133x229, R32_SFLOAT, copy) -> image #2 133x229 R32_SFLOAT copy, view #1
+~(137x133, R8G8B8A8_SRGB, copy) -> image #2 137x133 R8G8B8A8_SRGB copy, view #1
+~(137x253, D32_SFLOAT, depth) -> image #2 137x253 D32_SFLOAT depth, view #1
+~(138x235, R8G8B8A8_SRGB, depth) -> image #2 138x235 R8G8B8A8_SRGB depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2486 characters, hash c60906a04d13ef62)
+~(139x152, A2B10G10R10_UNORM_PACK32, depth) -> image #2 139x152 A2B10G10R10_UNORM_PACK32 depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2662 characters, hash 15b9b1e9e09de34f)
+~(152x256, R16_UNORM, copy) -> image #2 152x256 R16_UNORM copy, view #1
+~(160x104, A2B10G10R10_UNORM_PACK32, copy) -> image #2 160x104 A2B10G10R10_UNORM_PACK32 copy, view #1
+~(161x206, R32G32_SFLOAT, copy) -> image #2 161x206 R32G32_SFLOAT copy, view #1
+~(163x204, R16G16B16A16_UNORM, store) -> image #2 163x204 R16G16B16A16_UNORM store, view #1
+~(169x156, R32_SFLOAT, depth) -> image #2 169x156 R32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2717 characters, hash eb879d85bd6abcef)
+~(174x114, R16G16B16A16_UNORM, store) -> image #2 174x114 R16G16B16A16_UNORM store, view #1
+~(183x190, R8G8_UNORM, depth) -> image #2 183x190 R8G8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2620 characters, hash 2bb6ae83b08fe58a)
+~(185x9, R16_UNORM, store) -> image #2 185x9 R16_UNORM store, view #1
+~(188x59, R32_SFLOAT, draw) -> image #2 188x59 R32_SFLOAT draw, view #1
 ~(189x213, R32G32_SFLOAT, depth) -> image #2 189x213 R32G32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2629 characters, hash e18ee3ed406be1ec)
-~(194x31, R8G8_UNORM, store) -> image #2 194x31 R8G8_UNORM store, view #1
-~(205x35, R8_UNORM, depth) -> image #2 205x35 R8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2666 characters, hash 9cde79c49cd1ac65)
-~(208x111, R32G32B32A32_SFLOAT, depth) -> image #2 208x111 R32G32B32A32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2647 characters, hash b62afd9627c64ad1)
-~(242x208, R32_SFLOAT, store) -> image #2 242x208 R32_SFLOAT store, view #1
-~(248x75, R8G8_UNORM, depth) -> image #2 248x75 R8G8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2620 characters, hash 2bb6ae83b08fe58a)
-~(251x218, B8G8R8A8_SRGB, store) -> image #2 251x218 B8G8R8A8_SRGB store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1978 characters, hash 60944c0fb29da1fa)
-~(253x2, BC1_RGB_UNORM_BLOCK, draw) -> image #2 253x2 BC1_RGB_UNORM_BLOCK draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1912 characters, hash 622220cef2e0c568)
-~(253x208, R8G8B8A8_SRGB, copy) -> image #2 253x208 R8G8B8A8_SRGB copy, view #1
-~(30x7, R8_UNORM, draw) -> image #2 30x7 R8_UNORM draw, view #1
-~(36x238, R16_SFLOAT, copy) -> image #2 36x238 R16_SFLOAT copy, view #1
-~(39x127, R16G16B16A16_SFLOAT, copy) -> image #2 39x127 R16G16B16A16_SFLOAT copy, view #1
-~(44x139, BC1_RGB_UNORM_BLOCK, store) -> image #2 44x139 BC1_RGB_UNORM_BLOCK store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1869 characters, hash 9ac6777f0777c22d)
-~(44x154, D32_SFLOAT, store) -> image #2 44x154 D32_SFLOAT store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2489 characters, hash f44d1456d3f1d2fe)
-~(52x224, R16_SFLOAT, copy) -> image #2 52x224 R16_SFLOAT copy, view #1
-~(58x63, R32_SFLOAT, copy) -> image #2 58x63 R32_SFLOAT copy, view #1
-~(59x140, BC1_RGB_UNORM_BLOCK, draw) -> image #2 59x140 BC1_RGB_UNORM_BLOCK draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1912 characters, hash 622220cef2e0c568)
-~(59x57, R8G8_UNORM, draw) -> image #2 59x57 R8G8_UNORM draw, view #1
-~(61x177, R16G16_SFLOAT, copy) -> image #2 61x177 R16G16_SFLOAT copy, view #1
-~(67x194, R32_SFLOAT, store) -> image #2 67x194 R32_SFLOAT store, view #1
-~(70x210, R32G32_SFLOAT, depth) -> image #2 70x210 R32G32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2629 characters, hash e18ee3ed406be1ec)
-~(71x234, D32_SFLOAT, draw) -> image #2 71x234 D32_SFLOAT draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2532 characters, hash f5035be440409737)
-~(79x222, R32G32B32A32_SFLOAT, draw) -> image #2 79x222 R32G32B32A32_SFLOAT draw, view #1
-~(81x169, R16G16B16A16_SFLOAT, draw) -> image #2 81x169 R16G16B16A16_SFLOAT draw, view #1
-~(85x38, R8G8B8A8_UNORM, copy) -> image #2 85x38 R8G8B8A8_UNORM copy, view #1
-~(91x13, R8G8B8A8_SRGB, draw) -> image #2 91x13 R8G8B8A8_SRGB draw, view #1
-~(92x233, R8G8B8A8_UNORM, depth) -> image #2 92x233 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
-~(98x139, R32G32B32A32_SFLOAT, depth) -> image #2 98x139 R32G32B32A32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2647 characters, hash b62afd9627c64ad1)
+~(194x31, BC1_RGB_UNORM_BLOCK, store) -> image #2 194x31 BC1_RGB_UNORM_BLOCK store, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (1869 characters, hash 9ac6777f0777c22d)
+~(205x35, R16G16B16A16_UNORM, depth) -> image #2 205x35 R16G16B16A16_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2644 characters, hash 60fcf4bad446f5d3)
+~(208x111, D32_SFLOAT, depth) -> image #2 208x111 D32_SFLOAT depth, view #1
+~(242x208, R16_SFLOAT, store) -> image #2 242x208 R16_SFLOAT store, view #1
+~(248x75, R8G8B8A8_UNORM, depth) -> image #2 248x75 R8G8B8A8_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2632 characters, hash 9848ff0dbb1c286b)
+~(251x218, B10G11R11_UFLOAT_PACK32, store) -> image #2 251x218 B10G11R11_UFLOAT_PACK32 store, view #1
+~(253x2, R32_SFLOAT, draw) -> image #2 253x2 R32_SFLOAT draw, view #1
+~(253x208, D32_SFLOAT, copy) -> image #2 253x208 D32_SFLOAT copy, view #1; printed "UNASSIGNED-CoreValidation-DrawState-InvalidImageAspect(ERROR / S...10, name: NULL\n" (497 characters, hash 805e7307709ef509)
+~(30x7, R32G32B32A32_SFLOAT, draw) -> image #2 30x7 R32G32B32A32_SFLOAT draw, view #1
+~(36x238, R8G8_UNORM, copy) -> image #2 36x238 R8G8_UNORM copy, view #1
+~(39x127, R8_UNORM, copy) -> image #2 39x127 R8_UNORM copy, view #1
+~(44x139, R32G32_SFLOAT, store) -> image #2 44x139 R32G32_SFLOAT store, view #1
+~(44x154, B10G11R11_UFLOAT_PACK32, store) -> image #2 44x154 B10G11R11_UFLOAT_PACK32 store, view #1
+~(52x224, B8G8R8A8_SRGB, copy) -> image #2 52x224 B8G8R8A8_SRGB copy, view #1
+~(58x63, R32G32B32A32_SFLOAT, copy) -> image #2 58x63 R32G32B32A32_SFLOAT copy, view #1
+~(59x140, R32G32B32A32_SFLOAT, draw) -> image #2 59x140 R32G32B32A32_SFLOAT draw, view #1
+~(59x57, D32_SFLOAT, draw) -> image #2 59x57 D32_SFLOAT draw, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2532 characters, hash f5035be440409737)
+~(61x177, B8G8R8A8_SRGB, copy) -> image #2 61x177 B8G8R8A8_SRGB copy, view #1
+~(67x194, R8G8_UNORM, store) -> image #2 67x194 R8G8_UNORM store, view #1
+~(70x210, R16_SFLOAT, depth) -> image #2 70x210 R16_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2672 characters, hash 23b0d8c2c4a2ec74)
+~(71x234, R16G16B16A16_UNORM, draw) -> image #2 71x234 R16G16B16A16_UNORM draw, view #1
+~(79x222, R8G8_UNORM, draw) -> image #2 79x222 R8G8_UNORM draw, view #1
+~(81x169, B8G8R8A8_SRGB, draw) -> image #2 81x169 B8G8R8A8_SRGB draw, view #1
+~(85x38, R32G32_SFLOAT, copy) -> image #2 85x38 R32G32_SFLOAT copy, view #1
+~(91x13, B10G11R11_UFLOAT_PACK32, draw) -> image #2 91x13 B10G11R11_UFLOAT_PACK32 draw, view #1
+~(92x233, R32G32_SFLOAT, depth) -> image #2 92x233 R32G32_SFLOAT depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2629 characters, hash e18ee3ed406be1ec)
+~(98x139, R16_UNORM, depth) -> image #2 98x139 R16_UNORM depth, view #1; printed "VUID-VkImageCreateInfo-imageCreateMaxMipLevels-02251(ERROR / SPE...10, name: NULL\n" (2669 characters, hash c41b4d40b5d11766)
 
 ## Resources.cpp/Resources::image, depth and mip levels
 64x64 RGBA8 with 1 levels -> "holds 1 levels"
@@ -464,6 +396,14 @@ max_compute_work_group_count() -> 65535
 the device goes -> done
 
 ## Resources.cpp/Resources::samples
+(A2B10G10R10_UNORM_PACK32, copy) -> true
+(A2B10G10R10_UNORM_PACK32, depth) -> false
+(A2B10G10R10_UNORM_PACK32, draw) -> true
+(A2B10G10R10_UNORM_PACK32, store) -> true
+(B10G11R11_UFLOAT_PACK32, copy) -> true
+(B10G11R11_UFLOAT_PACK32, depth) -> false
+(B10G11R11_UFLOAT_PACK32, draw) -> true
+(B10G11R11_UFLOAT_PACK32, store) -> true
 (B8G8R8A8_SRGB, copy) -> true
 (B8G8R8A8_SRGB, depth) -> false
 (B8G8R8A8_SRGB, draw) -> true
@@ -480,6 +420,10 @@ the device goes -> done
 (R16G16B16A16_SFLOAT, depth) -> false
 (R16G16B16A16_SFLOAT, draw) -> true
 (R16G16B16A16_SFLOAT, store) -> true
+(R16G16B16A16_UNORM, copy) -> true
+(R16G16B16A16_UNORM, depth) -> false
+(R16G16B16A16_UNORM, draw) -> true
+(R16G16B16A16_UNORM, store) -> true
 (R16G16_SFLOAT, copy) -> true
 (R16G16_SFLOAT, depth) -> false
 (R16G16_SFLOAT, draw) -> true
@@ -488,6 +432,10 @@ the device goes -> done
 (R16_SFLOAT, depth) -> false
 (R16_SFLOAT, draw) -> true
 (R16_SFLOAT, store) -> true
+(R16_UNORM, copy) -> true
+(R16_UNORM, depth) -> false
+(R16_UNORM, draw) -> true
+(R16_UNORM, store) -> true
 (R32G32B32A32_SFLOAT, copy) -> true
 (R32G32B32A32_SFLOAT, depth) -> false
 (R32G32B32A32_SFLOAT, draw) -> true
@@ -520,6 +468,12 @@ the device goes -> done
 (UNDEFINED, depth) -> false
 (UNDEFINED, draw) -> false
 (UNDEFINED, store) -> false
+taken A2B10G10R10_UNORM_PACK32 copy -> image #2 64x64 A2B10G10R10_UNORM_PACK32 copy, view #1
+taken A2B10G10R10_UNORM_PACK32 draw -> image #2 64x64 A2B10G10R10_UNORM_PACK32 draw, view #1
+taken A2B10G10R10_UNORM_PACK32 store -> image #2 64x64 A2B10G10R10_UNORM_PACK32 store, view #1
+taken B10G11R11_UFLOAT_PACK32 copy -> image #2 64x64 B10G11R11_UFLOAT_PACK32 copy, view #1
+taken B10G11R11_UFLOAT_PACK32 draw -> image #2 64x64 B10G11R11_UFLOAT_PACK32 draw, view #1
+taken B10G11R11_UFLOAT_PACK32 store -> image #2 64x64 B10G11R11_UFLOAT_PACK32 store, view #1
 taken B8G8R8A8_SRGB copy -> image #2 64x64 B8G8R8A8_SRGB copy, view #1
 taken B8G8R8A8_SRGB draw -> image #2 64x64 B8G8R8A8_SRGB draw, view #1
 taken BC1_RGB_UNORM_BLOCK copy -> image #2 64x64 BC1_RGB_UNORM_BLOCK copy, view #1
@@ -528,12 +482,18 @@ taken D32_SFLOAT depth -> image #2 64x64 D32_SFLOAT depth, view #1
 taken R16G16B16A16_SFLOAT copy -> image #2 64x64 R16G16B16A16_SFLOAT copy, view #1
 taken R16G16B16A16_SFLOAT draw -> image #2 64x64 R16G16B16A16_SFLOAT draw, view #1
 taken R16G16B16A16_SFLOAT store -> image #2 64x64 R16G16B16A16_SFLOAT store, view #1
+taken R16G16B16A16_UNORM copy -> image #2 64x64 R16G16B16A16_UNORM copy, view #1
+taken R16G16B16A16_UNORM draw -> image #2 64x64 R16G16B16A16_UNORM draw, view #1
+taken R16G16B16A16_UNORM store -> image #2 64x64 R16G16B16A16_UNORM store, view #1
 taken R16G16_SFLOAT copy -> image #2 64x64 R16G16_SFLOAT copy, view #1
 taken R16G16_SFLOAT draw -> image #2 64x64 R16G16_SFLOAT draw, view #1
 taken R16G16_SFLOAT store -> image #2 64x64 R16G16_SFLOAT store, view #1
 taken R16_SFLOAT copy -> image #2 64x64 R16_SFLOAT copy, view #1
 taken R16_SFLOAT draw -> image #2 64x64 R16_SFLOAT draw, view #1
 taken R16_SFLOAT store -> image #2 64x64 R16_SFLOAT store, view #1
+taken R16_UNORM copy -> image #2 64x64 R16_UNORM copy, view #1
+taken R16_UNORM draw -> image #2 64x64 R16_UNORM draw, view #1
+taken R16_UNORM store -> image #2 64x64 R16_UNORM store, view #1
 taken R32G32B32A32_SFLOAT copy -> image #2 64x64 R32G32B32A32_SFLOAT copy, view #1
 taken R32G32B32A32_SFLOAT draw -> image #2 64x64 R32G32B32A32_SFLOAT draw, view #1
 taken R32G32B32A32_SFLOAT store -> image #2 64x64 R32G32B32A32_SFLOAT store, view #1
@@ -828,12 +788,16 @@ RGBA8 UNORM 2x2, black and white, opaque -> | level 1: 80 80 80 ff
 RGBA8 sRGB 2x2, black and white, opaque -> | level 1: bc bc bc ff
 
 ## Resources.cpp/makes_mip_levels
+(A2B10G10R10_UNORM_PACK32) -> false
+(B10G11R11_UFLOAT_PACK32) -> false
 (B8G8R8A8_SRGB) -> false
 (BC1_RGB_UNORM_BLOCK) -> false
 (D32_SFLOAT) -> false
 (R16G16B16A16_SFLOAT) -> false
+(R16G16B16A16_UNORM) -> false
 (R16G16_SFLOAT) -> false
 (R16_SFLOAT) -> false
+(R16_UNORM) -> false
 (R32G32B32A32_SFLOAT) -> false
 (R32G32_SFLOAT) -> false
 (R32_SFLOAT) -> false
