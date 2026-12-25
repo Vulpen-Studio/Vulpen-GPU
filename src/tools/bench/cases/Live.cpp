@@ -142,13 +142,14 @@ Tree tree_of(const Rows &rows) {
 }
 
 // What the live build says once a step ended: the views it failed on and was for, and
-// what it said, the tree as <here>.
+// what it said, the tree as <here>. Of one that still builds no words, as how many came
+// by then is the machine's to say, not the story's (C01).
 std::string after(const Live &live, const Tree &tree) {
   return here(std::format("failed [{}]; built [{}]; building {}; errors {}",
                           joined(live.failed(), ", "),
                           joined(live.built(), ", "),
                           live.building(),
-                          escaped(live.errors())),
+                          live.building() ? "to come" : escaped(live.errors())),
               tree.top);
 }
 

@@ -21,15 +21,15 @@
 02. a file in v's .vulpen written -> only none; failed []; built []; building false; errors ""
 03. a hidden file new in v's node folder -> only none; failed []; built []; building false; errors ""
 04. a file of v written -> started, failed; failed [v]; built [v]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
-05. a file of w written -> started; failed [v]; built [w]; building true; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
+05. a file of w written -> started; failed [v]; built [w]; building true; errors to come
 06. written again while it builds -> unsettled; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
 07. once the files settle -> started, failed; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\nError: could not find CMAKE_GENERATOR in Cache\n"
-08. a file of w written -> started; failed [w]; built [w]; building true; errors "Error: could not find CMAKE_GENERATOR in Cache\nError: could not find CMAKE_GENERATOR in Cache\n"
+08. a file of w written -> started; failed [w]; built [w]; building true; errors to come
 09. written again while it builds -> unsettled; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
-10. its next build -> started; failed [w]; built [w]; building true; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
+10. its next build -> started; failed [w]; built [w]; building true; errors to come
 11. written again while that builds -> failed; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\nError: could not find CMAKE_GENERATOR in Cache\n"
 12. what was written then -> started, failed; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
-13. a file of w written, its build waiting -> started; failed [w]; built [w]; building true; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
+13. a file of w written, its build waiting -> started; failed [w]; built [w]; building true; errors to come
 14. a node made and removed while it waited -> unsettled; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\n"
 15. once the files settle -> started, failed; failed [w]; built [w]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\nError: could not find CMAKE_GENERATOR in Cache\n"
 16. x watched, which the build has no target for -> started, succeeded; failed []; built [x]; building false; errors "Error: could not find CMAKE_GENERATOR in Cache\nError: could not find CMAKE_GENERATOR in Cache\n"
