@@ -11,7 +11,8 @@ a shader writing a buffer it declares read only, a node inside no node, a file n
 a command or a manifest, a node's command without its help, registered twice or failing
 when it runs, a view that uses a library recipe as it is, a library recipe that uses one
 the library lacks, uses itself, or names a node the one it uses lacks, a C++ output of a
-type no other node can name, a C++ input of another type than its writer's, a C++ struct
+type no other node can name, a C++ input of another type than its writer's, a line
+joining a port to none of a node that asked after one it may go without, a C++ struct
 whose members sit elsewhere than the shader's, C++ writing more elements than its buffer
 holds, an image C++ fills that nothing samples, C++ uploading other than an image's
 count of pixels, C++ pixels other than the image's format takes, a format there is not,
@@ -195,6 +196,11 @@ CASES = {
                        + connection("count", "give.count", "take.count"),
                        ("input count is a std::vector<int",
                         "but give writes a vp_mistakes::Count of 8 bytes")),
+    "cpp-input-spared": (HEAD + GIVE + TAKE.replace("Take", "Spared"),
+                         "cpp-input-spared.txt:3: connection count: take.cuont names no port "
+                         "of its node; the ports take reads are count",
+                         "connect count give.count take.count\ndisconnect count\n"
+                         "connect count give.count take.cuont\n"),
     "cpp-members": (HEAD + SHAPE.replace("Shapes", "Misplaced"),
                     "shapes: member size is a float at byte 12 in C++, but a float at byte 8"),
     "overflow": (HEAD + SHAPE.replace("Shapes", "Overflow"),

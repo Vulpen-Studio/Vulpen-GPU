@@ -55,8 +55,7 @@ class Image final : public VP::Operator {
     // needs no connection for it.
     _holds = node.value<std::uint32_t>("holds");
     _loading = node.value<std::uint32_t>("loading");
-    _still = connected(node.view(), _name, still) ? &node.input<VP_VIEW::Still>(still)
-                                                  : nullptr;
+    _still = node.connected(still) ? &node.input<VP_VIEW::Still>(still) : nullptr;
   }
 
   // With no room it shows nothing, so it says it reads no picture, and a view whose

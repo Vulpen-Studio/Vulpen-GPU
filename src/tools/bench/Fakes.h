@@ -118,6 +118,13 @@ public:
   const View &view() const override {
     return in_view;
   }
+  bool connected(std::string_view port) override {
+    return std::ranges::any_of(in_view.connections, [&](const Connection &connection) {
+      return std::ranges::any_of(connection.to, [&](const Endpoint &to) {
+        return to.node == node_name && to.port == port;
+      });
+    });
+  }
 
 private:
   std::uint32_t value_offset(std::string_view name, std::string_view type) override {

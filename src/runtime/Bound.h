@@ -387,9 +387,14 @@ struct Bound {
   // Its operator's bind ended in a throw, so what it would have asked for after is
   // unknown.
   bool cut_short = false;
-  // Its operator read the view as it bound, so the ports it asked for may follow the
-  // connections, as a deck's rooms do, and only its next bind knows them.
+  // Its operator read the view as it bound, or asked what a connection joins, so it binds
+  // again at every edit of the view.
   bool asked_view = false;
+  // It read the view itself, so the ports it asked for may follow the connections, as a
+  // deck's rooms do, and only its next bind knows them.
+  bool ports_follow = false;
+  // The inputs it may go without, joined or not.
+  std::vector<std::string> optional_inputs;
   // How it came to be bound, against the schedule replaced: anew; anew too, though
   // nothing but the view its bind reads may have changed; or kept as it was bound there,
   // its operator's bind not called (Schedule::binds_alike).

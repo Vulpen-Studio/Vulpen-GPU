@@ -2,7 +2,6 @@
 #include "contracts/Preview.h"
 #include "contracts/Rect.h"
 #include "runtime/Operator.h"
-#include "shared/Connections.h"
 #include "shared/Presented.h"
 
 #include <algorithm>
@@ -56,9 +55,8 @@ class Pins final : public VP::Operator {
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>("area");
-    _file_tabs = connected(node.view(), _name, "file-tabs")
-                     ? &node.input<VP_VIEW::Items>("file-tabs")
-                     : nullptr;
+    _file_tabs =
+        node.connected("file-tabs") ? &node.input<VP_VIEW::Items>("file-tabs") : nullptr;
     _tabs = &node.output<VP_VIEW::Items>("tabs");
     _file_area = &node.output<VP_VIEW::Rect>("file-area");
     _previews = node.upload<VP_VIEW::Preview>("previews", 1);

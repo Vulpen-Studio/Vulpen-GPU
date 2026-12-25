@@ -561,9 +561,14 @@ private:
 
 public:
   // The view the node binds in, as the lines so far left it, as a cook and a command read
-  // it. A node finds at bind what its connections make it, before it asks for an input
-  // only a connection gives.
+  // it. A node finds at bind what its connections make it, as a deck its rooms; its ports
+  // may then follow them, so a line joining one it lacks is refused only at the next
+  // bind.
   virtual const View &view() const = 0;
+  // Whether a connection joins an input the node may go without, asked before the node
+  // reads it. The node then has that port, joined or not, and a line joining one it lacks
+  // is refused as it runs (A02).
+  virtual bool connected(std::string_view port) = 0;
 };
 
 // What a node costs a frame, in milliseconds: its operator's cook on the CPU, and its

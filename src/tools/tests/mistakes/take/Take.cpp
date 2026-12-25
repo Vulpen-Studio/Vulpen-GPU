@@ -28,9 +28,18 @@ class Mistyped final : public VP::Operator {
   }
 };
 
+// Takes the count or goes without, so a line joining any other port is refused.
+class Spared final : public VP::Operator {
+  void bind(VP::Bind &node) override {
+    if (node.connected("count"))
+      node.input<VP_VIEW::Count>("count");
+  }
+};
+
 } // namespace
 
 VP_OPERATORS(registry) {
   registry.add<Take>("Take");
   registry.add<Mistyped>("Mistyped");
+  registry.add<Spared>("Spared");
 }

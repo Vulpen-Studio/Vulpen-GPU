@@ -187,9 +187,11 @@ std::string end_fix(std::span<const NodePort> ports,
                                 : connection.to.empty() ? nullptr
                                                         : &connection.to.front();
   const NodePort *const port = port_of(end);
-  const bool none_that_way = std::ranges::none_of(ports, [&](const NodePort &each) {
-    return each.node == end.node && each.kind != "value" && each.writes == writes;
-  });
+  const bool none_that_way =
+      (writes || node.optional_inputs.empty()) &&
+      std::ranges::none_of(ports, [&](const NodePort &each) {
+        return each.node == end.node && each.kind != "value" && each.writes == writes;
+      });
   const NodePort *const known = other && !other->view() ? port_of(*other) : nullptr;
   const auto cpp = std::ranges::find_if(
       node.node->files, [](const std::string &file) { return file.ends_with(".cpp"); });
@@ -310,7 +312,18 @@ public:
   }
   const View &view() const override {
     _bound.asked_view = true;
+    _bound.ports_follow = true;
     return _schedule._view;
+  }
+  // A part may lean on binding again at each edit, as a switch that then finds the half
+  // with the keys anew, so asking after one port binds as reading the view does.
+  bool connected(std::string_view port) override {
+    _bound.asked_view = true;
+    _bound.optional_inputs.emplace_back(port);
+    const Connection *const joined = _schedule.connection_of(_bound.node->name, port);
+    return joined && std::ranges::any_of(joined->to, [&](const Endpoint &to) {
+             return to.node == _bound.node->name && to.port == port;
+           });
   }
 
 private:
@@ -1041,7 +1054,8 @@ void Schedule::end_operator(Bound &bound) {
 // and connecting it, has not listed them all, and its next bind checks it instead; a
 // param of a node inside it, as `command-line.host`, that node's; and a connection's end
 // at a node whose operator read the view as it bound, as it may ask for that port once a
-// connection names it. A buffer its shader only reads, its C++ may fill, and so write.
+// connection names it, but not one that asked after single ports alone. A buffer its
+// shader only reads, its C++ may fill, and so write.
 void Schedule::check(const View &view) const {
   for (const Node &node : view.nodes)
     if (checkable(node.name))
@@ -1089,9 +1103,16 @@ void Schedule::check_end(const View &view,
                          const Endpoint &end) const {
   const bool writes = &end == &connection.from;
   const Bound *const node = end.view() ? nullptr : checkable(end.node);
-  if (!node || node->asked_view)
+  if (!node || node->ports_follow)
     return;
   std::vector<const NodePort *> ports = listed_ports(_ports, end.node, false);
+  std::vector<NodePort> unjoined; // the inputs it goes without now
+  for (const std::string &name : node->optional_inputs)
+    if (std::ranges::none_of(ports,
+                             [&](const NodePort *each) { return each->name == name; }))
+      unjoined.push_back({.node = end.node, .name = name});
+  for (const NodePort &each : unjoined)
+    ports.push_back(&each);
   const auto port = std::ranges::find_if(
       ports, [&](const NodePort *each) { return each->name == end.port; });
   if (port != ports.end() && (!writes || (*port)->writes || node->uploads_to(end.port)))

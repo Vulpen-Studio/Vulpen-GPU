@@ -2,7 +2,6 @@
 #include "contracts/Palette.h"
 #include "contracts/Rect.h"
 #include "runtime/Operator.h"
-#include "shared/Connections.h"
 #include "shared/Halves.h"
 #include "shared/Params.h"
 
@@ -52,12 +51,10 @@ class Split final : public VP::Operator {
     _first = &node.output<VP_VIEW::Rect>(half_ports[0]);
     _second = &node.output<VP_VIEW::Rect>(half_ports[1]);
     _rects = node.upload<VP_VIEW::Rect>("rects", backing);
-    _font = connected(node.view(), _name, font_port)
-                ? &node.input<VP_VIEW::Metrics>(font_port)
-                : nullptr;
-    _whole = connected(node.view(), _name, whole_port)
-                 ? &node.input<VP_VIEW::Rect>(whole_port)
-                 : nullptr;
+    _font =
+        node.connected(font_port) ? &node.input<VP_VIEW::Metrics>(font_port) : nullptr;
+    _whole =
+        node.connected(whole_port) ? &node.input<VP_VIEW::Rect>(whole_port) : nullptr;
   }
 
   void cook(VP::Cook &frame) override {

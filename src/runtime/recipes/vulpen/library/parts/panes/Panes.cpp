@@ -74,7 +74,7 @@ class Panes final : public VP::Operator {
     if (_pane.empty() || _rooms.empty() || _pictures.empty())
       throw std::runtime_error(std::format(
           "{} needs a pane, the rooms and the pictures of it, as image.area", _name));
-    if (connected(node.view(), _name, typed_port))
+    if (node.connected(typed_port))
       node.input<VP_VIEW::Typed>(typed_port);
     const std::string interact =
         node.sets(interact_param) ? node.param<std::string>(interact_param) : "no";
