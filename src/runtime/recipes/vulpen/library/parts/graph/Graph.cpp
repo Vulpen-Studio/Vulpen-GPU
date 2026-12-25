@@ -214,7 +214,7 @@ void Graph::cook(VP::Cook &frame) {
   _places.follow(frame.files());
   follow_panes(frame);
   if (_held_select)
-    select(frame.commands(), *std::exchange(_held_select, std::nullopt));
+    send_select(frame.commands(), _level, *std::exchange(_held_select, std::nullopt));
   for (const VP::Event &event : _typed->to(_name))
     if (event.kind == VP::Event::Kind::key && event.name == "control")
       _control = event.down;
@@ -382,63 +382,16 @@ VP_VIEW::Graph *Graph::focused_graph(std::string_view focus) const {
   return found == _graphs->end() ? nullptr : *found;
 }
 
+void Graph::find(VP::Call &call) {
+  find_box(call, _level);
+}
+
 void Graph::select(VP::Call &call) {
-  answer_selection(call, true);
+  select_named(call, _level);
 }
 
 void Graph::selected(VP::Call &call) {
-  answer_selection(call, false);
-}
-
-// On the view the graph shows, the current one, as the terminals' lines go to it, so a
-// line to any other is refused rather than acting where nobody looks.
-void Graph::answer_selection(VP::Call &call, bool choosing) {
-  const std::string shown(call.commands().current());
-  if (call.view(shown) != &call.view())
-    throw std::runtime_error(
-        std::format("the graph shows {}, so its lines go there, as {}: select",
-                    VP::view_said(shown),
-                    shown));
-  const VP::View &view = call.view();
-  // A node, a view it hosts, or a box shown that a line can name, as a file's or a
-  // folder's.
-  const auto boxed = [&](std::string_view name) {
-    const auto &children = view.children;
-    return std::ranges::find(view.nodes, name, &VP::Node::name) != view.nodes.end() ||
-           std::ranges::find(children, name, &VP::Child::name) != children.end() ||
-           std::ranges::any_of(_level.boxes().boxes, [&](const Box &box) {
-             return box.name == name && nameable(box.name);
-           });
-  };
-  if (choosing) {
-    std::vector<std::string> chosen;
-    for (const std::string_view name : call.arguments()) {
-      if (!boxed(name))
-        throw std::runtime_error(std::format(
-            "no node, view it hosts or box the graph shows is named {}; ls lists the "
-            "nodes",
-            name));
-      if (std::ranges::find(chosen, name) == chosen.end())
-        chosen.emplace_back(name);
-    }
-    std::string named;
-    for (const std::string &name : chosen)
-      named.append(named.empty() ? "" : ", ").append(name);
-    _level.select(std::move(chosen), shown);
-    call.reply(named.empty() ? "let go of the selection" : "selected " + named);
-  } else {
-    std::size_t named = 0;
-    for (const std::string &name : _level.selection(shown))
-      if (const std::size_t at = _level.find(name); at != no_box) {
-        call.reply(_level.line_name(at));
-        ++named;
-      } else if (boxed(name)) {
-        call.reply(name);
-        ++named;
-      }
-    if (named == 0)
-      call.reply("nothing is selected");
-  }
+  tell_selected(call, _level);
 }
 
 // Delete removes what is selected with what it holds, and backspace only what holds
@@ -475,7 +428,7 @@ void Graph::key(VP::Cook &frame, std::string_view key) {
     std::vector<std::string> every;
     for (const Box &box : _level.boxes().boxes)
       every.push_back(box.name);
-    select(frame.commands(), every);
+    send_select(frame.commands(), _level, every);
   }
 }
 
@@ -513,7 +466,7 @@ void Graph::look(VP::Cook &frame) {
   }
   _eye.fit(placed, _area->extent);
   if (_eye.selects())
-    select(frame.commands(), std::span(&_level.box(at).name, 1));
+    send_select(frame.commands(), _level, std::span(&_level.box(at).name, 1));
 }
 
 // The tab names the view, which shows from home. A selection in another view goes, and
@@ -837,7 +790,7 @@ void Graph::select_after(VP::CommandPort &commands,
   if (focusing)
     _held_select = std::move(nodes);
   else
-    select(commands, nodes);
+    send_select(commands, _level, nodes);
 }
 
 // What was arranged before the last change, or with again the change taken back last,
@@ -887,7 +840,8 @@ void Graph::release(VP::Cook &frame, bool room) {
   _panning = no_box;
   if (const std::optional<glm::vec2> from = std::exchange(_select_from, std::nullopt);
       from && room)
-    select_touched(frame.commands(), *from);
+    if (const auto chosen = swept(_level, sight(), select_box(*from)))
+      send_select(frame.commands(), _level, *chosen);
   if (!_grab)
     return;
   const Grab grab = *std::exchange(_grab, std::nullopt);
@@ -904,9 +858,9 @@ void Graph::release(VP::Cook &frame, bool room) {
   if (grab.takes_out) {
     std::vector<std::string> chosen = _level.chosen();
     std::erase(chosen, pressed.name);
-    select(frame.commands(), chosen);
+    send_select(frame.commands(), _level, chosen);
   } else if (!grab.shifted && _level.selection().size() > 1) {
-    select(frame.commands(), std::span(&pressed.name, 1));
+    send_select(frame.commands(), _level, std::span(&pressed.name, 1));
   }
 }
 
@@ -946,68 +900,6 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
     return;
   if (const std::size_t at = sight().hit(about); at != no_box && _level.box(at).role)
     going().enter(frame, at);
-}
-
-// As a line, so a press selects as a script or an agent does (V06); a box no line can
-// name, as what lies outside, joins the selection after it, raised as select raises the
-// others, for the eye alone, as no line reaches it.
-void Graph::select(VP::CommandPort &commands, std::span<const std::string> nodes) {
-  std::string line = std::format("{}: select", _level.shown());
-  for (const std::string &node : nodes)
-    if (nameable(node))
-      line.append(" ").append(node);
-  commands.send(line);
-  for (const std::string &node : nodes)
-    if (!nameable(node))
-      _level.join(node);
-}
-
-// Each box the select box touches joins the selection, and each selected already leaves
-// it, as shift with a press adds one or takes it out; the select box is cut at the area,
-// as it shows, so only what shows of a box is touched.
-void Graph::select_touched(VP::CommandPort &commands, glm::vec2 from) {
-  std::vector<std::string> chosen = _level.chosen();
-  const VP_VIEW::Rect swept = select_box(from);
-  bool touched_any = false;
-  for (std::size_t at = 0; at < _level.placed().size(); ++at) {
-    const Box &touched = _level.box(at);
-    if (!touches(sight().box(at), swept))
-      continue;
-    touched_any = true;
-    if (_level.selected(touched.name))
-      std::erase(chosen, touched.name);
-    else
-      chosen.push_back(touched.name);
-  }
-  if (touched_any)
-    select(commands, chosen);
-}
-
-// From the box after the one selected last, or the first, round to that one: the first
-// whose name or a row holds the words is selected, as select does, so the next find goes
-// on past it; the graph stays where it is, as the find bar's search only marks a box.
-void Graph::find(VP::Call &call) {
-  std::string wanted;
-  for (const std::string_view word : call.arguments())
-    wanted.append(wanted.empty() ? "" : " ").append(word);
-  const std::vector<Box> &boxes = _level.boxes().boxes;
-  std::size_t start = 0;
-  for (const std::string &name : _level.selection())
-    if (const std::size_t at = _level.find(name); at != no_box)
-      start = at + 1;
-  for (std::size_t step = 0; step < boxes.size(); ++step) {
-    const std::size_t at = (start + step) % boxes.size();
-    const std::span<const BoxRow> rows = _level.rows(at);
-    if (mentions(boxes[at].title, wanted) ||
-        std::ranges::any_of(rows, [&](const BoxRow &row) {
-          return mentions(row.text, wanted) || mentions(row.written, wanted);
-        })) {
-      select(call.commands(), std::span(&boxes[at].name, 1));
-      call.reply(std::format("found {} in {}", wanted, boxes[at].name));
-      return;
-    }
-  }
-  call.reply(std::format("no box the graph shows holds {}", wanted));
 }
 
 // The folder of what shows, as it changes: the folder asked, as soon as a line asks it,

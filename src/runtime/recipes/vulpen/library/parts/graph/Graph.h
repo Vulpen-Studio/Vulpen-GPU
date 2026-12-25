@@ -31,6 +31,7 @@
 #include "Menus.h"
 #include "Panes.h"
 #include "Places.h"
+#include "Selecting.h"
 #include "Sight.h"
 #include "Tip.h"
 
@@ -89,7 +90,6 @@ private:
   void select(VP::Call &call) override;
   void selected(VP::Call &call) override;
   void arrange(VP::Call &call) override;
-  void answer_selection(VP::Call &call, bool choosing);
   template <class Find>
   VP_VIEW::Graph *target(const Find &view_of, std::string_view current);
   VP_VIEW::Graph *focused_graph(std::string_view focus) const;
@@ -111,10 +111,8 @@ private:
   bool open(VP::Cook &frame, std::size_t at);
   void turn(VP::Cook &frame, float steps, glm::vec2 about);
   bool go_through(VP::Cook &frame, std::size_t at);
-  void select(VP::CommandPort &commands, std::span<const std::string> nodes);
   void
   select_after(VP::CommandPort &commands, std::vector<std::string> nodes, bool focusing);
-  void select_touched(VP::CommandPort &commands, glm::vec2 from);
   void arrange_anew(VP::FilePort &files);
   void find(VP::Call &call) override;
   void cd(VP::Call &call) override;
