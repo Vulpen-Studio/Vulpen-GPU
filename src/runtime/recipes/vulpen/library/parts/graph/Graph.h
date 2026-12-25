@@ -20,6 +20,7 @@
 #include "Covered.h"
 #include "Drawing.h"
 #include "Eye.h"
+#include "Grab.h"
 #include "Heat.h"
 #include "Hover.h"
 #include "Images.h"
@@ -51,26 +52,6 @@ namespace {
 
 // "His eyes were as a flame of fire, and on his head were many crowns; and he had a name
 // written, that no man knew, but he himself." Revelation 19:12
-
-// A box pressed: which, where the pointer was then, the boxes a drag moves, each with
-// where it was then, and whether it has been dragged, or is a press let go where it was;
-// whether shift was held then, and whether the box was selected already, which a press
-// let go where it was then takes out; and where the box was from the graph's top left,
-// which snaps to the ground's lines. Or a corner of a box pressed, which a drag pulls
-// while the opposite corner stays: whether it is a left one and whether a top one, and
-// the boxes it pulls, the one pressed first, then the others selected.
-struct Grab {
-  std::size_t box = 0;
-  glm::vec2 from{};
-  std::vector<std::pair<std::size_t, glm::ivec2>> moving;
-  bool moved = false;
-  bool shifted = false;
-  bool takes_out = false;
-  glm::ivec2 at{};
-  std::optional<glm::bvec2> corner;
-  std::vector<Pulled> pulled;
-  bool divider = false; // the divider over the box's preview, which a drag moves
-};
 
 // Lays out and draws the graph of the current view, a level at a time: the nodes and the
 // views it hosts at the top, or the inside of the node its inside param names. A box is
@@ -124,11 +105,6 @@ private:
   void context(VP::Cook &frame);
   void go_in(VP::Cook &frame);
   void look(VP::Cook &frame);
-  void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
-  void drag(glm::vec2 to);
-  void pull(glm::vec2 to);
-  void move_divider(glm::vec2 to);
-  void nudge(VP::Cook &frame, glm::ivec2 way);
   void undo(VP::Cook &frame, bool again);
   void keep_places(VP::Cook &frame);
   void release(VP::Cook &frame, bool room);
@@ -159,6 +135,8 @@ private:
   void pan_image(glm::vec2 to);
   // Where what the level shows lies on screen, as the eye is now.
   Sight sight() const;
+  // What a drag and an arrow move the boxes in.
+  Ground ground();
   // Itself, as graph pin and graph preview read it.
   Own own();
   void write_tip();

@@ -446,7 +446,10 @@ void Graph::key(VP::Cook &frame, std::string_view key) {
     remove_selected(frame, _level, sight(), key == "delete", _closing);
     _grab.reset();
   } else if (const glm::ivec2 way = arrow_of(key); way != glm::ivec2(0) && chosen) {
-    nudge(frame, way);
+    if (nudge(ground(), way)) {
+      _eye.stay();
+      _places.save(frame);
+    }
   } else if (key == undo_key && _control) {
     undo(frame, _shift);
   } else if (key == "escape" && chosen) {
@@ -679,7 +682,7 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     if (_panning != no_box && room) {
       pan_image(event.at);
     } else if (_grab && room) {
-      drag(event.at);
+      drag(*_grab, ground(), event.at, _shift);
     } else if (_zooming && room) {
       turn(frame, (event.at.x - _pointer.x) / PanZoom::drag_step, *_zooming);
     } else if (_dragging) {
@@ -722,7 +725,10 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
   } else if (event.kind == VP::Event::Kind::key && event.name == "shift") {
     _shift = event.down;
     if (_grab && room)
-      drag(_pointer); // locked to an axis, or let go of it, where the pointer is
+      drag(*_grab,
+           ground(),
+           _pointer,
+           _shift); // locked to an axis, or let go of it, where the pointer is
   } else if (event.kind == VP::Event::Kind::key && event.name == "control") {
     _control = event.down; // the window's, whichever part has the focus
   } else if (event.kind == VP::Event::Kind::focus && !event.down) {
@@ -771,7 +777,12 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   const bool chosen_here = !_level.selection().empty();
   const Under pressed_at = sight().under(_pointer);
   if (pressed_at.corner || pressed_at.divider) {
-    grab_corner(frame, pressed_at, focusing);
+    // It selects its box as a press on it does.
+    const std::string &name = _level.box(pressed_at.box).name;
+    const bool was = _level.selected(name);
+    if (!was)
+      select_after(frame.commands(), {name}, focusing);
+    _grab = corner_grabbed(_level, pressed_at, _pointer, was);
     return;
   }
   if (const std::size_t at = pressed_at.box; at != no_box) {
@@ -834,177 +845,6 @@ void Graph::select_after(VP::CommandPort &commands,
     _held_select = std::move(nodes);
   else
     select(commands, nodes);
-}
-
-// A corner pressed selects its box as a press on it does, held while the press gives the
-// graph the focus, and grabs the corner of it and, were it selected already, of every
-// other box selected, which a drag pulls alike.
-void Graph::grab_corner(VP::Cook &frame, const Under &under, bool focusing) {
-  const Box &pressed = _level.box(under.box);
-  const bool was = _level.selected(pressed.name);
-  if (!was)
-    select_after(frame.commands(), {pressed.name}, focusing);
-  _grab = Grab{.box = under.box,
-               .from = _pointer,
-               .corner = under.corner,
-               .divider = under.divider};
-  const std::span<const Placed> placed = _level.placed();
-  const auto pull = [&](std::size_t at) {
-    _grab->pulled.push_back({.box = at,
-                             .at = placed[at].at,
-                             .extent = glm::ivec2(placed[at].extent),
-                             .least = glm::ivec2(placed[at].least),
-                             .natural = glm::ivec2(placed[at].natural),
-                             .split = placed[at].split,
-                             .split_natural = placed[at].split_natural,
-                             .rows_natural = placed[at].rows_natural,
-                             .preview_natural = placed[at].preview_natural});
-  };
-  pull(under.box);
-  for (std::size_t at = 0; was && !under.divider && at < placed.size(); ++at)
-    if (at != under.box && _level.selected(_level.box(at).name))
-      pull(at);
-}
-
-// Once the pointer moved a few pixels, so a press that wobbles is still a press. The
-// first drag places every box of the view where it shows, so a box moved moves no other,
-// and a node added later shows under the boxes placed. While shift is held, the boxes
-// move left and right or up and down alone.
-void Graph::drag(glm::vec2 to) {
-  Grab &grab = *_grab;
-  const std::span<const Placed> placed = _level.placed();
-  if (grab.box >= placed.size() ||
-      (!grab.moved && glm::length(to - grab.from) < drag_least))
-    return;
-  if (grab.divider) {
-    move_divider(to);
-    return;
-  }
-  if (grab.corner) {
-    pull(to);
-    return;
-  }
-  if (!grab.moved) {
-    _places.remember(_lines);
-    _places.hold(_level.boxes(), placed);
-  }
-  grab.moved = true;
-  const glm::vec2 moved = (to - grab.from) / _eye.zoom();
-  // The box grabbed snaps to the ground's lines, the others going as far; with shift,
-  // along the axis it went farther on alone, the other as it was.
-  glm::ivec2 by{line_near(static_cast<float>(grab.at.x) + moved.x) - grab.at.x,
-                line_near(static_cast<float>(grab.at.y) + moved.y) - grab.at.y};
-  if (_shift)
-    (std::abs(moved.x) >= std::abs(moved.y) ? by.y : by.x) = 0;
-  for (const auto &[box, offset] : grab.moving)
-    _places.put(_level.box(box).name, offset + by);
-  _level.lay_anew(); // so this frame shows them there
-}
-
-// The corner grabbed follows the pointer and the opposite one stays, its edges snapping
-// to the ground's lines, or to the size the box's rows need where that lies nearer, and
-// a line farther at a time while the box would be smaller than the least any box may
-// be; every other box selected changes as much, down to its own least. A size its rows
-// need anyway leaves the .ini. A left or a top corner moves the boxes too. The first
-// pull places every box where it shows, as a drag does, so a box made larger moves no
-// other.
-void Graph::pull(glm::vec2 to) {
-  Grab &grab = *_grab;
-  const glm::bvec2 corner = *grab.corner;
-  if (!grab.moved) {
-    _places.remember(_lines);
-    _places.hold(_level.boxes(), _level.placed());
-  }
-  const glm::vec2 by = (to - grab.from) / _eye.zoom();
-  const Pulled &first = grab.pulled.front();
-  glm::ivec2 low = first.at;
-  glm::ivec2 high = first.at + first.extent;
-  for (const int axis : {0, 1}) {
-    std::int32_t &edge = corner[axis] ? low[axis] : high[axis];
-    const std::int32_t natural =
-        corner[axis] ? high[axis] - first.natural[axis] : low[axis] + first.natural[axis];
-    const float wanted = static_cast<float>(edge) + by[axis];
-    const std::int32_t line = line_near(wanted);
-    edge = std::abs(wanted - static_cast<float>(natural)) <
-                   std::abs(wanted - static_cast<float>(line))
-               ? natural
-               : line;
-    if (const std::int32_t short_by = first.least[axis] - (high[axis] - low[axis]);
-        short_by > 0)
-      edge += (corner[axis] ? -1 : 1) * (short_by + line_spacing - 1) / line_spacing *
-              line_spacing;
-  }
-  for (const Pulled &pulled : grab.pulled) {
-    glm::ivec2 from = pulled.at + (low - first.at);
-    glm::ivec2 end = pulled.at + pulled.extent + (high - first.at - first.extent);
-    for (const int axis : {0, 1})
-      if (corner[axis])
-        from[axis] = std::min(from[axis], end[axis] - pulled.least[axis]);
-      else
-        end[axis] = std::max(end[axis], from[axis] + pulled.least[axis]);
-    const std::string &name = _level.box(pulled.box).name;
-    if (pulled.split < pulled.extent.y)
-      _places.share(name, pulled, from, end, corner.y, _level.cell());
-    else
-      _places.size(name, end - from, pulled.natural);
-    if (corner.x || corner.y)
-      _places.put(name, from);
-  }
-  grab.moved = true;
-  _level.lay_anew();
-}
-
-// The divider over a box's preview follows the pointer, snapping to whole rows above it,
-// the box as tall as it was, so its rows' part and its preview share that: kept as
-// Places::share keeps a pull. The box's place is its own, so no other box moves.
-void Graph::move_divider(glm::vec2 to) {
-  Grab &grab = *_grab;
-  if (!grab.moved)
-    _places.remember(_lines);
-  const Pulled &pulled = grab.pulled.front();
-  const float wanted =
-      static_cast<float>(pulled.split) + (to.y - grab.from.y) / _eye.zoom();
-  const std::int32_t split =
-      Layout::split_near(pulled.rows_natural, pulled.extent.y, wanted, _level.cell());
-  const glm::ivec2 from = pulled.at;
-  Pulled shared = pulled;
-  shared.split = split;
-  _places.share(_level.box(pulled.box).name,
-                shared,
-                from,
-                from + pulled.extent,
-                false,
-                _level.cell());
-  grab.moved = true;
-  _level.lay_anew();
-}
-
-// The boxes selected a line of the ground over, the one selected last onto the next line
-// that way and the others as far, as a drag takes them; saved at once. Where that box is
-// comes from its place, which the presses before it this frame moved, as the boxes are
-// laid out again only after the keys.
-void Graph::nudge(VP::Cook &frame, glm::ivec2 way) {
-  const std::span<const Placed> placed = _level.placed();
-  const std::span<const std::string> selection = _level.selection();
-  const auto lead =
-      std::find_if(selection.rbegin(), selection.rend(), [&](const std::string &name) {
-        return _level.find(name) < placed.size();
-      });
-  if (lead == selection.rend())
-    return;
-  _places.remember(_lines);
-  _places.hold(_level.boxes(), placed);
-  const glm::ivec2 at = _places.arranged().places.at(*lead);
-  glm::ivec2 by{};
-  for (const int axis : {0, 1})
-    if (way[axis] != 0)
-      by[axis] = line_past(at[axis], way[axis]) - at[axis];
-  for (const Box &box : _level.boxes().boxes)
-    if (_level.selected(box.name))
-      _places.put(box.name, _places.arranged().places.at(box.name) + by);
-  _level.lay_anew();
-  _eye.stay();
-  _places.save(frame);
 }
 
 // What was arranged before the last change, or with again the change taken back last,
@@ -1695,6 +1535,10 @@ void Graph::pin(VP::Call &call) {
 
 void Graph::preview(VP::Call &call) {
   preview_image(call, own());
+}
+
+Ground Graph::ground() {
+  return {_level, _places, _eye, _lines};
 }
 
 Own Graph::own() {
