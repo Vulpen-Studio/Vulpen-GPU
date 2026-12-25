@@ -137,6 +137,14 @@ struct Caught {
   }
 };
 
+// The file the export started last writes how it ended to, as its command names it.
+std::filesystem::path result_of(const FakeProcesses &processes) {
+  constexpr std::string_view given = " -DRESULT=";
+  const std::string &line = processes.started.back();
+  const std::size_t at = line.find(given) + given.size();
+  return line.substr(at, line.find(" -P ", at) - at);
+}
+
 } // namespace
 
 void cases(Bench &bench) {
@@ -439,9 +447,13 @@ void cases(Bench &bench) {
       const View addressed = frame.host("wave", frame.place / "projects" / "wave");
       const std::string to = (frame.place / "exports" / "wave").string();
       frame.ran(exported, {to}, addressed, rows);
-      const std::filesystem::path file =
-          std::filesystem::temp_directory_path() / "vulpen-exports" /
-          std::format("{:x}.txt", std::hash<std::string>{}(to));
+      // One an earlier run left for the same folder, never read as this one's.
+      const std::filesystem::path results =
+          std::filesystem::temp_directory_path() / "vulpen-exports";
+      const std::filesystem::path stale =
+          results / std::format("{:x}.txt", std::hash<std::string>{}(to));
+      Files::save(stale, "built by an earlier run\n");
+      const std::filesystem::path file = result_of(frame.processes);
       if (!result.empty())
         Files::save(file, result);
       std::uint64_t printed_at = 0;
@@ -462,6 +474,7 @@ void cases(Bench &bench) {
       const bool left = std::filesystem::exists(file, none);
       if (left)
         Files::remove(file);
+      Files::remove(stale);
       const std::string next = frame.ran(exported, {to}, addressed, rows);
       rows.row(here(std::format("{}, {} frames -> printed at frame {}: out {}, err {}; "
                                 "the result left {}; a next export {}",
