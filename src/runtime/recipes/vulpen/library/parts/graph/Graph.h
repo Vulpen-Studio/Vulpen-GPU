@@ -20,6 +20,7 @@
 #include "Covered.h"
 #include "Drawing.h"
 #include "Eye.h"
+#include "Going.h"
 #include "Grab.h"
 #include "Heat.h"
 #include "Hover.h"
@@ -96,8 +97,6 @@ private:
   void show(std::string_view name);
   void build(VP::FilePort &files, const VP::View *edited, const VP::View *flat);
   void name_tab(VP::Cook &frame);
-  void show_view(VP::CommandPort &commands) const;
-  void show_folder(VP::CommandPort &commands, const std::filesystem::path &folder) const;
   std::optional<std::pair<glm::vec2, glm::vec2>> reach() const;
   void follow_menu();
   void follow(VP::Cook &frame, bool room, const VP::Event &event);
@@ -110,11 +109,7 @@ private:
   void release(VP::Cook &frame, bool room);
   bool open(VP::Cook &frame, std::size_t at);
   void turn(VP::Cook &frame, float steps, glm::vec2 about);
-  // A frame and a command both go into a box or up a level, as a press and cd do: each
-  // the port it sends lines to and reads views from.
-  template <class Port> bool enter(Port &port, std::size_t at);
-  template <class Port> void into_folder(Port &port, const std::filesystem::path &folder);
-  template <class Port> void leave(Port &port);
+  bool go_through(VP::Cook &frame, std::size_t at);
   void select(VP::CommandPort &commands, std::span<const std::string> nodes);
   void
   select_after(VP::CommandPort &commands, std::vector<std::string> nodes, bool focusing);
@@ -122,11 +117,9 @@ private:
   void arrange_anew(VP::FilePort &files);
   void find(VP::Call &call) override;
   void cd(VP::Call &call) override;
-  void cd_terminal(VP::Call &call, std::string_view terminal);
   void show_path(VP::Call &call) override;
   void pin(VP::Call &call) override;
   void preview(VP::Call &call) override;
-  bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void follow_panes(VP::Cook &frame);
   void preview_code(VP::Call &call);
@@ -135,6 +128,8 @@ private:
   void pan_image(glm::vec2 to);
   // Where what the level shows lies on screen, as the eye is now.
   Sight sight() const;
+  // The ways from the level shown to another.
+  Going going();
   // What a drag and an arrow move the boxes in.
   Ground ground();
   // Itself, as graph pin and graph preview read it.

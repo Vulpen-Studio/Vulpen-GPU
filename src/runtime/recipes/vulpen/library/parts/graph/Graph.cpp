@@ -200,7 +200,7 @@ void Graph::cook(VP::Cook &frame) {
     // While the param names a folder, which the folder read lags as a reading comes after
     // the line unsetting it.
     if (!_tabs->empty() && !_relations->asked.empty())
-      show_view(frame.commands());
+      going().show_view(frame.commands());
     show(shown);
   }
   const VP::View *const beside = frame.view(shown);
@@ -459,8 +459,7 @@ void Graph::key(VP::Cook &frame, std::string_view key) {
   } else if (key == PanZoom::home_key) {
     _eye.go_home();
   } else if (key == leave_key) {
-    leave(frame);
-    _eye.forget(); // the level up shows from home, as h shows it; the wheel's, in focus
+    going().out(frame);
   } else if (key == enter_key) {
     go_in(frame);
   } else if (key == every_key && _control) {
@@ -477,10 +476,10 @@ void Graph::go_in(VP::Cook &frame) {
   const std::span<const std::string> chosen = _level.selection();
   for (auto name = chosen.rbegin(); name != chosen.rend(); ++name)
     if (const std::size_t at = _level.find(*name);
-        at != no_box && _level.box(at).role && enter(frame, at))
+        at != no_box && _level.box(at).role && going().enter(frame, at))
       return;
   if (const std::size_t at = sight().hit(_pointer); at != no_box && _level.box(at).role)
-    enter(frame, at);
+    going().enter(frame, at);
 }
 
 // Where the eye aims, once the boxes are laid out: home; from there the box a level up
@@ -556,21 +555,6 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
   _tab_named = false;
   place(edited, flat);
   _grab.reset();
-}
-
-// The view again, in place of the folder the relations part reads.
-void Graph::show_view(VP::CommandPort &commands) const {
-  commands.send(
-      std::format("{}: param unset {} folder", _relations->view, _relations->node));
-}
-
-// A folder's inside, which the relations part reads, in place of what shows.
-void Graph::show_folder(VP::CommandPort &commands,
-                        const std::filesystem::path &folder) const {
-  commands.send(std::format("{}: param set {} folder {}",
-                            _relations->view,
-                            _relations->node,
-                            VP::quoted(folder.generic_string())));
 }
 
 // The tab names where the graph is, a word a level, joined as one tab, a press on a word
@@ -786,7 +770,7 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
     return;
   }
   if (const std::size_t at = pressed_at.box; at != no_box) {
-    if (presses == 2 && (open(frame, at) || enter(frame, at)))
+    if (presses == 2 && (open(frame, at) || go_through(frame, at)))
       return;
     const Box &pressed = _level.box(at);
     std::vector<std::string> chosen = _level.chosen();
@@ -948,99 +932,11 @@ bool Graph::open(VP::Cook &frame, std::size_t at) {
 void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
   const Eye::Reached reached = _eye.turn(steps, about - glm::vec2(_area->offset));
   if (reached == Eye::Reached::out && _eye.aim().kind != Aim::Kind::left)
-    leave(frame);
+    going().leave(frame);
   if (reached != Eye::Reached::in)
     return;
   if (const std::size_t at = sight().hit(about); at != no_box && _level.box(at).role)
-    enter(frame, at);
-}
-
-// A box's inside, as a second press, . or the wheel goes into it: a node's, empty or not,
-// as the inside param, which a line sets as a press does (V06), and a folder's, as the
-// relations part's folder param; and from the name of what lies outside, which has no
-// role, a level up. A view's shows as its folder, and so does a folder another view is,
-// switching to no view: a person looks into a project from where they are, and switches
-// to it, or loads it, only by the menu or a line. False for a box with no inside.
-template <class Port> bool Graph::enter(Port &port, std::size_t at) {
-  const Box &entered = _level.box(at);
-  if (!entered.role) {
-    if (sight().row_under(at, _pointer) != title_row)
-      return false;
-    leave(port);
-    _eye.forget(); // from home, as , goes up
-    return true;
-  }
-  _eye.forget(); // a level gone into starts at home
-  if (entered.view) {
-    const VP::View *const view = port.view(entered.name);
-    if (!view || view->file.empty())
-      return false;
-    show_folder(port.commands(), view->file.parent_path());
-  } else if (entered.has_inside && !_relations->folder.empty())
-    into_folder(port, _level.folder(at));
-  else if (entered.has_inside)
-    port.commands().send(
-        std::format("{}: param set {} inside {}", _view, _name, entered.name));
-  return entered.view || entered.has_inside;
-}
-
-// A folder shown, or, for the folder of the view shown, that view, which is there already
-// unless a folder shows in its place, or a node's inside, whose params are unset only
-// while set, as the engine refuses to unset one that is not; the frame and a command
-// both get here, as a press and cd do. Another view's folder shows as a folder.
-template <class Port>
-void Graph::into_folder(Port &port, const std::filesystem::path &folder) {
-  if (const std::optional<std::string> view = view_in(port, folder);
-      !view || *view != _level.shown())
-    show_folder(port.commands(), folder);
-  else if (!_relations->asked.empty())
-    show_view(port.commands());
-  else if (!_inside.empty())
-    port.commands().send(std::format("{}: param unset {} inside", _view, _name));
-}
-
-// Out of the node whose inside shows, to the inside of the node holding it, or the top;
-// out of a view's top to the view hosting it, as view switch shows it, and out of the top
-// of the start view to the folder holding its folder, where its folder is a
-// box; out of a folder to the one holding it, up to the top of its repository. The level
-// shown next shows the box left in focus, unless the caller lets go of it. Once a line
-// left a node's inside, the boxes show it still until the next frame builds them, so a
-// wheel turning on leaves it once, as its inside param, which it keeps as the line set
-// it, differs from the inside they show. The top is the one the last reading found, which
-// comes frames after the folder asked: a press before it, as , pressed fast, finds none
-// yet or another repository's, and goes no further up, so it never leaves the repository.
-template <class Port> void Graph::leave(Port &port) {
-  if (!_level.source().flat)
-    return;
-  if (const std::filesystem::path folder(_relations->asked); !folder.empty()) {
-    const std::filesystem::path below =
-        folder.lexically_relative(std::filesystem::path(_relations->top));
-    if (!_relations->top.empty() && !below.empty() && below != "." &&
-        *below.begin() != "..") {
-      _eye.leave(folder.lexically_normal().generic_string());
-      show_folder(port.commands(), folder.parent_path());
-    }
-    return;
-  }
-  if (_level.boxes().scope.empty()) {
-    const VP::View *const view = port.view(_level.shown());
-    if (const std::optional<std::string> host = host_of(port, _level.shown())) {
-      _eye.leave(_level.shown());
-      port.commands().send(host->empty() ? std::string("view switch")
-                                         : std::format("view switch {}", *host));
-    } else if (view && !view->file.empty()) {
-      _eye.leave(view->file.parent_path().lexically_normal().generic_string());
-      show_folder(port.commands(), view->file.parent_path().parent_path());
-    }
-    return;
-  }
-  if (_inside != _level.boxes().scope)
-    return;
-  _eye.leave(_level.boxes().scope);
-  _inside = _level.boxes().above;
-  port.commands().send(
-      _inside.empty() ? std::format("{}: param unset {} inside", _view, _name)
-                      : std::format("{}: param set {} inside {}", _view, _name, _inside));
+    going().enter(frame, at);
 }
 
 // As a line, so a press selects as a script or an agent does (V06); a box no line can
@@ -1103,184 +999,6 @@ void Graph::find(VP::Call &call) {
     }
   }
   call.reply(std::format("no box the graph shows holds {}", wanted));
-}
-
-// One cd, acting on whoever sent it: a line a person sent from the field of a terminal of
-// this graph, which holds the keys and took the enter that sent it this frame, as the
-// line runs as it is sent, and the lines it sends on its way, as ls asking where, moves
-// that terminal's folder alone (cd_terminal); any other, as a press on a box, its menu or
-// a word of the tab, a script's line or an ai's, moves the graph. With none,
-// where the graph is, from where vulpen started, as a prompt shows a folder, or / at
-// the top of the view vulpen started with, which shows no folder, as cd / goes there, so
-// ls tells that top from the folder vulpen started in. Else the graph's panel shows, as
-// for graph show, as open hands a folder here, once the place is known, so a line refused
-// moves nothing: .. up a level, as , goes, from home; / the top of the view shown, or of
-// the repository a folder shown is in; a word, a box of the level shown by its name, or
-// in a folder shown a folder in it; a path, by either separator the system knows, from
-// where it was typed, a folder, or the view whose folder it is, as a second press on its
-// box goes there. Any other place is refused, naming why.
-void Graph::cd(VP::Call &call) {
-  const auto sent = [](const VP::Event &event) {
-    return event.kind == VP::Event::Kind::key && event.down && event.name == "enter";
-  };
-  if (const auto typed = std::ranges::find(_prompts, _typed->focus);
-      typed != _prompts.end() && std::ranges::any_of(_typed->to(*typed), sent))
-    return cd_terminal(call, *typed);
-  if (call.arguments().empty()) {
-    call.reply(_place->folder.empty()
-                   ? std::string("/")
-                   : std::filesystem::path(_place->folder)
-                         .lexically_proximate(std::filesystem::current_path())
-                         .generic_string());
-    return;
-  }
-  // Another level, where the box graph show asked for stays out of focus.
-  const auto go = [&] {
-    show_panel(call.commands(), _view, _name);
-    _eye.forget();
-  };
-  const auto goes_in = [](const Box &box) { return box.view || box.has_inside; };
-  const std::string_view to = call.arguments().front();
-  const std::string &folder = _relations->asked;
-  // A folder shown at the top goes no further up, so the line says why, and where else.
-  if (const std::filesystem::path top(_relations->top);
-      to == ".." && !folder.empty() && !top.empty() &&
-      std::filesystem::path(folder).lexically_relative(top).lexically_normal() == ".") {
-    show_panel(call.commands(), _view, _name);
-    call.reply(std::format(
-        "{} is as far up as cd .. goes: its repository's top, or "
-        "outside one the first folder gone into; cd <path> goes "
-        "anywhere",
-        top.lexically_proximate(std::filesystem::current_path()).generic_string()));
-  } else if (to == "..") {
-    go();
-    leave(call);
-    _eye.forget();
-    call.reply("went up a level");
-  } else if (to == "/" && !folder.empty()) {
-    go();
-    into_folder(call, _relations->top);
-    call.reply(std::format("went to {}, its repository's top",
-                           std::filesystem::path(_relations->top)
-                               .lexically_proximate(std::filesystem::current_path())
-                               .generic_string()));
-  } else if (to == "/") {
-    go();
-    if (!_inside.empty())
-      call.commands().send(std::format("{}: param unset {} inside", _view, _name));
-    call.reply("went to the view's top");
-  } else if (const bool typed = std::filesystem::path(to).has_parent_path();
-             typed || !folder.empty()) {
-    std::filesystem::path path =
-        (typed ? std::filesystem::path(to) : std::filesystem::path(folder) / to)
-            .lexically_normal();
-    if (path.filename().empty())
-      path = path.parent_path();
-    // A node's folder is the node (RV08): into it, its ports and wires shown, as cd
-    // <name> goes, while the view shows.
-    if (folder.empty() && call.view(_level.shown()) == &call.view())
-      for (const VP::Node &node : call.unfolded().nodes)
-        if (!node.folder.empty() && node.folder.lexically_normal() == path) {
-          const std::size_t box = _level.find(node.name);
-          if (box != no_box && !goes_in(_level.box(box)))
-            throw std::runtime_error(std::format("{} holds nothing to go into", to));
-          go();
-          if (box == no_box)
-            call.commands().send(
-                std::format("{}: param set {} inside {}", _view, _name, node.name));
-          else
-            enter(call, box);
-          call.reply(std::format("went into {}", node.name));
-          return;
-        }
-    must_be_folder(call.files(), path);
-    go();
-    into_folder(call, path);
-    call.reply(std::format("went to {}", said_path(path)));
-  } else {
-    const auto named = std::ranges::find_if(_level.boxes().boxes, [&](const Box &box) {
-      return box.role && (box.name == to || box.title == to);
-    });
-    if (named == _level.boxes().boxes.end())
-      throw std::runtime_error(
-          std::format("no box the graph shows is named {}; ls lists what is here", to));
-    if (!goes_in(*named))
-      throw std::runtime_error(std::format("{} holds nothing to go into", to));
-    go();
-    enter(call, static_cast<std::size_t>(named - _level.boxes().boxes.begin()));
-    call.reply(std::format("went into {}", to));
-  }
-}
-
-// A terminal's own folder, as a shell's cd moves one: its folder param, which its prompt
-// shows and the lines typed in it count from, the graph and its panel staying where they
-// are. With none, where it is, from where vulpen started, / at the top of the view vulpen
-// started with, as the graph's cd answers, so ls lists it; / lets go of the param, the
-// prompt showing the folder of the view lines go to again, as it does from the start;
-// .., a name or a path, from its folder, by either separator the system knows, a folder
-// or refused, naming why.
-void Graph::cd_terminal(VP::Call &call, std::string_view terminal) {
-  const VP::View *const own = call.view(_view);
-  const std::string_view kept = own ? held_param(*own, terminal, prompt_param) : "";
-  const std::string_view current = call.commands().current();
-  const auto view_of = [&](std::string_view name) { return call.view(name); };
-  const std::filesystem::path here = prompt_folder(kept, current, view_of);
-  if (call.arguments().empty())
-    return call.reply(here.empty() ? std::string("/") : said_path(here));
-  const std::string_view to = call.arguments().front();
-  if (to == "/") {
-    if (!kept.empty())
-      call.commands().send(
-          std::format("{}: param unset {} {}", _view, terminal, prompt_param));
-    const std::filesystem::path top = prompt_folder({}, current, view_of);
-    return call.reply(top.empty()
-                          ? std::string("went to the view's top")
-                          : std::format("went to {}, the view's", said_path(top)));
-  }
-  const std::filesystem::path from =
-      here.empty() ? std::filesystem::current_path() : here;
-  std::filesystem::path path = (from / to).lexically_normal();
-  if (path.filename().empty())
-    path = path.parent_path();
-  must_be_folder(call.files(), path);
-  call.commands().send(std::format("{}: param set {} {} {}",
-                                   _view,
-                                   terminal,
-                                   prompt_param,
-                                   VP::quoted(path.generic_string())));
-  call.reply(std::format("went to {}", said_path(path)));
-}
-
-// The folder holding a file or a folder, by its path, as cd goes to a folder, and there
-// the box showing it, selected and in focus once the level is laid out, as a press on a
-// box selects it; and the graph's panel, as a person asking for a box looks at it. The
-// level the graph shows already is homed again, so the box shows there too. A path that
-// names nothing is refused (A02).
-void Graph::show_path(VP::Call &call) {
-  std::filesystem::path path(call.resolved(call.arguments().front()));
-  if (path.filename().empty())
-    path = path.parent_path();
-  const std::filesystem::path holding = path.parent_path();
-  const std::vector<std::string> names = call.files().list(holding.string());
-  const std::string name = path.filename().string();
-  if (std::ranges::find(names, name) == names.end() &&
-      std::ranges::find(names, name + '/') == names.end())
-    throw std::runtime_error(std::format("{} is no file or folder", typed_path(path)));
-  show_panel(call.commands(), _view, _name);
-  const bool there = at_level(call, holding);
-  if (!there)
-    into_folder(call, holding);
-  _eye.ask(path.generic_string(), there);
-  call.reply(std::format("showed {} in the {}", typed_path(path), _kind));
-}
-
-// Whether the boxes shown are a folder's level, as into_folder goes to it: the folder's
-// own, once read, or the top of the view whose folder it is.
-bool Graph::at_level(VP::Call &call, const std::filesystem::path &folder) const {
-  if (const std::optional<std::string> view = view_in(call, folder))
-    return *view == _level.shown() && _relations->asked.empty() && _inside.empty();
-  return _level.of_folder() && _level.source().folder == _relations->asked &&
-         same_place(_relations->asked, folder);
 }
 
 // The folder of what shows, as it changes: the folder asked, as soon as a line asks it,
@@ -1535,6 +1253,40 @@ void Graph::pin(VP::Call &call) {
 
 void Graph::preview(VP::Call &call) {
   preview_image(call, own());
+}
+
+// One cd, acting on whoever sent it: a line a person sent from the field of a terminal of
+// this graph, which holds the keys and took the enter that sent it this frame, as the
+// line runs as it is sent, and the lines it sends on its way, as ls asking where, moves
+// that terminal's folder alone; any other, as a press on a box, its menu or a word of the
+// tab, a script's line or an ai's, moves the graph.
+void Graph::cd(VP::Call &call) {
+  const auto sent = [](const VP::Event &event) {
+    return event.kind == VP::Event::Kind::key && event.down && event.name == "enter";
+  };
+  if (const auto typed = std::ranges::find(_prompts, _typed->focus);
+      typed != _prompts.end() && std::ranges::any_of(_typed->to(*typed), sent))
+    return cd_terminal(call, _view, *typed);
+  going().cd(call, *_place);
+}
+
+void Graph::show_path(VP::Call &call) {
+  going().show_path(call);
+}
+
+// A second press on a box goes into its inside, and on the name of what lies outside,
+// which has no role, up a level. Whether it went.
+bool Graph::go_through(VP::Cook &frame, std::size_t at) {
+  if (_level.box(at).role)
+    return going().enter(frame, at);
+  if (sight().row_under(at, _pointer) != title_row)
+    return false;
+  going().out(frame);
+  return true;
+}
+
+Going Graph::going() {
+  return {_view, _name, _kind, *_relations, _level, _inside, _eye};
 }
 
 Ground Graph::ground() {
