@@ -325,6 +325,23 @@ function(vulpen_spirv shader out)
     COMMAND ${CMAKE_COMMAND} -E touch ${out}/${name}.spv.valid
     DEPENDS ${out}/${name}.spv VERBATIM)
 endfunction()
+# CMake keeps in a shader target's list every file its shaders ever included, so one gone
+# since, as a header renamed, had make compile them anew at every build, and each node of
+# them wait for it. A list naming such a file goes, and make takes the dependencies from
+# the depfiles again.
+file(GLOB shader_lists ${CMAKE_BINARY_DIR}/CMakeFiles/*_spirv.dir/compiler_depend.internal)
+foreach(shader_list IN LISTS shader_lists)
+  file(STRINGS ${shader_list} includes REGEX "^ ")
+  list(REMOVE_DUPLICATES includes)
+  foreach(include IN LISTS includes)
+    string(STRIP "${include}" include)
+    if(NOT EXISTS "${include}")
+      get_filename_component(shader_target ${shader_list} DIRECTORY)
+      file(REMOVE ${shader_list} ${shader_target}/compiler_depend.make)
+      break()
+    endif()
+  endforeach()
+endforeach()
 
 # The baseclasses' triangle, with its shaders beside it, where it finds them (RP02).
 if(NOT VULPEN_EXPORT)
