@@ -921,6 +921,7 @@ top to 0.01 in a whole a seam wide -> 0.01
 (1, 65535, 1) -> 0.999
 (1, 65536, 1) -> 0.999
 (1, 7, 1) -> 0.666
+holds: the ends a drag stops at, in any length to 2,000 pixels, read back from the param's three decimals as they are, over 39 rows
 ~(0.009, 4, 6) -> 0.009
 ~(0.049, 4294967292, 4294967284) -> 0.049
 ~(0.127, 1946835484, 1305576656) -> 0.127

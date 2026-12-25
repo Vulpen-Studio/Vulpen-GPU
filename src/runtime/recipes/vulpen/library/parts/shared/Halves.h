@@ -152,19 +152,17 @@ ratio_at(const VP_VIEW::Rect &whole, glm::length_t along, float ratio, float at)
 // drag never hides a half, as a panel's close mark does, and its seam stays to drag
 // back; where two cells do not fit, the least share that keeps the seam. The split part
 // keeps its ratio so, and the docking part the panels it seats as it goes, alike, so
-// what a drag shows is what its let-go sets.
+// what a drag shows is what its let-go sets: each bound is a count of steps over them
+// all, the very number the param's three decimals read back as.
 inline float kept_open(float ratio, std::uint32_t whole, std::uint32_t cell) {
   const auto length = static_cast<std::int64_t>(whole);
   const std::int64_t room = length - std::min<std::int64_t>(seam_width, length);
   if (room <= 0)
     return ratio;
-  const float step = 1.0f / ratio_steps;
-  const float least = std::max(
-      step,
-      std::ceil(static_cast<float>(cell) / static_cast<float>(room) * ratio_steps) /
-          ratio_steps);
-  return least > 0.5f ? std::clamp(ratio, step, 1.0f - step)
-                      : std::clamp(ratio, least, 1.0f - least);
+  const float needs =
+      std::ceil(static_cast<float>(cell) / static_cast<float>(room) * ratio_steps);
+  const float least = needs > ratio_steps / 2.0f ? 1.0f : std::max(needs, 1.0f);
+  return std::clamp(ratio, least / ratio_steps, (ratio_steps - least) / ratio_steps);
 }
 
 // Whether a ratio leaves both halves room, a seam between them.

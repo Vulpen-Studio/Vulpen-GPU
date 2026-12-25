@@ -916,6 +916,19 @@ void cases(Bench &bench) {
 
   // A drag's ratio as the split and docking parts keep it, each side a cell of text.
   bench.sweep("Halves.h/kept_open", kept_open, domain::Share{});
+  bench.holds(
+      "Halves.h/kept_open",
+      "the ends a drag stops at, in any length to 2,000 pixels, read back from the "
+      "param's three decimals as they are",
+      [](std::uint32_t cell) {
+        for (std::uint32_t whole = 1; whole <= 2000; ++whole)
+          for (const float end : {0.0f, 1.0f}) {
+            const float kept = kept_open(end, whole, cell);
+            if (std::stof(std::format("{:.3f}", kept)) != kept)
+              return false;
+          }
+        return true;
+      });
 }
 
 } // namespace VP::bench
