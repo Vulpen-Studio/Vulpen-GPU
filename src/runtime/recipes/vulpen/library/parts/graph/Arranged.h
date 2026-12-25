@@ -34,13 +34,11 @@ constexpr std::string_view preview_key = "preview ";
 constexpr std::string_view color_key = "color "; // as an older graph kept a kind's color
 constexpr std::string_view kept_header =
     "# The graph editor's look at this view, which a restart keeps: each box placed by\n"
-    "# hand, from the graph's top left at zoom 1, or from the top left of the boxes\n"
-    "# inside the box holding it, and each box made larger by hand, as wide and as tall\n"
-    "# in pixels at zoom 1; and while a box shows a preview under its rows, how tall "
-    "its\n"
-    "# rows and its preview are, where a person made them taller or shorter. The graph\n"
-    "# part writes it as boxes move; delete it to lay the boxes out from the graph "
-    "again.\n"
+    "# hand, from the graph's top left at zoom 1, and each box made larger by hand, as\n"
+    "# wide and as tall in pixels at zoom 1; and while a box shows a preview under its\n"
+    "# rows, how tall its rows and its preview are, where a person made them taller or\n"
+    "# shorter. The graph part writes it as boxes move; delete it to lay the boxes out\n"
+    "# from the graph again.\n"
     "# What a box is colors it, as theme.ini says.\n";
 
 // What a person arranged, which the graph's .ini keeps through a restart: each box placed
@@ -50,25 +48,6 @@ struct Arranged {
   std::map<std::string, glm::ivec2, std::less<>> places;
   std::map<std::string, glm::ivec2, std::less<>> sizes;
   std::map<std::string, glm::ivec2, std::less<>> previews;
-};
-
-// The changes control with z takes back, a drag, a pull or an arrow's step each, as far
-// back as undo_room of them, so memory stays bounded (A03).
-constexpr std::size_t undo_room = 100;
-
-// What was arranged before a change, or after one taken back, with how many lines undo
-// could take back then (CommandPort::done), so control with z takes back whichever of
-// the boxes' change and a line came last.
-struct Placing {
-  Arranged arranged;
-  std::size_t lines = 0;
-};
-
-// What was arranged before each change, and after each change taken back, which control
-// with shift and z does again, the newest last; one an .ini.
-struct History {
-  std::vector<Placing> undone;
-  std::vector<Placing> redone;
 };
 
 // A line place <box> = x y, size <box> = width height or preview <box> = rows height,

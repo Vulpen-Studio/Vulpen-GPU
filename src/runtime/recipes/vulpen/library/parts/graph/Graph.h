@@ -15,7 +15,6 @@
 #include "runtime/Operator.h"
 #include "shared/Labels.h"
 #include "shared/PanZoom.h"
-#include "Arranged.h"
 #include "Boxes.h"
 #include "Code.h"
 #include "Covered.h"
@@ -23,6 +22,7 @@
 #include "Hover.h"
 #include "Layers.h"
 #include "Layout.h"
+#include "Places.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,22 +44,6 @@ namespace {
 
 // "His eyes were as a flame of fire, and on his head were many crowns; and he had a name
 // written, that no man knew, but he himself." Revelation 19:12
-
-// A box a drag on a corner pulls, as it was when the corner was pressed: its place, from
-// the graph's top left, its size, the least it may be and the size its rows need; and
-// where its rows end over a preview, and how tall they and the preview are as they start,
-// for a box showing one.
-struct Pulled {
-  std::size_t box = 0;
-  glm::ivec2 at{};
-  glm::ivec2 extent{};
-  glm::ivec2 least{};
-  glm::ivec2 natural{};
-  std::int32_t split = 0;
-  std::int32_t split_natural = 0;
-  std::int32_t rows_natural = 0;
-  std::int32_t preview_natural = 0;
-};
 
 // A box pressed: which, where the pointer was then, the boxes a drag moves, each with
 // where it was then, and whether it has been dragged, or is a press let go where it was;
@@ -163,7 +147,6 @@ private:
   void chain(VP::Bind &node);
   void key(VP::Cook &frame, std::string_view key);
   void show(std::string_view name);
-  void arrange(VP::Cook &frame, const std::filesystem::path &beside);
   void build(VP::FilePort &files,
              const VP::View *edited,
              const VP::View *flat,
@@ -198,13 +181,10 @@ private:
   void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
   void drag(glm::vec2 to);
   void pull(glm::vec2 to);
-  void keep_preview(const Pulled &pulled, glm::ivec2 from, glm::ivec2 end, bool top);
   void move_divider(glm::vec2 to);
   void nudge(VP::Cook &frame, glm::ivec2 way);
-  void remember();
   void undo(VP::Cook &frame, bool again);
   void keep_places(VP::Cook &frame);
-  void place_all();
   void release(VP::Cook &frame, bool room);
   bool open(VP::Cook &frame, std::size_t at);
   void turn(VP::Cook &frame, float steps, glm::vec2 about);
@@ -229,9 +209,6 @@ private:
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
-  void save(VP::Cook &frame);
-  void keep(VP::FilePort &files);
-  void follow(VP::FilePort &files);
   void set_previewed(std::vector<std::string> previewed);
   void follow_previews(VP::Cook &frame);
   void write(VP::Cook &frame, glm::uvec2 cell);
@@ -458,12 +435,8 @@ private:
   std::string _title; // a box's title as its width shows it, kept so a frame allocates
                       // none
   std::string _more;  // and a box's row standing for the rest, as it counts them
-  Arranged _arranged;
-  std::map<std::string, History, std::less<>> _histories; // by the .ini each changed
-  bool _saved = false;    // the .ini, since the last of the chain asked last
+  Places _places;     // where a person put the boxes, and the file keeping that
   std::size_t _lines = 0; // the lines undo could take back as this frame's cook began
-  std::string _ini;       // where the view shown keeps what is arranged; empty for none
-  bool _refused = false;  // its .ini holds a mistake, which no save writes over
   PanZoom _pan_zoom;
   float _home_zoom = 1.0f; // as near as home is, leave_share of which zooming out goes up
   float _drawn = 1.0f;     // the font's glyphs' zoom, cell over base wide, in _pan_zoom

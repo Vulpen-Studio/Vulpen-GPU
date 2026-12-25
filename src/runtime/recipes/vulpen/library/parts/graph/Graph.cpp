@@ -212,12 +212,15 @@ void Graph::cook(VP::Cook &frame) {
       show_view(frame.commands());
     show(shown);
   }
-  if (const VP::View *const view = frame.view(shown); folder || view)
-    arrange(frame,
-            folder ? std::filesystem::path(_relations->top) : view->file.parent_path());
-  else
-    arrange(frame, {});
-  follow(frame.files());
+  const VP::View *const beside = frame.view(shown);
+  if (_places.read(frame,
+                   folder   ? std::filesystem::path(_relations->top)
+                   : beside ? beside->file.parent_path()
+                            : std::filesystem::path())) {
+    _raised.clear();
+    _laid = false;
+  }
+  _places.follow(frame.files());
   follow_previews(frame);
   if (_held_select)
     select(frame.commands(), *std::exchange(_held_select, std::nullopt));
@@ -260,7 +263,7 @@ void Graph::cook(VP::Cook &frame) {
   const auto lay_out = [&] {
     if (room && (!_laid || cell != _laid_cell)) {
       lay_shows();
-      _layout.lay_out(_boxes, _arranged, _shows, cell);
+      _layout.lay_out(_boxes, _places.arranged(), _shows, cell);
       _laid = true;
       _laid_cell = cell;
     }
@@ -819,39 +822,6 @@ void Graph::show(std::string_view name) {
   _built_flat = nullptr;
 }
 
-// What the boxes shown keep in an .ini: a view's, beside its manifest, or a folder's, at
-// the top of its repository, as `.vulpen/` there, which every folder of the repository
-// shares, its boxes named by their paths; read again as what shows moves to another.
-// An .ini that holds a mistake is named in the log and kept as it is, so no save writes
-// over what a person typed; the graph then lays the boxes out from the graph alone.
-void Graph::arrange(VP::Cook &frame, const std::filesystem::path &beside) {
-  const std::filesystem::path folder = beside.empty() ? beside : beside / kept_folder;
-  if (const std::string ini =
-          folder.empty() ? std::string() : (folder / kept_file).string();
-      ini != _ini)
-    _ini = ini;
-  else
-    return;
-  _arranged = {};
-  _refused = false;
-  _raised.clear();
-  _laid = false;
-  const std::vector<std::string> kept =
-      folder.empty() ? std::vector<std::string>{} : frame.files().list(folder.string());
-  if (std::ranges::find(kept, kept_file) == kept.end())
-    return;
-  try {
-    _arranged = arranged_of(frame.files().read(_ini));
-  } catch (const std::runtime_error &mistake) {
-    _arranged = {};
-    _refused = true;
-    frame.log(VP::Level::error,
-              std::format("{}; the graph lays the boxes out from the graph alone, and "
-                          "keeps the file as it is",
-                          mistake.what()));
-  }
-}
-
 // A box pressed may be one the boxes no longer hold. A level shown anew starts at home,
 // and one still at home goes there again, as the relations arriving after its boxes may
 // widen it or order its columns anew. A folder always shows its own inside, as the
@@ -1395,8 +1365,8 @@ void Graph::drag(glm::vec2 to) {
     return;
   }
   if (!grab.moved) {
-    remember();
-    place_all();
+    _places.remember(_lines);
+    _places.hold(_boxes, placed);
   }
   grab.moved = true;
   const glm::vec2 moved = (to - grab.from) / _pan_zoom.zoom;
@@ -1407,7 +1377,7 @@ void Graph::drag(glm::vec2 to) {
   if (_shift)
     (std::abs(moved.x) >= std::abs(moved.y) ? by.y : by.x) = 0;
   for (const auto &[box, offset] : grab.moving)
-    _arranged.places.insert_or_assign(_boxes.boxes[box].name, offset + by);
+    _places.put(_boxes.boxes[box].name, offset + by);
   _laid = false; // so this frame shows them there
 }
 
@@ -1422,8 +1392,8 @@ void Graph::pull(glm::vec2 to) {
   Grab &grab = *_grab;
   const glm::bvec2 corner = *grab.corner;
   if (!grab.moved) {
-    remember();
-    place_all();
+    _places.remember(_lines);
+    _places.hold(_boxes, _layout.placed());
   }
   const glm::vec2 by = (to - grab.from) / _pan_zoom.zoom;
   const Pulled &first = grab.pulled.front();
@@ -1454,56 +1424,23 @@ void Graph::pull(glm::vec2 to) {
         end[axis] = std::max(end[axis], from[axis] + pulled.least[axis]);
     const std::string &name = _boxes.boxes[pulled.box].name;
     if (pulled.split < pulled.extent.y)
-      keep_preview(pulled, from, end, corner.y);
-    else if (end - from == pulled.natural)
-      _arranged.sizes.erase(name);
+      _places.share(name, pulled, from, end, corner.y, _laid_cell);
     else
-      _arranged.sizes.insert_or_assign(name, end - from);
+      _places.size(name, end - from, pulled.natural);
     if (corner.x || corner.y)
-      _arranged.places.insert_or_assign(name, from);
+      _places.put(name, from);
   }
   grab.moved = true;
   _laid = false;
 }
 
-// A box showing a preview, as a corner pulls it from one rect to another: a top corner
-// moves the top of its rows' part, a bottom one the bottom of its preview, so what lies
-// at the edge pulled grows. Its width is its own, previewing or not, kept with its size;
-// the heights of its rows and its preview are kept apart, so the box is as it was once
-// the preview goes. Each leaves the .ini where it is as the box starts.
-void Graph::keep_preview(const Pulled &pulled,
-                         glm::ivec2 from,
-                         glm::ivec2 end,
-                         bool top) {
-  const auto least = static_cast<std::int32_t>(preview_least * _laid_cell.y);
-  const std::int32_t total = end.y - from.y;
-  const std::int32_t below = pulled.extent.y - pulled.split;
-  const std::int32_t split = std::clamp(top ? total - below : pulled.split,
-                                        least_of(_laid_cell).y,
-                                        std::max(least_of(_laid_cell).y, total - least));
-  const std::string &name = _boxes.boxes[pulled.box].name;
-  const auto sized = _arranged.sizes.find(name);
-  const glm::ivec2 own(end.x - from.x,
-                       sized == _arranged.sizes.end() ? pulled.rows_natural
-                                                      : sized->second.y);
-  if (own == glm::ivec2(pulled.natural.x, pulled.rows_natural))
-    _arranged.sizes.erase(name);
-  else
-    _arranged.sizes.insert_or_assign(name, own);
-  if (const glm::ivec2 heights(split, total - split);
-      heights == glm::ivec2(pulled.split_natural, pulled.preview_natural))
-    _arranged.previews.erase(name);
-  else
-    _arranged.previews.insert_or_assign(name, heights);
-}
-
 // The divider over a box's preview follows the pointer, snapping to whole rows above it,
 // the box as tall as it was, so its rows' part and its preview share that: kept as
-// keep_preview keeps a pull. The box's place is its own, so no other box moves.
+// Places::share keeps a pull. The box's place is its own, so no other box moves.
 void Graph::move_divider(glm::vec2 to) {
   Grab &grab = *_grab;
   if (!grab.moved)
-    remember();
+    _places.remember(_lines);
   const Pulled &pulled = grab.pulled.front();
   const float wanted =
       static_cast<float>(pulled.split) + (to.y - grab.from.y) / _pan_zoom.zoom;
@@ -1512,7 +1449,12 @@ void Graph::move_divider(glm::vec2 to) {
   const glm::ivec2 from = pulled.at;
   Pulled shared = pulled;
   shared.split = split;
-  keep_preview(shared, from, from + pulled.extent, false);
+  _places.share(_boxes.boxes[pulled.box].name,
+                shared,
+                from,
+                from + pulled.extent,
+                false,
+                _laid_cell);
   grab.moved = true;
   _laid = false;
 }
@@ -1533,30 +1475,19 @@ void Graph::nudge(VP::Cook &frame, glm::ivec2 way) {
       });
   if (lead == _selection.rend())
     return;
-  remember();
-  place_all();
-  const glm::ivec2 at = _arranged.places.at(*lead);
+  _places.remember(_lines);
+  _places.hold(_boxes, placed);
+  const glm::ivec2 at = _places.arranged().places.at(*lead);
   glm::ivec2 by{};
   for (const int axis : {0, 1})
     if (way[axis] != 0)
       by[axis] = line_past(at[axis], way[axis]) - at[axis];
   for (const Box &box : _boxes.boxes)
-    if (const auto place = _arranged.places.find(box.name);
-        place != _arranged.places.end() && selected(box.name))
-      place->second += by;
+    if (selected(box.name))
+      _places.put(box.name, _places.arranged().places.at(box.name) + by);
   _laid = false;
   _at_home = false;
-  save(frame);
-}
-
-// Before a change of where the boxes are: the history of the .ini keeps what was
-// arranged, and what was taken back goes, as an editor's redo does.
-void Graph::remember() {
-  History &history = _histories[_ini];
-  history.undone.push_back({_arranged, _lines});
-  if (history.undone.size() > undo_room)
-    history.undone.erase(history.undone.begin());
-  history.redone.clear();
+  _places.save(frame);
 }
 
 // What was arranged before the last change, or with again the change taken back last,
@@ -1565,13 +1496,8 @@ void Graph::remember() {
 // or in the current view with no terminal, so a node the graph's Delete key took comes
 // back as a box moved does.
 void Graph::undo(VP::Cook &frame, bool again) {
-  History &history = _histories[_ini];
-  std::vector<Placing> &from = again ? history.redone : history.undone;
-  std::vector<Placing> &to = again ? history.undone : history.redone;
   const std::size_t lines = frame.commands().done();
-  const bool line = again ? from.empty() || from.back().lines > lines
-                          : lines > 0 && (from.empty() || from.back().lines < lines);
-  if (line) {
+  if (_places.line_last(again, lines)) {
     const std::vector<VP::Usage> usages = frame.commands().usages();
     const bool typed =
         std::ranges::find(usages, "type <value>...", &VP::Usage::usage) != usages.end();
@@ -1582,13 +1508,11 @@ void Graph::undo(VP::Cook &frame, bool again) {
                                         : std::format("{}: {}", now, word));
     return;
   }
-  if (from.empty() || _grab)
+  if (_grab || !_places.take_back(again, lines))
     return;
-  to.push_back({std::exchange(_arranged, std::move(from.back().arranged)), lines});
-  from.pop_back();
   _laid = false;
   _at_home = false;
-  save(frame);
+  _places.save(frame);
 }
 
 // A switch of what shows, as extras, moves no box: each box shown is placed where it
@@ -1599,17 +1523,9 @@ void Graph::undo(VP::Cook &frame, bool again) {
 void Graph::keep_places(VP::Cook &frame) {
   if (!_laid || _boxes.boxes.empty() || _layout.placed().size() != _boxes.boxes.size())
     return;
-  place_all();
+  _places.hold(_boxes, _layout.placed());
   _at_home = false;
-  save(frame);
-}
-
-// Every box where it shows now, unless it was placed already, so a box moved moves no
-// other.
-void Graph::place_all() {
-  const std::span<const Placed> placed = _layout.placed();
-  for (std::size_t at = 0; at < placed.size(); ++at)
-    _arranged.places.try_emplace(_boxes.boxes[at].name, placed[at].at);
+  _places.save(frame);
 }
 
 // A box dragged is saved at once. A select box selects what it touches. A box pressed
@@ -1626,7 +1542,7 @@ void Graph::release(VP::Cook &frame, bool room) {
   const Grab grab = *std::exchange(_grab, std::nullopt);
   if (grab.moved) {
     _at_home = false; // so the boxes a person arranged stay where they see them
-    save(frame);
+    _places.save(frame);
     return;
   }
   if (grab.corner || grab.divider)
@@ -2084,15 +2000,11 @@ void Graph::place(const VP::View *edited, const VP::View *flat) {
 // the graph lays them out alone again and shows them from home; the boxes of the other
 // levels the .ini keeps stay. Saved at once, and taken back by control with z, as a drag.
 void Graph::arrange_anew(VP::FilePort &files) {
-  remember();
-  for (const Box &box : _boxes.boxes) {
-    _arranged.places.erase(box.name);
-    _arranged.sizes.erase(box.name);
-    _arranged.previews.erase(box.name);
-  }
+  _places.remember(_lines);
+  _places.forget(_boxes);
   _laid = false;
   _homing = true;
-  keep(files);
+  _places.keep(files);
 }
 
 // Each box selected goes as a right press on it offers: remove, or for a view it hosts
@@ -2144,42 +2056,18 @@ void Graph::erase(VP::Cook &frame, bool force) {
   _grab.reset();
 }
 
-// A save the disk refuses is named in the log, and the graph goes on.
-void Graph::save(VP::Cook &frame) {
-  try {
-    keep(frame.files());
-  } catch (const std::runtime_error &failure) {
-    frame.log(VP::Level::error, failure.what());
-  }
-}
-
-// Whole, through the file port, which writes a temp file and renames it over the old
-// one (RA04). Throws naming a save the disk refuses.
-void Graph::keep(VP::FilePort &files) {
-  if (_ini.empty() || _refused)
-    return;
-  files.save(_ini, text_of(_arranged));
-  _saved = true;
-}
-
 const std::string &Graph::ini() const {
-  return _ini;
+  return _places.ini();
 }
 
 bool Graph::saved() {
-  return std::exchange(_saved, false);
+  return _places.saved();
 }
 
-// What another graph saved of the file this one shows, laid out anew. Its own steps on
-// the file go, since taking one back would take back what the other graph moved too.
+// What another graph saved of the file this one shows, laid out anew.
 void Graph::take(std::string_view text) {
-  try {
-    _arranged = arranged_of(text);
-  } catch (const std::runtime_error &) {
-    return; // a mistake the graph that saved it refused too
-  }
-  _histories.erase(_ini);
-  _laid = false;
+  if (_places.take(text))
+    _laid = false;
 }
 
 // A save by any graph of the chain reaches the others showing that file, read once as it
@@ -2202,36 +2090,6 @@ void Graph::share(VP::Cook &frame) {
       frame.log(VP::Level::error, failure.what());
     }
   }
-}
-
-// A rename of the frame before, of a node's folder or of a file in one, renames its box
-// and the boxes inside it (RV08), so where a person put them stays theirs, and the file
-// keeps that: a node by its name, a file as node/file, the view's own as /file.
-void Graph::follow(VP::FilePort &files) {
-  if (_ini.empty() || _refused || files.moved().empty())
-    return;
-  const std::filesystem::path top =
-      std::filesystem::path(_ini).parent_path().parent_path();
-  const auto key = [](const std::filesystem::path &path, bool file) {
-    std::string name;
-    for (const std::filesystem::path &part : file ? path.parent_path() : path)
-      name.append(name.empty() ? "" : ".").append(part.string());
-    return file ? std::format("{}/{}", name, path.filename().string()) : name;
-  };
-  bool any = false;
-  for (const VP::Moved &moved : files.moved()) {
-    const std::filesystem::path from =
-        std::filesystem::path(moved.from).lexically_relative(top);
-    const std::filesystem::path to =
-        std::filesystem::path(moved.to).lexically_relative(top);
-    if (moved.to.empty() || from.empty() || to.empty() || *from.begin() == ".." ||
-        *to.begin() == "..")
-      continue;
-    for (const bool file : {false, true})
-      any = renamed(_arranged, key(from, file), key(to, file)) || any;
-  }
-  if (any)
-    keep(files);
 }
 
 // The previews param as bind reads it, and the node each entry is of, which each box
