@@ -6,10 +6,14 @@ growing (A03): memory, GPU memory, threads, open files, and the modules it maps.
 
 --minutes runs the wave example headless and unpaced, and the triangle example in a
 window where a display exists, sampling both every 10 s; it writes what it saw to
-docs/statistics/soak.md (RD01). --swaps needs a live build: it saves a shader, a module
-and the manifest of the wave example in turn, without changing them, and samples after
-each swap, or after the manifest is read again, which builds nothing. --windows needs one too, and a display: a copy of the triangle view loses its
-draw and gets it back through its manifest, so the window closes and opens each time.
+docs/statistics/soak.md (RD01). With --view it runs the views named instead, headless at
+--fps, as a soak of hours beside a person's own work, and --samples keeps each sample as
+it is taken, so a run cut short still tells; soak.md stays the nightly's. --swaps needs
+a live build: it saves a shader, a module and the manifest of the wave example in turn,
+without changing them, and samples after each swap, or after the manifest is read again,
+which builds nothing. --windows needs one too, and a display: a copy of the triangle
+view loses its draw and gets it back through its manifest, so the window closes and
+opens each time.
 --children hosts the wave example in the CLI and drops it again, through the terminal.
 --cycles needs a display: the CLI hosts the triangle example, whose window opens, turns
 vsync off and on and fills its monitor and back, each making the swapchain anew, then
@@ -23,8 +27,8 @@ server of its own, Xvfb, so a window opens on no person's desktop and no composi
 theirs reads it. It fails where the kernel ended anything in the box for memory.
 
 Usage: python3 src/tools/tests/soak.py VULPEN [--sealed]
-         (--minutes N | --swaps N [--races-only] | --windows N | --children N |
-          --cycles N)
+         (--minutes N [--view VIEW.vlp]... [--fps N] [--samples FILE.csv] |
+          --swaps N [--races-only] | --windows N | --children N | --cycles N)
   --races-only  judge what the run prints, not what it holds: a sanitizer's memory grows
 """
 import argparse
@@ -42,6 +46,7 @@ from pathlib import Path
 from harness import EXAMPLES, PROBLEM, ROOT, display, environment
 
 SAMPLE_INTERVAL = 10  # seconds
+VIEW_SIZE = "1280x800"  # the frame of a view --view names, as it opens no window
 WARM_UP = 0.2  # of the samples, left out while caches and pools fill
 # Growth past this between the first and the last third of the samples counts as a leak.
 ALLOWED = {"memory KiB": 1024, "GPU MiB": 1, "threads": 0, "files": 0, "modules": 0}
@@ -185,19 +190,29 @@ def growth(samples: list[dict[str, int]]) -> list[str]:
     return found
 
 
-def soak(vulpen: str, minutes: float) -> None:
-    runs = {"wave": Run(vulpen, [WAVE / "view.vlp", "--fps", 0], headless=True)}
-    if display():
-        runs["triangle"] = Run(vulpen, [TRIANGLE / "view.vlp"], headless=False)
+def soak(vulpen: str, minutes: float, views: list[Path], fps: int, kept: str) -> None:
+    runs = {view.resolve().parent.name: Run(
+        vulpen, [view, "--fps", fps, "--size", VIEW_SIZE], headless=True) for view in views}
+    if not views:
+        runs["wave"] = Run(vulpen, [WAVE / "view.vlp", "--fps", 0], headless=True)
+        if display():
+            runs["triangle"] = Run(vulpen, [TRIANGLE / "view.vlp"], headless=False)
     samples: dict[str, list[dict[str, int]]] = {name: [] for name in runs}
-    end = time.monotonic() + minutes * 60
-    while time.monotonic() < end:
-        time.sleep(SAMPLE_INTERVAL)
-        for name, one in runs.items():
-            samples[name].append(one.sample())
-    for one in runs.values():
+    start = time.monotonic()
+    with open(kept, "w", buffering=1, encoding="utf-8") as rows:  # a line at a time
+        rows.write(",".join(["seconds", "view", *ALLOWED]) + "\n")
+        while (now := time.monotonic() - start) < minutes * 60:
+            time.sleep(SAMPLE_INTERVAL)
+            if any(one.process.poll() is not None for one in runs.values()):
+                break
+            for name, one in runs.items():
+                samples[name].append(one.sample())
+                rows.write(",".join([f"{now:.0f}", name, *(
+                    str(samples[name][-1].get(key, "")) for key in ALLOWED)]) + "\n")
+    # One that ended early last, as its stop says so and ends this run too.
+    for one in sorted(runs.values(), key=lambda one: one.process.poll() is not None):
         one.stop()
-    if not os.environ.get(SEALED):  # the nightly's own numbers, on its own driver
+    if not views and not os.environ.get(SEALED):  # the nightly's own, on its own driver
         write(minutes, samples)
     judge({name: (samples[name], one.problems) for name, one in runs.items()})
 
@@ -373,6 +388,9 @@ def main() -> None:
     mode.add_argument("--windows", type=int)
     mode.add_argument("--children", type=int)
     mode.add_argument("--cycles", type=int)
+    parser.add_argument("--view", type=Path, action="append", default=[])
+    parser.add_argument("--fps", type=int, default=60)
+    parser.add_argument("--samples", default=os.devnull)
     parser.add_argument("--races-only", action="store_true")
     parser.add_argument("--sealed", action="store_true")
     options = parser.parse_args()
@@ -382,7 +400,8 @@ def main() -> None:
 
     def run() -> None:
         if options.minutes:
-            soak(options.vulpen, options.minutes)
+            soak(options.vulpen, options.minutes, options.view, options.fps,
+                 options.samples)
         elif options.windows:
             windows(options.vulpen, options.windows)
         elif options.children:
