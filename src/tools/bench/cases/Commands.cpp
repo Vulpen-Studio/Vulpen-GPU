@@ -176,6 +176,9 @@ public:
   void write(std::string_view name) override {
     asked.push_back(std::format("write {}", shown(name)));
   }
+  bool unread(std::string_view) override {
+    return false;
+  }
   std::vector<std::string> names() override {
     return game_hosted ? std::vector<std::string>{"", "game"}
                        : std::vector<std::string>{""};

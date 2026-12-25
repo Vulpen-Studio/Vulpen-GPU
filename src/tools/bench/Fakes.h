@@ -760,6 +760,9 @@ public:
     return {};
   }
   void write(std::string_view) override {}
+  bool unread(std::string_view) override {
+    return false;
+  }
   std::vector<std::string> names() override {
     return {};
   }

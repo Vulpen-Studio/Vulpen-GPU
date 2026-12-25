@@ -39,6 +39,10 @@ public:
   // typed changed it, so its file shows each change; an app's and the library's views
   // stay as their files have them.
   virtual void write(std::string_view name) = 0;
+  // Whether the view's manifest changed on disk since vulpen read or wrote it, so a write
+  // would lose what it holds now: write refuses it, and undo, which writes what it
+  // brings back.
+  virtual bool unread(std::string_view name) = 0;
   // Every view hosted, by the name a line addresses it with, the host's first.
   virtual std::vector<std::string> names() = 0;
   // A project's files that differ from what it kept as it was hosted or last saved, by

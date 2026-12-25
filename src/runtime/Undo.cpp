@@ -124,13 +124,21 @@ std::vector<std::string> changed_in(const std::vector<Item> &was,
   return names;
 }
 
+// Whether the two views host the same views, by name and file.
+bool same_hosts(const View &one, const View &other) {
+  return std::ranges::equal(
+      one.children, other.children, [](const Child &mine, const Child &theirs) {
+        return mine.name == theirs.name && mine.file == theirs.file;
+      });
+}
+
 std::vector<std::string> changed_items(const View &was, const View &is) {
   std::vector<std::string> items;
   for (const std::string &node : changed_in(was.nodes, is.nodes))
     items.push_back("node " + node);
   for (const std::string &connection : changed_in(was.connections, is.connections))
     items.push_back("connection " + connection);
-  if (was.children != is.children)
+  if (!same_hosts(was, is))
     items.emplace_back("the views it hosts");
   return items;
 }
@@ -238,17 +246,19 @@ void put_back(std::vector<Item> &now,
   }
 }
 
-// What a step changed of an app's view, from is back to was, made on the view as later
-// lines left it: as the ide holds every desk's layout, a step in one desk takes back
-// nothing of another's, nor what lines moved only where a person looks.
+// What a step changed of a view, from is back to was, made on the view as later changes
+// left it: as the ide holds every desk's layout, a step in one desk takes back nothing of
+// another's, nor what lines moved only where a person looks; and as a person or another
+// program writes a project's manifest beside vulpen, or a node of it sends lines, a step
+// takes back nothing of theirs.
 void bring_back(View &now, const View &was, const View &is, const Later &later) {
   put_back(now.nodes, was.nodes, is.nodes, later);
   put_back(now.connections, was.connections, is.connections, later);
-  if (was.children != is.children && !later("hosts"))
+  if (!same_hosts(was, is) && !later("hosts"))
     now.children = was.children;
 }
 
-// What a line changed of an app's view, as bring_back passes it over: each node it
+// What a change made of a view, as bring_back passes it over: each node it
 // added, took, moved or changed more than in its params, each param of a node it changed
 // otherwise, each connection, and the views it hosts.
 std::vector<std::string> items_changed(const View &was, const View &is) {
@@ -270,7 +280,7 @@ std::vector<std::string> items_changed(const View &was, const View &is) {
   }
   for (const std::string &name : changed_in(was.connections, is.connections))
     items.push_back("connection " + name);
-  if (was.children != is.children)
+  if (!same_hosts(was, is))
     items.emplace_back("hosts");
   return items;
 }
@@ -492,7 +502,7 @@ void Undo::drop() {
   if (_step && _port.keeping())
     for (const Step::Viewed &viewed : _step->views)
       if (const View *const found = _views.find(viewed.name))
-        stamp(viewed.name, viewed.project, viewed.before, *found);
+        stamp(viewed.name, viewed.before, *found);
   _step.reset();
 }
 
@@ -529,7 +539,7 @@ void Undo::note(std::string_view name,
                 const View &after) {
   if (!_step) {
     if (!_restoring && _port.keeping())
-      stamp(name, project, before, after);
+      stamp(name, before, after);
     return;
   }
   if (std::ranges::none_of(
@@ -538,12 +548,10 @@ void Undo::note(std::string_view name,
         {.name = std::string(name), .project = project, .before = before});
 }
 
-// Each item of an app's view a line no step keeps changed, by when: a step that ran
-// before it leaves the item as that line left it, at undo and at redo alike, as the log
-// keeps that line (V08). A project comes back whole, as the step left it.
-void Undo::stamp(std::string_view view, bool project, const View &was, const View &is) {
-  if (project)
-    return;
+// Each item of a view that a line no step keeps changed, or a manifest read again, by
+// when: a step that ran before it leaves the item as that left it, at undo and at redo
+// alike, as the log keeps that line (V08) and the file that text (RA04).
+void Undo::stamp(std::string_view view, const View &was, const View &is) {
   const std::uint64_t now = ++_moment;
   for (const std::string &item : items_changed(was, is))
     _later.insert_or_assign(std::format("{}\n{}", view, item), now);
@@ -566,7 +574,7 @@ void Undo::keep_apart(Step &step) {
         step.apart.push_back(viewed.name);
         View was = viewed.before;
         was.children = found->children;
-        stamp(viewed.name, false, was, *found);
+        stamp(viewed.name, was, *found);
       }
 }
 
@@ -578,18 +586,6 @@ void Undo::forget_stamps() {
       first = std::min(first, step.moment);
   std::erase_if(_later, [&](const auto &each) { return each.second <= first; });
 }
-
-namespace {
-
-// Whether the two views host the same views, by name and file.
-bool same_hosts(const View &one, const View &other) {
-  return std::ranges::equal(
-      one.children, other.children, [](const Child &mine, const Child &theirs) {
-        return mine.name == theirs.name && mine.file == theirs.file;
-      });
-}
-
-} // namespace
 
 // What the line changed, as it left it. A project counts, and so does an app's view the
 // line named, as a line to the ide changes the ide; another app's view counts only while
@@ -1097,6 +1093,14 @@ void Undo::files_first(Step &step, bool again) {
 // undo takes them back last first and redo makes them again first first: a file saved
 // and then renamed in one line is looked for under its new name.
 void Undo::check(const Step &step, bool again) {
+  // A hosted project's manifest is its view's (kept_by_view), which lacks what a person
+  // wrote there till a live build has it read again.
+  for (const Step::Viewed &viewed : step.views)
+    if (viewed.project && _views.unread(viewed.name))
+      fail("{} changed since vulpen read it, and {} would lose that change; nothing "
+           "changed",
+           _views.find(viewed.name)->file.string(),
+           again ? "redo" : "undo");
   check_paths(step, again);
   for (std::size_t index = 0; index < step.changes.size(); ++index)
     check_kept(step, again ? index : step.changes.size() - 1 - index, again);
@@ -1332,12 +1336,13 @@ void Undo::remove_tree(const std::filesystem::path &path) {
 // The parts' answers first, the latest first, then the line's own change, and redo the
 // other way, as each was recorded from just before it. Within each, the apps first, as
 // they host the projects, so a view the line closed is hosted again before its own state
-// comes back. A project comes back whole; an app's view the line
-// named only in what the step changed, as the ide holds every desk's layout, which lines
-// in other desks change too; another app's view only in what it hosts. To check, each
-// is built and none taken, so one that would not unfold, as an app's view brought back
-// item by item never was, refuses before anything changes (A02): each from what the
-// record before it of the same view left, as the views are replaced in turn.
+// comes back. A project comes back whole while nothing but its steps changed it; one
+// something else changed since, as a node of it by its lines or a person by hand in its
+// manifest, and an app's view the line named, as the ide, which holds every desk's
+// layout, only in what the step changed; another app's view only in what it hosts. To
+// check, each is built and none taken, so one that would not unfold, as an app's view
+// brought back item by item never was, refuses before anything changes (A02): each from
+// what the record before it of the same view left, as the views are replaced in turn.
 void Undo::restore_views(const Step &step, bool again, bool check) {
   std::map<std::string, View, std::less<>> checked;
   for (std::size_t at = 0; at <= step.answers; ++at)
@@ -1348,19 +1353,17 @@ void Undo::restore_views(const Step &step, bool again, bool check) {
             viewed.project != project || !found || (again && !viewed.after))
           continue;
         const View &to = again ? *viewed.after : viewed.before;
+        const View &from = again || !viewed.after ? viewed.before : *viewed.after;
         const auto left = checked.find(viewed.name);
         View back = left != checked.end() ? left->second : *found;
         if (!viewed.whole)
           back.children = to.children;
-        else if (viewed.project || !viewed.after)
+        else if (!viewed.after || (viewed.project && back == from))
           back = to;
         else
-          bring_back(back,
-                     to,
-                     again ? viewed.before : *viewed.after,
-                     [&](std::string_view item) {
-                       return stamped(viewed.name, item, viewed.moment);
-                     });
+          bring_back(back, to, from, [&](std::string_view item) {
+            return stamped(viewed.name, item, viewed.moment);
+          });
         if (!check) {
           _views.replace(viewed.name, std::move(back));
           continue;

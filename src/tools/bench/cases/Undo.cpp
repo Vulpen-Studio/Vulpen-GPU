@@ -227,6 +227,9 @@ public:
     return {};
   }
   void write(std::string_view) override {}
+  bool unread(std::string_view) override {
+    return false;
+  }
   std::vector<std::string> names() override {
     return {"", "ide", "wave", "tri"};
   }
@@ -1013,7 +1016,7 @@ void cases(Bench &bench) {
   // A line no step keeps that the log keeps, as a part's own, changed what a step before
   // it changed: undo and redo leave that as the line left it, as a replay of the log
   // would (V08). One before the step, an undo's answer, which no log keeps, and undo's
-  // own changes leave nothing so, and a project comes back whole, as its step left it.
+  // own changes leave nothing so. A project's counts as an app's (F-429).
   bench.check("Undo.cpp/a later line no step keeps", [](Rows &rows) {
     for (const auto &[said, view, lines] :
          std::vector<std::tuple<std::string_view,

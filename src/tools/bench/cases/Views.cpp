@@ -11,6 +11,8 @@
 
 #include <cstdint>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -206,17 +208,15 @@ std::string framed_views(Views &views) {
 // twin and its points, ray-cubes and the fail-loud view, each followed by what a run
 // does before a frame (Runtime::prepare): the rebuild, the pull with what the frame
 // before read, and the passes gathered; a row each, with the views and the passes, and
-// the lines the log kept at level, from warn up. A line starting with # is
-// the bench's own, between two frames: "#unread view/node/port" says that input read
-// nothing the frame before (Cook::unread), "#read" takes that back, and
-// "#wake view/node/port" says it read as this frame cooks, then wakes the views, each as
-// its schedule would cook (Views::wake), naming those that woke; "#write file text"
-// writes a file of the folder, as an editor does; "#reload view" is what a live build
-// reloads, the view the build tree mirrors by that name; "#hold view/node what" says a
-// node of that view holds work, as an editor its unsaved file (Commands::hold), which
-// the next line sees, as a hold lasts the frame after the one it was made in; and
-// "#terminal", "#image", "#alone", "#connections", "#connect", "#restart" and "#aside",
-// as each says where it is read.
+// the lines the log kept at level, from warn up. A line starting with # is the bench's
+// own, between two frames: "#unread view/node/port" says that input read nothing the
+// frame before (Cook::unread), and "#read" takes that back; "#write file text" writes a
+// file of the folder, as an editor does, and "#text file" says what one holds; "#reload
+// view" is what a live build reloads, the view the build tree mirrors by that name;
+// "#hold view/node what" says a node of that view holds work, as an editor its unsaved
+// file (Commands::hold), which the next line sees, as a hold lasts the frame after the
+// one it was made in; and "#wake", "#terminal", "#image", "#alone", "#connections",
+// "#connect", "#restart" and "#aside", as each says where it is read.
 void framed(Rows &rows,
             const std::vector<std::string> &tree,
             const std::vector<std::string_view> &lines,
@@ -327,6 +327,8 @@ void framed(Rows &rows,
         }
         return said.empty() ? " -> none" : said;
       } else if (line.starts_with("#wake ")) {
+        // "#wake view/node/port": that input read as this frame cooks, then the views
+        // woken, each as its schedule would cook (Views::wake), naming those that woke.
         unread.erase(std::string(line.substr(6)));
         Views &views = *run->views;
         ViewLookup &lookup = views;
@@ -342,6 +344,9 @@ void framed(Rows &rows,
         const std::string_view rest = line.substr(7);
         const std::size_t space = rest.find(' ');
         Files::save(folder / rest.substr(0, space), rest.substr(space + 1));
+      } else if (line.starts_with("#text ")) {
+        std::ifstream file(folder / line.substr(6), std::ios::binary);
+        return " -> " + escaped(std::string(std::istreambuf_iterator(file), {}));
       } else if (line.starts_with("#terminal ")) {
         // "#terminal view/node": that node reads the terminal, which lasts as a hold.
         const std::size_t slash = line.find('/');
@@ -856,6 +861,38 @@ void cases(Bench &bench) {
             "#reload triangle",
             "#reload wave"});
   });
+  // A project's manifest written by hand after a line: undo of the line is refused till
+  // it is read again, and then leaves what the hand wrote, a node and a param, as redo
+  // does; a param the hand set over the line's stays the hand's (F-428, RA04).
+  bench.check("Views.cpp/frames, undo beside a manifest written by hand", [](Rows &rows) {
+    const auto written = [](std::string_view params, std::string_view more) {
+      return std::format("#write triangle/view.vlp [manifest]\nversion = 1\n\n"
+                         "[node \"triangle\"]\nvertex_count = 3\n{}{}",
+                         params,
+                         more);
+    };
+    const std::string before = written("param = frames_per_turn=600\n", "");
+    const std::string beside =
+        written("param = frames_per_turn=300\nparam = hand=1\n", "\n[node \"extra\"]\n");
+    const std::string over = written("param = frames_per_turn=900\n", "");
+    framed(rows,
+           {},
+           {before,
+            "view add raster ../triangle/view.vlp",
+            "raster: param set triangle frames_per_turn 300",
+            beside,
+            "raster: undo",
+            "#text triangle/view.vlp",
+            "#reload triangle",
+            "raster: undo",
+            "#text triangle/view.vlp",
+            "raster: redo",
+            "#text triangle/view.vlp",
+            over,
+            "#reload triangle",
+            "raster: undo",
+            "#text triangle/view.vlp"});
+  });
   // An app's manifest read again: the view as it ran from the file read before, as
   // lines over the file as it is now, reloaded by the name the apps build by. A node gone
   // took a reader of ab in its place, and the file changed cd beside it, as by hand: cd
@@ -999,6 +1036,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, the last node reading the terminal",
                                "Views.cpp/frames, a forced close refused",
                                "Views.cpp/frames, a reload after a live build",
+                               "Views.cpp/frames, undo beside a manifest written by hand",
                                "Views.cpp/frames, an app's manifest read again",
                                "Views.cpp/frames, apps alone and pictures of a person's",
                                "Views.cpp/frames, images shown and cleared",

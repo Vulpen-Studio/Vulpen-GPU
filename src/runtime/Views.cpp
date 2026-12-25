@@ -1040,6 +1040,7 @@ void Views::read_again(Hosted &hosted, std::string_view unsaved) {
   auto view = std::make_unique<View>(read(_wiring.log, hosted.current().file));
   auto flat = flat_of(*view, _recipes);
   auto as_read = std::make_unique<View>(*view);
+  const View before = hosted.current();
   std::unique_ptr<View> was = std::exchange(hosted.edited, std::move(view));
   std::unique_ptr<View> was_flat = std::exchange(hosted.edited_flat, std::move(flat));
   try {
@@ -1056,6 +1057,8 @@ void Views::read_again(Hosted &hosted, std::string_view unsaved) {
     throw;
   }
   hosted.as_read = std::move(as_read);
+  // What was written there is no step's, so undo of an earlier line leaves it (RA04).
+  _steps->note(hosted.name, project(before), before, hosted.current());
 }
 
 const View *Views::find(std::string_view name) {
@@ -1438,8 +1441,7 @@ void Views::save(Hosted &hosted) {
 // the view does not, which a write would silently lose.
 void Views::write(Hosted &hosted) {
   const View &view = hosted.current();
-  std::error_code missing;
-  if (std::filesystem::exists(view.file, missing) && stamp(view.file) != hosted.read)
+  if (unread(hosted.name))
     fail("{} changed since vulpen read it, and a save would lose that change; "
          "move the file aside to save over it",
          view.file.string());
@@ -1461,6 +1463,15 @@ void Views::write(std::string_view name) {
   } catch (const std::runtime_error &failure) {
     _wiring.log.write(Level::error, Tag::run, failure.what());
   }
+}
+
+bool Views::unread(std::string_view name) {
+  const Hosted *const found = hosted(name);
+  if (!found)
+    return false;
+  const std::filesystem::path &file = found->current().file;
+  std::error_code missing;
+  return std::filesystem::exists(file, missing) && stamp(file) != found->read;
 }
 
 std::vector<std::string> Views::names() {

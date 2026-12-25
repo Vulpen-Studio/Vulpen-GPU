@@ -170,6 +170,7 @@ private:
   void refusing(std::string_view from, std::string_view name);
   void check(std::string_view name, const View &view) override;
   void write(std::string_view name) override;
+  bool unread(std::string_view name) override;
   std::vector<std::string> names() override;
   std::vector<std::string> unkept(std::string_view name) override;
   void put_back(std::string_view name) override;
