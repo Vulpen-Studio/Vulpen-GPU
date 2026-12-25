@@ -20,7 +20,7 @@
 
 <p align="center">
   <b><br />Write C++ and GLSL side by side. Wire them as a graph. Change them while they run.</b><br />
-  A Vulkan engine for real-time visuals and GPU compute, whose programs are nodes and connections. Running on Linux and Windows. For game developers, graphics programmers, artists making live visuals, researchers running simulations, and students learning how the GPU works.
+  A platform for GPU programs on Vulkan, for real-time graphics and compute alike. A program is raw C++ and GLSL that share names, structs and buffers, wired as nodes in a small manifest. It is plain text and every action is a command, so a project lives in git, runs with or without a window, and is scripted, replayed and tested with no GPU at all. For games, simulations and live visuals, on Linux and Windows.
 </p>
 
 <p align="center">
@@ -56,11 +56,12 @@
 - **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
 - **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs. [More below](#fractal-development).
 - **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels.
+- **Plain text on open standards.** A project is a manifest and folders of C++20 and GLSL on Vulkan 1.1, so it diffs, reviews and merges like any other code. The host's own compiler builds the C++, and glslang the shaders.
 - **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe you can drop into any project.
 - **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
 - **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, replay a saved session.
 - **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
-- **Exportable.** `view export` builds a project as a program of its own, for Linux or Windows; its players get none of its source code. Android soon.
+- **Exportable.** `view export` builds a project as a program of its own, for Linux or Windows; its players get none of its source code.
 - **Extensive logging.** Every run's log names the machine and its GPU driver. A failed run leaves its last lines and a session to replay; a crash leaves its stack as well.
 - **Broad hardware support.** Vulkan 1.1 and up: x64 and ARM64 processors on Linux, x64 on Windows, NVIDIA and AMD graphics cards, and even the CPU alone, with no graphics card, through lavapipe.
 - **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
@@ -279,9 +280,16 @@ The tests run headless, and on lavapipe the `wave` golden reads the same on ever
 
 [Principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md) decide every design; the [include map](docs/architecture/include-map.md) is the engine on one page. [Statistics](docs/statistics) keep the line counts, start-up times and soak results.
 
+## Upstream
+
+Vulpen stays with GLSL and carries its share of it. It hands every buffer to its shaders as a device address (`GL_EXT_buffer_reference`), and what that work finds in the compiler is reported and fixed in [glslang](https://github.com/KhronosGroup/glslang), the Khronos reference front end for GLSL and the compiler Vulpen builds its shaders with. As of December 2026, one fix is merged and six are in review:
+
+- Merged: [#4594](https://github.com/KhronosGroup/glslang/pull/4594), a write to a readonly member through a buffer reference is refused.
+- In review: [#4595](https://github.com/KhronosGroup/glslang/pull/4595), [#4597](https://github.com/KhronosGroup/glslang/pull/4597), [#4598](https://github.com/KhronosGroup/glslang/pull/4598), [#4599](https://github.com/KhronosGroup/glslang/pull/4599), [#4600](https://github.com/KhronosGroup/glslang/pull/4600) and [#4601](https://github.com/KhronosGroup/glslang/pull/4601): constant buffer references, `+=` and `-=` on a reference, 64-bit offsets, bools in blocks, and unsized arrays that are not last.
+
 ## Versions
 
-Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
+Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. By [principle](docs/architecture/principles.md), a change keeps what a project touches as it was wherever it reasonably can. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
 
 <img src="docs/images/strip-closing.png" alt="Game of Life's cells round a sphere, rising like a horizon" width="100%" />
 
