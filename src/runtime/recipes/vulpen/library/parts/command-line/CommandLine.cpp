@@ -155,6 +155,8 @@ constexpr std::string_view unseen_mark = "*";
 constexpr std::string_view asks_mark = " (asks)";
 // Past the most bytes the line a problem's fix label begins takes, its rows are cut.
 constexpr std::size_t fix_most = 1000;
+// Seconds between two readings of the ids param's files, however often the view binds.
+constexpr double ids_every = 2.0;
 // What a right press on a tab opens, as menu.ini names its sections: a conversation's
 // lines, its #tag pressed, and the section of its kind for the terminal's own, its node
 // pressed. Its kind while its kind param names none is its recipe's name.
@@ -923,16 +925,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     _title = node.param<std::string>("title");
     // The files whose rows define IDs, as **V07**, from the node's folder, which a press
-    // on an ID opens at its row; read at the next cook.
-    _id_files.clear();
+    // on an ID opens at its row; read at the next cook where they are others than before.
+    std::vector<std::string> id_files;
     if (node.sets("ids")) {
       std::string files = node.param<std::string>("ids");
       std::ranges::replace(files, ',', ' ');
       for (const std::string_view file : VP::words_in(files))
-        _id_files.push_back(
+        id_files.push_back(
             (std::filesystem::path(node.folder()) / file).lexically_normal().string());
     }
-    _ids_read = false;
+    if (id_files != _id_files) {
+      _id_files = std::move(id_files);
+      _ids_read.reset();
+    }
+    _ids_due = true;
     // The least rows the field keeps, as a drag of the rule above it sets them.
     _least_rows = node.sets("rows") ? node.param<std::uint32_t>("rows") : 1;
     if (_least_rows == 0)
@@ -1221,7 +1227,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void in_window(VP::Cook &frame) {
     fit(0);
     _frame = frame.index();
-    if (!std::exchange(_ids_read, true))
+    // The same files are read again after a bind too, as they may hold other rows, but
+    // not at every edit of a drag, which binds the view anew each frame.
+    if (_ids_due && (!_ids_read || frame.seconds() - *_ids_read >= ids_every))
       read_ids(frame);
     const VP::View *const view = frame.view(_own_view);
     if (view) // as a line of this frame left its params, before it binds again
@@ -4144,6 +4152,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // the principles and requirements, so relations agrees; a file that cannot be read
   // warns, naming why (A02).
   void read_ids(VP::Cook &frame) {
+    _ids_due = false;
+    _ids_read = frame.seconds();
     _ids.clear();
     for (const std::string &file : _id_files) {
       std::string text;
@@ -5654,12 +5664,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Shift held, as the window says whatever part has the focus: the wheel scrolls across,
   // and a press stretches a selection.
   bool _shift_held = false;
-  // The IDs the ids param's files define, those files, and whether they were read since
-  // named; the reference the pointer is over, and the one a press began on.
+  // The IDs the ids param's files define, those files, when they were read last, none
+  // since they were named, and whether a bind came after; the reference the pointer is
+  // over, and the one a press began on.
   Ids _ids;
   CommandWords _command_words; // which a quoted line to type starts with
   std::vector<std::string> _id_files;
-  bool _ids_read = true;
+  std::optional<double> _ids_read;
+  bool _ids_due = false;
   Drafts _drafts;      // its tabs' words typed, a file each
   bool _fixes = false; // the first sticky word is a command, so a problem offers its fix
   std::string _status_words; // at the right of its line, as type status sent it

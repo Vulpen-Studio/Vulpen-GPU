@@ -1,5 +1,14 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/command-line/Canvas.h and src/runtime/recipes/vulpen/library/parts/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/parts/command-line/Field.h and src/runtime/recipes/vulpen/library/parts/command-line/Rows.h and src/runtime/recipes/vulpen/library/parts/command-line/Tabs.h, a call each (src/tools/bench/bench.py).
 
+## CommandLine.cpp/CommandLine::read_ids
+a file named -> ["warn: param ids: /node/one.md: cannot be read"]
+an edit the frame after -> []
+an edit then -> ["warn: param ids: /node/one.md: cannot be read"]
+another file named at once -> ["warn: param ids: /node/two.md: cannot be read"]
+no edit for long -> []
+no edit since -> []
+two seconds after the first reading -> ["warn: param ids: /node/one.md: cannot be read"]
+
 ## CommandLine.cpp/CommandLine::run_brought, a line typed
 ai #5 /stop -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
 begin ai #3 -> / / ai  / > 

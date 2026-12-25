@@ -17,7 +17,7 @@
 // The library's parts/command-line, as a terminal in a window holding the tabs of two
 // conversations beside its own: which tab a line brought from elsewhere runs in, and so
 // whose rows its answer joins. A slip there answers one conversation among another's
-// rows (F-404).
+// rows (F-404). And when it reads the files whose IDs it links again.
 
 namespace VP::bench {
 
@@ -141,6 +141,31 @@ void cases(Bench &bench) {
                             terminal.brought(type_begin, {"ai", std::string(chat), ""})));
           rows.row("the own tab -> " + terminal.brought(type_begin, {}));
         });
+
+  // The files its ids param names are read at once where they are others, and the same
+  // ones again after an edit, but at most every two seconds, as a drag edits each frame.
+  // They are missing here, so each reading of them warns.
+  bench.check("CommandLine.cpp/CommandLine::read_ids", [](Rows &rows) {
+    Seated terminal;
+    const auto framed = [&](std::string_view when, double seconds, bool bound) {
+      terminal.node.cook.clock = seconds;
+      terminal.node.cook.said.clear();
+      if (bound)
+        terminal.node.bound();
+      terminal.framed();
+      rows.row(
+          std::format("{} -> {}", when, show(terminal.node.cook.said, rows.names())));
+    };
+    terminal.node.bind.params.emplace_back("ids", "one.md");
+    framed("a file named", 1.0, true);
+    framed("an edit the frame after", 1.1, true);
+    framed("no edit since", 2.9, false);
+    framed("two seconds after the first reading", 3.0, false);
+    framed("no edit for long", 9.0, false);
+    framed("an edit then", 9.1, true);
+    terminal.node.bind.params.back().second = "two.md";
+    framed("another file named at once", 9.2, true);
+  });
 }
 
 } // namespace VP::bench
