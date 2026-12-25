@@ -7,11 +7,13 @@ takes none. Each run is the cli hosting the ide with no window (V07), at a windo
 in a theme of its own, from a copy of the repository, so no person's .vulpen/ arrangement
 shows and nothing the run saves reaches the tree. Each scene is lines a person could type
 (V06), sent on standard input; then the snapshot part saves the ide's window as a PNG. An
-animation joins pictures a run took into one animated PNG, and a row sets pictures side by
-side in one PNG. A picture is written only when its bytes changed. The build runs it on
-the driver its tests take, where it names one, so every machine takes the same bytes; run
-by hand, it takes the caller's (VK_DRIVER_FILES). A row's bytes follow zlib's too, which
-compresses it: a machine whose zlib packs otherwise, as zlib-ng does, writes them anew.
+animation joins pictures a run took into one animated PNG, the pointer drawn into those
+that show a press, and a row sets pictures side by side in one PNG. A picture is written
+only when its bytes changed. The build runs it on the driver its tests take, where it
+names one, so every machine takes the same bytes; run by hand, it takes the caller's
+(VK_DRIVER_FILES). The bytes of a row, and of a frame the pointer is drawn into, follow
+zlib's too, which compresses them: a machine whose zlib packs otherwise, as zlib-ng does,
+writes them anew.
 
 With --hero-avif, run by hand, it records the hero's animation instead: the hero scene
 as it moves, frame by frame, encoded by ffmpeg into docs/images/hero.avif. With
@@ -74,9 +76,11 @@ class Run:
 @dataclass(frozen=True)
 class Animation:
     """Pictures one run took, joined into an animated PNG that loops, each shown delay_ms,
-    or each its own of them; they show there alone, as no file of their own."""
+    or each its own of them; they show there alone, as no file of their own. A picture may
+    be a frame more than once, and a frame given a place has the pointer drawn there."""
     frames: tuple[str, ...]
     delay_ms: int | tuple[int, ...]
+    pointer: tuple[tuple[int, int] | None, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -264,13 +268,15 @@ Scenes = dict[str, list[str | tuple[str, ...]]]
 
 
 def typing(name: str, first: list[str], lines: list[str],
-           settle: int = 0) -> tuple[Scenes, tuple[int, ...]]:
+           settle: int = 0, held: int = -1) -> tuple[Scenes, tuple[int, ...]]:
     """A terminal's pictures, named and numbered on, and how long each shows: the cleared
     prompt, after the lines that lay its window out, then a stroke or an enter each. After
     an enter, settle lines that change nothing pass before its picture, for an answer that
-    takes frames to show, as a file an editor reads again."""
+    takes frames to show, as a file an editor reads again. The answer of the line held
+    shows the longest, the last line's where none is named."""
     scenes: Scenes = {f"{name}-0": [*first, SHORT_WAIT, *park(0), *CLEAR[:-1], (CLEAR[-1],)]}
     delays = [CLEARED_MS]
+    answers = []
     for line in lines:
         for stroke in strokes(line):
             scenes[f"{name}-{len(scenes)}"] = [(f"input text {stroke}",)]
@@ -278,8 +284,9 @@ def typing(name: str, first: list[str], lines: list[str],
         delays[-1] = BEFORE_ENTER_MS
         scenes[f"{name}-{len(scenes)}"] = ["input key down enter", *[SHORT_WAIT] * settle,
                                            ("input key up enter",)]
+        answers.append(len(delays))
         delays.append(ANSWERED_MS)
-    delays[-1] = HELD_MS
+    delays[answers[held]] = HELD_MS
     return scenes, tuple(delays)
 
 
@@ -321,36 +328,57 @@ TERMINAL, TERMINAL_DELAYS = typing(
     "terminal", [*panels("maximize", "editor", desk=RAYS),
                  *panels("maximize", "terminal", desk=RAYS),
                  f"ide: focus {RAYS}.terminal.command-line"], ["ls", "info rays"])
-# The editor's square comes after the graph's, whose box hides its picture first, so the
-# project runs no longer under the squares that do not show it.
+# The editor's square comes after the graph's, whose last press hid its box's picture, so
+# the project runs no longer under the squares that do not show it.
 CODE, CODE_DELAYS = editing(
-    "code", ["graph preview tone.picture", *panels("maximize", "graph", desk=RAYS),
+    "code", [*panels("maximize", "graph", desk=RAYS),
              "open Lamp.comp", *panels("maximize", "editor", desk=RAYS),
              f"ide: focus {RAYS}.editor.text"],
     "1.0", "2.0")
 # Three squares side by side, each given the window, and each moving: the graph, a box of
-# it showing the picture its node makes and hiding it again, as graph preview does by
-# turns; a shader, a value of it changed by hand; and the terminal, typed. The menubar
-# hides first, as a drag on its divider does: at the zoom the squares' text reads at, it
-# runs past their width, and the desk tabs at its end would cover its buttons.
+# it showing the picture its node makes and hiding it again, by its menu; a shader, a
+# value of it changed by hand; and the terminal, typed. The menubar hides first, as a drag
+# on its divider does: at the zoom the squares' text reads at, it runs past their width,
+# and the desk tabs at its end would cover its buttons.
 # The graph's square shows ray-cubes' last nodes, where the light gathered becomes the
 # picture: a drag on the ground brings tone's box from where home shows it to the square's
-# middle, and the text's zoom then grows the graph about it. The picture in the box needs
-# the project run, a frame of it a while on a CPU, so it is taken a second of frames after
-# its line, not the run's 300.
+# middle, and the text's zoom then grows the graph about it. Then a hand works it: a right
+# press on tone's title opens the box's menu, the pointer goes along graph, preview and
+# the image tone makes, each lit and listing the next, and a press there sends graph
+# preview tone.picture, which shows the picture in the box; the same round again hides it,
+# as graph preview does by turns, so the loop's end meets its start. The press and the
+# first step are one picture: a pointer at rest on a box shows what the box costs, which
+# is not this picture's matter. The picture in the box needs the project run, a frame of
+# it a while on a CPU, so a press is taken a second of frames after it, not the run's 300.
 PREVIEW_WAIT = 60
-PREVIEW = {
+TONE = (520, 456)                                # tone's title, where its menu opens
+MENU = ((640, 650), (800, 698), (1000, 698))     # its graph, preview and tone.picture
+PREVIEW: Scenes = {
     "graph-0": ["ide: param set ide.menubar.bar size 0", *CLEAR, "view load ray-cubes",
                 *HELD, *panels("maximize", "graph", desk=RAYS),
                 f"ide: param set {RAYS}.graph.graph extras no",
                 *arrange(f"{RAYS}.graph.graph"), *pause(5),
                 "input pointer 700 1000", "input button down left",
                 "input pointer 249 1034", "input button up left", *zoom(9),
-                *scroll(600, 500, 5, 1200), "ide: focus"],
-    "graph-1": [f": param set cli.snapshot wait {PREVIEW_WAIT}",
-                "graph preview tone.picture", "ide: focus"],
-}
-PREVIEW_DELAYS = (1600, 2600)  # hidden, then shown
+                *scroll(600, 500, 5, 1200), "ide: focus"]}
+for _ in ("shows", "hides"):
+    PREVIEW[f"graph-{len(PREVIEW)}"] = [SHORT_WAIT, "input pointer {} {}".format(*TONE),
+                                        "input button down right", "input button up right",
+                                        "input pointer {} {}".format(*MENU[0])]
+    PREVIEW[f"graph-{len(PREVIEW)}"] = ["input pointer {} {}".format(*MENU[1])]
+    PREVIEW[f"graph-{len(PREVIEW)}"] = ["input pointer {} {}".format(*MENU[2])]
+    PREVIEW[f"graph-{len(PREVIEW)}"] = [f": param set cli.snapshot wait {PREVIEW_WAIT}",
+                                        "input button down left", "input button up left"]
+# The square's frames: a picture, how long it shows, and where the pointer is drawn into
+# it. It comes to tone's title over the picture before the press, and after the last press
+# it leaves the window, as the loop starts with none.
+MENU_MS = 500
+PREVIEWING = (("graph-0", 1200, None), ("graph-0", MENU_MS, TONE),
+              ("graph-1", MENU_MS, MENU[0]), ("graph-2", MENU_MS, MENU[1]),
+              ("graph-3", 700, MENU[2]), ("graph-4", 2600, MENU[2]),
+              ("graph-4", MENU_MS, TONE),
+              ("graph-5", MENU_MS, MENU[0]), ("graph-6", MENU_MS, MENU[1]),
+              ("graph-7", 700, MENU[2]), ("graph-8", 900, MENU[2]))
 TILES = {**PREVIEW, **CODE, **TERMINAL}
 # How a wire is made, a run of its own, moving: triangle-compute, the smallest project
 # whose wire carries an image, held still, its manifest in the editor beside its graph
@@ -358,7 +386,10 @@ TILES = {**PREVIEW, **CODE, **TERMINAL}
 # manifest saved so: the screen's box marked, as it samples no image, and its picture
 # black. Then connect is typed, and the wire and the picture show; then view save, and the
 # manifest in the editor gains the connection, as the editor reads a file again that was
-# written under it. The hold shows in the manifest too, as view save writes the graph.
+# written under it, which is held. Then disconnect and view save are typed, which take the
+# wire, the picture and the manifest's connection away as they came: the loop's end is its
+# start but for the terminal, which clears. The hold shows in the manifest too, as view
+# save writes the graph.
 TC = "ide.desks.triangle-compute"
 WIRE, WIRE_DELAYS = typing(
     "wire", [*CLEAR, "view load triangle-compute", "param set raster frames_per_turn 0",
@@ -366,7 +397,8 @@ WIRE, WIRE_DELAYS = typing(
              *ratio("side", 0.33, TC), *ratio("dock", 0.68, TC), *zoom(4),
              f"ide: focus {TC}.terminal.command-line", *typed("disconnect canvas"),
              *typed("view save"), *[SHORT_WAIT] * 4],
-    ["connect raster.canvas screen.picture", "view save"], settle=4)
+    ["connect raster.canvas screen.picture", "view save", "disconnect canvas", "view save"],
+    settle=4, held=1)
 # The command line, typed, in the sections' run: the terminal alone in the window, as
 # ./run.sh --cli gives it alone at a terminal.
 CLI, CLI_DELAYS = typing(
@@ -493,7 +525,7 @@ README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), R
                            Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
                            Run(GRAPHS, size="340x300"),
                            Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE))),
-                  {"tile-graph": Animation(tuple(PREVIEW), PREVIEW_DELAYS),
+                  {"tile-graph": Animation(*zip(*PREVIEWING)),
                    "tile-code": Animation(tuple(CODE), CODE_DELAYS),
                    "tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
                    "wire": Animation(tuple(WIRE), WIRE_DELAYS),
@@ -682,21 +714,55 @@ def stored(data: bytes) -> bytes:
     return b"".join(out) + struct.pack(">I", zlib.adler32(data))
 
 
+# The pointer, as a desktop draws it over a window, which the snapshot's picture of the ide
+# alone lacks: an arrow, its tip the place pointed at, # its edge and . its inside, each
+# mark POINTER_SCALE pixels a side, so it reads beside text at the zoom the tiles have.
+POINTER = ("#", "##", "#.#", "#..#", "#...#", "#....#", "#.....#", "#......#", "#.......#",
+           "#........#", "#.........#", "#......#####", "#...#..#", "#..# #..#", "#.#  #...#",
+           "##    #..#", "#     #...#", "       #..#", "       ###")
+POINTER_SCALE = 3
+POINTER_COLORS = {"#": bytes((20, 20, 20)), ".": bytes((255, 255, 255))}
+
+
+def pointed(rows: list[bytes], place: tuple[int, int] | None, size: int) -> list[bytes]:
+    """A picture's rows with the pointer drawn at a place, cut at the picture's edges; the
+    rows as they are for no place."""
+    if place is None:
+        return rows
+    out = list(rows)
+    for down, marks in enumerate(POINTER):
+        first = place[1] + down * POINTER_SCALE
+        for y in range(max(first, 0), min(first + POINTER_SCALE, len(out))):
+            line = bytearray(out[y])
+            for across, mark in enumerate(marks):
+                left = place[0] + across * POINTER_SCALE
+                for x in range(max(left, 0), min(left + POINTER_SCALE, len(line) // size)):
+                    if mark != " ":
+                        line[x * size:x * size + 3] = POINTER_COLORS[mark]
+            out[y] = bytes(line)
+    return out
+
+
 # A frame of an animation that differs from the one before in a box of at most this many
 # bytes of pixels is that box alone, stored uncompressed, so a frame where a key was typed
 # costs a few kilobytes, not its picture's hundred. Any other frame is its picture's own
-# image data, copied.
+# image data, copied, or its box compressed, as a row is, where the pointer is drawn into
+# it, which its picture's data lacks.
 BOX_BYTES = 64 * 1024
 
 
-def animated(pictures: list[bytes], delay_ms: int | tuple[int, ...]) -> bytes:
+def animated(pictures: list[bytes], delay_ms: int | tuple[int, ...],
+             pointer: tuple[tuple[int, int] | None, ...] = ()) -> bytes:
     """The pictures as the frames of an animated PNG that loops. A frame's image data is its
     picture's own or the box of it that changed, stored, so no compressor's choices enter
-    and the bytes follow from the pictures' alone (C01). One run takes them, so they share
-    a size and a format."""
+    and the bytes follow from the pictures' alone (C01), but for a frame the pointer is
+    drawn into at its place, as a row's follow zlib's too. One run takes them, so they
+    share a size and a format."""
     delays = (delay_ms,) * len(pictures) if isinstance(delay_ms, int) else delay_ms
-    if len(delays) != len(pictures):
-        sys.exit("an animation names a delay for each of its pictures, or one for all")
+    places = pointer or (None,) * len(pictures)
+    if len(delays) != len(pictures) or len(places) != len(pictures):
+        sys.exit("an animation names a delay for each of its pictures, or one for all, and "
+                 "a pointer's place for each, or for none")
     read = [chunks(picture) for picture in pictures]
     header = read[0][0][1]  # IHDR, which a PNG holds first
     if any(found[0][1] != header for found in read):
@@ -705,15 +771,20 @@ def animated(pictures: list[bytes], delay_ms: int | tuple[int, ...]) -> bytes:
     if depth != 8 or color not in (2, 6) or interlace:
         sys.exit("an animation's pictures are RGB or RGBA, 8 bits a channel, not interlaced")
     size = 3 if color == 2 else 4
-    rows = [unfiltered(found, width, size) for found in read]
+    # A picture that is several frames is unfiltered once.
+    bare = {picture: unfiltered(chunks(picture), width, size) for picture in set(pictures)}
+    rows = [pointed(bare[picture], place, size) for picture, place in zip(pictures, places)]
     out = [PNG, chunk(b"IHDR", header), chunk(b"acTL", struct.pack(">II", len(read), 0))]
     sequence = itertools.count()  # fcTL and fdAT count in one sequence
     for index, (found, delay) in enumerate(zip(read, delays)):
         x, y, across, down = (changed(rows[index - 1], rows[index], size) if index else
                               (0, 0, width, height))
+        box = b"".join(b"\0" + row[x * size:(x + across) * size]
+                       for row in rows[index][y:y + down])
         if index and across * down * size <= BOX_BYTES:
-            data = [stored(b"".join(b"\0" + row[x * size:(x + across) * size]
-                                    for row in rows[index][y:y + down]))]
+            data = [stored(box)]
+        elif places[index]:
+            data = [zlib.compress(box, ROW_LEVEL)]
         else:
             x, y, across, down = 0, 0, width, height
             data = [data for kind, data in found if kind == b"IDAT"]
@@ -760,7 +831,7 @@ def write(binary: Path, pictures: Pictures) -> None:
                 taken[name] = picture.read_bytes()
     for name, animation in pictures.animations.items():
         taken[name] = animated([taken[frame] for frame in animation.frames],
-                               animation.delay_ms)
+                               animation.delay_ms, animation.pointer)
     for name, row in pictures.rows.items():
         taken[name] = joined([taken[frame] for frame in row.frames], row.top, row.bottom)
     frames = {frame for joint in (*pictures.animations.values(), *pictures.rows.values())

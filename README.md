@@ -111,7 +111,7 @@ param set meter size 960,540
 ## How it works
 
 <p align="center">
-  <img src="docs/images/tile-graph.png" alt="Animated: the last nodes of the ray-cubes example in the graph, smooth, tone and screen, the box of tone showing the picture it makes, then hiding it again" width="32%" />
+  <img src="docs/images/tile-graph.png" alt="Animated: the last nodes of the ray-cubes example in the graph, smooth, tone and screen; a right press on tone opens its menu, and graph, preview and tone.picture there show the picture tone makes in its box; the same again hides it" width="32%" />
   <img src="docs/images/tile-code.png" alt="Animated: Lamp.comp, the compute shader of the light in the ray-cubes example, in the editor, a value in its main changed by hand, then taken back" width="32%" />
   <img src="docs/images/tile-terminal.png" alt="Animated: the terminal, ls and info rays typed and answered on the ray-cubes example" width="32%" />
 </p>
@@ -167,7 +167,7 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 <a id="wire"></a>
 ## Wire them as a graph
 
-![Animated: in the triangle-compute example, connect typed in the terminal joins raster's canvas to screen's picture, and the wire shows in the graph and the triangle in the output panel; then view save, and the manifest in the editor gains the connection](docs/images/wire.png)
+![Animated: in the triangle-compute example, connect typed in the terminal joins raster's canvas to screen's picture, and the wire shows in the graph and the triangle in the output panel; then view save, and the manifest in the editor gains the connection; then disconnect and view save take them away again](docs/images/wire.png)
 *A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's: `connect` makes one while the project runs, and `view save` writes it into the manifest.*
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
