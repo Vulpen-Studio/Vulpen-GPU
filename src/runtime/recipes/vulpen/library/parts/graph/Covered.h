@@ -22,39 +22,19 @@ namespace {
 
 constexpr std::size_t piece_room = 16; // pieces a row shows in at most; the rest go
 
-// The boxes inside one, or at the top, each followed by the boxes inside it, so a frame
-// stays under what it holds: those raised last over the others, as a press or select
-// raises them, and the rest in the order they were built, under those.
-template <class Rank>
-void add_inside(const Boxes &boxes,
-                std::size_t parent,
-                const Rank &rank,
-                std::vector<std::size_t> &order) {
-  std::vector<std::size_t> inner;
-  for (std::size_t box = 0; box < boxes.boxes.size(); ++box)
-    if (boxes.boxes[box].parent == parent)
-      inner.push_back(box);
-  std::ranges::sort(inner, {}, rank);
-  for (const std::size_t box : inner) {
-    order.push_back(box);
-    add_inside(boxes, box, rank, order);
-  }
-}
-
-// The order the boxes are drawn in, the last over the others.
+// The order the boxes are drawn in, the last over the others: those raised last, as a
+// press or select raises them, and the rest in the order they were built, under those.
 void draw_order(const Boxes &boxes,
                 std::span<const std::string> raised,
                 std::vector<std::size_t> &order) {
   order.clear();
-  add_inside(
-      boxes,
-      no_box,
-      [&](std::size_t box) {
-        const auto found = std::ranges::find(raised, boxes.boxes[box].name);
-        return std::pair(
-            found == raised.end() ? std::ptrdiff_t{-1} : found - raised.begin(), box);
-      },
-      order);
+  for (std::size_t box = 0; box < boxes.boxes.size(); ++box)
+    order.push_back(box);
+  std::ranges::sort(order, {}, [&](std::size_t box) {
+    const auto found = std::ranges::find(raised, boxes.boxes[box].name);
+    return std::pair(found == raised.end() ? std::ptrdiff_t{-1} : found - raised.begin(),
+                     box);
+  });
 }
 
 // What of a Rect still shows, in pieces.

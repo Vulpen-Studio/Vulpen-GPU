@@ -30,17 +30,9 @@ namespace {
 // "And in the fourth watch of the night Jesus went unto them, walking on the sea."
 // Matthew 14:25
 
-constexpr float least_reach = 32.0f;    // a bend's handles, at least, in pixels
-constexpr float curve_reach = 4.0f;     // how near the pointer comes to be over a curve
-constexpr std::size_t bend_pieces = 16; // a bend is measured in
+constexpr float curve_reach = 4.0f; // how near the pointer comes to be over a curve
 // The rows a tip shows, at most, the last then saying how many more there are.
 constexpr std::size_t tip_rows = 16;
-
-// A bend's handles, as the curves it is drawn as give them: reaching half the way
-// across, and at least least_reach, so one running back to the left still bends round.
-glm::vec2 bend_reach(glm::vec2 from, glm::vec2 to) {
-  return {std::max(std::abs(to.x - from.x) / 2.0f, least_reach), 0.0f};
-}
 
 // How far a point is from a straight piece of a curve.
 float away(glm::vec2 point, glm::vec2 from, glm::vec2 to) {
@@ -53,12 +45,12 @@ float away(glm::vec2 point, glm::vec2 from, glm::vec2 to) {
 }
 
 // The ends whose curves pass within curve_reach pixels of a point on screen, each with
-// how near, measured as drawn: along its lines, and along a bend in pieces, or, not
-// manhattan, from its first waypoint to its last; the nearest first, so every curve of a
-// lane the pointer is over, as many share one, is found, not only the one drawn over the
-// others. The graph shows at the area's offset, moved and zoomed.
+// how near, measured as drawn: along its lines, or, not manhattan, from its first
+// waypoint to its last; the nearest first, so every curve of a lane the pointer is over,
+// as many share one, is found, not only the one drawn over the others. The graph shows at
+// the area's offset, moved and zoomed.
 void curves_near(std::span<const Route> routes,
-                 std::span<const Waypoint> waypoints,
+                 std::span<const glm::vec2> waypoints,
                  bool manhattan,
                  const PanZoom &pan_zoom,
                  glm::vec2 offset,
@@ -67,29 +59,18 @@ void curves_near(std::span<const Route> routes,
   near.clear();
   for (std::size_t end = 0; end < routes.size(); ++end) {
     float least = std::numeric_limits<float>::max();
-    const std::span<const Waypoint> way =
+    const std::span<const glm::vec2> way =
         waypoints.subspan(routes[end].first, routes[end].count);
+    const auto near_line = [&](glm::vec2 from, glm::vec2 to) {
+      least = std::min(least,
+                       away(point,
+                            offset + pan_zoom.on_screen(from),
+                            offset + pan_zoom.on_screen(to)));
+    };
     if (!manhattan && way.size() > 1)
-      least = away(point,
-                   offset + pan_zoom.on_screen(way.front().at),
-                   offset + pan_zoom.on_screen(way.back().at));
-    for (std::size_t at = 0; manhattan && at + 1 < way.size(); ++at) {
-      const glm::vec2 from = offset + pan_zoom.on_screen(way[at].at);
-      const glm::vec2 to = offset + pan_zoom.on_screen(way[at + 1].at);
-      const glm::vec2 reach = bend_reach(from, to);
-      const std::size_t pieces = way[at].bends ? bend_pieces : 1;
-      glm::vec2 before = from;
-      for (std::size_t piece = 1; piece <= pieces; ++piece) {
-        const float t = static_cast<float>(piece) / static_cast<float>(pieces);
-        const float s = 1.0f - t;
-        const glm::vec2 next =
-            way[at].bends ? s * s * s * from + 3.0f * s * s * t * (from + reach) +
-                                3.0f * s * t * t * (to - reach) + t * t * t * to
-                          : to;
-        least = std::min(least, away(point, before, next));
-        before = next;
-      }
-    }
+      near_line(way.front(), way.back());
+    for (std::size_t at = 0; manhattan && at + 1 < way.size(); ++at)
+      near_line(way[at], way[at + 1]);
     if (least <= curve_reach)
       near.emplace_back(least, end);
   }

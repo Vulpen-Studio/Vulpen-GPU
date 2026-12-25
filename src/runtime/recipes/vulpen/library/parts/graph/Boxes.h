@@ -76,7 +76,6 @@ struct BoxRow {
 struct Box {
   std::string name;  // as select, the .ini and a line name it
   std::string title; // its first row: its name, past the node whose inside shows
-  std::size_t parent = no_box;
   // What it is, which its border and its name show in: a node, a view, a folder or a
   // kind of file, as the theme names their roles; none for what lies outside.
   std::optional<std::uint32_t> role;
@@ -115,9 +114,8 @@ struct End {
 };
 
 // What the graph shows of a view or a folder, built again only when it or the level
-// shown changes, so a frame allocates nothing for it: each box after the box it is
-// inside, so the boxes drawn last lie over the others, then the views it hosts, or what
-// lies outside.
+// shown changes, so a frame allocates nothing for it: its nodes or its folders and files,
+// then the views it hosts, or what lies outside.
 struct Boxes {
   std::vector<Box> boxes;
   std::vector<BoxRow> rows;

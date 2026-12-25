@@ -6,7 +6,6 @@
 #include <glm/common.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -22,8 +21,8 @@
 // Only Graph.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: where each box shows, which the
 // graph alone works out, but for the boxes a person placed, and the way each curve runs.
-// Both are worked out together, a level at a time, as a level's lanes widen its gaps and
-// its tracks push its boxes down, so the file runs past 1000 lines (CPP12).
+// Both are worked out together, as the lanes widen the gaps between the boxes and the
+// tracks push the boxes down.
 namespace {
 
 // "And hath put all things under his feet, and gave him to be the head over all things to
@@ -33,7 +32,7 @@ constexpr std::int32_t pad = 4;         // in pixels, above and below a box's ro
 constexpr std::int32_t column_gap = 4;  // in cells, between columns besides their lanes
 constexpr std::int32_t name_margin = 1; // in cells, either side of a row in its box
 // How small a person may make any box, in cells of its rows: a few characters of its
-// name's row, its rows and the boxes inside it cut where it ends.
+// name's row, its rows cut where it ends.
 constexpr glm::uvec2 least_cells{4, 1};
 // What the row standing for the rows a box lists past those it shows reads.
 constexpr std::string_view more_text = "... {} more";
@@ -47,7 +46,7 @@ constexpr std::size_t preview_least = 2;
 // the arrow, after a row on its left or before one on its right.
 constexpr std::size_t shown_mark = 2;
 constexpr std::size_t no_gap = static_cast<std::size_t>(-1); // a track's, in a channel
-// How much wider than tall a level whose columns wrap aims to be, as a window is.
+// How much wider than tall a graph whose columns wrap aims to be, as a window is.
 constexpr float wrap_aspect = 1.6f;
 // A line of the ground every so many pixels of the graph at zoom 1, which its shaders
 // draw as its C++ hands them this, which the graph lays its boxes out on, and which a box
@@ -80,25 +79,19 @@ float row_y(std::size_t row, glm::uvec2 cell) {
   return static_cast<float>(pad) + (rows + 1.5f) * static_cast<float>(cell.y);
 }
 
-// Where a box shows at zoom 1, and how large it is with the boxes inside it.
+// Where a box shows at zoom 1, from the graph's top left, and how large it is.
 struct Placed {
-  // From the top left of the boxes inside the box it is in, below that box's rows, or
-  // from the graph's top left for a box at the top.
-  glm::ivec2 offset{};
+  glm::ivec2 at{};
   glm::uvec2 extent{};
-  glm::uvec2 natural{}; // as large as its rows and the boxes inside it
-  glm::uvec2 least{};   // as small as a person may make it: least_cells, or the boxes
-                        // inside it
+  glm::uvec2 natural{}; // as large as its rows
+  glm::uvec2 least{};   // as small as a person may make it: least_cells
   // Of the rows its box lists, from which they start, how many show, and how many the row
   // standing for the rest counts; and how many rows come after them.
   std::size_t list_from = 0;
   std::size_t listed = 0;
   std::size_t more = 0;
   std::size_t after = 0;
-  glm::ivec2 at{};         // from the graph's top left
-  std::int32_t inside = 0; // from its top, where the boxes inside it start
-  bool frames = false;     // it holds boxes, which show through below its rows
-  std::size_t column = 0;  // among the boxes inside the box it is in
+  std::size_t column = 0;
   // Where its rows end, from its top, and the preview under them starts: as tall as it
   // is, for a box showing none. Its rows' part as it is without a preview, which its
   // preview starts under, as tall as every row needs, and the preview as tall as it
@@ -110,8 +103,7 @@ struct Placed {
 };
 
 // What a box shows under its rows, as the graph's previews param asks: an image, or so
-// many rows of a file; neither for none, nor for a box holding boxes, whose inside shows
-// them.
+// many rows of a file; neither for none.
 struct Shows {
   bool image = false;
   std::size_t code = 0;
@@ -120,18 +112,11 @@ struct Shows {
   }
 };
 
-// A piece of a curve at one level, the box holding both its ends there or the top: from
-// the box inside the level holding its writer to the one holding its reader, or from the
-// level's left edge, where it enters the level's box, or to its right edge, where it
-// leaves it; or, where the level's box is an end itself, from the bottom of its rows, or
-// to it, so the curve stays inside it. Back when it runs against the columns, as one
-// closing a cycle does.
+// A curve's run between two boxes, from the one holding its writer to the one holding its
+// reader, back when it runs against the columns, as one closing a cycle does.
 struct Leg {
-  std::size_t end = 0;
-  std::size_t level = no_box;
-  std::size_t writer = no_box; // no_box: the level's left edge, or its rows
-  std::size_t reader = no_box; // no_box: the level's right edge, or its rows
-  bool rows = false;           // the level's box is the end no_box stands for
+  std::size_t writer = 0;
+  std::size_t reader = 0;
   bool back = false;
   // The gap it turns in after its writer, a gap before each column and one after the
   // last, and the one before its reader, the same where it turns once.
@@ -139,42 +124,25 @@ struct Leg {
   std::size_t in = 0;
 };
 
-// Where a connection crosses the edge of a box, from its top: into it at its left and
-// out of it at its right, once each, so the curves to its readers inside share the way.
-struct Crossing {
-  std::size_t box = 0;
-  std::size_t wire = 0;
-  bool out = false;
-  float y = 0.0f;
-};
-
-// A connection's lane in a gap of a level, how far across from where the boxes inside the
-// level start; or its track in the channel above the level's columns or below them, how
-// far down from there. Its curves share it.
+// A connection's lane in a gap, how far across from the graph's left; or its track in the
+// channel above the columns or below them, how far down from its top. Its curves share
+// it.
 struct Lane {
-  std::size_t level = no_box;
   std::size_t wire = 0;
   std::size_t gap = no_gap;
   float at = 0.0f;
 };
 
-// A place a curve passes, from the graph's top left at zoom 1, and how it goes on to the
-// next: straight, or, from a writer holding its reader or the other way round, bending
-// as a wire does, leaving heading right and arriving from the left.
-struct Waypoint {
-  glm::vec2 at{};
-  bool bends = false;
-};
-
-// An end's waypoints, among all of them.
+// An end's waypoints, the places its curve passes from the graph's top left at zoom 1,
+// straight from each to the next, among all of them.
 struct Route {
   std::size_t first = 0;
   std::size_t count = 0;
 };
 
-// A connection at the level being laid out: the height it leaves at, or first reaches
-// where it enters the level's box, which picks the channel nearer it; and, if a leg of it
-// turns in two gaps, its track, the gaps the track spans, its channel and its number.
+// A connection as it is laid out: the height it leaves at, which picks the channel nearer
+// it; and, if a leg of it turns in two gaps, its track, the gaps the track spans, its
+// channel and its number.
 struct Wire {
   std::size_t wire = 0;
   float from = 0.0f;
@@ -199,13 +167,12 @@ struct Turn {
   float high = 0.0f;
 };
 
-// The graph's layout: each box as large as its rows and the boxes inside it, and those
-// in columns, a box a column past every box beside it that it reads from, down each
-// column in the manifest's order; a box a person placed where they put it. And each
-// curve's way: at each level it passes, it turns only in the lanes of the gaps between
-// columns and runs past a column only along a track of the channel above the columns or
-// below them, the gaps and the channels as wide as what they hold, and it crosses into
-// a box and out of it at the box's edges; so it runs over no box and no other's lane.
+// The graph's layout: each box as large as its rows, and all of them in columns, a box a
+// column past every box it reads from, down each column in the manifest's order; a box a
+// person placed where they put it. And each curve's way: it turns only in the lanes of
+// the gaps between columns and runs past a column only along a track of the channel above
+// the columns or below them, the gaps and the channels as wide as what they hold; so it
+// runs over no box and no other's lane.
 class Layout {
 public:
   void lay_out(const Boxes &boxes,
@@ -216,25 +183,12 @@ public:
     _placed.assign(count, {});
     _shows = shows;
     // Cleared, not made anew, so a layout allocates nothing once they grew (CPP10).
-    _children.resize(count + 1); // the top's last
-    for (std::vector<std::size_t> &inner : _children)
-      inner.clear();
-    for (std::size_t box = 0; box < count; ++box)
-      children(boxes.boxes[box].parent).push_back(box);
-    legs(boxes);
-    _crossings.clear();
     _lanes.clear();
-    // Each box after the box it is inside, so going back, the boxes inside one come
-    // before it, sized before it is, and where a curve crosses its edge is known.
-    for (std::size_t box = count; box-- > 0;)
-      arrange(boxes, box, arranged, cell);
-    arrange(boxes, no_box, arranged, cell);
-    for (std::size_t box = 0; box < count; ++box) {
-      const std::size_t parent = boxes.boxes[box].parent;
-      _placed[box].at = parent == no_box ? _placed[box].offset
-                                         : _placed[parent].at + content_of(parent, cell) +
-                                               _placed[box].offset;
-    }
+    legs(boxes);
+    for (std::size_t box = 0; box < count; ++box)
+      size(boxes, box, arranged, cell);
+    if (count != 0)
+      columns(boxes, arranged, cell);
     route(boxes, cell);
   }
 
@@ -245,15 +199,9 @@ public:
   std::span<const Route> routes() const {
     return _routes;
   }
-  std::span<const Waypoint> waypoints() const {
+  std::span<const glm::vec2> waypoints() const {
     return _waypoints;
   }
-  // Where the boxes inside a box start, from its top left: a line in, below its rows, so
-  // they keep to the ground's lines too.
-  glm::ivec2 content_of(std::size_t box, glm::uvec2) const {
-    return {line_spacing, _placed[box].inside};
-  }
-
   // The middle of a box's row from its top, the row standing for the rest for one it
   // lists past those it shows, or of its last row shown where it is made smaller than
   // its rows, above its preview, so a curve to a row cut off lands on the box.
@@ -313,81 +261,16 @@ public:
   }
 
 private:
-  std::vector<std::size_t> &children(std::size_t box) {
-    return _children[box == no_box ? _children.size() - 1 : box];
-  }
-
-  // Each end's legs in the order it runs: out of each box holding its writer, up to the
-  // box holding both ends, across it, and into each box holding its reader. An end whose
-  // writer holds its reader leaves the bottom of the writer's rows, inside it, and into
-  // each box holding the reader, and one whose reader holds its writer, the other way
-  // round, so neither runs out of the box and back. Then which legs between two boxes run
-  // against the columns: a depth-first walk from each box in turn finds those leading
-  // back to a box it is still walking from.
+  // Each end's leg, by the end. Then which run against the columns: a depth-first walk
+  // from each box in turn finds those leading back to a box it is still walking from.
   void legs(const Boxes &boxes) {
     _legs.clear();
-    for (std::size_t end = 0; end < boxes.ends.size(); ++end) {
-      const End &ends = boxes.ends[end];
-      const auto [writer, reader] = siblings(boxes, ends.from, ends.to);
-      if (writer == no_box) {
-        held(boxes, end);
-        continue;
-      }
-      for (std::size_t box = ends.from; box != writer; box = boxes.boxes[box].parent)
-        _legs.push_back({.end = end, .level = boxes.boxes[box].parent, .writer = box});
-      _legs.push_back({.end = end,
-                       .level = boxes.boxes[writer].parent,
-                       .writer = writer,
-                       .reader = reader});
-      const auto into = static_cast<std::ptrdiff_t>(_legs.size());
-      for (std::size_t box = ends.to; box != reader; box = boxes.boxes[box].parent)
-        _legs.push_back({.end = end, .level = boxes.boxes[box].parent, .reader = box});
-      std::reverse(_legs.begin() + into, _legs.end());
-    }
+    for (const End &end : boxes.ends)
+      _legs.push_back({.writer = end.from, .reader = end.to});
     _walked.assign(boxes.boxes.size(), Walk::not_yet);
     for (std::size_t box = 0; box < boxes.boxes.size(); ++box)
       if (_walked[box] == Walk::not_yet)
         walk(box);
-  }
-
-  // The legs of an end whose writer holds its reader, or the other way round: from the
-  // bottom of the holder's rows at its level, or to it, and through each box between.
-  void held(const Boxes &boxes, std::size_t end) {
-    const End &ends = boxes.ends[end];
-    const auto inside = [&](std::size_t box, std::size_t holder) {
-      for (std::size_t up = boxes.boxes[box].parent; up != no_box;
-           up = boxes.boxes[up].parent)
-        if (up == holder)
-          return true;
-      return false;
-    };
-    const bool down = inside(ends.to, ends.from);
-    if (!down && !inside(ends.from, ends.to))
-      return;
-    const auto into = static_cast<std::ptrdiff_t>(_legs.size());
-    const std::size_t holder = down ? ends.from : ends.to;
-    for (std::size_t box = down ? ends.to : ends.from; box != holder;
-         box = boxes.boxes[box].parent) {
-      const std::size_t level = boxes.boxes[box].parent;
-      _legs.push_back({.end = end,
-                       .level = level,
-                       .writer = down ? no_box : box,
-                       .reader = down ? box : no_box,
-                       .rows = level == holder});
-    }
-    if (down)
-      std::reverse(_legs.begin() + into, _legs.end());
-  }
-
-  // The boxes holding a writer and a reader inside the box holding both, or the top; none
-  // where one holds the other.
-  static std::pair<std::size_t, std::size_t>
-  siblings(const Boxes &boxes, std::size_t writer, std::size_t reader) {
-    for (std::size_t from = writer; from != no_box; from = boxes.boxes[from].parent)
-      for (std::size_t to = reader; to != no_box; to = boxes.boxes[to].parent)
-        if (from != to && boxes.boxes[from].parent == boxes.boxes[to].parent)
-          return {from, to};
-    return {no_box, no_box};
   }
 
   enum class Walk : std::uint8_t { not_yet, walking, walked };
@@ -395,7 +278,7 @@ private:
   void walk(std::size_t box) {
     _walked[box] = Walk::walking;
     for (Leg &leg : _legs)
-      if (leg.writer == box && leg.reader != no_box) {
+      if (leg.writer == box) {
         if (_walked[leg.reader] == Walk::walking)
           leg.back = true;
         else if (_walked[leg.reader] == Walk::not_yet)
@@ -404,61 +287,36 @@ private:
     _walked[box] = Walk::walked;
   }
 
-  // The boxes inside one, in columns or where a person put them, and its own size: as
-  // wide as its widest row with a cell either side, and as tall as its rows with pad
-  // above and below them, then the boxes inside it, a line in from its sides and half a
-  // row below its rows and below them, each to the ground's next line, so the box fits
-  // its content and the lines; or as a person made it, larger or smaller, down to
-  // least_cells, or the boxes inside it, what its rows lack cut where it ends.
-  void arrange(const Boxes &boxes,
-               std::size_t box,
-               const Arranged &arranged,
-               glm::uvec2 cell) {
-    const std::vector<std::size_t> &inner = children(box);
-    if (box == no_box) {
-      if (!inner.empty())
-        columns(boxes, box, inner, arranged, cell);
-      return;
-    }
+  // A box's own size: as wide as its widest row with a cell either side, and as tall as
+  // its rows with pad above and below them, each to the ground's next line, so the box
+  // fits its content and the lines; or as a person made it, larger or smaller, down to
+  // least_cells, what its rows lack cut where it ends.
+  void
+  size(const Boxes &boxes, std::size_t box, const Arranged &arranged, glm::uvec2 cell) {
     const auto margin = static_cast<std::int32_t>(name_margin * cell.x);
     const Box &shown = boxes.boxes[box];
     const std::span<const BoxRow> rows = rows_in(boxes, box);
-    const Shows wants = box < _shows.size() && inner.empty() ? _shows[box] : Shows{};
-    {
-      Placed &listing = _placed[box];
-      listing.list_from = shown.list_from;
-      listing.listed = std::min(shown.listed, listed_room);
-      listing.more = shown.listed - listing.listed;
-      listing.after = shown.rows - shown.list_from - shown.listed;
-    }
+    const Shows wants = box < _shows.size() ? _shows[box] : Shows{};
+    Placed &placed = _placed[box];
+    placed.list_from = shown.list_from;
+    placed.listed = std::min(shown.listed, listed_room);
+    placed.more = shown.listed - placed.listed;
+    placed.after = shown.rows - shown.list_from - shown.listed;
     // Each row as wide as the mark at what a preview shows, which may be any of them.
     const std::size_t marked = wants.any() ? shown_mark : 0;
     std::size_t widest = shown.title.size() + marked;
-    for (std::size_t slot = 0; slot < shown_rows(_placed[box]); ++slot) {
-      const std::size_t row = row_at(_placed[box], slot);
+    for (std::size_t slot = 0; slot < shown_rows(placed); ++slot) {
+      const std::size_t row = row_at(placed, slot);
       widest = std::max(
           widest,
           row == more_row
-              ? std::formatted_size(more_text, _placed[box].more)
+              ? std::formatted_size(more_text, placed.more)
               : rows[row].text.size() + rows[row].written.size() + marked +
                     (rows[row].text.empty() || rows[row].written.empty() ? 0 : 1));
     }
-    const std::int32_t apart = inner.empty() ? 0 : static_cast<std::int32_t>(cell.y) / 2;
-    // Known before the boxes inside it are placed, as where a curve crosses its edge is
-    // from its top.
-    _placed[box].inside =
-        inner.empty() ? rows_end(box, cell) : on_lines(rows_end(box, cell) + apart);
-    const glm::ivec2 room =
-        inner.empty() ? glm::ivec2(0) : columns(boxes, box, inner, arranged, cell);
-    Placed &placed = _placed[box];
-    placed.frames = !inner.empty();
-    const glm::ivec2 holds = inner.empty() ? glm::ivec2(0)
-                                           : glm::ivec2(room.x + 2 * line_spacing,
-                                                        placed.inside + room.y + apart);
     const std::int32_t text = static_cast<std::int32_t>(widest * cell.x) + 2 * margin;
-    placed.natural = glm::uvec2(on_lines(std::max(text, holds.x)),
-                                on_lines(std::max(placed.inside, holds.y)));
-    placed.least = glm::uvec2(glm::max(least_of(cell), holds));
+    placed.natural = glm::uvec2(on_lines(text), on_lines(rows_end(box, cell)));
+    placed.least = glm::uvec2(least_of(cell));
     placed.extent = placed.natural;
     const auto sized = arranged.sizes.find(shown.name);
     if (sized != arranged.sizes.end())
@@ -527,84 +385,69 @@ private:
     }
   }
 
-  // A box a column past every box beside it that it reads from, each column as wide as
-  // its widest box, its boxes one under the other, a row of text apart, below the
-  // channel above them, and each gap as wide as its lanes and a column's gap. Where a
-  // person placed a box, each shows where it was placed or the graph alone put it, and
-  // the columns the curves keep to are the runs of boxes whose widths meet, left to
-  // right. Returns how far they reach.
-  glm::ivec2 columns(const Boxes &boxes,
-                     std::size_t level,
-                     const std::vector<std::size_t> &inner,
-                     const Arranged &arranged,
-                     glm::uvec2 cell) {
-    std::size_t count = wrap(boxes, level, inner, order(level, inner), cell);
-    const glm::ivec2 start = level == no_box ? margin_of() : glm::ivec2(0);
-    stack(inner, count, start);
-    const bool moved = std::ranges::any_of(inner, [&](std::size_t box) {
-      return arranged.places.contains(boxes.boxes[box].name);
-    });
-    std::int32_t below = moved ? 0 : channels(boxes, level, count, cell, start, false);
-    widen(level, count, cell, start);
-    place(boxes, level, inner, arranged);
+  // A box a column past every box that it reads from, each column as wide as its widest
+  // box, its boxes one under the other, a row of text apart, below the channel above
+  // them, and each gap as wide as its lanes and a column's gap. Where a person placed a
+  // box, each shows where it was placed or the graph alone put it, and the columns the
+  // curves keep to are the runs of boxes whose widths meet, left to right.
+  void columns(const Boxes &boxes, const Arranged &arranged, glm::uvec2 cell) {
+    const std::size_t count = wrap(boxes, order(), cell);
+    const glm::ivec2 start = margin_of();
+    stack(count, start);
+    const bool moved = std::ranges::any_of(
+        boxes.boxes, [&](const Box &box) { return arranged.places.contains(box.name); });
+    if (!moved)
+      channels(boxes, cell, start, false);
+    widen(count, cell, start);
+    place(boxes, arranged);
     if (moved) {
-      count = runs(inner);
-      below = channels(boxes, level, count, cell, start, true);
-      spread(level, count, cell);
+      const std::size_t met = runs();
+      channels(boxes, cell, start, true);
+      spread(met, cell);
     }
-    glm::ivec2 reach{_lefts.back() + _widths.back() + _gaps.back(), below};
-    for (const std::size_t box : inner)
-      reach = glm::max(reach, _placed[box].offset + glm::ivec2(_placed[box].extent));
-    return reach;
   }
 
-  // Each box at its column's left, or where a person placed it. Inside a box, a place
-  // stays inside it, as a drag keeps it, though an .ini written before the box held it
-  // may say otherwise. Beside boxes placed, those the graph alone puts, as a view loaded
-  // or a node added since, keep their columns but start a line under the boxes placed,
-  // at their left, not where the level starts with none placed, which the boxes placed
-  // may lie far from; what lies outside keeps its side.
-  void place(const Boxes &boxes,
-             std::size_t level,
-             const std::vector<std::size_t> &inner,
-             const Arranged &arranged) {
+  // Each box at its column's left, or where a person placed it. Beside boxes placed,
+  // those the graph alone puts, as a view loaded or a node added since, keep their
+  // columns but start a line under the boxes placed, at their left, not where the graph
+  // starts with none placed, which the boxes placed may lie far from; what lies outside
+  // keeps its side.
+  void place(const Boxes &boxes, const Arranged &arranged) {
     constexpr std::int32_t far = std::numeric_limits<std::int32_t>::max();
     glm::ivec2 placed_from(far, -far); // the boxes placed: their left, and their bottom
     glm::ivec2 alone_from(far);        // the boxes the graph alone puts: their top left
-    for (const std::size_t box : inner) {
+    for (std::size_t box = 0; box < _placed.size(); ++box) {
       Placed &placed = _placed[box];
-      placed.offset.x = _lefts[placed.column];
+      placed.at.x = _lefts[placed.column];
       const auto found = arranged.places.find(boxes.boxes[box].name);
       if (found != arranged.places.end())
-        placed.offset =
-            level == no_box ? found->second : glm::max(found->second, glm::ivec2(0));
+        placed.at = found->second;
       if (!boxes.boxes[box].role)
         continue;
-      const glm::ivec2 end = placed.offset + glm::ivec2(placed.extent);
+      const glm::ivec2 end = placed.at + glm::ivec2(placed.extent);
       if (found == arranged.places.end())
-        alone_from = glm::min(alone_from, placed.offset);
+        alone_from = glm::min(alone_from, placed.at);
       else
-        placed_from = {std::min(placed_from.x, placed.offset.x),
+        placed_from = {std::min(placed_from.x, placed.at.x),
                        std::max(placed_from.y, end.y)};
     }
     if (placed_from.x == far || alone_from.x == far)
       return;
     const glm::ivec2 by = placed_from + glm::ivec2(0, line_spacing) - alone_from;
-    for (const std::size_t box : inner)
+    for (std::size_t box = 0; box < _placed.size(); ++box)
       if (boxes.boxes[box].role && !arranged.places.contains(boxes.boxes[box].name))
-        _placed[box].offset += by;
+        _placed[box].at += by;
   }
 
   // Each column as wide as its widest box, and its boxes one under the other, a line of
   // the ground apart, so each starts on one.
-  void stack(const std::vector<std::size_t> &inner, std::size_t count, glm::ivec2 start) {
+  void stack(std::size_t count, glm::ivec2 start) {
     _widths.assign(count, 0);
     _downs.assign(count, start.y);
-    for (const std::size_t box : inner) {
-      Placed &placed = _placed[box];
+    for (Placed &placed : _placed) {
       _widths[placed.column] =
           std::max(_widths[placed.column], static_cast<std::int32_t>(placed.extent.x));
-      placed.offset.y = _downs[placed.column];
+      placed.at.y = _downs[placed.column];
       _downs[placed.column] += static_cast<std::int32_t>(placed.extent.y) + line_spacing;
     }
   }
@@ -612,21 +455,21 @@ private:
   // Where a person placed boxes, each box's column the run of boxes, left to right, whose
   // widths meet, so the gaps between the runs are free; each run's left and width.
   // Returns how many runs there are.
-  std::size_t runs(const std::vector<std::size_t> &inner) {
-    _sorted.assign(inner.begin(), inner.end());
-    std::ranges::sort(
-        _sorted, {}, [&](std::size_t box) { return _placed[box].offset.x; });
+  std::size_t runs() {
+    _sorted.resize(_placed.size());
+    std::ranges::generate(_sorted, [at = std::size_t{0}]() mutable { return at++; });
+    std::ranges::sort(_sorted, {}, [&](std::size_t box) { return _placed[box].at.x; });
     _lefts.clear();
     _widths.clear();
     std::int32_t right = 0;
     for (const std::size_t box : _sorted) {
       Placed &placed = _placed[box];
-      if (_lefts.empty() || placed.offset.x >= right) {
-        _lefts.push_back(placed.offset.x);
+      if (_lefts.empty() || placed.at.x >= right) {
+        _lefts.push_back(placed.at.x);
         _widths.push_back(0);
       }
       right = std::max(_lefts.back() + _widths.back(),
-                       placed.offset.x + static_cast<std::int32_t>(placed.extent.x));
+                       placed.at.x + static_cast<std::int32_t>(placed.extent.x));
       _widths.back() = right - _lefts.back();
       placed.column = _lefts.size() - 1;
     }
@@ -635,16 +478,16 @@ private:
 
   // Where a person placed boxes, each gap's lanes a lane apart in its middle, or spread
   // across it where it is narrower; before the first run and after the last, a lane
-  // apart from it, the level reaching past those after.
-  void spread(std::size_t level, std::size_t count, glm::uvec2 cell) {
+  // apart from it.
+  void spread(std::size_t count, glm::uvec2 cell) {
     const auto lane = static_cast<float>(cell.x);
     _gaps.assign(count + 1, 0); // its lanes, for now
     for (const Lane &placed : _lanes)
-      if (placed.level == level && placed.gap != no_gap)
+      if (placed.gap != no_gap)
         ++_gaps[placed.gap];
     _ins.assign(count + 1, 0);
     for (Lane &placed : _lanes) {
-      if (placed.level != level || placed.gap == no_gap)
+      if (placed.gap == no_gap)
         continue;
       const std::size_t gap = placed.gap;
       const auto lanes = static_cast<float>(_gaps[gap]);
@@ -659,18 +502,15 @@ private:
       const float step = std::min(lane, room / (lanes + 1.0f));
       placed.at = left + (room - (lanes - 1.0f) * step) / 2.0f + nth * step;
     }
-    if (_gaps.back() != 0)
-      _gaps.back() = (_gaps.back() + 1) * static_cast<std::int32_t>(cell.x);
   }
 
-  // Each box a column past every box beside it that it reads from, a leg closing a cycle
-  // ordering none. Returns how many columns there are.
-  std::size_t order(std::size_t level, const std::vector<std::size_t> &inner) {
-    for (std::size_t round = 0; round < inner.size(); ++round) {
+  // Each box a column past every box that it reads from, a leg closing a cycle ordering
+  // none. Returns how many columns there are.
+  std::size_t order() {
+    for (std::size_t round = 0; round < _placed.size(); ++round) {
       bool moved = false;
       for (const Leg &leg : _legs)
-        if (leg.level == level && leg.writer != no_box && leg.reader != no_box &&
-            !leg.back && _placed[leg.reader].column < _placed[leg.writer].column + 1) {
+        if (!leg.back && _placed[leg.reader].column < _placed[leg.writer].column + 1) {
           _placed[leg.reader].column = _placed[leg.writer].column + 1;
           moved = true;
         }
@@ -678,32 +518,27 @@ private:
         break;
     }
     std::size_t count = 0;
-    for (const std::size_t box : inner)
-      count = std::max(count, _placed[box].column + 1);
+    for (const Placed &placed : _placed)
+      count = std::max(count, placed.column + 1);
     return count;
   }
 
-  // A column taller than the level should be goes on beside itself, a box at a time, as
+  // A column taller than the graph should be goes on beside itself, a box at a time, as
   // the boxes no relation orders stack in the first, so a folder of many files reads as a
   // block rather than a tower; the columns after it move right, so every connection and
-  // relation still runs left to right. A column may reach as tall as a level as large as
-  // its boxes and the room between them would be at wrap_aspect, or its tallest box. At
-  // the top, a file nothing orders, as the manifest, stays under the first column, off
-  // the row of nodes, where wrapping it would put it between a writer and its reader.
-  // Returns how many columns there are.
-  std::size_t wrap(const Boxes &boxes,
-                   std::size_t level,
-                   const std::vector<std::size_t> &inner,
-                   std::size_t count,
-                   glm::uvec2 cell) {
+  // relation still runs left to right. A column may reach as tall as a graph as large as
+  // its boxes and the room between them would be at wrap_aspect, or its tallest box. A
+  // file nothing orders, as the manifest, stays under the first column, off the row of
+  // nodes, where wrapping it would put it between a writer and its reader. Returns how
+  // many columns there are.
+  std::size_t wrap(const Boxes &boxes, std::size_t count, glm::uvec2 cell) {
     const auto kept_under = [&](std::size_t box) {
-      return level == no_box && _placed[box].column == 0 &&
-             !boxes.boxes[box].opens.empty();
+      return _placed[box].column == 0 && !boxes.boxes[box].opens.empty();
     };
     const auto across = static_cast<float>(column_gap * cell.x);
     float room = 0.0f;
     std::int32_t tallest = 0;
-    for (const std::size_t box : inner) {
+    for (std::size_t box = 0; box < _placed.size(); ++box) {
       if (kept_under(box))
         continue;
       const Placed &placed = _placed[box];
@@ -718,7 +553,7 @@ private:
     for (std::size_t column = 0; column < count; ++column) {
       std::size_t beside = 0;
       std::int32_t down = 0;
-      for (const std::size_t box : inner) {
+      for (std::size_t box = 0; box < _placed.size(); ++box) {
         if (_placed[box].column != column)
           continue;
         if (kept_under(box)) {
@@ -735,57 +570,38 @@ private:
       }
       next += beside + 1;
     }
-    for (const std::size_t box : inner)
+    for (std::size_t box = 0; box < _placed.size(); ++box)
       _placed[box].column = _wrapped[box];
     return next;
   }
 
-  // The level's connections, their tracks, the channel above the columns pushing the
-  // boxes down, where they cross the level's edge, and their turns. Where a person placed
-  // the boxes, they stay, and the tracks above them keep to the room there is, closer
-  // where it is less, inside a box; the top has room above. Returns how far down the
-  // channel below the boxes reaches, or nothing without one.
-  std::int32_t channels(const Boxes &boxes,
-                        std::size_t level,
-                        std::size_t count,
-                        glm::uvec2 cell,
-                        glm::ivec2 start,
-                        bool moved) {
-    gather(boxes, level, count, cell);
+  // The connections, their tracks, the channel above the columns pushing the boxes down,
+  // and their turns. Where a person placed the boxes, they stay, as there is room above
+  // them.
+  void channels(const Boxes &boxes, glm::uvec2 cell, glm::ivec2 start, bool moved) {
+    gather(boxes, cell);
     std::int32_t top = std::numeric_limits<std::int32_t>::max();
     std::int32_t bottom = std::numeric_limits<std::int32_t>::lowest();
-    for (const std::size_t box : children(level)) {
-      const Placed &placed = _placed[box];
-      top = std::min(top, placed.offset.y);
-      bottom =
-          std::max(bottom, placed.offset.y + static_cast<std::int32_t>(placed.extent.y));
+    for (const Placed &placed : _placed) {
+      top = std::min(top, placed.at.y);
+      bottom = std::max(bottom, placed.at.y + static_cast<std::int32_t>(placed.extent.y));
     }
-    const std::array<std::size_t, 2> tracks =
-        assign(static_cast<float>(top + bottom) / 2.0f);
+    const std::size_t tracks = assign(static_cast<float>(top + bottom) / 2.0f);
     const auto lane = static_cast<std::int32_t>(cell.x);
-    const auto above = static_cast<std::int32_t>(tracks[1]);
+    const auto above = static_cast<std::int32_t>(tracks);
     const std::int32_t over = moved || above == 0 ? 0 : on_lines((above + 1) * lane);
-    for (const std::size_t box : children(level))
-      _placed[box].offset.y += over;
-    const float room = moved && level == no_box
-                           ? static_cast<float>((above + 1) * lane)
-                           : static_cast<float>(top + over - start.y);
-    lay_tracks(level, top + over, bottom + over, cell, room);
-    cross(boxes, level, cell);
-    turns(boxes, level, cell);
-    return tracks[0] == 0
-               ? 0
-               : bottom + over + static_cast<std::int32_t>(tracks[0] + 1) * lane;
+    for (Placed &placed : _placed)
+      placed.at.y += over;
+    const float room = moved ? static_cast<float>((above + 1) * lane)
+                             : static_cast<float>(top + over - start.y);
+    lay_tracks(top + over, bottom + over, cell, room);
+    turns(boxes, cell);
   }
 
   // Each track's height: those above the boxes a lane apart, or closer where the room
   // above them is less, the first the farthest from them; those below a lane apart, the
   // first the nearest.
-  void lay_tracks(std::size_t level,
-                  std::int32_t top,
-                  std::int32_t bottom,
-                  glm::uvec2 cell,
-                  float room) {
+  void lay_tracks(std::int32_t top, std::int32_t bottom, glm::uvec2 cell, float room) {
     const auto lane = static_cast<float>(cell.x);
     float above = 0.0f;
     for (const Wire &wire : _wires)
@@ -799,32 +615,24 @@ private:
       const float at = wire.above
                            ? static_cast<float>(top) - (above - track + 0.5f) * step
                            : static_cast<float>(bottom) + (track + 1.0f) * lane;
-      _lanes.push_back({.level = level, .wire = wire.wire, .at = at});
+      _lanes.push_back({.wire = wire.wire, .at = at});
     }
   }
 
-  // The gaps each leg of the level turns in, and a Wire a connection, tracked where a leg
-  // of it turns in two gaps: to pass a column, to run back, or to cross the level's edge
-  // past a column.
-  void gather(const Boxes &boxes, std::size_t level, std::size_t count, glm::uvec2 cell) {
+  // The gaps each leg turns in, and a Wire a connection, tracked where a leg of it turns
+  // in two gaps: to pass a column, or to run back.
+  void gather(const Boxes &boxes, glm::uvec2 cell) {
     _wires.clear();
-    for (Leg &leg : _legs) {
-      if (leg.level != level)
-        continue;
-      // From the level's rows, down the gap before its reader; to them, up the gap after
-      // its writer.
-      leg.out = leg.writer != no_box ? _placed[leg.writer].column + 1
-                : leg.rows           ? _placed[leg.reader].column
-                                     : 0;
-      leg.in = leg.reader != no_box ? _placed[leg.reader].column
-               : leg.rows           ? leg.out
-                                    : count;
-      const std::size_t wire = boxes.ends[leg.end].wire;
+    for (std::size_t end = 0; end < _legs.size(); ++end) {
+      Leg &leg = _legs[end];
+      leg.out = _placed[leg.writer].column + 1;
+      leg.in = _placed[leg.reader].column;
+      const std::size_t wire = boxes.ends[end].wire;
       auto found = std::ranges::find(_wires, wire, &Wire::wire);
       if (found == _wires.end())
         found = _wires.insert(found,
                               {.wire = wire,
-                               .from = y_on(boxes, leg, leg.writer != no_box, cell),
+                               .from = leaves_at(boxes.ends[end], cell),
                                .first = leg.out,
                                .last = leg.out});
       if (leg.out != leg.in) {
@@ -837,10 +645,10 @@ private:
 
   // Each tracked connection in the channel nearer the height it leaves at, above the
   // columns or below them, the farther from the boxes the farther it leaves from them,
-  // sharing a track with another whose span it does not meet. Returns the tracks below
-  // and above.
-  std::array<std::size_t, 2> assign(float middle) {
-    std::array<std::size_t, 2> tracks{};
+  // sharing a track with another whose span it does not meet. Returns how many tracks
+  // lie above.
+  std::size_t assign(float middle) {
+    std::size_t tracks = 0;
     for (const bool above : {true, false}) {
       std::ranges::sort(_wires, [&](const Wire &a, const Wire &b) {
         return above ? a.from < b.from : a.from > b.from;
@@ -856,59 +664,33 @@ private:
                  other.first <= wire.last && wire.first <= other.last;
         }))
           ++wire.track;
-        tracks[above] = std::max(tracks[above], wire.track + 1);
+        if (above)
+          tracks = std::max(tracks, wire.track + 1);
       }
     }
     return tracks;
-  }
-
-  // Where each connection crossing the level's edge does, from the level's top: on its
-  // track, or with none, at the height of the first box it reaches inside, or of the one
-  // it leaves.
-  void cross(const Boxes &boxes, std::size_t level, glm::uvec2 cell) {
-    for (const Leg &leg : _legs) {
-      if (leg.level != level || leg.rows ||
-          (leg.writer != no_box && leg.reader != no_box))
-        continue;
-      const std::size_t wire = boxes.ends[leg.end].wire;
-      const bool out = leg.reader == no_box;
-      if (std::ranges::any_of(_crossings, [&](const Crossing &crossing) {
-            return crossing.box == level && crossing.wire == wire && crossing.out == out;
-          }))
-        continue;
-      const auto found = std::ranges::find(_wires, wire, &Wire::wire);
-      const float y =
-          found->tracked ? lane_at(level, wire, no_gap) : y_on(boxes, leg, out, cell);
-      _crossings.push_back({.box = level,
-                            .wire = wire,
-                            .out = out,
-                            .y = static_cast<float>(_placed[level].inside) + y});
-    }
   }
 
   // Each leg's turns: where it turns once, in its one gap from the height it leaves at
   // to its reader's; else in the gap after its writer to its track, and in the gap
   // before its reader from its track. A connection turns in a gap in one lane, which its
   // legs share, the lanes of each gap in the order before gives.
-  void turns(const Boxes &boxes, std::size_t level, glm::uvec2 cell) {
+  void turns(const Boxes &boxes, glm::uvec2 cell) {
     _turning.clear();
-    for (const Leg &leg : _legs) {
-      if (leg.level != level)
-        continue;
-      const std::size_t wire = boxes.ends[leg.end].wire;
-      const float from = y_on(boxes, leg, true, cell);
-      const float to = y_on(boxes, leg, false, cell);
+    for (std::size_t end = 0; end < _legs.size(); ++end) {
+      const Leg &leg = _legs[end];
+      const std::size_t wire = boxes.ends[end].wire;
+      const float from = leaves_at(boxes.ends[end], cell);
+      const float to = arrives_at(boxes.ends[end], cell);
       if (leg.out == leg.in) {
         if (from != to)
           turn(wire, leg.out, {from, false}, {to, true});
         continue;
       }
-      const float track = lane_at(level, wire, no_gap);
+      const float track = lane_at(wire, no_gap);
       const bool ahead = leg.in > leg.out;
-      if (leg.writer != no_box)
-        turn(wire, leg.out, {from, false}, {track, ahead});
-      if (leg.reader != no_box)
-        turn(wire, leg.in, {track, !ahead}, {to, true});
+      turn(wire, leg.out, {from, false}, {track, ahead});
+      turn(wire, leg.in, {track, !ahead}, {to, true});
     }
     for (Turn &turned : _turning) {
       turned.left /= static_cast<float>(std::max(turned.lefts, 1u));
@@ -916,7 +698,7 @@ private:
     }
     std::ranges::sort(_turning, before);
     for (const Turn &turned : _turning)
-      _lanes.push_back({.level = level, .wire = turned.wire, .gap = turned.gap});
+      _lanes.push_back({.wire = turned.wire, .gap = turned.gap});
   }
 
   // A gap's lanes in the order that crosses them the fewest: first those whose turns all
@@ -971,7 +753,7 @@ private:
   // after the last, its lanes with a lane either side; each column's left, on the
   // ground's next line; and each lane in the middle of its gap, a lane apart, in the
   // order its turns came.
-  void widen(std::size_t level, std::size_t count, glm::uvec2 cell, glm::ivec2 start) {
+  void widen(std::size_t count, glm::uvec2 cell, glm::ivec2 start) {
     const auto lane = static_cast<std::int32_t>(cell.x);
     const auto base = [&](std::size_t gap, bool laned) {
       return gap == 0 || gap == count ? (laned ? lane : 0)
@@ -979,7 +761,7 @@ private:
     };
     _ins.assign(count + 1, 0);
     for (const Lane &placed : _lanes)
-      if (placed.level == level && placed.gap != no_gap)
+      if (placed.gap != no_gap)
         ++_ins[placed.gap];
     _gaps.assign(count + 1, 0);
     for (std::size_t gap = 0; gap <= count; ++gap)
@@ -992,7 +774,7 @@ private:
     }
     _ins.assign(count + 1, 0);
     for (Lane &placed : _lanes)
-      if (placed.level == level && placed.gap != no_gap) {
+      if (placed.gap != no_gap) {
         const std::size_t gap = placed.gap;
         const std::int32_t left = gap == 0 ? start.x : _lefts[gap - 1] + _widths[gap - 1];
         // What the column after it moved right to start on a line widens the gap.
@@ -1003,115 +785,49 @@ private:
       }
   }
 
-  // Where a leg leaves its writer or reaches its reader, from the top of the boxes inside
-  // its level: the end's port, or where the connection crosses the edge of the box
-  // holding it, or of the level's own.
-  float y_on(const Boxes &boxes, const Leg &leg, bool writes, glm::uvec2 cell) const {
-    const End &end = boxes.ends[leg.end];
-    const std::size_t box = writes ? leg.writer : leg.reader;
-    if (box == no_box && leg.rows)
-      return static_cast<float>(rows_end(leg.level, cell) - _placed[leg.level].inside);
-    if (box == no_box)
-      return crossing_at(leg.level, end.wire, !writes) -
-             static_cast<float>(_placed[leg.level].inside);
-    const auto top = static_cast<float>(_placed[box].offset.y);
-    if (box == (writes ? end.from : end.to))
-      return top + row_in(box, writes ? end.from_row : end.to_row, cell);
-    return top + crossing_at(box, end.wire, writes);
+  // The heights a curve leaves its writer at and reaches its reader at: its ports'.
+  float leaves_at(const End &end, glm::uvec2 cell) const {
+    return static_cast<float>(_placed[end.from].at.y) +
+           row_in(end.from, end.from_row, cell);
+  }
+  float arrives_at(const End &end, glm::uvec2 cell) const {
+    return static_cast<float>(_placed[end.to].at.y) + row_in(end.to, end.to_row, cell);
   }
 
-  float crossing_at(std::size_t box, std::size_t wire, bool out) const {
-    const auto found = std::ranges::find_if(_crossings, [&](const Crossing &crossing) {
-      return crossing.box == box && crossing.wire == wire && crossing.out == out;
-    });
-    return found == _crossings.end() ? 0.0f : found->y;
-  }
-
-  float lane_at(std::size_t level, std::size_t wire, std::size_t gap) const {
-    const auto found = std::ranges::find_if(_lanes, [&](const Lane &lane) {
-      return lane.level == level && lane.wire == wire && lane.gap == gap;
-    });
+  float lane_at(std::size_t wire, std::size_t gap) const {
+    const auto found = std::ranges::find_if(
+        _lanes, [&](const Lane &lane) { return lane.wire == wire && lane.gap == gap; });
     return found == _lanes.end() ? 0.0f : found->at;
   }
 
-  // Each end's waypoints, a leg after another, or straight from port to port, bending,
-  // for one whose writer holds its reader, or the other way round.
+  // Each end's waypoints: from its writer's port through its lanes and along its track to
+  // its reader's.
   void route(const Boxes &boxes, glm::uvec2 cell) {
     _routes.assign(boxes.ends.size(), {});
     _waypoints.clear();
-    std::size_t leg = 0;
     for (std::size_t end = 0; end < boxes.ends.size(); ++end) {
       const std::size_t first = _waypoints.size();
-      if (leg == _legs.size() || _legs[leg].end != end) {
-        const End &ends = boxes.ends[end];
-        add({.at = port(ends.from, ends.from_row, true, cell), .bends = true}, first);
-        add({.at = port(ends.to, ends.to_row, false, cell)}, first);
+      const End &ends = boxes.ends[end];
+      const Leg &leg = _legs[end];
+      const glm::vec2 from = port(ends.from, ends.from_row, true, cell);
+      const glm::vec2 to = port(ends.to, ends.to_row, false, cell);
+      add(from, first);
+      if (leg.out == leg.in && from.y != to.y) {
+        const float across = lane_at(ends.wire, leg.out);
+        add({across, from.y}, first);
+        add({across, to.y}, first);
+      } else if (leg.out != leg.in) {
+        const float track = lane_at(ends.wire, no_gap);
+        const float out = lane_at(ends.wire, leg.out);
+        const float in = lane_at(ends.wire, leg.in);
+        add({out, from.y}, first);
+        add({out, track}, first);
+        add({in, track}, first);
+        add({in, to.y}, first);
       }
-      for (; leg < _legs.size() && _legs[leg].end == end; ++leg)
-        way(boxes, _legs[leg], cell, first);
+      add(to, first);
       _routes[end] = {.first = first, .count = _waypoints.size() - first};
     }
-  }
-
-  // A leg's waypoints, through its level's lanes and along its track.
-  void way(const Boxes &boxes, const Leg &leg, glm::uvec2 cell, std::size_t first) {
-    const std::size_t wire = boxes.ends[leg.end].wire;
-    const glm::vec2 origin =
-        leg.level == no_box
-            ? glm::vec2(0.0f)
-            : glm::vec2(_placed[leg.level].at + content_of(leg.level, cell));
-    const auto across = [&](std::size_t gap) {
-      return origin.x + lane_at(leg.level, wire, gap);
-    };
-    // Where it leaves the level's rows, or reaches them, in its lane.
-    const auto rows_at = [&](std::size_t gap) {
-      return glm::vec2(across(gap),
-                       origin.y + y_on(boxes, leg, leg.writer == no_box, cell));
-    };
-    const glm::vec2 from = leg.rows && leg.writer == no_box
-                               ? rows_at(leg.out)
-                               : point_of(boxes, leg, true, cell);
-    const glm::vec2 to = leg.rows && leg.reader == no_box
-                             ? rows_at(leg.in)
-                             : point_of(boxes, leg, false, cell);
-    add({.at = from}, first);
-    if (leg.out == leg.in && from.y != to.y) {
-      add({.at = {across(leg.out), from.y}}, first);
-      add({.at = {across(leg.out), to.y}}, first);
-    } else if (leg.out != leg.in) {
-      const float track = origin.y + lane_at(leg.level, wire, no_gap);
-      if (leg.writer != no_box) {
-        add({.at = {across(leg.out), from.y}}, first);
-        add({.at = {across(leg.out), track}}, first);
-      }
-      if (leg.reader != no_box) {
-        add({.at = {across(leg.in), track}}, first);
-        add({.at = {across(leg.in), to.y}}, first);
-      }
-    }
-    add({.at = to}, first);
-  }
-
-  // Where a leg leaves or arrives, from the graph's top left: on the right of the box it
-  // leaves and the left of the one it reaches, at the end's port or where the connection
-  // crosses the box's edge; or on the level's own edge, its left where it enters the
-  // level's box and its right where it leaves it.
-  glm::vec2
-  point_of(const Boxes &boxes, const Leg &leg, bool writes, glm::uvec2 cell) const {
-    const End &end = boxes.ends[leg.end];
-    const std::size_t box = writes ? leg.writer : leg.reader;
-    if (box == no_box) {
-      const Placed &level = _placed[leg.level];
-      return glm::vec2(level.at) +
-             glm::vec2(writes ? 0.0f : static_cast<float>(level.extent.x),
-                       crossing_at(leg.level, end.wire, !writes));
-    }
-    if (box == (writes ? end.from : end.to))
-      return port(box, writes ? end.from_row : end.to_row, writes, cell);
-    const Placed &placed = _placed[box];
-    return glm::vec2(placed.at) +
-           glm::vec2(writes ? static_cast<float>(placed.extent.x) : 0.0f,
-                     crossing_at(box, end.wire, writes));
   }
 
   // The middle of a box's port row, at its left edge or its right.
@@ -1123,20 +839,15 @@ private:
 
   // A waypoint after the route's last, merged with it where it adds no turn: the same
   // place, or on along the same straight line.
-  void add(const Waypoint &point, std::size_t first) {
+  void add(glm::vec2 point, std::size_t first) {
     const std::size_t count = _waypoints.size() - first;
-    if (count > 0 && _waypoints.back().at == point.at) {
-      _waypoints.back().bends = point.bends;
+    if (count > 0 && _waypoints.back() == point)
       return;
-    }
     if (count > 1) {
-      const Waypoint &before = _waypoints[_waypoints.size() - 2];
-      const Waypoint &last = _waypoints.back();
-      const glm::vec2 one = last.at - before.at;
-      const glm::vec2 two = point.at - last.at;
-      if (!before.bends && !last.bends &&
-          ((one.y == 0.0f && two.y == 0.0f && (one.x > 0.0f) == (two.x > 0.0f)) ||
-           (one.x == 0.0f && two.x == 0.0f && (one.y > 0.0f) == (two.y > 0.0f)))) {
+      const glm::vec2 one = _waypoints.back() - _waypoints[_waypoints.size() - 2];
+      const glm::vec2 two = point - _waypoints.back();
+      if ((one.y == 0.0f && two.y == 0.0f && (one.x > 0.0f) == (two.x > 0.0f)) ||
+          (one.x == 0.0f && two.x == 0.0f && (one.y > 0.0f) == (two.y > 0.0f))) {
         _waypoints.back() = point;
         return;
       }
@@ -1146,21 +857,19 @@ private:
 
   std::vector<Placed> _placed;
   std::span<const Shows> _shows; // by box, what each shows under its rows, as laid out
-  std::vector<Leg> _legs; // each end's in the order it runs, end after end
-  std::vector<std::vector<std::size_t>> _children; // by box, the top's last
+  std::vector<Leg> _legs;        // by end
   std::vector<Walk> _walked;
-  std::vector<Crossing> _crossings;
   std::vector<Lane> _lanes;
   std::vector<Route> _routes;
-  std::vector<Waypoint> _waypoints;
-  // For the level being laid out: each column's width, left and next row, each gap's
+  std::vector<glm::vec2> _waypoints;
+  // Each column's width, left and next row, each gap's
   // width and the lanes placed in it so far, and the connections and turns there.
   std::vector<std::int32_t> _widths;
   std::vector<std::int32_t> _lefts;
   std::vector<std::int32_t> _downs;
   std::vector<std::int32_t> _gaps;
   std::vector<std::int32_t> _ins;
-  std::vector<std::size_t> _sorted; // its boxes, left to right, where a person placed any
+  std::vector<std::size_t> _sorted; // the boxes, left to right, where a person placed any
   std::vector<std::size_t> _wrapped; // by box, the column it wraps into
   std::vector<Wire> _wires;
   std::vector<Turn> _turning;

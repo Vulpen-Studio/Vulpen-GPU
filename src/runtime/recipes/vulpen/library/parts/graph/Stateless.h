@@ -32,12 +32,10 @@ namespace {
 // "And he that talked with me had a golden reed to measure the city, and the gates
 // thereof, and the wall thereof." Revelation 21:15
 
-// A box is its border, then its fill, then its name's band, and one holding boxes is that
-// over its rows, then its sides and its bottom round the boxes inside it, which show
-// through; then a mark a port, where its curves land: a square where it writes, an
-// arrowhead of arrow_steps rects into the box where it reads, so a curve shows which way
-// it carries.
-constexpr std::uint32_t box_rects = 6;
+// A box is its border, then its fill, then its name's band; then a mark a port, where its
+// curves land: a square where it writes, an arrowhead of arrow_steps rects into the box
+// where it reads, so a curve shows which way it carries.
+constexpr std::uint32_t box_rects = 3;
 constexpr std::uint32_t arrow_steps = 3;
 constexpr std::uint32_t mark_room = 12;   // rects of marks a box, on average
 constexpr std::uint32_t select_rects = 4; // the select box's edges

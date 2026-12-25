@@ -46,12 +46,11 @@ namespace {
 // written, that no man knew, but he himself." Revelation 19:12
 
 // A box a drag on a corner pulls, as it was when the corner was pressed: its place, from
-// the top left of the boxes inside the box holding it and from the graph's top left, its
-// size, the least it may be and the size its rows need; and where its rows end over a
-// preview, and how tall they and the preview are as they start, for a box showing one.
+// the graph's top left, its size, the least it may be and the size its rows need; and
+// where its rows end over a preview, and how tall they and the preview are as they start,
+// for a box showing one.
 struct Pulled {
   std::size_t box = 0;
-  glm::ivec2 offset{};
   glm::ivec2 at{};
   glm::ivec2 extent{};
   glm::ivec2 least{};
@@ -296,21 +295,18 @@ private:
   void curves_under(glm::vec2 point);
   bool hovered(std::size_t end) const;
   bool layer_shown(std::size_t end) const;
-  float corner(std::span<const Waypoint> way, std::size_t at) const;
+  float corner(std::span<const glm::vec2> way, std::size_t at) const;
   // Where a place of the graph shows this frame, in pixels from the window's top left.
   glm::vec2 on_screen(glm::vec2 at) const;
   // The middle of a box's port row, at its left edge or its right, on screen.
   glm::vec2 port_of(std::size_t box, std::size_t row, bool right) const;
   // The box drawn last over a point on screen, or none, for the ground.
   std::size_t hit(glm::vec2 at) const;
-  // That box, or one whose corner the point is on, as a frame's below its rows.
+  // That box, or one whose corner the point is on.
   Under under(glm::vec2 at) const;
   // Drawn over the others from now on, until another is.
   void raise(std::string_view name);
   VP_VIEW::Rect box(std::size_t at) const;
-  // What of a box hides what lies under it: all of it, or of a frame its rows, as the
-  // ground shows through below them.
-  VP_VIEW::Rect solid(std::size_t at) const;
   VP_VIEW::Rect select_box(glm::vec2 from) const;
 
   const VP_VIEW::Rect *_area = nullptr;
