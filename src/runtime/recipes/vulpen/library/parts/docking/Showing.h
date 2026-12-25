@@ -165,7 +165,9 @@ void focus(Edit &edit, std::string_view word) {
       kind_of(edit.desk.laid_out[*now].panel) == kind_of_chain(edit.desk.terminals))
     if (const std::string line = edit.desk.next_tab(view, edit.desk.laid_out[*now].panel);
         !line.empty()) {
-      edit.call.commands().send(line);
+      // To the view current, whose desk the panel framed is in.
+      edit.call.commands().send(
+          std::format("{}: {}", edit.call.commands().current(), line));
       edit.call.reply(
           std::format("showed {}, in {}", line, edit.desk.laid_out[*now].panel));
       return;

@@ -96,6 +96,18 @@ Member *chain_target(const std::vector<Member *> &chain,
   return nullptr;
 }
 
+// The view whose desk shows the one named: the view the start view hosts that it is or is
+// inside, an app too; empty for the start view and for a view none hosts.
+template <class Find>
+std::string_view desk_reached(const Find &view_of, std::string_view view) {
+  const VP::View *const top = view_of(std::string_view());
+  if (top && !view.empty())
+    for (const VP::Child &child : top->children)
+      if (holds(view_of, child.name, view))
+        return child.name;
+  return {};
+}
+
 // The project a line addressed to the view reaches: one the start view hosts and the
 // view is or is inside, but an app, as the ide is, whose manifest sits in the folder of
 // apps beside the start view's; empty for the start view, an app or a view none hosts.
@@ -111,6 +123,44 @@ std::string_view project_reached(const Find &view_of, std::string_view view) {
     if (apps(child.file) != apps(top->file) && holds(view_of, child.name, view))
       return child.name;
   return {};
+}
+
+// The name a line addresses the call's view by, looked for among those the host given
+// hosts, as the start view does all; empty for the start view.
+template <class Call> std::string addressed_name(const Call &call, const VP::View *host) {
+  if (host)
+    for (const VP::Child &child : host->children) {
+      const VP::View *const view = call.view(child.name);
+      if (view == &call.view())
+        return child.name;
+      if (std::string inside = addressed_name(call, view); !inside.empty())
+        return inside;
+    }
+  return {};
+}
+
+// The view a conversation's line is about, by its name, empty for the start view: the one
+// it addresses, but for a line that a command of an app sends, as a key bound in the ide
+// does, the one lines go to now, as an app holds no conversation while another's desk
+// shows.
+template <class Call> std::string view_about(Call &call) {
+  const auto view_of = [&](std::string_view name) { return call.view(name); };
+  std::string named = addressed_name(call, view_of({}));
+  return named.empty() || !project_reached(view_of, named).empty()
+             ? named
+             : std::string(call.commands().current());
+}
+
+// A conversation's line as a terminal of a desk sends it, whichever desk shows: to the
+// view its desk is for, as its project param names it, : the start view, since a
+// conversation stays in the desk it began in; by one of no desk, to the view lines go to.
+inline std::string desk_line(const std::optional<std::string> &project,
+                             std::string_view current,
+                             std::string_view line) {
+  const std::string_view view = !project                    ? current
+                                : *project == start_project ? std::string_view()
+                                                            : std::string_view(*project);
+  return !project && view.empty() ? std::string(line) : std::format("{}: {}", view, line);
 }
 
 // The refusal of a line a project's terminal or conversation, as from names it, sends to

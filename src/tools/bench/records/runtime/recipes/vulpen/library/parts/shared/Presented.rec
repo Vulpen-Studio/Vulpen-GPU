@@ -48,6 +48,14 @@ project "game", view "wave" -> false
 project none, view "" -> true
 project none, view "room" -> true
 
+## Presented.h/desk_line
+project ":", current "" -> ": ai #3"
+project ":", current "wave" -> ": ai #3"
+project "game", current "" -> "game: ai #3"
+project "game", current "wave" -> "game: ai #3"
+project none, current "" -> "ai #3"
+project none, current "wave" -> "wave: ai #3"
+
 ## Presented.h/desk_members
 every desk, "ide.desks.cli" -> []
 every desk, "ide.desks.cli.editor" -> []
@@ -82,6 +90,14 @@ start desk's editor left out, "ide.desks.cli.editor.text", desk for "gone" -> ""
 start desk's editor left out, "ide.desks.cli.editor.text", desk for "room" -> "ide.desks.game.editor.text"
 start desk's editor left out, "ide.desks.cli.editor.text", desk for "wave" -> "ide.desks.wave.editor.text"
 start desk's editor left out, "ide.desks.cli.output", desk for "" -> "ide.desks.cli.output"
+
+## Presented.h/desk_reached
+"" -> ""
+"game" -> "game"
+"gone" -> ""
+"ide" -> "ide"
+"room" -> "game"
+"wave" -> "wave"
 
 ## Presented.h/desk_view
 project "", current "wave", shown "" -> ""
@@ -310,6 +326,20 @@ two presenting, the first taken -> "wave"
 ~("b51") -> ["b51"]
 ~("xa5E1_") -> ["xa5E1_"]
 ~("xe-a97") -> ["xe-a97"]
+
+## Presented.h/view_about
+addressed to "", current "" -> ""
+addressed to "", current "game" -> ""
+addressed to "", current "ide" -> ""
+addressed to "ide", current "" -> ""
+addressed to "ide", current "game" -> "game"
+addressed to "ide", current "ide" -> "ide"
+addressed to "room", current "" -> "room"
+addressed to "room", current "game" -> "room"
+addressed to "room", current "ide" -> "room"
+addressed to "wave", current "" -> "wave"
+addressed to "wave", current "game" -> "wave"
+addressed to "wave", current "ide" -> "wave"
 
 ## Presented.h/wanted
 current "", presented "" -> "game"

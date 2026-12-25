@@ -1098,18 +1098,25 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return paired == _terminals->end() ? nullptr : *paired;
   }
 
-  // The terminal the chain's lines go to, as chain_target picks it: the one in focus, or
-  // whose graph is, or the one of those in focus last, of the desk shown, else that
-  // desk's first, so a line sent as it shows goes where a person looks; the head while
-  // that desk left its terminal out, as a line runs all the same.
+  // The terminal of the desk showing a view, as chain_target picks it: the one in focus,
+  // or whose graph is, or the one of those in focus last, else that desk's first; null
+  // while that desk left its terminal out.
   template <class Find>
-  VP_VIEW::Terminal &target(const Find &view_of, std::string_view current) {
-    VP_VIEW::Terminal *const terminal = chain_target(
+  VP_VIEW::Terminal *terminal_for(const Find &view_of, std::string_view view) const {
+    return chain_target(
         *_terminals,
         [&](std::string_view focus) { return focused_by(focus); },
         {_typed->focus, _last},
         view_of,
-        current);
+        view);
+  }
+
+  // The terminal the chain's lines go to: the desk shown's, so a line sent as it shows
+  // goes where a person looks; the head while that desk left its terminal out, as a line
+  // runs all the same.
+  template <class Find>
+  VP_VIEW::Terminal &target(const Find &view_of, std::string_view current) {
+    VP_VIEW::Terminal *const terminal = terminal_for(view_of, current);
     return terminal ? *terminal : *this;
   }
 
@@ -1973,9 +1980,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return answer;
   }
 
+  // A line naming no view goes to the one lines go to now; a conversation's, as ai #3 a
+  // press on its tab sends or a tab brought back runs, to the view this terminal's desk
+  // shows, as neither leaves that desk, whichever shows. But one run here for a desk that
+  // left its terminal out is that desk's.
   std::string address(std::string_view line) const {
-    return _view.empty() || addressed(line) ? std::string(line)
-                                            : std::format("{}: {}", _view, line);
+    if (addressed(line))
+      return std::string(line);
+    if (_at != _view && !_unseen && line_head(line) > 0)
+      return std::format("{}: {}", _at, line);
+    return _view.empty() ? std::string(line) : std::format("{}: {}", _view, line);
   }
 
   // Whether a line names a view other than the one lines go to, whose selection the
@@ -2848,8 +2862,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     const std::size_t chat = chat_begun(text);
     if (chat > 0 && !_kept_tabs.of(chat)) {
-      // Another terminal of the desk shown holds it now, as one a tab moved to since the
-      // line came here: there alone, so a conversation has one tab.
+      // Another terminal holds it now, as one a tab moved to since the line came here:
+      // there alone, so a conversation has one tab.
       if (held_beside(frame, chat))
         return;
       hold_chat(frame, chat);
@@ -2989,14 +3003,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       frame.commands().send(std::format("{}: {} {}", _own_view, panel_show, _name));
   }
 
-  // Whether another terminal of the desk shown holds a conversation's tab.
+  // Whether another terminal holds a conversation's tab.
   bool held_beside(VP::Cook &frame, std::size_t chat) const {
-    const auto view_of = [&](std::string_view name) { return frame.view(name); };
-    const std::string_view current = frame.commands().current();
     const VP::View *const view = frame.view(_own_view);
     return view && std::ranges::any_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
-             return each != this && lists(each->chats_in(*view), chat) &&
-                    desk_holds(view_of, each->project(), current);
+             return each != this && lists(each->chats_in(*view), chat);
            });
   }
 
@@ -5205,57 +5216,66 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       add_beside(call, target(view_of, call.commands().current()).name());
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
-      VP_VIEW::Terminal &here = target(view_of, call.commands().current());
-      VP_VIEW::Terminal &terminal =
-          call.is(_type) ? here : chat_target(call, view_of, here);
-      terminal.type(call,
-                    call.is(_type)    ? Way::run
-                    : call.is(_begin) ? Way::begin
-                                      : Way::list);
+      const std::size_t chat = chat_begun(line_of(call.arguments()));
+      VP_VIEW::Terminal *const terminal =
+          call.is(_type) || chat == 0 ? &target(view_of, call.commands().current())
+                                      : chat_target(call, view_of, chat);
+      if (!terminal)
+        return call.reply(std::format("no terminal shows #{}, as its desk left its "
+                                      "terminal out",
+                                      chat));
+      terminal->type(call,
+                     call.is(_type)    ? Way::run
+                     : call.is(_begin) ? Way::begin
+                                       : Way::list);
     }
   }
 
-  // Where a begun line of a conversation goes: to the terminal holding its tab in the
-  // desk shown, brought forward where another was typed in, so the person goes on there
-  // rather than in a tab that hid; else to the terminal of the desk shown, which takes
-  // the tab from any other holding it, as a conversation goes where a person goes on in
-  // it; each named in its chats param by a line of this one, as a command has one owner,
-  // and one whose own tab talked in it names none in its own param, the tab its terminal
-  // again, as type end leaves it, so the param never names a conversation the terminal
-  // let go. Each terminal's params are read in the view as the lines so far left it, so a
-  // second line in a frame finds what the first sent, before the terminals bind again.
+  // Where a begun line of a conversation goes: into the desk of the view the line is for,
+  // the one it began in, whichever shows, as its tab never leaves that desk. There to the
+  // terminal holding its tab, brought forward where the person looks at that desk and
+  // typed in another, so they go on there rather than in a tab that hid; else to the
+  // desk's terminal, which holds it from now; null while the desk left that out. A
+  // terminal of another desk holding it, as a run before tabs kept to their desks left
+  // one, lets it go. Each is named in its chats param by a line of this one, as a command
+  // has one owner, and one whose own tab talked in it names none in its own param, the
+  // tab its terminal again, as type end leaves it. Each terminal's params are read in the
+  // view as the lines so far left it, so a second line in a frame finds what the first
+  // sent, before the terminals bind again.
   template <class Find>
-  VP_VIEW::Terminal &
-  chat_target(VP::Call &call, const Find &view_of, VP_VIEW::Terminal &here) {
-    const std::size_t chat = chat_begun(line_of(call.arguments()));
+  VP_VIEW::Terminal *
+  chat_target(VP::Call &call, const Find &view_of, std::size_t chat) const {
+    const std::string desk = view_about(call);
+    VP_VIEW::Terminal *const here = terminal_for(view_of, desk);
     const VP::View *const view = call.view(_own_view);
-    if (chat == 0 || !view)
+    if (!here || !view)
       return here;
-    const std::string_view current = call.commands().current();
-    for (VP_VIEW::Terminal *const each : *_terminals)
-      if (lists(each->chats_in(*view), chat) &&
-          desk_holds(view_of, each->project(), current)) {
-        if (each != &here)
-          bring_forward(call, *each);
-        return *each;
-      }
+    const auto holding =
+        std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *each) {
+          return lists(each->chats_in(*view), chat) &&
+                 desk_holds(view_of, each->project(), desk);
+        });
+    VP_VIEW::Terminal *const holder = holding != _terminals->end() ? *holding : here;
     for (VP_VIEW::Terminal *const each : *_terminals) {
       // Read again for each: a line sent replaced the view.
       const VP::View &now = *call.view(_own_view);
       std::vector<std::size_t> held = held_by(now, *each);
       const bool holds = std::ranges::find(held, chat) != held.end();
       const bool own = number_in(each->own_in(now)) == chat;
-      if (each == &here && !holds)
-        held.push_back(chat);
-      else if (each != &here && holds)
+      if (holds == (each == holder))
+        continue;
+      if (holds)
         std::erase(held, chat);
       else
-        continue;
+        held.push_back(chat);
       call.commands().send(chats_line(each->name(), held));
-      if (own && each != &here)
+      if (own && holds)
         call.commands().send(param_line(each->name(), own_param, {}));
     }
-    return here;
+    if (holder != here &&
+        desk_holds(view_of, holder->project(), call.commands().current()))
+      bring_forward(call, *holder);
+    return holder;
   }
 
   // The terminal holding the tab of a conversation a line typed in another named, as
@@ -5400,7 +5420,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::string new_chat_line() const override {
     return _sticky.empty() || _starts.empty()
                ? std::string()
-               : std::format("{} {}", _sticky.front(), _starts);
+               : desk_line(
+                     _project, _view, std::format("{} {}", _sticky.front(), _starts));
   }
 
   static std::string waits_answer(std::span<const std::string_view> words) {

@@ -261,6 +261,118 @@ void cases(Bench &bench) {
     }
   });
 
+  // The start view's desk and a project's, a terminal in each and a tab of a conversation
+  // in each: a line begun in a conversation, as the agent begins one after a turn nobody
+  // typed, comes into the desk it is addressed to, whichever shows, and no tab goes to
+  // another desk; one a run before left in the wrong desk comes home. A line a press on
+  // a tab sends goes to the desk of that tab.
+  bench.check("CommandLine.cpp/CommandLine::chat_target, two desks", [](Rows &rows) {
+    for (const std::string_view current : {"", "life"})
+      for (const auto &[addressed, chat] :
+           std::vector<std::pair<std::string, std::string>>{{"", "#3"},
+                                                            {"life", "#5"},
+                                                            {"life", "#7"},
+                                                            {"", "#7"},
+                                                            {"life", "#3"},
+                                                            {"ide", "#7"}}) {
+        Seated head;
+        Seated start;
+        FakeCall call;
+        std::map<std::string, VP::View, std::less<>> &views = call.views;
+        views["v"].name = "v";
+        const auto seat = [&](Seated &terminal, std::string name, std::string project) {
+          terminal.node.bind.node_name = name;
+          terminal.node.bind.params = {{"on", "window"},
+                                       {"sticky", "ai"},
+                                       {"project", project},
+                                       {"chats", project == ":" ? "3" : "5"}};
+          VP::Node &node = views["v"].nodes.emplace_back();
+          node.name = name;
+          for (const auto &[key, value] : terminal.node.bind.params)
+            node.params.push_back({key, value});
+          terminal.registered.clear();
+          terminal.node.bound();
+        };
+        seat(start, "cli.terminal", ":");
+        seat(head, "life.terminal", "life");
+        VP_VIEW::Terminals &chain = head.node.port<VP_VIEW::Terminals>("terminals");
+        chain.insert(chain.begin(),
+                     start.node.port<VP_VIEW::Terminals>("terminals").back());
+        views[""] = {.name = "cli",
+                     .file = "/apps/cli/view.vlp",
+                     .children = {{.name = "ide", .file = "/apps/ide/view.vlp"},
+                                  {.name = "life", .file = "/projects/life/view.vlp"}}};
+        views["ide"] = {.name = "ide", .file = "/apps/ide/view.vlp"};
+        views["life"] = {.name = "life", .file = "/projects/life/view.vlp"};
+        FakeCommands commands;
+        commands.now = current;
+        commands.listed.emplace();
+        commands.answers = [&](std::string_view line) {
+          const std::vector<std::string_view> words = words_in(line);
+          for (VP::Node &node : views["v"].nodes)
+            if (words.size() > 4 && node.name == words[3])
+              for (VP::Param &param : node.params)
+                if (param.key == words[4])
+                  param.value = words.size() > 5 ? words[5] : "";
+          return std::string();
+        };
+        call.running = {
+            static_cast<std::uint32_t>(std::ranges::find(head.registered, type_begin) -
+                                       head.registered.begin() + 1)};
+        call.words = {"ai", chat, ""};
+        call.addresses = addressed;
+        call.command_port = &commands;
+        head.node.called(call);
+        std::string held;
+        for (const VP_VIEW::Terminal *const each : chain)
+          held += std::format(
+              " {} holds {}", each->name(), escaped(each->chats_in(views["v"])));
+        rows.row(std::format("current {}, {}: type begin ai {} ->{}; sent {}",
+                             escaped(current),
+                             addressed,
+                             chat,
+                             held,
+                             show(commands.sent, rows.names())));
+      }
+  });
+
+  // A conversation's line runs for the desk of the terminal it runs in, whichever shows:
+  // a press on its tab, and the one that starts a conversation; any other line for the
+  // view lines go to.
+  bench.check("CommandLine.cpp/CommandLine::address", [](Rows &rows) {
+    for (const std::string_view desk : {":", "life"})
+      for (const std::string_view current : {"", "life", "inner"}) {
+        Seated terminal;
+        std::map<std::string, VP::View, std::less<>> &views = terminal.node.cook.views;
+        views[""] = {.name = "cli", .children = {{.name = "life"}}};
+        views["life"] = {.name = "life", .children = {{.name = "inner"}}};
+        views["inner"] = {.name = "inner"};
+        terminal.node.bind.params.emplace_back("project", desk);
+        terminal.node.bind.params.emplace_back("starts", "/new");
+        terminal.commands.now = current;
+        terminal.commands.kept.emplace();
+        terminal.registered.clear();
+        terminal.node.bound();
+        terminal.framed();
+        for (const std::vector<std::string> &words :
+             std::vector<std::vector<std::string>>{{"ai", "#3"}, {"status"}}) {
+          terminal.commands.sent.clear();
+          terminal.brought(type, words);
+          rows.row(std::format("the desk of {}, {} current, {} -> sent {}",
+                               desk,
+                               escaped(current),
+                               words.front(),
+                               show(terminal.commands.sent, rows.names())));
+        }
+        rows.row(std::format("the desk of {}, {} current, a new one -> {}",
+                             desk,
+                             escaped(current),
+                             escaped(terminal.node.port<VP_VIEW::Terminals>("terminals")
+                                         .back()
+                                         ->new_chat_line())));
+      }
+  });
+
   // Tab finishes a word, or lists what it may become: a name holding a blank in quotes,
   // which stay open in a folder, and a word on a later row of a line as on its first.
   bench.check("CommandLine.cpp/CommandLine::complete_word", [](Rows &rows) {

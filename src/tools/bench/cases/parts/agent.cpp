@@ -35,11 +35,28 @@ struct Talk {
   FakeProcesses processes;
   std::size_t logged = 0; // bytes of conversation #1's log looked at so far
 
-  explicit Talk(const Rows &rows) : place(planted(rows, {"bridge.py="})) {
+  // The views hosted: the start view, and the project life while a case has it open.
+  std::map<std::string, View, std::less<>> views;
+
+  // The project life opened, its manifest in the sandbox, or closed.
+  void life(bool open) {
+    const std::filesystem::path file = place / "projects/life/view.vlp";
+    views.clear();
+    views[""] = {.name = "cli", .file = place / "apps/cli/view.vlp"};
+    if (open) {
+      views[""].children = {{.name = "life", .file = file}};
+      views["life"] = {.name = "life", .file = file};
+    }
+    node->cook.views = views;
+  }
+
+  explicit Talk(const Rows &rows)
+      : place(planted(rows, {"bridge.py=", "projects/life/view.vlp="})) {
     commands.listed.emplace();
     commands.logged.emplace();
     commands.now = "";
     start(0);
+    life(false);
   }
 
   void start(std::uint64_t frame) {
@@ -57,11 +74,16 @@ struct Talk {
     node->cook.frame = frame;
     node->cook.command_port = &commands;
     node->cook.file_port = &files;
+    node->cook.views = views;
   }
 
-  std::string typed(std::vector<std::string> words, Rows &rows) {
+  // at: the view the line is typed in, by its name.
+  std::string
+  typed(std::vector<std::string> words, Rows &rows, std::string_view at = {}) {
     FakeCall call; // ai itself, the first command bind registers
     call.words = std::move(words);
+    call.views = views;
+    call.addresses = at;
     call.command_port = &commands;
     call.file_port = &files;
     call.process_port = &processes;
@@ -149,6 +171,74 @@ void cases(Bench &bench) {
     rows.row("asked once -> " + talk.looked(rows));
   });
 
+  // A conversation stays in the desk it began in, through a run of its own too: its line
+  // typed in another desk is refused with the one that goes there, view load once its
+  // project closed; its next line is begun in its own desk alone; and one whose project
+  // is gone goes on where it is opened.
+  bench.check("Agent.cpp/Agent::go_to, desks", [](Rows &rows) {
+    Talk talk(rows);
+    talk.commands.listed = {"type begin [<value>...]"};
+    talk.life(true);
+    std::size_t step = 0;
+    const auto at = [&](std::vector<std::string> words, std::string_view view) {
+      talk.commands.sent.clear();
+      const std::string answer = talk.typed(words, rows, view);
+      rows.row(std::format("{:02} {}, ai {} -> {}; sent {}",
+                           ++step,
+                           view.empty() ? "the start view" : view,
+                           joined(words, " "),
+                           words.size() == 1 && words[0].starts_with(conversation_mark) &&
+                                   answer.starts_with("answered")
+                               ? std::string("answered")
+                               : answer,
+                           show(talk.commands.sent, rows.names())));
+    };
+    at({"/new"}, "");
+    at({"/new"}, "life");
+    for (const bool again : {false, true}) {
+      if (again) {
+        talk.start(0);
+        rows.row(std::format("{:02} a new run", ++step));
+      }
+      at({"#1"}, "life");
+      at({"#2"}, "");
+      at({"#1"}, "");
+      at({"#2"}, "life");
+    }
+    talk.life(false);
+    rows.row(std::format("{:02} life closed", ++step));
+    at({"#2"}, "");
+    talk.start(0);
+    rows.row(std::format("{:02} a new run", ++step));
+    at({"#2"}, "");
+    Files::remove(talk.place / "projects/life/view.vlp");
+    rows.row(std::format("{:02} life's folder gone", ++step));
+    at({"#2"}, "");
+    talk.life(true);
+    rows.row(std::format("{:02} a life hosted again", ++step));
+    at({"#2"}, "life");
+  });
+
+  // What a job was to ask in a conversation whose project closed meanwhile waits, saying
+  // so, and is asked in its desk once that is open and goes on in it.
+  bench.check("Agent.cpp/Agent::ask_as_typed, its project closed", [](Rows &rows) {
+    Talk talk(rows);
+    talk.life(true);
+    talk.typed({"/new"}, rows, "life");
+    talk.hand("1.job", "1\njob 1 succeeded\nsay what it did");
+    rows.row("open, the start view current -> " + talk.looked(rows));
+    talk.life(false);
+    talk.hand("2.job", "1\njob 2 succeeded\nland it");
+    std::this_thread::sleep_for(look_every);
+    talk.commands.sent.clear();
+    talk.node->cooked(); // whose row in no conversation prints before this one
+    rows.row("closed -> sent " + show(talk.commands.sent, rows.names()));
+    talk.life(true);
+    talk.typed({"#1"}, rows, "life");
+    rows.row("open again, ai #1 there -> " + talk.looked(rows));
+    rows.row("asked once -> " + talk.looked(rows));
+  });
+
   // Claude's undo of a step that set this node, as the person's ai /mode, is made again
   // and refused; one of any other step runs, and undo through type, which runs later,
   // does not.
@@ -161,12 +251,12 @@ void cases(Bench &bench) {
       view.nodes.emplace_back().name = name;
       view.nodes.back().params = {{"mode", "plan"}};
     }
-    talk.node->cook.views.emplace(view.name, view);
+    talk.node->cook.views[view.name] = view;
     std::size_t set = 0; // the node the last step set, by its place in the view
     talk.commands.answers = [&](std::string_view line) -> std::string {
       const bool undone = line.find("undo") != std::string_view::npos;
       if (undone || line.find("redo") != std::string_view::npos)
-        talk.node->cook.views.begin()->second.nodes[set].params.front().value =
+        talk.node->cook.views.at(view.name).nodes[set].params.front().value =
             undone ? "auto" : "plan";
       return std::format("ran {}", line);
     };

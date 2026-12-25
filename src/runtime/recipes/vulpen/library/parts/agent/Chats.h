@@ -17,8 +17,8 @@
 
 // Only Agent.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: the conversations this run holds,
-// each answering a turn of its own, so two answer at once, and the one each view goes on
-// in.
+// each answering a turn of its own, so two answer at once, and the one each desk goes on
+// in, a desk named by the view it is for.
 namespace {
 
 // "And he called unto him the twelve, and began to send them forth by two and two; and
@@ -32,13 +32,12 @@ struct Chat {
 
   std::size_t number = 0;
   std::string session; // once the bridge names it
-  // The view its lines go to, the project it began in, empty for the start view, whose
-  // conversation's lines go to the view lines go to now, and the folder they count their
-  // paths from, where the person typed ai; and the view whose terminal shows its rows,
-  // where it was last gone to.
-  std::string view;
-  std::string folder;
-  std::string shown_in;
+  // The view its lines go to, where the person last asked in it, empty for the start
+  // view, whose conversation's lines go to the view lines go to now, and the folder they
+  // count their paths from; and the desk it began in, whose terminals show its rows and
+  // its tab, which it stays in.
+  Where where;
+  bool came = false; // whether its desk went on in it since the last look
   Said said;
   std::string turn; // the turn asked last, empty before the first
   bool answering = false;
@@ -80,12 +79,12 @@ std::string state(const Chat &chat) {
   return std::format("claude waits in #{}; `ai <words>` goes on in it", chat.number);
 }
 
-// The conversations this run holds: those a view goes on in, and those a turn answers or
+// The conversations this run holds: those a desk goes on in, and those a turn answers or
 // still prints into, as a stopped turn does until it ends. The rest are only their files,
-// so a run holds as many as its views and its turns, however long it runs (A03).
+// so a run holds as many as its desks and its turns, however long it runs (A03).
 class Chats {
 public:
-  // A view, empty for the start view, and the number of the conversation it goes on in.
+  // A desk, empty for the start view's, and the number of the conversation it goes on in.
   using Current = std::pair<std::string, std::size_t>;
 
   Chat *find(std::size_t number) const {
@@ -101,13 +100,13 @@ public:
     return found == _flying.end() ? nullptr : find(found->number);
   }
 
-  // The one the view goes on in, by its number; 0 for none.
-  std::size_t current(std::string_view view) const {
-    const auto found = std::ranges::find(_current, view, &Current::first);
+  // The one the desk goes on in, by its number; 0 for none.
+  std::size_t current(std::string_view desk) const {
+    const auto found = std::ranges::find(_current, desk, &Current::first);
     return found == _current.end() ? 0 : found->second;
   }
 
-  // Each view and the number it goes on in, as a run that counts its frames on from this
+  // Each desk and the number it goes on in, as a run that counts its frames on from this
   // one takes them up again.
   std::span<const Current> currents() const {
     return _current;
@@ -120,15 +119,15 @@ public:
     return *_chats.emplace_back(std::make_unique<Chat>(number));
   }
 
-  // The view goes on in it from now, and no other view does.
-  void go_on(std::string_view view, std::size_t number) {
+  // The desk goes on in it from now, and no other desk does.
+  void go_on(std::string_view desk, std::size_t number) {
     std::erase_if(_current, [&](const Current &each) {
-      return each.first == view || each.second == number;
+      return each.first == desk || each.second == number;
     });
-    _current.emplace_back(view, number);
+    _current.emplace_back(desk, number);
   }
 
-  // Gone from this run, as a conversation removed: no view goes on in it, and what a turn
+  // Gone from this run, as a conversation removed: no desk goes on in it, and what a turn
   // of it still sends, as a stopped turn's last lines or an aside's, prints in none, not
   // in a new conversation given its number.
   void drop(std::size_t number) {
@@ -138,12 +137,12 @@ public:
     std::erase_if(_chats, [&](const auto &chat) { return chat->number == number; });
   }
 
-  // Whether its rows showed in the view in this run, as its log printed again there or
-  // its turns answered there, so a terminal of the view holds them; marked so from now.
-  bool showed(std::string_view view, std::size_t number) {
-    if (std::ranges::find(_shown, Current(view, number)) != _shown.end())
+  // Whether its rows showed in the desk in this run, as its log printed again there or
+  // its turns answered there, so a terminal of the desk holds them; marked so from now.
+  bool showed(std::string_view desk, std::size_t number) {
+    if (std::ranges::find(_shown, Current(desk, number)) != _shown.end())
       return true;
-    _shown.emplace_back(view, number);
+    _shown.emplace_back(desk, number);
     return false;
   }
 
@@ -201,11 +200,11 @@ public:
     return most + 1;
   }
 
-  // The conversation a bare ai /yes, /no or /stop acts in: the one the view goes on in,
-  // when it does what the word acts on, else the only one shown in the view that does;
-  // none for none, and refused naming them where several do, so a word never acts in a
+  // The conversation a bare ai /yes, /no or /stop acts in: the one the desk goes on in,
+  // when it does what the word acts on, else the only one of the desk that does; none
+  // for none, and refused naming them where several do, so a word never acts in a
   // conversation the person did not mean. One named, as ai #3 /stop names it, alone.
-  Chat *pick(std::string_view view,
+  Chat *pick(std::string_view desk,
              bool (*does)(const Chat &),
              std::string_view word,
              std::string_view verb,
@@ -217,8 +216,8 @@ public:
     std::vector<std::size_t> numbers;
     Chat *found = nullptr;
     for (const auto &chat : _chats)
-      if (chat->shown_in == view && does(*chat)) {
-        if (chat->number == current(view))
+      if (chat->where.desk == desk && does(*chat)) {
+        if (chat->number == current(desk))
           return chat.get();
         found = chat.get();
         numbers.push_back(chat->number);
@@ -256,7 +255,7 @@ public:
     return _chats.empty();
   }
 
-  // Those no view goes on in, no turn answers or prints into, and none shows again go,
+  // Those no desk goes on in, no turn answers or prints into, and none shows again go,
   // each handed to keep first, as its log is saved: all of them before any goes, so a
   // save that fails leaves every conversation in its place, to go at a later look, where
   // a throw inside erase_if would leave one moved from, empty, for the next look to read.
@@ -284,7 +283,7 @@ private:
 
   std::vector<std::unique_ptr<Chat>> _chats;
   std::vector<Current> _current;
-  std::vector<Current> _shown; // where the rows of each showed, a view and a number
+  std::vector<Current> _shown; // where the rows of each showed, a desk and a number
   std::vector<Flying> _flying;
 };
 

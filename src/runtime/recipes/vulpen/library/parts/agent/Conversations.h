@@ -34,7 +34,7 @@ namespace {
 // transcripts by default (A03).
 constexpr auto held_for = std::chrono::days(30);
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
-// each view goes on in, and each one's log, as <number>.log; and where the bridge keeps
+// each desk goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
 // changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
 // which go with it; where it was last asked in, as <number>.where; and, while it goes
@@ -77,11 +77,17 @@ struct Conversation {
   std::string words;
 };
 
-// Where a conversation was last asked in by a person: the view its lines go to, empty
-// for the start view, and the folder their paths count from, where ai was typed.
+// Where a conversation is: the view its lines go to, where a person last asked in it,
+// empty for the start view, and the folder their paths count from, where ai was typed;
+// the view whose desk it began in and stays in, empty for the start view's, and that
+// view's manifest, which says whether one closed can be loaded again.
 struct Where {
   std::string view;
   std::string folder;
+  std::string desk;
+  std::string manifest;
+
+  bool operator==(const Where &) const = default;
 };
 
 // A whole word as a number; none for any other word.
@@ -374,9 +380,9 @@ public:
     files.save(path(std::format("{}{}", number, log_extension)), text);
   }
 
-  // The conversation each view goes on in, a line each, its number and then the view's
-  // name, none for the start view, which a run that counts its frames on from this one
-  // goes on in; a line that is none of them is passed over.
+  // The conversation each desk goes on in, a line each, its number and then the name of
+  // the view the desk is for, none for the start view, which a run that counts its frames
+  // on from this one goes on in; a line that is none of them is passed over.
   std::vector<std::pair<std::string, std::size_t>> currents(VP::FilePort &files) const {
     std::vector<std::pair<std::string, std::size_t>> currents;
     if (!there(files, current_file))
@@ -439,22 +445,29 @@ public:
     files.save(path(current_file), text);
   }
 
-  // As a person asks in a conversation, where they asked, so a turn it takes in another
-  // run, as a job's end asks it, goes where they would have it (F-330).
+  // As a conversation begins, its desk, and as a person asks in it, where they asked, so
+  // a turn it takes in another run, as a job's end asks it, goes where they would have it
+  // (F-330).
   void keep_where(VP::FilePort &files, std::size_t number, const Where &where) const {
-    files.save(path(std::format("{}{}", number, where_extension)),
-               std::format("{}\n{}\n", where.view, where.folder));
+    files.save(
+        path(std::format("{}{}", number, where_extension)),
+        std::format(
+            "{}\n{}\n{}\n{}\n", where.view, where.folder, where.desk, where.manifest));
   }
 
-  // Where a conversation was last asked in; the start view and where vulpen started
-  // before a person asked in it, as a run before this file kept none.
-  Where where(VP::FilePort &files, std::size_t number) const {
+  // Where a conversation is; none where no run kept it, as one from before this file. One
+  // kept before it named the desk is in the desk of the view it was last asked in.
+  std::optional<Where> where(VP::FilePort &files, std::size_t number) const {
     const std::string name = std::format("{}{}", number, where_extension);
-    std::vector<std::string> rows = there(files, name)
-                                        ? rows_of_text(files.read(path(name)))
-                                        : std::vector<std::string>{};
-    rows.resize(std::max<std::size_t>(rows.size(), 2));
-    return {.view = std::move(rows[0]), .folder = std::move(rows[1])};
+    if (!there(files, name))
+      return std::nullopt;
+    std::vector<std::string> rows = rows_of_text(files.read(path(name)));
+    const bool desk = rows.size() > 3; // the last row's break ends in an empty one
+    rows.resize(std::max<std::size_t>(rows.size(), 4));
+    return Where{.view = rows[0],
+                 .folder = std::move(rows[1]),
+                 .desk = desk ? std::move(rows[2]) : rows[0],
+                 .manifest = desk ? std::move(rows[3]) : std::string()};
   }
 
   // What waits to be asked in a conversation once it takes turns here again, after what

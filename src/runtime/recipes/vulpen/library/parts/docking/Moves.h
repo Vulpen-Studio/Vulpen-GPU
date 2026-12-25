@@ -50,9 +50,9 @@ void add_tab(Edit &edit, const std::string &panel) {
   if (graph) {
     split(edit, graph->name(), panel, middle);
   } else if (terminal && !terminal->new_chat_line().empty()) {
-    // To the view current, as a line typed there goes, whose conversation it starts,
-    // once the keys reach the terminal, which its tab comes to: a focus line moves them
-    // the frame after.
+    // To the view its desk is for, where the conversation it starts belongs, once the
+    // keys reach the terminal, which its tab comes to: a focus line moves them the frame
+    // after.
     if (!edit.desk.typed || edit.desk.typed->focus == terminal->name()) {
       edit.call.commands().send(terminal->new_chat_line());
     } else {
@@ -186,7 +186,7 @@ void move_chat(Edit &edit,
   // Copied first: each edit replaces the view, and binds the terminals anew.
   const std::size_t chat = terminal.shown();
   const std::string leaving = terminal.name();
-  const std::string showing = terminal.chat_line(chat);
+  const std::string showing = chat_line_of(edit, terminal, chat);
   std::vector<std::string> rest = chats_held(edit.view(), terminal);
   std::erase(rest, std::to_string(chat));
   const bool typed_here = edit.desk.typed && edit.desk.typed->focus == leaving;
@@ -194,9 +194,9 @@ void move_chat(Edit &edit,
   send(edit, std::format("param set {} {} {}", took, on_param, chats_alone));
   send(edit, chats_line(leaving, rest));
   send(edit, chats_line(took, {std::to_string(chat)}));
-  // As a press on the tab sends it, to the view current, whose conversation it is, once
-  // the terminals bound anew hold their tabs as these lines left them: sent now, it
-  // would reach the one the tab left, which still held it.
+  // As a press on the tab sends it, once the terminals bound anew hold their tabs as
+  // these lines left them: sent now, it would reach the one the tab left, which still
+  // held it.
   edit.later.showing = {.line = showing, .binds = edit.desk.binds};
   if (typed_here)
     send(edit, std::format("focus {}", took));

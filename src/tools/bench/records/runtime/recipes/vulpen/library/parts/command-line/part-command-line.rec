@@ -1,5 +1,39 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/command-line/Canvas.h and src/runtime/recipes/vulpen/library/parts/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/parts/command-line/Field.h and src/runtime/recipes/vulpen/library/parts/command-line/Rows.h and src/runtime/recipes/vulpen/library/parts/command-line/Tabs.h, a call each (src/tools/bench/bench.py).
 
+## CommandLine.cpp/CommandLine::address
+the desk of :, "" current, a new one -> ": ai /new"
+the desk of :, "" current, ai -> sent ["ai #3 (typed at .)"]
+the desk of :, "" current, status -> sent ["status (typed at .)"]
+the desk of :, "inner" current, a new one -> ": ai /new"
+the desk of :, "inner" current, ai -> sent [": ai #3 (typed at .)"]
+the desk of :, "inner" current, status -> sent ["inner: status (typed at .)"]
+the desk of :, "life" current, a new one -> ": ai /new"
+the desk of :, "life" current, ai -> sent [": ai #3 (typed at .)"]
+the desk of :, "life" current, status -> sent ["life: status (typed at .)"]
+the desk of life, "" current, a new one -> "life: ai /new"
+the desk of life, "" current, ai -> sent ["life: ai #3 (typed at .)"]
+the desk of life, "" current, status -> sent ["status (typed at .)"]
+the desk of life, "inner" current, a new one -> "life: ai /new"
+the desk of life, "inner" current, ai -> sent ["inner: ai #3 (typed at .)"]
+the desk of life, "inner" current, status -> sent ["inner: status (typed at .)"]
+the desk of life, "life" current, a new one -> "life: ai /new"
+the desk of life, "life" current, ai -> sent ["life: ai #3 (typed at .)"]
+the desk of life, "life" current, status -> sent ["life: status (typed at .)"]
+
+## CommandLine.cpp/CommandLine::chat_target, two desks
+current "", : type begin ai #3 -> cli.terminal holds "3" life.terminal holds "5"; sent []
+current "", : type begin ai #7 -> cli.terminal holds "3,7" life.terminal holds "5"; sent ["v: param set cli.terminal chats 3,7"]
+current "", ide: type begin ai #7 -> cli.terminal holds "3,7" life.terminal holds "5"; sent ["v: param set cli.terminal chats 3,7"]
+current "", life: type begin ai #3 -> cli.terminal holds "" life.terminal holds "5,3"; sent ["v: param unset cli.terminal chats", "v: param set life.terminal chats 5,3"]
+current "", life: type begin ai #5 -> cli.terminal holds "3" life.terminal holds "5"; sent []
+current "", life: type begin ai #7 -> cli.terminal holds "3" life.terminal holds "5,7"; sent ["v: param set life.terminal chats 5,7"]
+current "life", : type begin ai #3 -> cli.terminal holds "3" life.terminal holds "5"; sent []
+current "life", : type begin ai #7 -> cli.terminal holds "3,7" life.terminal holds "5"; sent ["v: param set cli.terminal chats 3,7"]
+current "life", ide: type begin ai #7 -> cli.terminal holds "3" life.terminal holds "5,7"; sent ["v: param set life.terminal chats 5,7"]
+current "life", life: type begin ai #3 -> cli.terminal holds "" life.terminal holds "5,3"; sent ["v: param unset cli.terminal chats", "v: param set life.terminal chats 5,3"]
+current "life", life: type begin ai #5 -> cli.terminal holds "3" life.terminal holds "5"; sent []
+current "life", life: type begin ai #7 -> cli.terminal holds "3" life.terminal holds "5,7"; sent ["v: param set life.terminal chats 5,7"]
+
 ## CommandLine.cpp/CommandLine::complete_word
 "ai so\nand", 1 -> ai  / >  / so / and / [<value>...] / / / ai  / >  / so / and
 "cd my", 1 -> / / >  / cd "my dir" 

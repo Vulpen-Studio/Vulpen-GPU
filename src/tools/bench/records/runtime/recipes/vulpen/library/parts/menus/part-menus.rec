@@ -245,7 +245,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 15 the frame after 09: second drop > menu press ground recipe drop, lit, hover menu point ground recipe drop
 15 the frame after 10: third <recipe> > menu press ground recipe drop <recipe>
 15 the frame after 11: at (5,6)+(1,0), held 1
-16 press recipe drop <recipe> 01: sent ["type list recipe drop \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+16 press recipe drop <recipe> 01: sent ["proj: type list recipe drop \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 17 menu nodes for a d, seventeen nodes 1 line 01: answered "opened the menu of nodes for a d"
 17 menu nodes for a d, seventeen nodes 2 frame 01: sent ["focus ide.menu.menus"]
 17 menu nodes for a d, seventeen nodes 2 frame 02: first connect > menu press nodes connect, hover menu point nodes connect
@@ -706,7 +706,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 11 the frame after 07: first remove > menu press nodes remove, hover menu point nodes remove
 11 the frame after 08: second move > menu press nodes node move, lit, hover menu point nodes node move
 11 the frame after 09: at (40,50)+(1,0), held 1
-12 press node move <node> 01: sent ["type list node move a \"\"", "type list node move b \"\"", "type list node move d \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+12 press node move <node> 01: sent ["proj: type list node move a \"\"", "proj: type list node move b \"\"", "proj: type list node move d \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 13 menu pair for a d, loose taken 1 line 01: answered "opened the menu of pair for a d"
 13 menu pair for a d, loose taken 2 frame 01: sent ["focus ide.menu.menus"]
 13 menu pair for a d, loose taken 2 frame 02: first connect > menu press pair connect, hover menu point pair connect
@@ -835,7 +835,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 11 the frame after 13: first remove > menu press node remove, hover menu point node remove
 11 the frame after 14: first recipe > menu press node recipe, hover menu point node recipe
 11 the frame after 15: at (40,50)+(1,0), held 1
-12 press new, begun 01: sent ["type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+12 press new, begun 01: sent ["proj: type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 13 the frame after, a line begun: the focus kept 01: at (0,0)+(0,0), held 0
 14 the frame after that 01: at (0,0)+(0,0), held 0
 
@@ -950,7 +950,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 05 param set speed, a value wanted 1 2 frame 14: first remove > menu press node remove, hover menu point node remove
 05 param set speed, a value wanted 1 2 frame 15: first recipe > menu press node recipe, hover menu point node recipe
 05 param set speed, a value wanted 1 2 frame 16: at (40,50)+(1,0), held 1
-05 param set speed, a value wanted 2 press 01: sent ["type begin param set a speed \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+05 param set speed, a value wanted 2 press 01: sent ["proj: type begin param set a speed \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 05 param set speed, a value wanted 3 the frame after 01: at (0,0)+(0,0), held 0
 06 param, which ends no line 1 1 line 01: answered "opened the menu of node for a"
 06 param, which ends no line 1 2 frame 01: sent ["focus ide.menu.menus"]
@@ -1038,7 +1038,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 11 recipe drop components/, a folder 1 2 frame 07: first zoom > menu press project zoom, muted, hover menu point project zoom
 11 recipe drop components/, a folder 1 2 frame 08: first help > menu press project help, muted, hover menu point project help
 11 recipe drop components/, a folder 1 2 frame 09: at (40,50)+(1,0), held 1
-11 recipe drop components/, a folder 2 press 01: sent ["type list recipe drop components/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+11 recipe drop components/, a folder 2 press 01: sent ["proj: type list recipe drop components/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 11 recipe drop components/, a folder 3 the frame after 01: at (0,0)+(0,0), held 0
 12 view switch shown 1 1 line 01: answered "opened the menu of ground project for <here>/proj"
 12 view switch shown 1 2 frame 01: sent ["focus ide.menu.menus"]
@@ -1079,7 +1079,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 14 new beside a file, begun in its folder 1 2 frame 10: first copy > menu press file copy, hover menu point file copy
 14 new beside a file, begun in its folder 1 2 frame 11: first remove > menu press file remove, hover menu point file remove
 14 new beside a file, begun in its folder 1 2 frame 12: at (40,50)+(1,0), held 1
-14 new beside a file, begun in its folder 2 press 01: sent ["type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+14 new beside a file, begun in its folder 2 press 01: sent ["proj: type begin new a/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 14 new beside a file, begun in its folder 3 the frame after 01: at (0,0)+(0,0), held 0
 15 info of a folder no node names 1 1 line 01: answered "opened the menu of stray for stray"
 15 info of a folder no node names 1 2 frame 01: sent ["focus ide.menu.menus"]
@@ -1127,7 +1127,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 17 new, begun, no panel named 1 2 frame 14: first remove > menu press node remove, hover menu point node remove
 17 new, begun, no panel named 1 2 frame 15: first recipe > menu press node recipe, hover menu point node recipe
 17 new, begun, no panel named 1 2 frame 16: at (40,50)+(1,0), held 1
-17 new, begun, no panel named 2 press 01: sent ["type begin new a/", "focus ide.terminal.line"]
+17 new, begun, no panel named 2 press 01: sent ["proj: type begin new a/", "focus ide.terminal.line"]
 18 new in c, which uses a recipe 1 1 line 01: answered "opened the menu of node for c"
 18 new in c, which uses a recipe 1 2 frame 01: sent ["focus ide.menu.menus"]
 18 new in c, which uses a recipe 1 2 frame 02: first new > menu press node new, hover menu point node new
@@ -1140,7 +1140,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 18 new in c, which uses a recipe 1 2 frame 09: first remove > menu press node remove, hover menu point node remove
 18 new in c, which uses a recipe 1 2 frame 10: first recipe > menu press node recipe, hover menu point node recipe
 18 new in c, which uses a recipe 1 2 frame 11: at (40,50)+(1,0), held 1
-18 new in c, which uses a recipe 2 press 01: sent ["type begin new c/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+18 new in c, which uses a recipe 2 press 01: sent ["proj: type begin new c/", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 18 new in c, which uses a recipe 3 the frame after 01: at (0,0)+(0,0), held 0
 19 open A.comp on a's loose port 1 1 line 01: answered "opened the menu of port for a.loose"
 19 open A.comp on a's loose port 1 2 frame 01: sent ["focus ide.menu.menus"]
@@ -1198,7 +1198,7 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 21 new, opened for nothing 1 2 frame 07: first zoom > menu press project zoom, muted, hover menu point project zoom
 21 new, opened for nothing 1 2 frame 08: first help > menu press project help, muted, hover menu point project help
 21 new, opened for nothing 1 2 frame 09: at (5,6)+(1,0), held 1
-21 new, opened for nothing 2 press 01: sent ["type begin new \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
+21 new, opened for nothing 2 press 01: sent ["proj: type begin new \"\"", "ide: panel show ide.terminal", "focus ide.terminal.line"]
 21 new, opened for nothing 3 the frame after 01: at (0,0)+(0,0), held 0
 22 info, no terminal 1 1 line 01: answered "opened the menu of node for a"
 22 info, no terminal 1 2 frame 01: sent ["focus ide.menu.menus"]

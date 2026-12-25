@@ -1,11 +1,38 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/agent/Agent.cpp and src/runtime/recipes/vulpen/library/parts/agent/Chats.h and src/runtime/recipes/vulpen/library/parts/agent/Conversations.h and src/runtime/recipes/vulpen/library/parts/agent/Forms.h and src/runtime/recipes/vulpen/library/parts/agent/Jobs.h and src/runtime/recipes/vulpen/library/parts/agent/Mailbox.h and src/runtime/recipes/vulpen/library/parts/agent/Said.h and src/runtime/recipes/vulpen/library/parts/agent/Seen.h, a call each (src/tools/bench/bench.py).
 
+## Agent.cpp/Agent::ask_as_typed, its project closed
+asked once -> sent [], said ""
+closed -> sent []; printed "#1 job 2 succeeded\n\xc2\xb7 #1 is about life, which is closed, so what was to be asked in it waits; `view load life` and then `ai #1` there ask it\n"
+open again, ai #1 there -> sent ["life: ai #1 land it (typed at .)"], said "job 2 succeeded\n"
+open, the start view current -> sent ["life: ai #1 say what it did (typed at .)"], said "job 1 succeeded\n"
+
+## Agent.cpp/Agent::go_to, desks
+01 the start view, ai /new -> answered ["started #1; `ai <words>` asks in it"]; sent [": type begin ai #1 \"\""]
+02 life, ai /new -> answered ["started #2; `ai <words>` asks in it"]; sent ["life: type begin ai #2 \"\""]
+03 life, ai #1 -> throws runtime_error: "#1 is the start view's; `view switch` goes there"; sent []
+04 the start view, ai #2 -> throws runtime_error: "#2 is about life; `view switch life` goes there"; sent []
+05 the start view, ai #1 -> answered; sent [": type begin ai #1 \"\""]
+06 life, ai #2 -> answered; sent ["life: type begin ai #2 \"\""]
+07 a new run
+08 life, ai #1 -> throws runtime_error: "#1 is the start view's; `view switch` goes there"; sent []
+09 the start view, ai #2 -> throws runtime_error: "#2 is about life; `view switch life` goes there"; sent []
+10 the start view, ai #1 -> answered; sent [": type begin ai #1 \"\""]
+11 life, ai #2 -> answered; sent ["life: type begin ai #2 \"\""]
+12 life closed
+13 the start view, ai #2 -> throws runtime_error: "#2 is about life, which is closed; `view load life` opens it there"; sent []
+14 a new run
+15 the start view, ai #2 -> throws runtime_error: "#2 is about life, which is closed; `view load life` opens it there"; sent []
+16 life's folder gone
+17 the start view, ai #2 -> answered; sent [": type begin ai #2 \"\""]
+18 a life hosted again
+19 life, ai #2 -> throws runtime_error: "#2 is the start view's; `view switch` goes there"; sent []
+
 ## Agent.cpp/Agent::job_ended, its conversation remote
 a new run, /back -> answered ["\xc2\xb7 asked claude code to bring #1 back from remote"]
 asked once -> sent [], said ""
-back -> sent ["ai #1 land it\nsay why\nand the last (typed at .)"], said ""
+back -> sent [": ai #1 land it\nsay why\nand the last (typed at .)"], said ""
 coming back -> sent [], said "job 4 succeeded\n\n\xc2\xb7 #1 goes on remotely, so what the job was to ask waits; `ai #1 /back` brings it here and asks it\n"
-here -> sent ["ai #1 say what it did (typed at .)"], said "job 1 succeeded\n"
+here -> sent [": ai #1 say what it did (typed at .)"], said "job 1 succeeded\n"
 remote -> sent [], said "job 2 succeeded\n\n\xc2\xb7 #1 goes on remotely, so what the job was to ask waits; `ai #1 /back` brings it here and asks it\n"
 remote, another -> sent [], said "\njob 3 failed\n\n\xc2\xb7 #1 goes on remotely, so what the job was to ask waits; `ai #1 /back` brings it here and asks it\n"
 

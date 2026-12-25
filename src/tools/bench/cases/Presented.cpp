@@ -1,6 +1,7 @@
 #include "shared/Presented.h"
 
 #include "tools/bench/Bench.h"
+#include "tools/bench/Fakes.h"
 #include "tools/bench/Worlds.h"
 
 #include <algorithm>
@@ -185,6 +186,48 @@ void cases(Bench &bench) {
     for (const std::string_view view : {"wave", "game", "room", "ide", "", "gone"})
       rows.row(
           std::format("{} -> {}", escaped(view), escaped(project_reached(hosted, view))));
+  });
+
+  // The desk each view shows in: a project's holds the views inside it, and an app beside
+  // the start view has one of its own, as the ide does while its view is current.
+  bench.check("Presented.h/desk_reached", [&](Rows &rows) {
+    const Hosted hosted = apps_beside();
+    for (const std::string_view view : {"wave", "game", "room", "ide", "", "gone"})
+      rows.row(
+          std::format("{} -> {}", escaped(view), escaped(desk_reached(hosted, view))));
+  });
+
+  // Which view a line about a conversation is for: the one it addresses, a view inside a
+  // project too, and one an app's command sends the view lines go to now.
+  bench.check("Presented.h/view_about", [&](Rows &rows) {
+    FakeCommands commands;
+    FakeCall call;
+    call.views = apps_beside().views;
+    call.command_port = &commands;
+    for (const std::string_view addresses : {"", "wave", "room", "ide"})
+      for (const std::string_view current : {"", "game", "ide"}) {
+        call.addresses = addresses;
+        commands.now = current;
+        rows.row(std::format("addressed to {}, current {} -> {}",
+                             escaped(addresses),
+                             escaped(current),
+                             escaped(view_about(call))));
+      }
+  });
+
+  bench.check("Presented.h/desk_line", [](Rows &rows) {
+    for (const auto &[project, current] :
+         std::vector<std::pair<std::optional<std::string>, std::string>>{
+             {std::nullopt, ""},
+             {std::nullopt, "wave"},
+             {std::string(start_project), ""},
+             {std::string(start_project), "wave"},
+             {"game", ""},
+             {"game", "wave"}})
+      rows.row(std::format("project {}, current {} -> {}",
+                           project ? escaped(*project) : std::string("none"),
+                           escaped(current),
+                           escaped(desk_line(project, current, "ai #3"))));
   });
 
   bench.check("Presented.h/another_project", [&](Rows &rows) {

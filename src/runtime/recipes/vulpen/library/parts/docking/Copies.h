@@ -196,6 +196,14 @@ void hand_drafts(Edit &edit,
     }
 }
 
+// The line that shows a conversation's tab a terminal holds, for the view its desk is
+// for, as a line sent from here names none.
+std::string
+chat_line_of(Edit &edit, const VP_VIEW::Terminal &terminal, std::size_t chat) {
+  return desk_line(
+      terminal.project(), edit.call.commands().current(), terminal.chat_line(chat));
+}
+
 // A terminal a split added goes, the terminal taking its conversations' tabs after its
 // own, with what they show, and showing the one it showed, and the keys going there if
 // it had them.
@@ -204,7 +212,8 @@ void fold_terminal(Edit &edit, VP_VIEW::Terminal &terminal, VP_VIEW::Terminal &t
   const std::string leaving = terminal.name();
   const std::string took = taking.name();
   const std::size_t chat = terminal.shown();
-  const std::string showing = chat > 0 ? terminal.chat_line(chat) : std::string();
+  const std::string showing =
+      chat > 0 ? chat_line_of(edit, terminal, chat) : std::string();
   const VP::View &view = edit.view();
   const std::vector<std::string> had = chats_held(view, taking);
   std::vector<std::string> chats = had;

@@ -779,8 +779,9 @@ class Menus final : public VP::Operator {
                       handing.line,
                       type_command));
     const std::string sent = typed_line(handing.line, terminal, commands);
-    if (!handing.begun.empty())
-      commands.send(std::format("{} {} {}", type_command, handing.begun, handing.line));
+    if (!handing.begun.empty()) // for the view current, whose desk a conversation is in
+      commands.send(std::format(
+          "{}: {} {} {}", commands.current(), type_command, handing.begun, handing.line));
     else if (terminal)
       commands.send(sent);
     else if (std::string answer =
