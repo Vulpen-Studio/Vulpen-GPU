@@ -1,10 +1,11 @@
 #pragma once
 
-#include "Graph.h"
-
+#include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Presented.h"
+#include "Boxes.h"
+#include "Layout.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -23,10 +24,10 @@
 #include <utility>
 #include <vector>
 
-// Only Graph.cpp includes this header, so what it holds stays in the unnamed namespace of
-// the one file that builds the part, as the class does: the sizes, keys and names the
-// graph draws and reads by, and what it asks of a name, a path, a folder and a rect, each
-// a function of what it is given, which reads none of the graph's own state.
+// Only this part's files include this header, so what it holds stays in the unnamed
+// namespace of the one file that builds the part, as the class does: the sizes, keys and
+// names the graph draws and reads by, and what it asks of a name, a path, a folder and a
+// rect, each a function of what it is given, which reads none of the graph's own state.
 namespace {
 
 // "And he that talked with me had a golden reed to measure the city, and the gates

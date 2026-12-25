@@ -23,6 +23,7 @@
 #include "Hover.h"
 #include "Layers.h"
 #include "Layout.h"
+#include "Level.h"
 #include "Panes.h"
 #include "Places.h"
 
@@ -115,10 +116,7 @@ private:
   void chain(VP::Bind &node);
   void key(VP::Cook &frame, std::string_view key);
   void show(std::string_view name);
-  void build(VP::FilePort &files,
-             const VP::View *edited,
-             const VP::View *flat,
-             std::span<const VP::NodePort> ports);
+  void build(VP::FilePort &files, const VP::View *edited, const VP::View *flat);
   void name_tab(VP::Cook &frame);
   void show_view(VP::CommandPort &commands) const;
   void show_folder(VP::CommandPort &commands, const std::filesystem::path &folder) const;
@@ -138,10 +136,7 @@ private:
                                                 const std::filesystem::path &path) const;
   std::pair<std::string, std::string> ground(VP::Cook &frame) const;
   void go_in(VP::Cook &frame);
-  std::size_t box_of(std::string_view left) const;
   void look(VP::Cook &frame);
-  // A box's folder, as an absolute path: a folder's, a node's, a view's or a stray's.
-  std::filesystem::path folder_of(std::size_t box) const;
   void grab_corner(VP::Cook &frame, const Under &under, bool focusing);
   void drag(glm::vec2 to);
   void pull(glm::vec2 to);
@@ -157,7 +152,6 @@ private:
   template <class Port> bool enter(Port &port, std::size_t at);
   template <class Port> void into_folder(Port &port, const std::filesystem::path &folder);
   template <class Port> void leave(Port &port);
-  bool selected(std::string_view node) const;
   void select(VP::CommandPort &commands, std::span<const std::string> nodes);
   void
   select_after(VP::CommandPort &commands, std::vector<std::string> nodes, bool focusing);
@@ -183,7 +177,6 @@ private:
   VP_VIEW::Rect preview_of(std::size_t at) const;
   float divider_of(std::size_t at) const;
   std::optional<std::pair<std::size_t, bool>> marked(std::size_t at) const;
-  std::size_t box_holding(std::string_view node) const;
   std::size_t image_under(glm::vec2 point) const;
   std::optional<VP_VIEW::Rect> toggle_of(std::size_t at) const;
   void preview_code(VP::Call &call);
@@ -218,7 +211,6 @@ private:
   std::string cut_under() const;
   std::size_t row_under(std::size_t at) const;
   bool on_text(std::size_t at, std::string_view text) const;
-  std::string line_name(std::size_t at) const;
   // The curves near enough a point on screen, where no box lies; none while a drag goes
   // on.
   void curves_under(glm::vec2 point);
@@ -233,8 +225,6 @@ private:
   std::size_t hit(glm::vec2 at) const;
   // That box, or one whose corner the point is on.
   Under under(glm::vec2 at) const;
-  // Drawn over the others from now on, until another is.
-  void raise(std::string_view name);
   VP_VIEW::Rect box(std::size_t at) const;
   VP_VIEW::Rect select_box(glm::vec2 from) const;
 
@@ -304,52 +294,21 @@ private:
   std::vector<std::pair<float, std::size_t>> _hovered_curves;
   std::size_t _hovered_more = no_box; // a box whose row for the rest the pointer is over
   Heating _heating; // what the boxes show the cost of, and what each costs this frame
-  std::filesystem::path _base; // where the paths of the boxes built are named from
   Shown _layers = every_layer; // as its relations param names them
   bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
   bool _extras = true;    // outside boxes and dot files show, as its extras param says
-  std::string _shown;     // the view the tab names; empty for the start view
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
   std::optional<std::string> _project;
   std::string _kind;       // of the panel its app shows it in, as its kind param names it
   bool _tab_named = false; // the tab names what shows, named again only as that changes
-  // The boxes of the view shown, built again only when the views they were built from
-  // change, which each edit replaces, and laid out again only then, as the font's cell
-  // changes, or as a box is dragged, so a frame allocates nothing for them.
-  Boxes _boxes;
-  // Those views, told apart by where they are and never read: the frame after an edit
-  // frees them, before the graph cooks, so what a later line or key needs of them the
-  // boxes hold (F-400, A01).
-  const void *_built_edited = nullptr;
-  const void *_built_flat = nullptr;
-  // The views the view shown hosts, as this frame reads them and as the boxes were built
-  // from, each view's box listing its top nodes.
-  std::vector<const VP::View *> _hosted;
-  std::vector<const VP::View *> _built_hosted;
-  std::string _built_inside;
-  std::string _built_folder;
-  std::uint64_t _built_changes = 0;
+  Level _level; // what the graph shows, which it alone builds, lays out and selects in
+  Source _now;  // what this frame would build it from, kept so a frame allocates nothing
   const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
-  std::uint64_t _built_git = 0;             // its readings the boxes showed
-  bool _built_extras = true;
-  // The ports of the view shown as the boxes were built from, which each rebuild of its
-  // schedule replaces, its loose ones that a line could connect each a row.
-  std::span<const VP::NodePort> _built_ports;
-  Layout _layout;
-  glm::uvec2 _laid_cell{};
-  bool _laid = false;
-  // The nodes selected, by name, in the view named, which select may name before the
-  // graph shows it, as a script's does before the first frame.
-  std::vector<std::string> _selection;
-  std::string _selected_in;
   std::vector<std::string> _closing; // the views the last delete closed, as named then
   std::size_t _closing_done = 0;     // and what undo held then
-  // The boxes raised by a press or select, by name, the last over the others, the order
-  // the boxes are drawn in, and for each what of the boxes drawn after it hides it, kept
-  // so a frame allocates nothing for them.
-  std::vector<std::string> _raised;
-  std::vector<std::size_t> _order;
+  // By place in the order drawn, what of the boxes drawn after a box hides it, kept so a
+  // frame allocates nothing for them.
   std::vector<VP_VIEW::Rect> _covers;
   std::vector<VP_VIEW::Rect> _over;
   std::string _title; // a box's title as its width shows it, kept so a frame allocates
