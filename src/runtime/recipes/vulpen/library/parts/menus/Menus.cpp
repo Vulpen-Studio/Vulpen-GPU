@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -342,10 +343,12 @@ class Menus final : public VP::Operator {
                     current.empty() ? std::string() : std::string(current) + ": ",
                     VP::joined(line.columns(), " "),
                     no_word));
+    // A row each, as one holding a blank comes in quotes.
     std::vector<std::string> values;
-    for (std::string &word : words_of(answer))
-      if (!word.starts_with('<'))
-        values.push_back(std::move(word));
+    for (const auto row : std::views::split(answer, '\n'))
+      if (const std::string_view word(row.begin(), row.end());
+          !word.empty() && !word.starts_with('<'))
+        values.emplace_back(word);
     return values;
   }
 

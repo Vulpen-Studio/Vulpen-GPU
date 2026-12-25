@@ -14,3 +14,9 @@ remote, another -> sent [], said "\njob 3 failed\n\n\xc2\xb7 #1 goes on remotely
 /remove 2 -> answered ["removed #2 with its log"]
 /remove 3 -> throws runtime_error: "job 1 of #3 still runs, and asks there once it ends; `ai /jobs stop 1` stops it first"
 the job ended, /remove 3 -> answered ["removed #3 with its log"]
+
+## Agent.cpp/Agent::run, undo of a setting of its own
+cli: undo, the step set this node -> sent ["cli: undo (typed at .)", "cli: redo (typed at .)"]; "refused: cli: undo there changes a setting of n, which the person alone makes; nothing changed"
+type cli: undo, the step set this node -> sent []; "refused: claude runs undo itself, not through type"
+undo, the step set another -> sent ["undo (typed at .)"]; "ran undo (typed at .)"
+undo, the step set this node -> sent ["undo (typed at .)", "redo (typed at .)"]; "refused: undo there changes a setting of n, which the person alone makes; nothing changed"

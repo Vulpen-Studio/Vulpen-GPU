@@ -86,16 +86,21 @@ struct Talk {
     return place / mailboxes / name;
   }
 
-  std::string looked(Rows &rows) {
+  // A look at the mailbox, and what it sent.
+  std::string heard(Rows &rows) {
     std::this_thread::sleep_for(look_every);
     commands.sent.clear();
     node->cooked();
     rows.skip(); // what it printed, which the conversation's log holds too
+    return show(commands.sent, rows.names());
+  }
+
+  std::string looked(Rows &rows) {
+    const std::string sent = heard(rows);
     const std::string log = files.read(held("1.log").string());
     const std::string said = log.substr(std::min(logged, log.size()));
     logged = log.size();
-    return std::format(
-        "sent {}, said {}", show(commands.sent, rows.names()), show(said, rows.names()));
+    return std::format("sent {}, said {}", sent, show(said, rows.names()));
   }
 };
 
@@ -142,6 +147,46 @@ void cases(Bench &bench) {
     rows.row("back -> " + talk.looked(rows));
     talk.hand("6.end", "aside-back-1\n");
     rows.row("asked once -> " + talk.looked(rows));
+  });
+
+  // Claude's undo of a step that set this node, as the person's ai /mode, is made again
+  // and refused; one of any other step runs, and undo through type, which runs later,
+  // does not.
+  bench.check("Agent.cpp/Agent::run, undo of a setting of its own", [](Rows &rows) {
+    Talk talk(rows);
+    talk.typed({"/new"}, rows);
+    View view;
+    view.name = talk.node->bind.view_named;
+    for (const std::string &name : {talk.node->bind.node_name, std::string("draw")}) {
+      view.nodes.emplace_back().name = name;
+      view.nodes.back().params = {{"mode", "plan"}};
+    }
+    talk.node->cook.views.emplace(view.name, view);
+    std::size_t set = 0; // the node the last step set, by its place in the view
+    talk.commands.answers = [&](std::string_view line) -> std::string {
+      const bool undone = line.find("undo") != std::string_view::npos;
+      if (undone || line.find("redo") != std::string_view::npos)
+        talk.node->cook.views.begin()->second.nodes[set].params.front().value =
+            undone ? "auto" : "plan";
+      return std::format("ran {}", line);
+    };
+    std::size_t stem = 0;
+    for (const auto &[line, at] : std::vector<std::pair<std::string, std::size_t>>{
+             {"undo", 0}, {"cli: undo", 0}, {"undo", 1}, {"type cli: undo", 0}}) {
+      set = at;
+      talk.hand(std::format("{}.run", ++stem), std::format("\n{}\n", line));
+      const std::string sent = talk.heard(rows);
+      std::string answer;
+      for (const std::string &each : talk.files.list(talk.held("").string()))
+        if (each.ends_with('/') && each != std::format("{}/", jobs_folder))
+          answer = talk.files.read(
+              (talk.held(each) / to_agent / std::format("{}.ran", stem)).string());
+      rows.row(std::format("{}, the step set {} -> sent {}; {}",
+                           line,
+                           at == 0 ? "this node" : "another",
+                           sent,
+                           escaped(answer)));
+    }
   });
 }
 

@@ -116,6 +116,9 @@ constexpr std::string_view remote_word = "remote";
 constexpr std::string_view back_word = "back";
 // What the bridge writes after a line the person allowed, as a quit asks them first.
 constexpr std::string_view allowed_mark = "allowed";
+// The lines that take a step back and make it again, which a person's setting is held by.
+constexpr std::string_view undo_word = "undo";
+constexpr std::string_view redo_word = "redo";
 // How a turn ended, as the bridge's end names it before the clock, which the part shows
 // in the words a terminal reads a turn's end by (shared/Printed.h).
 constexpr std::string_view done_state = "done";
@@ -261,7 +264,8 @@ class Agent final : public VP::Operator {
     _home = node.folder();
     _held = Conversations(std::filesystem::path(_home) / mailboxes);
     _name = node.name();
-    _set = std::format("{}: param set {}", node.view_name(), _name);
+    _view = node.view_name();
+    _set = std::format("{}: param set {}", _view, _name);
     _own = std::format("{{out}} {}: ", _name);
     _ai = node.command(
         "ai [<value>...]",
@@ -1691,13 +1695,50 @@ class Agent final : public VP::Operator {
       frame.files().save(reply(stem, ".ran"), "refused: " + refusal);
       return;
     }
-    const std::string answered = send(frame, chat, line);
+    const std::vector<VP::Param> mine = own_params(frame);
+    std::string answered = send(frame, chat, line);
+    // A step that set this node, as ai /mode, is the person's to take back: one claude's
+    // undo took comes back in the same frame, before the node binds again (A00).
+    if (const std::string again = back_from(line);
+        !again.empty() && own_params(frame) != mine) {
+      send(frame, chat, again);
+      answered = std::format(
+          "refused: {} there changes a setting of {}, which the person alone makes; {}",
+          line,
+          _name,
+          own_params(frame) == mine
+              ? "nothing changed"
+              : std::format("{} did not put it back, so tell the person", again));
+    }
     said.say(answered, answer_indent);
     said.print({});
     if (answered.empty())
       _waiting.push_back({stem, _seen.count()});
     else
       frame.files().save(reply(stem, ".ran"), answered);
+  }
+
+  // The params of this node, or of the one using the recipe it is in, as the lines so far
+  // left them.
+  std::vector<VP::Param> own_params(VP::Cook &frame) const {
+    const VP::View *const view = frame.view(_view);
+    const VP::Node *const holding = view ? holding_node(*view, _name) : nullptr;
+    return holding ? holding->params : std::vector<VP::Param>();
+  }
+
+  // The line that makes again what an undo took back, or takes back what a redo made
+  // again, in the view that line names; empty for any other line.
+  static std::string back_from(std::string_view line) {
+    for (const std::string_view word : VP::words_in(line)) {
+      if (word.ends_with(':') || VP::unquoted(word).empty())
+        continue;
+      if (word != undo_word && word != redo_word)
+        break;
+      return std::string(
+                 line.substr(0, static_cast<std::size_t>(word.data() - line.data())))
+          .append(word == undo_word ? redo_word : undo_word);
+    }
+    return {};
   }
 
   // A conversation's line once its project closed runs nowhere: run in the view lines go
@@ -1741,7 +1782,8 @@ class Agent final : public VP::Operator {
   // menu: menu press hands a menu's line to the terminal, which runs it as the person's
   // own, as an ai line that answers claude's own question, so claude presses none and
   // sends the line itself, which is judged here (F-390). Nor does it send the lines this
-  // part keeps a conversation's tab by, as type end, which takes one away (F-391).
+  // part keeps a conversation's tab by, as type end, which takes one away (F-391), nor
+  // undo through type, which runs it a frame later, past the look at what it changed.
   std::string refused(std::string_view turn, std::string_view line, bool allowed) const {
     if (const Chat *const chat = _chats.of_turn(turn);
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
@@ -1749,12 +1791,16 @@ class Agent final : public VP::Operator {
     bool first = true;
     bool menu = false; // the word before was the command menu
     bool type = false; // the word before was the command type
+    bool typed = false; // and any before it
     for (const std::string_view word : VP::words_in(line)) {
       if (type && std::ranges::find(tab_usages, std::format("type {}", word)) !=
                       tab_usages.end())
         return std::format("claude sends no type {}, by which a conversation's tab is kept",
                            word);
+      if (first && typed && (word == undo_word || word == redo_word))
+        return std::format("claude runs {} itself, not through type", word);
       type = first && word == "type";
+      typed = typed || type;
       if (first && (word.ends_with(':') || word == "type" || VP::unquoted(word).empty()))
         continue;
       if (menu && word == "press")
@@ -1960,6 +2006,7 @@ class Agent final : public VP::Operator {
   std::string _resolved; // the model default takes, as Claude Code last named it
   std::string _tools;
   std::string _name;
+  std::string _view; // the name of the view it is in
   std::string _set; // the line setting a param of this node, from any view
   std::string _own; // how the log marks this node's lines
   VP::Command _ai;

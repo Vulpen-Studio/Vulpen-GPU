@@ -329,17 +329,34 @@ std::vector<std::string_view> lines_of(std::string_view text) {
   return lines;
 }
 
+// Where the word at the end of a line begun starts, its end after a blank. A quote not
+// closed yet starts one word whatever blanks follow, as "my f, so a name holding a blank
+// completes as any other.
+std::size_t begun_at(std::string_view line) {
+  const std::vector<std::string_view> words = VP::words_in(line);
+  const auto place = [&](std::string_view word) {
+    return static_cast<std::size_t>(word.data() - line.data());
+  };
+  for (const std::string_view word : words)
+    if (word.starts_with(VP::word_quote) &&
+        (word.size() == 1 || !word.ends_with(VP::word_quote)))
+      return place(word);
+  return words.empty() || place(words.back()) + words.back().size() < line.size()
+             ? line.size()
+             : place(words.back());
+}
+
 // The folders and files where a path begun points, each as the whole word, from where the
 // line asking counts, as its <file> or <project> would resolve: the folder a person
-// typed it at. A name with a blank would split into two words, so it is left out, and a
-// hidden one shows once the name begun starts with a dot, as in a shell. A folder that
-// cannot be listed, as a file followed by /, is refused by the file port, naming why.
+// typed it at. A hidden one shows once the name begun starts with a dot, as in a shell. A
+// folder that cannot be listed, as a file followed by /, is refused by the file port,
+// naming why.
 std::vector<std::string> paths(VP::Call &call, std::string_view begun) {
   const std::string_view folder = begun.substr(0, begun.find_last_of(separators) + 1);
   const bool hidden = begun.substr(folder.size()).starts_with('.');
   std::vector<std::string> paths;
   for (const std::string &name : call.files().list(call.resolved(folder)))
-    if ((hidden || !name.starts_with('.')) && name.find(' ') == std::string::npos)
+    if (hidden || !name.starts_with('.'))
       paths.push_back(std::string(folder).append(name));
   return paths;
 }
@@ -347,7 +364,7 @@ std::vector<std::string> paths(VP::Call &call, std::string_view begun) {
 // The folders a <folder> begun may become, as cd goes into them: by path, each as paths
 // lists it, for a word naming a folder; else by name where the line counts from, as cd
 // names the box showing it, with the views hosted there, whose boxes show beside the
-// nodes. A name with a blank is left out, as a path's is.
+// nodes.
 std::vector<std::string> folders(VP::Call &call, std::string_view begun) {
   const bool typed = std::filesystem::path(begun).has_parent_path();
   std::vector<std::string> folders;
@@ -361,20 +378,16 @@ std::vector<std::string> folders(VP::Call &call, std::string_view begun) {
   const VP::View &view = call.view();
   if (!typed && bare(call.resolved({})) == bare(view.file.parent_path()))
     for (const VP::Child &child : view.children)
-      if (child.name.find(' ') == std::string::npos)
-        folders.push_back(child.name);
+      folders.push_back(child.name);
   return folders;
 }
 
 // The names of the files the view holds, as a word naming no folder names one: its
-// nodes', as it runs, each recipe unfolded. A name with a blank is left out, as a path's
-// is.
+// nodes', as it runs, each recipe unfolded.
 std::vector<std::string> held(VP::Call &call) {
   std::vector<std::string> names;
   for (const VP::Node &node : call.unfolded().nodes)
-    for (const std::string &file : node.files)
-      if (file.find(' ') == std::string::npos)
-        names.push_back(file);
+    names.insert(names.end(), node.files.begin(), node.files.end());
   std::ranges::sort(names);
   names.erase(std::ranges::unique(names).begin(), names.end());
   return names;
@@ -530,7 +543,8 @@ std::vector<std::string> names(std::string_view word,
           std::ranges::find(names, port.name) == names.end())
         names.emplace_back(port.name);
   } else if (kind == "<type>" && typed.size() > 1) {
-    const std::filesystem::path file = call.resolved(typed[typed.size() - 2]);
+    const std::filesystem::path file =
+        call.resolved(VP::unquoted(typed[typed.size() - 2]));
     names = field_types(call.files(), file);
     for (std::string &field : free_fields(call.files(), file, call.view()))
       names.push_back(std::move(field));
@@ -3013,57 +3027,71 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // blank, so Tab again lists what it holds, and so is a node's word up to its =, as
   // log=, so Tab again lists its values. With no word begun where a node or a view
   // hosted may come, the candidates the graph selects are the only ones, so Tab fills in
-  // the node a line acts on; a letter typed brings the rest back.
+  // the node a line acts on; a letter typed brings the rest back. A word holding a blank
+  // goes in in quotes, which stay open while it goes on.
   void complete_word(VP::Cook &frame) {
-    const std::string_view before = std::string_view(_field.line).substr(0, _field.caret);
-    const std::size_t start = before.find_last_of(' ') + 1; // 0 when there is none
-    const std::string_view word = before.substr(start);
-    const std::string answer =
-        frame.commands().send_typed(address(std::format("complete {}{}",
-                                                        untagged(before.substr(0, start)),
-                                                        word.empty() ? no_word : word)),
-                                    _folder);
+    // Each row of a line runs as a line of its own, so the caret's alone says what may
+    // come; a sticky word's words go on over its rows, a break parting them as a blank.
+    std::string before = _field.line.substr(0, _field.caret);
+    if (sticky_head(before) == 0)
+      before.erase(0, before.rfind('\n') + 1); // the whole line when there is none
+    std::ranges::replace(before, '\n', ' ');
+    const std::string ahead = before.substr(0, begun_at(before));
+    const std::string_view word = std::string_view(before).substr(ahead.size());
+    const bool open = word.starts_with(VP::word_quote) && word != no_word;
+    std::string_view begun = word; // without its quotes
+    if (open)
+      begun.remove_prefix(1);
+    if (open && begun.ends_with(VP::word_quote))
+      begun.remove_suffix(1);
+    const std::string answer = frame.commands().send_typed(
+        address(std::format("complete {}{}",
+                            untagged(ahead),
+                            begun.empty() ? std::string(no_word)
+                            : open        ? std::format("\"{}\"", begun)
+                                          : std::string(begun))),
+        _folder);
     std::vector<std::string_view> candidates = lines_of(answer);
     const std::vector<VP::Usage> usages = frame.commands().usages();
-    std::vector<std::string_view> given = VP::words_in(before.substr(0, start));
+    std::vector<std::string_view> given = VP::words_in(ahead);
     if (!given.empty() && given.front().ends_with(':'))
       given.erase(given.begin());
     if (word.empty() && !elsewhere(before) && selectable(usages, given)) {
       const std::vector<std::string> chosen =
           selection(frame, usages, address("selected"));
       const auto unchosen = [&](std::string_view candidate) {
-        return std::ranges::find(chosen, candidate) == chosen.end();
+        return std::ranges::find(chosen, VP::unquoted(candidate)) == chosen.end();
       };
       if (!std::ranges::all_of(candidates, unchosen))
         std::erase_if(candidates, unchosen);
     }
-    std::vector<std::string_view> typeable;
-    std::ranges::copy_if(
-        candidates, std::back_inserter(typeable), [](std::string_view candidate) {
-          return !placeholder(candidate);
-        });
-    // Read before the line changes, since a word not completed points into it.
-    const bool begun = !word.empty();
-    const std::string_view shared = typeable.empty() ? word : shared_start(typeable);
+    std::vector<std::string_view> typeable; // without their quotes
+    for (const std::string_view candidate : candidates)
+      if (!placeholder(candidate))
+        typeable.push_back(VP::unquoted(candidate));
+    const std::string_view shared = typeable.empty() ? begun : shared_start(typeable);
     // A word the candidates do not start with, as "" typed, which complete reads as no
     // word begun: they are listed, and the word stays.
-    if (!shared.starts_with(word))
+    if (!shared.starts_with(begun))
       return list(candidates, 0);
-    const std::size_t typed = shared.size(); // the word at the caret, as completed
     // Where the folder they share ends; 0 for none, nor for a / a word starts with, as
     // /model, which is the word's own.
     const std::size_t parted = shared.find_last_of(separators);
     const std::size_t name =
         parted == std::string_view::npos || parted == 0 ? 0 : parted + 1;
-    const bool goes_on = shared.ends_with('/') || shared.ends_with(word_equals);
-    _field.line.insert(_field.caret, shared.substr(word.size()));
-    _field.caret += typed - word.size();
-    if (typeable.size() == 1 && (candidates.size() == 1 || begun)) {
-      if (!goes_on)
-        _field.line.insert(_field.caret++, 1, ' ');
-      return;
+    const bool only = typeable.size() == 1 && (candidates.size() == 1 || !begun.empty());
+    if (!typeable.empty()) {
+      const bool quotes =
+          open || shared.find_first_of(VP::blanks) != std::string_view::npos;
+      std::string completed = quotes ? std::string(1, VP::word_quote) : std::string();
+      completed.append(shared);
+      if (only && !shared.ends_with('/') && !shared.ends_with(word_equals))
+        completed.append(quotes ? "\" " : " ");
+      _field.caret -= word.size();
+      _field.line.replace(_field.caret, word.size(), completed);
+      _field.caret += completed.size();
     }
-    if (!candidates.empty())
+    if (!only && !candidates.empty())
       list(candidates, name);
   }
 
@@ -3082,7 +3110,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // hold. A path's show from where its folder ends, a placeholder whole.
   void list(std::span<const std::string_view> candidates, std::size_t folder) {
     const auto shown = [&](std::string_view candidate) {
-      return placeholder(candidate) ? candidate : candidate.substr(folder);
+      return placeholder(candidate) ? std::string(candidate)
+                                    : VP::quoted(VP::unquoted(candidate).substr(folder));
     };
     std::size_t widest = 0;
     for (const std::string_view candidate : candidates)
@@ -3105,7 +3134,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (std::size_t row = 0; row < down; ++row) {
       std::string text;
       for (std::size_t at = row; at < candidates.size(); at += down) {
-        const std::string_view name = shown(candidates[at]);
+        const std::string name = shown(candidates[at]);
         text.append(name);
         if (at + down < candidates.size())
           text.append(width - name.size(), ' ');
@@ -4921,9 +4950,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       const std::string answer = frame.commands().send_typed(
           address(std::format("complete {}{}", untagged(before), words[at])), _folder);
       const std::vector<std::string_view> offered = lines_of(answer);
+      const std::string_view typed = VP::unquoted(words[at]);
       if (!offered.empty() && std::ranges::none_of(offered, [&](std::string_view word) {
-            return placeholder(word) || word == words[at] ||
-                   (word.starts_with(words[at]) && word.size() == words[at].size() + 1 &&
+            word = VP::unquoted(word);
+            return placeholder(word) || word == typed ||
+                   (word.starts_with(typed) && word.size() == typed.size() + 1 &&
                     (word.back() == '/' || word.back() == word_equals));
           }))
         return false;
@@ -5557,9 +5588,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return heads;
   }
 
+  // The words that may come last, each as a line holds it, so one holding a blank in
+  // quotes, whether the word begun is or not.
   static void complete(VP::Call &call) {
     const std::span<const std::string_view> typed = call.arguments();
-    const std::string_view begun = typed.back() == no_word ? "" : typed.back();
+    const std::string_view begun = VP::unquoted(typed.back());
     std::set<std::string> found; // sorted, and each once
     for (const VP::Usage &usage : call.commands().usages()) {
       std::vector<std::string_view> words = VP::words_in(usage.usage);
@@ -5582,7 +5615,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           found.insert(word);
     }
     for (const std::string &word : found)
-      call.reply(word);
+      call.reply(VP::quoted(word));
   }
 
   // A line type brought, which the next frame runs or begins, and whether a press on a

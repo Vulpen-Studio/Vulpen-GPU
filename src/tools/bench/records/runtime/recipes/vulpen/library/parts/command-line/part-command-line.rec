@@ -1,5 +1,22 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/command-line/Canvas.h and src/runtime/recipes/vulpen/library/parts/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/parts/command-line/Field.h and src/runtime/recipes/vulpen/library/parts/command-line/Rows.h and src/runtime/recipes/vulpen/library/parts/command-line/Tabs.h, a call each (src/tools/bench/bench.py).
 
+## CommandLine.cpp/CommandLine::complete_word
+"ai so\nand", 1 -> ai  / >  / so / and / [<value>...] / / / ai  / >  / so / and
+"cd my", 1 -> / / >  / cd "my dir" 
+"open \"\"", 1 -> >  / open "" / mine.txt         "other one.txt" / "my dir/"        plain.txt / "my notes.txt" / / / >  / open ""
+"open \"my ", 1 -> >  / open "my  / "my dir/"       "my notes.txt" / / / >  / open "my 
+"open \"my d", 1 -> / / >  / open "my dir/
+"open \"my d", 2 -> / / >  / open "my dir/inner one.txt" 
+"open \"my dir/inner o", 1 -> / / >  / open "my dir/inner one.txt" 
+"open \"oth", 1 -> / / >  / open "other one.txt" 
+"open \"other one.txt\"", 1 -> / / >  / open "other one.txt" 
+"open m", 1 -> >  / open m / mine.txt        "my dir/"       "my notes.txt" / / / >  / open m
+"open none", 1 -> / / >  / open none
+"open oth", 1 -> / / >  / open "other one.txt" 
+"open pl", 1 -> / / >  / open plain.txt 
+"open pl\nsta", 1 -> / / >  / open pl / status 
+"status\nopen pl", 1 -> / / >  / status / open /  plain.txt 
+
 ## CommandLine.cpp/CommandLine::read_ids
 a file named -> ["warn: param ids: /node/one.md: cannot be read"]
 an edit the frame after -> []

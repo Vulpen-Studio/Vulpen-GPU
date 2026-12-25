@@ -6,7 +6,9 @@
 #include "tools/bench/Worlds.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <map>
 #include <string>
@@ -118,6 +120,61 @@ struct Seated {
 constexpr std::string_view type = "type <value>...";
 constexpr std::string_view type_begin = "type begin [<value>...]";
 
+// A terminal in a window whose complete the terminal vulpen started from answers, from a
+// folder of files, as Tab asks it in a run.
+struct Completing {
+  Seated terminal;
+  Running<CommandLine> prompt{{{"on", "terminal"}}};
+  std::filesystem::path folder;
+
+  explicit Completing(const Rows &rows)
+      : folder(planted(rows,
+                       {"my dir/inner one.txt=",
+                        "my notes.txt=",
+                        "mine.txt=",
+                        "other one.txt=",
+                        "plain.txt="})) {
+    prompt.bound();
+    terminal.commands.listed = {
+        "ai [<value>...]", "status", "open <file>", "cd <folder>"};
+    terminal.commands.answers = [this](std::string_view line) {
+      const std::string_view asked = line.substr(0, line.find(" (typed at "));
+      if (!asked.starts_with("complete "))
+        return std::format("ran {}", asked);
+      FakeCall call;
+      call.running = {1}; // help, complete, clear, in the order bind registers them
+      for (const std::string_view word : words_in(asked.substr(asked.find(' '))))
+        call.words.emplace_back(word);
+      call.from = folder;
+      call.command_port = &terminal.commands;
+      call.file_port = &prompt.files;
+      prompt.called(call);
+      std::string answer;
+      for (const std::string &reply : call.replies)
+        answer.append(reply).append("\n");
+      return answer;
+    };
+  }
+
+  // The line typed, a break where it holds one, and Tab, as many times as said: the line
+  // then, and what Tab listed.
+  std::string tabbed(std::string_view line, std::size_t tabs) {
+    const auto key = [](std::string name, bool down = true) {
+      return Event{.kind = Event::Kind::key, .down = down, .name = std::move(name)};
+    };
+    std::vector<Event> events;
+    for (const char byte : line)
+      if (byte == '\n')
+        events.insert(events.end(), {key("shift"), key("enter"), key("shift", false)});
+      else
+        events.push_back({.kind = Event::Kind::text, .name = std::string(1, byte)});
+    for (std::size_t tab = 0; tab < tabs; ++tab)
+      events.push_back(key("tab"));
+    terminal.framed(std::move(events));
+    return terminal.rows();
+  }
+};
+
 } // namespace
 
 void cases(Bench &bench) {
@@ -165,6 +222,29 @@ void cases(Bench &bench) {
     framed("an edit then", 9.1, true);
     terminal.node.bind.params.back().second = "two.md";
     framed("another file named at once", 9.2, true);
+  });
+
+  // Tab finishes a word, or lists what it may become: a name holding a blank in quotes,
+  // which stay open in a folder, and a word on a later row of a line as on its first.
+  bench.check("CommandLine.cpp/CommandLine::complete_word", [](Rows &rows) {
+    for (const auto &[line, tabs] :
+         std::vector<std::pair<std::string, std::size_t>>{{"open pl", 1},
+                                                          {"open oth", 1},
+                                                          {"open \"oth", 1},
+                                                          {"open \"other one.txt\"", 1},
+                                                          {"open \"my ", 1},
+                                                          {"open m", 1},
+                                                          {"open \"my d", 1},
+                                                          {"open \"my d", 2},
+                                                          {"open \"my dir/inner o", 1},
+                                                          {"cd my", 1},
+                                                          {"status\nopen pl", 1},
+                                                          {"open pl\nsta", 1},
+                                                          {"ai so\nand", 1},
+                                                          {"open \"\"", 1},
+                                                          {"open none", 1}})
+      rows.row(std::format(
+          "{}, {} -> {}", escaped(line), tabs, Completing(rows).tabbed(line, tabs)));
   });
 }
 
