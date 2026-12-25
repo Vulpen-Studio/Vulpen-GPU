@@ -105,17 +105,14 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     const VP::View &view = node.view();
     _root = rooted(node);
     _asked_root = _outside = false;
-    _open = node.sets(open_param)
-                ? split_names(VP::unquoted(node.param<std::string>(open_param)))
-                : std::vector<std::string>();
+    _open = split_names(VP::unquoted(node.param<std::string>(open_param, "")));
     std::ranges::sort(_open);
     _name = name;
     _view = node.view_name();
     _project = node.sets(project_param)
                    ? std::optional(node.param<std::string>(project_param))
                    : std::nullopt;
-    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
-                                  : std::string(own_kind);
+    _kind = node.param<std::string>(kind_param, std::string(own_kind));
     _area = &node.input<VP_VIEW::Rect>("area");
     _font = &node.input<VP_VIEW::Metrics>("font");
     _editors = connected(view, name, "editors") ? &node.input<VP_VIEW::Editors>("editors")

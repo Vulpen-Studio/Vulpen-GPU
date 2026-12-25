@@ -31,7 +31,7 @@ constexpr std::size_t longest_seconds =
 // seconds (A03).
 class SoundRecord final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
+    const std::string file = node.param<std::string>("file", "");
     // A rebuild binds again, naming the same file, which it saved already.
     if (std::exchange(_file, file) != file) {
       _recorded.clear();

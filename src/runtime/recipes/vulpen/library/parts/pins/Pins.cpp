@@ -43,15 +43,12 @@ constexpr std::string_view menu_usage = "menu [<value>...]";
 // opens the lines that fill it.
 class Pins final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    _holds = node.sets(holds_param) ? split_names(node.param<std::string>(holds_param))
-                                    : std::vector<std::string>();
-    const std::string shown =
-        node.sets(shown_param) ? node.param<std::string>(shown_param) : std::string();
+    _holds = split_names(node.param<std::string>(holds_param, ""));
+    const std::string shown = node.param<std::string>(shown_param, "");
     _changed = std::exchange(_shown, shown) != shown || _changed;
     _project = node.param<std::string>(project_param);
-    _switch = node.sets("switch") ? node.param<std::string>("switch") : std::string();
-    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
-                                  : std::string(own_kind);
+    _switch = node.param<std::string>("switch", "");
+    _kind = node.param<std::string>(kind_param, std::string(own_kind));
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>("area");

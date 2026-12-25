@@ -23,7 +23,7 @@ namespace {
 // yes, scaled by volume. A file it cannot read is named in the log, and it plays nothing.
 class SoundFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
+    const std::string file = node.param<std::string>("file", "");
     if (std::exchange(_file, file) != file)
       _decoded.reset();
     const std::string loop = node.param<std::string>("loop");

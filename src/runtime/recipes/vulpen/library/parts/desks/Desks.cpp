@@ -145,14 +145,12 @@ class Desks final : public VP::Operator {
     _start_files = files("start");
     _project_files = files("project");
     _before = node.param<std::string>("before");
-    _last = node.sets("last") ? split_names(node.param<std::string>("last"))
-                              : std::vector<std::string>();
-    _focus = node.sets("focus") ? node.param<std::string>("focus") : std::string();
-    _leave_recipes = node.sets("leave") ? split_names(node.param<std::string>("leave"))
-                                        : std::vector<std::string>();
+    _last = split_names(node.param<std::string>("last", ""));
+    _focus = node.param<std::string>("focus", "");
+    _leave_recipes = split_names(node.param<std::string>("leave", ""));
     _changed = true; // as an edit rebuilt the view, so the desks are kept anew
-    _panels = node.sets("panels") ? node.param<std::string>("panels") : std::string();
-    _picture = node.sets("picture") ? node.param<std::string>("picture") : std::string();
+    _panels = node.param<std::string>("panels", "");
+    _picture = node.param<std::string>("picture", "");
     _records.clear();
     for (const std::string &record : split_names(node.param<std::string>("view"))) {
       const std::size_t dot = record.find('.');

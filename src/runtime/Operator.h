@@ -20,6 +20,7 @@
 #include <string_view>
 #include <type_traits>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 // The runtime header every node's C++ includes: a node's behaviour and the general
@@ -509,6 +510,10 @@ public:
       param_read_as(name, glsl_type<T>, parse_param(text, value));
       return value;
     }
+  }
+  // The same for a param the node may go without: the other value while it sets none.
+  template <class T> T param(std::string_view name, T other) {
+    return sets(name) ? param<T>(name) : std::move(other);
   }
   // The object a connection carries from this node to C++ nodes: one per connection,
   // which the engine owns (A01) and keeps, contents included, while this node's module

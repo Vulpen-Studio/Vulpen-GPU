@@ -36,8 +36,7 @@ class Engine final : public VP::Operator {
     _clicked = node.value<glm::vec2>("clicked");
     _heading = node.value<glm::vec2>("heading");
     _frames_per_generation = node.param<std::uint32_t>("frames_per_generation");
-    _generations =
-        node.sets("generations") ? node.param<std::uint32_t>("generations") : 0;
+    _generations = node.param<std::uint32_t>("generations", 0);
     // Every view's commands share one port, so the command carries the node's own name.
     const std::string name = node.name();
     _seed = node.command(std::format("{} seed", name.substr(name.rfind('.') + 1)),

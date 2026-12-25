@@ -129,8 +129,7 @@ class DockingMarks final : public VP::Operator {
     _seats = &node.input<VP_VIEW::Seats>("seats");
     _pointed = &node.input<VP_VIEW::Pointed>("pointed");
     _font = &node.input<VP_VIEW::Metrics>(font_port);
-    _frame = node.sets(frame_param) ? split_names(node.param<std::string>(frame_param))
-                                    : std::vector<std::string>();
+    _frame = split_names(node.param<std::string>(frame_param, ""));
     for (const std::string &side : _frame)
       if (std::ranges::find(frame_sides, side) == frame_sides.end())
         throw std::runtime_error(

@@ -124,8 +124,8 @@ class Menus final : public VP::Operator {
         "does; with none, shuts the menus");
     _name = node.name();
     _view = node.view_name();
-    _line = node.sets("line") ? node.param<std::string>("line") : std::string();
-    _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
+    _line = node.param<std::string>("line", "");
+    _shows = node.param<std::string>("shows", "");
     // The app's file of menu lines, from the folder of the node's view, as the ide keeps
     // its own (RV07); with none, menu.ini in the node's folder.
     const std::filesystem::path file =

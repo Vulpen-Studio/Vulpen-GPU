@@ -125,8 +125,7 @@ class Font final : public VP::Operator {
           "param height = {}: at most {} pixels, as its atlas holds cells that tall",
           _height,
           tallest));
-    _frame_height =
-        node.sets("frame_height") ? node.param<std::uint32_t>("frame_height") : 0;
+    _frame_height = node.param<std::uint32_t>("frame_height", 0);
     _face = node.param<std::string>("face");
     _rebound = true;
     // In its folder, so the font moves with its view (V03).

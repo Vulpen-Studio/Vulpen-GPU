@@ -138,9 +138,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     node.sets(seated_param);
     if (node.sets(places_param))
       places_of(node.param<std::string>(places_param));
-    _desk.every_kind = node.sets(kinds_param)
-                           ? split_names(node.param<std::string>(kinds_param))
-                           : std::vector<std::string>();
+    _desk.every_kind = split_names(node.param<std::string>(kinds_param, ""));
     follow_panels(view,
                   node.sets(panels_param)
                       ? split_names(node.param<std::string>(panels_param))

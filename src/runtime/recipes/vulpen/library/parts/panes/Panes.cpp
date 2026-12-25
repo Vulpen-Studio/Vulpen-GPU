@@ -59,20 +59,18 @@ class Panes final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _name = node.name();
     _view = node.view_name();
-    _to = node.sets("to") ? node.param<std::string>("to") : std::string();
+    _to = node.param<std::string>("to", "");
     std::ranges::replace(_to, ',', ' ');
     _pane = node.param<std::string>("pane");
     _rooms = split_names(node.param<std::string>("rooms"));
-    _keys = node.sets("keys") ? split_names(node.param<std::string>("keys"))
-                              : std::vector<std::string>();
+    _keys = split_names(node.param<std::string>("keys", ""));
     _pictures = split_names(node.param<std::string>("pictures"));
     if (_pane.empty() || _rooms.empty() || _pictures.empty())
       throw std::runtime_error(std::format(
           "{} needs a pane, the rooms and the pictures of it, as image.area", _name));
     if (node.connected(typed_port))
       node.input<VP_VIEW::Typed>(typed_port);
-    const std::string interact =
-        node.sets(interact_param) ? node.param<std::string>(interact_param) : "no";
+    const std::string interact = node.param<std::string>(interact_param, "no");
     check_word(interact_param, interact, {"yes", "no"});
     _interact = interact == "yes";
     // The param is its own, so a change rebinds the node: the button is written here.

@@ -205,16 +205,14 @@ class Editor final : public VP::Operator {
     _program = node.param<std::string>("program");
     // <view>:<node>, with no view for the start view; unset, every file goes
     // to the program, and every folder.
-    _window = node.sets("window") ? node.param<std::string>("window") : std::string();
-    _images = node.sets("images") ? node.param<std::string>("images") : std::string();
+    _window = node.param<std::string>("window", "");
+    _images = node.param<std::string>("images", "");
     // The kind of panel the images param's node sits in, which a picture opened while
     // the desk shown has none names; unset, that node's recipe's name.
-    _images_kind = node.sets("images_kind") ? node.param<std::string>("images_kind")
-                                            : std::string("image-file");
+    _images_kind = node.param<std::string>("images_kind", "image-file");
     // The kind of panel the window param's node sits in where no node names it, as once
     // panel close force let it go, which open brings back; unset, its recipe's name.
-    _window_kind = node.sets("window_kind") ? node.param<std::string>("window_kind")
-                                            : std::string("text");
+    _window_kind = node.param<std::string>("window_kind", "text");
     _name = node.name();
     _open = node.command("open [<path>]",
                          "opens a text file in the editor in a window while one runs, a "

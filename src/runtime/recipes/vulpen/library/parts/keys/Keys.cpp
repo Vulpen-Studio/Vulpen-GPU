@@ -129,7 +129,7 @@ class Keys final : public VP::Operator {
                           "them from the keys part; with none, to no node in focus");
     _name = node.name();
     _view = node.view_name();
-    _start = node.sets("focus") ? node.param<std::string>("focus") : std::string();
+    _start = node.param<std::string>("focus", "");
     // The app's keymap, from the folder of the node's view, as the ide keeps its own
     // (RV07); with none, keymap.ini in the node's folder.
     const std::filesystem::path keymap =

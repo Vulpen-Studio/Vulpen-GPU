@@ -107,7 +107,7 @@ std::vector<VP_VIEW::Triangle> triangles_of(std::string_view text) {
 // until it parses, so no other file's triangles show under its name.
 class MeshFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
+    const std::string file = node.param<std::string>("file", "");
     // Each file counts its own versions, so the last parsed says nothing of another's.
     if (std::exchange(_file, file) != file) {
       _parsed.reset();

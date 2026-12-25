@@ -35,8 +35,7 @@ constexpr std::string_view preview_label = "{} (preview)";
 class ImageFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string file =
-        node.sets("file") ? std::string(VP::unquoted(node.param<std::string>("file")))
-                          : "";
+        std::string(VP::unquoted(node.param<std::string>("file", "")));
     _opened = std::exchange(_file, file) != file;
     _switch = node.param<std::string>("switch");
     // The view a desk holding it is for, which the editor part's open reads from the

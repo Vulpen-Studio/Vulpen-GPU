@@ -29,23 +29,18 @@ void Graph::bind(VP::Bind &node) {
   _typed = &node.input<VP_VIEW::Typed>("typed");
   _name = node.name();
   _view = node.view_name();
-  _inside = node.sets("inside") ? node.param<std::string>("inside") : std::string();
+  _inside = node.param<std::string>("inside", "");
   _project = node.sets(project_param)
                  ? std::optional(node.param<std::string>(project_param))
                  : std::nullopt;
-  _kind =
-      node.sets(kind_param) ? node.param<std::string>(kind_param) : std::string(own_kind);
+  _kind = node.param<std::string>(kind_param, std::string(own_kind));
   // The pins part of its desk's output panel, which graph pin adds an image to; none in
   // a graph of no desk.
-  _pins = node.sets("pins") ? node.param<std::string>("pins") : std::string();
-  if (_panes.name(node.sets(previews_param)
-                      ? split_names(VP::unquoted(node.param<std::string>(previews_param)))
-                      : std::vector<std::string>()))
+  _pins = node.param<std::string>("pins", "");
+  if (_panes.name(split_names(VP::unquoted(node.param<std::string>(previews_param, "")))))
     _level.lay_anew();
-  _interact =
-      node.sets(interact_param) ? node.param<std::string>(interact_param) : std::string();
-  if (_panes.lend(node.sets(stand_ins_param) ? node.param<std::string>(stand_ins_param)
-                                             : std::string()))
+  _interact = node.param<std::string>(interact_param, "");
+  if (_panes.lend(node.param<std::string>(stand_ins_param, "")))
     _level.lay_anew(); // a lone stage given no range draws alone, or shows its rows
   _relations = &node.input<VP_VIEW::Relations>("relations");
   _git = connected(node.view(), _name, "git") ? &node.input<VP_VIEW::GitStatus>("git")

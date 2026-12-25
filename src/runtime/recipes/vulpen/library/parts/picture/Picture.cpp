@@ -39,7 +39,7 @@ std::uint32_t mip_levels(std::string_view text) {
 // no other file's picture shows under its name.
 class Picture final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
+    const std::string file = node.param<std::string>("file", "");
     const std::uint32_t levels = mip_levels(node.param<std::string>("mip_levels"));
     // Each file counts its own versions, so the last decoded says nothing of another's.
     const bool renamed = std::exchange(_file, file) != file;

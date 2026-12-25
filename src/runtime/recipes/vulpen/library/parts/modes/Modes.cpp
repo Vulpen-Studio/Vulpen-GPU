@@ -51,12 +51,11 @@ class Modes final : public VP::Operator {
     const std::string mode = node.param<std::string>("mode");
     check_word("mode", mode, {"edit", "perform"});
     _perform = mode == "perform";
-    const std::string fullscreen =
-        node.sets("fullscreen") ? node.param<std::string>("fullscreen") : "yes";
+    const std::string fullscreen = node.param<std::string>("fullscreen", "yes");
     check_word("fullscreen", fullscreen, {"yes", "no"});
     _fullscreen = fullscreen == "yes";
-    _shows = node.sets("shows") ? node.param<std::string>("shows") : std::string();
-    _switch = node.sets("switch") ? node.param<std::string>("switch") : std::string();
+    _shows = node.param<std::string>("shows", "");
+    _switch = node.param<std::string>("switch", "");
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>("area");

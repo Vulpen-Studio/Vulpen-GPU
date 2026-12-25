@@ -60,7 +60,7 @@ class Snapshot final : public VP::Operator {
       throw std::runtime_error(
           std::format("param frames = {}: from 1 to {}", frames, most_frames));
     _frames = frames;
-    const std::string file = node.sets("file") ? node.param<std::string>("file") : "";
+    const std::string file = node.param<std::string>("file", "");
     // A rebuild binds again, naming the same file, which it saved already.
     if (std::exchange(_file, file) != file) {
       _asked = !_file.empty();

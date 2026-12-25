@@ -45,15 +45,11 @@ class Deck final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _name = node.name();
     _view = node.view_name();
-    _holds = node.sets(holds_param) ? split_names(node.param<std::string>(holds_param))
-                                    : std::vector<std::string>();
-    _shown_param =
-        node.sets(shown_param) ? node.param<std::string>(shown_param) : std::string();
+    _holds = split_names(node.param<std::string>(holds_param, ""));
+    _shown_param = node.param<std::string>(shown_param, "");
     // The view a desk is for, as a desk's nodes name it, whose tab hides its panel.
-    _project =
-        node.sets(project_param) ? node.param<std::string>(project_param) : std::string();
-    _kind = node.sets(kind_param) ? node.param<std::string>(kind_param)
-                                  : std::string(own_kind);
+    _project = node.param<std::string>(project_param, "");
+    _kind = node.param<std::string>(kind_param, std::string(own_kind));
     _area = &node.input<VP_VIEW::Rect>("area");
     _tabs = &node.output<VP_VIEW::Items>(tabs_port);
     _typed = connected(node.view(), _name, typed_port)
