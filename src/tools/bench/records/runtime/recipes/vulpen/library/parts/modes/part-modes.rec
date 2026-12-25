@@ -55,11 +55,13 @@ the window 100x400 -> sent []; edit (0,0)+(0,0), perform (10,20)+(200,100); poin
 edit -> sent ["ide: focus ide.editor", "ide: param set ide.modes mode edit"]; answered ["went to edit mode: the window shows the dock"]
 edit again, in edit mode -> sent ["ide: param set ide.modes mode edit"]; answered ["went to edit mode: the window shows the dock"]
 perform again, in perform mode -> sent ["ide: param set ide.modes mode perform"]; answered ["went to perform mode: the window shows what is presented"]
+perform, a line before did too -> sent ["ide: param set ide.modes mode perform"]; answered ["went to perform mode: the window shows what is presented"]
 perform, nothing hosted -> sent []; answered ["stayed in edit mode, as nothing is presented to perform; view load <project> or view switch <name> presents one"]
 perform, p1 hosted, none presented yet -> sent ["ide: focus", "ide: param set ide.modes mode perform"]; answered ["went to perform mode: the window shows what is presented"]
 perform, p1 presented, the editor in focus -> sent ["ide: focus", "ide: param set ide.modes mode perform"]; answered ["went to perform mode: the window shows what is presented"]
 the device goes -> done
 toggle in perform mode, nothing hosted -> sent ["ide: param set ide.modes mode edit"]; answered ["went to edit mode: the window shows the dock"]
+toggle, a line before went to perform mode -> sent ["ide: param set ide.modes mode edit"]; answered ["went to edit mode: the window shows the dock"]
 toggle, in edit mode -> sent ["ide: focus", "ide: param set ide.modes mode perform"]; answered ["went to perform mode: the window shows what is presented"]
 toggle, in perform mode -> sent ["ide: param set ide.modes mode edit"]; answered ["went to edit mode: the window shows the dock"]
 

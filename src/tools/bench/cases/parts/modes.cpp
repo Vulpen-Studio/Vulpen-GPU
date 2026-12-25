@@ -297,6 +297,15 @@ void cases(Bench &bench) {
       frame.views({}, "");
       rows.row("toggle in perform mode, nothing hosted -> " +
                frame.ran(toggle_mode, rows));
+      // A line before in the same frame changed the mode, bound anew only at the next.
+      frame.views({"p1"}, "p1");
+      frame.rebound("edit");
+      frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.editor";
+      frame.node.bind.in_view.nodes.push_back(
+          {.name = "ide.modes", .params = {{.key = "mode", .value = "perform"}}});
+      rows.row("toggle, a line before went to perform mode -> " +
+               frame.ran(toggle_mode, rows));
+      rows.row("perform, a line before did too -> " + frame.ran(perform_mode, rows));
     });
   });
 
