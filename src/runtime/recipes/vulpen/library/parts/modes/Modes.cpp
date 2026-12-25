@@ -84,7 +84,15 @@ class Modes final : public VP::Operator {
     if (call.is(_edit_mode) || call.is(_perform_mode))
       switch_mode(call, call.is(_perform_mode));
     else if (call.is(_toggle_mode))
-      switch_mode(call, !_perform);
+      switch_mode(call, !performs(*call.view(_view)));
+  }
+
+  // The mode as the lines so far leave it, which a line before in the same frame, as in
+  // a file of lines, may have changed since the bind.
+  bool performs(const VP::View &own) const {
+    const auto node = std::ranges::find(own.nodes, _name, &VP::Node::name);
+    const VP::Param *const mode = node == own.nodes.end() ? nullptr : node->param("mode");
+    return mode ? mode->value == "perform" : _perform;
   }
 
   // Perform mode leaves the panels no room, so the part in focus lets it go, and takes
@@ -106,7 +114,7 @@ class Modes final : public VP::Operator {
                         "load <project> or view switch <name> presents one");
     }
     VP::CommandPort &commands = call.commands();
-    if (perform && !_perform) {
+    if (perform && !performs(*call.view(_view))) {
       _returning = _typed->focus;
       commands.send(std::format("{}: focus", _view));
     } else if (!perform && !_returning.empty()) {
