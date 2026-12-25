@@ -1,0 +1,146 @@
+#include "command-line/CommandLine.cpp"
+
+#include "tools/bench/Bench.h"
+#include "tools/bench/Contracts.h"
+#include "tools/bench/Fakes.h"
+#include "tools/bench/Worlds.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <format>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// The library's parts/command-line, as a terminal in a window holding the tabs of two
+// conversations beside its own: which tab a line brought from elsewhere runs in, and so
+// whose rows its answer joins. A slip there answers one conversation among another's
+// rows (F-404).
+
+namespace VP::bench {
+
+namespace {
+
+// The terminal in view v, a window 60 cells wide and 12 tall, its own tab shown, whose
+// commands all answer that they ran.
+struct Seated {
+  Running<CommandLine> node{
+      {{"on", "window"}, {"sticky", "ai"}, {"chats", "3,5"}, {"title", "terminal"}}};
+  FakeCommands commands;
+  FakeInput input;
+  std::vector<std::string>
+      registered; // usages, numbered from 1 as the engine's come first
+
+  Seated() {
+    node.bind.registers = [this](std::string_view usage, std::string_view) {
+      registered.emplace_back(usage);
+      return Command{static_cast<std::uint32_t>(registered.size())};
+    };
+    commands.now = "";
+    commands.logged.emplace();
+    commands.listed = {"ai [<value>...]", "status", "type <value>..."};
+    commands.answers = [](std::string_view line) { return std::format("ran {}", line); };
+    node.bind.node_name = "terminal";
+    node.bind.view_named = "v";
+    node.port<VP_VIEW::Rect>("area") = {.offset = {0, 0}, .extent = {480, 192}};
+    node.port<VP_VIEW::Metrics>("font").font.cell = {8, 16};
+    node.port<VP_VIEW::Typed>("typed").focus = "terminal";
+    node.bound();
+    VP::View view;
+    view.name = "v";
+    VP::Node &held = view.nodes.emplace_back();
+    held.name = "terminal";
+    for (const auto &[key, value] : node.bind.params)
+      held.params.push_back({key, value});
+    node.cook.views.emplace("v", std::move(view));
+    node.cook.size = {480, 192};
+    node.cook.command_port = &commands;
+    node.cook.input_port = &input;
+    node.cook.file_port = &node.files;
+    framed();
+  }
+
+  // A frame of these events.
+  void framed(std::vector<Event> events = {}) {
+    node.port<VP_VIEW::Typed>("typed").events = std::move(events);
+    ++node.cook.frame;
+    node.cooked();
+  }
+
+  // control with a key, let go again.
+  void chord(const std::string &key) {
+    framed({{.kind = Event::Kind::key, .down = true, .name = "control"},
+            {.kind = Event::Kind::key, .down = true, .name = key},
+            {.kind = Event::Kind::key, .down = false, .name = "control"}});
+  }
+
+  // Its command of a usage with words, as a line of the view runs it: type runs a line
+  // here, type begin shows the tab of the conversation the line names. Its refusal, else
+  // the rows shown then.
+  std::string brought(std::string_view usage, std::vector<std::string> words) {
+    FakeCall call;
+    call.running = {static_cast<std::uint32_t>(std::ranges::find(registered, usage) -
+                                               registered.begin() + 1)};
+    call.words = std::move(words);
+    call.views = node.cook.views;
+    call.command_port = &commands;
+    try {
+      node.called(call);
+      framed();
+      framed();
+    } catch (...) {
+      return thrown();
+    }
+    return rows();
+  }
+
+  // The rows it shows, from the top, each the text of its labels from the left.
+  std::string rows() {
+    const std::vector<VP_VIEW::Terminal *> &chain =
+        node.port<VP_VIEW::Terminals>("terminals");
+    const VP_VIEW::Drawn drawn = chain.back()->drawn();
+    std::map<std::pair<int, int>, std::string> labels;
+    for (const VP_VIEW::Label &label : drawn.labels) {
+      std::string &text = labels[{label.offset.y, label.offset.x}];
+      for (const VP_VIEW::Character &each :
+           drawn.characters.subspan(label.first, label.count))
+        text += static_cast<char>(each.code);
+    }
+    std::string rows;
+    for (const auto &[at, text] : labels)
+      rows.append(rows.empty() ? "" : " / ").append(text);
+    return rows;
+  }
+};
+
+constexpr std::string_view type = "type <value>...";
+constexpr std::string_view type_begin = "type begin [<value>...]";
+
+} // namespace
+
+void cases(Bench &bench) {
+  // A line for a conversation runs in that conversation's tab and answers there, and one
+  // for none in the own tab, whether the tab shown types a line or searches its rows.
+  for (const bool searching : {false, true})
+    bench.check(
+        std::format("CommandLine.cpp/CommandLine::run_brought, {}",
+                    searching ? "a search open" : "a line typed"),
+        [searching](Rows &rows) {
+          Seated terminal;
+          rows.row("begin ai #3 -> " + terminal.brought(type_begin, {"ai", "#3", ""}));
+          if (searching)
+            terminal.chord("f");
+          rows.row("ai #5 /stop -> " + terminal.brought(type, {"ai", "#5", "/stop"}));
+          rows.row("status -> " + terminal.brought(type, {"status"}));
+          for (const std::string_view chat : {"#3", "#5"})
+            rows.row(
+                std::format("the tab of {} -> {}",
+                            chat,
+                            terminal.brought(type_begin, {"ai", std::string(chat), ""})));
+          rows.row("the own tab -> " + terminal.brought(type_begin, {}));
+        });
+}
+
+} // namespace VP::bench

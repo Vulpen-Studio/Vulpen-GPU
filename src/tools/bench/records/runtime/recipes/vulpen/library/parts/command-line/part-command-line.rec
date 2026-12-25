@@ -1,0 +1,17 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/command-line/Canvas.h and src/runtime/recipes/vulpen/library/parts/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/parts/command-line/Field.h and src/runtime/recipes/vulpen/library/parts/command-line/Rows.h and src/runtime/recipes/vulpen/library/parts/command-line/Tabs.h, a call each (src/tools/bench/bench.py).
+
+## CommandLine.cpp/CommandLine::run_brought, a line typed
+ai #5 /stop -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
+begin ai #3 -> / / ai  / > 
+status -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
+the own tab -> >  / status / ran status (typed at .) / / / > 
+the tab of #3 -> / / ai  / > 
+the tab of #5 -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
+
+## CommandLine.cpp/CommandLine::run_brought, a search open
+ai #5 /stop -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
+begin ai #3 -> / / ai  / > 
+status -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
+the own tab -> >  / status / ran status (typed at .) / / / > 
+the tab of #3 -> / / ai  / > 
+the tab of #5 -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / / / ai  / > 
