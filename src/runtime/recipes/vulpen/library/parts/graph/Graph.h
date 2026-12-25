@@ -153,7 +153,6 @@ private:
   // While one shows no tip shows under it, and the next left press is the menu's.
   std::optional<std::string> _menu_asked;
   std::string _menu_shown;
-  const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
   VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
   bool _head = false; // it answers the graph's commands for all of them
   std::string

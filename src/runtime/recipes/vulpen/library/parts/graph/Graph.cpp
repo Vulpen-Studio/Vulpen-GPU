@@ -6,6 +6,7 @@
 #include "Stateless.h"
 
 #include "runtime/View.h"
+#include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/PanZoom.h"
 #include "shared/Presented.h"
@@ -71,18 +72,8 @@ void Graph::bind(VP::Bind &node) {
 // it hands them on with itself; the last of the chain, whose graphs no graph node's
 // before takes, registers the graph's commands for them all.
 void Graph::chain(VP::Bind &node) {
-  const std::span<const VP::Connection> connections = node.view().connections;
-  _head = std::ranges::none_of(connections, [&](const VP::Connection &c) {
-    return c.from.node == _name && c.from.port == graphs_port &&
-           std::ranges::any_of(
-               c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
-  });
-  _before = connected(node.view(), _name, before_port)
-                ? &node.input<VP_VIEW::Graphs>(before_port)
-                : nullptr;
-  _graphs = &node.output<VP_VIEW::Graphs>(graphs_port);
-  *_graphs = _before ? *_before : VP_VIEW::Graphs{};
-  _graphs->push_back(this);
+  _head = chain_next(node.view(), _name, graphs_port).empty();
+  _graphs = &join_chain<VP_VIEW::Graphs>(node, graphs_port, this);
   if (_head)
     _commands.bind(node);
 }

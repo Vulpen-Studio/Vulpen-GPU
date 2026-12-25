@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
 
@@ -43,6 +44,21 @@ chain_next(const VP::View &view, std::string_view member, std::string_view port)
 inline std::string chain_previous(const VP::View &view, std::string_view member) {
   const VP::Connection *const in = connection_into(view, member, before_port);
   return in ? in->from.node : std::string();
+}
+
+// The chain a member hands on by its port as it binds: the members before it, which a
+// connection to its before brings, none without one, and itself. The one no next member
+// follows, by chain_next, registers the chain's commands for them all.
+template <class Members>
+Members &
+join_chain(VP::Bind &node, std::string_view port, typename Members::value_type member) {
+  const Members *const before = connected(node.view(), node.name(), before_port)
+                                    ? &node.input<Members>(before_port)
+                                    : nullptr;
+  Members &members = node.output<Members>(port);
+  members = before ? *before : Members{};
+  members.push_back(member);
+  return members;
 }
 
 // The head of the chain a member is in: from it, each next member, as far as one goes.

@@ -8,6 +8,7 @@
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/HandOn.h"
 #include "shared/Ini.h"
@@ -49,8 +50,7 @@ constexpr std::size_t margin_cells = 2;
 // Blanks and git's letter after a name a git-status part marks, which every row keeps
 // room for, so the rows' width stays as git's marks come and go.
 constexpr std::size_t git_cells = 2;
-// The ports a tree node chains by, the trees before it and those it hands on.
-constexpr std::string_view before_port = "before";
+// The port a tree node hands its chain on by, the trees before it with itself.
 constexpr std::string_view trees_port = "trees";
 // Rows listed at most, so a folder of many thousand files keeps the part bounded (A03).
 constexpr std::size_t row_room = 4096;
@@ -128,17 +128,8 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
     // The trees before it come through a connection to its before, and it hands them on
     // with itself; the last of the chain, whose trees no tree node's before takes,
     // registers tree show for them all.
-    _head = std::ranges::none_of(view.connections, [&](const VP::Connection &c) {
-      return c.from.node == name && c.from.port == trees_port &&
-             std::ranges::any_of(
-                 c.to, [](const VP::Endpoint &to) { return to.port == before_port; });
-    });
-    _before = connected(view, name, before_port)
-                  ? &node.input<VP_VIEW::Trees>(before_port)
-                  : nullptr;
-    _trees = &node.output<VP_VIEW::Trees>(trees_port);
-    *_trees = _before ? *_before : VP_VIEW::Trees{};
-    _trees->push_back(this);
+    _head = chain_next(view, name, trees_port).empty();
+    _trees = &join_chain<VP_VIEW::Trees>(node, trees_port, this);
     if (_head)
       _show =
           node.command("tree show <path>",
@@ -757,7 +748,6 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
   VP_VIEW::Items *_tabs = nullptr;
   std::vector<std::string> _open; // as the param names them, sorted
   VP::Command _show;
-  const VP_VIEW::Trees *_before = nullptr; // a connection's; none for none
   VP_VIEW::Trees *_trees = nullptr;        // those, then itself
   bool _head = false;                      // it answers tree show for all of them
   std::string _last_tree; // the tree in focus last, by name, which tree show acts on

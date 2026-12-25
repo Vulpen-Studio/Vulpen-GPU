@@ -92,8 +92,7 @@ constexpr std::string_view undo_key = "z";  // with control the last change of w
 // Its kind while its kind param names none, its recipe's name. The kind is its tab's
 // first word, which a press on goes to the top view's folder.
 constexpr std::string_view own_kind = "graph";
-// The ports a graph node chains by, the graphs before it and those it hands on.
-constexpr std::string_view before_port = "before";
+// The port a graph node hands its chain on by, the graphs before it with itself.
 constexpr std::string_view graphs_port = "graphs";
 constexpr std::string_view place_port = "place"; // to the terminals it pairs with
 constexpr std::string_view terminal_recipe = "command-line";

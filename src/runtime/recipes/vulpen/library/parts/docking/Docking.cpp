@@ -94,12 +94,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     // The dockings before it come through its before, and it hands them on with itself;
     // the last, whose dockings no docking's before takes, registers the commands.
     _head = chain_next(view, name, dockings_port).empty();
-    _before = connected(view, name, before_port)
-                  ? &node.input<VP_VIEW::Dockings>(before_port)
-                  : nullptr;
-    _dockings = &node.output<VP_VIEW::Dockings>(dockings_port);
-    *_dockings = _before ? *_before : VP_VIEW::Dockings{};
-    _dockings->push_back(this);
+    _dockings = &join_chain<VP_VIEW::Dockings>(node, dockings_port, this);
     _desk.editors = connected(view, name, editors_port)
                         ? &node.input<VP_VIEW::Editors>(editors_port)
                         : nullptr;
@@ -891,7 +886,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::uint64_t _cooks = 0;
   // The dockings before it, as its host connects them, and those it hands on; whether it
   // is the last, which registers the panel commands.
-  const VP_VIEW::Dockings *_before = nullptr;
   VP_VIEW::Dockings *_dockings = nullptr;
   std::string _keys_were; // the docking that had the keys last, by its name
   bool _head = true;
