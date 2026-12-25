@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -187,6 +188,30 @@ inline std::vector<std::string> lacking(const std::vector<std::string> &files) {
 inline bool addressed(std::string_view line) {
   const std::vector<std::string_view> words = VP::words_in(line);
   return words.empty() || words.front().ends_with(':');
+}
+
+// Whether a word of node add or node set holds a param's value: none with a blank, which
+// parts the words, so set_line sets that one.
+inline bool one_word(std::string_view value) {
+  return value.find_first_of(VP::blanks) == std::string_view::npos;
+}
+
+// The line setting a param of a node, its value in quotes where it holds a blank or has
+// quotes of its own, as param set takes one pair off (F-387): a param of a node inside
+// the recipe the node uses, as relations.folder, is set on that node.
+inline std::string
+set_line(std::string_view node, std::string_view key, std::string_view value) {
+  const std::size_t dot = key.rfind('.');
+  const std::string inside = dot == std::string_view::npos
+                                 ? std::string()
+                                 : std::format(".{}", key.substr(0, dot));
+  return std::format("param set {}{} {} {}",
+                     node,
+                     inside,
+                     key.substr(dot + 1), // past none, the whole key
+                     one_word(value) && VP::unquoted(value) == value
+                         ? std::string(value)
+                         : std::format("\"{}\"", value));
 }
 
 // The command a terminal in a window runs a line by as typed, so the line shows there

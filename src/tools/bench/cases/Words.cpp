@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // The library's shared/Words.h: how the editor and the terminal take a text's rows and
@@ -177,6 +178,30 @@ void cases(Bench &bench) {
       rows.row(std::format("{} -> {}", escaped(sent), addressed(sent)));
   });
 
+  bench.sweep("Words.h/one_word", one_word);
+  bench.sweep(
+      "Words.h/set_line", set_line, domain::NodePath{}, domain::Name{}, domain::Word{});
+  bench.holds("Words.h/set_line",
+              "it ends in the value, in a pair of quotes where that holds a blank or has "
+              "quotes of its own",
+              [](std::string_view node, std::string_view key, std::string_view value) {
+                const std::string line = set_line(node, key, value);
+                return one_word(value) && unquoted(value) == value
+                           ? line.ends_with(value)
+                           : line.ends_with(std::format(" \"{}\"", value));
+              });
+  bench.check("Words.h/set_line", [](Rows &rows) {
+    for (const auto &[key, value] :
+         std::vector<std::pair<std::string_view, std::string_view>>{
+             {"speed", "2"},
+             {"file", "/a b/c.png"},
+             {"previews", "\"a b.x,c.y\""},
+             {"relations.folder", "/a b"},
+             {"one.two.three", "4"},
+             {"quoted", "\"ab\""},
+             {"empty", ""}})
+      rows.row(set_line("ide.graph", key, value));
+  });
   bench.sweep("Words.h/lacking", lacking);
   bench.check("Words.h/lacking", [](Rows &rows) {
     const std::vector<std::vector<std::string>> folders{{},

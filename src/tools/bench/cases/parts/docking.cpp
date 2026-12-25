@@ -322,11 +322,6 @@ void cases(Bench &bench) {
     const float answer = ::share_in(place, share);
     return std::isnan(answer) ? std::numeric_limits<float>::quiet_NaN() : answer;
   });
-  bench.sweep("Places.h/set_line",
-              ::set_line,
-              domain::NodePath{},
-              domain::Name{},
-              domain::Word{});
   bench.sweep("Places.h/chats_of", ::chats_of, domain::NodePath{});
   bench.sweep("Places.h/chats_line", ::chats_line, domain::NodePath{});
 

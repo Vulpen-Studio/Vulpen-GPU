@@ -744,6 +744,83 @@ holds: the copy's name is not the name, over 55 rows
 ~("a9") -> ("a", 10)
 ~("aZ9.a.") -> ("aZ9.a.", 2)
 
+## Words.h/one_word
+(" ") -> false
+(" a") -> false
+("") -> true
+("#") -> true
+(",") -> true
+("-1") -> true
+(".") -> true
+("..") -> true
+("/") -> true
+("1") -> true
+("\"") -> true
+("\\") -> true
+("\n") -> true
+("\na") -> true
+("\r") -> false
+("\t") -> false
+("\x00") -> true
+("\xc3\xa9") -> true
+("\xff") -> true
+("a ") -> false
+("a b") -> false
+("a") -> true
+("a.b") -> true
+("a=b") -> true
+("a\n") -> true
+("a\nb") -> true
+("a\r\n") -> false
+("a\x00b") -> true
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> true
+("ab") -> true
+~(" .\xc3=\n\"\xc3") -> false
+~(" \n9z_0\nz\xa9") -> false
+~(" z\rz-=9") -> false
+~("# z99-") -> false
+~("#\xff\\\n\n \n9a") -> false
+~(",9\\_\xa9") -> true
+~(",\"a. \\") -> false
+~("-\"\xa9-0") -> true
+~("/9.") -> true
+~("0\r\xa9Aa,z") -> false
+~("9,-0") -> true
+~("9/-\xc3\r") -> false
+~("9\t") -> false
+~("9__0a-") -> true
+~("9a") -> true
+~("=\x00") -> true
+~("=\xc3\xff\xff0\xc3\xc3\xc3") -> true
+~("A") -> true
+~("A9\",\r_,\t") -> false
+~("A\xa9z-/z\xc3_") -> true
+~("A\xc3.\xff/") -> true
+~("\" A \\\x00=\xc3,") -> false
+~("\"#") -> true
+~("\"z\x00--#_=#\xa9=") -> true
+~("\r=") -> false
+~("\r=\xa9z\rA-") -> false
+~("\rA") -> false
+~("\r\"A\xffA\xa9") -> false
+~("\r\x00") -> false
+~("\t9.\t\\ #\r\r") -> false
+~("\x00_\ra-0\t") -> false
+~("\xa9/") -> true
+~("\xc30#-\\a\"\xc3\xa9") -> true
+~("\xff .\n9zz") -> false
+~("\xff,\n\xa9") -> true
+~("\xffza Aa\t-0_") -> false
+~("_/") -> true
+~("_\\#9__\x00z0") -> true
+~("_a\t_\xff\n\r,\\") -> false
+~("a9\ta\r\r-") -> false
+~("a=\xa9#/\t\x00/") -> false
+~("z ") -> false
+~("z-,z\\\x00#a9_") -> true
+~("z\tz,_") -> false
+~("z\x00\"") -> true
+
 ## Words.h/rows_of_text
 ("  a  \n") -> ["  a  ", ""]
 (" \n") -> [" ", ""]
@@ -863,6 +940,304 @@ holds: joined by line breaks, its rows are the text, over 65 rows
 ~("i") -> word
 ~("j") -> word
 ~("}") -> other
+
+## Words.h/set_line
+("", "a", "01") -> "param set  a 01"
+("", "a", "1") -> "param set  a 1"
+("", "a", "1_0") -> "param set  a 1_0"
+("", "a", "3.4028235e38") -> "param set  a 3.4028235e38"
+("", "a", "inf") -> "param set  a inf"
+("", "a/b", "1") -> "param set  a/b 1"
+("", "a_b", "1") -> "param set  a_b 1"
+(".", ".", "1") -> "param set ..  1"
+(".", "a", "+1") -> "param set . a +1"
+(".", "a", "1") -> "param set . a 1"
+(".", "a", "18446744073709551616") -> "param set . a 18446744073709551616"
+(".", "a", "1e") -> "param set . a 1e"
+(".", "a", "=") -> "param set . a ="
+(".", "a-b", "1") -> "param set . a-b 1"
+(".a", "a", "-1") -> "param set .a a -1"
+(".a", "a", "1") -> "param set .a a 1"
+(".a", "a", "18446744073709551615") -> "param set .a a 18446744073709551615"
+(".a", "a", "1e3") -> "param set .a a 1e3"
+(".a", "a", "a=b") -> "param set .a a a=b"
+(".a", "a\t", "1") -> "param set .a a\t 1"
+(".a", "root", "1") -> "param set .a root 1"
+("\xc3\xa9.a", "a", " 1") -> "param set \xc3\xa9.a a \" 1\""
+("\xc3\xa9.a", "a", "-2147483648") -> "param set \xc3\xa9.a a -2147483648"
+("\xc3\xa9.a", "a", "0x10") -> "param set \xc3\xa9.a a 0x10"
+("\xc3\xa9.a", "a", "1") -> "param set \xc3\xa9.a a 1"
+("\xc3\xa9.a", "a", "\xd9\xa1") -> "param set \xc3\xa9.a a \xd9\xa1"
+("\xc3\xa9.a", "a.b", "1") -> "param set \xc3\xa9.a.a b 1"
+("\xc3\xa9.a", "a:b", "1") -> "param set \xc3\xa9.a a:b 1"
+("a b", "", "1") -> "param set a b  1"
+("a b", "_", "1") -> "param set a b _ 1"
+("a b", "a", ".5") -> "param set a b a .5"
+("a b", "a", "0") -> "param set a b a 0"
+("a b", "a", "1") -> "param set a b a 1"
+("a b", "a", "1\n") -> "param set a b a 1\n"
+("a b", "a", "1e-40") -> "param set a b a 1e-40"
+("a b", "a", "4294967295") -> "param set a b a 4294967295"
+("a b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1") -> "param set a b aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa 1" (316 characters, hash 5bafe1707981398a)
+("a", "", "+1") -> "param set a  +1"
+("a", "", "1") -> "param set a  1"
+("a", "", "18446744073709551616") -> "param set a  18446744073709551616"
+("a", "", "1e") -> "param set a  1e"
+("a", "", "=") -> "param set a  ="
+("a", "-", "01") -> "param set a - 01"
+("a", "-", "1") -> "param set a - 1"
+("a", "-", "1_0") -> "param set a - 1_0"
+("a", "-", "3.4028235e38") -> "param set a - 3.4028235e38"
+("a", "-", "inf") -> "param set a - inf"
+("a", ".", ".5") -> "param set a.  .5"
+("a", ".", "0") -> "param set a.  0"
+("a", ".", "1") -> "param set a.  1"
+("a", ".", "1\n") -> "param set a.  1\n"
+("a", ".", "1e-40") -> "param set a.  1e-40"
+("a", ".", "4294967295") -> "param set a.  4294967295"
+("a", "1", " 1") -> "param set a 1 \" 1\""
+("a", "1", "-2147483648") -> "param set a 1 -2147483648"
+("a", "1", "0x10") -> "param set a 1 0x10"
+("a", "1", "1") -> "param set a 1 1"
+("a", "1", "\xd9\xa1") -> "param set a 1 \xd9\xa1"
+("a", "A9", "-1") -> "param set a A9 -1"
+("a", "A9", "1") -> "param set a A9 1"
+("a", "A9", "18446744073709551615") -> "param set a A9 18446744073709551615"
+("a", "A9", "1e3") -> "param set a A9 1e3"
+("a", "A9", "a=b") -> "param set a A9 a=b"
+("a", "\xc3\xa9", "-1") -> "param set a \xc3\xa9 -1"
+("a", "\xc3\xa9", "1") -> "param set a \xc3\xa9 1"
+("a", "\xc3\xa9", "18446744073709551615") -> "param set a \xc3\xa9 18446744073709551615"
+("a", "\xc3\xa9", "1e3") -> "param set a \xc3\xa9 1e3"
+("a", "\xc3\xa9", "a=b") -> "param set a \xc3\xa9 a=b"
+("a", "_", "+1") -> "param set a _ +1"
+("a", "_", "1") -> "param set a _ 1"
+("a", "_", "18446744073709551616") -> "param set a _ 18446744073709551616"
+("a", "_", "1e") -> "param set a _ 1e"
+("a", "_", "=") -> "param set a _ ="
+("a", "a b", " 1") -> "param set a a b \" 1\""
+("a", "a b", "-2147483648") -> "param set a a b -2147483648"
+("a", "a b", "0x10") -> "param set a a b 0x10"
+("a", "a b", "1") -> "param set a a b 1"
+("a", "a b", "\xd9\xa1") -> "param set a a b \xd9\xa1"
+("a", "a", " 1") -> "param set a a \" 1\""
+("a", "a", "") -> "param set a a "
+("a", "a", "+1") -> "param set a a +1"
+("a", "a", "-0") -> "param set a a -0"
+("a", "a", "-1") -> "param set a a -1"
+("a", "a", "-2147483648") -> "param set a a -2147483648"
+("a", "a", "-inf") -> "param set a a -inf"
+("a", "a", ".5") -> "param set a a .5"
+("a", "a", "0") -> "param set a a 0"
+("a", "a", "01") -> "param set a a 01"
+("a", "a", "0x10") -> "param set a a 0x10"
+("a", "a", "1 ") -> "param set a a \"1 \""
+("a", "a", "1") -> "param set a a 1"
+("a", "a", "1,2") -> "param set a a 1,2"
+("a", "a", "1.5") -> "param set a a 1.5"
+("a", "a", "18446744073709551615") -> "param set a a 18446744073709551615"
+("a", "a", "18446744073709551616") -> "param set a a 18446744073709551616"
+("a", "a", "1\n") -> "param set a a 1\n"
+("a", "a", "1\r") -> "param set a a \"1\r\""
+("a", "a", "1_0") -> "param set a a 1_0"
+("a", "a", "1e") -> "param set a a 1e"
+("a", "a", "1e-40") -> "param set a a 1e-40"
+("a", "a", "1e-50") -> "param set a a 1e-50"
+("a", "a", "1e3") -> "param set a a 1e3"
+("a", "a", "3.4028235e38") -> "param set a a 3.4028235e38"
+("a", "a", "3.4028236e38") -> "param set a a 3.4028236e38"
+("a", "a", "4294967295") -> "param set a a 4294967295"
+("a", "a", "4294967296") -> "param set a a 4294967296"
+("a", "a", "5.") -> "param set a a 5."
+("a", "a", "=") -> "param set a a ="
+("a", "a", "\xd9\xa1") -> "param set a a \xd9\xa1"
+("a", "a", "\xef\xbc\x91") -> "param set a a \xef\xbc\x91"
+("a", "a", "a") -> "param set a a a"
+("a", "a", "a=b") -> "param set a a a=b"
+("a", "a", "inf") -> "param set a a inf"
+("a", "a", "nan") -> "param set a a nan"
+("a", "a-b", ".5") -> "param set a a-b .5"
+("a", "a-b", "0") -> "param set a a-b 0"
+("a", "a-b", "1") -> "param set a a-b 1"
+("a", "a-b", "1\n") -> "param set a a-b 1\n"
+("a", "a-b", "1e-40") -> "param set a a-b 1e-40"
+("a", "a-b", "4294967295") -> "param set a a-b 4294967295"
+("a", "a.b", "") -> "param set a.a b "
+("a", "a.b", "-inf") -> "param set a.a b -inf"
+("a", "a.b", "1") -> "param set a.a b 1"
+("a", "a.b", "1.5") -> "param set a.a b 1.5"
+("a", "a.b", "1\r") -> "param set a.a b \"1\r\""
+("a", "a.b", "3.4028236e38") -> "param set a.a b 3.4028236e38"
+("a", "a/b", "1 ") -> "param set a a/b \"1 \""
+("a", "a/b", "1") -> "param set a a/b 1"
+("a", "a/b", "1,2") -> "param set a a/b 1,2"
+("a", "a/b", "\xef\xbc\x91") -> "param set a a/b \xef\xbc\x91"
+("a", "a/b", "nan") -> "param set a a/b nan"
+("a", "a:b", "") -> "param set a a:b "
+("a", "a:b", "-inf") -> "param set a a:b -inf"
+("a", "a:b", "1") -> "param set a a:b 1"
+("a", "a:b", "1.5") -> "param set a a:b 1.5"
+("a", "a:b", "1\r") -> "param set a a:b \"1\r\""
+("a", "a:b", "3.4028236e38") -> "param set a a:b 3.4028236e38"
+("a", "a\r", "01") -> "param set a a\r 01"
+("a", "a\r", "1") -> "param set a a\r 1"
+("a", "a\r", "1_0") -> "param set a a\r 1_0"
+("a", "a\r", "3.4028235e38") -> "param set a a\r 3.4028235e38"
+("a", "a\r", "inf") -> "param set a a\r inf"
+("a", "a\t", "-0") -> "param set a a\t -0"
+("a", "a\t", "1") -> "param set a a\t 1"
+("a", "a\t", "1e-50") -> "param set a a\t 1e-50"
+("a", "a\t", "4294967296") -> "param set a a\t 4294967296"
+("a", "a\t", "5.") -> "param set a a\t 5."
+("a", "a\t", "a") -> "param set a a\t a"
+("a", "a_b", "1 ") -> "param set a a_b \"1 \""
+("a", "a_b", "1") -> "param set a a_b 1"
+("a", "a_b", "1,2") -> "param set a a_b 1,2"
+("a", "a_b", "\xef\xbc\x91") -> "param set a a_b \xef\xbc\x91"
+("a", "a_b", "nan") -> "param set a a_b nan"
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "+1") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaa +1" (315 characters, hash aa1e3488f05e4739)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa 1" (314 characters, hash 28b07959c4868ab4)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "18446744073709551616") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...6744073709551616" (333 characters, hash f0f76983b55b2975)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1e") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaa 1e" (315 characters, hash aa690488f09de123)
+("a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "=") -> "param set a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa =" (314 characters, hash 28b06d59c4867650)
+("a", "root", "-0") -> "param set a root -0"
+("a", "root", "1") -> "param set a root 1"
+("a", "root", "1e-50") -> "param set a root 1e-50"
+("a", "root", "4294967296") -> "param set a root 4294967296"
+("a", "root", "5.") -> "param set a root 5."
+("a", "root", "a") -> "param set a root a"
+("a.", "1", "1") -> "param set a. 1 1"
+("a.", "a b", "1") -> "param set a. a b 1"
+("a.", "a", "") -> "param set a. a "
+("a.", "a", "-inf") -> "param set a. a -inf"
+("a.", "a", "1") -> "param set a. a 1"
+("a.", "a", "1.5") -> "param set a. a 1.5"
+("a.", "a", "1\r") -> "param set a. a \"1\r\""
+("a.", "a", "3.4028236e38") -> "param set a. a 3.4028236e38"
+("a..b", "-", "1") -> "param set a..b - 1"
+("a..b", "a", "1 ") -> "param set a..b a \"1 \""
+("a..b", "a", "1") -> "param set a..b a 1"
+("a..b", "a", "1,2") -> "param set a..b a 1,2"
+("a..b", "a", "\xef\xbc\x91") -> "param set a..b a \xef\xbc\x91"
+("a..b", "a", "nan") -> "param set a..b a nan"
+("a..b", "a\r", "1") -> "param set a..b a\r 1"
+("a.b ", "1", "1") -> "param set a.b  1 1"
+("a.b ", "a b", "1") -> "param set a.b  a b 1"
+("a.b ", "a", "") -> "param set a.b  a "
+("a.b ", "a", "-inf") -> "param set a.b  a -inf"
+("a.b ", "a", "1") -> "param set a.b  a 1"
+("a.b ", "a", "1.5") -> "param set a.b  a 1.5"
+("a.b ", "a", "1\r") -> "param set a.b  a \"1\r\""
+("a.b ", "a", "3.4028236e38") -> "param set a.b  a 3.4028236e38"
+("a.b", "", "1") -> "param set a.b  1"
+("a.b", "_", "1") -> "param set a.b _ 1"
+("a.b", "a", ".5") -> "param set a.b a .5"
+("a.b", "a", "0") -> "param set a.b a 0"
+("a.b", "a", "1") -> "param set a.b a 1"
+("a.b", "a", "1\n") -> "param set a.b a 1\n"
+("a.b", "a", "1e-40") -> "param set a.b a 1e-40"
+("a.b", "a", "4294967295") -> "param set a.b a 4294967295"
+("a.b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21), "1") -> "param set a.b aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa 1" (316 characters, hash c93521d070cc6618)
+("a.b.c", "A9", "1") -> "param set a.b.c A9 1"
+("a.b.c", "\xc3\xa9", "1") -> "param set a.b.c \xc3\xa9 1"
+("a.b.c", "a", "-0") -> "param set a.b.c a -0"
+("a.b.c", "a", "1") -> "param set a.b.c a 1"
+("a.b.c", "a", "1e-50") -> "param set a.b.c a 1e-50"
+("a.b.c", "a", "4294967296") -> "param set a.b.c a 4294967296"
+("a.b.c", "a", "5.") -> "param set a.b.c a 5."
+("a.b.c", "a", "a") -> "param set a.b.c a a"
+("a.root", "-", "1") -> "param set a.root - 1"
+("a.root", "a", "1 ") -> "param set a.root a \"1 \""
+("a.root", "a", "1") -> "param set a.root a 1"
+("a.root", "a", "1,2") -> "param set a.root a 1,2"
+("a.root", "a", "\xef\xbc\x91") -> "param set a.root a \xef\xbc\x91"
+("a.root", "a", "nan") -> "param set a.root a nan"
+("a.root", "a\r", "1") -> "param set a.root a\r 1"
+("a/b", "A9", "1") -> "param set a/b A9 1"
+("a/b", "\xc3\xa9", "1") -> "param set a/b \xc3\xa9 1"
+("a/b", "a", "-0") -> "param set a/b a -0"
+("a/b", "a", "1") -> "param set a/b a 1"
+("a/b", "a", "1e-50") -> "param set a/b a 1e-50"
+("a/b", "a", "4294967296") -> "param set a/b a 4294967296"
+("a/b", "a", "5.") -> "param set a/b a 5."
+("a/b", "a", "a") -> "param set a/b a a"
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "01") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaa.b a 01" (317 characters, hash cd447b1e2a4d2020)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "1") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaa.b a 1" (316 characters, hash 7676ff0ff5810d9e)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "1_0") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a 1_0" (318 characters, hash 1017a141dc5f0559)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "3.4028235e38") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...b a 3.4028235e38" (327 characters, hash cac39a89b1ab58f6)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a", "inf") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a inf" (318 characters, hash 294e6940c82afdaa)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a/b", "1") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a/b 1" (318 characters, hash 86d3c127e8954203)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaa.b" (302 characters, hash cd86b5a507c1ddad), "a_b", "1") -> "param set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaa.b a_b 1" (318 characters, hash 5c1f61ac11f0bd33)
+("root", "a", " 1") -> "param set root a \" 1\""
+("root", "a", "-2147483648") -> "param set root a -2147483648"
+("root", "a", "0x10") -> "param set root a 0x10"
+("root", "a", "1") -> "param set root a 1"
+("root", "a", "\xd9\xa1") -> "param set root a \xd9\xa1"
+("root", "a.b", "1") -> "param set root.a b 1"
+("root", "a:b", "1") -> "param set root a:b 1"
+("root.a", "a", "-1") -> "param set root.a a -1"
+("root.a", "a", "1") -> "param set root.a a 1"
+("root.a", "a", "18446744073709551615") -> "param set root.a a 18446744073709551615"
+("root.a", "a", "1e3") -> "param set root.a a 1e3"
+("root.a", "a", "a=b") -> "param set root.a a a=b"
+("root.a", "a\t", "1") -> "param set root.a a\t 1"
+("root.a", "root", "1") -> "param set root.a root 1"
+holds: it ends in the value, in a pair of quotes where that holds a blank or has quotes of its own, over 294 rows
+param set ide.graph empty 
+param set ide.graph file "/a b/c.png"
+param set ide.graph previews ""a b.x,c.y""
+param set ide.graph quoted ""ab""
+param set ide.graph speed 2
+param set ide.graph.one.two three 4
+param set ide.graph.relations folder "/a b"
+~(" 0.a/", "", "72b1x-68") -> "param set  0.a/  72b1x-68"
+~("", "-Z/  ", "a+_") -> "param set  -Z/   a+_"
+~("", ".-.-", "85 E") -> "param set ..- - \"85 E\""
+~("", ".: ", "") -> "param set . :  "
+~("", "0", "E0136e7x") -> "param set  0 E0136e7x"
+~("", "9/", "4") -> "param set  9/ 4"
+~("", ":", ",") -> "param set  : ,"
+~("", "Z .:", "0_3") -> "param set .Z  : 0_3"
+~("", "_0", "8") -> "param set  _0 8"
+~("-", "a.", ".") -> "param set -.a  ."
+~(". /:/0: ", "/  Z9", "2b,") -> "param set . /:/0:  /  Z9 2b,"
+~(".", "_-", "-++") -> "param set . _- -++"
+~(".-", "-: :..", "") -> "param set .-.-: :.  "
+~("..ZZ", "9 a/_.", "b1--6a .") -> "param set ..ZZ.9 a/_  \"b1--6a .\""
+~("./90/0_", "0:/a/", "") -> "param set ./90/0_ 0:/a/ "
+~(".9../_", "--", ",E") -> "param set .9../_ -- ,E"
+~(".9:0", "..", "74_") -> "param set .9:0..  74_"
+~("._Z", "/9--.9", "") -> "param set ._Z./9-- 9 "
+~(".a:", "", "422E+") -> "param set .a:  422E+"
+~("/ -Z..", " /ZZa", "e") -> "param set / -Z..  /ZZa e"
+~("/ a", "", "ae7+E+E") -> "param set / a  ae7+E+E"
+~("/0_9/", " Z0_Z", "e53, 06") -> "param set /0_9/  Z0_Z \"e53, 06\""
+~("/99/", "0Z_", "x,9b4_") -> "param set /99/ 0Z_ x,9b4_"
+~("/9a/Z", "9 ", "3a865-E3") -> "param set /9a/Z 9  3a865-E3"
+~("0", "a.-9_", "E") -> "param set 0.a -9_ E"
+~("0-_-", "", "a-E78") -> "param set 0-_-  a-E78"
+~("00  .a/-", "", "+62 ") -> "param set 00  .a/-  \"+62 \""
+~("0:9_..", "0.a/", "8_3+-e7") -> "param set 0:9_...0 a/ 8_3+-e7"
+~("9", "a- _a-", "7") -> "param set 9 a- _a- 7"
+~("9..", "9 Z0", "756x5") -> "param set 9.. 9 Z0 756x5"
+~("90:Z-", " _:/", "064_") -> "param set 90:Z-  _:/ 064_"
+~(": .0.a", "_--ZZ-", ",b b") -> "param set : .0.a _--ZZ- \",b b\""
+~(":", "9./ ._", "x8e8") -> "param set :.9./  _ x8e8"
+~(":0Z 9", ":_-Z", "") -> "param set :0Z 9 :_-Z "
+~(":90_ ", "9...-", "1a8") -> "param set :90_ .9.. - 1a8"
+~(":ZZa.:", "90Z", "1,8+4_4") -> "param set :ZZa.: 90Z 1,8+4_4"
+~("Z9", "Z.Z.9", "aa7-E1") -> "param set Z9.Z.Z 9 aa7-E1"
+~("Z:", "0 Z-.", "5e75") -> "param set Z:.0 Z-  5e75"
+~("Z:/:Z:.0", "", ".b060") -> "param set Z:/:Z:.0  .b060"
+~("Za/:Z9.", "", "610 +") -> "param set Za/:Z9.  \"610 +\""
+~("_-9", "9 a0", "2+_387") -> "param set _-9 9 a0 2+_387"
+~("_: /-00", "", "e.ab") -> "param set _: /-00  e.ab"
+~("_Z", "Z", "x") -> "param set _Z Z x"
+~("_Z_", "Z.", "_266") -> "param set _Z_.Z  _266"
+~("a-.", "9Z_0", ".a") -> "param set a-. 9Z_0 .a"
+~("a.-:.-Z ", " -:", " xx7") -> "param set a.-:.-Z   -: \" xx7\""
+~("a::./:/", "", "4,") -> "param set a::./:/  4,"
+~("aZ0", "9-/", "") -> "param set aZ0 9-/ "
 
 ## Words.h/word_after
 (" ", 0) -> 1

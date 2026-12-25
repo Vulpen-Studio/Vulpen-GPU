@@ -7,6 +7,7 @@
 
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <array>
@@ -140,25 +141,6 @@ bool follow_class(VP::FilePort &files,
   return true;
 }
 
-// Whether a word of node add holds the value: none with a blank, which parts the words.
-bool one_word(std::string_view value) {
-  return value.find_first_of(VP::blanks) == std::string_view::npos;
-}
-
-// The line setting a param no word of node add holds, in quotes, which param set takes
-// off (F-387); one of a node inside the recipe the node uses is set on that node.
-std::string set_line(std::string_view node, const VP::Param &param) {
-  const std::string_view key = param.key;
-  const std::size_t dot = key.rfind('.');
-  return dot == std::string_view::npos
-             ? std::format("param set {} {} \"{}\"", node, key, param.value)
-             : std::format("param set {}.{} {} \"{}\"",
-                           node,
-                           key.substr(0, dot),
-                           key.substr(dot + 1),
-                           param.value);
-}
-
 // The graph's side of a node's rename, as the edits a person would type, so a replay
 // renames it alike (V08): the connections reaching the node or the nodes inside it out,
 // the node out, and each of them back under the new name with the words it had, in the
@@ -202,7 +184,7 @@ renames(const VP::View &view, const std::string &from, const std::string &to) {
       lines.push_back(std::move(line));
       for (const VP::Param &param : node.params)
         if (!one_word(param.value))
-          lines.push_back(set_line(*name, param));
+          lines.push_back(set_line(*name, param.key, param.value));
     } else if (past && !after) {
       after = node.name;
     }

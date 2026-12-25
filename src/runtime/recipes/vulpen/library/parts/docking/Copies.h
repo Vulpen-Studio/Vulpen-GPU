@@ -9,6 +9,7 @@
 #include "Seating.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <array>
@@ -342,7 +343,7 @@ void add_like(Edit &edit,
     if (param.value.find_first_of(VP::blanks) == std::string::npos)
       add += std::format(" param={}={}", param.key, param.value);
     else
-      sets.push_back(set_line(fresh, param.key, VP::quoted(param.value)));
+      sets.push_back(set_line(fresh, param.key, param.value));
   send(edit, add);
   for (const std::string &line : sets)
     send(edit, line);

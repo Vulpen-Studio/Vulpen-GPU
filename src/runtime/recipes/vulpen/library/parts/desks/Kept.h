@@ -4,6 +4,7 @@
 #include "runtime/View.h"
 #include "shared/Panels.h"
 #include "shared/Paths.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -316,21 +317,6 @@ std::string hosted_text(Projects &&projects, std::string_view shown) {
   return text;
 }
 
-// A param of a desk's node as the line that sets it, as a value holding a blank, a path
-// in quotes, is one word of a line only by itself (F-375): one of a node inside the
-// recipe the node uses is set on that node, as param set takes it.
-std::string
-set_line(std::string_view node, std::string_view key, std::string_view value) {
-  const std::size_t dot = key.rfind('.');
-  return dot == std::string_view::npos
-             ? std::format("param set {} {} {}\n", node, key, VP::quoted(value))
-             : std::format("param set {}.{} {} {}\n",
-                           node,
-                           key.substr(0, dot),
-                           key.substr(dot + 1),
-                           VP::quoted(value));
-}
-
 // A desk as the lines that add it as it is, under the file's head and the line naming
 // the files it was kept against: each node inside it with its words, as node add takes
 // them, but the params no node add holds, set after them; then each connection from it,
@@ -377,14 +363,12 @@ std::string kept_text(const VP::View &own,
     for (const VP::Word &word : VP::words_of(each)) {
       const std::size_t equals =
           word.key == "param" ? word.value.find('=') : std::string::npos;
-      if (equals != std::string::npos &&
-          word.value.find_first_of(VP::blanks) != std::string::npos) {
+      if (equals != std::string::npos && !one_word(word.value)) {
+        const std::string_view key = std::string_view(word.value).substr(0, equals);
+        const std::string_view value = std::string_view(word.value).substr(equals + 1);
         sets.append(
-            set_line(marks.name(each.name),
-                     std::string_view(word.value).substr(0, equals),
-                     marks.value(each.name,
-                                 std::string_view(word.value).substr(0, equals),
-                                 std::string_view(word.value).substr(equals + 1))));
+                set_line(marks.name(each.name), key, marks.value(each.name, key, value)))
+            .append("\n");
         continue;
       }
       text.append(1, ' ').append(word.key).append(1, '=');

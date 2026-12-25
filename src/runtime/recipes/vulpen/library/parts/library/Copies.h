@@ -7,6 +7,7 @@
 #include "runtime/View.h"
 #include "shared/Hash.h"
 #include "shared/Paths.h"
+#include "shared/Words.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -254,30 +255,14 @@ std::string fingerprint(VP::FilePort &files, const Copy &copy) {
   return std::format("{:08x}", static_cast<std::uint32_t>(hash ^ (hash >> half_bits)));
 }
 
-// Whether a word of node add or node set holds the value: none with a blank, which parts
-// the words.
-bool one_word(std::string_view value) {
-  return value.find_first_of(VP::blanks) == std::string_view::npos;
-}
-
 // The lines setting the params no word of node add holds, in quotes, which param set
 // takes off (F-387); one of a node inside the recipe the node uses is set on that node.
 std::vector<std::string> set_lines(std::string_view node,
                                    std::span<const VP::Param> params) {
   std::vector<std::string> lines;
-  for (const VP::Param &param : params) {
-    if (one_word(param.value))
-      continue;
-    const std::string_view key = param.key;
-    const std::size_t dot = key.rfind('.');
-    lines.push_back(dot == std::string_view::npos
-                        ? std::format("param set {} {} \"{}\"", node, key, param.value)
-                        : std::format("param set {}.{} {} \"{}\"",
-                                      node,
-                                      key.substr(0, dot),
-                                      key.substr(dot + 1),
-                                      param.value));
-  }
+  for (const VP::Param &param : params)
+    if (!one_word(param.value))
+      lines.push_back(set_line(node, param.key, param.value));
   return lines;
 }
 

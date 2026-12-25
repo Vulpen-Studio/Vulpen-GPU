@@ -383,20 +383,6 @@ void held_under(const VP::View &view,
   }
 }
 
-// The line setting a param of a node, which a param of one inside its recipe names by
-// that one, as relations.folder is folder of the node's relations.
-std::string
-set_line(std::string_view node, std::string_view key, std::string_view value) {
-  const std::size_t dot = key.rfind('.');
-  return dot == std::string_view::npos
-             ? std::format("param set {} {} {}", node, key, value)
-             : std::format("param set {}.{} {} {}",
-                           node,
-                           key.substr(0, dot),
-                           key.substr(dot + 1),
-                           value);
-}
-
 // A node name free for a copy, numbered as the one copied but for its own number, as
 // ide.graph3 of ide.graph2.
 std::string numbered(const VP::View &view, std::string_view like) {
