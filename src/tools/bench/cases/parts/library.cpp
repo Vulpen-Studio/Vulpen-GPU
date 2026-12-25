@@ -602,6 +602,24 @@ void cases(Bench &bench) {
     rows.row("4 sync pair2.a -> " + frame.ran(synced, {"pair2.a"}, shown, rows));
   });
 
+  // A node inside a recipe that used another holds code of its own from the recipe's
+  // next version: a sync takes the word it had away, as the load would check it against
+  // a recipe it is no copy of.
+  bench.check("Library.cpp/Library::edits, a node inside leaves its recipe",
+              [](Rows &rows) {
+                Framed frame(rows);
+                plant_pair(frame.recipes);
+                frame.ran(dropped, {"pair"}, "projects/p/pair", rows);
+                Files::save(frame.recipes / "vulpen" / "library" / "components" / "pair" /
+                                "view.vlp",
+                            "[manifest]\nversion = 1\n\n[node \"pair\"]\n\n[node "
+                            "\"pair.a\"]\nrecipe = notes\n\n[node \"pair.b\"]\n\n"
+                            "[connection \"link\"]\nfrom = pair.a.out\nto = "
+                            "pair.b.in\n");
+                rows.row("sync pair, whose b uses notes no more -> " +
+                         frame.ran(synced, {"pair"}, "projects/p/pair", rows));
+              });
+
   // A drop's own connections are what it copied; but one an outside reader joined is
   // taken out of the copy, so the load warns the drop changed and a sync refuses, though
   // nothing inside it did (F-190). The fix moves these rows.

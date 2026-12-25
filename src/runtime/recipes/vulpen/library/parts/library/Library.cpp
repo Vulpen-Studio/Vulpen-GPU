@@ -803,10 +803,13 @@ class Library final : public VP::Operator {
       const std::string node = outer_name(root, inner.name);
       const std::vector<VP::Param> params =
           before ? kept_params(files, inner.node, before->node) : inner.node.params;
+      std::string used = recipe_word(files, fresh, inner, recipe);
+      if (used.empty() && before && !before->node.recipe.empty())
+        used = " recipe="; // it holds its own code now, so the word it had goes
       lines.push_back(std::format("node {} {}{}{}",
                                   before ? "set" : "add",
                                   node,
-                                  recipe_word(files, fresh, inner, recipe),
+                                  used,
                                   words_of(inner.node, params, before != nullptr)));
       std::ranges::move(set_lines(node, params), std::back_inserter(lines));
     }
