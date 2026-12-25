@@ -38,7 +38,8 @@ constexpr auto held_for = std::chrono::days(30);
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
 // changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
 // which go with it; where it was last asked in, as <number>.where; and, while it goes
-// on remotely, what brings it back, as <number>.remote, a key and its value a line.
+// on remotely, what brings it back, as <number>.remote, a key and its value a line, and
+// what jobs that ended meanwhile were to ask in it, as <number>.asks.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
@@ -46,12 +47,14 @@ constexpr std::string_view diff_extension = ".diff";
 constexpr std::string_view settings_extension = ".settings";
 constexpr std::string_view where_extension = ".where";
 constexpr std::string_view remote_extension = ".remote";
-constexpr std::array<std::string_view, 6> held_extensions{log_extension,
+constexpr std::string_view asks_extension = ".asks";
+constexpr std::array<std::string_view, 7> held_extensions{log_extension,
                                                           diff_extension,
                                                           ".turns",
                                                           settings_extension,
                                                           where_extension,
-                                                          remote_extension};
+                                                          remote_extension,
+                                                          asks_extension};
 // The card lists the newest each a row, and the rest by their numbers.
 constexpr std::size_t listed_most = 8;
 constexpr std::size_t words_shown = 60; // bytes of the words that began one, on its row
@@ -452,6 +455,25 @@ public:
                                         : std::vector<std::string>{};
     rows.resize(std::max<std::size_t>(rows.size(), 2));
     return {.view = std::move(rows[0]), .folder = std::move(rows[1])};
+  }
+
+  // What waits to be asked in a conversation once it takes turns here again, after what
+  // waits already; it outlasts the run, as the conversation does.
+  void keep_asks(VP::FilePort &files, std::size_t number, std::string_view words) const {
+    const std::string name = std::format("{}{}", number, asks_extension);
+    const std::string waits =
+        there(files, name) ? files.read(path(name)) + "\n" : std::string();
+    files.save(path(name), waits + std::string(words));
+  }
+
+  // And that, which then waits no more; empty for none.
+  std::string take_asks(VP::FilePort &files, std::size_t number) const {
+    const std::string name = std::format("{}{}", number, asks_extension);
+    if (!there(files, name))
+      return {};
+    std::string words(files.read(path(name)));
+    files.remove(path(name));
+    return words;
   }
 
 private:

@@ -1065,8 +1065,7 @@ class Agent final : public VP::Operator {
     if (number == 0)
       throw std::runtime_error(
           "no conversation goes on here; ai /back takes one that goes on remotely");
-    if (_chats.flies(number, std::format("{}{}", aside_name, remote_word)) ||
-        _chats.flies(number, std::format("{}{}", aside_name, back_word)))
+    if (moves(number))
       throw std::runtime_error(std::format(
           "#{} goes remote or comes back now; it says here once it did", number));
     if (!_held.file_of(call.files(), number, remote_extension))
@@ -1092,12 +1091,22 @@ class Agent final : public VP::Operator {
         "{}asked claude code to bring #{} back from remote", step_mark, number));
   }
 
+  // Whether a conversation goes remote or comes back now.
+  bool moves(std::size_t number) const {
+    return _chats.flies(number, std::format("{}{}", aside_name, remote_word)) ||
+           _chats.flies(number, std::format("{}{}", aside_name, back_word));
+  }
+
+  // Whether it takes no turn here, as refuse_remote says.
+  bool away(VP::FilePort &files, std::size_t number) const {
+    return moves(number) || _held.file_of(files, number, remote_extension);
+  }
+
   // A conversation that goes on remotely, or goes there or comes back now, takes no
   // turn here, nor goes, as two Claude Codes writing one conversation lose what each
   // wrote, and a remote one left behind would run on with none to bring it back.
   void refuse_remote(VP::FilePort &files, std::size_t number) const {
-    if (_chats.flies(number, std::format("{}{}", aside_name, remote_word)) ||
-        _chats.flies(number, std::format("{}{}", aside_name, back_word)))
+    if (moves(number))
       throw std::runtime_error(std::format(
           "#{} goes remote or comes back now; it says here once it did", number));
     if (const std::optional<std::string> record =
@@ -1818,6 +1827,8 @@ class Agent final : public VP::Operator {
       said.print(row);
     }
     _chats.ended(turn);
+    if (chat && turn.starts_with(aside_name))
+      ask_waiting(frame, *chat);
     if (!chat || chat->turn != turn)
       return;
     chat->answering = false;
@@ -1892,8 +1903,10 @@ class Agent final : public VP::Operator {
   // and what the job was to ask then, asked there as what was typed meanwhile is: taken
   // in at the next step of a turn that answers, else asked as the conversation's next
   // turn. One the person left, or one of a run before, is held again where it was last
-  // asked in, as the job told claude and the person it would be asked (F-330). Where no
-  // such conversation is held any more, as one removed, the line prints in none.
+  // asked in, as the job told claude and the person it would be asked (F-330). In one
+  // that goes on remotely it waits until ai /back brings that here, as no turn runs here
+  // meanwhile. Where no such conversation is held any more, as one removed, the line
+  // prints in none.
   void job_ended(VP::Cook &frame, std::string_view text) {
     const std::string_view rest = after_first(text);
     const std::string line(first_line(rest));
@@ -1907,11 +1920,30 @@ class Agent final : public VP::Operator {
     (chat ? chat->said : _plain).say(line);
     if (!chat || words.empty())
       return;
+    if (away(frame.files(), number)) {
+      _held.keep_asks(frame.files(), number, words);
+      return chat->said.say(
+          std::format("{}#{} goes on remotely, so what the job was to ask waits; `ai #{} "
+                      "/back` brings it here and asks it",
+                      step_mark,
+                      number,
+                      number));
+    }
     if (!chat->answering)
       return ask_as_typed(frame, *chat, words);
     frame.files().save((_mailbox / to_agent / typed_name(chat->turn, ++_typed)).string(),
                        words);
     record_asked(*chat, words);
+  }
+
+  // What jobs were to ask in a conversation while it went on remotely, asked in it once
+  // it takes turns here again.
+  void ask_waiting(VP::Cook &frame, Chat &chat) {
+    if (away(frame.files(), chat.number))
+      return;
+    if (const std::string words = _held.take_asks(frame.files(), chat.number);
+        !words.empty())
+      ask_as_typed(frame, chat, words);
   }
 
   // A line the agent ran that answered nothing, and how many log lines were kept then.
