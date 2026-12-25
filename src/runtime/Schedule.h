@@ -304,6 +304,7 @@ private:
   const View &_view;
   // Found once a rebuild, as the lookups of every node and field search them (C03).
   const Joined _joined;
+  std::vector<const Node *> _leveled; // the view's nodes whose log word names a level
   std::map<std::string_view, std::size_t> _places; // in _bound, by each node's name
   // What its draws into its window record in; null while that is a window none opened,
   // or while they draw nowhere.

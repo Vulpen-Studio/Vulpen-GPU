@@ -243,6 +243,9 @@ Schedule::Schedule(const Wiring &wiring,
   if (replaced)
     for (Bound &bound : replaced->_bound)
       replaced->drop_commands(bound);
+  for (const Node &node : view.nodes)
+    if (level_named(node.log))
+      _leveled.push_back(&node);
   _bound.reserve(nodes.size());
   for (const Node *const node : nodes) {
     _bound.push_back(bind(*node, wiring.views / view.name / node->module, replaced));

@@ -57,26 +57,28 @@ Field written_field(std::string_view port, const Element &element) {
 // nodes it is inside, so a group sets the level of all it holds, and a node inside only
 // raises it, as ui at info holds ui.panel at info or louder; none for no word, the
 // process level then holding. A word that names no level counts as none here, and its
-// own node names it.
-const Node *loudest_log(const View &view, std::string_view name) {
+// own node names it. leveled: the view's nodes whose word names a level, a few, so each
+// node looks through those alone.
+const Node *loudest_log(std::span<const Node *const> leveled, std::string_view name) {
   const Node *loudest = nullptr;
-  for (;;) {
-    const auto node = std::ranges::find(view.nodes, name, &Node::name);
-    if (node != view.nodes.end() && level_named(node->log) &&
-        (!loudest || *level_named(node->log) > *level_named(loudest->log)))
-      loudest = &*node;
-    const std::size_t dot = name.rfind('.');
-    if (dot == std::string_view::npos)
-      return loudest;
-    name = name.substr(0, dot);
+  const auto rank = [](const Node &node) { // of two as loud, the inner one
+    return std::pair(*level_named(node.log), node.name.size());
+  };
+  for (const Node *const node : leveled) {
+    const std::string_view holder = node->name;
+    if (name.starts_with(holder) &&
+        (name.size() == holder.size() || name[holder.size()] == '.') &&
+        (!loudest || rank(*node) > rank(*loudest)))
+      loudest = node;
   }
+  return loudest;
 }
 
 // The level a node logs at, and whether its box shows its warnings, which only a word
 // keeps off it: the process level alone hides none there. A quieter word of its own
 // would count for nothing unsaid (A02).
-void take_log(Bound &bound, const View &view, const Node &node) {
-  const Node *const loudest = loudest_log(view, node.name);
+void take_log(Bound &bound, std::span<const Node *const> leveled, const Node &node) {
+  const Node *const loudest = loudest_log(leveled, node.name);
   if (!loudest)
     return;
   bound.log = *level_named(loudest->log);
@@ -719,7 +721,7 @@ Bound Schedule::bind(const Node &node,
   if (!node.log.empty() && !level_named(node.log))
     bound.errors.push_back(
         std::format("log = {} is not error, warn, info or debug", node.log));
-  take_log(bound, _view, node);
+  take_log(bound, _leveled, node);
   Bound *const old = replaced ? replaced->find(node.name) : nullptr;
   if (old && binds_alike(bound, *old, *replaced)) {
     if (!old->asked_view && keep(bound, *old, *replaced))
