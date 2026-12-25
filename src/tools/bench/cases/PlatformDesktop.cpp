@@ -144,9 +144,12 @@ void cases(Bench &bench) {
         window.wait(input, most);
         return std::chrono::steady_clock::now() - from;
       };
+      // The runs of the other contexts share the display, and each window they open or
+      // close sends this one something, so the wait is asked again until they are done.
       constexpr std::chrono::milliseconds most(100);
+      const auto quiet_by = std::chrono::steady_clock::now() + std::chrono::seconds(10);
       bool whole = false;
-      for (int time = 0; time < 5 && !whole; ++time)
+      while (!whole && std::chrono::steady_clock::now() < quiet_by)
         whole = waited(most) >= most;
       rows.row(std::format("wait with nothing sent -> as long as given {}", whole));
       glfwPostEmptyEvent();
