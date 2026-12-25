@@ -104,56 +104,6 @@ constexpr std::string_view interact_param = "interact";
 // box draws it alone, as the stand-ins part does.
 constexpr std::string_view stand_ins_param = "stand_ins";
 
-// The node a previews entry is of: an image's, before its port; a file's, by its folder.
-std::string entry_node(std::string_view entry) {
-  return entry.find('/') == std::string_view::npos
-             ? std::string(VP::port_node(entry))
-             : node_of_file(file_entry(entry).first);
-}
-
-// The files of a view that are their node's one draw stage, a .vert or a .frag alone, as
-// the engine reads a folder holding no other draw stage, by their path from the view's
-// folder, as a previews entry names a file.
-std::vector<std::string> lone_stages(const VP::View &flat) {
-  std::vector<std::string> lone;
-  for (const VP::Node &node : flat.nodes)
-    for (const std::string_view stage : {VP::vertex_stage, VP::fragment_stage}) {
-      if (!std::ranges::all_of(VP::stages, [&](std::string_view each) {
-            return each == VP::compute_stage ||
-                   VP::holds_stage(node, each) == (each == stage);
-          }))
-        continue;
-      const auto file = std::ranges::find_if(
-          node.files, [&](const std::string &each) { return each.ends_with(stage); });
-      lone.push_back(entry_path(VP::folder_in(flat, node.name) / *file));
-    }
-  return lone;
-}
-
-// Why a lone stage draws nothing alone, as rows of at most columns characters, broken
-// between words, in the error role, which its box shows in the image's place (A02).
-std::vector<CodeRow> refusal_rows(std::string_view text, std::size_t columns) {
-  std::vector<CodeRow> rows;
-  std::string row;
-  const auto end_row = [&] {
-    rows.push_back(
-        {.text = std::exchange(row, {}), .runs = {{0, VP_VIEW::role("error")}}});
-  };
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t space = std::min(text.find(' ', at), text.size());
-    const std::string_view word = text.substr(at, space - at);
-    if (!row.empty() && row.size() + 1 + word.size() > columns)
-      end_row();
-    if (!row.empty())
-      row += ' ';
-    row += word;
-    at = space + 1;
-  }
-  if (!row.empty())
-    end_row();
-  return rows;
-}
-
 // What of a Rect lies inside another, in its colors; no extent when nothing does.
 VP_VIEW::Rect cut(const VP_VIEW::Rect &rect, const VP_VIEW::Rect &by) {
   const glm::ivec2 to = rect.offset + glm::ivec2(rect.extent);

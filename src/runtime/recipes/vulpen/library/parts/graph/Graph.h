@@ -23,6 +23,7 @@
 #include "Hover.h"
 #include "Layers.h"
 #include "Layout.h"
+#include "Panes.h"
 #include "Places.h"
 
 #include <algorithm>
@@ -64,40 +65,6 @@ struct Grab {
   std::optional<glm::bvec2> corner;
   std::vector<Pulled> pulled;
   bool divider = false; // the divider over the box's preview, which a drag moves
-};
-
-// A file's rows a box shows under its own, and the file they were read from, opened as
-// the graph cooks, and its version then, so they are read again once it changed on disk.
-struct Previewed {
-  std::vector<CodeRow> rows;
-  VP::File file;
-  std::uint64_t version = 0;
-};
-
-// How near a box's image shows, and which part of it (5c): at zoom 1 all that fills the
-// box, nearer a part of that, from its top left, as fractions of it, so the same part
-// shows as the box changes size, and no edge of the image shows.
-struct Look {
-  static constexpr float nearest = 16.0f;
-  float zoom = 1.0f;
-  glm::vec2 from{};
-  // Up, a positive turn, zooms in about a point of the box, as a fraction of it, which
-  // stays over the same place of the image, as the graph's wheel does (RV09).
-  void wheel(float turn, glm::vec2 about) {
-    const glm::vec2 under = from + about / zoom;
-    zoom = std::clamp(zoom * std::pow(PanZoom::step, turn), 1.0f, nearest);
-    from = under - about / zoom;
-    keep();
-  }
-  // The image goes as far as the pointer went, as a fraction of the box.
-  void drag(glm::vec2 by) {
-    from -= by / zoom;
-    keep();
-  }
-  void keep() {
-    const float most = 1.0f - 1.0f / zoom;
-    from = {std::clamp(from.x, 0.0f, most), std::clamp(from.y, 0.0f, most)};
-  }
 };
 
 // The box under a point, and the corner of it the point is on, if any.
@@ -206,21 +173,16 @@ private:
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void erase(VP::Cook &frame, bool force);
-  void set_previewed(std::vector<std::string> previewed);
-  void follow_previews(VP::Cook &frame);
+  void follow_panes(VP::Cook &frame);
   void write(VP::Cook &frame, glm::uvec2 cell);
   void
   write_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written, std::size_t at) const;
   void write_corners(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
   void write_select_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
-  void follow_made(VP::Cook &frame);
   void write_previews(VP::Cook &frame);
   VP_VIEW::Rect preview_of(std::size_t at) const;
   float divider_of(std::size_t at) const;
-  void lay_shows();
   std::optional<std::pair<std::size_t, bool>> marked(std::size_t at) const;
-  const std::string *entry_in(std::size_t at) const;
-  const std::string *shown_in(std::size_t at) const;
   std::size_t box_holding(std::string_view node) const;
   std::size_t image_under(glm::vec2 point) const;
   std::optional<VP_VIEW::Rect> toggle_of(std::size_t at) const;
@@ -233,13 +195,6 @@ private:
   bool makes(VP::Call &call, std::string_view shown, std::string_view image) const;
   void send_previews(VP::CommandPort &commands,
                      const std::vector<std::string> &previewed) const;
-  void follow_code(VP::Cook &frame);
-  const std::vector<CodeRow> *code_in(std::size_t at) const;
-  bool drawn_alone(std::string_view entry) const;
-  std::optional<std::uint32_t> alone_image(VP::Cook &frame,
-                                           const std::string &entry,
-                                           const VP_VIEW::Rect &room,
-                                           std::size_t columns);
   void write_code(std::span<const CodeRow> code,
                   glm::vec2 text,
                   glm::uvec2 cell,
@@ -302,24 +257,7 @@ private:
   VP::Command _pin;
   VP::Command _preview;
   std::string _pins; // the node keeping its desk's pins, as its pins param names it
-  // What the boxes show behind their rows, as its previews param names them: an image by
-  // node.port, or a file by its path from the view's folder and its range; a box shows
-  // the first it holds. Then the node each is of, by its place.
-  std::vector<std::string> _previewed;
-  std::vector<std::string> _previewed_nodes;
-  // The images the nodes of the view shown make, by node.port, and the ports they were
-  // read from, so they are read again only as those change.
-  std::vector<std::string> _made;
-  const VP::NodePort *_made_from = nullptr;
-  // The rows of each file previews names, by its entry, read as it is asked, and anew
-  // once its file changed on disk or the boxes are built anew; then each entry whose
-  // file could not be read, as that is said once.
-  std::map<std::string, Previewed, std::less<>> _code;
-  std::set<std::string, std::less<>> _unread;
-  std::vector<Shows> _shows; // by box, what each shows under its rows, as laid out
-  // How each image a box showed looks, by node.port, as control with the wheel or a drag
-  // left it; one not here shows all that fills its box.
-  std::map<std::string, Look, std::less<>> _looks;
+  Panes _panes; // what the boxes show under their rows, as its previews param names it
   // The box whose image a drag with control moves, until the button is let go.
   std::size_t _panning = no_box;
   // The node whose box's image takes the pointer, as its interact param names it; none
@@ -333,21 +271,6 @@ private:
   // While one shows no tip shows under it, and the next left press is the menu's.
   std::optional<std::string> _menu_asked;
   std::string _menu_shown;
-  // The node of its own view that lends a lone .vert or .frag the stage it lacks, so a
-  // box asked to show that file given no range draws it alone, as its stand_ins param
-  // names it; none for none, and the box shows the file's rows, as for any file.
-  std::string _stand_ins;
-  // The files of the view shown that are their node's one draw stage, a .vert or a .frag
-  // alone, by their path from the view's folder, as a previews entry names a file.
-  std::vector<std::string> _lone;
-  // Why each previews entry drawn alone draws nothing, said once, with the rows its box
-  // shows in the image's place, laid out columns wide.
-  struct Refusal {
-    std::string why;
-    std::size_t columns = 0;
-    std::vector<CodeRow> rows;
-  };
-  std::map<std::string, Refusal, std::less<>> _alone_refused;
   const VP_VIEW::Graphs *_before = nullptr; // a connection's; none for none
   VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
   bool _head = false; // it answers the graph's commands for all of them
