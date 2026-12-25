@@ -202,9 +202,8 @@ private:
       const std::span<const VP::Cost> costs = _walked[walked].costs;
       const VP::View *const flat = frame.unfolded(_walked[walked].name);
       for (std::size_t cost = 0; flat && cost < costs.size(); ++cost) {
-        const auto node =
-            std::ranges::find(flat->nodes, costs[cost].node, &VP::Node::name);
-        if (node == flat->nodes.end())
+        const VP::Node *const node = flat->node(costs[cost].node);
+        if (!node)
           continue;
         const std::string code = node->folder.lexically_normal().generic_string();
         for (std::size_t box = 0; box < boxes.boxes.size(); ++box)

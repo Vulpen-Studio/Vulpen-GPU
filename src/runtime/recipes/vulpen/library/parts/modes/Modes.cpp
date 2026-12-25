@@ -90,8 +90,8 @@ class Modes final : public VP::Operator {
   // The mode as the lines so far leave it, which a line before in the same frame, as in
   // a file of lines, may have changed since the bind.
   bool performs(const VP::View &own) const {
-    const auto node = std::ranges::find(own.nodes, _name, &VP::Node::name);
-    const VP::Param *const mode = node == own.nodes.end() ? nullptr : node->param("mode");
+    const VP::Node *const node = own.node(_name);
+    const VP::Param *const mode = node ? node->param("mode") : nullptr;
     return mode ? mode->value == "perform" : _perform;
   }
 
@@ -329,8 +329,8 @@ class Modes final : public VP::Operator {
   void show_presented(VP::CommandPort &commands,
                       const VP::View &own,
                       std::string_view switched) const {
-    const auto node = std::ranges::find(own.nodes, switched, &VP::Node::name);
-    if (node == own.nodes.end())
+    const VP::Node *const node = own.node(switched);
+    if (!node)
       return;
     const VP::Param *const shown = node->param("shown");
     if (shown && shown->value != "first")

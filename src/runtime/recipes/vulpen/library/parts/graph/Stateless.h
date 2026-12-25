@@ -233,8 +233,7 @@ strays_of(VP::FilePort &files, const VP::View &edited, std::string_view inside) 
   std::vector<std::string> strays;
   if (!inside.empty() && VP::is_top(edited, inside))
     return strays;
-  const bool top_node = std::ranges::find(edited.nodes, VP::top_node, &VP::Node::name) !=
-                        edited.nodes.end();
+  const bool top_node = edited.node(VP::top_node) != nullptr;
   std::vector<std::string> names;
   try {
     names = files.list(folder.lexically_normal().string());
@@ -256,8 +255,7 @@ strays_of(VP::FilePort &files, const VP::View &edited, std::string_view inside) 
     if ((inside.empty() && (bare == VP::contracts_folder || bare == VP::shared_folder ||
                             std::ranges::find(edited.children, bare, &VP::Child::name) !=
                                 edited.children.end())) ||
-        (std::ranges::find(edited.nodes, node, &VP::Node::name) != edited.nodes.end() &&
-         !(inside.empty() && VP::is_top(edited, node))))
+        (edited.node(node) && !(inside.empty() && VP::is_top(edited, node))))
       continue;
     strays.push_back(name);
   }

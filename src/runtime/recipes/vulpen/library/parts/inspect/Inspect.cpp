@@ -223,9 +223,7 @@ class Inspect final : public VP::Operator {
           std::ranges::find(view.children, node, &VP::Child::name) != view.children.end();
       // A node inside a recipe a node uses too, as the graph shows such a node's inside,
       // which only the view as it runs holds.
-      const bool named =
-          std::ranges::find(view.nodes, node, &VP::Node::name) != view.nodes.end() ||
-          std::ranges::find(running.nodes, node, &VP::Node::name) != running.nodes.end();
+      const bool named = view.node(node) || running.node(node);
       if (hosted || named) {
         call.reply(std::format("[{} \"{}\"]", hosted ? "view" : "node", node));
         info(call, view, node);
@@ -377,8 +375,8 @@ class Inspect final : public VP::Operator {
           call.reply(std::format("writes its window as {}", connection.name));
       return;
     }
-    const auto node = std::ranges::find(view.nodes, name, &VP::Node::name);
-    if (node == view.nodes.end()) {
+    const VP::Node *const node = view.node(name);
+    if (!node) {
       if (const auto joins =
               std::ranges::find(view.connections, name, &VP::Connection::name);
           joins != view.connections.end())
@@ -423,9 +421,8 @@ class Inspect final : public VP::Operator {
   // A node's folder as the view the line addresses runs it; none for a node it lacks.
   static std::filesystem::path folder_of(VP::Call &call, std::string_view name) {
     const VP::View &running = call.unfolded();
-    const auto node = std::ranges::find(running.nodes, name, &VP::Node::name);
-    return node == running.nodes.end() ? std::filesystem::path()
-                                       : node->folder.lexically_normal();
+    const VP::Node *const node = running.node(name);
+    return node ? node->folder.lexically_normal() : std::filesystem::path();
   }
 
   // A file's lines, none for one that cannot be read.
@@ -487,13 +484,12 @@ class Inspect final : public VP::Operator {
   // it runs holds, each recipe a node uses unfolded.
   static bool inside(VP::Call &call, const VP::View &view, std::string_view name) {
     const VP::View &running = call.unfolded();
-    if (std::ranges::find(running.nodes, name, &VP::Node::name) == running.nodes.end())
+    if (!running.node(name))
       return false;
     for (std::size_t dot = name.find('.'); dot != std::string_view::npos;
          dot = name.find('.', dot + 1)) {
-      const auto user =
-          std::ranges::find(view.nodes, name.substr(0, dot), &VP::Node::name);
-      if (user == view.nodes.end() || !user->uses())
+      const VP::Node *const user = view.node(name.substr(0, dot));
+      if (!user || !user->uses())
         continue;
       call.reply(std::format(
           "inside recipe {}, which node {} uses as it is", user->recipe, user->name));

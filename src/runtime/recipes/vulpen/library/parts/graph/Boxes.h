@@ -256,9 +256,8 @@ std::pair<std::size_t, std::string> shown(const Boxes &boxes,
   std::size_t box = no_box;
   if (end.view()) {
     box = view_box(boxes, end.node);
-  } else if (const auto node = std::ranges::find(flat.nodes, end.node, &VP::Node::name);
-             node != flat.nodes.end()) {
-    box = holder_of(building, static_cast<std::size_t>(node - flat.nodes.begin()));
+  } else if (const VP::Node *const node = flat.node(end.node)) {
+    box = holder_of(building, static_cast<std::size_t>(node - flat.nodes.data()));
   } else {
     return {no_box, {}};
   }
@@ -517,9 +516,8 @@ void list_rows(Boxes &boxes,
 // The node whose inside shows: the scope named, empty or not, so a node made with no file
 // yet can be gone into to make them; else none, and the top shows.
 std::size_t scope_of(const VP::View &flat, std::string_view scope) {
-  const auto found = std::ranges::find(flat.nodes, scope, &VP::Node::name);
-  return found != flat.nodes.end() ? static_cast<std::size_t>(found - flat.nodes.begin())
-                                   : no_box;
+  const VP::Node *const found = flat.node(scope);
+  return found ? static_cast<std::size_t>(found - flat.nodes.data()) : no_box;
 }
 
 // Each node's parent, by the name each joins, a name looked up once.

@@ -70,7 +70,7 @@ public:
         // left to hide. Read again: a hide before it here edited the view, replacing
         // the one now points into.
         const VP::View *const current = frame.view(desk.view_name);
-        if (emptied && current && node_in(*current, parent_of(editor->name())) &&
+        if (emptied && current && current->node(parent_of(editor->name())) &&
             (editor != desk.editors->back() || alone(frame.view(), editor->name())))
           hide_holding(frame, desk, editor->name());
         else if (opened)
@@ -143,7 +143,7 @@ private:
   // What a node held when last seen is forgotten once the node goes, so one a later line
   // adds under its name, as free_node gives the lowest free, starts unseen, not emptied.
   void forget_gone(const VP::View &view) {
-    const auto gone = [&](const auto &seen) { return !node_in(view, seen.first); };
+    const auto gone = [&](const auto &seen) { return !view.node(seen.first); };
     std::erase_if(_pins_seen, gone);
     std::erase_if(_decks_seen, gone);
     std::erase_if(_terminals_seen, gone);

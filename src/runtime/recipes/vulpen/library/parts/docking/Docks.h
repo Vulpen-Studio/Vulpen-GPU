@@ -81,12 +81,6 @@ template <class T> T number(std::string_view text) {
   return value;
 }
 
-// The node of that name in a view; null for none.
-const VP::Node *node_in(const VP::View &view, std::string_view name) {
-  const auto found = std::ranges::find(view.nodes, name, &VP::Node::name);
-  return found == view.nodes.end() ? nullptr : &*found;
-}
-
 // What a panel holds: the ports its room goes to, and the port its tabs come from, as a
 // stack's half holds a content too.
 struct Content {
@@ -307,9 +301,8 @@ std::string stack_of(const VP::View &view, const Content &held) {
   if (!node.ends_with(switch_node))
     return {};
   const std::string stack(node.substr(0, node.size() - switch_node.size()));
-  const auto found = std::ranges::find(view.nodes, stack, &VP::Node::name);
-  return found != view.nodes.end() && found->recipe == stack_recipe ? stack
-                                                                    : std::string();
+  const VP::Node *const found = view.node(stack);
+  return found && found->recipe == stack_recipe ? stack : std::string();
 }
 
 // The panel whose room a node takes, through what hands the room on, as a find bar's rest
@@ -331,16 +324,15 @@ std::optional<Holder> holder_of(const VP::View &view, std::string_view node) {
     const std::string &from = into->from.node;
     if (from.ends_with(bar_node) && into->from.port == rest_port) {
       std::string panel = from.substr(0, from.size() - bar_node.size());
-      const auto owner = std::ranges::find(view.nodes, panel, &VP::Node::name);
-      if (owner != view.nodes.end() && owner->recipe == panel_recipe) {
+      const VP::Node *const owner = view.node(panel);
+      if (owner && owner->recipe == panel_recipe) {
         holder.panel = std::move(panel);
         return holder;
       }
     }
     const std::string stack = from.substr(0, from.size() - switch_node.size());
-    const auto found = std::ranges::find(view.nodes, stack, &VP::Node::name);
-    if (from.ends_with(switch_node) && found != view.nodes.end() &&
-        found->recipe == stack_recipe)
+    const VP::Node *const found = view.node(stack);
+    if (from.ends_with(switch_node) && found && found->recipe == stack_recipe)
       holder.halves.emplace_back(stack, into->from.port == half_ports[0] ? 0 : 1);
     at = from;
   }
@@ -350,7 +342,7 @@ std::optional<Holder> holder_of(const VP::View &view, std::string_view node) {
 // where its room comes in from outside it, as a desk's from the stack it sits in, past
 // the panels inside it; none for a panel or a node no panel's room reaches.
 std::optional<Holder> holding(const VP::View &view, std::string_view node) {
-  const VP::Node *const own = node_in(view, node);
+  const VP::Node *const own = view.node(node);
   if (!own || own->recipe == panel_recipe)
     return std::nullopt;
   for (const VP::Connection &connection : view.connections)
@@ -428,9 +420,7 @@ std::string_view parent_of(std::string_view node) {
 std::string
 free_node(const VP::View &view, std::string_view wanted, std::string_view end = {}) {
   std::string name = std::format("{}{}", wanted, end);
-  for (std::size_t count = 2;
-       std::ranges::find(view.nodes, name, &VP::Node::name) != view.nodes.end();
-       ++count)
+  for (std::size_t count = 2; view.node(name); ++count)
     name = std::format("{}{}{}", wanted, count, end);
   return name;
 }
@@ -472,8 +462,8 @@ bool has_kind(std::string_view kinds, std::string_view kind) {
 
 // Whether a node of the view is a dock, which seats a panel or a dock in each half.
 bool dock_named(const VP::View &view, std::string_view name) {
-  const auto node = std::ranges::find(view.nodes, name, &VP::Node::name);
-  return node != view.nodes.end() && node->recipe == dock_recipe;
+  const VP::Node *const node = view.node(name);
+  return node && node->recipe == dock_recipe;
 }
 
 // The node a dock's half hands what it seats its Rect at: a dock's split, or a panel's

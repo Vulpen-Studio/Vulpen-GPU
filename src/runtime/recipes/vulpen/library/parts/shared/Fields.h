@@ -289,8 +289,7 @@ inline std::optional<std::string> node_named(const VP::View &view,
       name.append(name.empty() ? "" : ".").append(part.string());
   if (name.empty())
     name = VP::top_node;
-  if (inside.empty() || *inside.begin() == ".." ||
-      std::ranges::find(view.nodes, name, &VP::Node::name) == view.nodes.end())
+  if (inside.empty() || *inside.begin() == ".." || !view.node(name))
     return std::nullopt;
   return name;
 }
@@ -318,7 +317,7 @@ cpp_fields(VP::FilePort &files, const std::filesystem::path &cpp, const VP::View
       for (std::string &row : rows_of_text(files.read((folder / name).string())))
         if (!trim(row).starts_with("//"))
           code.emplace_back(name, std::move(row));
-  const auto own = std::ranges::find(view.nodes, *node, &VP::Node::name);
+  const VP::Node *const own = view.node(*node);
   std::vector<CppField> found;
   for (Declared &field : node_fields(files, folder).fields) {
     std::string taken;
@@ -328,7 +327,7 @@ cpp_fields(VP::FilePort &files, const std::filesystem::path &cpp, const VP::View
     });
     if (field.type == VP::image_type)
       taken = std::format("{} is an Image, which its dispatch stores into", field.name);
-    else if (own != view.nodes.end() && own->param(field.name))
+    else if (own && own->param(field.name))
       taken = std::format("param {} of {} sets it", field.name, *node);
     else if (named != code.end())
       taken = std::format("{} names it already", named->first);

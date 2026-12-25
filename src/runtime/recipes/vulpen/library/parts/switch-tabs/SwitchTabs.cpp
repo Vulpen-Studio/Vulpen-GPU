@@ -64,8 +64,8 @@ class SwitchTabs final : public VP::Operator {
     if (!first)
       return 0;
     _switch = first->from.node;
-    const auto node = std::ranges::find(view.nodes, _switch, &VP::Node::name);
-    if (node == view.nodes.end())
+    const VP::Node *const node = view.node(_switch);
+    if (!node)
       return 0;
     const VP::Param *const shown = node->param("shown");
     return shown && shown->value == halves[1] ? 1 : 0;

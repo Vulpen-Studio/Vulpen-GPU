@@ -297,8 +297,7 @@ class Library final : public VP::Operator {
     const VP::View &graph = call.view();
     for (std::size_t number = 1;; ++number) {
       std::string name = number == 1 ? base : std::format("{}{}", base, number);
-      if (std::ranges::find(graph.nodes, name, &VP::Node::name) == graph.nodes.end() &&
-          !listed_as(call.files().list(view.string()), name))
+      if (!graph.node(name) && !listed_as(call.files().list(view.string()), name))
         return name;
     }
   }
@@ -357,14 +356,12 @@ class Library final : public VP::Operator {
                         "is named {}",
                         kept,
                         name));
-    if (std::ranges::find(graph.nodes, name, &VP::Node::name) != graph.nodes.end())
+    if (graph.node(name))
       throw std::runtime_error(std::format("the view has a node {} already", name));
     if (std::ranges::find(graph.children, name, &VP::Child::name) != graph.children.end())
       throw std::runtime_error(std::format("the view hosts a view {} already", name));
     const std::size_t dot = name.rfind('.');
-    if (dot != std::string_view::npos &&
-        std::ranges::find(graph.nodes, name.substr(0, dot), &VP::Node::name) ==
-            graph.nodes.end())
+    if (dot != std::string_view::npos && !graph.node(name.substr(0, dot)))
       throw std::runtime_error(
           std::format("{} is inside {}, which is no node", name, name.substr(0, dot)));
     const std::filesystem::path folder = view / VP::path_of(name);
@@ -386,7 +383,7 @@ class Library final : public VP::Operator {
   Copy recipe(VP::FilePort &files, const Found &found) const {
     const std::string &recipe = found.name;
     const VP::View graph = files.manifest((found.folder / VP::manifest_file).string());
-    if (std::ranges::find(graph.nodes, recipe, &VP::Node::name) == graph.nodes.end())
+    if (!graph.node(recipe))
       throw std::runtime_error(
           std::format("recipe {} has no node {}: a recipe is one node "
                       "named like its folder, and the nodes inside it",
@@ -414,9 +411,7 @@ class Library final : public VP::Operator {
     Copy copy = copy_of(view, root);
     for (Inner &inner : copy.nodes) {
       inner.node.folder = folder / VP::path_of(outer_name(root, inner.name));
-      if (const auto now =
-              std::ranges::find(read.nodes, inner.node.name, &VP::Node::name);
-          now != read.nodes.end())
+      if (const VP::Node *const now = read.node(inner.node.name))
         inner.node.files = now->files;
     }
     return copy;
@@ -638,8 +633,8 @@ class Library final : public VP::Operator {
     const bool runs =
         hosted && hosted->file.lexically_normal() == manifest.lexically_normal();
     const VP::View &view = runs ? *hosted : read;
-    const auto own = std::ranges::find(view.nodes, node, &VP::Node::name);
-    if (own == view.nodes.end())
+    const VP::Node *const own = view.node(node);
+    if (!own)
       throw std::runtime_error(std::format(
           "{} is no node's folder: {} names no node {}", word, manifest.string(), node));
     Source source{.copy = copy_of(view, node),
@@ -648,8 +643,7 @@ class Library final : public VP::Operator {
                   .named = shown(folder)};
     for (Inner &inner : source.copy.nodes) {
       inner.node.folder = at / VP::path_of(outer_name(node, inner.name));
-      const auto listed = std::ranges::find(read.nodes, inner.node.name, &VP::Node::name);
-      if (listed != read.nodes.end())
+      if (const VP::Node *const listed = read.node(inner.node.name))
         inner.node.files = listed->files;
     }
     return source;
@@ -706,8 +700,8 @@ class Library final : public VP::Operator {
   // The recipe a dropped node came from, and the fingerprint of what it copied.
   static std::pair<std::string, std::string> origin(const VP::View &view,
                                                     std::string_view root) {
-    const auto node = std::ranges::find(view.nodes, root, &VP::Node::name);
-    if (node == view.nodes.end())
+    const VP::Node *const node = view.node(root);
+    if (!node)
       throw std::runtime_error(std::format("no node is named {}", root));
     const std::size_t mark = node->recipe.find(fingerprint_mark);
     if (mark == std::string::npos)
@@ -839,8 +833,8 @@ class Library final : public VP::Operator {
     VP::FilePort &files = call.files();
     const std::filesystem::path view = view_folder(call);
     const VP::View &graph = call.view();
-    const auto node = std::ranges::find(graph.nodes, root, &VP::Node::name);
-    if (node == graph.nodes.end())
+    const VP::Node *const node = graph.node(root);
+    if (!node)
       throw std::runtime_error(std::format("no node is named {}", root));
     if (VP::is_top(graph, root))
       throw std::runtime_error(std::format(

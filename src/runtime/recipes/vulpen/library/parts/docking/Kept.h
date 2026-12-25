@@ -55,7 +55,7 @@ std::string kept_name(std::string_view docking, std::string_view node) {
 std::string
 node_kept(const VP::View &view, std::string_view docking, std::string_view name) {
   std::string inside = std::format("{}.{}", parent_of(docking), name);
-  return node_in(view, inside) ? inside : std::string(name);
+  return view.node(inside) ? inside : std::string(name);
 }
 
 // The splits of the docks a docking's param names, as the lines so far left it.

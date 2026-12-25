@@ -211,6 +211,9 @@
 ~("a/9a.", " :.9a") -> "a/9a.. :.9a"
 ~("aa_.9Za", "a-Z/") -> "aa_.9Za.a-Z/"
 
+## View.h/View::node
+holds: each node by its name, the first of a name twice, and none for another, over 228 rows
+
 ## View.h/below
 (path "", path "") -> path "."
 (path "", path ".") -> path "."

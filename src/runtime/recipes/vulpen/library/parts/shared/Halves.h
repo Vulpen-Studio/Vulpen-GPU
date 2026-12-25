@@ -191,9 +191,8 @@ using CutReader = std::optional<Cut> (*)(const VP::View &, std::string_view);
 // A split as the view runs it, each recipe a node uses unfolded: its own axis and ratio;
 // none for a node lacking either, as a bar.
 inline std::optional<Cut> cut_of(const VP::View &view, std::string_view node) {
-  const auto found = std::ranges::find(view.nodes, node, &VP::Node::name);
-  const VP::Param *const axis =
-      found == view.nodes.end() ? nullptr : found->param("axis");
+  const VP::Node *const found = view.node(node);
+  const VP::Param *const axis = found ? found->param("axis") : nullptr;
   const VP::Param *const ratio = axis ? found->param("ratio") : nullptr;
   if (!ratio)
     return std::nullopt;

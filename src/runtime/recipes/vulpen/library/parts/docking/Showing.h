@@ -444,7 +444,7 @@ void remove_copies(Edit &edit, std::span<const std::string> going) {
   for (const std::string &graph : copies(edit.desk.graphs, graphs_port))
     remove_graph(edit, graph);
   for (const std::string &terminal : copies(edit.desk.terminals, terminals_port))
-    if (node_in(edit.view(), terminal))
+    if (edit.view().node(terminal))
       remove_copy(edit, terminal, terminals_port);
   // Pins and decks chain by nothing, so by the kind each was given as it came (F-382).
   std::vector<VP::Node> outputs;

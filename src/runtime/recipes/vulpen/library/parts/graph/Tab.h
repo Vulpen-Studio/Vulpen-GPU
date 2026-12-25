@@ -84,9 +84,8 @@ public:
     _followed = relations.asked;
     std::filesystem::path folder(relations.asked);
     if (folder.empty() && edited && flat) {
-      const auto scope =
-          std::ranges::find(flat->nodes, level.boxes().scope, &VP::Node::name);
-      const bool top = level.boxes().scope.empty() || scope == flat->nodes.end();
+      const VP::Node *const scope = flat->node(level.boxes().scope);
+      const bool top = level.boxes().scope.empty() || !scope;
       folder = !top                    ? scope->folder
                : level.shown().empty() ? std::filesystem::path()
                                        : edited->file.parent_path();
@@ -171,8 +170,8 @@ private:
     for (const VP::Connection &connection : view.connections)
       if (connection.from.node == _place->graph && connection.from.port == place_port)
         for (const VP::Endpoint &to : connection.to)
-          if (const auto found = std::ranges::find(view.nodes, to.node, &VP::Node::name);
-              found != view.nodes.end() && found->recipe == terminal_recipe)
+          if (const VP::Node *const found = view.node(to.node);
+              found && found->recipe == terminal_recipe)
             _terminals.push_back(to.node);
     // A press on its tab's words runs them in its terminal, which counts their paths from
     // its own folder, so they are named again as cd there moves it.

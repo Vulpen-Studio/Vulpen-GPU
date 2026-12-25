@@ -65,10 +65,8 @@ Asked path_asked(VP::Cook &frame, const Level &level, const std::filesystem::pat
 // A node, one a person made or one a drop copied, which a sync brings up to its recipe.
 Asked node_asked(VP::Cook &frame, const Level &level, std::string_view name) {
   const VP::View *const view = frame.view(level.shown());
-  const auto node = view ? std::ranges::find(view->nodes, name, &VP::Node::name)
-                         : std::vector<VP::Node>::const_iterator();
-  const bool dropped =
-      view && node != view->nodes.end() && node->recipe.find('@') != std::string::npos;
+  const VP::Node *const node = view ? view->node(name) : nullptr;
+  const bool dropped = node && node->recipe.find('@') != std::string::npos;
   return {dropped ? "dropped" : "node", std::string(name)};
 }
 

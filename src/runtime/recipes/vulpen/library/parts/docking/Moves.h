@@ -65,7 +65,7 @@ void add_tab(Edit &edit, const std::string &panel) {
     send(edit, std::format("tab new {}", editor->name()));
     send(edit, std::format("focus {}", editor->name()));
   } else if (!kept.empty()) {
-    const std::string project(param_value(*node_in(view, kept), project_param));
+    const std::string project(param_value(*view.node(kept), project_param));
     add_pins(edit, project, {}, panel, panel, middle);
   } else {
     throw std::runtime_error(std::format(
@@ -159,7 +159,7 @@ void merge(Edit &edit, const std::string &panel, const std::string &target) {
     if (edit.desk.added(taking->name()))
       return fold_terminal(edit, *taking, *terminal);
   }
-  if (const VP::Node *const pins = node_in(view, held->tabs.node);
+  if (const VP::Node *const pins = view.node(held->tabs.node);
       pins && pins->recipe == pins_recipe && edit.desk.owns(pins->name) &&
       !edit.desk.in_manifest(pins->name))
     if (const std::string into = edit.desk.pins_of(view, target); !into.empty()) {
@@ -262,7 +262,7 @@ void move_pin(Edit &edit,
               std::string_view side) {
   // Copied first: each edit replaces the view these point into.
   const VP::View &view = edit.view();
-  const VP::Node &node = *node_in(view, pins);
+  const VP::Node &node = *view.node(pins);
   const std::string moved(param_value(node, shown_param));
   const std::string project(param_value(node, project_param));
   const std::string switcher(param_value(node, switch_param));
@@ -304,7 +304,7 @@ void move_view(Edit &edit,
         projects(top, edit.desk.view_name),
         [&](const VP::Child &child) { return child.name == name; });
   };
-  const VP::Node &node = *node_in(view, deck);
+  const VP::Node &node = *view.node(deck);
   // Copied first: each edit replaces the view these point into.
   const std::string moved = deck_shows(node, shown_by(view), hosts);
   if (moved.empty())
@@ -369,7 +369,7 @@ bool move_output(Edit &edit,
   const bool itself = panel == target;
   const std::string deck = edit.desk.deck_in(view, panel);
   if (const std::string pins = edit.desk.pinned_in(view, panel); !pins.empty()) {
-    const VP::Node &node = *node_in(view, pins);
+    const VP::Node &node = *view.node(pins);
     if (itself && deck.empty() && split_names(param_value(node, holds_param)).size() < 2)
       add_pins(
           edit, std::string(param_value(node, project_param)), {}, panel, panel, side);
@@ -385,7 +385,7 @@ bool move_output(Edit &edit,
   }
   if (!itself)
     return false;
-  const std::string project(param_value(*node_in(view, deck), project_param));
+  const std::string project(param_value(*view.node(deck), project_param));
   add_pins(edit, project, {}, panel, panel, side);
   return true;
 }
@@ -497,7 +497,7 @@ void lines(Edit &edit, const std::string &named) {
   const VP::View &view = edit.view();
   const std::optional<Holder> holder = holding(view, named);
   const std::string panel = holder ? holder->panel : named;
-  const VP::Node *const own = node_in(view, panel);
+  const VP::Node *const own = view.node(panel);
   const VP::Endpoint start{panel + std::string(bar_node), std::string(area_port)};
   const VP::Connection *const root = edit.desk.room_of(view);
   if (!own || own->recipe != panel_recipe || !feeding(view, start.node) || !root)

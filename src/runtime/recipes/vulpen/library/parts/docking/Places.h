@@ -167,10 +167,8 @@ bool begins(VP::CommandPort &commands) {
 
 // The half a stack shows, as its switch's shown param says.
 std::size_t shown_in(const VP::View &view, std::string_view stack) {
-  const auto node = std::ranges::find(view.nodes, stack, &VP::Node::name);
-  return node != view.nodes.end() && param_value(*node, shown_switch) == half_ports[1]
-             ? 1
-             : 0;
+  const VP::Node *const node = view.node(stack);
+  return node && param_value(*node, shown_switch) == half_ports[1] ? 1 : 0;
 }
 
 // Where a seat that shows lies along an axis now, as ratios of the whole, a dock that
@@ -250,8 +248,8 @@ float moved_past(const VP::View &view,
 std::vector<std::string> fronts(const VP::View &view, const Holder &holder) {
   std::vector<std::string> lines;
   for (const auto &[stack, half] : holder.halves)
-    if (const auto node = std::ranges::find(view.nodes, stack, &VP::Node::name);
-        node != view.nodes.end() && param_value(*node, shown_switch) != half_ports[half])
+    if (const VP::Node *const node = view.node(stack);
+        node && param_value(*node, shown_switch) != half_ports[half])
       lines.push_back(std::format(
           "param set {}{} {} {}", stack, switch_node, shown_param, half_ports[half]));
   return lines;
@@ -295,18 +293,18 @@ float near_seam(const VP::View &view,
 std::optional<Content> shown_content(const VP::View &view, std::string_view panel) {
   std::optional<Content> content = content_of(view, panel);
   for (std::string stack; content && !(stack = stack_of(view, *content)).empty();)
-    content = half_of(
-        view,
-        stack,
-        param_value(*node_in(view, stack), shown_switch) == half_ports[1] ? 1 : 0);
+    content =
+        half_of(view,
+                stack,
+                param_value(*view.node(stack), shown_switch) == half_ports[1] ? 1 : 0);
   return content;
 }
 
 // Whether a panel's bar leaves it no strip, as the view as edited holds its size on
 // the panel's own node, or on its bar's as it runs.
 bool stripless(const VP::View &view, std::string_view panel) {
-  const VP::Node *const own = node_in(view, panel);
-  const VP::Node *const bar = node_in(view, std::string(panel) + std::string(bar_node));
+  const VP::Node *const own = view.node(panel);
+  const VP::Node *const bar = view.node(std::string(panel) + std::string(bar_node));
   return (own && param_value(*own, "bar.size") == "0") ||
          (bar && param_value(*bar, "size") == "0");
 }
@@ -314,7 +312,7 @@ bool stripless(const VP::View &view, std::string_view panel) {
 // Whether a node is a panel holding nothing, as the one a docking seats desks in
 // before the first comes.
 bool holds_nothing(const VP::View &view, std::string_view panel) {
-  const VP::Node *const node = node_in(view, panel);
+  const VP::Node *const node = view.node(panel);
   return node && node->recipe == panel_recipe && !content_of(view, panel);
 }
 

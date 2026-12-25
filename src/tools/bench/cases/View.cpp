@@ -112,6 +112,23 @@ void cases(Bench &bench) {
       domain::StageFiles{},
       domain::Word{});
 
+  bench.holds("View.h/View::node",
+              "each node by its name, the first of a name twice, and none for another",
+              [](const View &view, std::string_view name) {
+                const auto place = [&](std::string_view named) {
+                  const auto found = std::ranges::find(view.nodes, named, &Node::name);
+                  return found == view.nodes.end() ? nullptr : &*found;
+                };
+                View other = view;
+                const Node *const own = other.node(name);
+                return view.node(name) == place(name) &&
+                       (own ? own - other.nodes.data() == place(name) - view.nodes.data()
+                            : !place(name)) &&
+                       std::ranges::all_of(view.nodes, [&](const Node &node) {
+                         return view.node(node.name) == place(node.name);
+                       });
+              });
+
   // What a save writes of a node reads back as the node, through the edits a load runs.
   bench.holds("View.h/words_of",
               "the words a save writes read back as the node",

@@ -213,11 +213,6 @@ void check_whole(const Node &node) {
         "instance_count counts a draw's instances; a dispatch has none");
 }
 
-Node *node_named(View &view, std::string_view name) {
-  const auto found = std::ranges::find(view.nodes, name, &Node::name);
-  return found == view.nodes.end() ? nullptr : &*found;
-}
-
 // The node that uses a recipe and so holds the named one, which the view as it runs
 // holds once that recipe is unfolded (V11): the nearest node of the view above the name,
 // if it uses one. A node of the view may sit inside one that uses a recipe, as a desk's
@@ -225,13 +220,13 @@ Node *node_named(View &view, std::string_view name) {
 Node *user_of(View &view, std::string_view name) {
   for (std::size_t dot = name.rfind('.'); dot != std::string_view::npos && dot != 0;
        dot = name.rfind('.', dot - 1))
-    if (Node *const node = node_named(view, name.substr(0, dot)))
+    if (Node *const node = view.node(name.substr(0, dot)))
       return node->uses() ? node : nullptr;
   return nullptr;
 }
 
 Node &existing(View &view, std::string_view name) {
-  if (Node *const node = node_named(view, name))
+  if (Node *const node = view.node(name))
     return *node;
   if (const Node *const user = user_of(view, name))
     fail("node {} is inside recipe {}, which node {} uses as it is: param set "
@@ -250,7 +245,7 @@ Node &existing(View &view, std::string_view name) {
 // A node of the view, or one inside a recipe a node uses, which the view as it runs
 // holds and checks.
 bool has_node(View &view, std::string_view name) {
-  return node_named(view, name) != nullptr || user_of(view, name) != nullptr;
+  return view.node(name) != nullptr || user_of(view, name) != nullptr;
 }
 
 // A param of a node inside a recipe a node uses: the user, and its params' key for it.
@@ -599,7 +594,7 @@ void param_set(View &view, Arguments arguments, const Around &around) {
          arguments[1],
          arguments[0],
          arguments[1]);
-  if (!node_named(view, arguments[0]) && user_of(view, arguments[0])) {
+  if (!view.node(arguments[0]) && user_of(view, arguments[0])) {
     auto [user, key] = user_param(view, arguments[0], arguments[1]);
     set_param(user.params, key, value);
     user.where = around.where;
@@ -618,7 +613,7 @@ void param_unset(View &view, Arguments arguments, const Around &around) {
         params, &Param::key, key, "node {} sets no param {}", arguments[0], arguments[1]);
     by = around.where;
   };
-  if (!node_named(view, arguments[0]) && user_of(view, arguments[0])) {
+  if (!view.node(arguments[0]) && user_of(view, arguments[0])) {
     auto [user, key] = user_param(view, arguments[0], arguments[1]);
     return unset(user.params, key, user.where);
   }
@@ -671,7 +666,7 @@ void view_close(View &view, Arguments arguments, const Around &) {
 // The words a line named, as the node holds them now, each key once; one it holds no
 // longer, cleared.
 std::string named_words(const View &view, std::string_view name, Arguments words) {
-  const Node &node = *std::ranges::find(view.nodes, name, &Node::name);
+  const Node &node = *view.node(name);
   std::vector<std::string> said;
   std::set<std::string_view> keys;
   for (const std::string_view word : words) {
@@ -901,12 +896,9 @@ void keep_terminal(const Commands &port, std::string_view view, std::string_view
 
 // Whether a line gives a node other code to run: a node set of its recipe or operator.
 bool other_code(const View &view, const View &edited, std::string_view name) {
-  const auto named = [&](const View &in) {
-    return std::ranges::find(in.nodes, name, &Node::name);
-  };
-  const auto was = named(view);
-  const auto is = named(edited);
-  return was != view.nodes.end() && is != edited.nodes.end() &&
+  const Node *const was = view.node(name);
+  const Node *const is = edited.node(name);
+  return was && is &&
          (was->recipe != is->recipe || was->operator_name != is->operator_name);
 }
 
@@ -1071,7 +1063,7 @@ void Edits::add(View &view, Node node) {
          "RV09), so no node is named {}",
          node.name,
          node.name);
-  if (node_named(view, node.name) ||
+  if (view.node(node.name) ||
       std::ranges::find(view.children, node.name, &Child::name) != view.children.end())
     fail("two nodes or views are named {}", node.name);
   check_whole(node);
@@ -1090,7 +1082,7 @@ void Edits::child(View &view, Child child) {
          folder,
          folder);
   }
-  if (node_named(view, child.name) ||
+  if (view.node(child.name) ||
       std::ranges::find(view.children, child.name, &Child::name) != view.children.end())
     fail("two nodes or views are named {}", child.name);
   view.children.push_back(std::move(child));
@@ -1250,7 +1242,7 @@ std::vector<std::string> Edits::lines(const View &from,
     lines.push_back(std::move(line));
   };
   const auto named = [](const View &view, std::string_view name) {
-    return std::ranges::find(view.nodes, name, &Node::name) != view.nodes.end();
+    return view.node(name) != nullptr;
   };
   // A param's node and key as param set and unset take them: a dotted key sets a node
   // inside the recipe the node uses, so it is that node's own key, as ide.menubar's
@@ -1292,8 +1284,7 @@ std::vector<std::string> Edits::lines(const View &from,
         run(param_set, "param set", setting);
       }
     const std::vector<std::string> is = values_of(node, "param");
-    if (values_of(*std::ranges::find(made.nodes, node.name, &Node::name), "param") ==
-            is ||
+    if (values_of(*made.node(node.name), "param") == is ||
         !std::ranges::all_of(is, carried))
       return;
     std::vector<std::string> all{node.name};
@@ -1349,8 +1340,7 @@ std::vector<std::string> Edits::lines(const View &from,
     if (!hosts(made, child))
       run(view_add, "view add", {child.name, VP::quoted(child.file.generic_string())});
   for (const Node &node : to.nodes)
-    if (const auto had = std::ranges::find(made.nodes, node.name, &Node::name);
-        had != made.nodes.end())
+    if (const Node *const had = made.node(node.name))
       set(node, *had);
   const auto add = [&](const Node &node) {
     // From the first param no word of node add carries, as one with a blank, each by a
@@ -1375,8 +1365,7 @@ std::vector<std::string> Edits::lines(const View &from,
   for (const Node &node : to.nodes)
     for (std::size_t dot = node.name.find('.');; dot = node.name.find('.', dot + 1)) {
       const std::string_view name = std::string_view(node.name).substr(0, dot);
-      if (const auto outer = std::ranges::find(to.nodes, name, &Node::name);
-          outer != to.nodes.end() && !named(made, name))
+      if (const Node *const outer = to.node(name); outer && !named(made, name))
         add(*outer);
       if (dot == std::string::npos)
         break;

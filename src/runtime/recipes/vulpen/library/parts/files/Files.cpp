@@ -291,7 +291,7 @@ std::optional<std::string> node_of(const std::filesystem::path &inside) {
 }
 
 bool named(const VP::View &view, std::string_view node) {
-  return std::ranges::find(view.nodes, node, &VP::Node::name) != view.nodes.end();
+  return view.node(node) != nullptr;
 }
 
 // Each folder a folder holds, at any depth, as the path at holds it once brought there,
@@ -458,8 +458,7 @@ void give(Graphed &graph,
           const std::string &node,
           std::string_view word) {
   std::string words; // the node's, as the view and the line give them
-  if (const auto had = std::ranges::find(view.nodes, node, &VP::Node::name);
-      had != view.nodes.end())
+  if (const VP::Node *const had = view.node(node))
     for (const VP::Word &given : VP::words_of(*had))
       words.append(std::format(" {}={}", given.key, given.value));
   const auto added = std::ranges::find(graph.adds, node, &Words::node);
@@ -608,9 +607,7 @@ class Files final : public VP::Operator {
     } else if (held->inside.empty()) {
       for (std::size_t number = 1; path.empty(); ++number)
         if (const std::string name = std::format("node{}", number);
-            !taken(call.files(), folder / name) &&
-            std::ranges::find(held->view->nodes, name, &VP::Node::name) ==
-                held->view->nodes.end())
+            !taken(call.files(), folder / name) && !held->view->node(name))
           path = (folder / name).string() + '/';
     } else {
       throw std::runtime_error(std::format(

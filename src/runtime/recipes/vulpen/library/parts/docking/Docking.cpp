@@ -292,7 +292,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     bool taken = false;
     for (const std::string &name : inside)
       if (std::ranges::find(_inside, name) == _inside.end() && !_desk.in_manifest(name)) {
-        _desk.manifest->nodes.push_back(*node_in(view, name));
+        _desk.manifest->nodes.push_back(*view.node(name));
         taken = true;
       }
     if (taken)
@@ -404,8 +404,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const VP::Connection *const root = feeding(view, _desk.docking);
     if (!root || root->from.port != rest_port || !root->from.node.ends_with(bar_node))
       return;
-    const auto node = std::ranges::find(view.nodes, root->from.node, &VP::Node::name);
-    if (node == view.nodes.end() || param_value(*node, "seam") != "yes")
+    const VP::Node *const node = view.node(root->from.node);
+    if (!node || param_value(*node, "seam") != "yes")
       return;
     const std::string_view size = param_value(*node, "size");
     parting.rows = size.empty() ? 1u : number<std::uint32_t>(size);
@@ -520,8 +520,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
             const VP::Endpoint &end,
             const VP_VIEW::Rect &area,
             glm::uvec2 cell) {
-    const auto node = std::ranges::find(view.nodes, end.node, &VP::Node::name);
-    if (node == view.nodes.end() || end.port != area_port)
+    const VP::Node *const node = view.node(end.node);
+    if (!node || end.port != area_port)
       return;
     if (end.node.ends_with(split_node)) {
       const Cut cut = cut_of(view, end.node).value_or(Cut{});
@@ -556,7 +556,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
            .strip = strip,
            .close = close_of(strip, cell),
            .plus = plus_of(strip, cell, adds),
-           .listed = static_cast<std::size_t>(node - view.nodes.begin()),
+           .listed = static_cast<std::size_t>(node - view.nodes.data()),
            .kind = VP::joined(_desk.kinds_of(view, panel)),
            .adds = adds,
            .bare = rows == 0});

@@ -116,7 +116,7 @@ struct Desk {
 
   // A node as the manifest writes it; none for one it does not, or while it is not read.
   const VP::Node *in_manifest(std::string_view node) const {
-    return manifest ? node_in(*manifest, node) : nullptr;
+    return manifest ? manifest->node(node) : nullptr;
   }
 
   // Whether lines added a node since, as the manifest, once read, writes no such node.
@@ -135,7 +135,7 @@ struct Desk {
     for (std::size_t past = 0; room && past < view.nodes.size(); ++past) {
       const VP::Node *framing = nullptr;
       for (const VP::Endpoint &to : room->to)
-        if (const VP::Node *const node = node_in(view, to.node);
+        if (const VP::Node *const node = view.node(to.node);
             node && to.port == area_port && node->recipe == bar_recipe &&
             !to.node.ends_with(bar_node))
           framing = node;
@@ -350,10 +350,9 @@ struct Desk {
   // The views a deck holds that are hosted beside the view it runs in, in its order.
   std::vector<std::string>
   held(const VP::View &view, const VP::View &top, std::string_view deck) const {
-    const auto node = std::ranges::find(view.nodes, deck, &VP::Node::name);
-    std::vector<std::string> views = node == view.nodes.end()
-                                         ? std::vector<std::string>()
-                                         : split_names(param_value(*node, holds_param));
+    const VP::Node *const node = view.node(deck);
+    std::vector<std::string> views =
+        node ? split_names(param_value(*node, holds_param)) : std::vector<std::string>();
     auto hosted = projects(top, view_name);
     std::erase_if(views, [&](const std::string &name) {
       return std::ranges::none_of(
@@ -692,12 +691,10 @@ struct Desk {
       return;
     }
     // The dock's own node holds its split's params, as a save writes the view.
-    const VP::Node *const dock =
-        end.node.ends_with(split_node) && end.port == area_port
-            ? node_in(view,
-                      std::string_view(end.node).substr(
-                          0, end.node.size() - split_node.size()))
-            : nullptr;
+    const VP::Node *const dock = end.node.ends_with(split_node) && end.port == area_port
+                                     ? view.node(std::string_view(end.node).substr(
+                                           0, end.node.size() - split_node.size()))
+                                     : nullptr;
     if (!dock)
       return;
     std::array<std::vector<VP::Endpoint>, 2> ends;
@@ -741,7 +738,7 @@ struct Desk {
   // Whether a node is a panel of its own that no dock seats, holding something, as one a
   // desk's lines brought back whose place was taken.
   bool unseated(const VP::View &view, std::string_view panel) const {
-    const VP::Node *const node = node_in(view, panel);
+    const VP::Node *const node = view.node(panel);
     return node && owns(panel) && node->recipe == panel_recipe &&
            !feeding(view, std::string(panel) + std::string(bar_node)) &&
            content_of(view, panel);

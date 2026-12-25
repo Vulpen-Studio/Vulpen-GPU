@@ -69,7 +69,7 @@ void join(Edit &edit, const Content &content, const std::string &target) {
   // A content of another node's, as a desk the desks node holds, stays listed there.
   if (const std::string moved =
           std::format("{}.{}", parent, edit.desk.content_name(content));
-      node_in(edit.view(), moved))
+      edit.view().node(moved))
     send(edit, std::format("node move {} {}", moved, target));
   if (finding)
     send(edit,
@@ -130,7 +130,7 @@ void keep_outermost(Edit &edit, const Outermost &was) {
   const std::array<std::string, 2> splits{was.split, now};
   std::array<std::string, 2> axes, ratios, hides;
   for (std::size_t at = 0; at < splits.size(); ++at) {
-    const VP::Node &node = *node_in(view, seated_by(splits[at]));
+    const VP::Node &node = *view.node(seated_by(splits[at]));
     const std::string_view axis = param_value(node, "split.axis");
     const std::string_view ratio = param_value(node, "split.ratio");
     axes[at] = axis.empty() ? "x" : axis;

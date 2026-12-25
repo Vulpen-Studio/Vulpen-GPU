@@ -162,7 +162,7 @@ bool remove_held(Edit &edit, const Content &held) {
     remove_copy(edit, held.tabs.node, terminals_port);
     return true;
   }
-  if (const VP::Node *const pins = node_in(view, held.tabs.node);
+  if (const VP::Node *const pins = view.node(held.tabs.node);
       pins && pins->recipe == pins_recipe && edit.desk.owns(pins->name) &&
       edit.desk.not_written(pins->name)) {
     remove_pins(edit, pins->name);
@@ -237,10 +237,10 @@ void fold_terminal(Edit &edit, VP_VIEW::Terminal &terminal, VP_VIEW::Terminal &t
 void fold_pins(Edit &edit, const std::string pins, const std::string &into) {
   // Copied first: each edit replaces the view these point into.
   const VP::View &view = edit.view();
-  const VP::Node &node = *node_in(view, pins);
+  const VP::Node &node = *view.node(pins);
   const std::string shown(param_value(node, shown_param));
   std::vector<std::string> taking =
-      split_names(param_value(*node_in(view, into), holds_param));
+      split_names(param_value(*view.node(into), holds_param));
   for (const std::string &pin : split_names(param_value(node, holds_param)))
     if (std::ranges::find(taking, pin) == taking.end())
       taking.push_back(pin);
@@ -307,7 +307,7 @@ bool remove_added(Edit &edit, const VP::View &view, const std::string &node) {
     remove_copy(edit, node, terminals_port);
     return true;
   }
-  const VP::Node *const pins = node_in(view, node);
+  const VP::Node *const pins = view.node(node);
   if (!pins || pins->recipe != pins_recipe || !edit.desk.not_written(node))
     return false;
   remove_pins(edit, node);
@@ -335,8 +335,7 @@ void add_like(Edit &edit,
   }
   // A value holding a blank, as the folder a graph shows may, is no part of a word of
   // node add, so a line of its own sets it, as the desks keep one (F-378).
-  std::string add =
-      std::format("node add {} recipe={}", fresh, node_in(view, like)->recipe);
+  std::string add = std::format("node add {} recipe={}", fresh, view.node(like)->recipe);
   std::vector<std::string> sets;
   for (const VP::Param &param : params)
     if (param.value.find_first_of(VP::blanks) == std::string::npos)
@@ -378,7 +377,7 @@ Copy add_copy(Edit &edit,
       finder.empty() ? std::string() : numbered(view, finder);
   const std::string finder_room = finder.empty() ? std::string() : room_in(view, finder);
   std::vector<VP::Param> finding =
-      finder.empty() ? std::vector<VP::Param>() : node_in(view, finder)->params;
+      finder.empty() ? std::vector<VP::Param>() : view.node(finder)->params;
   for (VP::Param &param : finding)
     if (param.key == host_param)
       param.value = node;
@@ -386,7 +385,7 @@ Copy add_copy(Edit &edit,
   // its panel too, as an editor's unsaved files keep it.
   const std::string kind_key =
       std::format("{}.{}", chained.substr(content.size() + 1), kind_param);
-  std::vector<VP::Param> given = node_in(view, content)->params;
+  std::vector<VP::Param> given = view.node(content)->params;
   std::erase_if(given, [&](const VP::Param &param) {
     return param.key == without || (!params && param.key != kind_key);
   });

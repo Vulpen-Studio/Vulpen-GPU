@@ -358,8 +358,7 @@ class Menus final : public VP::Operator {
     const bool node =
         std::ranges::any_of(
             look.ports, [&](const VP::NodePort &port) { return port.node == named; }) ||
-        (look.view && std::ranges::find(look.view->nodes, named, &VP::Node::name) !=
-                          look.view->nodes.end());
+        (look.view && look.view->node(named));
     return node ? std::string(named) : std::string(VP::port_node(named));
   }
 
@@ -695,13 +694,11 @@ class Menus final : public VP::Operator {
                                          VP::folder_in(*view, named))
                    .lexically_normal()
              : std::filesystem::path();
-    if (view &&
-        std::ranges::find(view->nodes, named, &VP::Node::name) != view->nodes.end())
+    if (view && view->node(named))
       return typed(call, own);
     // A port, as node.port, its node's.
     if (const std::string_view node = VP::port_node(named);
-        view && node != named &&
-        std::ranges::find(view->nodes, node, &VP::Node::name) != view->nodes.end())
+        view && node != named && view->node(node))
       return folder_of(call, node);
     if (const VP::View *const hosted = call.view(named))
       return typed(call, std::filesystem::absolute(hosted->file.parent_path()));

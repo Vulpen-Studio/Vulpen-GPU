@@ -47,7 +47,7 @@ void send_select(VP::CommandPort &commands,
 // or a box shown, as a file's or a folder's.
 bool boxed(const VP::View &view, const Level &level, std::string_view name) {
   const auto &children = view.children;
-  return std::ranges::find(view.nodes, name, &VP::Node::name) != view.nodes.end() ||
+  return view.node(name) ||
          std::ranges::find(children, name, &VP::Child::name) != children.end() ||
          std::ranges::any_of(level.boxes().boxes, [&](const Box &box) {
            return box.name == name && nameable(box.name);

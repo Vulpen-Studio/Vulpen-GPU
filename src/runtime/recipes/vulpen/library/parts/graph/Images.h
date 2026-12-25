@@ -176,11 +176,9 @@ void pin_image(VP::Call &call, const Own &graph) {
                     VP::view_said(shown)));
   const VP::View *const own = call.view(graph.view);
   const std::string pins = own ? pins_for(*own, graph.pins, image) : graph.pins;
-  const auto node = own ? std::ranges::find(own->nodes, pins, &VP::Node::name)
-                        : std::vector<VP::Node>::const_iterator();
-  std::vector<std::string> held = own && node != own->nodes.end()
-                                      ? split_names(param_value(*node, holds_param))
-                                      : std::vector<std::string>();
+  const VP::Node *const node = own ? own->node(pins) : nullptr;
+  std::vector<std::string> held =
+      node ? split_names(param_value(*node, holds_param)) : std::vector<std::string>();
   if (std::ranges::find(held, image) == held.end()) {
     held.push_back(image);
     call.commands().send(std::format(

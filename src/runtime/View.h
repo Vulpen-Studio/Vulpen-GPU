@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace VP {
@@ -330,6 +331,14 @@ struct View {
   std::vector<Connection> connections;
 
   bool operator==(const View &) const = default;
+  // The node of that name; null for none.
+  const Node *node(std::string_view named) const {
+    const auto found = std::ranges::find(nodes, named, &Node::name);
+    return found == nodes.end() ? nullptr : &*found;
+  }
+  Node *node(std::string_view named) {
+    return const_cast<Node *>(std::as_const(*this).node(named));
+  }
 };
 
 // The node of a port as a line names it, node.port, and the whole for a name with no dot.

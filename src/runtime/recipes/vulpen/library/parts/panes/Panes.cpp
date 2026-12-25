@@ -186,8 +186,8 @@ class Panes final : public VP::Operator {
     const std::string_view picture = split_port(_pictures.front()).first;
     std::vector<std::string> lines;
     for (const Pane &pane : panes_in(own))
-      if (const auto node = std::ranges::find(own.nodes, pane.node, &VP::Node::name);
-          node != own.nodes.end() && (param_value(*node, key) == "yes") != _interact)
+      if (const VP::Node *const node = own.node(pane.node);
+          node && (param_value(*node, key) == "yes") != _interact)
         lines.push_back(std::format("{}: param {} {}.{} {}{}",
                                     _view,
                                     _interact ? "set" : "unset",
@@ -421,8 +421,7 @@ class Panes final : public VP::Operator {
                                const std::string &wanted,
                                const std::vector<std::string> &taken) {
     const auto used = [&](const std::string &name) {
-      return std::ranges::find(taken, name) != taken.end() ||
-             std::ranges::find(own.nodes, name, &VP::Node::name) != own.nodes.end();
+      return std::ranges::find(taken, name) != taken.end() || own.node(name) != nullptr;
     };
     std::string name = wanted;
     for (int count = 2; used(name); ++count)
@@ -445,10 +444,10 @@ class Panes final : public VP::Operator {
     std::vector<Wanted> lines;
     bool presenting_made = false;
     for (const Pane &pane : panes_in(own)) {
-      const auto deck = std::ranges::find(own.nodes, pane.deck, &VP::Node::name);
+      const VP::Node *const deck = own.node(pane.deck);
       const bool presented = !pane.view.empty() && pane.view == _selected;
-      const bool shown = deck != own.nodes.end() && hosts(pane.view) &&
-                         deck_shows(*deck, _selected, hosted) == pane.view;
+      const bool shown =
+          deck && hosts(pane.view) && deck_shows(*deck, _selected, hosted) == pane.view;
       if (!presented && !shown)
         continue;
       std::string to = presented ? _to : std::string();

@@ -115,12 +115,11 @@ class Deck final : public VP::Operator {
   // runs only when what it holds, the views hosted or the one presented change, so a
   // frame allocates nothing for them.
   void choose(VP::CommandPort &commands, const VP::View &own) {
-    const auto self = std::ranges::find(own.nodes, _name, &VP::Node::name);
+    const VP::Node *const self = own.node(_name);
     const auto hosts = [&](std::string_view name) {
       return std::ranges::find(_hosted, name) != _hosted.end();
     };
-    std::string shows =
-        self == own.nodes.end() ? std::string() : deck_shows(*self, _presented, hosts);
+    std::string shows = self ? deck_shows(*self, _presented, hosts) : std::string();
     if (shows != _shows)
       refocus(commands, std::exchange(_shows, std::move(shows)));
     // The shown param follows the view presented, so a save keeps the view shown and the

@@ -354,9 +354,8 @@ class Desks final : public VP::Operator {
         continue;
       std::string_view view;
       for (const Record &record : _records) {
-        const auto held = std::ranges::find(
-            own.nodes, std::format("{}.{}", name, record.node), &VP::Node::name);
-        if (held != own.nodes.end() && !(view = param_value(*held, record.key)).empty())
+        const VP::Node *const held = own.node(std::format("{}.{}", name, record.node));
+        if (held && !(view = param_value(*held, record.key)).empty())
           break;
       }
       if (view.empty())
@@ -399,8 +398,7 @@ class Desks final : public VP::Operator {
     std::vector<std::string> going;
     for (const Member &member : members)
       if (std::ranges::find(desk.held, member.kind) == desk.held.end())
-        if (std::string node = marked(member.node, desk.name, mark);
-            std::ranges::find(own.nodes, node, &VP::Node::name) != own.nodes.end())
+        if (std::string node = marked(member.node, desk.name, mark); own.node(node))
           going.push_back(std::move(node));
     const std::vector<std::string> closing = closing_chains(own, going, desk.name);
     for (const std::string &node : going)
@@ -454,9 +452,7 @@ class Desks final : public VP::Operator {
     for (const Member &member : members)
       if (member.kind == kind) {
         any = true;
-        if ((std::ranges::find(own.nodes,
-                               marked(member.node, desk.name, mark),
-                               &VP::Node::name) != own.nodes.end()) != there)
+        if ((own.node(marked(member.node, desk.name, mark)) != nullptr) != there)
           return false;
       }
     return any;
@@ -533,9 +529,7 @@ class Desks final : public VP::Operator {
     const VP::View &own = *frame.view(_view);
     const std::string_view mark = desk.view.empty() ? start_project : desk.view;
     const auto there = [&](std::string_view node) {
-      return std::ranges::find(own.nodes,
-                               marked(node, desk.name, mark),
-                               &VP::Node::name) != own.nodes.end();
+      return own.node(marked(node, desk.name, mark)) != nullptr;
     };
     std::vector<std::string> lacking;
     for (const Member &member : members)
@@ -575,7 +569,7 @@ class Desks final : public VP::Operator {
       return false;
     const std::string_view split = VP::port_node(words[2]);
     const std::string_view dock = split.substr(0, split.rfind('.'));
-    return std::ranges::find(own.nodes, dock, &VP::Node::name) == own.nodes.end() ||
+    return !own.node(dock) ||
            std::ranges::any_of(own.connections, [&](const VP::Connection &each) {
              return each.name != words[1] && each.from.text() == words[2];
            });
@@ -659,7 +653,7 @@ class Desks final : public VP::Operator {
   // into another's panel empties the seat and the docking takes it away.
   std::string seat_of(const VP::View &own) const {
     const Desk *const start = desk_for("");
-    if (!start || std::ranges::find(own.nodes, _seat, &VP::Node::name) != own.nodes.end())
+    if (!start || own.node(_seat))
       return _seat;
     return std::format("{}.{}", _name, start->name);
   }
@@ -854,10 +848,7 @@ class Desks final : public VP::Operator {
     const std::string_view kind =
         std::string_view(_seat).substr(0, _seat.size() - panel_suffix.size());
     std::string panel;
-    for (int number = 2;
-         panel.empty() ||
-         std::ranges::find(own.nodes, panel, &VP::Node::name) != own.nodes.end();
-         ++number)
+    for (int number = 2; panel.empty() || own.node(panel); ++number)
       panel = std::format("{}{}{}", kind, number, panel_suffix);
     std::string room = std::format("connect {}.room {}.bar.rest", desk, panel);
     for (const Record &to : _room)
@@ -1141,9 +1132,7 @@ class Desks final : public VP::Operator {
       return;
     const VP::View &own = *frame.view(_view);
     if (std::ranges::any_of(_desks, [&](const Desk &desk) {
-          return std::ranges::find(own.nodes,
-                                   std::format("{}.{}", _name, desk.name),
-                                   &VP::Node::name) == own.nodes.end();
+          return !own.node(std::format("{}.{}", _name, desk.name));
         }))
       return;
     if (const std::filesystem::path start = folder_of(frame, ""); !start.empty()) {
@@ -1581,9 +1570,8 @@ class Desks final : public VP::Operator {
   std::vector<std::string> held_now(const VP::View &own, std::string_view desk) const {
     if (_panels.empty())
       return {};
-    const auto node = std::ranges::find(
-        own.nodes, std::format("{}.{}.{}", _name, desk, _panels), &VP::Node::name);
-    if (node == own.nodes.end())
+    const VP::Node *const node = own.node(std::format("{}.{}.{}", _name, desk, _panels));
+    if (!node)
       return {};
     const VP::Param *const panels = node->param(panels_param);
     return split_names(panels ? std::string_view(panels->value)

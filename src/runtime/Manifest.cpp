@@ -543,7 +543,7 @@ void unnamed_below(const View &view,
           "folder {}/ is no node's, as node {} is the top folder: rename the folder",
           node,
           node));
-    else if (std::ranges::find(view.nodes, node, &Node::name) == view.nodes.end())
+    else if (!view.node(node))
       notes.push_back(std::format("folder {}/ is no node's, but every folder is a node: "
                                   "give it a section [node \"{}\"], or move it out",
                                   path_of(node).generic_string(),
@@ -591,8 +591,8 @@ void set_params(View &recipe, const Node &user) {
         dot == std::string::npos
             ? user.recipe
             : std::format("{}.{}", user.recipe, param.key.substr(0, dot));
-    const auto node = std::ranges::find(recipe.nodes, name, &Node::name);
-    if (node == recipe.nodes.end())
+    Node *const node = recipe.node(name);
+    if (!node)
       fail(
           "it sets param {}, but recipe {} has no node {}", param.key, user.recipe, name);
     const std::string key = param.key.substr(dot + 1);
@@ -607,7 +607,7 @@ void set_params(View &recipe, const Node &user) {
 
 // A recipe is one node named like its folder and the nodes inside it, hosting no view.
 void check_recipe(const View &recipe, const std::string &name) {
-  if (std::ranges::find(recipe.nodes, name, &Node::name) == recipe.nodes.end())
+  if (!recipe.node(name))
     fail("recipe {} has no node {}: a recipe is one node named like its folder, and the "
          "nodes inside it",
          name,
@@ -824,7 +824,7 @@ std::vector<std::string> Manifest::unnamed(const View &view) {
   std::vector<std::string> notes;
   if (!library_of(view.file)) {
     unnamed_below(view, base_of(view), {}, notes);
-    if (std::ranges::find(view.nodes, top_node, &Node::name) == view.nodes.end())
+    if (!view.node(top_node))
       for (const std::string &file : files_in(base_of(view)))
         if (runs(file))
           notes.push_back(std::format("{} beside {} runs in no node: the top folder is "
@@ -900,7 +900,7 @@ std::vector<std::string> Manifest::save(const View &view, Comments &comments) {
   }
   Notes out = comments.out;
   for (const auto &[old, now] : comments.renamed)
-    if (std::ranges::find(view.nodes, old, &Node::name) == view.nodes.end()) {
+    if (!view.node(old)) {
       notes = renamed_notes(std::move(notes), old, now);
       out = renamed_notes(std::move(out), old, now);
     }
