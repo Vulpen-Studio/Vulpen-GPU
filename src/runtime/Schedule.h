@@ -256,6 +256,7 @@ private:
   void check_samples();
   void keep_images(Schedule &replaced);
   void keep_stored(Schedule &replaced);
+  void keep_rendered(Schedule &replaced);
   void make_buffers(Schedule *replaced);
   void make_buffer(Bound &writer,
                    std::string_view port,

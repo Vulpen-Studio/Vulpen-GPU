@@ -572,9 +572,9 @@ void cases(Bench &bench) {
 
   // What a rebuild keeps of the schedule it replaces, which the log says at debug: a
   // buffer of the same size and memory with what it holds, a stored image of the same
-  // size and format, an image the C++ fills, a node's pipeline while its code is the
-  // same. Then frames at a size of none, of no height, and at a size again. A row each
-  // line about memory or nodes.
+  // size and format, an image the C++ fills, one a draw renders into (F-426), a node's
+  // pipeline while its code is the same. Then frames at a size of none, of no height, and
+  // at a size again. A row each line about memory or nodes.
   bench.check("Schedule.cpp/a rebuild keeps what it can", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     for (const char *const project : {"projects/wave",
@@ -588,6 +588,7 @@ void cases(Bench &bench) {
       for (const auto &[project, line] : std::vector<std::pair<std::string, std::string>>{
                {"wave", "node set probe log=warn"},
                {"triangle-compute", "node set screen log=warn"},
+               {"mistakes", "node set fill log=warn"},
                {"mistakes", "node set paint log=warn"}}) {
         const std::vector<std::string> said = rows.quiet([&] {
           std::vector<std::string> lines;

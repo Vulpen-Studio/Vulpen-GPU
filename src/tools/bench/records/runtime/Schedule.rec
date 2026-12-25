@@ -280,73 +280,174 @@ the device goes -> done
 
 ## Schedule.cpp/a rebuild keeps what it can
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.sums of 16 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} both: both.sums of 16 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} fill: values of 256 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} look: look.texels of 512 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} look: look.texels of 512 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} maker: maker.shapes of 64 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} maker: maker.shapes of 64 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} paint: paint.color: 64 by 64 pixels of R8G8B8A8_UNORM, which it draws
 mistakes 1 started, a frame at 64 by 64: {mem} paint: paint.color: 64 by 64 pixels of R8G8B8A8_UNORM, which it draws
 mistakes 1 started, a frame at 64 by 64: {mem} pairs: pairs.pairs of 512 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} pairs: pairs.pairs of 512 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} picture: picture.picture: 4 by 2 pixels of R8_UNORM
 mistakes 1 started, a frame at 64 by 64: {mem} picture: picture.picture: 4 by 2 pixels of R8_UNORM
 mistakes 1 started, a frame at 64 by 64: {mem} picture: picture.texels of 32 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} picture: picture.texels of 32 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} runs: runs.counts of 256 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} runs: runs.counts of 256 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} shape: shape.shapes of 128 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} shape: shape.shapes of 128 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} shape: shape.sums of 16 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} shape: shape.sums of 16 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.characters of 1548 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.characters of 1548 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.labels of 80 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.labels of 80 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.rects of 96 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} sign: sign.rects of 96 bytes written by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} skew: skew.skews of 128 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} skew: skew.skews of 128 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} skew: skew.sums of 16 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} skew: skew.sums of 16 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 mistakes 1 started, a frame at 64 by 64: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 mistakes 1 started, a frame at 64 by 64: {mem} sum: sum.sums of 256 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} sum: sum.sums of 256 bytes on the GPU
+mistakes 1 started, a frame at 64 by 64: {mem} wrong: wrong.values of 256 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {mem} wrong: wrong.values of 256 bytes on the GPU
 mistakes 1 started, a frame at 64 by 64: {nod} both: new operator Both
+mistakes 1 started, a frame at 64 by 64: {nod} both: new operator Both
+mistakes 1 started, a frame at 64 by 64: {nod} both: pass block of 16 bytes: readonly Pair[] pairs at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} both: pass block of 16 bytes: readonly Pair[] pairs at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} both: pipeline from Both.comp
+mistakes 1 started, a frame at 64 by 64: {nod} both: pipeline from Both.comp
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pass block of 16 bytes: float[] values at 0
+mistakes 1 started, a frame at 64 by 64: {nod} draw: pass block of 16 bytes: float[] values at 0
+mistakes 1 started, a frame at 64 by 64: {nod} draw: pipeline from Draw.frag and Draw.vert
 mistakes 1 started, a frame at 64 by 64: {nod} draw: pipeline from Draw.frag and Draw.vert
 mistakes 1 started, a frame at 64 by 64: {nod} fill: pass block of 16 bytes: float amount at 0, writeonly float[] values at 8
 mistakes 1 started, a frame at 64 by 64: {nod} fill: pipeline from Fill.comp
 mistakes 1 started, a frame at 64 by 64: {nod} frame: new operator Frame
+mistakes 1 started, a frame at 64 by 64: {nod} frame: new operator Frame
+mistakes 1 started, a frame at 64 by 64: {nod} frame: pass block of 48 bytes: writeonly float[] seen at 0, vec3 tint at 16, float after at 28, vec2 at at 32
 mistakes 1 started, a frame at 64 by 64: {nod} frame: pass block of 48 bytes: writeonly float[] seen at 0, vec3 tint at 16, float after at 28, vec2 at at 32
 mistakes 1 started, a frame at 64 by 64: {nod} frame: pipeline from Frame.comp
+mistakes 1 started, a frame at 64 by 64: {nod} frame: pipeline from Frame.comp
+mistakes 1 started, a frame at 64 by 64: {nod} give: new operator Give
 mistakes 1 started, a frame at 64 by 64: {nod} give: new operator Give
 mistakes 1 started, a frame at 64 by 64: {nod} input: new operator Input
+mistakes 1 started, a frame at 64 by 64: {nod} input: new operator Input
+mistakes 1 started, a frame at 64 by 64: {nod} look: new operator Look
 mistakes 1 started, a frame at 64 by 64: {nod} look: new operator Look
 mistakes 1 started, a frame at 64 by 64: {nod} look: pass block of 32 bytes: Texture painted at 0, writeonly vec2[] texels at 16
+mistakes 1 started, a frame at 64 by 64: {nod} look: pass block of 32 bytes: Texture painted at 0, writeonly vec2[] texels at 16
+mistakes 1 started, a frame at 64 by 64: {nod} look: pipeline from Look.comp
 mistakes 1 started, a frame at 64 by 64: {nod} look: pipeline from Look.comp
 mistakes 1 started, a frame at 64 by 64: {nod} maker: new operator Maker
+mistakes 1 started, a frame at 64 by 64: {nod} maker: new operator Maker
+mistakes 1 started, a frame at 64 by 64: {nod} paint: pipeline from Paint.frag and Paint.vert
 mistakes 1 started, a frame at 64 by 64: {nod} paint: pipeline from Paint.frag and Paint.vert
 mistakes 1 started, a frame at 64 by 64: {nod} pairs: pass block of 16 bytes: writeonly vec2[] pairs at 0
+mistakes 1 started, a frame at 64 by 64: {nod} pairs: pass block of 16 bytes: writeonly vec2[] pairs at 0
+mistakes 1 started, a frame at 64 by 64: {nod} pairs: pipeline from Pairs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} pairs: pipeline from Pairs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} picture: new operator Picture
+mistakes 1 started, a frame at 64 by 64: {nod} picture: new operator Picture
+mistakes 1 started, a frame at 64 by 64: {nod} picture: pass block of 32 bytes: Texture picture at 0, writeonly float[] texels at 16
 mistakes 1 started, a frame at 64 by 64: {nod} picture: pass block of 32 bytes: Texture picture at 0, writeonly float[] texels at 16
 mistakes 1 started, a frame at 64 by 64: {nod} picture: pipeline from Picture.comp
+mistakes 1 started, a frame at 64 by 64: {nod} picture: pipeline from Picture.comp
+mistakes 1 started, a frame at 64 by 64: {nod} runs: new operator Runs
 mistakes 1 started, a frame at 64 by 64: {nod} runs: new operator Runs
 mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0
+mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0
+mistakes 1 started, a frame at 64 by 64: {nod} runs: pipeline from Runs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} runs: pipeline from Runs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} scene: pipeline from Scene.frag and Scene.vert
+mistakes 1 started, a frame at 64 by 64: {nod} scene: pipeline from Scene.frag and Scene.vert
+mistakes 1 started, a frame at 64 by 64: {nod} scratch: new operator Scratch
 mistakes 1 started, a frame at 64 by 64: {nod} scratch: new operator Scratch
 mistakes 1 started, a frame at 64 by 64: {nod} shape: new operator Shapes
+mistakes 1 started, a frame at 64 by 64: {nod} shape: new operator Shapes
+mistakes 1 started, a frame at 64 by 64: {nod} shape: pass block of 16 bytes: readonly Shape[] shapes at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} shape: pass block of 16 bytes: readonly Shape[] shapes at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} shape: pipeline from Shape.comp
+mistakes 1 started, a frame at 64 by 64: {nod} shape: pipeline from Shape.comp
+mistakes 1 started, a frame at 64 by 64: {nod} sign: new operator Sign
 mistakes 1 started, a frame at 64 by 64: {nod} sign: new operator Sign
 mistakes 1 started, a frame at 64 by 64: {nod} skew: new operator Skew
+mistakes 1 started, a frame at 64 by 64: {nod} skew: new operator Skew
+mistakes 1 started, a frame at 64 by 64: {nod} skew: pass block of 16 bytes: readonly Skewed[] skews at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} skew: pass block of 16 bytes: readonly Skewed[] skews at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} skew: pipeline from Skew.comp
+mistakes 1 started, a frame at 64 by 64: {nod} skew: pipeline from Skew.comp
+mistakes 1 started, a frame at 64 by 64: {nod} stamp: pass block of 16 bytes: Image canvas at 0
 mistakes 1 started, a frame at 64 by 64: {nod} stamp: pass block of 16 bytes: Image canvas at 0
 mistakes 1 started, a frame at 64 by 64: {nod} stamp: pipeline from Stamp.comp
+mistakes 1 started, a frame at 64 by 64: {nod} stamp: pipeline from Stamp.comp
+mistakes 1 started, a frame at 64 by 64: {nod} sum: pass block of 16 bytes: readonly float[] values at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} sum: pass block of 16 bytes: readonly float[] values at 0, writeonly float[] sums at 8
 mistakes 1 started, a frame at 64 by 64: {nod} sum: pipeline from Sum.comp
+mistakes 1 started, a frame at 64 by 64: {nod} sum: pipeline from Sum.comp
+mistakes 1 started, a frame at 64 by 64: {nod} take: new operator Take
 mistakes 1 started, a frame at 64 by 64: {nod} take: new operator Take
 mistakes 1 started, a frame at 64 by 64: {nod} twin: new operator Twin
+mistakes 1 started, a frame at 64 by 64: {nod} twin: new operator Twin
+mistakes 1 started, a frame at 64 by 64: {nod} wrong: pass block of 16 bytes: float amount at 0, writeonly float[] values at 8
 mistakes 1 started, a frame at 64 by 64: {nod} wrong: pass block of 16 bytes: float amount at 0, writeonly float[] values at 8
 mistakes 1 started, a frame at 64 by 64: {nod} wrong: pipeline from Wrong.comp
+mistakes 1 started, a frame at 64 by 64: {nod} wrong: pipeline from Wrong.comp
+mistakes 2 node set fill log=warn: {mem} both: keeps both.pairs and what it holds
+mistakes 2 node set fill log=warn: {mem} both: keeps both.sums and what it holds
+mistakes 2 node set fill log=warn: {mem} draw: keeps draw.values and what it holds
+mistakes 2 node set fill log=warn: {mem} frame: keeps frame.seen and what it holds
+mistakes 2 node set fill log=warn: {mem} look: keeps look.texels and what it holds
+mistakes 2 node set fill log=warn: {mem} maker: keeps maker.shapes and what it holds
+mistakes 2 node set fill log=warn: {mem} paint: keeps the image paint.color
+mistakes 2 node set fill log=warn: {mem} pairs: keeps pairs.pairs and what it holds
+mistakes 2 node set fill log=warn: {mem} picture: keeps picture.texels and what it holds
+mistakes 2 node set fill log=warn: {mem} runs: keeps runs.counts and what it holds
+mistakes 2 node set fill log=warn: {mem} shape: keeps shape.shapes and what it holds
+mistakes 2 node set fill log=warn: {mem} shape: keeps shape.sums and what it holds
+mistakes 2 node set fill log=warn: {mem} sign: keeps sign.characters and what it holds
+mistakes 2 node set fill log=warn: {mem} sign: keeps sign.labels and what it holds
+mistakes 2 node set fill log=warn: {mem} sign: keeps sign.rects and what it holds
+mistakes 2 node set fill log=warn: {mem} skew: keeps skew.skews and what it holds
+mistakes 2 node set fill log=warn: {mem} skew: keeps skew.sums and what it holds
+mistakes 2 node set fill log=warn: {mem} sum: keeps sum.sums and what it holds
+mistakes 2 node set fill log=warn: {mem} wrong: keeps wrong.values and what it holds
+mistakes 2 node set fill log=warn: {nod} both: stays as bound
+mistakes 2 node set fill log=warn: {nod} draw: keeps its pipeline
+mistakes 2 node set fill log=warn: {nod} frame: stays as bound
+mistakes 2 node set fill log=warn: {nod} give: stays as bound
+mistakes 2 node set fill log=warn: {nod} input: keeps its operator
+mistakes 2 node set fill log=warn: {nod} look: stays as bound
+mistakes 2 node set fill log=warn: {nod} maker: stays as bound
+mistakes 2 node set fill log=warn: {nod} paint: stays as bound
+mistakes 2 node set fill log=warn: {nod} pairs: stays as bound
+mistakes 2 node set fill log=warn: {nod} picture: stays as bound
+mistakes 2 node set fill log=warn: {nod} runs: stays as bound
+mistakes 2 node set fill log=warn: {nod} scene: stays as bound
+mistakes 2 node set fill log=warn: {nod} scratch: stays as bound
+mistakes 2 node set fill log=warn: {nod} shape: stays as bound
+mistakes 2 node set fill log=warn: {nod} sign: stays as bound
+mistakes 2 node set fill log=warn: {nod} skew: keeps its operator
+mistakes 2 node set fill log=warn: {nod} skew: keeps its pipeline
+mistakes 2 node set fill log=warn: {nod} stamp: stays as bound
+mistakes 2 node set fill log=warn: {nod} sum: stays as bound
+mistakes 2 node set fill log=warn: {nod} take: stays as bound
+mistakes 2 node set fill log=warn: {nod} twin: stays as bound
+mistakes 2 node set fill log=warn: {nod} wrong: keeps its pipeline
 mistakes 2 node set paint log=warn: {mem} both: keeps both.pairs and what it holds
 mistakes 2 node set paint log=warn: {mem} both: keeps both.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} draw: keeps draw.values and what it holds
-mistakes 2 node set paint log=warn: {mem} fill: keeps values and what it holds
 mistakes 2 node set paint log=warn: {mem} frame: keeps frame.seen and what it holds
 mistakes 2 node set paint log=warn: {mem} look: keeps look.texels and what it holds
 mistakes 2 node set paint log=warn: {mem} maker: keeps maker.shapes and what it holds
@@ -364,7 +465,6 @@ mistakes 2 node set paint log=warn: {mem} sum: keeps sum.sums and what it holds
 mistakes 2 node set paint log=warn: {mem} wrong: keeps wrong.values and what it holds
 mistakes 2 node set paint log=warn: {nod} both: stays as bound
 mistakes 2 node set paint log=warn: {nod} draw: keeps its pipeline
-mistakes 2 node set paint log=warn: {nod} fill: stays as bound
 mistakes 2 node set paint log=warn: {nod} frame: stays as bound
 mistakes 2 node set paint log=warn: {nod} give: stays as bound
 mistakes 2 node set paint log=warn: {nod} input: keeps its operator
@@ -385,52 +485,99 @@ mistakes 2 node set paint log=warn: {nod} take: stays as bound
 mistakes 2 node set paint log=warn: {nod} twin: stays as bound
 mistakes 2 node set paint log=warn: {nod} wrong: keeps its pipeline
 mistakes 3 a frame at no size: {mem} both: keeps both.pairs and what it holds
+mistakes 3 a frame at no size: {mem} both: keeps both.pairs and what it holds
+mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
 mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
 mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
-mistakes 3 a frame at no size: {mem} fill: keeps values and what it holds
+mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
+mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
 mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
 mistakes 3 a frame at no size: {mem} look: keeps look.texels and what it holds
+mistakes 3 a frame at no size: {mem} look: keeps look.texels and what it holds
 mistakes 3 a frame at no size: {mem} maker: keeps maker.shapes and what it holds
+mistakes 3 a frame at no size: {mem} maker: keeps maker.shapes and what it holds
+mistakes 3 a frame at no size: {mem} paint: keeps the image paint.color
+mistakes 3 a frame at no size: {mem} pairs: keeps pairs.pairs and what it holds
 mistakes 3 a frame at no size: {mem} pairs: keeps pairs.pairs and what it holds
 mistakes 3 a frame at no size: {mem} picture: keeps picture.texels and what it holds
+mistakes 3 a frame at no size: {mem} picture: keeps picture.texels and what it holds
+mistakes 3 a frame at no size: {mem} runs: keeps runs.counts and what it holds
 mistakes 3 a frame at no size: {mem} runs: keeps runs.counts and what it holds
 mistakes 3 a frame at no size: {mem} shape: keeps shape.shapes and what it holds
+mistakes 3 a frame at no size: {mem} shape: keeps shape.shapes and what it holds
+mistakes 3 a frame at no size: {mem} shape: keeps shape.sums and what it holds
 mistakes 3 a frame at no size: {mem} shape: keeps shape.sums and what it holds
 mistakes 3 a frame at no size: {mem} sign: keeps sign.characters and what it holds
+mistakes 3 a frame at no size: {mem} sign: keeps sign.characters and what it holds
+mistakes 3 a frame at no size: {mem} sign: keeps sign.labels and what it holds
 mistakes 3 a frame at no size: {mem} sign: keeps sign.labels and what it holds
 mistakes 3 a frame at no size: {mem} sign: keeps sign.rects and what it holds
+mistakes 3 a frame at no size: {mem} sign: keeps sign.rects and what it holds
+mistakes 3 a frame at no size: {mem} skew: keeps skew.skews and what it holds
 mistakes 3 a frame at no size: {mem} skew: keeps skew.skews and what it holds
 mistakes 3 a frame at no size: {mem} skew: keeps skew.sums and what it holds
+mistakes 3 a frame at no size: {mem} skew: keeps skew.sums and what it holds
+mistakes 3 a frame at no size: {mem} sum: keeps sum.sums and what it holds
 mistakes 3 a frame at no size: {mem} sum: keeps sum.sums and what it holds
 mistakes 3 a frame at no size: {mem} wrong: keeps wrong.values and what it holds
+mistakes 3 a frame at no size: {mem} wrong: keeps wrong.values and what it holds
+mistakes 3 a frame at no size: {nod} both: keeps its operator
 mistakes 3 a frame at no size: {nod} both: keeps its operator
 mistakes 3 a frame at no size: {nod} both: keeps its pipeline
+mistakes 3 a frame at no size: {nod} both: keeps its pipeline
 mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
-mistakes 3 a frame at no size: {nod} fill: stays as bound
+mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
+mistakes 3 a frame at no size: {nod} frame: keeps its operator
 mistakes 3 a frame at no size: {nod} frame: keeps its operator
 mistakes 3 a frame at no size: {nod} frame: keeps its pipeline
+mistakes 3 a frame at no size: {nod} frame: keeps its pipeline
+mistakes 3 a frame at no size: {nod} give: stays as bound
 mistakes 3 a frame at no size: {nod} give: stays as bound
 mistakes 3 a frame at no size: {nod} input: keeps its operator
+mistakes 3 a frame at no size: {nod} input: keeps its operator
+mistakes 3 a frame at no size: {nod} look: keeps its operator
 mistakes 3 a frame at no size: {nod} look: keeps its operator
 mistakes 3 a frame at no size: {nod} look: keeps its pipeline
+mistakes 3 a frame at no size: {nod} look: keeps its pipeline
 mistakes 3 a frame at no size: {nod} maker: stays as bound
+mistakes 3 a frame at no size: {nod} maker: stays as bound
+mistakes 3 a frame at no size: {nod} paint: stays as bound
+mistakes 3 a frame at no size: {nod} pairs: stays as bound
 mistakes 3 a frame at no size: {nod} pairs: stays as bound
 mistakes 3 a frame at no size: {nod} picture: keeps its operator
+mistakes 3 a frame at no size: {nod} picture: keeps its operator
+mistakes 3 a frame at no size: {nod} picture: keeps its pipeline
 mistakes 3 a frame at no size: {nod} picture: keeps its pipeline
 mistakes 3 a frame at no size: {nod} runs: keeps its operator
+mistakes 3 a frame at no size: {nod} runs: keeps its operator
+mistakes 3 a frame at no size: {nod} runs: keeps its pipeline
 mistakes 3 a frame at no size: {nod} runs: keeps its pipeline
 mistakes 3 a frame at no size: {nod} scene: stays as bound
+mistakes 3 a frame at no size: {nod} scene: stays as bound
+mistakes 3 a frame at no size: {nod} scratch: stays as bound
 mistakes 3 a frame at no size: {nod} scratch: stays as bound
 mistakes 3 a frame at no size: {nod} shape: keeps its operator
+mistakes 3 a frame at no size: {nod} shape: keeps its operator
+mistakes 3 a frame at no size: {nod} shape: keeps its pipeline
 mistakes 3 a frame at no size: {nod} shape: keeps its pipeline
 mistakes 3 a frame at no size: {nod} sign: stays as bound
+mistakes 3 a frame at no size: {nod} sign: stays as bound
+mistakes 3 a frame at no size: {nod} skew: keeps its operator
 mistakes 3 a frame at no size: {nod} skew: keeps its operator
 mistakes 3 a frame at no size: {nod} skew: keeps its pipeline
+mistakes 3 a frame at no size: {nod} skew: keeps its pipeline
+mistakes 3 a frame at no size: {nod} stamp: stays as bound
 mistakes 3 a frame at no size: {nod} stamp: stays as bound
 mistakes 3 a frame at no size: {nod} sum: stays as bound
+mistakes 3 a frame at no size: {nod} sum: stays as bound
+mistakes 3 a frame at no size: {nod} take: stays as bound
 mistakes 3 a frame at no size: {nod} take: stays as bound
 mistakes 3 a frame at no size: {nod} twin: stays as bound
+mistakes 3 a frame at no size: {nod} twin: stays as bound
 mistakes 3 a frame at no size: {nod} wrong: keeps its pipeline
+mistakes 3 a frame at no size: {nod} wrong: keeps its pipeline
+mistakes 5 a frame at 64 by 64 again: {mem} paint: paint.color: 64 by 64 pixels of R8G8B8A8_UNORM, which it draws
+mistakes 5 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 mistakes 5 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 the device goes -> done
 triangle-compute 1 started, a frame at 64 by 64: {mem} raster: raster.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into

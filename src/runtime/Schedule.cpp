@@ -114,7 +114,8 @@ levels_of(const Bound::Filled &filled, VkExtent2D extent, std::uint32_t asked) {
 // An image a draw renders into, by its writer's node.port, or the window of a view this
 // one hosts, by `<view>:`, as its readers' connection names it. The passes that draw it
 // point at offscreen, which keeps its address while the schedule lives, so a new size
-// reaches them with no gathering of passes.
+// reaches them with no gathering of passes. A rebuild keeps the image, as it keeps the
+// one a dispatch stores into, while what its draws render through is the same.
 struct Schedule::Rendered {
   std::string name;
   const PixelFormat *format = nullptr;
@@ -261,8 +262,10 @@ Schedule::Schedule(const Wiring &wiring,
     keep_images(*replaced);
   make_blocks();
   make_targets();
-  if (replaced)
+  if (replaced) {
     keep_stored(*replaced);
+    keep_rendered(*replaced);
+  }
   make_passes();
   if (replaced)
     take_alone(*replaced);
@@ -665,6 +668,32 @@ void Schedule::keep_stored(Schedule &replaced) {
     stored.image = std::move(kept->image);
     kept->image.reset();
     point_readers(stored.name, stored.image->slot());
+  }
+}
+
+// The images of the schedule replaced that draws render into, by name, while what the
+// draws render through stays as it was: a line that changes something else frees and
+// takes none, which costs a card some milliseconds for a hosted view's window (C03). One
+// of another size goes as the next frame sizes it.
+void Schedule::keep_rendered(Schedule &replaced) {
+  for (const std::unique_ptr<Rendered> &rendered : _rendered) {
+    const auto kept =
+        std::ranges::find(replaced._rendered, rendered->name, &Rendered::name);
+    if (kept == replaced._rendered.end() || !(*kept)->drawn ||
+        !rendered->writer != !(*kept)->writer || rendered->format != (*kept)->format ||
+        rendered->render_pass != (*kept)->render_pass ||
+        rendered->samples != (*kept)->samples || rendered->depth != (*kept)->depth)
+      continue;
+    rendered->drawn = std::exchange((*kept)->drawn, std::nullopt);
+    rendered->offscreen = std::exchange((*kept)->offscreen, {});
+    point_readers(rendered->name, rendered->drawn->sampled().slot());
+    if (!rendered->depth_name.empty())
+      point_readers(rendered->depth_name, rendered->drawn->depth()->slot());
+    if (rendered->writer)
+      log(Level::debug, Tag::mem, *rendered->writer, "keeps the image " + rendered->name);
+    else
+      _wiring.log.write(
+          Level::debug, Tag::mem, std::format("keeps {}'s image", rendered->name));
   }
 }
 
