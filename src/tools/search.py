@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Where words stand in a folder's files, as one list the terminal and the editor show.
 
-  search.py OUT DONE START FOLDER WORDS...
+  search.py OUT START FOLDER WORDS...
 
-What the search part starts for each search line. Writes OUT, then DONE, each whole
-through a file of another name renamed over it, so the part, which waits for DONE, never
-reads half of either. OUT begins with a row counting what it found, then a row for each
-place the WORDS, joined by single blanks, stand in a file, whatever their case: path:row,
-from START, where vulpen started, as the terminal counts a path a press jumps to, two
-blanks, and the row's words. git grep finds them, in the files git tracks and those it
-does not track yet but would, never in what it ignores; outside a repository, in every
-file of FOLDER. Binary files are passed over. A git that fails writes OUT saying so.
+What the search part starts for each search line. Writes OUT whole, which the part waits
+for: a row counting what it found, then a row for each place the WORDS, joined by single
+blanks, stand in a file, whatever their case: path:row, from START, where vulpen started,
+as the terminal counts a path a press jumps to, two blanks, and the row's words. git grep
+finds them, in the files git tracks and those it does not track yet but would, never in
+what it ignores; outside a repository, in every file of FOLDER. Binary files are passed
+over. A git that fails, or is still at it after SEARCH_SECONDS, writes OUT saying so.
 """
 from __future__ import annotations
 
@@ -19,33 +18,24 @@ import subprocess
 import sys
 from pathlib import Path
 
+from apart import git, named, stop_after, written
+
 # What a search lists at most, so a search for a common word stays a list a person reads
 # and a file the editor opens at once (A03): places in all, places in one file, and the
 # characters of a row shown.
 PLACES_MOST = 2000
 PLACES_A_FILE = 50
 ROW_MOST = 200
-
-
-def git(folder: str, *words: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", folder, *words], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
-
-
-def named(path: str, start: str) -> str:
-    """A path from START, or whole where none leads there, as to another drive."""
-    try:
-        return Path(os.path.relpath(path, start)).as_posix()
-    except ValueError:
-        return Path(path).as_posix()
+# Within the time the part waits for a search, written_within in Search.cpp.
+SEARCH_SECONDS = 25
 
 
 def places(start: str, folder: str, words: str) -> tuple[list[str], set[str], bool]:
     """Each place as path:row and its row, the files' order git's; the files they stand
     in; and whether more stood than the list holds."""
-    top = git(folder, "rev-parse", "--show-toplevel")
-    where = ["--untracked"] if top.returncode == 0 else ["--no-index"]
-    root = top.stdout.strip() if top.returncode == 0 else folder
+    top = git(folder, "rev-parse", "--show-toplevel", ok=(0, 128)).strip()  # 128: in none
+    where = ["--untracked"] if top else ["--no-index"]
+    root = top or folder
     process = subprocess.Popen(
         ["git", "-C", root, "grep", *where, "-n", "-I", "-i", "-F", "--full-name",
          "--no-color", "-m", str(PLACES_A_FILE), "-e", words],
@@ -75,13 +65,6 @@ def places(start: str, folder: str, words: str) -> tuple[list[str], set[str], bo
     return found, files, more
 
 
-def written(path: Path, text: str) -> None:
-    # Named by this run, so a search the part gave up on never writes into the next one's.
-    temporary = path.with_name(f"{path.name}.{os.getpid()}")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
-
-
 def search(start: str, folder: str, words: str) -> str:
     found, paths, more = places(start, folder, words)
     if not found:
@@ -93,16 +76,16 @@ def search(start: str, folder: str, words: str) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) < 6:
+    if len(sys.argv) < 5:
         sys.exit(__doc__)
-    out, done, start, folder = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4]
-    words = " ".join(sys.argv[5:])
+    out, start, folder = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    words = " ".join(sys.argv[4:])
+    stop_after(SEARCH_SECONDS, out, "search")
     try:
         text = search(start, folder, words)
     except (RuntimeError, OSError) as failed:
         text = f"search: {failed}\n"
     written(out, text)
-    written(done, "")
 
 
 if __name__ == "__main__":

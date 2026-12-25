@@ -4,49 +4,26 @@
   git-status.py OUT FOLDER...
 
 What the git-status part starts every few seconds, for the tree and the graph to mark.
-Writes OUT whole, through a file of another name renamed over it, so the part never
-reads half of it: a row a file or a folder, by its absolute path from the FOLDER as
-given, joined by /: `changed PATH` for a file edited or staged since the last commit, or
-changed by a commit no remote holds; `untracked PATH` for one git tracks not, ignored
-ones aside; and the same for each folder holding either, up to the repository's top,
-changed over untracked. A file gone has no row. A FOLDER in no repository adds none; a
-git that fails, or runs past a minute, adds `error TEXT`. git takes no lock it may go
-without, so a git a person runs meanwhile never finds the index locked by this one.
+Writes OUT whole, which the part waits for: a row a file or a folder, by its absolute
+path from the FOLDER as given, joined by /: `changed PATH` for a file edited or staged
+since the last commit, or changed by a commit no remote holds; `untracked PATH` for one
+git tracks not, ignored ones aside; and the same for each folder holding either, up to
+the repository's top, changed over untracked. A file gone has no row. A FOLDER in no
+repository adds none; a git that fails, or runs past a minute, adds `error TEXT`.
 """
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path, PurePath, PurePosixPath
+
+from apart import GIT_SECONDS, git, written
 
 CHANGED = "changed"
 UNTRACKED = "untracked"
 ROWS_MOST = 1 << 14  # so a folder of many untracked files keeps the part bounded (A03)
 STATUS_WORD = 3  # a status row's path starts past its two letters and a blank
-# On Windows a rename over a file another program has open fails, as the part's read of
-# the last reading may be at that moment: tried again for a second in all, longer than a
-# read of a reading takes, rather than ending with nothing written.
-REPLACE_TRIES = 50
-REPLACE_PAUSE = 0.02  # seconds
-# A git stopped past this, as one hung on a folder that stopped answering, so every reading
-# ends, written, and the part, which starts another when one never comes, never gathers
-# readings that run on (A03).
-GIT_SECONDS = 60
-
-
-def git(top: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
-    try:
-        done = subprocess.run(["git", "--no-optional-locks", "-C", top, *words],
-                              capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=GIT_SECONDS)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError(f"git {words[0]} ran past {GIT_SECONDS} s, so it was stopped") \
-            from None
-    if done.returncode not in ok:
-        raise RuntimeError(done.stderr.strip() or f"git {words[0]} ended with {done.returncode}")
-    return done.stdout
 
 
 def top_of(folder: str) -> str | None:
@@ -128,20 +105,7 @@ def main() -> None:
         found = rows(folders)
     except (OSError, subprocess.TimeoutExpired) as failed:  # as git missing from the PATH, or hung
         found = [f"error {failed}"]
-    # Named by this run, so two vulpens of one tree never write one file at once.
-    temporary = out.with_name(f"{out.name}.{os.getpid()}")
-    # Its rows end in \n on every system, as the part splits them there: Windows' text
-    # mode would end each in \r\n, and no path would match.
-    temporary.write_text("".join(f"{row}\n" for row in found[:ROWS_MOST]),
-                         encoding="utf-8", newline="\n")
-    for tried in range(1, REPLACE_TRIES + 1):
-        try:
-            temporary.replace(out)
-            return
-        except PermissionError:
-            if tried == REPLACE_TRIES:
-                raise
-            time.sleep(REPLACE_PAUSE)
+    written(out, "".join(f"{row}\n" for row in found[:ROWS_MOST]))
 
 
 if __name__ == "__main__":

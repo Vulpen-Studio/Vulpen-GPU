@@ -2,21 +2,20 @@
 """What changed in a git tree since its last commit, as one diff the editor shows; or
 what a git line said, as a shell in the folder would show it.
 
-  changes.py OUT DONE START FOLDER [PATH...]
+  changes.py OUT START FOLDER [PATH...]
   changes.py git OUT DONE FOLDER LINE
 
-What the changes part starts for each diff line. Writes OUT, then DONE, each whole
-through a file of another name renamed over it, so the part, which waits for DONE, never
-reads half of either. OUT begins with a row for each file changed, as path:row at its
-first change, from START, where vulpen started, as the terminal counts a path a press
-jumps to, which the part lists there; then git diff against HEAD, staged or not; then
-each file git does not track yet, as added whole. Only the PATHs given, when any. A
-FOLDER outside a repository, or a git that fails, writes OUT saying so.
+What the changes part starts for each diff line. Writes OUT whole, which the part waits
+for: a row for each file changed, as path:row at its first change, from START, where
+vulpen started, as the terminal counts a path a press jumps to, which the part lists
+there; then git diff against HEAD, staged or not; then each file git does not track yet,
+as added whole. Only the PATHs given, when any. A FOLDER outside a repository, a git that
+fails, or one still at it after DIFF_SECONDS, writes OUT saying so.
 
 What the changes part starts for each git line: runs git in FOLDER with LINE's words,
 parted as a shell parts them, so quotes keep a commit message's words together; writes
 what it printed, output and errors as they came, up to PRINTED_MOST, to OUT, then git's
-exit code to DONE.
+exit code to DONE, which the part waits for.
 """
 from __future__ import annotations
 
@@ -29,9 +28,13 @@ import sys
 import threading
 from pathlib import Path
 
+from apart import git, named, stop_after, written
+
 # A file's first change in a diff: the file, then its first hunk's start in the new text.
 FILE = re.compile(r"^diff --git a/.* b/(.*)$")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
+# Within the time the part waits for a diff, written_within in Changes.cpp.
+DIFF_SECONDS = 25
 
 
 # What a git line runs with, as a shell's git would but for asking: no terminal of its
@@ -109,22 +112,6 @@ def git_line(folder: str, line: str) -> tuple[str, int]:
     return "".join(printed), code
 
 
-def git(root: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
-    done = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
-    if done.returncode not in ok:
-        raise RuntimeError(done.stderr.strip() or f"git {words[0]} ended with {done.returncode}")
-    return done.stdout
-
-
-def named(path: str, start: str) -> str:
-    """A path from START, or whole where none leads there, as to another drive."""
-    try:
-        return Path(os.path.relpath(path, start)).as_posix()
-    except ValueError:
-        return Path(path).as_posix()
-
-
 def rows(diff: str, root: str, start: str) -> list[str]:
     """Each file the diff changes, at its first change, from START: a new file at row 1."""
     found: list[str] = []
@@ -136,13 +123,6 @@ def rows(diff: str, root: str, start: str) -> list[str]:
             found.append(f"{named(os.path.join(root, name), start)}:{max(int(hunk.group(1)), 1)}")
             name = None
     return found
-
-
-def written(path: Path, text: str) -> None:
-    # Named by this run, so one the part gave up on never writes into the next one's.
-    temporary = path.with_name(f"{path.name}.{os.getpid()}")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
 
 
 def changes(start: str, folder: str, paths: list[str]) -> str:
@@ -167,15 +147,15 @@ def main() -> None:
         written(Path(sys.argv[2]), said)
         written(Path(sys.argv[3]), f"{code}\n")
         return
-    if len(sys.argv) < 5:
+    if len(sys.argv) < 4:
         sys.exit(__doc__)
-    out, done, start, folder = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4]
+    out, start, folder = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    stop_after(DIFF_SECONDS, out, "diff")
     try:
-        text = changes(start, folder, sys.argv[5:])
+        text = changes(start, folder, sys.argv[4:])
     except (RuntimeError, OSError) as failed:
         text = f"diff: {failed}\n"
     written(out, text)
-    written(done, "")
 
 
 if __name__ == "__main__":

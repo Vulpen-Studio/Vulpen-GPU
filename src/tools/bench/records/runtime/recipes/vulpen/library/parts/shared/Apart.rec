@@ -1,0 +1,25 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/shared/Apart.h, a call each (src/tools/bench/bench.py).
+
+## Apart.h/Apart::ended
+a run writing nothing: "", running false
+a run writing the same again: "one\n", running false
+before any run: nothing, running false
+logged error: diff: python3 script.py wrote nothing in 0 s; run it by hand to see why
+past its time: nothing, running false
+started: nothing, running true
+the frame after: nothing, running false
+written late: nothing, running false
+written: "one\n", running false
+
+## Apart.h/Apart::start
+a program not there: python3 is not on the PATH; `: param set changes program <name>` names another
+a script not there: script script.py names no file; `: param set changes script <path>` names one
+in a view of a name: python3 is not on the PATH; `ide: param set changes program <name>` names another
+python3 script.py out/last.txt a b; running false, its folder there false
+running false
+
+## Apart.h/Apart::written
+given up: false, again: true
+the first frame: "left by the last vulpen"
+the second: nothing
+written late: "late"
