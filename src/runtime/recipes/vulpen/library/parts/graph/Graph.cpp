@@ -277,32 +277,41 @@ void Graph::cook(VP::Cook &frame) {
   frame.set(_spacing, static_cast<float>(line_spacing));
   if (room) {
     _hovered = sight().under(_pointer);
-    _hovered_more = more_under();
     hand(frame);
     curves_under(_pointer);
     _heating.weigh(frame,
                    _level.boxes(),
                    _level.shown(),
                    folder ? std::string_view(_relations->top) : std::string_view());
-    _drawing.draw(frame,
-                  {.area = *_area,
-                   .eye = _eye,
-                   .level = _level,
-                   .panes = _panes,
-                   .heating = _heating,
-                   .sight = sight(),
-                   .glyph_width = static_cast<float>(_font->font.cell.x),
-                   .interact = _interact,
-                   .layers = _layers,
-                   .manhattan = _manhattan,
-                   .hovered = _hovered,
-                   // While nothing but a corner is dragged.
-                   .corners = _hovered.box != no_box && (!_grab || _grab->corner) &&
-                              !_dragging && !_select_from,
-                   .divided = _grab && _grab->divider ? _grab->box : no_box,
-                   .swept = _select_from ? select_box(*_select_from) : VP_VIEW::Rect{},
-                   .near = _hovered_curves});
-    write_tip();
+    const Scene scene{.area = *_area,
+                      .eye = _eye,
+                      .level = _level,
+                      .panes = _panes,
+                      .heating = _heating,
+                      .sight = sight(),
+                      .glyph_width = static_cast<float>(_font->font.cell.x),
+                      .interact = _interact,
+                      .layers = _layers,
+                      .manhattan = _manhattan,
+                      .hovered = _hovered,
+                      // While nothing but a corner is dragged.
+                      .corners = _hovered.box != no_box && (!_grab || _grab->corner) &&
+                                 !_dragging && !_select_from,
+                      .divided = _grab && _grab->divider ? _grab->box : no_box,
+                      .swept = _select_from ? select_box(*_select_from) : VP_VIEW::Rect{},
+                      .near = _hovered_curves};
+    _drawing.draw(frame, scene);
+    // What lies under a menu shows no tip through it.
+    _tip->clear();
+    *_tip_place = {};
+    if (_menu_shown.empty())
+      *_tip_place = write_tip(*_tip,
+                              scene,
+                              _relations->relations,
+                              {.at = _pointer,
+                               .cell = _font->font.cell,
+                               .control = _control,
+                               .dragging = _grab || _dragging || _select_from});
     return;
   }
   _tip->clear();
@@ -1174,77 +1183,6 @@ void Graph::curves_under(glm::vec2 point) {
               _hovered_curves);
   std::erase_if(_hovered_curves,
                 [&](const auto &near) { return !_level.shows(near.second, _layers); });
-}
-
-// The box whose row for the rows past listed_room the pointer is over, while no drag goes
-// on; none for none.
-std::size_t Graph::more_under() const {
-  if (_hovered.box == no_box || _hovered.corner || _grab || _dragging || _select_from)
-    return no_box;
-  return sight().row_under(_hovered.box, _pointer) == more_row ? _hovered.box : no_box;
-}
-
-// The name or row of the box the pointer is over, whole, where the box cuts it short,
-// while no drag goes on; empty for none.
-std::string Graph::cut_under() const {
-  if (_hovered.box == no_box || _hovered.corner || _grab || _dragging || _select_from)
-    return {};
-  return cut_short(_level.boxes(),
-                   _level.placed(_hovered.box),
-                   _hovered.box,
-                   sight().row_under(_hovered.box, _pointer),
-                   _level.cell());
-}
-
-// The rows of the curve under the pointer, a row each of the curves when several share
-// the place, as a lane's do, of a box's rows past listed_room, or of its name or row cut
-// short, whole, and where they show; with control over a box's image, what control does
-// there.
-void Graph::write_tip() {
-  _tip->clear();
-  *_tip_place = {};
-  if (!_menu_shown.empty())
-    return; // what lies under the menu shows no tip through it
-  const glm::ivec2 cell(_font->font.cell);
-  if (const std::size_t at = _control ? sight().image_under(_pointer) : no_box;
-      at != no_box) {
-    const std::string &image = *_panes.image_in(_level.box(at));
-    _tip->push_back({.label = told_look(image, _panes.seen(image).zoom)});
-  } else if (sight().toggle_under(_pointer) != no_box)
-    _tip->push_back({.label = std::string(interact_param)});
-  else if (_hovered_more < _level.size() && cell.x > 0)
-    tell_more(*_tip,
-              _level.rows(_hovered_more)
-                  .subspan(_level.placed(_hovered_more).list_from +
-                               _level.placed(_hovered_more).listed,
-                           _level.placed(_hovered_more).more),
-              static_cast<std::size_t>(std::max(
-                  static_cast<std::int32_t>(_area->extent.x) / cell.x - tip_margin, 1)));
-  else if (std::string whole = cut_under(); !whole.empty())
-    _tip->push_back({.label = std::move(whole)});
-  else if (_hovered.box < _heating.weights.size() && !_hovered.corner &&
-           told(_heating.weights[_hovered.box]) && cell.x > 0)
-    tell_cost(*_tip,
-              _level.box(_hovered.box).title,
-              _heating.weights[_hovered.box],
-              static_cast<std::size_t>(std::max(
-                  static_cast<std::int32_t>(_area->extent.x) / cell.x - tip_margin, 1)));
-  else if (_hovered_curves.size() == 1)
-    tell(*_tip,
-         _level.boxes(),
-         _hovered_curves.front().second,
-         _relations->relations,
-         _level.base());
-  else
-    for (const auto &[near, end] : _hovered_curves)
-      if (std::string joined = joins(_level.boxes(), end); !joined.empty())
-        _tip->push_back({.label = std::move(joined)});
-  if (_tip->empty() || cell.y <= 0)
-    return;
-  cut_tip(*_tip,
-          static_cast<std::size_t>(
-              std::max(static_cast<std::int32_t>(_area->extent.y) / cell.y - 2, 0)));
-  *_tip_place = tip_place(*_tip, cell, _pointer, *_area);
 }
 
 void Graph::pin(VP::Call &call) {

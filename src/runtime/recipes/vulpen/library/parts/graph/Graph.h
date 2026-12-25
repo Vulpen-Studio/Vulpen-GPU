@@ -32,6 +32,7 @@
 #include "Panes.h"
 #include "Places.h"
 #include "Sight.h"
+#include "Tip.h"
 
 #include <algorithm>
 #include <cmath>
@@ -134,9 +135,6 @@ private:
   Ground ground();
   // Itself, as graph pin and graph preview read it.
   Own own();
-  void write_tip();
-  std::size_t more_under() const;
-  std::string cut_under() const;
   // The curves near enough a point on screen, where no box lies; none while a drag goes
   // on.
   void curves_under(glm::vec2 point);
@@ -200,7 +198,6 @@ private:
   VP_VIEW::Rect *_tip_place = nullptr;
   // The curves the pointer is over, by end, each with how near, the nearest first.
   std::vector<Near> _hovered_curves;
-  std::size_t _hovered_more = no_box; // a box whose row for the rest the pointer is over
   Heating _heating; // what the boxes show the cost of, and what each costs this frame
   Shown _layers = every_layer; // as its relations param names them
   bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
