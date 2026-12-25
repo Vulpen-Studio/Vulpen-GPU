@@ -724,6 +724,19 @@ bool there(const std::filesystem::path &path) {
   return std::filesystem::exists(path, unread);
 }
 
+// Whether two names lead to one file by the one entry its folder holds, as Windows and
+// macOS read spin.comp and Spin.comp: the other is then no file of its own, which a
+// rename by case alone goes back over. A hard link has an entry of each name.
+bool one_entry(const std::filesystem::path &file, const std::filesystem::path &other) {
+  std::error_code unread;
+  if (!std::filesystem::equivalent(file, other, unread))
+    return false;
+  const std::filesystem::directory_iterator entries(other.parent_path(), unread);
+  return std::ranges::none_of(entries, [&](const std::filesystem::directory_entry &each) {
+    return each.path().filename() == other.filename();
+  });
+}
+
 // Whether a copy's source is there as the copy reads it: a link as itself, and through
 // the folders the copy makes for its new path first, which may not be there yet.
 bool copied_there(const std::filesystem::path &path) {
@@ -1102,9 +1115,10 @@ void Undo::check(const Step &step, bool again) {
     check_kept(step, again ? index : step.changes.size() - 1 - index, again);
 }
 
-// A rename goes back only while its new path is there and its old one free again, as
-// now_at finds them; and redo makes a copy or a folder again only while its path is free
-// and a copy's source is there, so a redo refused leaves nothing made (A02).
+// A rename goes back only while its new path is there and its old one free again, or the
+// same file's, as now_at finds them; and redo makes a copy or a folder again only while
+// its path is free and a copy's source is there, so a redo refused leaves nothing made
+// (A02).
 void Undo::check_paths(const Step &step, bool again) {
   using ChangeKind = Step::Change::Kind;
   for (std::size_t index = 0; index < step.changes.size(); ++index) {
@@ -1119,7 +1133,9 @@ void Undo::check_paths(const Step &step, bool again) {
                : now_at(step, index, again ? change.path : change.to, again);
     const std::optional<std::filesystem::path> to =
         now_at(step, index, folder || !again ? change.path : change.to, again);
-    const bool taken = to && there(*to);
+    const bool taken =
+        to && there(*to) &&
+        !(change.kind == ChangeKind::rename && from && one_entry(*from, *to));
     const bool gone =
         from && !(change.kind == ChangeKind::copy ? copied_there(*from) : there(*from));
     if (taken || gone)
