@@ -109,6 +109,10 @@ struct Desk {
   std::uint64_t binds = 0;      // how often it was bound
   VP_VIEW::Rect docks_area{};   // the last area with size, which a fit fits in
   std::vector<Seated> laid_out; // as the docks lay them out now
+  // Of those the one framed, whose content holds the node in focus, as the last cook
+  // found it in the view as it runs, where a graph behind its find bar is a node; none
+  // for none.
+  std::optional<std::size_t> framed;
 
   // A node as the manifest writes it; none for one it does not, or while it is not read.
   const VP::Node *in_manifest(std::string_view node) const {
