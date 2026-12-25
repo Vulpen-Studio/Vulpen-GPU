@@ -109,6 +109,7 @@ void cases(Bench &bench) {
          "graph show notes.txt; selected; graph show wip; selected; graph show draw; "
          "selected; graph show inner; selected"},
         {"in a node's folder", "graph show draw/Draw.vert; selected; graph show sim"},
+        {"then home", "graph show notes.txt; key h; graph show notes.txt; arrange"},
         {"outside the view",
          "graph show ../lib/Lib.h; selected; graph show ../README.md; graph show ../lib"},
         {"shown, and then moved by hand",

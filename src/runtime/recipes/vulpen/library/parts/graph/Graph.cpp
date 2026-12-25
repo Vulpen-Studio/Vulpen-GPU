@@ -694,6 +694,7 @@ void Graph::key(VP::Cook &frame, std::string_view key) {
     frame.commands().send("focus");
   } else if (key == PanZoom::home_key) {
     _left.clear();
+    _showing.clear();
     _homing = true;
   } else if (key == leave_key) {
     leave(frame);
@@ -2003,6 +2004,7 @@ void Graph::arrange_anew(VP::FilePort &files) {
   _places.remember(_lines);
   _places.forget(_boxes);
   _laid = false;
+  _showing.clear();
   _homing = true;
   _places.keep(files);
 }
