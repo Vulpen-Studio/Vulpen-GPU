@@ -18,6 +18,7 @@
 #include "Kept.h"
 #include "List.h"
 #include "Places.h"
+#include "Room.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Chains.h"
@@ -832,129 +833,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     }
   }
 
-  // A dock hides neither half, at the ratio it kept, or at one given.
-  void show_both(Edit &edit,
-                 const std::string &split,
-                 std::optional<float> given = std::nullopt) {
-    const VP::View &view = edit.view();
-    const float kept = cut_written(view, split)->kept;
-    const float ratio = given ? *given : edit.desk.kept_ratio(view, split);
-    const bool hides = !held_param(view, split, hides_param).empty();
-    if (hides)
-      send(edit, std::format("param unset {} {}", split, hides_param));
-    if (ratio != kept)
-      send(edit, std::format("param set {} ratio {}", split, ratio));
-  }
-
-  // A param of its own holds the text, in the step of the line at hand; none unsets it.
-  // Nothing is sent where it holds that already.
-  void keep(Edit &edit, std::string_view param, const std::string &text) {
-    if (text == held_param(edit.view(), edit.desk.docking, param))
-      return;
-    send(edit,
-         text.empty()
-             ? std::format("param unset {} {}", edit.desk.docking, param)
-             : std::format("param set {} {} {}", edit.desk.docking, param, text));
-  }
-
-  // A line leaves its params saying what is so still, and finds them so, whatever a
-  // person's hand did between: a show of another panel or a typed line gives some room
-  // back without a second maximize, and once no dock it hid a half of hides one, the
-  // maximize has ended; and a panel that shows, or is gone, needs no old place.
-  void keep_current(Edit &edit) {
-    const VP::View &view = edit.view();
-    const std::string holds =
-        docks_named(edit.desk.docking, maximized_in(view, edit.desk.docking));
-    const std::string seated =
-        docks_named(edit.desk.docking, seated_in(view, edit.desk.docking));
-    std::vector<OldPlace> places = places_in(view, edit.desk.docking);
-    std::erase_if(places, [&](const OldPlace &old) {
-      const std::string bar = old.panel + std::string(bar_node);
-      return !seating_of(view, bar) || !hidden(view, bar);
-    });
-    keep(edit, maximized_param, holds);
-    keep(edit, seated_param, seated);
-    keep(edit, places_param, places_named(edit.desk.docking, places));
-  }
-
-  // The maximize ends, its docks and those seated in its room free of it.
-  void end_maximize(Edit &edit) {
-    keep(edit, maximized_param, {});
-    keep(edit, seated_param, {});
-  }
-
-  // The dock seating a panel a move or a split seated, in the room a maximize holds or
-  // not, a share of that room or of the whole, so that maximize's end moves it or leaves
-  // it: read once keep_outermost named the docks as they stay, as that may swap the one
-  // seating the panel with the outermost (F-366).
-  void hold_seated(Edit &edit, const std::string &panel, bool held) {
-    const VP::View &view = edit.view();
-    const std::optional<Seating> seating =
-        seating_of(view, panel + std::string(bar_node));
-    if (!seating)
-      return;
-    std::vector<std::string> seated = seated_in(view, edit.desk.docking);
-    std::erase(seated, seating->split);
-    if (held)
-      seated.push_back(seating->split);
-    keep(edit, seated_param, docks_named(edit.desk.docking, seated));
-  }
-
-  // After a line gave a maximize's room back, or took it again, by some docks or all,
-  // each dock seated in the room while it held moves from the place it had to the same
-  // share of the one it has now: in the room as it is while the maximize holds, else once
-  // every panel shows; with it the seams, those hidden too, and kept places inside along
-  // its axis, so a split made there keeps its halves' shares. One inside another that
-  // moves along that axis moves with it. No other seam moves, as none other is a share of
-  // the room (F-366). In before, where the line read each seam, a seam moved lay where it
-  // moves to, so no push takes it for a divider dragged into a panel's room.
-  void rescale_held(Edit &edit,
-                    const std::vector<HeldDock> &docks,
-                    bool holds,
-                    Spots *before) {
-    if (docks.empty())
-      return;
-    const VP::View &view = edit.view();
-    std::vector<std::pair<float, float>> now;
-    for (const HeldDock &dock : docks)
-      now.push_back(edit.desk.shown_place(view, dock.split, dock.along, holds));
-    const auto moves = [&](std::size_t at) {
-      return now[at] != docks[at].was && seating_of(view, docks[at].split);
-    };
-    const auto inside_moving = [&](std::size_t at) {
-      for (std::optional<Seating> up = seating_of(view, docks[at].split); up;
-           up = seating_of(view, up->split))
-        for (std::size_t other = 0; other < docks.size(); ++other)
-          if (other != at && docks[other].split == up->split &&
-              docks[other].along == docks[at].along && moves(other))
-            return true;
-      return false;
-    };
-    std::vector<OldPlace> places = places_in(view, edit.desk.docking);
-    std::vector<std::pair<std::string, float>> lines;
-    for (std::size_t at = 0; at < docks.size(); ++at) {
-      const auto [split, along, was] = docks[at];
-      if (!moves(at) || inside_moving(at) || was.second <= was.first)
-        continue;
-      Rescale rescale{.along = along, .was = was, .now = now[at]};
-      rescaled(view, split, rescale);
-      if (before)
-        for (const auto &[moved, ratio] : rescale.shown)
-          if (const auto spot = std::ranges::find(*before, moved, &Spot::split);
-              spot != before->end())
-            spot->at = ratio;
-      std::ranges::move(rescale.shown, std::back_inserter(lines));
-      std::ranges::move(rescale.kept, std::back_inserter(lines));
-      for (OldPlace &old : places)
-        if (std::ranges::find(rescale.panels, old.panel) != rescale.panels.end())
-          old.spans[along] = {rescale.moved(old.spans[along].first),
-                              rescale.moved(old.spans[along].second)};
-    }
-    for (const auto &[split, ratio] : lines)
-      send(edit, std::format("param set {} ratio {:.3f}", split, ratio));
-    keep(edit, places_param, places_named(edit.desk.docking, places));
-  }
-
   // The buttons of the docking a kind's line goes to, as the last hands them on.
   void hand_buttons() {
     const VP_VIEW::Items &shown = docking_for({}).buttons();
@@ -1425,201 +1303,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     edit.call.reply(std::format("maximized {}, the other panels given no room", panel));
   }
 
-  // The panels a line showed or moved, and those it gave room again, which hid before
-  // it, as hid names them, each show at least a cell of text where the room allows,
-  // each seam moved no further than that needs, as fit_seams says (F-366): after a show,
-  // a restore or a move gave a half room again, or a panel beside a target took part of
-  // its place, seams inside kept their place in the room, past the half's edge maybe.
-  // In the last room with size this docking seated, so a desk behind another, handed no
-  // room this frame, fits as it shows again; a docking that never had room, before a
-  // first frame or a desk added behind another, fits at the first frame it has some, by
-  // lines answering the last line that asked. A script of panel lines fits by its run's
-  // room, while log save keeps the lines fit sent, so a replay sets the same ratios
-  // (V08).
-  void fit(Edit &edit,
-           std::vector<std::string> panels,
-           std::span<const std::string> hid,
-           Spots before = {}) {
-    const VP::View &view = edit.view();
-    std::vector<Revealed> revealed;
-    for (std::string &panel : revealed_in(view, hid)) {
-      panels.push_back(panel);
-      revealed.push_back({.panel = std::move(panel), .before = before});
-    }
-    if (edit.desk.docks_area.extent.x == 0 || edit.desk.docks_area.extent.y == 0) {
-      // A line that showed, moved and revealed no panel waits for nothing, so it records
-      // nothing: where its seams lay is no later line's before (F-366).
-      if (panels.empty())
-        return;
-      // Each panel given room again gets its place back at once, by the line's own
-      // lines, as shares of the room, so a later line reads the seams as typed lines
-      // would; the share of the room a seam takes is owed until a room has size, and so
-      // is the fit, which reads the seams as they lay before the first line that asked:
-      // a panel in the way keeps a cell only once there is a room. At that frame only
-      // the panels still seated and shown are fitted, and the fit's lines answer the
-      // last line that asked (Call::asked), however many frames and lines came between:
-      // its undo step takes them while no step done since changed a view, so an undo of
-      // a show takes back its fit; the log keeps them where they run, so a replay sets
-      // the same ratios, and none where it kept that line nowhere, as an undo's answer
-      // or a replay's (F-366).
-      const auto add_once = [](std::vector<std::string> &to,
-                               std::span<const std::string> names) {
-        for (const std::string &name : names)
-          if (std::ranges::find(to, name) == to.end())
-            to.push_back(name);
-      };
-      VP::View pushed = view;
-      std::vector<std::pair<std::string, float>> ratios;
-      edit.desk.push_places(
-          pushed, revealed, shares_room, {0, 0}, ratios, &edit.later.due.owed);
-      for (const auto &[split, ratio] : ratios) {
-        send(edit, std::format("param set {} ratio {:.3f}", split, ratio));
-        add_once(edit.later.due.moved, std::span(&split, 1));
-      }
-      add_once(edit.later.due.panels, panels);
-      for (Spot &spot : before)
-        if (!spot_of(edit.later.due.before, spot.split))
-          edit.later.due.before.push_back(std::move(spot));
-      edit.later.asked = edit.call.asked();
-      return;
-    }
-    for (const auto &[split, ratio] : edit.desk.fitted(view,
-                                                       {.panels = std::move(panels),
-                                                        .revealed = std::move(revealed),
-                                                        .before = std::move(before)}))
-      send(edit, std::format("param set {} ratio {:.3f}", split, ratio));
-  }
-
-  // Where each panel named that shows lies once every panel shows, kept as a line hides
-  // it, so a show gives it that room back (F-366). Along an axis a dock seated in the
-  // room a maximize holds shares, in that room as it is, as that maximize's end moves the
-  // place with the dock.
-  void keep_places(Edit &edit, std::span<const std::string> panels) {
-    const VP::View &view = edit.view();
-    std::vector<OldPlace> places = places_in(view, edit.desk.docking);
-    const auto shows = [&](std::string_view panel) {
-      const std::string bar = std::string(panel) + std::string(bar_node);
-      return seating_of(view, bar) && !hidden(view, bar);
-    };
-    std::erase_if(places, [&](const OldPlace &old) {
-      return std::ranges::find(panels, old.panel) != panels.end() && shows(old.panel);
-    });
-    for (const std::string &panel : panels)
-      if (shows(panel)) {
-        const std::string bar = panel + std::string(bar_node);
-        places.push_back(
-            {.panel = panel,
-             .spans = {
-                 edit.desk.shown_place(view, bar, 0, edit.desk.held_along(view, bar, 0)),
-                 edit.desk.shown_place(
-                     view, bar, 1, edit.desk.held_along(view, bar, 1))}});
-      }
-    keep(edit, places_param, places_named(edit.desk.docking, places));
-  }
-
-  // A panel closed, moved, or new under a name one had, gets no place a hide kept for
-  // what was there, so a show gives it the room it has, as at its close, not an older
-  // one (F-366).
-  void forget_place(Edit &edit, std::string_view panel) {
-    std::vector<OldPlace> places = places_in(edit.view(), edit.desk.docking);
-    if (std::erase_if(places, [&](const OldPlace &old) { return old.panel == panel; }) >
-        0)
-      keep(edit, places_param, places_named(edit.desk.docking, places));
-  }
-
-  // After a line seated a panel beside a target, its dock's seam where its place ends,
-  // the panels under that place alone give it the room, as they give a shown panel its
-  // own back (push_side): one it covers in part gives that part, one it covers whole, or
-  // but for least_left, moves past it at its size, to half of the room left there, which
-  // the next one gives (moved_past), and every other panel keeps its size (F-366). What
-  // hides beside it gives way too (clear_hidden). The fit then gives each panel it moved
-  // a cell.
-  void make_room(Edit &edit, const std::string &panel) {
-    const VP::View &view = edit.view();
-    const std::string bar = panel + std::string(bar_node);
-    const std::optional<Seating> seating = seating_of(view, bar);
-    if (!seating || !connected(view, seating->split, whole_port))
-      return fit(edit, {panel}, {});
-    const std::string &split = seating->split;
-    const glm::length_t along = cut_written(view, split)->along;
-    // As the desk lay without the panel: the target in all of its dock's place.
-    VP::View without = view;
-    set_ratio(without, split, seating->half == 0 ? 0.0f : 1.0f);
-    Spots before = edit.desk.spots_of(without);
-    clear_hidden(edit, *seating, along);
-    const std::size_t side = 1 - seating->half; // the panel's end its seam is at
-    const bool sized =
-        edit.desk.docks_area.extent.x > 0 && edit.desk.docks_area.extent.y > 0;
-    VP::View pushed = edit.view();
-    std::vector<std::pair<std::string, float>> ratios;
-    push_side(pushed,
-              bar,
-              {along, side},
-              seating->ratio,
-              before,
-              sized ? edit.desk.docks_area : shares_room,
-              sized ? edit.desk.font->font.cell : glm::uvec2{0, 0},
-              {cut_written, set_ratio},
-              ratios,
-              sized ? nullptr : &edit.later.due.owed,
-              moved_past(edit.view(), bar, {along, side}, seating->ratio, before));
-    for (const auto &[moved, ratio] : ratios) {
-      send(edit, std::format("param set {} ratio {:.3f}", moved, ratio));
-      if (!sized &&
-          std::ranges::find(edit.later.due.moved, moved) == edit.later.due.moved.end())
-        edit.later.due.moved.push_back(moved);
-    }
-    fit(edit, {panel}, {}, std::move(before));
-  }
-
-  // What hides in the half beside a panel a line seated there: the ratio each dock keeps
-  // and the place each hidden panel had, moved clear of the panel's place, as far as it
-  // is long where that covers them whole, so a show gives the panel back its size. One
-  // it covers in part moves as far as it covers, but gives that part while a maximize
-  // holds, whose end shows them all at once, as if they showed as the line ran (F-366).
-  void clear_hidden(Edit &edit, const Seating &seated, glm::length_t along) {
-    const VP::View &view = edit.view();
-    const auto [low, high] = place_now(view, seated.split, along);
-    const float edge = seated.ratio;
-    const bool first = seated.half == 0;
-    const float past = first ? edge - low : edge - high; // the way the panel pushes
-    const bool all_at_once = edit.desk.maximize_holds(view);
-    // How much of what ends at a point past the panel's place it leaves.
-    const auto left = [&](float at) { return first ? at - edge : edge - at; };
-    Spots docks;
-    std::vector<std::string> panels;
-    if (const VP::Connection *const other =
-            connection_from(view, seated.split, half_ports[1 - seated.half]))
-      for (const VP::Endpoint &to : other->to)
-        if (to.port == area_port) {
-          spots_in(view, to.node, whole_place, cut_written, docks);
-          panels_in(view, to.node, panels);
-        }
-    std::vector<std::string> lines;
-    for (const Spot &dock : docks)
-      if (const Cut cut = *cut_written(view, dock.split);
-          !dock.cuts && both_show(cut.kept) && left(cut.kept) <= least_left &&
-          cut.along == along)
-        lines.push_back(std::format("param set {} ratio {:.3f}",
-                                    dock.split,
-                                    share_in({0.0f, 1.0f}, cut.kept + past)));
-    std::vector<OldPlace> places = places_in(view, edit.desk.docking);
-    for (OldPlace &old : places) {
-      auto &[from, to] = old.spans[along];
-      float &near = first ? from : to; // its end at the panel, and the other
-      float &far = first ? to : from;
-      if (left(near) >= 0.0f || std::ranges::find(panels, old.panel) == panels.end())
-        continue;
-      const bool whole = left(far) <= least_left;
-      const float moves = whole ? past : all_at_once ? 0.0f : edge - near;
-      far = std::clamp(far + moves, low, high);
-      near = whole ? near + past : edge;
-    }
-    for (const std::string &line : lines)
-      send(edit, line);
-    keep(edit, places_param, places_named(edit.desk.docking, places));
-  }
-
   // The dock seating the panel gives its half no room, or, when its other half shows
   // nothing either, the dock's own dock gives the dock none, and so up, so nothing
   // hidden keeps a seam. A panel holding an editor the docking part added, which holds
@@ -1897,29 +1580,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       }
     }
     give_back_hiding(edit, way, docks);
-  }
-
-  // A panel given all the room, as a maximize or hiding each other panel gives it, hides
-  // as the x on its tab asks: the docks above it give the others back the room they had,
-  // as a second maximize does, and the one seating it hides its half; the docks seated in
-  // the room a maximize held move as its restore moves them; each panel then keeps a cell
-  // as a show keeps it.
-  void give_back_hiding(Edit &edit,
-                        std::span<const Seating> way,
-                        const std::vector<HeldDock> &docks) {
-    const VP::View &view = edit.view();
-    const std::vector<std::string> hid =
-        hidden_in(view, edit.desk.outermost_of(view).split);
-    Spots before = edit.desk.spots_of(view);
-    std::vector<std::string> given = maximized_in(view, edit.desk.docking);
-    std::ranges::transform(way.subspan(1), std::back_inserter(given), &Seating::split);
-    std::erase(given, way.front().split);
-    send(edit, edit.desk.hides_line(way.front().split, way.front().half));
-    for (const std::string &split : given)
-      show_both(edit, split);
-    rescale_held(edit, docks, false, &before);
-    end_maximize(edit);
-    fit(edit, {}, hid, std::move(before));
   }
 
   // Every dock above the panel gives its half room again, at the ratio it kept; but a
@@ -2635,17 +2295,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
               .count = _given.count + 1,
               .after = _cooks};
     _seats->grab = _given;
-  }
-
-  // The share of its room a dock's first half takes as a panel moves beside a target: as
-  // the line's last word gives the one moved, else as ratio_beside has it.
-  float ratio_for(const Edit &edit,
-                  const VP::View &view,
-                  std::string_view target,
-                  std::string_view side) {
-    if (!edit.share)
-      return ratio_beside(view, target, side);
-    return side == "left" || side == "top" ? *edit.share : 1.0f - *edit.share;
   }
 
   // The lines that put what the panels beside a panel hold where it is now, from that
@@ -3553,33 +3202,6 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         std::string_view(to.node).substr(0, to.node.rfind('.'));
     connection.name = free_name(edit, short_name(seated));
     connect(edit, connection);
-  }
-
-  // The name wanted, or with a number after it while a connection has it; a nested
-  // docking's named for the node it sits in too, as cli.graph-tabs inside ide.desks.cli,
-  // so the connections of two nodes' dockings never meet, as two desks'.
-  std::string free_name(Edit &edit, std::string_view wanted) const {
-    const VP::View &view = edit.view();
-    const std::string base =
-        edit.desk.nested() ? std::format("{}.{}", short_name(edit.desk.parent), wanted)
-                           : std::string(wanted);
-    std::string name = base;
-    for (std::size_t count = 2; named(view, name); ++count)
-      name = std::format("{}-{}", base, count);
-    return name;
-  }
-
-  void connect(Edit &edit, const VP::Connection &connection) {
-    std::string line =
-        std::format("connect {} {}", connection.name, connection.from.text());
-    for (const VP::Endpoint &to : connection.to)
-      line += ' ' + to.text();
-    send(edit, line);
-  }
-
-  // Each line on its own view, whichever view the line that ran the command addressed.
-  void send(Edit &edit, std::string_view line) {
-    edit.call.commands().send(std::format("{}: {}", edit.desk.view_name, line));
   }
 
   VP::Command _move;
