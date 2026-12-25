@@ -1296,8 +1296,12 @@ void Edits::command(Call &call) {
       const bool param = edits[index].change == param_set;
       if (param || edits[index].change == connect_ports)
         _views.check(address, named_by(param, edited, arguments));
-      if (edits[index].change == view_close)
+      if (edits[index].change == view_close) {
+        // Asked before let_go puts files back, as replace, which asks it too, comes
+        // after.
+        _views.unfolds(edited);
         let_go(arguments.front(), edits[index].usage == close_force);
+      }
       said = edits[index].said(*found, edited, arguments);
     }
   _views.replace(address, std::move(edited));
@@ -1313,7 +1317,7 @@ void Edits::command(Call &call) {
 // editor's changes, as quit refuses (A02), and a project only as its last view save left
 // it: view close refuses, naming them, so a close never loses work by a slip, and
 // view close force goes on, a project's files put back first. Called once the close is
-// known to be one, so a refused one puts nothing back.
+// known to be one the views take, so a refused one puts nothing back.
 void Edits::let_go(std::string_view view, bool force) {
   if (force)
     return _views.put_back(view);
