@@ -340,236 +340,6 @@ const std::string &Graph::name() const {
   return _name;
 }
 
-// The image goes into the pins pins_for names, or, kept there already, shows again, each
-// by the param set line of the pins part, so a save and the desk's file keep them (V06,
-// V08), and the output panel holding them shows, as open shows a picture it opens.
-// Refused for one no node of the view shown makes, naming the line that lists them.
-void Graph::pin(VP::Call &call) {
-  const std::string image(call.arguments().front());
-  if (_pins.empty())
-    throw std::runtime_error("this graph keeps no pins: it is in no desk's panel");
-  const std::string_view shown = showing(call);
-  if (!makes(call, shown, image))
-    throw std::runtime_error(
-        std::format("{} is no image a node of {} makes; info <node> lists a node's ports",
-                    image,
-                    VP::view_said(shown)));
-  const VP::View *const own = call.view(_view);
-  const std::string pins = own ? pins_for(*own, image) : _pins;
-  const auto node = own ? std::ranges::find(own->nodes, pins, &VP::Node::name)
-                        : std::vector<VP::Node>::const_iterator();
-  std::vector<std::string> held = own && node != own->nodes.end()
-                                      ? split_names(param_value(*node, holds_param))
-                                      : std::vector<std::string>();
-  if (std::ranges::find(held, image) == held.end()) {
-    held.push_back(image);
-    call.commands().send(std::format(
-        "{}: param set {} {} {}", _view, pins, holds_param, joined_names(held)));
-  }
-  call.commands().send(
-      std::format("{}: param set {} {} {}", _view, pins, shown_param, image));
-  call.commands().send(std::format("{}: panel show {}", _view, pins));
-  call.reply(std::format("pinned {} in the output panel", image));
-}
-
-// The pins of the desk keeping the image, else the first holding none, as an output
-// panel split beside itself or its plus leaves them for a pin, else the desk's own.
-std::string Graph::pins_for(const VP::View &own, std::string_view image) const {
-  const std::string desk = _pins.substr(0, _pins.rfind('.') + 1);
-  std::string empty;
-  for (const VP::Node &node : own.nodes) {
-    if (node.recipe != pins_recipe || !node.name.starts_with(desk))
-      continue;
-    const std::vector<std::string> kept = split_names(param_value(node, holds_param));
-    if (std::ranges::find(kept, image) != kept.end())
-      return node.name;
-    if (kept.empty() && empty.empty() && node.name != _pins)
-      empty = node.name;
-  }
-  return empty.empty() ? _pins : empty;
-}
-
-// The box shows the image in place of another it shows, its node's or a node's inside
-// it, or, shown already, none,
-// by the param set line of the graph's previews, so a save and the desk's file keep it
-// (V06, V08): a box shows none until asked, as an image costs a pass a frame. Refused
-// for an image of the view the graph runs in, whose own connections take its images, so
-// the engine hands it none.
-void Graph::preview(VP::Call &call) {
-  if (call.arguments().front().find('/') != std::string_view::npos)
-    return preview_code(call);
-  const std::string image(call.arguments().front());
-  if (call.arguments().size() > 1)
-    throw std::runtime_error(std::format("{} is an image; rows go with a file of a node, "
-                                         "as graph preview tone/Tone.comp 3-8",
-                                         image));
-  const std::string_view shown = showing(call);
-  const std::string_view named = VP::view_said(shown);
-  if (shown == _view)
-    throw std::runtime_error(std::format(
-        "the graph runs in {}, whose images only its own connections take; a box shows "
-        "another view's, as the output panel does",
-        named));
-  if (!makes(call, shown, image))
-    throw std::runtime_error(
-        std::format("{} is no image a node of {} makes; info <node> lists a node's ports",
-                    image,
-                    named));
-  // One a box at a time: the box of the level shown holding the node, or the node's own,
-  // as at another level.
-  const std::size_t at = _level.holding(VP::port_node(image));
-  const std::string_view box =
-      at == no_box ? VP::port_node(image) : std::string_view(_level.box(at).name);
-  const std::vector<std::string> asked = previews_now(call);
-  const bool hides = std::ranges::find(asked, image) != asked.end();
-  std::vector<std::string> previewed;
-  for (const std::string &each : asked)
-    if (!VP::within(entry_node(each), box))
-      previewed.push_back(each);
-  if (!hides)
-    previewed.push_back(image);
-  else
-    _panes.fill(image); // shown again, it fills its box whole
-  send_previews(call.commands(), previewed);
-  call.reply(hides ? std::format("hid {} behind {}'s rows", image, box)
-                   : std::format("showed {} behind {}'s rows", image, box));
-}
-
-// A file of a node of the view shown, by its path as file_in_view reads it, as a menu
-// names it from where the prompt is: its rows behind its box's own, those a range names
-// or from its first, in place of what the box showed, an image or code, one a box. Shown
-// already and given no range, it hides them again; given one, it shows those rows, and a
-// range past the file's last row is refused (A02). The path counts from the folder of
-// the view shown, also while the graph shows a folder of it, as graph show went there:
-// its boxes are then the folder's files, so the node is the view's, whose box shows the
-// rows a level up. A file beside the manifest is the top node's, root's.
-void Graph::preview_code(VP::Call &call) {
-  const std::span<const std::string_view> words = call.arguments();
-  const VP::View *const view = call.view(showing(call));
-  if (!view || view->file.empty())
-    throw std::runtime_error(std::format(
-        "{} is no file of a node: the graph shows no view with a folder", words.front()));
-  const std::filesystem::path folder = view->file.parent_path();
-  const std::string file = file_in_view(call, folder, words.front());
-  const std::string node = node_of_file(file);
-  if ((node == VP::top_node && !VP::is_top(*view, node)) ||
-      std::ranges::none_of(view->nodes,
-                           [&](const VP::Node &each) { return each.name == node; }))
-    throw std::runtime_error(std::format(
-        "{} is no file of a node: a node's files are in its folder, as tone/Tone.comp",
-        words.front()));
-  std::string entry = file;
-  if (words.size() > 1) {
-    const RowRange range = range_of(words[1]);
-    if (const std::size_t rows = row_count(call.files().read(
-            (std::filesystem::absolute(folder) / file).lexically_normal().string()));
-        range.first > rows)
-      throw std::runtime_error(std::format(
-          "{} has {} rows, so {} shows none of them", words.front(), rows, words[1]));
-    std::format_to(
-        std::back_inserter(entry), "{}{}-{}", range_mark, range.first, range.last);
-  }
-  const std::size_t at = _level.holding(node);
-  const std::string_view box =
-      at == no_box ? std::string_view(node) : std::string_view(_level.box(at).name);
-  const std::vector<std::string> asked = previews_now(call);
-  const bool hides =
-      words.size() == 1 && std::ranges::any_of(asked, [&](const std::string &each) {
-        return file_entry(each).first == file;
-      });
-  std::vector<std::string> previewed;
-  for (const std::string &each : asked)
-    if (!VP::within(entry_node(each), box))
-      previewed.push_back(each);
-  if (!hides)
-    previewed.push_back(entry);
-  send_previews(call.commands(), previewed);
-  call.reply(hides ? std::format("hid {}'s rows behind {}'s", file, box)
-                   : std::format("showed {} behind {}'s rows", entry, box));
-}
-
-// A file a line names, as its path from the view's folder, as entry_path names it: given
-// from the folder the line was typed at, as a menu names it from where the prompt is and
-// open reads it, from the view's folder, or from where vulpen started; throws where the
-// view's folder holds no such file.
-std::string Graph::file_in_view(VP::Call &call,
-                                const std::filesystem::path &folder,
-                                std::string_view word) const {
-  const std::filesystem::path base = std::filesystem::absolute(folder).lexically_normal();
-  const std::filesystem::path given(word);
-  for (const std::filesystem::path &whole :
-       {std::filesystem::path(call.resolved(word)).lexically_normal(),
-        (base / given).lexically_normal(),
-        std::filesystem::absolute(given).lexically_normal()}) {
-    const std::filesystem::path inside = whole.lexically_relative(base);
-    if (inside.empty() || *inside.begin() == "..")
-      continue;
-    const std::vector<std::string> names =
-        call.files().list(whole.parent_path().string());
-    if (std::ranges::find(names, whole.filename().string()) != names.end())
-      return entry_path(inside);
-  }
-  throw std::runtime_error(
-      std::format("{} is no file in the folder of {}", word, base.generic_string()));
-}
-
-// The previews param as the line finds it, as the lines before it left it, those of its
-// own frame too, as the param reaches the graph only at the next frame's bind (C02).
-std::vector<std::string> Graph::previews_now(VP::Call &call) const {
-  const VP::View *const own = call.view(_view);
-  return own ? split_names(VP::unquoted(held_param(*own, _name, previews_param)))
-             : _panes.entries();
-}
-
-// The view the graph shows as a line runs, as its cook finds it, so a line before its
-// first cook, as a script's before any frame, acts on the view its desk is for.
-std::string_view Graph::showing(VP::Call &call) const {
-  return desk_view([&](std::string_view name) { return call.view(name); },
-                   _project,
-                   call.commands().current(),
-                   _level.shown());
-}
-
-// Whether a node of the view shown makes an image, by node.port: from that view's ports
-// as the line runs, while the line addresses it, as the terminal of the graph's desk
-// does, so a script's line before any frame and one beside a hidden graph find what a
-// node makes now; else as the graph's last cook read them.
-bool Graph::makes(VP::Call &call, std::string_view shown, std::string_view image) const {
-  if (call.view(shown) != &call.view())
-    return _panes.makes(image);
-  const std::string_view node = VP::port_node(image);
-  return node.size() < image.size() &&
-         std::ranges::any_of(call.ports(), [&](const VP::NodePort &port) {
-           return port.kind == "image" && port.writes && port.node == node &&
-                  port.name == image.substr(node.size() + 1);
-         });
-}
-
-// The param set line of the graph's previews, or its unset for none, so a save and the
-// desk's file keep them (V06, V08), in quotes where a path holds a blank, so param set
-// reads them as one word, as bind and previews_now read them back without them (F-237).
-// The box interact names takes the pointer only over
-// its image: left showing none, interact is unset too, so an image shown there later
-// does not take the pointer at once.
-void Graph::send_previews(VP::CommandPort &commands,
-                          const std::vector<std::string> &previewed) const {
-  commands.send(previewed.empty()
-                    ? std::format("{}: param unset {} {}", _view, _name, previews_param)
-                    : std::format("{}: param set {} {} {}",
-                                  _view,
-                                  _name,
-                                  previews_param,
-                                  VP::quoted(joined_names(previewed))));
-  if (_interact.empty())
-    return;
-  const auto shown = std::ranges::find_if(previewed, [&](const std::string &entry) {
-    return VP::within(entry_node(entry), _interact);
-  });
-  if (shown == previewed.end() ||
-      (shown->find('/') != std::string::npos && !_panes.drawn_alone(*shown)))
-    commands.send(std::format("{}: param unset {} {}", _view, _name, interact_param));
-}
-
 // What the graph shows, whichever view its line addressed, as its button sends it.
 void Graph::arrange(VP::Call &call) {
   arrange_anew(call.files());
@@ -1763,7 +1533,7 @@ void Graph::follow_panes(VP::Cook &frame) {
     _interact = interact;
   }
   if (std::optional<std::vector<std::string>> entries = _panes.follow(carried)) {
-    send_previews(frame.commands(), *entries);
+    send_previews(frame.commands(), own(), *entries);
     _panes.name(*std::move(entries));
     _level.lay_anew();
   }
@@ -1917,6 +1687,18 @@ void Graph::write_tip() {
           static_cast<std::size_t>(
               std::max(static_cast<std::int32_t>(_area->extent.y) / cell.y - 2, 0)));
   *_tip_place = tip_place(*_tip, cell, _pointer, *_area);
+}
+
+void Graph::pin(VP::Call &call) {
+  pin_image(call, own());
+}
+
+void Graph::preview(VP::Call &call) {
+  preview_image(call, own());
+}
+
+Own Graph::own() {
+  return {_view, _name, _project, _pins, _interact, _level, _panes};
 }
 
 Sight Graph::sight() const {

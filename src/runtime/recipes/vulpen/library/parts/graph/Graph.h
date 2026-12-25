@@ -22,6 +22,7 @@
 #include "Eye.h"
 #include "Heat.h"
 #include "Hover.h"
+#include "Images.h"
 #include "Layers.h"
 #include "Layout.h"
 #include "Level.h"
@@ -148,25 +149,18 @@ private:
   void cd_terminal(VP::Call &call, std::string_view terminal);
   void show_path(VP::Call &call) override;
   void pin(VP::Call &call) override;
-  std::string pins_for(const VP::View &own, std::string_view image) const;
   void preview(VP::Call &call) override;
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const;
   void place(const VP::View *edited, const VP::View *flat);
   void follow_panes(VP::Cook &frame);
   void preview_code(VP::Call &call);
-  std::string file_in_view(VP::Call &call,
-                           const std::filesystem::path &folder,
-                           std::string_view word) const;
-  std::vector<std::string> previews_now(VP::Call &call) const;
-  std::string_view showing(VP::Call &call) const;
-  bool makes(VP::Call &call, std::string_view shown, std::string_view image) const;
-  void send_previews(VP::CommandPort &commands,
-                     const std::vector<std::string> &previewed) const;
   bool on_interacting(glm::vec2 point) const;
   void hand(VP::Cook &frame);
   void pan_image(glm::vec2 to);
   // Where what the level shows lies on screen, as the eye is now.
   Sight sight() const;
+  // Itself, as graph pin and graph preview read it.
+  Own own();
   void write_tip();
   std::size_t more_under() const;
   std::string cut_under() const;
