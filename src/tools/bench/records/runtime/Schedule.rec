@@ -49,7 +49,8 @@ engine2 counting its own, connections listed from the end: node land: waits, "is
 engine2 counting its own, connections listed from the end: port cells.camera: buffer read Camera
 engine2 counting its own, connections listed from the end: port cells.cells: buffer read Cell, joined
 engine2 counting its own, connections listed from the end: port cells.depth: image written DepthWrite
-engine2 counting its own, connections listed from the end: port cells.out_color: image written -
+engine2 counting its own, connections listed from the end: port cells.light: buffer read Light
+engine2 counting its own, connections listed from the end: port cells.pixel: image written -
 engine2 counting its own, connections listed from the end: port engine.frames_per_generation: value read uint, joined
 engine2 counting its own, connections listed from the end: port engine.generations: value read -
 engine2 counting its own, connections listed from the end: port engine2.cell_a: buffer written Cell
@@ -73,7 +74,8 @@ engine2 not built either: node land: waits, "is not built yet: the live build bu
 engine2 not built either: port cells.camera: buffer read Camera
 engine2 not built either: port cells.cells: buffer read Cell, joined
 engine2 not built either: port cells.depth: image written DepthWrite
-engine2 not built either: port cells.out_color: image written -
+engine2 not built either: port cells.light: buffer read Light
+engine2 not built either: port cells.pixel: image written -
 engine2 not built either: port engine.frames_per_generation: value read uint, joined
 engine2 not built either: port engine.generations: value read -
 engine2 not built either: three frames -> done
@@ -84,7 +86,8 @@ node land: waits, "is not built yet: the live build builds it, and says why if i
 port cells.camera: buffer read Camera
 port cells.cells: buffer read Cell, joined
 port cells.depth: image written DepthWrite
-port cells.out_color: image written -
+port cells.light: buffer read Light
+port cells.pixel: image written -
 port engine.frames_per_generation: value read uint, joined
 port engine.generations: value read -
 port engine2.frames_per_generation: value read uint, joined
@@ -598,19 +601,25 @@ wave 2 node set probe log=warn: {mem} wave: keeps values and what it holds
 wave 2 node set probe log=warn: {nod} wave: stays as bound
 
 ## Schedule.cpp/every project
-projects/life/view.vlp: a schedule, ok true, 5 nodes
+projects/life/view.vlp: a schedule, ok true, 7 nodes
 projects/life/view.vlp: after them, node camera: cooks true, runs false
 projects/life/view.vlp: after them, node cells: cooks false, runs true
 projects/life/view.vlp: after them, node engine: cooks true, runs true
+projects/life/view.vlp: after them, node lamp: cooks false, runs true
 projects/life/view.vlp: after them, node seed-cells: cooks true, runs true
+projects/life/view.vlp: after them, node sky: cooks false, runs true
 projects/life/view.vlp: after them, node sphere: cooks false, runs true
 projects/life/view.vlp: node camera: cooks false, runs false
 projects/life/view.vlp: node cells: cooks false, runs true
 projects/life/view.vlp: node engine: cooks false, runs true
+projects/life/view.vlp: node lamp: cooks false, runs true
 projects/life/view.vlp: node seed-cells: cooks false, runs true
+projects/life/view.vlp: node sky: cooks false, runs true
 projects/life/view.vlp: node sphere: cooks false, runs true
+projects/life/view.vlp: pass dispatch of 1 groups, reads 0, writes 1
 projects/life/view.vlp: pass dispatch of 1536 groups, reads 0, writes 1
 projects/life/view.vlp: pass dispatch of 1536 groups, reads 3, writes 3
+projects/life/view.vlp: pass draw of 3 vertices, 1 instances, into the window
 projects/life/view.vlp: pass draw of 30 vertices, counted instances, into the window
 projects/life/view.vlp: pass draw of 36864 vertices, 1 instances, into the window
 projects/life/view.vlp: port camera.camera: buffer written -, joined
@@ -628,7 +637,8 @@ projects/life/view.vlp: port camera.up: value read vec3, joined
 projects/life/view.vlp: port cells.camera: buffer read Camera, joined
 projects/life/view.vlp: port cells.cells: buffer read Cell, joined
 projects/life/view.vlp: port cells.depth: image written DepthWrite
-projects/life/view.vlp: port cells.out_color: image written -
+projects/life/view.vlp: port cells.light: buffer read Light, joined
+projects/life/view.vlp: port cells.pixel: image written -
 projects/life/view.vlp: port engine.cell_a: buffer written Cell
 projects/life/view.vlp: port engine.cell_b: buffer written Cell
 projects/life/view.vlp: port engine.cells: buffer written Cell, joined
@@ -636,13 +646,21 @@ projects/life/view.vlp: port engine.face_side: value read uint, joined
 projects/life/view.vlp: port engine.frames_per_generation: value read uint, joined
 projects/life/view.vlp: port engine.generations: value read -
 projects/life/view.vlp: port engine.seeded: buffer read Cell, joined
+projects/life/view.vlp: port lamp.color: value read vec3, joined
+projects/life/view.vlp: port lamp.high: value read float, joined
+projects/life/view.vlp: port lamp.light: buffer written Light, joined
 projects/life/view.vlp: port seed-cells.alive_percent: value read uint, joined
 projects/life/view.vlp: port seed-cells.seed: value read uint, joined
 projects/life/view.vlp: port seed-cells.seeded: buffer written Cell, joined
+projects/life/view.vlp: port sky.camera: buffer read Camera, joined
+projects/life/view.vlp: port sky.depth: image written DepthTest
+projects/life/view.vlp: port sky.light: buffer read Light, joined
+projects/life/view.vlp: port sky.pixel: image written -
 projects/life/view.vlp: port sphere.camera: buffer read Camera, joined
+projects/life/view.vlp: port sphere.color: value read vec3, joined
 projects/life/view.vlp: port sphere.depth: image written DepthWrite
+projects/life/view.vlp: port sphere.light: buffer read Light, joined
 projects/life/view.vlp: port sphere.pixel: image written -
-projects/life/view.vlp: port sphere.tint: value read vec4, joined
 projects/life/view.vlp: three frames -> done
 projects/ray-cubes/view.vlp: a schedule, ok true, 27 nodes
 projects/ray-cubes/view.vlp: after them, node bounce1.reflect: cooks false, runs true

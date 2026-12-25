@@ -32,9 +32,6 @@ uint total_cells = uint(cube_faces) * face_cells;
 bool invocation_in_bounds = global_id_x < total_cells;
 uint index = invocation_in_bounds ? global_id_x : 0u;
 
-const vec4 white = vec4(1.0, 1.0, 1.0, 1.0);
-const vec4 grey = vec4(0.5, 0.5, 0.5, 1.0);
-
 // A cell's side, of a face that spans -1 to 1.
 float size_alive = 2.0 / float(face_side);
 const float size_dead = 0.0;
@@ -49,7 +46,6 @@ vec3 face_position(uint cell_index) {
 vec4 in_pos = vec4(face_position(index), 0.0);
 vec4 in_pos_on = vec4(in_pos.xyz, size_alive);
 vec4 in_pos_off = vec4(in_pos.xyz, size_dead);
-vec4 in_color = cell_in.at[index].color;
 ivec4 in_states = cell_in.at[index].states;
 
 ivec4 set_state(int _alive) {
@@ -94,24 +90,20 @@ bool live(int neighbours) {
   return (alive_cell && (neighbours == 3 || neighbours == 2)) ||
          (dead_cell && neighbours == 3);
 }
-bool die(int neighbours) {
-  return (alive_cell && (neighbours < 2 || neighbours > 3));
-}
 
 // Conway's rules: a cell alive with two or three alive neighbours lives on, a dead one
 // with three comes alive, an alive one with fewer or more dies, and the rest stay dead.
 void simulate(out Cell cell) {
   int neighbours = cycle_neighbours();
-  cell = live(neighbours) ? Cell(in_pos_on, white, set_state(alive))
-       : die(neighbours)  ? Cell(in_pos_off, grey, set_state(dead))
-                          : Cell(in_pos_off, in_color, set_state(dead));
+  cell = live(neighbours) ? Cell(in_pos_on, set_state(alive))
+                          : Cell(in_pos_off, set_state(dead));
 }
 
 // The cells start from seed-cells' cells, each at its place on the cube.
 void sow(out Cell cell) {
   Cell seeded = pass.seeded.at[index];
   bool seeded_alive = seeded.states.x == alive;
-  cell = Cell(seeded_alive ? in_pos_on : in_pos_off, seeded.color, seeded.states);
+  cell = Cell(seeded_alive ? in_pos_on : in_pos_off, seeded.states);
 }
 
 // Only a frame that steps the cells, or starts them again, writes them; the others leave

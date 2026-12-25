@@ -1,0 +1,16 @@
+// The light the sphere gives, written once for all it reaches: the sphere itself, the
+// cells standing on it and the air round it.
+#include "baseclasses/GpuLayout.glsl"
+#include "contracts/Light.glsl"
+
+layout(local_size_x = 1) in; // one lamp
+
+layout(set = 1, binding = 0) uniform Pass {
+  vec3 color;      // a param: how bright it is where it shows whole, white being about 1
+  float high;      // a param: how high the air round the sphere glows, of its radius
+  LightsOut light; // a connection: to sphere, cells and sky
+} pass;
+
+void main() {
+  pass.light.at[0] = Light(vec4(pass.color, pass.high));
+}

@@ -10,9 +10,6 @@ layout(set = 1, binding = 0) uniform Pass {
   CellsOut seeded;    // a connection: the cells the engine starts from, a cell an invocation
 } pass;
 
-const vec4 white = vec4(1.0, 1.0, 1.0, 1.0);
-const vec4 grey = vec4(0.5, 0.5, 0.5, 1.0);
-
 uint hash_u32(uint x) {
   x ^= x >> 16;
   x *= 0x7feb352du;
@@ -33,7 +30,6 @@ void main() {
 
   Cell seeded;
   seeded.position = vec4(0.0);
-  seeded.color = is_alive ? white : grey;
   seeded.states = ivec4(is_alive ? alive : dead, 0, 0, 0);
 
   pass.seeded.at[index] = seeded;

@@ -1,32 +1,26 @@
 #include "baseclasses/GpuLayout.glsl"
 #include "contracts/Camera.glsl"
 #include "contracts/Cell.glsl"
+#include "contracts/Light.glsl"
 #include "shared/Cube.glsl"
-#include "shared/Light.glsl"
+#include "shared/View.glsl"
 
 layout(set = 1, binding = 0) uniform Pass {
   Cells cells;      // a connection: the engine's, an instance each, as instance_count counts
   Cameras camera;   // a connection: the eye the sphere is seen from, which a drag turns
+  Lights light;     // a connection: lamp's, which the sphere gives
   DepthWrite depth; // a cube hides what lies behind it, the sphere and the other cubes
 } pass;
 
-layout(location = 0) flat out vec3 normal; // one a side, so each side shows flat
-layout(location = 1) out vec3 to_eye;
-layout(location = 2) flat out vec3 to_light;
-layout(location = 3) flat out vec4 color;
+// Each in the camera's frame, x right, y up the picture, z ahead.
+layout(location = 0) flat out vec3 normal;  // one a side, so each side shows flat
+layout(location = 1) out vec3 way;          // from the eye
+layout(location = 2) flat out vec3 outward; // the sphere's normal where the cube stands
+layout(location = 3) out float height;      // 0 at the cube's foot, 1 at its top
+layout(location = 4) flat out vec3 middle;  // the sphere's
+layout(location = 5) flat out vec4 light;
 
 const float gap = 0.1; // of a cell's side, left open toward the next
-
-// A point as the camera sees it, square in the middle of any window, its depth counted
-// from the camera's near, as the mesh part projects its corners.
-vec4 seen(vec3 at, Camera camera) {
-  const vec3 from = at - camera.eye.xyz;
-  const vec3 view = vec3(
-      dot(from, camera.right.xyz), dot(from, camera.up.xyz), dot(from, camera.ahead.xyz));
-  const vec2 size = vec2(frame.resolution);
-  const vec2 lens = camera.ahead.w * min(size.yx / size, vec2(1.0));
-  return vec4(view.x * lens.x, -view.y * lens.y, view.z - camera.right.w, view.z);
-}
 
 // A corner of one of a cube's five sides that can show, 0 to 1 across the cell (x, y)
 // and up it (z): side 0 is the top, 1 to 4 its walls; its bottom lies on the sphere,
@@ -54,30 +48,35 @@ void main() {
   const Camera camera = pass.camera.at[0];
   if (c.states.x != alive) {
     normal = vec3(0.0);
-    to_eye = vec3(0.0);
-    to_light = vec3(0.0);
-    color = vec4(0.0);
+    way = vec3(0.0);
+    outward = vec3(0.0);
+    height = 0.0;
+    middle = vec3(0.0);
+    light = vec4(0.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
 
   const int face = int(c.position.z);
-  const float height = distance(cube_point(c, face, 0.0, vec3(0.0, 0.5, 0.0)),
+  const float tall = distance(cube_point(c, face, 0.0, vec3(0.0, 0.5, 0.0)),
                                 cube_point(c, face, 0.0, vec3(1.0, 0.5, 0.0)));
   const int side = gl_VertexIndex / quad_vertices;
-  const vec3 at = cube_point(c, face, height, side_corner(side, quad_corner(gl_VertexIndex)));
+  const vec3 corner = side_corner(side, quad_corner(gl_VertexIndex));
+  const vec3 at = cube_point(c, face, tall, corner);
 
   // The side's normal from two of its edges, turned to point out of the cube.
-  const vec3 first = cube_point(c, face, height, side_corner(side, vec2(0.0, 0.0)));
-  const vec3 across = cube_point(c, face, height, side_corner(side, vec2(1.0, 0.0)));
-  const vec3 along = cube_point(c, face, height, side_corner(side, vec2(0.0, 1.0)));
-  const vec3 middle = cube_point(c, face, height, side_corner(side, vec2(0.5, 0.5)));
-  const vec3 inside = cube_point(c, face, height, vec3(0.5));
+  const vec3 first = cube_point(c, face, tall, side_corner(side, vec2(0.0, 0.0)));
+  const vec3 across = cube_point(c, face, tall, side_corner(side, vec2(1.0, 0.0)));
+  const vec3 along = cube_point(c, face, tall, side_corner(side, vec2(0.0, 1.0)));
+  const vec3 on_side = cube_point(c, face, tall, side_corner(side, vec2(0.5, 0.5)));
+  const vec3 inside = cube_point(c, face, tall, vec3(0.5));
   const vec3 crossed = cross(across - first, along - first);
 
-  normal = dot(crossed, middle - inside) < 0.0 ? -crossed : crossed;
-  to_eye = camera.eye.xyz - at;
-  to_light = toward_light(camera.right.xyz, camera.up.xyz, camera.ahead.xyz);
-  color = c.color;
+  normal = in_view(dot(crossed, on_side - inside) < 0.0 ? -crossed : crossed, camera);
+  way = in_view(at - camera.eye.xyz, camera);
+  outward = in_view(inside, camera);
+  height = corner.z;
+  middle = in_view(-camera.eye.xyz, camera);
+  light = pass.light.at[0].color;
   gl_Position = seen(at, camera);
 }

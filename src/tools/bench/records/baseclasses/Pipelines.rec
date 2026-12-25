@@ -39,7 +39,9 @@ views/library/vulpen/library/parts/stand-ins/vertex/Vertex draw -> made
 views/library/vulpen/library/parts/still/Still comp -> made
 views/life/cells/Cells draw -> made
 views/life/engine/Engine comp -> made
+views/life/lamp/Lamp comp -> made
 views/life/seed-cells/SeedCells comp -> made
+views/life/sky/Sky draw -> made
 views/life/sphere/Sphere draw -> made
 views/mistakes/both/Both comp -> made
 views/mistakes/brush/Brush draw -> made

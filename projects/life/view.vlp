@@ -3,10 +3,12 @@
 # generation every few frames, keeping them in two buffers it takes turns writing, as
 # Generations swaps its two, and cells draws the ones alive as cubes standing on a
 # sphere, as the camera sees it: the six faces of a cube, blown up round it, so every
-# cell keeps about the same size and shape. sphere draws the ground they stand on, and
-# both are lit by one Phong light, shared/Light.glsl's. Run ./run.sh --life, and drag in
-# perform mode to turn the sphere; engine seed starts the cells again, from what
-# seed-cells sows now.
+# cell keeps about the same size and shape. The sphere is the light, ray-cubes' lamp seen
+# from near by: lamp says how bright, sphere draws it, dimmer toward its middle so its
+# cells stand out, and sky draws ray-cubes' night behind it, with the glow round the
+# sphere. The cubes are mirrors, as ray-cubes' are, with no ray traced: a wall shows the
+# light it stands on, a top the sky. Run ./run.sh --life, and drag in perform mode to turn
+# the sphere; engine seed starts the cells again, from what seed-cells sows now.
 
 [manifest]
 version = 1
@@ -53,11 +55,22 @@ param  = glide_speed=0
 param  = ground_margin=0.5
 
 # The sphere the cells stand on, the cube's faces bent round as the cells' are, 32
-# squares a side: 6 * 32 * 32 squares, six vertices each. tint is its color, dark, so it
-# shows only faintly under its cells.
+# squares a side: 6 * 32 * 32 squares, six vertices each. color is how bright it is in
+# its middle, less than lamp's, which its edge comes to.
 [node "sphere"]
 vertex_count = 36864
-param        = tint=0.03,0.033,0.04,1
+param        = color=0.36,0.18,0.075
+
+# The light: color is how bright it shows at the sphere's edge and at the cubes' feet,
+# white being about 1, and high how far past the edge the air glows, of its radius.
+[node "lamp"]
+invocations = 1
+param       = color=1.25,1.03,0.75
+param       = high=0.15
+
+# One triangle over the window, behind the rest.
+[node "sky"]
+vertex_count = 3
 
 [connection "seeded"]
 from = seed-cells.seeded
@@ -71,3 +84,10 @@ to   = cells.cells
 from = camera.camera
 to   = cells.camera
 to   = sphere.camera
+to   = sky.camera
+
+[connection "light"]
+from = lamp.light
+to   = sphere.light
+to   = cells.light
+to   = sky.light
