@@ -577,12 +577,13 @@ LEFT_HELD = [*SPLIT[:2], f"ide: panel move {DESK}.graph-panel {DESK}.graph-panel
 # The graph maximized and split right, the terminal shown and dropped on the graph's right
 # edge, the graph's tab dropped into the copy, the tree shown: the dock the desk's lines
 # add stays as the graph leaves it, and the maximize goes to the terminal, so the copy's
-# seam halves the graph's column (F366R7-S2). The tab closed leaves it alike when typed,
-# but in the first frame panel close refuses the graph ("is no panel a dock seats").
+# seam halves the graph's column (F366R7-S2).
 LEFT_DESK = [*SPLIT[:2], f"ide: panel show {DESK}.terminal-panel",
              f"ide: panel move {DESK}.terminal-panel {DESK}.graph-panel right",
              f"ide: panel move {DESK}.graph-panel {DESK}.graph2-panel middle",
              f"ide: panel show {DESK}.tree-panel"]
+# The same with the graph's tab closed instead, which leaves the desk alike.
+LEFT_CLOSED = [*LEFT_DESK[:-2], f"ide: panel close {DESK}.graph-panel", LEFT_DESK[-1]]
 # The graph maximized, split below and right, the terminal shown, the graph's tab dropped
 # on the terminal's right edge, out of the room the maximize holds, the output shown: the
 # maximize goes to the copy at the right, which took the graph's place, so the copy below
@@ -653,6 +654,7 @@ DOCKED = [("restored", RESTORED, 5, LAID),
           ("dock relisted", RELISTED, 6, {**LAID, "dock2": 0.163}),
           ("maximized left", LEFT_HELD, 6, {**LAID, "dock2": 0.75}),
           ("left the desk's dock", LEFT_DESK, None, {"dock2": 0.75}),
+          ("closed in the desk's dock", LEFT_CLOSED, None, {"dock2": 0.75}),
           ("maximized moved out", MOVED_OUT, None, {"dock2": 0.163}),
           ("beside hidden", BESIDE, 5, {"left": 0.3, "side": 0.4}),
           ("kept rescaled", KEPT, 5, {}),
