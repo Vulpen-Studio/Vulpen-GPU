@@ -283,7 +283,7 @@ void Graph::cook(VP::Cook &frame) {
   frame.set(_zoom, _eye.zoom());
   frame.set(_spacing, static_cast<float>(line_spacing));
   if (room) {
-    _hovered = under(_pointer);
+    _hovered = sight().under(_pointer);
     _hovered_more = more_under();
     hand(frame);
     curves_under(_pointer);
@@ -701,7 +701,7 @@ void Graph::go_in(VP::Cook &frame) {
     if (const std::size_t at = _level.find(*name);
         at != no_box && _level.box(at).role && enter(frame, at))
       return;
-  if (const std::size_t at = hit(_pointer); at != no_box && _level.box(at).role)
+  if (const std::size_t at = sight().hit(_pointer); at != no_box && _level.box(at).role)
     enter(frame, at);
 }
 
@@ -934,8 +934,9 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
     // that takes the pointer, its project turns it, as the hand gives it.
     if (on_interacting(_pointer))
       return;
-    if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
-      const VP_VIEW::Rect shows = preview_of(at);
+    if (const std::size_t at = _control ? sight().image_under(_pointer) : no_box;
+        at != no_box) {
+      const VP_VIEW::Rect shows = sight().pane(at);
       _panes.look(*_panes.image_in(_level.box(at)))
           .wheel(event.turn.y,
                  (_pointer - glm::vec2(shows.offset)) /
@@ -972,7 +973,7 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
   const bool focusing = _typed->focus != _name;
   if (focusing)
     frame.commands().send(std::format("focus {}", _name));
-  if (const std::size_t at = toggle_under(_pointer); at != no_box) {
+  if (const std::size_t at = sight().toggle_under(_pointer); at != no_box) {
     frame.commands().send(
         _level.box(at).name == _interact
             ? std::format("{}: param unset {} {}", _view, _name, interact_param)
@@ -987,12 +988,13 @@ void Graph::press(VP::Cook &frame, std::uint32_t presses) {
     _handing = !focusing; // its drag goes on handing, past the image, until let go
     return;
   }
-  if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
+  if (const std::size_t at = _control ? sight().image_under(_pointer) : no_box;
+      at != no_box) {
     _panning = at; // its image goes with the pointer until let go
     return;
   }
   const bool chosen_here = !_level.selection().empty();
-  const Under pressed_at = under(_pointer);
+  const Under pressed_at = sight().under(_pointer);
   if (pressed_at.corner || pressed_at.divider) {
     grab_corner(frame, pressed_at, focusing);
     return;
@@ -1052,7 +1054,7 @@ void Graph::select_after(VP::CommandPort &commands,
 bool Graph::context(VP::Cook &frame) {
   std::string kind;
   std::vector<std::string> names;
-  _hovered = under(_pointer);
+  _hovered = sight().under(_pointer);
   curves_under(_pointer); // where this press is, which may come in the frame of its move
   if (const std::size_t at = _hovered.box; at != no_box) {
     std::string name;
@@ -1111,7 +1113,7 @@ bool Graph::context(VP::Cook &frame) {
 std::pair<std::string, std::string>
 Graph::menu_of(VP::Cook &frame, std::size_t at, bool by_row) const {
   const Box &box = _level.box(at);
-  const std::size_t row = by_row ? row_under(at) : title_row;
+  const std::size_t row = by_row ? sight().row_under(at, _pointer) : title_row;
   if (row != title_row && row < box.rows) {
     const BoxRow &under = _level.rows(at)[row];
     if (!under.opens.empty())
@@ -1120,7 +1122,7 @@ Graph::menu_of(VP::Cook &frame, std::size_t at, bool by_row) const {
       return node_menu(frame, under.node);
     if (row < box.ports && box.role == VP_VIEW::role("node")) {
       const Placed &placed = _level.placed(at);
-      const float middle = on_screen(glm::vec2(placed.at)).x +
+      const float middle = sight().on_screen(glm::vec2(placed.at)).x +
                            static_cast<float>(placed.extent.x) * _eye.zoom() / 2.0f;
       const bool right =
           under.text.empty() || (!under.written.empty() && _pointer.x >= middle);
@@ -1431,42 +1433,16 @@ void Graph::release(VP::Cook &frame, bool room) {
 // as a second press there goes into a node. Whether one was opened. open shows the panel
 // it hands the file to, as it does for a line typed.
 bool Graph::open(VP::Cook &frame, std::size_t at) {
-  const std::size_t row = row_under(at);
+  const std::size_t row = sight().row_under(at, _pointer);
   const std::filesystem::path opened =
       row == title_row ? _level.box(at).opens
                        : (row < _level.box(at).rows ? _level.rows(at)[row].opens
                                                     : std::filesystem::path());
-  if (opened.empty() || (row != title_row && !on_text(at, _level.rows(at)[row].text)))
+  if (opened.empty() ||
+      (row != title_row && !sight().on_text(at, _level.rows(at)[row].text, _pointer)))
     return false;
   frame.commands().send(std::format("open {}", VP::quoted(opened.generic_string())));
   return true;
-}
-
-// Whether the pointer is on a row's text: from the box's left edge to its last letter
-// and a cell past it, as wide as the row draws it at zoom 1.
-bool Graph::on_text(std::size_t at, std::string_view text) const {
-  const float from = on_screen(glm::vec2(_level.placed(at).at)).x;
-  return (_pointer.x - from) / _eye.zoom() <=
-         static_cast<float>((name_margin + text.size() + 1) * _level.cell().x);
-}
-
-// The row of a box under the pointer, among its rows; title_row for its name's, more_row
-// for the row standing for those it lists past what shows, and one past them below
-// them.
-std::size_t Graph::row_under(std::size_t at) const {
-  const Placed &placed = _level.placed(at);
-  if (placed.split < static_cast<std::int32_t>(placed.extent.y) &&
-      _pointer.y >= divider_of(at))
-    return _level.box(at).rows; // its preview, past its rows
-  const float slot = ((_pointer.y - on_screen(glm::vec2(placed.at)).y) / _eye.zoom() -
-                      static_cast<float>(pad)) /
-                         static_cast<float>(_level.cell().y) -
-                     1.0f;
-  if (slot < 0.0f)
-    return title_row;
-  const auto shown = static_cast<std::size_t>(slot);
-  return shown < Layout::shown_rows(placed) ? Layout::row_at(placed, shown)
-                                            : _level.box(at).rows;
 }
 
 // The wheel zooms by steps, about the pointer, which stays over the same place of the
@@ -1483,7 +1459,7 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
     leave(frame);
   if (reached != Eye::Reached::in)
     return;
-  if (const std::size_t at = hit(about); at != no_box && _level.box(at).role)
+  if (const std::size_t at = sight().hit(about); at != no_box && _level.box(at).role)
     enter(frame, at);
 }
 
@@ -1496,7 +1472,7 @@ void Graph::turn(VP::Cook &frame, float steps, glm::vec2 about) {
 template <class Port> bool Graph::enter(Port &port, std::size_t at) {
   const Box &entered = _level.box(at);
   if (!entered.role) {
-    if (row_under(at) != title_row)
+    if (sight().row_under(at, _pointer) != title_row)
       return false;
     leave(port);
     _eye.forget(); // from home, as , goes up
@@ -1598,7 +1574,7 @@ void Graph::select_touched(VP::CommandPort &commands, glm::vec2 from) {
   bool touched_any = false;
   for (std::size_t at = 0; at < _level.placed().size(); ++at) {
     const Box &touched = _level.box(at);
-    if (!touches(box(at), swept))
+    if (!touches(sight().box(at), swept))
       continue;
     touched_any = true;
     if (_level.selected(touched.name))
@@ -1977,7 +1953,7 @@ void Graph::write(VP::Cook &frame, glm::uvec2 cell) {
   frame.write(_rects, written); // the used length, which rects draws
   _covers.clear();
   for (const std::size_t at : _level.order())
-    _covers.push_back(cut(box(at), *_area));
+    _covers.push_back(cut(sight().box(at), *_area));
   write_previews(frame);
   write_labels(frame, cell);
   write_curves(frame);
@@ -2002,7 +1978,7 @@ void Graph::write_previews(VP::Cook &frame) {
     const Placed &placed = _level.placed(at);
     if (!asked || written == previews.size())
       continue;
-    const VP_VIEW::Rect room = preview_of(at);
+    const VP_VIEW::Rect room = sight().pane(at);
     const VP_VIEW::Rect shows = cut(room, *_area);
     const bool visible = shows.extent.x != 0 && shows.extent.y != 0;
     std::optional<std::uint32_t> image;
@@ -2040,41 +2016,13 @@ void Graph::write_previews(VP::Cook &frame) {
   frame.write(_previews, written);
 }
 
-// The interact toggle at the right end of the band of a box's name, square, centered in
-// the band: on a box showing an image; none on any other, or one too far out to press.
-std::optional<VP_VIEW::Rect> Graph::toggle_of(std::size_t at) const {
-  if (at >= _level.size() || !_panes.image_in(_level.box(at)))
-    return std::nullopt;
-  const Placed &placed = _level.placed(at);
-  const float width = static_cast<float>(
-      _level.selected(_level.box(at).name) ? selected_width : border_width);
-  const glm::vec2 from = on_screen(glm::vec2(placed.at));
-  const float right = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent))).x;
-  const float band =
-      static_cast<float>(pad + static_cast<std::int32_t>(_level.cell().y)) * _eye.zoom();
-  const float side = std::round(band * toggle_size);
-  if (side < toggle_least)
-    return std::nullopt;
-  const glm::vec2 high(right - width - (band - side) / 2.0f,
-                       from.y + (band + side) / 2.0f);
-  return between(high - side, high, VP_VIEW::role("accent"));
-}
-
-// The box whose interact toggle is at a point, of the box drawn over the others there;
-// none for none.
-std::size_t Graph::toggle_under(glm::vec2 point) const {
-  const std::size_t at = under(point).box;
-  const std::optional<VP_VIEW::Rect> toggle = toggle_of(at);
-  return toggle && VP_VIEW::contains(*toggle, point) ? at : no_box;
-}
-
 // Whether a point is on the image of the box whose node interact names, while it shows
 // one, where the graph leaves the pointer to its project; never with control, which pans
 // and zooms the image.
 bool Graph::on_interacting(glm::vec2 point) const {
   if (_interact.empty() || _control)
     return false;
-  const std::size_t at = image_under(point);
+  const std::size_t at = sight().image_under(point);
   return at != no_box && _level.box(at).name == _interact;
 }
 
@@ -2087,14 +2035,14 @@ void Graph::hand(VP::Cook &frame) {
   if (_typed->focus != _name)
     return;
   const std::size_t at = _handing                   ? _level.find(_interact)
-                         : on_interacting(_pointer) ? image_under(_pointer)
+                         : on_interacting(_pointer) ? sight().image_under(_pointer)
                                                     : no_box;
   if (at >= _level.size() || !_panes.image_in(_level.box(at)))
     return;
   // The whole image, as Previews.vert fills the box with it at its aspect, then nears
   // and moves it as its look says, for an image of the window's size; a lone stage drawn
   // alone draws at the box's aspect, so it fills the box.
-  const VP_VIEW::Rect room = preview_of(at);
+  const VP_VIEW::Rect room = sight().pane(at);
   const glm::vec2 whole = glm::max(glm::vec2(room.extent), glm::vec2(1.0f));
   const glm::vec2 pixels = glm::max(glm::vec2(frame.resolution()), glm::vec2(1.0f));
   const glm::vec2 fill =
@@ -2108,15 +2056,6 @@ void Graph::hand(VP::Cook &frame) {
   frame.hand_pointer(_level.shown(), offset, size);
 }
 
-// The box drawn over the others at a point whose image shows there, behind its rows;
-// none for none.
-std::size_t Graph::image_under(glm::vec2 point) const {
-  const std::size_t at = hit(point);
-  if (at == no_box || !_panes.image_in(_level.box(at)))
-    return no_box;
-  return VP_VIEW::contains(cut(preview_of(at), *_area), point) ? at : no_box;
-}
-
 // The image of the box a drag with control holds goes as far as the pointer went, as a
 // fraction of the box, as the output panel's image does (RV09); the box gone, the drag
 // ends.
@@ -2127,78 +2066,9 @@ void Graph::pan_image(glm::vec2 to) {
     _panning = no_box;
     return;
   }
-  const VP_VIEW::Rect shows = preview_of(_panning);
+  const VP_VIEW::Rect shows = sight().pane(_panning);
   _panes.look(*image).drag((to - _pointer) /
                            glm::max(glm::vec2(shows.extent), glm::vec2(1.0f)));
-}
-
-// The part of a box under the divider below its rows, inside its border, on screen, where
-// its preview shows; none tall for a box showing none.
-VP_VIEW::Rect Graph::preview_of(std::size_t at) const {
-  const Placed &placed = _level.placed(at);
-  const float width = static_cast<float>(
-      _level.selected(_level.box(at).name) ? selected_width : border_width);
-  const glm::vec2 from = on_screen(glm::vec2(placed.at));
-  const glm::vec2 to = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent)));
-  const float top = divider_of(at) + static_cast<float>(border_width);
-  return between({from.x + width, std::min(top, to.y - width)},
-                 {to.x - width, to.y - width},
-                 VP_VIEW::role("panel"));
-}
-
-// Where the divider over a box's preview starts, on screen: where its rows end.
-float Graph::divider_of(std::size_t at) const {
-  const Placed &placed = _level.placed(at);
-  return on_screen(glm::vec2(placed.at) +
-                   glm::vec2(0.0f, static_cast<float>(placed.split)))
-      .y;
-}
-
-// The row naming what a box's preview shows, which a green arrow points at, and
-// whether it is on the right, as a port written is: the port of the image its own node
-// makes, the row of the node inside it whose image or file shows, or the row of its own
-// file showing; or its name's, where that row does not show, as one past the rows the
-// box has room for. None for a box showing no preview.
-std::optional<std::pair<std::size_t, bool>> Graph::marked(std::size_t at) const {
-  const Box &box = _level.box(at);
-  const Placed &placed = _level.placed(at);
-  if (placed.split >= static_cast<std::int32_t>(placed.extent.y))
-    return std::nullopt;
-  const std::span<const BoxRow> rows = _level.rows(at);
-  // The row of a node inside the box holding a node.
-  const auto inner = [&](std::string_view node) -> std::optional<std::size_t> {
-    for (std::size_t row = 0; row < rows.size(); ++row)
-      if (!rows[row].node.empty() && VP::within(node, rows[row].node))
-        return row;
-    return std::nullopt;
-  };
-  std::optional<std::pair<std::size_t, bool>> found;
-  if (const std::string *const entry = _panes.entry_in(_level.box(at))) {
-    const std::string_view node = _panes.node_of(*entry);
-    if (node != box.name) {
-      if (const std::optional<std::size_t> row = inner(node))
-        found = std::pair{*row, false};
-    } else if (entry->find('/') == std::string::npos) {
-      const std::string_view port = std::string_view(*entry).substr(node.size() + 1);
-      for (std::size_t row = 0; row < box.ports && !found; ++row)
-        if (rows[row].written == port)
-          found = std::pair{row, true};
-    } else {
-      // A file's row, a lone stage drawn alone's too, as its rows would be.
-      const std::string_view file = file_entry(*entry).first;
-      const std::string_view name = file.substr(file.rfind('/') + 1);
-      for (std::size_t row = box.ports; row < rows.size() && !found; ++row)
-        if (rows[row].node.empty() && !rows[row].opens.empty() && rows[row].text == name)
-          found = std::pair{row, false};
-    }
-  }
-  if (!found)
-    return std::pair{title_row, false};
-  const std::size_t listed_end = placed.list_from + placed.listed;
-  const bool cut = found->first >= listed_end && found->first < listed_end + placed.more;
-  if (cut || Layout::slot_of(placed, found->first) >= Layout::shown_rows(placed))
-    return std::pair{title_row, false};
-  return found;
 }
 
 // A border and a fill, the border in the role of what the box is, wider and in the
@@ -2217,8 +2087,9 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
       chosen ? VP_VIEW::role("accent")
              : state.value_or(shown.role.value_or(VP_VIEW::role("border")));
   const Placed &placed = _level.placed(at);
-  const glm::vec2 from = on_screen(glm::vec2(placed.at));
-  const glm::vec2 to = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent)));
+  const glm::vec2 from = sight().on_screen(glm::vec2(placed.at));
+  const glm::vec2 to =
+      sight().on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent)));
   const auto add = [&](const VP_VIEW::Rect &rect) {
     if (const VP_VIEW::Rect shows = cut(rect, *_area);
         shows.extent.x != 0 && written < rects.size())
@@ -2239,7 +2110,7 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
   banner.blend_role = shown.role.value_or(VP_VIEW::role("border"));
   banner.blend = title_tone;
   add(banner);
-  if (const std::optional<VP_VIEW::Rect> toggle = toggle_of(at)) {
+  if (const std::optional<VP_VIEW::Rect> toggle = sight().toggle(at)) {
     // Framed alike on and off, so it reads as a button either way; while on, a smaller
     // square inside is lit in the accent, as the output panel's lit button.
     const bool on = shown.name == _interact;
@@ -2255,7 +2126,7 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
   }
   if (placed.split < static_cast<std::int32_t>(placed.extent.y)) {
     // The divider over its preview, in the accent while the pointer is on it or drags it.
-    const float line = divider_of(at);
+    const float line = sight().divider(at);
     const bool lit = (_hovered.box == at && _hovered.divider) ||
                      (_grab && _grab->divider && _grab->box == at);
     add(between({from.x + width, line},
@@ -2268,7 +2139,7 @@ void Graph::write_box(std::span<VP_VIEW::Rect> rects,
     for (const bool right : {false, true})
       if (!(right ? rows[row].written : rows[row].text).empty() &&
           ((right ? rows[row].written_layers : rows[row].read_layers) & _layers) != 0) {
-        const glm::vec2 middle = port_of(at, row, right);
+        const glm::vec2 middle = sight().port(at, row, right);
         if (right) {
           add(between(middle - half, middle + half, VP_VIEW::role("accent")));
           continue;
@@ -2295,7 +2166,7 @@ void Graph::write_corners(std::span<VP_VIEW::Rect> rects, std::uint32_t &written
   const bool chosen = _level.selected(_level.box(_hovered.box).name);
   const std::uint32_t arms = chosen ? VP_VIEW::role("highlight") : VP_VIEW::role("muted");
   const std::uint32_t pulled = chosen ? VP_VIEW::role("text") : VP_VIEW::role("accent");
-  const VP_VIEW::Rect shown = box(_hovered.box);
+  const VP_VIEW::Rect shown = sight().box(_hovered.box);
   const glm::vec2 low(shown.offset);
   const glm::vec2 high = low + glm::vec2(shown.extent);
   const float arm = corner_in(shown, corner_arm);
@@ -2356,7 +2227,7 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
   const auto wide = static_cast<float>(cell.x);
   for (std::size_t drawn = 0; drawn < _level.order().size(); ++drawn) {
     const std::size_t at = _level.order()[drawn];
-    const VP_VIEW::Rect shown = cut(box(at), *_area);
+    const VP_VIEW::Rect shown = cut(sight().box(at), *_area);
     _over.clear();
     for (const VP_VIEW::Rect &cover : std::span(_covers).subspan(drawn + 1))
       if (touches(cover, shown))
@@ -2367,15 +2238,15 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
     const glm::vec2 far = glm::vec2(placed.at + glm::ivec2(extent.x, placed.split));
     const float end = far.x - margin;
     const auto room = [&](float right) {
-      return cut(between(on_screen({text.x, static_cast<float>(placed.at.y)}),
-                         on_screen({right, far.y}),
+      return cut(between(sight().on_screen({text.x, static_cast<float>(placed.at.y)}),
+                         sight().on_screen({right, far.y}),
                          0),
                  *_area);
     };
     // The green arrow at the name of what its preview shows, a row's or its own.
-    const std::optional<std::pair<std::size_t, bool>> mark = marked(at);
+    const std::optional<std::pair<std::size_t, bool>> mark = sight().marked(at);
     const auto arrow = [&](glm::vec2 at_cell, std::string_view shape, float right) {
-      write_row(on_screen(at_cell),
+      write_row(sight().on_screen(at_cell),
                 shape,
                 VP_VIEW::role("string"),
                 cell,
@@ -2392,7 +2263,7 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
                              wide,
                      0.0f) /
             wide));
-    write_row(on_screen(text),
+    write_row(sight().on_screen(text),
               _title,
               _level.box(at).role.value_or(VP_VIEW::role("accent")),
               cell,
@@ -2409,7 +2280,7 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
       if (row == more_row) {
         _more.clear();
         std::format_to(std::back_inserter(_more), more_text, placed.more);
-        write_row(on_screen(left),
+        write_row(sight().on_screen(left),
                   _more,
                   VP_VIEW::role("muted"),
                   cell,
@@ -2422,7 +2293,7 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
       const float right = std::max(text.x, end - static_cast<float>(port.size()) * wide);
       const bool pointed = mark && mark->first == row;
       if (!rows[row].text.empty())
-        write_row(on_screen(left),
+        write_row(sight().on_screen(left),
                   rows[row].text,
                   rows[row].role,
                   cell,
@@ -2434,7 +2305,7 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
               " <",
               end);
       if (!port.empty())
-        write_row(on_screen({right, left.y}),
+        write_row(sight().on_screen({right, left.y}),
                   port,
                   rows[row].role,
                   cell,
@@ -2452,7 +2323,7 @@ void Graph::write_labels(VP::Cook &frame, glm::uvec2 cell) {
     const std::vector<CodeRow> *const code = _panes.code_in(_level.box(at));
     if (!code)
       continue;
-    const VP_VIEW::Rect room = cut(preview_of(at), *_area);
+    const VP_VIEW::Rect room = cut(sight().pane(at), *_area);
     _over.clear();
     for (const VP_VIEW::Rect &cover : std::span(_covers).subspan(drawn + 1))
       if (touches(cover, room))
@@ -2482,7 +2353,7 @@ void Graph::write_code(std::span<const CodeRow> code,
       static_cast<float>(room.offset.y) + static_cast<float>(room.extent.y);
   for (std::size_t row = 0; row < code.size(); ++row) {
     const glm::vec2 left = text + glm::vec2(0.0f, static_cast<float>(row * cell.y));
-    if (on_screen(left).y >= bottom)
+    if (sight().on_screen(left).y >= bottom)
       break;
     const std::span<const std::pair<std::size_t, std::uint32_t>> runs = code[row].runs;
     const std::string_view line = code[row].text;
@@ -2492,13 +2363,14 @@ void Graph::write_code(std::span<const CodeRow> code,
       const std::size_t inked = std::min(line.find_first_not_of(' ', from), to);
       if (inked == to)
         continue;
-      write_row(on_screen(left + glm::vec2(static_cast<float>(inked) * wide, 0.0f)),
-                line.substr(inked, to - inked),
-                role,
-                cell,
-                room,
-                _over,
-                written);
+      write_row(
+          sight().on_screen(left + glm::vec2(static_cast<float>(inked) * wide, 0.0f)),
+          line.substr(inked, to - inked),
+          role,
+          cell,
+          room,
+          _over,
+          written);
     }
   }
 }
@@ -2573,14 +2445,14 @@ void Graph::write_curves(VP::Cook &frame) {
                 : layer_roles[static_cast<std::size_t>(_level.boxes().ends[end].layer)];
     const std::span<const glm::vec2> way = waypoints.subspan(route.first, route.count);
     if (!_manhattan && way.size() > 1) {
-      const glm::vec2 from = on_screen(way.front());
-      const glm::vec2 to = on_screen(way.back());
+      const glm::vec2 from = sight().on_screen(way.front());
+      const glm::vec2 to = sight().on_screen(way.back());
       add(from, to, (to - from) / 3.0f, (to - from) / 3.0f);
       continue;
     }
     for (std::size_t at = 0; at + 1 < way.size(); ++at) {
-      const glm::vec2 from = on_screen(way[at]);
-      const glm::vec2 to = on_screen(way[at + 1]);
+      const glm::vec2 from = sight().on_screen(way[at]);
+      const glm::vec2 to = sight().on_screen(way[at + 1]);
       const glm::vec2 along = glm::normalize(to - from);
       const glm::vec2 start = from + along * corner(way, at);
       const float round = corner(way, at + 1);
@@ -2588,7 +2460,7 @@ void Graph::write_curves(VP::Cook &frame) {
       if (stop != start)
         add(start, stop, (stop - start) / 3.0f, (stop - start) / 3.0f);
       if (round > 0.0f) {
-        const glm::vec2 next = glm::normalize(on_screen(way[at + 2]) - to);
+        const glm::vec2 next = glm::normalize(sight().on_screen(way[at + 2]) - to);
         add(stop, to + next * round, along * round * quarter, next * round * quarter);
       }
     }
@@ -2629,7 +2501,7 @@ bool Graph::hovered(std::size_t end) const {
 std::size_t Graph::more_under() const {
   if (_hovered.box == no_box || _hovered.corner || _grab || _dragging || _select_from)
     return no_box;
-  return row_under(_hovered.box) == more_row ? _hovered.box : no_box;
+  return sight().row_under(_hovered.box, _pointer) == more_row ? _hovered.box : no_box;
 }
 
 // The name or row of the box the pointer is over, whole, where the box cuts it short,
@@ -2640,7 +2512,7 @@ std::string Graph::cut_under() const {
   return cut_short(_level.boxes(),
                    _level.placed(_hovered.box),
                    _hovered.box,
-                   row_under(_hovered.box),
+                   sight().row_under(_hovered.box, _pointer),
                    _level.cell());
 }
 
@@ -2654,10 +2526,11 @@ void Graph::write_tip() {
   if (!_menu_shown.empty())
     return; // what lies under the menu shows no tip through it
   const glm::ivec2 cell(_font->font.cell);
-  if (const std::size_t at = _control ? image_under(_pointer) : no_box; at != no_box) {
+  if (const std::size_t at = _control ? sight().image_under(_pointer) : no_box;
+      at != no_box) {
     const std::string &image = *_panes.image_in(_level.box(at));
     _tip->push_back({.label = told_look(image, _panes.seen(image).zoom)});
-  } else if (toggle_under(_pointer) != no_box)
+  } else if (sight().toggle_under(_pointer) != no_box)
     _tip->push_back({.label = std::string(interact_param)});
   else if (_hovered_more < _level.size() && cell.x > 0)
     tell_more(*_tip,
@@ -2708,60 +2581,8 @@ float Graph::corner(std::span<const glm::vec2> way, std::size_t at) const {
          _eye.zoom();
 }
 
-std::size_t Graph::hit(glm::vec2 at) const {
-  for (std::size_t drawn = _level.order().size(); drawn-- > 0;)
-    if (const std::size_t box = _level.order()[drawn];
-        box < _level.placed().size() &&
-        VP_VIEW::contains(cut(this->box(box), *_area), at))
-      return box;
-  return no_box;
-}
-
-// A corner of a box, its own or where the box drawn over the others lies, or none: from a
-// little outside the box's edges to a little in from them.
-Under Graph::under(glm::vec2 point) const {
-  if (!inside(*_area, point))
-    return {};
-  for (std::size_t drawn = _level.order().size(); drawn-- > 0;) {
-    const std::size_t at = _level.order()[drawn];
-    if (at >= _level.placed().size())
-      continue;
-    const VP_VIEW::Rect shown = box(at);
-    const glm::vec2 low(shown.offset);
-    const glm::vec2 high = low + glm::vec2(shown.extent);
-    const float reach = corner_in(shown, corner_reach);
-    const bool left = point.x < low.x + reach;
-    const bool top = point.y < low.y + reach;
-    const bool near = point.x >= low.x - corner_out && point.x < high.x + corner_out &&
-                      point.y >= low.y - corner_out && point.y < high.y + corner_out;
-    if (near && (left || point.x >= high.x - reach) && (top || point.y >= high.y - reach))
-      return {at, glm::bvec2(left, top)};
-    if (const Placed &placed = _level.placed(at);
-        placed.split < static_cast<std::int32_t>(placed.extent.y) && point.x >= low.x &&
-        point.x < high.x && std::abs(point.y - divider_of(at)) <= divider_reach)
-      return {.box = at, .corner = std::nullopt, .divider = true};
-    if (VP_VIEW::contains(cut(box(at), *_area), point))
-      return {at, std::nullopt};
-  }
-  return {};
-}
-
-glm::vec2 Graph::port_of(std::size_t box, std::size_t row, bool right) const {
-  const Placed &placed = _level.placed(box);
-  const float across = right ? static_cast<float>(placed.extent.x) : 0.0f;
-  return on_screen(glm::vec2(placed.at) +
-                   glm::vec2(across, _level.layout().row_in(box, row, _level.cell())));
-}
-
-glm::vec2 Graph::on_screen(glm::vec2 at) const {
-  return glm::vec2(_area->offset) + _eye.look().on_screen(at);
-}
-
-VP_VIEW::Rect Graph::box(std::size_t at) const {
-  const Placed &placed = _level.placed(at);
-  return between(on_screen(glm::vec2(placed.at)),
-                 on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent))),
-                 0);
+Sight Graph::sight() const {
+  return {*_area, _eye, _level, _panes};
 }
 
 VP_OPERATOR(Graph);

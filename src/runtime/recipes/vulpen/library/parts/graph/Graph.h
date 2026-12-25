@@ -26,6 +26,7 @@
 #include "Level.h"
 #include "Panes.h"
 #include "Places.h"
+#include "Sight.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,13 +67,6 @@ struct Grab {
   std::optional<glm::bvec2> corner;
   std::vector<Pulled> pulled;
   bool divider = false; // the divider over the box's preview, which a drag moves
-};
-
-// The box under a point, and the corner of it the point is on, if any.
-struct Under {
-  std::size_t box = no_box;
-  std::optional<glm::bvec2> corner;
-  bool divider = false; // the divider over its preview
 };
 
 // Lays out and draws the graph of the current view, a level at a time: the nodes and the
@@ -174,11 +168,6 @@ private:
   void write_corners(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
   void write_select_box(std::span<VP_VIEW::Rect> rects, std::uint32_t &written) const;
   void write_previews(VP::Cook &frame);
-  VP_VIEW::Rect preview_of(std::size_t at) const;
-  float divider_of(std::size_t at) const;
-  std::optional<std::pair<std::size_t, bool>> marked(std::size_t at) const;
-  std::size_t image_under(glm::vec2 point) const;
-  std::optional<VP_VIEW::Rect> toggle_of(std::size_t at) const;
   void preview_code(VP::Call &call);
   std::string file_in_view(VP::Call &call,
                            const std::filesystem::path &folder,
@@ -193,7 +182,6 @@ private:
                   glm::uvec2 cell,
                   const VP_VIEW::Rect &room,
                   Labels &written) const;
-  std::size_t toggle_under(glm::vec2 point) const;
   bool on_interacting(glm::vec2 point) const;
   void hand(VP::Cook &frame);
   void pan_image(glm::vec2 to);
@@ -206,26 +194,17 @@ private:
                  std::span<const VP_VIEW::Rect> over,
                  Labels &written) const;
   void write_curves(VP::Cook &frame);
+  // Where what the level shows lies on screen, as the eye is now.
+  Sight sight() const;
   void write_tip();
   std::size_t more_under() const;
   std::string cut_under() const;
-  std::size_t row_under(std::size_t at) const;
-  bool on_text(std::size_t at, std::string_view text) const;
   // The curves near enough a point on screen, where no box lies; none while a drag goes
   // on.
   void curves_under(glm::vec2 point);
   bool hovered(std::size_t end) const;
   bool layer_shown(std::size_t end) const;
   float corner(std::span<const glm::vec2> way, std::size_t at) const;
-  // Where a place of the graph shows this frame, in pixels from the window's top left.
-  glm::vec2 on_screen(glm::vec2 at) const;
-  // The middle of a box's port row, at its left edge or its right, on screen.
-  glm::vec2 port_of(std::size_t box, std::size_t row, bool right) const;
-  // The box drawn last over a point on screen, or none, for the ground.
-  std::size_t hit(glm::vec2 at) const;
-  // That box, or one whose corner the point is on.
-  Under under(glm::vec2 at) const;
-  VP_VIEW::Rect box(std::size_t at) const;
   VP_VIEW::Rect select_box(glm::vec2 from) const;
 
   const VP_VIEW::Rect *_area = nullptr;
