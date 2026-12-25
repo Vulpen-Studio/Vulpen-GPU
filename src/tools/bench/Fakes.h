@@ -215,6 +215,8 @@ public:
   // them; none set, refused.
   std::optional<std::string> now;
   std::optional<std::vector<Logged>> logged;
+  // The lines undo could take back, as a case sets them; none set, refused.
+  std::optional<std::size_t> steps;
 
   std::string send(std::string_view line) override {
     sent.emplace_back(line);
@@ -245,7 +247,9 @@ public:
     return send(std::format("{} (typed at {})", line, folder.empty() ? "." : folder));
   }
   std::size_t done() const override {
-    unanswered("commands", "done");
+    if (!steps)
+      unanswered("commands", "done");
+    return *steps;
   }
   std::string send_piped(std::string_view line, std::string_view folder) override {
     return send(std::format("{} (piped at {})", line, folder.empty() ? "." : folder));
@@ -377,6 +381,9 @@ public:
   // asks names with its size and lender; none for one a case gives none, as while no
   // frame drew it yet.
   std::map<std::string, Alone, std::less<>> drawn_alone;
+  // Where each file the node opens as it cooks goes, by its index, as the case's file
+  // port lists a node's files; none set, refused.
+  std::vector<std::string> *opened = nullptr;
 
   std::uint64_t index() const override {
     return frame;
@@ -535,7 +542,12 @@ private:
     return found == drawn_alone.end() ? Alone{} : found->second;
   }
   File file(std::string_view path) override {
-    throw std::logic_error(std::format("the bench's cook opens no file, as {}", path));
+    if (!opened)
+      throw std::logic_error(std::format("the bench's cook opens no file, as {}", path));
+    auto found = std::ranges::find(*opened, path);
+    if (found == opened->end())
+      found = opened->insert(opened->end(), std::string(path));
+    return {static_cast<std::uint32_t>(found - opened->begin())};
   }
   // Kept as asked: the engine's own Cooker holds each to its node's count.
   void dispatch(std::uint32_t invocations) override {
@@ -556,6 +568,8 @@ public:
   std::vector<std::uint64_t> versions;
   // What a view's save dropped, as Ports logs it.
   std::vector<std::string> dropped;
+  // What lines moved the frame before, as a case sets it.
+  std::vector<Moved> moves;
 
   std::string_view text(File file) override {
     _text = Files::text(node_file(file));
@@ -613,7 +627,7 @@ public:
     Files::make(folder);
   }
   std::span<const Moved> moved() const override {
-    return {};
+    return moves;
   }
   std::uint64_t version(File file) override {
     node_file(file);
@@ -668,6 +682,9 @@ public:
   std::vector<std::string> replies;
   std::vector<std::string> kept;
   View addressed;
+  // The name it addresses its view by, among views, which then is that very view, as the
+  // engine hands it; none set, the one above.
+  std::optional<std::string> addresses;
   std::vector<Cost> addressed_costs;
   std::vector<NodePort> addressed_ports; // none set, a view that binds no port
   View unfolded_view;
@@ -694,7 +711,7 @@ public:
     return *command_port;
   }
   const View &view() const override {
-    return addressed;
+    return addresses ? views.at(*addresses) : addressed;
   }
   const View *view(std::string_view name) const override {
     const auto found = views.find(name);
