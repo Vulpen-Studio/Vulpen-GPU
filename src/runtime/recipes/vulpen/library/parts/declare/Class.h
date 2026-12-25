@@ -85,13 +85,6 @@ std::string shown(const std::filesystem::path &path) {
   return path.lexically_proximate(std::filesystem::current_path()).generic_string();
 }
 
-std::string listed(std::span<const std::string> words) {
-  std::string text;
-  for (const std::string &word : words)
-    text.append(text.empty() ? "" : ", ").append(word);
-  return text;
-}
-
 // The words GLSL keeps, as a field's name a syntax error the build names only after the
 // line said it declared it (F-367): its keywords and the words it reserves (GLSL 4.60,
 // 3.6), Vulkan's, glslang's memory model's and per-vertex words, the nonuniformEXT
@@ -694,7 +687,7 @@ Binding typed_binding(VP::FilePort &files,
         std::format("{} is no type {} may declare; it may declare {}",
                     type,
                     shown(file),
-                    listed(field_types(files, file))));
+                    VP::joined(field_types(files, file))));
   return binding;
 }
 
@@ -716,7 +709,7 @@ Binding field_binding(VP::FilePort &files,
         "an output takes a type and a name: param declare {} <type> <name>",
         name,
         node,
-        free.empty() ? std::string("none") : listed(free),
+        free.empty() ? std::string("none") : VP::joined(free),
         shown(file)));
   }
   if (!field->taken.empty())
@@ -786,7 +779,7 @@ Binding input_binding(VP::Call &call,
       std::format("{} is no C++ output a node of view {} writes; they are {}",
                   port,
                   call.view().name,
-                  outputs.empty() ? std::string("none") : listed(outputs)));
+                  outputs.empty() ? std::string("none") : VP::joined(outputs)));
 }
 
 // What uses a binding next, which no line writes, as cook() is the person's own: the line

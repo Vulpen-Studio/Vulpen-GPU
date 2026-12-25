@@ -290,14 +290,6 @@ void check_ports(const View &view, const Connection &connection) {
     check(to);
 }
 
-// Texts joined by commas, as an answer or a refusal lists them.
-template <class Texts> std::string listed(const Texts &texts) {
-  std::string text;
-  for (const auto &each : texts)
-    text.append(text.empty() ? "" : ", ").append(each);
-  return text;
-}
-
 // A step of the order the connections give: the node that runs first, the one that runs
 // after it, and whether the first reads the other the frame before, else the other reads
 // the first.
@@ -386,7 +378,7 @@ void check_order(const View &view, const Connection &connection, const Endpoint 
          to.text(),
          to.node,
          connection.from.node,
-         through.empty() ? std::string("this frame") : "through " + listed(through));
+         through.empty() ? std::string("this frame") : "through " + joined(through));
   }
   std::vector<std::string> ways;
   for (const Step &step : back)
@@ -395,7 +387,7 @@ void check_order(const View &view, const Connection &connection, const Endpoint 
        "before its writer",
        connection.name,
        described(made),
-       listed(ways));
+       joined(ways));
 }
 
 // Words typed with blanks around an =, as vertex_count = 6, are refused naming the word
@@ -680,7 +672,7 @@ std::string named_words(const View &view, std::string_view name, Arguments words
     if (said.size() == before)
       said.push_back(std::format("{} cleared", key));
   }
-  return listed(said);
+  return joined(said);
 }
 
 std::string node_added(const View &, const View &after, Arguments arguments) {
@@ -713,11 +705,11 @@ std::string connected(const View &before, const View &after, Arguments arguments
   const auto readers = named(after)->to | std::views::transform(&Endpoint::reader_text);
   if (named(before) == before.connections.end())
     return std::format(
-        "connected {} to {} as {}", arguments[1], listed(readers), arguments[0]);
+        "connected {} to {} as {}", arguments[1], joined(readers), arguments[0]);
   return std::format("connection {} from {} reads into {} now",
                      arguments[0],
                      arguments[1],
-                     listed(readers));
+                     joined(readers));
 }
 
 std::string disconnected(const View &before, const View &, Arguments arguments) {
@@ -726,7 +718,7 @@ std::string disconnected(const View &before, const View &, Arguments arguments) 
   return std::format("disconnected {}, from {} to {}",
                      gone.name,
                      gone.from.text(),
-                     listed(gone.to | std::views::transform(&Endpoint::reader_text)));
+                     joined(gone.to | std::views::transform(&Endpoint::reader_text)));
 }
 
 std::string param_was_set(const View &, const View &, Arguments arguments) {

@@ -612,7 +612,7 @@ void cases(Bench &bench) {
         std::vector<std::string> steps;
         for (const Step &step : way(view, first, last))
           steps.push_back(described(step));
-        return steps.empty() ? std::string("none") : listed(steps);
+        return steps.empty() ? std::string("none") : joined(steps);
       },
       domain::Type{},
       domain::NodeName{},

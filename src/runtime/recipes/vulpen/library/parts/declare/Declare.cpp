@@ -614,7 +614,7 @@ class Declare final : public VP::Operator {
           std::format("{} is no type {} may declare; it may declare {}",
                       type,
                       shown(file),
-                      listed(types)));
+                      VP::joined(types)));
     check_name(name);
     const std::vector<Source> written =
         declaring(files, file, {std::string(type), std::string(name)}, {});
@@ -721,7 +721,7 @@ class Declare final : public VP::Operator {
         std::format("{} is no image or buffer a node of view {} writes; they are {}",
                     port,
                     call.view().name,
-                    writers.empty() ? std::string("none") : listed(writers)));
+                    writers.empty() ? std::string("none") : VP::joined(writers)));
   }
 
   // A writer a connection joins already takes the reader into it by its name, as a port

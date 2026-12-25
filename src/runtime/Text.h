@@ -105,7 +105,7 @@ template <class Names>
 std::string joined(const Names &names, std::string_view between = ", ") {
   std::string text;
   bool first = true;
-  for (const std::string_view name : names)
+  for (const auto &name : names) // a view of names may make each as it is read
     text.append(std::exchange(first, false) ? "" : between).append(name);
   return text;
 }
