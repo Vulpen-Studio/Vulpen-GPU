@@ -31,6 +31,7 @@ views/library/vulpen/library/parts/curves/Curves draw -> made
 views/library/vulpen/library/parts/glyphs/Glyphs draw -> made
 views/library/vulpen/library/parts/graph/Graph draw -> made
 views/library/vulpen/library/parts/image/Image draw -> made
+views/library/vulpen/library/parts/levels/Levels comp -> made
 views/library/vulpen/library/parts/mesh/Mesh draw -> made
 views/library/vulpen/library/parts/previews/Previews draw -> made
 views/library/vulpen/library/parts/rects/Rects draw -> made

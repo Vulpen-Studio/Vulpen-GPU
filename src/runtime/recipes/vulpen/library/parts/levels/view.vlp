@@ -1,0 +1,26 @@
+# The levels part: one shader node with no C++; it tunes the levels of its picture, as a
+# photo editor does, and hands the result on as canvas, at the window's size. As dropped
+# it changes nothing. black and white: the tones that become black and white, from 0, the
+# darkest a window shows, to 1, the brightest; gamma: above 1 lifts the middle tones,
+# below 1 sinks them; contrast: above 1 spreads the tones away from the middle, below 1
+# draws them to it; brightness: added to every tone; saturation: 0 for grey, 1 as it was,
+# above 1 for stronger colors. Its host connects an image to its picture: one a draw
+# renders into, one a compute stores, or the window of a view it hosts, as from = life:,
+# so it goes behind any project; and canvas to an image part's picture, or to another
+# effect. canvas holds floats, so tones past white, and steps finer than 8 bits hold,
+# reach the next effect.
+[manifest]
+version = 1
+
+# "Every valley shall be exalted, and every mountain and hill shall be made low: and the
+# crooked shall be made straight, and the rough places plain:" Isaiah 40:4
+
+[node "levels"]
+invocations = 65536
+param       = black=0
+param       = white=1
+param       = gamma=1
+param       = contrast=1
+param       = brightness=0
+param       = saturation=1
+image       = canvas=R32G32B32A32_SFLOAT
