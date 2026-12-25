@@ -25,12 +25,23 @@ an image, its viewer gone from its group -> sent ["ide: panel focus output"]; st
 none -> sent ["ide: panel show editor", "ide: param set editor file <here>/view.vlp"]; started []; answered ["opened <here>/view.vlp in the editor"]
 
 ## Editor.cpp/Editor::cook
-a frame after -> sent []; said []
+a frame after -> sent ["ide: param set editor file <here>/utf8.txt"]; said []
+a frame after, while it takes the first -> sent []; said []
 a frame, the editor still away -> sent []; said []
+frame 0 after three opened in one -> sent []; said []
+frame 1 after three opened in one -> sent ["ide: param set editor file <here>/utf8.txt"]; said []
+frame 2 after three opened in one -> sent []; said []
+frame 3 after three opened in one -> sent ["ide: param set editor file <here>/main/Main.cpp"]; said []
+frame 4 after three opened in one -> sent []; said []
+frame 5 after three opened in one -> sent []; said []
 main/Main.cpp, the editor let go -> sent ["ide: panel focus editor"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
+main/Main.cpp, the editor there -> sent ["ide: panel show editor", "ide: param set editor file <here>/main/Main.cpp"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
+main/Main.cpp, the editor there -> sent ["ide: panel show editor"]; started []; answered ["opened <here>/main/Main.cpp in the editor"]
 one more let go, the editor away past the frames it waits -> sent []; said ["warn: editor did not come back, so `ide: param set editor file <here>/utf8.txt` was not sent; open again"]
-the editor back -> sent ["ide: param set editor file <here>/main/Main.cpp", "ide: param set editor file <here>/utf8.txt"]; said []
+the editor back -> sent ["ide: param set editor file <here>/main/Main.cpp"]; said []
+two frames after -> sent []; said []
 utf8.txt, the editor let go -> sent []; started []; answered ["opened <here>/utf8.txt in the editor"]
+utf8.txt, the editor there -> sent ["ide: panel show editor"]; started []; answered ["opened <here>/utf8.txt in the editor"]
 
 ## Editor.cpp/Editor::in_program
 a file -> sent []; started ["code <here>/main/Main.cpp"]; answered ["opened <here>/main/Main.cpp with code"]

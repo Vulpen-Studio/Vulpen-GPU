@@ -334,6 +334,9 @@ class Editor final : public VP::Operator {
   // lets an editor go, comes back as panel focus of its kind, as open names it, adds the
   // kind back, at the docking's next cook, so its param waits for it there (cook) rather
   // than being refused now: each line that came for it, though focus asks for it once.
+  // And a node takes one file a frame, as it reads its param at the rebuild a frame
+  // begins with, so of several opened at once, as by a menu for each file selected, the
+  // ones past the first wait too (F-434).
   void handed(VP::Call &call,
               std::string_view kind,
               const std::pair<std::string, std::string> &shown,
@@ -342,15 +345,19 @@ class Editor final : public VP::Operator {
               const std::string &path) {
     std::string line = std::format(
         "{}: param set {} {} {}", node.first, node.second, param, VP::quoted(path));
+    const bool awaited = std::ranges::any_of(_waiting, [&](const Waiting &each) {
+      return each.view == node.first && each.node == node.second;
+    });
     if (holds(*call.view(node.first), node.second)) {
       call.commands().send(std::format("{}: panel show {}", shown.first, shown.second));
-      call.commands().send(line);
-      return;
-    }
-    if (std::ranges::none_of(_waiting, [&](const Waiting &each) {
-          return each.view == node.first && each.node == node.second;
-        }))
+      if (!awaited && !handed_lately(node)) {
+        call.commands().send(line);
+        _handed.push_back(node);
+        return;
+      }
+    } else if (!awaited) {
       call.commands().send(std::format("{}: panel focus {}", shown.first, kind));
+    }
     _waiting.push_back(
         {.view = node.first, .node = node.second, .line = std::move(line)});
   }
@@ -366,13 +373,27 @@ class Editor final : public VP::Operator {
                                       holding->name == node.substr(0, node.rfind('.'))));
   }
 
-  // Each line waiting goes, in the order its opens came, once its node is back, or is
-  // dropped, said, once the node stays away too long (a held state ends).
+  // Whether a node was handed a file since the cook before, or in it.
+  bool handed_lately(const std::pair<std::string, std::string> &node) const {
+    return std::ranges::find(_handed, node) != _handed.end();
+  }
+
+  // Each line waiting goes, in the order its opens came, once its node is back and took
+  // the one before, or is dropped, said, once the node stays away too long (a held state
+  // ends).
   void cook(VP::Cook &frame) override {
+    const std::vector<std::pair<std::string, std::string>> before =
+        std::exchange(_handed, {});
     for (auto each = _waiting.begin(); each != _waiting.end();) {
+      const std::pair node(each->view, each->node);
       if (const VP::View *const view = frame.view(each->view);
           view && holds(*view, each->node)) {
+        if (handed_lately(node) || std::ranges::find(before, node) != before.end()) {
+          ++each;
+          continue;
+        }
         frame.commands().send(each->line);
+        _handed.push_back(node);
       } else if (++each->frames > come_back_frames) {
         frame.log(VP::Level::warn,
                   std::format("{} did not come back, so `{}` was not sent; open again",
@@ -410,7 +431,10 @@ class Editor final : public VP::Operator {
     std::string line;
     std::size_t frames = 0;
   };
-  std::vector<Waiting> _waiting; // param lines for nodes a panel focus brings back
+  // Param lines for nodes a panel focus brings back, or handed another file lately.
+  std::vector<Waiting> _waiting;
+  // The nodes handed a file since the cook before, or in it, each by its view and name.
+  std::vector<std::pair<std::string, std::string>> _handed;
 };
 
 } // namespace

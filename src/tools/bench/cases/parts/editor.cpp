@@ -53,6 +53,13 @@ struct Framed {
     node.bind.node_name = "edit";
     node.bound();
   }
+  // The frames after a line, in which the editor takes the file it was handed, so the
+  // next line finds it free.
+  void settled() {
+    node.cook.command_port = &commands;
+    for (int frame = 0; frame < 2; ++frame)
+      node.cooked();
+  }
   // open with these words, the views named running, each holding the nodes named, by
   // the recipe each uses, as the editor and the viewer the params name unless they were
   // let go, the editor naming the kind of panel it sits in, editor, as the ide does,
@@ -66,7 +73,8 @@ struct Framed {
                      bool kinds = true) {
     commands.listed =
         graph ? std::vector<std::string>{"cd [<folder>]"} : std::vector<std::string>{};
-    commands.now = ""; // the start view current, the desk shown none's, as no view has desks
+    commands.now =
+        ""; // the start view current, the desk shown none's, as no view has desks
     FakeCall call;
     call.running = {0};
     call.words = std::move(words);
@@ -145,6 +153,7 @@ void cases(Bench &bench) {
     const auto open = [&](std::vector<std::string> words, std::string_view what) {
       rows.row(std::format(
           "{} -> {}", what, frame.opened(std::move(words), {"ide"}, rows, true)));
+      frame.settled();
     };
     open({(frame.place / "sub").string()}, "a folder");
     open({(frame.place / "pic.PNG").string()}, "an image, its ending in capitals");
@@ -167,6 +176,7 @@ void cases(Bench &bench) {
                           true,
                           {{"editor", ""}, {"viewer", ""}},
                           false));
+    frame.settled();
     Framed bare(
         rows, {{"program", "code"}, {"window", "ide:editor"}, {"images", "ide:viewer"}});
     rows.row("a file, neither the ide nor the part naming a kind -> " +
@@ -225,7 +235,16 @@ void cases(Bench &bench) {
     cooked("a frame, the editor still away", 1);
     cook.views["ide"].nodes.emplace_back().name = "editor";
     cooked("the editor back", 1);
+    cooked("a frame after, while it takes the first", 1);
     cooked("a frame after", 1);
+    cooked("two frames after", 2);
+    for (const char *file : {"main/Main.cpp", "utf8.txt", "main/Main.cpp"})
+      rows.row(std::format(
+          "{}, the editor there -> {}",
+          file,
+          frame.opened({(frame.place / file).string()}, {"ide"}, rows, true)));
+    for (int each = 0; each < 6; ++each)
+      cooked(std::format("frame {} after three opened in one", each), 1);
     frame.opened({(frame.place / "utf8.txt").string()}, {"ide"}, rows, true, {});
     cook.views["ide"] = {};
     cooked("one more let go, the editor away past the frames it waits",
