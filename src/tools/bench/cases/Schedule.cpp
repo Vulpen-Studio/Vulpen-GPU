@@ -634,6 +634,66 @@ void cases(Bench &bench) {
       });
     });
   });
+  // A buffer goes by the port that writes it (F-424): a connection gone, back by another
+  // name, and two whose names change places in one frame keep what their writers hold,
+  // and no name hands one writer's to another. A writer left out for a mistake leaves its
+  // own as it was (F-425), and one of another size makes it anew. A row each buffer kept
+  // or made.
+  bench.check("Schedule.cpp/a buffer held for its writer", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    for (const char *const project : {"wave", "ray-cubes"})
+      copy_built(rows.repo() / "projects" / project, folder / project);
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::debug); });
+      for (const auto &[project, steps] :
+           std::vector<std::pair<std::string, std::vector<std::vector<std::string>>>>{
+               {"wave",
+                {{"disconnect values"},
+                 {"connect feed wave.values probe.values"},
+                 {"disconnect feed", "connect values wave.values probe.values"},
+                 {"node set wave invocations=100"},
+                 {"node set wave invocations=1024"},
+                 {"node set wave invocations=2048"}}},
+               {"ray-cubes",
+                {{"disconnect hits1",
+                  "disconnect lit1",
+                  "connect lit1 bounce1.trace.hits bounce1.shadow.hits "
+                  "bounce1.shade.hits bounce1.reflect.hits",
+                  "connect hits1 bounce1.shadow.lit bounce1.shade.lit"}}}}) {
+        const std::vector<std::string> said = rows.quiet([&] {
+          std::vector<std::string> lines;
+          Session session(*stage, debug_mirror(rows));
+          session.start(*stage, folder / project / "view.vlp");
+          session.views->rebuild();
+          session.commands.frame();
+          std::size_t number = 0;
+          for (const std::vector<std::string> &step : steps) {
+            ++number;
+            for (const std::string &line : step)
+              session.commands.send_typed(line, (folder / project).string());
+            stage->engine.wait();
+            session.views->rebuild();
+            session.commands.frame();
+            lines.push_back(std::format("{} {}", number, joined(step, "; ")));
+            for (const Logged &each : session.commands.log())
+              if (each.level <= Level::error ||
+                  (each.text.find("{mem}") != std::string::npos &&
+                   (project == "wave" || each.text.find("1 ") != std::string::npos)))
+                lines.push_back(std::format("{}  {}", number, each.text));
+          }
+          stage->engine.wait();
+          return lines;
+        });
+        for (const std::string &each : said)
+          rows.row(here(std::format("{} {}", project, each), folder));
+      }
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   // A line binds again the nodes it touches and those that read their objects, and keeps
   // the others as they were bound, their operator's bind not called (binds_alike): a
   // param, a log word, a connection gone, back and back by another name, a node beside
@@ -1129,6 +1189,7 @@ void cases(Bench &bench) {
                                "Schedule.cpp/a node whose shader a build writes",
                                "Schedule.cpp/the fail-loud view",
                                "Schedule.cpp/a rebuild keeps what it can",
+                               "Schedule.cpp/a buffer held for its writer",
                                "Schedule.cpp/a node kept as it was bound",
                                "Schedule.cpp/a mistake said once until its node changes",
                                "Schedule.cpp/a cook's file and an end that throws",

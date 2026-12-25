@@ -511,7 +511,7 @@ void Schedule::make_buffers(Schedule *replaced) {
                                                        : Memory::device;
       const std::uint32_t elements =
           std::max(invocations_of(bound), upload ? upload->count : 0);
-      make_buffer(bound, name, elements, field.stride, memory, replaced);
+      make_buffer(bound, field.name, name, elements, field.stride, memory, replaced);
     }
   // C++ fills these for a connection to take to another node's shader, with the room it
   // asked for, as no shader of its node holds them.
@@ -519,6 +519,7 @@ void Schedule::make_buffers(Schedule *replaced) {
     for (const Bound::Written &written : bound.uploads)
       if (!bound.field(written.port) && written.count != 0)
         make_buffer(bound,
+                    written.port,
                     buffer_name(bound.node->name, written.port),
                     written.count,
                     written.stride,
@@ -543,10 +544,13 @@ void Schedule::make_buffers(Schedule *replaced) {
   }
 }
 
-// The node that writes the buffer speaks for it, at that node's log level (V09). One the
+// The node that writes the buffer speaks for it, at that node's log level (V09). One left
+// out leaves its buffer as it was, whatever size a mistake in its words gives, so its
+// readers read on and the line that mends it finds what the node had made. One the
 // GPU cannot hold, as a count past what it has free makes, is the writer's error, before
 // any memory is taken, so the node drops out and the run goes on (A02, A03).
 void Schedule::make_buffer(Bound &writer,
+                           std::string_view port,
                            const std::string &name,
                            std::uint32_t elements,
                            std::uint32_t stride,
@@ -556,14 +560,17 @@ void Schedule::make_buffer(Bound &writer,
     return;
   const VkDeviceSize size = VkDeviceSize{elements} * stride;
   _used[name] = elements; // until C++ writes fewer
-  if (replaced) {
-    auto kept = replaced->_buffers.extract(name);
-    if (kept && kept.mapped().size() == size && kept.mapped().memory() == memory) {
+  if (const auto had =
+          replaced ? name_before(*replaced, writer.node->name, port) : std::nullopt) {
+    auto kept = replaced->_buffers.extract(*had);
+    if (kept && kept.mapped().memory() == memory &&
+        (kept.mapped().size() == size || !writer.errors.empty())) {
       // Edits rebuild with no frame between, so one no frame has zeroed yet stays fresh.
       if (std::ranges::find(replaced->_fresh, &kept.mapped()) != replaced->_fresh.end())
         _fresh.push_back(&kept.mapped());
+      kept.key() = name;
       _buffers.insert(std::move(kept));
-      if (const auto used = replaced->_used.find(name); used != replaced->_used.end())
+      if (const auto used = replaced->_used.find(*had); used != replaced->_used.end())
         _used[name] = used->second;
       log(Level::debug, Tag::mem, writer, "keeps " + name + " and what it holds");
       return;
@@ -1514,6 +1521,23 @@ std::string Schedule::buffer_name(std::string_view node, std::string_view port) 
   if (const Connection *const connection = connection_of(node, port))
     return connection->name;
   return std::format("{}.{}", node, port);
+}
+
+// The name the schedule replaced held what a port writes under, by the port its
+// connection is from: so a connection made, renamed or removed keeps what its writer
+// holds, and a name another writer takes hands that one nothing of the first's (C01).
+// None where that port wrote nothing before, as one that read.
+std::optional<std::string> Schedule::name_before(const Schedule &replaced,
+                                                 std::string_view node,
+                                                 std::string_view port) const {
+  if (const Connection *const connection = connection_of(node, port)) {
+    node = connection->from.node;
+    port = connection->from.port;
+  }
+  const Connection *const had = replaced.connection_of(node, port);
+  if (had && (had->from.node != node || had->from.port != port))
+    return std::nullopt;
+  return replaced.buffer_name(node, port);
 }
 
 } // namespace VP

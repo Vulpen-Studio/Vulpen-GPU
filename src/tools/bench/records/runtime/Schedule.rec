@@ -7,6 +7,28 @@ no timestamps: wave timed true, gpu 1 last 1, barriers 0; probe timed true, gpu 
 the device goes -> done
 the first with no time: wave timed false, gpu 0.5 last 0.5, barriers 2; probe timed true, gpu 0.25462964 last 0.5, barriers 0;
 
+## Schedule.cpp/a buffer held for its writer
+ray-cubes 1  {mem} bounce1.reflect: keeps bounced1 and what it holds
+ray-cubes 1  {mem} bounce1.shade: keeps gathered1 and what it holds
+ray-cubes 1  {mem} bounce1.shadow: keeps hits1 and what it holds
+ray-cubes 1  {mem} bounce1.trace: keeps lit1 and what it holds
+ray-cubes 1 disconnect hits1; disconnect lit1; connect lit1 bounce1.trace.hits bounce1.shadow.hits bounce1.shade.hits bounce1.reflect.hits; connect hits1 bounce1.shadow.lit bounce1.shade.lit
+the device goes -> done
+wave 1  {!!!} wave/view.vlp:12 node probe: values reads nothing: connect values wave.values probe.values
+wave 1  {mem} wave: keeps wave.values and what it holds
+wave 1 disconnect values
+wave 2  {mem} wave: keeps feed and what it holds
+wave 2 connect feed wave.values probe.values
+wave 3  {mem} wave: keeps values and what it holds
+wave 3 disconnect feed; connect values wave.values probe.values
+wave 4  {!!!} wave/view.vlp node wave: invocations = 100 is not a multiple of local_size_x = 64
+wave 4  {mem} wave: keeps values and what it holds
+wave 4 node set wave invocations=100
+wave 5  {mem} wave: keeps values and what it holds
+wave 5 node set wave invocations=1024
+wave 6  {mem} wave: values of 8192 bytes on the GPU
+wave 6 node set wave invocations=2048
+
 ## Schedule.cpp/a chain waiting for a node not built yet
 a schedule, ok false, 4 nodes
 a schedule, ok true, 0 nodes

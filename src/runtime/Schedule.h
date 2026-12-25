@@ -258,6 +258,7 @@ private:
   void keep_stored(Schedule &replaced);
   void make_buffers(Schedule *replaced);
   void make_buffer(Bound &writer,
+                   std::string_view port,
                    const std::string &name,
                    std::uint32_t elements,
                    std::uint32_t stride,
@@ -289,6 +290,9 @@ private:
   const Held *held(std::string_view name) const;
   const Connection *connection_of(std::string_view node, std::string_view port) const;
   std::string buffer_name(std::string_view node, std::string_view port) const;
+  std::optional<std::string> name_before(const Schedule &replaced,
+                                         std::string_view node,
+                                         std::string_view port) const;
   std::string image_name(std::string_view node, std::string_view port) const;
   bool make_alone(Lone &lone, const Schedule *asker);
   std::pair<const Bound *, const Bound *> alone_stages(const Lone &lone,

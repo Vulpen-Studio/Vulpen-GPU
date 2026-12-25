@@ -461,14 +461,17 @@ private:
       _bound.errors.push_back(std::format("output {} is asked for as two types", port));
       return stand_in(kind);
     }
-    if (_replaced) {
+    if (const auto had = _replaced
+                             ? _schedule.name_before(*_replaced, _bound.node->name, port)
+                             : std::nullopt) {
       std::vector<Held> &old = _replaced->_objects;
       const auto kept = std::ranges::find_if(old, [&](const Held &held) {
-        return held.name == name && held.module == module && held.holds(kind);
+        return held.name == *had && held.module == module && held.holds(kind);
       });
       if (kept != old.end()) {
         Held &taken = _schedule._objects.emplace_back(std::move(*kept));
         old.erase(kept);
+        taken.name = name;
         return taken.object.get();
       }
     }
