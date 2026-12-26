@@ -145,7 +145,8 @@ bool names(char each) {
          name_marks.find(each) != std::string_view::npos;
 }
 
-// Whether a word is one ai /name takes: letters, digits and name_marks, name_most at most.
+// Whether a word is one ai /name takes: letters, digits and name_marks, name_most at
+// most.
 bool is_name(std::string_view word) {
   return !word.empty() && word.size() <= name_most && std::ranges::all_of(word, names);
 }
@@ -246,9 +247,10 @@ std::span<const std::string_view> last_code(std::span<const std::string_view> an
 // answers a turn of its own, so two answer at once, and each view goes on in its own, as
 // a desk of the ide holds its project's chats. Each line the agent runs is a step undo
 // takes back, and the session log keeps its edits but never ai, so a replay rebuilds
-// what it did without asking again (V08). A swap of this part's module stops the answers
-// that run, as the view's close and the run's end do, and goes on in their
-// conversations, as quit restart does. One run in a folder holds its conversations.
+// what it did without asking again (V08). The answers that run go on through a swap of
+// this part's module and through quit restart, as the next instance takes the mailbox
+// over with their turns; where none comes, as after the run's end or the view's close,
+// their bridges end them. One run in a folder holds its conversations.
 class Agent final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _program = node.param<std::string>("program");
@@ -290,7 +292,7 @@ class Agent final : public VP::Operator {
   // An option's word first, as a line after ai holds it, then the words after it; for a
   // value Tab offered, its setting's word and the value, both in its usage.
   void command(VP::Call &call) override {
-    if (open(call.files()))
+    if (open(call))
       waits(call.commands());
     if (_other)
       hold(call.files(), seconds_now());
@@ -734,11 +736,12 @@ class Agent final : public VP::Operator {
 
   // The first look of a run that counts its frames on from another, as quit restart's, a
   // view loaded again or a swap of this part's module, goes on in the conversations each
-  // desk went on in and shows their logs, as a terminal made anew holds none of them; a
-  // run started anew starts with none, as it opens none of the files the last one had
-  // open.
+  // desk went on in and shows their logs, as a terminal made anew holds none of them,
+  // then the logs of those a turn taken up answers in; a run started anew starts with
+  // none, as it opens none of the files the last one had open.
   void resume(VP::Cook &frame) {
-    if (std::exchange(_resumed, true) || frame.index() == 0 || !_chats.empty() || _other)
+    if (std::exchange(_resumed, true) || frame.index() == 0 ||
+        !_chats.currents().empty() || _other)
       return;
     const std::string shown = desk_of(frame, frame.commands().current());
     for (const auto &[kept, number] : _held.currents(frame.files())) {
@@ -756,6 +759,10 @@ class Agent final : public VP::Operator {
       if (desk == shown)
         begin(frame, number);
     }
+    const bool window = takes(frame.commands(), begin_usage);
+    for (Chat *const chat : _chats.all())
+      if (!_chats.showed(window ? chat->where.desk : std::string(), chat->number))
+        chat->replay = chat->said.rows().size();
   }
 
   // ai /remove: each conversation numbered or held in a range, as 1-20, but one claude
@@ -822,7 +829,7 @@ class Agent final : public VP::Operator {
   void look(VP::Cook &frame,
             std::chrono::steady_clock::time_point now,
             std::chrono::steady_clock::duration counted) {
-    if (open(frame.files()))
+    if (open(frame))
       waits(frame.commands());
     resume(frame);
     for (Chat *const chat : _chats.all()) {
@@ -840,7 +847,7 @@ class Agent final : public VP::Operator {
     }
     if (now - _beaten >= beat_every) {
       _beaten = now;
-      beat(frame.files(), _mailbox, _since, seconds_now());
+      beat(frame.files(), _mailbox, _since, seconds_now(), _process);
       if (hold(frame.files(), seconds_now())) {
         frame.log(VP::Level::warn,
                   std::format("ai's conversations went to another run of this folder, "
@@ -1654,18 +1661,140 @@ class Agent final : public VP::Operator {
   }
 
   // The mailbox comes at the first cook or command, as a script's lines may run before
-  // the first frame; whether it came now, as a swap of this part's module starts anew,
-  // its dots in a terminal waiting on an answer the old one held.
-  bool open(VP::FilePort &files) {
+  // the first frame: the one a run before left turns in flight in, else a new one;
+  // whether it came now, as a swap of this part's module starts anew, its dots in a
+  // terminal waiting on an answer the old one held.
+  template <class Host> bool open(Host &host) {
     if (!_mailbox.empty())
       return false;
-    _mailbox = std::filesystem::path(_home) / mailboxes / random_name();
+    VP::FilePort &files = host.files();
+    const std::filesystem::path all = std::filesystem::path(_home) / mailboxes;
+    const std::optional<Holder::Left> left = Holder::take_left(files, all);
+    _mailbox = left ? left->mailbox : all / random_name();
     _inbox = (_mailbox / to_vulpen).string();
     _since = seconds_now();
-    beat(files, _mailbox, _since, _since);
+    _process = process_of(files, host.view(""));
+    beat(files, _mailbox, _since, _since, _process);
     clear_silent(files, _mailbox, _since);
     hold(files, _since);
+    if (left) {
+      _left = left->at;
+      take_up(host, left->turns);
+    }
     return true;
+  }
+
+  // The turns a run before left in flight, each back in its conversation with what that
+  // held of it, its question too, and the counts new turns are named by, as the names
+  // of those in flight stay theirs. One that answers is apart until its bridge says it
+  // still works for it, which each is asked now: till then it shows no dots, and what
+  // it asks to run waits, so no line of a claude that is gone runs. One whose
+  // conversation is held no more stops.
+  template <class Host> void take_up(Host &host, std::string_view turns) {
+    VP::FilePort &files = host.files();
+    Chat *chat = nullptr; // the one the last turn read answers in
+    for (const std::string &row : rows_of_text(turns)) {
+      const std::size_t blank = std::min(row.find(' '), row.size());
+      const std::string_view key = std::string_view(row).substr(0, blank);
+      const std::string value = row.substr(std::min(blank + 1, row.size()));
+      if (key == "turns")
+        _turns = number_of<std::uint64_t>(value).value_or(0);
+      else if (key == "asides")
+        _asides = number_of<std::uint64_t>(value).value_or(0);
+      else if (key == "typed")
+        _typed = number_of<std::size_t>(value).value_or(0);
+      else if (key == "flies")
+        chat = take_up_turn(host, value);
+      else if (chat && key == "asked") {
+        chat->asked = value;
+        chat->answering = true;
+        _chats.taken_up(chat->turn);
+        files.save((_mailbox / to_agent / again_name(chat->turn)).string(), "");
+        _asked_here = true;
+      } else if (chat && key == "used")
+        chat->used = value;
+      else if (chat && key == "question")
+        chat->question = value;
+      else if (chat && key == "asking")
+        chat->asking = value;
+      else if (chat && key == "detail")
+        chat->details.push_back(value);
+    }
+  }
+
+  // A turn in flight, its name and its conversation's number, 0 for none, prints there
+  // again; its conversation, where it is the turn asked in it last.
+  template <class Host> Chat *take_up_turn(Host &host, std::string_view named) {
+    const std::size_t blank = std::min(named.find(' '), named.size());
+    const std::string turn(named.substr(0, blank));
+    const std::size_t number =
+        number_of<std::size_t>(named.substr(std::min(blank + 1, named.size())))
+            .value_or(0);
+    const std::optional<Conversation> found = _held.find(host.files(), number);
+    if (number != 0 && !found) {
+      host.files().save((_mailbox / to_agent / stop_name(turn)).string(), "");
+      return nullptr;
+    }
+    _chats.started(turn, number);
+    if (number == 0)
+      return nullptr;
+    Chat &chat = go_on(host, number, found->session, std::nullopt);
+    if (!turn.starts_with(turn_name))
+      return nullptr;
+    chat.turn = turn;
+    return &chat;
+  }
+
+  // The turns in flight, as take_up reads them: the counts turns are named by; each
+  // turn, oldest first; and after one that answers, what its conversation holds of it.
+  std::string turns_text() const {
+    std::string text =
+        std::format("turns {}\nasides {}\ntyped {}\n", _turns, _asides, _typed);
+    for (const std::string &turn : _chats.turns()) {
+      const Chat *const chat = _chats.of_turn(turn);
+      text.append(std::format("flies {} {}\n", turn, chat ? chat->number : 0));
+      if (!chat || chat->turn != turn || !chat->answering)
+        continue;
+      text.append(std::format("asked {}\nused {}\nquestion {}\nasking {}\n",
+                              chat->asked,
+                              chat->used,
+                              chat->question,
+                              chat->asking));
+      for (const std::string &detail : chat->details)
+        text.append(std::format("detail {}\n", detail));
+    }
+    return text;
+  }
+
+  // A turn's bridge says it still works for it, and names the conversation and the
+  // session it works in: the turn goes on, and a row says so. One that names another,
+  // as of a mailbox a hand changed, is stopped, as its lines would act in this one.
+  void in_touch(VP::Cook &frame, std::string_view text) {
+    std::vector<std::string> named = rows_of_text(text); // turn, conversation, session
+    named.resize(3);
+    const std::string &turn = named[0];
+    Chat *const chat = _chats.of_turn(turn);
+    if (!chat || !_chats.apart(turn))
+      return;
+    const std::size_t steps = _chats.in_touch(turn);
+    if (!chat->answering || chat->turn != turn)
+      return; // stopped meanwhile
+    if (named[1] != std::to_string(chat->number) ||
+        (!chat->session.empty() && named[2] != chat->session)) {
+      chat->said.print("claude's bridge works in another conversation than this one, so "
+                       "ai ends the answer and takes the next words");
+      frame.files().save((_mailbox / to_agent / stop_name(turn)).string(), "");
+      return ended(frame, turn);
+    }
+    chat->said.print(std::format(
+        "{}in touch with claude again in #{} after {} s: {}",
+        step_mark,
+        chat->number,
+        std::max<std::int64_t>(seconds_now() - _left, 0),
+        steps == 0
+            ? std::string("no step came meanwhile")
+            : std::format("{} step{} came meanwhile", steps, steps == 1 ? "" : "s")));
+    waits(frame.commands());
   }
 
   // Whether another run holds the conversations, asked as the mailbox opens, as the run
@@ -1686,17 +1815,22 @@ class Agent final : public VP::Operator {
     return true;
   }
 
-  // As the node goes, at a swap of its module, its view's close or the run's end, each
-  // turn in flight stops, as ai /stop stops one, so no claude acts on where nobody reads
-  // it, nor beside the one its conversation goes on with in the next run; the logs are
-  // kept, and the conversations go to the next run at once.
+  // As the node goes, at a swap of its module, its view's close or the run's end: what
+  // its lines answered is handed over and the logs are kept. With no turn in flight the
+  // conversations go to the next run at once; else the mailbox stays as it is, for the
+  // next instance to take over with its turns, whose bridges wait for it as long as this
+  // process lives, two minutes at most, then end claude, so none acts on where nobody
+  // reads it.
   void end(VP::FilePort &files) override {
     if (!_holds)
       return;
-    stop_turns(files);
+    finish(files);
     for (Chat *const chat : _chats.all())
       keep_said(files, *chat);
-    Holder::let_go(files, _mailbox);
+    if (_chats.turns().empty())
+      return Holder::let_go(files, _mailbox);
+    files.save((_mailbox / turns_file).string(), turns_text());
+    beat(files, _mailbox, _since, seconds_now(), _process, true);
   }
 
   void stop_turns(VP::FilePort &files) const {
@@ -1711,7 +1845,9 @@ class Agent final : public VP::Operator {
   // shows them all.
   void waits(VP::CommandPort &commands) const {
     const std::vector<VP::Usage> usages = commands.usages();
-    const auto works = [](const Chat &chat) { return chat.works(); };
+    const auto works = [&](const Chat &chat) {
+      return chat.works() && !_chats.apart(chat.turn);
+    };
     marks(commands, usages, wait_usage, works, true);
     marks(commands, usages, asks_usage, asks);
   }
@@ -1741,14 +1877,17 @@ class Agent final : public VP::Operator {
 
   // Each file whole, as the bridge renames it into place once written: a name still
   // ending in .part is being written. What a turn hands on names the turn first, so it
-  // prints in that turn's conversation; a turn none holds, as one of a module swapped
-  // out, prints in none.
+  // prints in that turn's conversation; a turn none holds, as one of a conversation
+  // removed, prints in none. A line to run and a question of a turn a run before began
+  // stay until its bridge is in touch.
   void take(VP::Cook &frame, const std::string &name) {
     const std::filesystem::path file = _mailbox / to_vulpen / name;
     const std::string kind = file.extension().string();
     if (kind == ".part")
       return;
     const std::string text = frame.files().read(file.string());
+    if ((kind == ".run" || kind == ".ask") && _chats.apart(first_line(text)))
+      return;
     frame.files().remove(file.string());
     if (kind == ".job")
       return job_ended(frame, text);
@@ -1756,12 +1895,19 @@ class Agent final : public VP::Operator {
     Chat *const chat = _chats.of_turn(first_line(text));
     if (kind != ".run")
       _chats.heard(first_line(text));
-    if (kind == ".say")
+    if (kind == ".back")
+      return in_touch(frame, text);
+    if (kind == ".say") {
+      const std::vector<std::string> rows = rows_of_text(text);
+      _chats.stepped(
+          rows.front(),
+          static_cast<std::size_t>(std::ranges::count_if(
+              rows, [](const std::string &row) { return row.starts_with(step_mark); })));
       (chat ? chat->said : _plain)
           .say(text.starts_with(turn_name) || text.starts_with(aside_name)
                    ? after_first(text)
                    : std::string_view(text));
-    else if (kind == ".run")
+    } else if (kind == ".run")
       run(frame, stem, text);
     else if (kind == ".log")
       frame.files().save(reply(stem, ".logged"), _seen.newest(log_room));
@@ -1962,14 +2108,14 @@ class Agent final : public VP::Operator {
         !turn.empty() && (!chat || !chat->answering || chat->turn != turn))
       return "that turn was stopped";
     bool first = true;
-    bool menu = false; // the word before was the command menu
-    bool type = false; // the word before was the command type
+    bool menu = false;  // the word before was the command menu
+    bool type = false;  // the word before was the command type
     bool typed = false; // and any before it
     for (const std::string_view word : VP::words_in(line)) {
-      if (type && std::ranges::find(tab_usages, std::format("type {}", word)) !=
-                      tab_usages.end())
-        return std::format("claude sends no type {}, by which a conversation's tab is kept",
-                           word);
+      if (type &&
+          std::ranges::find(tab_usages, std::format("type {}", word)) != tab_usages.end())
+        return std::format(
+            "claude sends no type {}, by which a conversation's tab is kept", word);
       if (first && typed && (word == undo_word || word == redo_word))
         return std::format("claude runs {} itself, not through type", word);
       type = first && word == "type";
@@ -2045,6 +2191,8 @@ class Agent final : public VP::Operator {
       said.print({});
       said.print(row);
     }
+    if (_chats.apart(turn)) // what asked its bridge, where it ended before it answered
+      remove_untaken(frame.files(), _mailbox / to_agent / again_name(turn));
     _chats.ended(turn);
     if (chat && turn.starts_with(aside_name))
       ask_waiting(frame, *chat);
@@ -2204,8 +2352,8 @@ class Agent final : public VP::Operator {
   std::string _tools;
   std::string _name;
   std::string _view; // the name of the view it is in
-  std::string _set; // the line setting a param of this node, from any view
-  std::string _own; // how the log marks this node's lines
+  std::string _set;  // the line setting a param of this node, from any view
+  std::string _own;  // how the log marks this node's lines
   VP::Command _ai;
   std::array<VP::Command, options.size()> _options;
   std::array<VP::Command, choices.size()> _choices;
@@ -2213,12 +2361,14 @@ class Agent final : public VP::Operator {
   std::filesystem::path _mailbox; // none until the first cook or command
   std::string _inbox;             // its folder of what the agent hands vulpen
   std::int64_t _since = 0;
-  Conversations _held;   // the conversations held, beside the mailboxes
-  Holder _holder;        // which run of the folder holds them
-  bool _holds = false;   // this one
+  std::int64_t _process = 0; // what runs vulpen, which the bridges of turns left watch
+  std::int64_t _left = 0;    // when a run before left the turns this one took up
+  Conversations _held;       // the conversations held, beside the mailboxes
+  Holder _holder;            // which run of the folder holds them
+  bool _holds = false;       // this one
   std::optional<std::int64_t> _other; // or another, started then
-  Chats _chats;          // and those this run holds
-  Said _plain;           // what prints in no conversation
+  Chats _chats;                       // and those this run holds
+  Said _plain;                        // what prints in no conversation
   bool _resumed = false; // whether the first look went on in the conversations
   std::uint64_t _turns = 0;
   std::uint64_t _asides = 0; // runs beside the answer, as ai /usage starts

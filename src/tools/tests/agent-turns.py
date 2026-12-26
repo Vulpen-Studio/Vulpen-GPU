@@ -4,8 +4,9 @@ revert loses what changed beside a turn's lines or hides that git pruned a turn'
 snapshot, when a conversation's history holds another's, when a turn may change what its
 conversation runs through, when a line of claude's that closes a view or presses a menu's
 line goes past the person's ask, when a forked conversation's first turn starts from another
-session than the one it forks, or when ai /remote or ai /back leaves a background Claude
-Code or its records behind, or loses what it changed (A00, A01, A02).
+session than the one it forks, when ai /remote or ai /back leaves a background Claude
+Code or its records behind, or loses what it changed, or when a turn ends as quit restart
+takes its Vulpen away, or goes on once that is gone for good (A00, A01, A02).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
@@ -855,6 +856,144 @@ def remote_without_link(scratch: Scratch) -> None:
         expect("nothing left", claude.left(), [])
 
 
+def about_run(scratch: Scratch, beat: int, process: int = 0, left: bool = False) -> None:
+    """The run's .about, renamed into place as the part's: its beat, its process, and,
+    as it leaves turns in flight, when it left."""
+    part = scratch.box / ".about.part"
+    part.write_text(f"folder {scratch.top}\nsince 1\nbeat {beat}\nprocess {process}\n"
+                    + (f"left {beat}\n" if left else ""), encoding="utf-8")
+    os.replace(part, scratch.box / ".about")
+
+
+def ended_process() -> int:
+    """The number of a process that ended, and was waited for."""
+    process = subprocess.Popen([sys.executable, "-c", ""])
+    process.wait()
+    return process.pid
+
+
+def left_run_awaited(scratch: Scratch) -> None:
+    """A run that left its turns, as through quit restart, is alive while its process
+    lives, for LEFT_SECONDS at most, and beats again as the next takes the mailbox over;
+    one whose process is gone, or unknown, is not."""
+    beating, longest, mine = agent.Beating(scratch.box), agent.LEFT_SECONDS, os.getpid()
+    for what, process, left, wanted in (
+            ("beats", mine, False, (True, False)),
+            ("left", mine, True, (True, True)),
+            ("taken over", mine, False, (True, False)),
+            ("left, no process known", 0, True, (False, True)),
+            ("taken over again", mine, False, (True, False)),
+            ("left, its process gone", ended_process(), True, (False, True)),
+            ("taken over a third time", mine, False, (True, False)),
+            ("left again", mine, True, (True, True))):
+        about_run(scratch, 1, process, left)
+        expect(what, (beating(), beating.away), wanted)
+    (scratch.box / ".about").unlink()
+    expect("left, .about not to be read", beating(), True)
+    agent.LEFT_SECONDS = 0
+    expect("left for longer than it is waited for", beating(), False)
+    agent.LEFT_SECONDS = longest
+
+
+def tool_waits_through_restart(scratch: Scratch) -> None:
+    """A tool waiting on the part gives a run that comes back its seconds anew."""
+    reply = scratch.box / ".agent" / "1.ran"
+    reply.parent.mkdir()
+    about_run(scratch, 1, os.getpid(), left=True)
+
+    def back() -> None:
+        time.sleep(1)  # past the wait's seconds
+        about_run(scratch, 2, os.getpid())
+        reply.write_text("ran", encoding="utf-8")
+    threading.Thread(target=back, daemon=True).start()
+    expect("the answer", agent.wait_for(reply, scratch.box, 0.4), "ran")
+    expect("none, the run there", agent.wait_for(reply, scratch.box, 0.2), None)
+
+
+# Claude Code in a turn, in place of the person's: takes the words, names its session,
+# says a line, and says another and ends once the file its argument names is there.
+CLAUDE = """
+import json, pathlib, sys, time
+def event(**each): print(json.dumps(each), flush=True)
+def says(text): event(type="assistant", message={"id": text, "content": [
+    {"type": "text", "text": text}]})
+sys.stdin.readline()
+event(type="system", subtype="init", session_id="one", model="claude-x")
+says("before")
+while not pathlib.Path(sys.argv[1]).exists(): time.sleep(0.02)
+says("after")
+event(type="result", result="after")
+"""
+
+
+class Answering:
+    """A turn whose bridge runs CLAUDE on a thread, as the part starts it, and what the
+    bridge hands the part."""
+
+    def __init__(self, scratch: Scratch):
+        self.scratch, self.ended = scratch, []
+        self.go = scratch.chats.parent / "go"
+        self.kept = agent.claude_program, agent.claude_command
+        agent.claude_program = lambda: "claude"
+        agent.claude_command = lambda *_: [sys.executable, "-c", CLAUDE, str(self.go)]
+        (scratch.box / ".agent").mkdir()
+        (scratch.box / ".agent" / "turn-1.turn").write_text(
+            f"chat 3\nstart {scratch.top}\nfolder {scratch.top}\nwords\nfix it",
+            encoding="utf-8")
+        self.thread = threading.Thread(
+            target=lambda: self.ended.append(agent.answer(scratch.box, "turn-1")))
+
+    def __enter__(self) -> "Answering":
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.go.write_text("")
+        self.thread.join()
+        agent.claude_program, agent.claude_command = self.kept
+
+    def handed(self, kind: str) -> str:
+        """The next file of a kind the bridge hands the part, waited for."""
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            for path in sorted((self.scratch.box / ".vulpen").glob(f"*.{kind}")):
+                return agent.taken(path)
+            time.sleep(0.02)
+        sys.exit(f"FAIL the bridge handed on no {kind} in 20 s")
+
+    def state(self) -> str:
+        """How the turn ended, as its end's first word says it."""
+        self.thread.join(20)
+        return self.ended[0][1].split()[0] if self.ended else "still answers"
+
+
+def turn_outlives_its_run(scratch: Scratch) -> None:
+    """A turn's run leaves, as quit restart ends it, and the next takes its mailbox
+    over: the bridge tells it which conversation and session it works in, and the turn
+    goes on to its own end."""
+    about_run(scratch, 1, os.getpid())
+    with Answering(scratch) as turn:
+        expect("a line before", turn.handed("say"), "turn-1\nbefore\n")
+        about_run(scratch, 2, os.getpid(), left=True)
+        time.sleep(0.5)  # the bridge looks every fifth of a second
+        about_run(scratch, 3, os.getpid())
+        (scratch.box / ".agent" / "turn-1.again").write_text("")
+        expect("in touch", turn.handed("back"), "turn-1\n3\none")
+        turn.go.write_text("")
+        expect("a line after", turn.handed("say"), "turn-1\nafter\n")
+        expect("its end", turn.state(), "done")
+
+
+def turn_ends_with_its_process(scratch: Scratch) -> None:
+    """A run that ends for good leaves its turns too, but its process goes, and no
+    claude acts on where nobody reads it."""
+    about_run(scratch, 1, os.getpid())
+    with Answering(scratch) as turn:
+        turn.handed("say")
+        about_run(scratch, 2, ended_process(), left=True)
+        expect("its end", turn.state(), "stopped")
+
+
 def limit_said_once(scratch: Scratch) -> None:
     """At a usage limit Claude Code says so and fails with the same words: the terminal
     shows them once. A turn that fails for another reason, or says nothing, says why."""
@@ -876,7 +1015,8 @@ def limit_said_once(scratch: Scratch) -> None:
 
 CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
          fork_starts_from_its_parent,
-         remote_and_back, remote_without_link, limit_said_once,
+         remote_and_back, remote_without_link, limit_said_once, left_run_awaited,
+         tool_waits_through_restart, turn_outlives_its_run, turn_ends_with_its_process,
          different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,

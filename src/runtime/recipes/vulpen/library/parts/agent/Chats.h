@@ -147,7 +147,37 @@ public:
   }
 
   void started(std::string turn, std::size_t number) {
-    _flying.push_back({std::move(turn), number});
+    _flying.push_back({.turn = std::move(turn), .number = number});
+  }
+
+  // A turn a run before left answering, apart until its bridge says it still works for
+  // it.
+  void taken_up(std::string_view turn) {
+    for (Flying &each : _flying)
+      if (each.turn == turn)
+        each.heard = each.apart = true;
+  }
+
+  bool apart(std::string_view turn) const {
+    const auto found = std::ranges::find(_flying, turn, &Flying::turn);
+    return found != _flying.end() && found->apart;
+  }
+
+  // Steps its bridge handed on while it was apart, as the row saying it is back counts.
+  void stepped(std::string_view turn, std::size_t steps) {
+    for (Flying &each : _flying)
+      if (each.turn == turn && each.apart)
+        each.steps += steps;
+  }
+
+  // Its bridge still works for it; the steps that came meanwhile.
+  std::size_t in_touch(std::string_view turn) {
+    for (Flying &each : _flying)
+      if (each.turn == turn) {
+        each.apart = false;
+        return std::exchange(each.steps, 0);
+      }
+    return 0;
   }
 
   // Whether a turn whose name starts so flies for the conversation, as ai /remote's
@@ -158,7 +188,7 @@ public:
     });
   }
 
-  // The turns in flight, as a node that goes stops each.
+  // The turns in flight, as a node that goes leaves each to the next.
   std::vector<std::string> turns() const {
     std::vector<std::string> turns;
     for (const Flying &each : _flying)
@@ -251,10 +281,6 @@ public:
     return chats;
   }
 
-  bool empty() const {
-    return _chats.empty();
-  }
-
   // Those no desk goes on in, no turn answers or prints into, and none shows again go,
   // each handed to keep first, as its log is saved: all of them before any goes, so a
   // save that fails leaves every conversation in its place, to go at a later look, where
@@ -276,9 +302,11 @@ private:
   struct Flying {
     std::string turn;
     std::size_t number =
-        0; // 0 for a turn of none, as one run beside a view going on in none
-    bool heard = false;                          // whether its bridge said anything yet
+        0;              // 0 for a turn of none, as one run beside a view going on in none
+    bool heard = false; // whether its bridge said anything yet
     std::chrono::steady_clock::duration quiet{}; // since it last did, as the looks count
+    bool apart = false; // whether a run before began it, and its bridge is not in touch
+    std::size_t steps = 0; // that came while it was apart
   };
 
   std::vector<std::unique_ptr<Chat>> _chats;

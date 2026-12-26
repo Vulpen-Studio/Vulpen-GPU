@@ -33,7 +33,7 @@ struct Talk {
   FakeCommands commands;
   SandboxFiles files;
   FakeProcesses processes;
-  std::size_t logged = 0; // bytes of conversation #1's log looked at so far
+  std::size_t logged = 0;           // bytes of conversation #1's log looked at so far
   std::vector<std::string> replied; // what the line typed last answered, whole
 
   // The views hosted: the start view, and the project life while a case has it open.
@@ -108,6 +108,30 @@ struct Talk {
   // A file beside the mailboxes, as a conversation's and a job's are.
   std::filesystem::path held(std::string_view name) const {
     return place / mailboxes / name;
+  }
+
+  // The mailboxes, each by what it holds for claude's side.
+  std::string box(Rows &rows) {
+    std::vector<std::string> boxes;
+    for (const std::string &each : files.list(held("").string()))
+      if (each.ends_with('/') && each != std::format("{}/", jobs_folder))
+        boxes.push_back(show(files.list((held(each) / to_agent).string()), rows.names()));
+    return std::format("{} mailbox{}: {}",
+                       boxes.size(),
+                       boxes.size() == 1 ? "" : "es",
+                       joined(boxes, " and "));
+  }
+
+  // What claude's side takes from the mailbox, where it is there.
+  void take(std::string_view name) {
+    for (const std::string &each : files.list(held("").string()))
+      if (each.ends_with('/') && std::filesystem::exists(held(each) / to_agent / name))
+        Files::remove(held(each) / to_agent / name);
+  }
+
+  // What conversation #1's log holds so far is not looked at.
+  void unlogged() {
+    logged = files.read(held("1.log").string()).size();
   }
 
   // A look at the mailbox, and what it sent.
@@ -337,6 +361,63 @@ void cases(Bench &bench) {
     talk.typed({"#1"}, rows, "life");
     rows.row("open again, ai #1 there -> " + talk.looked(rows));
     rows.row("asked once -> " + talk.looked(rows));
+  });
+
+  // An answer goes on into the next run, as through quit restart: that run takes the
+  // mailbox over, the turn's log shows again, its bridge is asked whether it still works
+  // for the turn, and till it says so no dots show and its line waits. A question waits
+  // on through the restart too, a new turn takes a number of its own, and with none in
+  // flight the next run makes a mailbox of its own.
+  bench.check("Agent.cpp/Agent::take_up", [](Rows &rows) {
+    Talk talk(rows);
+    talk.commands.listed = {
+        "type begin [<value>...]", "type wait [<value>...]", "type asks [<value>...]"};
+    talk.commands.answers = [](std::string_view line) {
+      return std::format("ran {}", line);
+    };
+    std::size_t step = 0;
+    const auto row = [&](std::string_view what, std::string came) {
+      const std::string_view after = " after ";
+      if (const std::size_t at = came.find(after); at != std::string::npos)
+        came.replace(at + after.size(), came.find(" s:", at) - at - after.size(), "<n>");
+      rows.row(std::format("{:02} {} -> {}; {}", ++step, what, came, talk.box(rows)));
+    };
+    talk.typed({"/new"}, rows);
+    talk.typed({"fix", "it"}, rows);
+    talk.hand("1.session", "turn-1\none");
+    talk.hand("2.say", "turn-1\n\u00b7 reads a.txt\n");
+    talk.heard(rows);
+    talk.unlogged(); // the clock in its receipt
+    talk.start(1);
+    row("a new run", talk.looked(rows));
+    talk.hand("3.say", "turn-1\n\u00b7 runs ls\n\u2502 a.txt\n\u00b7 reads b.txt\n");
+    talk.hand("4.run", "turn-1\ninfo\n");
+    row("steps and a line meanwhile", talk.looked(rows));
+    talk.take("turn-1.again");
+    talk.hand("5.back", "turn-1\n1\none");
+    row("its bridge answers", talk.looked(rows));
+    row("the line", talk.looked(rows));
+    talk.hand("6.ask", "turn-1\nrun `ls`\n    ls");
+    row("a question", talk.looked(rows));
+    talk.start(2);
+    row("a new run", talk.looked(rows));
+    talk.take("turn-1.again");
+    talk.hand("7.back", "turn-1\n1\none");
+    row("its bridge answers", talk.looked(rows));
+    talk.typed({"/yes"}, rows);
+    row("/yes", talk.looked(rows));
+    talk.hand("8.end", "turn-1\n");
+    row("its end", talk.looked(rows));
+    talk.typed({"and", "this"}, rows);
+    talk.start(3);
+    talk.unlogged(); // the clock in its receipt
+    row("a turn more, a new run", talk.looked(rows));
+    talk.take("turn-2.again");
+    talk.hand("9.back", "turn-2\n1\ntwo");
+    row("another session's bridge", talk.looked(rows));
+    talk.take("turn-2.stop");
+    talk.start(4);
+    row("a new run, none in flight", talk.looked(rows));
   });
 
   // Claude's undo of a step that set this node, as the person's ai /mode, is made again

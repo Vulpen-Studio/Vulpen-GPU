@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/Operator.h"
+#include "runtime/View.h"
 
 #include <algorithm>
 #include <charconv>
@@ -44,6 +45,10 @@ constexpr std::string_view about = ".about";
 constexpr std::string_view typed_kind = ".typed";
 // What tells a turn's bridge to end Claude's run, as ai /stop does.
 constexpr std::string_view stop_kind = ".stop";
+// What a run left with turns in flight, a key and its value a row, for the run that takes
+// the mailbox over; and what asks a turn's bridge there whether it still works for it.
+constexpr std::string_view turns_file = ".turns";
+constexpr std::string_view again_kind = ".again";
 constexpr std::size_t typed_digits = std::numeric_limits<std::size_t>::digits10 + 1;
 // A run that starts clears the mailboxes whose beat stopped ten minutes ago, as every run
 // that ended leaves one, so they stay as few as the runs of those minutes (A03).
@@ -59,8 +64,8 @@ std::string random_name() {
   return name;
 }
 
-// The seconds an .about names after the key, as its beat or since; 0 for none, as a
-// mailbox half made has.
+// The seconds an .about names after the key, as its beat or since, or another number a
+// line gives; 0 for none, as a mailbox half made has.
 std::int64_t seconds_of(std::string_view text, std::string_view key) {
   std::int64_t seconds = 0;
   for (std::size_t at = 0; at < text.size();) {
@@ -90,6 +95,10 @@ std::string stop_name(std::string_view turn) {
   return std::format("{}{}", turn, stop_kind);
 }
 
+std::string again_name(std::string_view turn) {
+  return std::format("{}{}", turn, again_kind);
+}
+
 std::string typed_name(std::string_view turn, std::size_t count) {
   return std::format("{}.{:0{}}{}", turn, count, typed_digits, typed_kind);
 }
@@ -106,16 +115,23 @@ std::vector<std::filesystem::path> typed_files(VP::FilePort &files,
 }
 
 // Where vulpen started, which the plugin's server matches with its own folder to find
-// this run; since when, as the newest run wins; and now, in seconds since the epoch.
+// this run; since when, as the newest run wins; now, in seconds since the epoch; the
+// process that runs it, 0 where none is known; and, as the run leaves turns in flight,
+// that it left now, so their bridges wait for the next while that process lives, as it
+// does through quit restart.
 void beat(VP::FilePort &files,
           const std::filesystem::path &mailbox,
           std::int64_t since,
-          std::int64_t now) {
+          std::int64_t now,
+          std::int64_t process,
+          bool leaves = false) {
   files.save((mailbox / about).string(),
-             std::format("folder {}\nsince {}\nbeat {}\n",
+             std::format("folder {}\nsince {}\nbeat {}\nprocess {}\n{}",
                          std::filesystem::current_path().string(),
                          since,
-                         now));
+                         now,
+                         process,
+                         leaves ? std::format("left {}\n", now) : std::string()));
 }
 
 // The mailboxes beside this run's whose beat stopped; the files beside them, as the
@@ -149,6 +165,17 @@ std::string read_or_none(VP::FilePort &files, const std::filesystem::path &file)
   } catch (const std::runtime_error &) {
     return {};
   }
+}
+
+// The process that runs vulpen, as the engine notes it beside the start view's manifest
+// while it runs; 0 where it notes none, as in a bench.
+std::int64_t process_of(VP::FilePort &files, const VP::View *start) {
+  if (!start)
+    return 0;
+  const std::filesystem::path mark =
+      std::filesystem::absolute(start->file).parent_path() / VP::session_folder /
+      "running.ini";
+  return seconds_of(read_or_none(files, mark), "process = ");
 }
 
 // The conversations beside the mailboxes are one run's at a time, as two runs writing
@@ -190,7 +217,35 @@ public:
     return std::nullopt;
   }
 
-  // As the run ends, the conversations go to the next run at once.
+  // The mailbox a run left with turns in flight, which the next takes over in place of
+  // one of its own, so what claude hands on or waits for keeps its path: where it is,
+  // when it was left, and the turns, which go as they are taken, so of two runs starting
+  // at once one has them. None where the last run left no turn, or still beats.
+  struct Left {
+    std::filesystem::path mailbox;
+    std::int64_t at = 0;
+    std::string turns;
+  };
+
+  static std::optional<Left> take_left(VP::FilePort &files,
+                                       const std::filesystem::path &all) {
+    const std::string holder = read_or_none(files, all / holder_file);
+    if (holder.empty())
+      return std::nullopt;
+    Left left{.mailbox = all / holder};
+    left.at = seconds_of(read_or_none(files, left.mailbox / about), "left ");
+    if (left.at == 0)
+      return std::nullopt;
+    left.turns = read_or_none(files, left.mailbox / turns_file);
+    try {
+      files.remove((left.mailbox / turns_file).string());
+    } catch (const std::runtime_error &) {
+      return std::nullopt; // another run took them
+    }
+    return left;
+  }
+
+  // As the run ends with no turn in flight, the conversations go to the next run at once.
   static void let_go(VP::FilePort &files, const std::filesystem::path &mailbox) {
     const std::filesystem::path file = mailbox.parent_path() / holder_file;
     if (read_or_none(files, file) == mailbox.filename().string())

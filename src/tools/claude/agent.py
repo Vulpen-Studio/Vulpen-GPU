@@ -52,7 +52,8 @@
 The part and this file talk through files in a mailbox, one per Vulpen run, in
 .vulpen/agent/ beside the part's manifest. Each side writes a file whole under another name, then
 renames it, so the other never reads half of one; the reader removes what it read.
-  .about       where the run started, since when, and its beat, every two seconds
+  .about       where the run started, since when, its beat, every two seconds, its
+               process, and, as it leaves turns in flight, when it left them
   .vulpen/S.K  what Vulpen reads, each but log and job naming its turn first, as turns of
                several conversations answer at once: say (lines to print), session (the
                conversation's id), end (a turn ended: then done or stopped, the clock
@@ -64,7 +65,8 @@ renames it, so the other never reads half of one; the reader removes what it rea
                plan's use, once a turn ended or usage fetched it, its turn then empty),
                job (a job ended: its conversation, the line saying so, and what to ask
                there), model (the model default takes, as Claude Code names it as it
-               starts, its claude- left off)
+               starts, its claude- left off), back (what answers again: the turn, its
+               conversation and its session)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
 files in a git repository: the working tree before and after it as git trees, the after
 holding only the files the turn's own tools wrote, its commit on the conversation's
@@ -76,7 +78,11 @@ then, and its command), N.beat (its runner beats), N.log, N.end once it ended (i
 while ai /jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), saved (the files the person
-               saved, as the saves line answers them), answer (yes or no, and why)
+               saved, as the saves line answers them), answer (yes or no, and why), again
+               (a run that took the mailbox over asks whether the turn still runs)
+A turn goes on through quit restart and a swap of the part: the run leaves the mailbox as
+it is, and the next takes it over, its .turns naming the turns in flight, so nothing here
+moves; the bridge and its tools wait meanwhile, as Beating says.
 """
 from __future__ import annotations
 
@@ -102,6 +108,10 @@ PLUGIN = Path(__file__).resolve().parent
 MAILBOXES = Path("src/runtime/recipes/vulpen/library/parts/agent/.vulpen/agent")
 # A beat counts this long: the part beats every two seconds, and a frame may run long.
 ALIVE_SECONDS = 30
+# A run that left with turns in flight is waited for this long while its process lives: a
+# start's few seconds after quit restart, or the build of a swap; past them, as where the
+# view that held the part closed, nobody reads the turn.
+LEFT_SECONDS = 120
 # A run the plugin's tools pick beat this recently, so one that ended drops out at once.
 FOUND_SECONDS = 6
 QUESTION_LINES = 40  # of a question's details, as the terminal shows them
@@ -212,7 +222,8 @@ EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
 BEFORE = ".before"
 BEFORE_MOST = 1 << 20
 # What the conversation runs through, which its own turns may read but never change: the
-# parts whose swap cuts it, the agent part's ending the answer, the command-line part's
+# parts whose swap cuts into it, the agent part's holding the answer up till the new one
+# is in touch with it, or losing it where the new one fails, the command-line part's
 # clearing the terminal, the text part's dropping an editor's unsaved changes; and each
 # .vulpen/ folder under where Vulpen started, the run's own state, as a desk's desk.log.
 # Claude Code refuses edits of them by deny rules, and the Bash hook a line naming them,
@@ -257,9 +268,10 @@ sends lines to the running Vulpen as if typed, each a step undo takes back, and 
 its terminal. A saved node's C++ or shader builds and swaps in while it runs, and the \
 log names a build's errors. Change files in this tree, the one the person runs, and \
 never quit the run; notes that say to work in a worktree of your own are for sessions \
-beside the person. A swap of the agent, command-line or text part would end this answer, \
-clear the terminal or drop an editor's unsaved text, so edits of those parts and of any \
-.vulpen/ folder are refused, as is a Bash line naming one: read them with Read and Grep, \
+beside the person. A swap of the agent, command-line or text part would cut into this \
+conversation, clear the terminal or drop an editor's unsaved text, so edits of those \
+parts and of any .vulpen/ folder are refused, as is a Bash line naming one: read them \
+with Read and Grep, \
 and say what to change. A line that ends the run, closes a view, forces past a refusal, \
 names a path outside this tree or sets a part's program or script asks the person first. \
 Run git through Bash, as run refuses it; a git line for the person to type is written as \
@@ -444,22 +456,59 @@ def alive(box: Path, seconds: float = ALIVE_SECONDS) -> bool:
     return beat.isdigit() and time.time() - int(beat) < seconds
 
 
+def runs(process: str) -> bool:
+    """Whether a process runs, by its number; none for no number, as a part that knows
+    none names 0."""
+    number = int(process) if process.isdigit() else 0
+    if number == 0:
+        return False
+    if os.name == "nt":  # os.kill would end it
+        import ctypes  # only here, as no other system needs it
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x00100000, False, number)  # SYNCHRONIZE
+        if not handle:
+            return False
+        waits = kernel.WaitForSingleObject(ctypes.c_void_p(handle), 0) == 0x102  # WAIT_TIMEOUT
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+        return waits
+    try:
+        os.kill(number, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass  # another user's runs too
+    return True
+
+
 class Beating:
     """Whether the run still beats, by this bridge's own steady clock: a beat that moved
     within the seconds is a run alive. A sleep of the machine stops this clock as it stops
     the run's, and a wall clock set on or back moves neither, so neither ends an answer,
     as comparing the beat with the wall clock would once the machine wakes; nor does a
-    read of .about that fails while the run renames it."""
+    read of .about that fails while the run renames it. A run that left its turns, as
+    through quit restart, is away: alive while its process lives, LEFT_SECONDS at most,
+    till the next takes the mailbox over and beats there."""
 
     def __init__(self, box: Path, seconds: float = ALIVE_SECONDS):
         self.box, self.seconds = box, seconds
         self.beat, self.moved = None, time.monotonic()
+        self.left = None  # when the run was first seen away
+
+    @property
+    def away(self) -> bool:
+        return self.left is not None
 
     def __call__(self) -> bool:
-        beat = about(self.box).get("beat")
-        if beat is not None and beat != self.beat:
-            self.beat, self.moved = beat, time.monotonic()
-        return time.monotonic() - self.moved < self.seconds
+        now, read = time.monotonic(), about(self.box)
+        if "left" in read:
+            self.left = now if self.left is None else self.left
+        elif "beat" in read and (self.away or read["beat"] != self.beat):
+            self.beat, self.moved, self.left = read["beat"], now, None
+        if self.left is not None:  # a read that fails says nothing of the process
+            return (not read or runs(read.get("process", ""))) \
+                and now - self.left < LEFT_SECONDS
+        return now - self.moved < self.seconds
 
 
 # Replies a wait gave up on, which the part may still write: each goes once it came, at
@@ -468,14 +517,17 @@ GIVEN_UP = {"lock": threading.Lock(), "paths": set()}
 
 
 def wait_for(path: Path, box: Path, seconds: float | None) -> str | None:
-    """What the part replies, once it is there; None after seconds, or once the run
-    stops beating."""
+    """What the part replies, once it is there; None after seconds, which begin anew
+    once a run that was away is back, or once the run stops beating."""
     with GIVEN_UP["lock"]:
         GIVEN_UP["paths"] = {late for late in GIVEN_UP["paths"] if taken(late) is None}
     end = None if seconds is None else time.monotonic() + seconds
     beating = Beating(box)
     while (text := taken(path)) is None:
-        if (end is not None and time.monotonic() > end) or not beating():
+        lives = beating()
+        if beating.away and seconds is not None:
+            end = time.monotonic() + seconds
+        if (end is not None and time.monotonic() > end) or not lives:
             with GIVEN_UP["lock"]:
                 GIVEN_UP["paths"].add(path)
             return None
@@ -965,7 +1017,7 @@ def bash_watch(box: Path, turn: str, work: str, when: str) -> None:
                 f"This line names {name}, which the conversation you answer in runs "
                 "through: a .vulpen/ folder holds the running Vulpen's own state, and a "
                 "change to the agent, command-line or text part swaps it live and cuts "
-                "this conversation. Read and Grep read them; leave changes there to the "
+                "into this conversation. Read and Grep read them; leave changes there to the "
                 "person, and say what to change.")}}))
         return
     # A snapshot no after closed is a line that never ran, as a rule of the person's
@@ -2055,17 +2107,18 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
     reader = threading.Thread(target=lambda: errors.extend(process.stderr), daemon=True)
     reader.start()
     stopped = threading.Event()
-    threading.Thread(target=watch, args=(process, box, turn, stopped), daemon=True).start()
+    seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
+            "aside": turn.startswith(ASIDE), "turn": turn, "chat": fields.get("chat", "0"),
+            "session": fields.get("session", ""),
+            "default": fields.get("model", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE,
+            "left_effort": fields.get("effort", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE}
+    threading.Thread(target=watch, args=(process, box, seen, stopped), daemon=True).start()
     typed = {"lock": threading.RLock(), "closed": False, "handed": []}
     relaying = threading.Thread(target=relay, args=(process, box, turn, typed), daemon=True)
     try:
         hand(process, typed, prompt(fields, blocks["log"], blocks["selected"]))
         relaying.start()
         result = None
-        seen = {"own": bool(OWN_COMMAND.match(fields.get("words", ""))),
-                "aside": turn.startswith(ASIDE), "turn": turn,
-                "default": fields.get("model", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE,
-                "left_effort": fields.get("effort", LEFT_TO_CLAUDE) == LEFT_TO_CLAUDE}
         telling = Telling(box, turn, fields.get("start", ""), work_folder(fields))
         threading.Thread(target=telling.keep_up, args=(process,), daemon=True).start()
         for line in process.stdout:
@@ -2175,10 +2228,12 @@ def close(process: subprocess.Popen, typed: dict):
                 pass
 
 
-def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Event):
+def watch(process: subprocess.Popen, box: Path, seen: dict, stopped: threading.Event):
     """Ends the run on ai /stop, or once Vulpen stops beating, as nobody reads it then.
-    Beats for the turn meanwhile, so the part knows its bridge still lives."""
-    stop = box / ".agent" / f"{turn}.stop"
+    Beats for the turn meanwhile, so the part knows its bridge still lives, and answers a
+    Vulpen that took the mailbox over which conversation and session it works in."""
+    turn = seen["turn"]
+    stop, again = (box / ".agent" / f"{turn}.{kind}" for kind in ("stop", "again"))
     beating = Beating(box)
     beaten = None
     while process.poll() is None:
@@ -2190,6 +2245,8 @@ def watch(process: subprocess.Popen, box: Path, turn: str, stopped: threading.Ev
                     os.utime(owns)
             except OSError:
                 pass  # the next beat tries again
+        if taken(again) is not None:
+            post(box, "back", f"{turn}\n{seen['chat']}\n{seen['session']}")
         if taken(stop) is not None or not beating():
             stopped.set()
             stop_claude(process)
@@ -2373,7 +2430,8 @@ def shown(event: dict, telling: Telling, seen: dict) -> dict | None:
         if seen.get("default"):
             default_is(telling.box, seen["turn"], seen["model"])
         if not seen.get("aside"):
-            post(telling.box, "session", f"{seen['turn']}\n{event.get('session_id', '')}")
+            seen["session"] = event.get("session_id", "")
+            post(telling.box, "session", f"{seen['turn']}\n{seen['session']}")
     elif kind == "system" and subtype == "compact_boundary":
         counts = event.get("compact_metadata") or {}
         seen["held"] = counts.get("post_tokens") or 0
