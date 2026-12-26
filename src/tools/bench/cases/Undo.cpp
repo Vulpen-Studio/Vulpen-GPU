@@ -445,6 +445,19 @@ void cases(Bench &bench) {
                      [](const std::filesystem::path &folder) {
                        Files::save(folder / "link2", "my text");
                      }));
+    // A link moved to another folder, as remove moves one into the trash, whose words
+    // lead nowhere from there: undo moves it back.
+    rows.row("a link to a file moved where it leads nowhere -> " +
+             stepped(rows,
+                     {"note=mine", "bin/"},
+                     [](FilePort &files, const std::filesystem::path &folder) {
+                       std::error_code failed;
+                       std::filesystem::create_symlink("note", folder / "link", failed);
+                       if (failed)
+                         throw std::runtime_error("no link can be made here");
+                       files.rename((folder / "link").string(),
+                                    (folder / "bin" / "link").string());
+                     }));
     rows.row("kit holding a link to a file copied, then the file written -> " +
              stepped(rows,
                      {"kit/", "note=mine"},

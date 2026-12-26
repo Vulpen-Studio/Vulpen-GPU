@@ -719,9 +719,11 @@ std::size_t Undo::done(std::string_view view) const {
 
 namespace {
 
+// Whether a path names something, a link as itself: one naming its file from its own
+// folder names nothing from the trash's, where it lies as it was.
 bool there(const std::filesystem::path &path) {
   std::error_code unread;
-  return std::filesystem::exists(path, unread);
+  return std::filesystem::exists(std::filesystem::symlink_status(path, unread));
 }
 
 // Whether two names lead to one file by the one entry its folder holds, as Windows and
@@ -737,13 +739,10 @@ bool one_entry(const std::filesystem::path &file, const std::filesystem::path &o
   });
 }
 
-// Whether a copy's source is there as the copy reads it: a link as itself, and through
-// the folders the copy makes for its new path first, which may not be there yet.
+// Whether a copy's source is there as the copy reads it: through the folders the copy
+// makes for its new path first too, which may not be there yet.
 bool copied_there(const std::filesystem::path &path) {
-  std::error_code unread;
-  return std::filesystem::exists(std::filesystem::symlink_status(path, unread)) ||
-         std::filesystem::exists(
-             std::filesystem::symlink_status(path.lexically_normal(), unread));
+  return there(path) || there(path.lexically_normal());
 }
 
 // How a refusal names the view whose name is empty.
@@ -1333,7 +1332,7 @@ void Undo::remove_tree(const std::filesystem::path &path) {
         name.pop_back();
       remove_tree(path / name);
     }
-  if (linked || there(path))
+  if (there(path))
     files.remove(path.string());
 }
 
