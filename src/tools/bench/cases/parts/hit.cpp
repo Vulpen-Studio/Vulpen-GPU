@@ -16,12 +16,14 @@
 
 // The library's parts/hit: the Rect under the pointer, and a press there sends the
 // command of the Item shown in it, or its close command on its close mark; the pointer
-// coming onto an Item not current sends its hover; an Item dragged onto another of the
-// same move sends its move with the other's last word, and one pulled off them all its
-// grab, once; a right press sends its menu; with twice=maximize, a double click's second
-// press on an Item, but on its close mark, maximizes the panel the hit is in. A press
-// goes through the terminal's type, where one is registered, at the cook after the press,
-// unless typed=no, which sends it at once.
+// coming onto an Item not current sends its hover; handed their strip, one dragged along
+// it goes where it is let go, by its move and the last word of the one whose place it
+// takes, or, with a key, by the order of the list that shows them, as one goes that comes
+// to the strip where something dragged there was let go; one pulled off them all sends
+// its grab, once; a right press sends its menu; with twice=maximize, a double click's
+// second press on an Item, but on its close mark, maximizes the panel the hit is in. A
+// press goes through the terminal's type, where one is registered, at the cook after the
+// press, unless typed=no, which sends it at once.
 
 namespace VP::bench {
 
@@ -41,7 +43,8 @@ Event button(std::string name, bool down, std::uint32_t presses = 1) {
 
 // Four tabs in a row, 20 high: a, with a close mark, a move, a menu and a hover, 0 to 50;
 // b current, 50 to 100; c, with no command and another kind of move, 100 to 150; d, drawn
-// over c's last 10 pixels, 140 to 160.
+// over c's last 10 pixels, 140 to 160; in a strip 200 wide, which a list named tabs lays
+// out.
 struct Framed {
   Running<Hit> node;
   FakeInput input;
@@ -50,7 +53,15 @@ struct Framed {
   explicit Framed(Params params, std::string name = {}) : node(std::move(params)) {
     if (!name.empty())
       node.bind.node_name = std::move(name);
+    const std::string &hit = node.bind.node_name;
+    node.bind.view_named = "ide";
+    node.bind.in_view.nodes = {{.name = "tabs"}, {.name = hit}};
+    node.bind.in_view.connections = {
+        {.name = "strip", .from = {"bar", "strip"}, .to = {{hit, "strip"}}},
+        {.name = "shown", .from = {"tabs", "shown"}, .to = {{hit, "rects"}}}};
     node.bound();
+    node.cook.in_view = &node.bind.in_view;
+    node.port<VP_VIEW::Rect>("strip") = {.offset = {0, 0}, .extent = {200, 20}};
     node.cook.input_port = &input;
     node.cook.command_port = &commands;
     node.port<VP_VIEW::Items>("items") = {{.label = "a",
@@ -128,7 +139,16 @@ void cases(Bench &bench) {
     step({left(true), left(false)}, "a pressed and let go");
     step({pointer({40, 10}), left(true), left(false)}, "a's close mark pressed");
     step({pointer({10, 10}), left(true), pointer({60, 10}), left(false)},
-         "a dragged onto b");
+         "a dragged onto b, not past its middle");
+    step({pointer({10, 10}), left(true), pointer({80, 10}), left(false)},
+         "a dragged past b's middle");
+    step({pointer({80, 10}), left(true), pointer({10, 10}), left(false)},
+         "b dragged before a");
+    step({pointer({10, 10}), left(true), pointer({80, 40}), left(false)},
+         "a dragged past b's middle and off the strip");
+    step({pointer({10, 10}), left(true), pointer({80, 10})}, "a dragged past b's middle");
+    step({{.kind = Event::Kind::focus}, left(false)},
+         "and the window's focus lost before it was let go");
     step({pointer({10, 10}), left(true), pointer({120, 10}), left(false)},
          "a dragged onto c, another kind of move");
     step({pointer({10, 10}), left(true), pointer({15, 10}), left(false)},
@@ -226,6 +246,77 @@ void cases(Bench &bench) {
                         pressed,
                         label,
                         frame.cooked({pointer({10, 10}), button("left", false)}, rows)));
+      }
+  });
+
+  // Tabs with keys, 50 wide each: each dragged to every place among them, two words that
+  // are one tab among them and one that stays at the end; then an order a person gave,
+  // one it names that is gone, and one it names not.
+  bench.check("Hit.cpp/Hit::release, tabs in an order", [](Rows &rows) {
+    for (const std::string_view order : {"", "c,a", "gone,b"}) {
+      Framed frame({{"typed", "no"}});
+      if (!order.empty())
+        frame.node.bind.in_view.nodes[0].params = {{"order", std::string(order)}};
+      frame.node.port<VP_VIEW::Items>("items") = {
+          {.label = "a", .key = "a"},
+          {.label = "b", .key = "b"},
+          {.label = "/b", .joined = true},
+          {.label = "c", .key = "c"},
+          {.label = "end", .end = true, .key = "end"}};
+      VP_VIEW::Rects &rects = frame.node.port<VP_VIEW::Rects>("rects");
+      rects.clear();
+      for (std::int32_t at = 0; at < 5; ++at)
+        rects.push_back({.offset = {40 * at, 0}, .extent = {40, 20}});
+      frame.node.port<VP_VIEW::Rects>("marks").clear();
+      for (const float from : {10.0f, 90.0f, 130.0f, 170.0f})
+        for (const float to : {5.0f, 70.0f, 115.0f, 155.0f, 195.0f})
+          rows.row(std::format("order \"{}\", from {} to {} -> {}",
+                               order,
+                               from,
+                               to,
+                               frame.cooked({pointer({from, 10}),
+                                             button("left", true),
+                                             pointer({to, 10}),
+                                             button("left", false)},
+                                            rows)));
+    }
+  });
+
+  // Something dragged from elsewhere let go over the strip, and the tabs that come with
+  // the frames after: one, two, one that stands there already, one with no key, and one
+  // too late.
+  bench.check("Hit.cpp/Hit::take_in", [](Rows &rows) {
+    for (const float at : {5.0f, 60.0f, 195.0f, 300.0f})
+      for (const auto &[comes, late] :
+           std::vector<std::pair<std::vector<std::string>, std::size_t>>{
+               {{"c"}, 1}, {{"c", "d"}, 2}, {{}, 1}, {{""}, 1}, {{"c"}, 4}}) {
+        Framed frame({{"typed", "no"}});
+        VP_VIEW::Items &items = frame.node.port<VP_VIEW::Items>("items");
+        VP_VIEW::Rects &rects = frame.node.port<VP_VIEW::Rects>("rects");
+        items = {{.label = "a", .key = "a"}, {.label = "b", .key = "b"}};
+        rects = {{.offset = {0, 0}, .extent = {50, 20}},
+                 {.offset = {50, 0}, .extent = {50, 20}}};
+        frame.input.given = {pointer({100, 200}),
+                             button("left", true),
+                             pointer({at, 10}),
+                             button("left", false)};
+        frame.node.cooked();
+        frame.input.given.clear();
+        for (std::size_t waited = 1; waited < late; ++waited) {
+          ++frame.node.cook.frame;
+          frame.node.cooked();
+        }
+        for (const std::string &key : comes) {
+          items.push_back({.label = "new", .key = key});
+          rects.push_back({.offset = {50 * static_cast<std::int32_t>(rects.size()), 0},
+                           .extent = {50, 20}});
+        }
+        ++frame.node.cook.frame;
+        rows.row(std::format("let go at {}, {} after {} -> {}",
+                             at,
+                             show(comes, rows.names()),
+                             late,
+                             frame.cooked({}, rows)));
       }
   });
 

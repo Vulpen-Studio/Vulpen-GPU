@@ -45,6 +45,8 @@ constexpr std::string_view host_param = "command-line.host";
 // The line that shows a terminal's own tab, which a terminal given the keys by a press on
 // its panel's button shows, as its own tab's press sends panel focus.
 constexpr std::string_view own_tab_line = "type begin";
+// The line that gives a node the keys, its tab in front, a terminal its own tab.
+constexpr std::string_view focus_line = "panel focus";
 // An image file's param, the switch whose other half shows its preview, so a preview
 // beside the manifest's deck keeps their panel showing, as its file param holds a file.
 constexpr std::string_view switch_param = "switch";
@@ -166,8 +168,11 @@ bool begins(VP::CommandPort &commands) {
   });
 }
 
-// The half a stack shows, as its switch's shown param says.
+// The half a stack shows, as its switch's shown param says: the stack sets it in the view
+// as a save writes it, and the switch holds it in the view as it runs, unfolded.
 std::size_t shown_in(const VP::View &view, std::string_view stack) {
+  if (const VP::Node *const inside = view.node(std::format("{}{}", stack, switch_node)))
+    return param_value(*inside, shown_param) == half_ports[1] ? 1 : 0;
   const VP::Node *const node = view.node(stack);
   return node && param_value(*node, shown_switch) == half_ports[1] ? 1 : 0;
 }
@@ -249,8 +254,7 @@ float moved_past(const VP::View &view,
 std::vector<std::string> fronts(const VP::View &view, const Holder &holder) {
   std::vector<std::string> lines;
   for (const auto &[stack, half] : holder.halves)
-    if (const VP::Node *const node = view.node(stack);
-        node && param_value(*node, shown_switch) != half_ports[half])
+    if (view.node(stack) && shown_in(view, stack) != half)
       lines.push_back(std::format(
           "param set {}{} {} {}", stack, switch_node, shown_param, half_ports[half]));
   return lines;
@@ -294,10 +298,7 @@ float near_seam(const VP::View &view,
 std::optional<Content> shown_content(const VP::View &view, std::string_view panel) {
   std::optional<Content> content = content_of(view, panel);
   for (std::string stack; content && !(stack = stack_of(view, *content)).empty();)
-    content =
-        half_of(view,
-                stack,
-                param_value(*view.node(stack), shown_switch) == half_ports[1] ? 1 : 0);
+    content = half_of(view, stack, shown_in(view, stack));
   return content;
 }
 

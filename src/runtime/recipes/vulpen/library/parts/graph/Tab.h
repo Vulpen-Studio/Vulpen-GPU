@@ -6,6 +6,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
+#include "shared/Strip.h"
 #include "Boxes.h"
 #include "Level.h"
 #include "Stateless.h"
@@ -159,6 +160,7 @@ public:
         from = end + 1;
       }
     }
+    _words->front().key = tab_key(graph.name);
     _words->back().command.clear();
     _words->back().close = std::format("{}: panel hide {}", graph.view, graph.name);
   }

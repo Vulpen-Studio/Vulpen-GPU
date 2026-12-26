@@ -15,6 +15,7 @@
 #include "shared/Connections.h"
 #include "shared/Halves.h"
 #include "shared/Panels.h"
+#include "shared/Strip.h"
 
 #include <algorithm>
 #include <cmath>
@@ -366,28 +367,58 @@ struct Desk {
     return !nested() || (node != parent && VP::within(node, parent));
   }
 
-  // The line showing the tab after the one a panel's terminal shows, in its strip's
-  // order, its own first unless it holds conversations alone, so panel focus terminal,
-  // as its key, goes round each terminal and every conversation it holds before the next
-  // terminal; none past its last tab. The conversation its own tab talks in, as ai typed
-  // there began, is that tab, not one more after it.
-  std::string next_tab(const VP::View &view, std::string_view panel) const {
-    const std::optional<Content> held = content_of(view, panel);
-    const VP_VIEW::Terminal *const terminal = held ? terminal_in(*held) : nullptr;
+  // The line showing the tab after the one a panel's terminals show, in its strip's
+  // order, as a person put them, so panel focus terminal, as its key, goes round every
+  // tab of a panel before the next panel; or, asked for the first, the strip's first.
+  // None past its last tab, nor for a panel whose tabs are no terminals'.
+  std::string
+  tab_line(const VP::View &view, std::string_view panel, bool first = false) const {
+    VP_VIEW::Items tabs;
+    if (const std::optional<Content> held = content_of(view, panel))
+      terminal_tabs(view, *held, true, tabs);
+    std::vector<std::size_t> sequence;
+    in_order(tabs,
+             split_names(held_param(
+                 view, std::string(panel) + std::string(tabs_node), order_param)),
+             sequence);
+    auto shown = sequence.begin();
+    if (!first) {
+      shown = std::ranges::find_if(sequence,
+                                   [&](std::size_t at) { return tabs[at].current; });
+      if (shown != sequence.end())
+        ++shown;
+    }
+    return shown == sequence.end() ? std::string() : tabs[*shown].command;
+  }
+
+  // The tabs of the terminals a content holds, as each names them in its strip: its own
+  // first unless it holds conversations alone, then each conversation's, but the one its
+  // own tab talks in, as ai typed there began, which is that tab; those in front current.
+  void terminal_tabs(const VP::View &view,
+                     const Content &content,
+                     bool front,
+                     VP_VIEW::Items &tabs) const {
+    if (const std::string stack = stack_of(view, content); !stack.empty()) {
+      for (std::size_t half = 0; half < half_ports.size(); ++half)
+        if (const std::optional<Content> each = half_of(view, stack, half))
+          terminal_tabs(view, *each, front && half == shown_in(view, stack), tabs);
+      return;
+    }
+    const VP_VIEW::Terminal *const terminal = terminal_in(content);
     if (!terminal)
-      return {};
-    std::vector<std::size_t> tabs;
+      return;
     const bool alone = holds_chats_alone(view, *terminal);
     if (!alone)
-      tabs.push_back(0);
+      tabs.push_back({.command = std::format("{} {}", focus_line, terminal->name()),
+                      .current = front && terminal->shown() == 0,
+                      .key = std::string(tab_key(terminal->name()))});
     const std::string_view own = alone ? std::string_view() : terminal->own_in(view);
     for (const std::string &chat : chats_held(view, *terminal))
-      if (chat != own)
-        tabs.push_back(VP::number_in<std::size_t>(chat).value_or(0));
-    const auto shown = std::ranges::find(tabs, terminal->shown());
-    if (shown == tabs.end() || shown + 1 == tabs.end())
-      return {};
-    return terminal->chat_line(*(shown + 1));
+      if (const std::size_t number = VP::number_in<std::size_t>(chat).value_or(0);
+          number > 0 && chat != own)
+        tabs.push_back({.command = terminal->chat_line(number),
+                        .current = front && terminal->shown() == number,
+                        .key = chat});
   }
 
   // What reads the keys in what a panel shows, in a stack the half it shows: of the keys
@@ -775,6 +806,17 @@ struct Desk {
     const auto found =
         std::ranges::find_if(*terminals, [&](const VP_VIEW::Terminal *terminal) {
           return terminal->name() == content.tabs.node;
+        });
+    return found == terminals->end() ? nullptr : *found;
+  }
+
+  // The terminal a node a panel holds is, or has inside it; none for none.
+  VP_VIEW::Terminal *terminal_under(std::string_view node) const {
+    if (!terminals)
+      return nullptr;
+    const auto found =
+        std::ranges::find_if(*terminals, [&](const VP_VIEW::Terminal *terminal) {
+          return VP::within(terminal->name(), node);
         });
     return found == terminals->end() ? nullptr : *found;
   }

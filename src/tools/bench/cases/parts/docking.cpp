@@ -717,6 +717,18 @@ void cases(Bench &bench) {
          "param set ~.terminal.command-line chats 1,2; ai #1; panel move "
          "~.terminal-panel ~.terminal-panel right; param unset ~.terminal2.command-line "
          "chats"},
+        {"merged with its own tab, the keys going round every tab, by its order too",
+         "panel move ~.terminal-panel ~.terminal-panel right; param set "
+         "~.terminal2.command-line chats 3; panel move ~.terminal2-panel "
+         "~.terminal-panel middle; panel focus terminal; panel focus "
+         "~.terminal.command-line; panel focus terminal; param set ~.terminal-panel.tabs "
+         "order 3,terminal2.command-line; panel focus terminal; panel hide "
+         "~.terminal2.command-line"},
+        {"one more from a panel of two, and in too",
+         "panel move ~.terminal-panel ~.terminal-panel right; panel move "
+         "~.terminal2-panel ~.terminal-panel middle; panel move ~.terminal2 ~.terminal2 "
+         "right; panel move ~.terminal2-panel ~.terminal-panel middle; panel move "
+         "~.terminal-panel ~.terminal-panel right"},
         {"as many as have room for a prompt, and no more",
          "nine times panel move ~.terminal-panel ~.terminal-panel right; panel move "
          "~.terminal-panel ~.terminal-panel right"},

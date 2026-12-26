@@ -1,0 +1,147 @@
+# The rows of src/runtime/recipes/vulpen/library/parts/shared/Strip.h, a call each (src/tools/bench/bench.py).
+
+## Strip.h/gap_at
+by "", 0 in room, at 0 -> before 0, at 100
+by "", 0 in room, at 119 -> before 0, at 100
+by "", 0 in room, at 121 -> before 0, at 100
+by "", 0 in room, at 150 -> before 0, at 100
+by "", 0 in room, at 181 -> before 0, at 100
+by "", 0 in room, at 230 -> before 0, at 100
+by "", 0 in room, at 999 -> before 0, at 100
+by "", 2 in room, at 0 -> before 0, at 100
+by "", 2 in room, at 119 -> before 0, at 100
+by "", 2 in room, at 121 -> before 1, at 140
+by "", 2 in room, at 150 -> before 1, at 140
+by "", 2 in room, at 181 -> before 3, at 180
+by "", 2 in room, at 230 -> before 3, at 180
+by "", 2 in room, at 999 -> before 3, at 180
+by "", 4 in room, at 0 -> before 0, at 100
+by "", 4 in room, at 119 -> before 0, at 100
+by "", 4 in room, at 121 -> before 1, at 140
+by "", 4 in room, at 150 -> before 1, at 140
+by "", 4 in room, at 181 -> before 3, at 220
+by "", 4 in room, at 230 -> before 3, at 220
+by "", 4 in room, at 999 -> before 4, at 260
+by "c a", 0 in room, at 0 -> before 0, at 100
+by "c a", 0 in room, at 119 -> before 0, at 100
+by "c a", 0 in room, at 121 -> before 0, at 100
+by "c a", 0 in room, at 150 -> before 0, at 100
+by "c a", 0 in room, at 181 -> before 0, at 100
+by "c a", 0 in room, at 230 -> before 0, at 100
+by "c a", 0 in room, at 999 -> before 0, at 100
+by "c a", 2 in room, at 0 -> before 0, at 100
+by "c a", 2 in room, at 119 -> before 0, at 100
+by "c a", 2 in room, at 121 -> before 1, at 140
+by "c a", 2 in room, at 150 -> before 1, at 140
+by "c a", 2 in room, at 181 -> before 3, at 180
+by "c a", 2 in room, at 230 -> before 3, at 180
+by "c a", 2 in room, at 999 -> before 3, at 180
+by "c a", 4 in room, at 0 -> before 0, at 100
+by "c a", 4 in room, at 119 -> before 0, at 100
+by "c a", 4 in room, at 121 -> before 1, at 140
+by "c a", 4 in room, at 150 -> before 1, at 140
+by "c a", 4 in room, at 181 -> before 3, at 220
+by "c a", 4 in room, at 230 -> before 3, at 220
+by "c a", 4 in room, at 999 -> before 4, at 260
+
+## Strip.h/going_to
+":a :b k :c", 0 to 100 -> stays
+":a :b k :c", 0 to 145 -> stays
+":a :b k :c", 0 to 185 -> before 2, onto 1
+":a :b k :c", 0 to 225 -> stays
+":a :b k :c", 0 to 300 -> before 4, onto 3
+":a :b k :c", 1 to 100 -> before 0, onto 0
+":a :b k :c", 1 to 145 -> stays
+":a :b k :c", 1 to 185 -> stays
+":a :b k :c", 1 to 225 -> stays
+":a :b k :c", 1 to 300 -> before 4, onto 3
+":a :b k :c", 2 to 100 -> before 0
+":a :b k :c", 2 to 145 -> before 1
+":a :b k :c", 2 to 185 -> stays
+":a :b k :c", 2 to 225 -> stays
+":a :b k :c", 2 to 300 -> before 4
+":a :b k :c", 3 to 100 -> before 0, onto 0
+":a :b k :c", 3 to 145 -> before 1, onto 1
+":a :b k :c", 3 to 185 -> stays
+":a :b k :c", 3 to 225 -> stays
+":a :b k :c", 3 to 300 -> stays
+"a b + c", 0 to 100 -> stays
+"a b + c", 0 to 145 -> stays
+"a b + c", 0 to 185 -> before 3
+"a b + c", 0 to 225 -> before 3
+"a b + c", 0 to 300 -> before 4
+"a b + c", 1 to 100 -> before 0
+"a b + c", 1 to 145 -> stays
+"a b + c", 1 to 185 -> stays
+"a b + c", 1 to 225 -> stays
+"a b + c", 1 to 300 -> before 4
+"a b + c", 3 to 100 -> before 0
+"a b + c", 3 to 145 -> before 1
+"a b + c", 3 to 185 -> stays
+"a b + c", 3 to 225 -> stays
+"a b + c", 3 to 300 -> stays
+one not in the sequence -> stays
+
+## Strip.h/in_order
+"" by "" ->
+"" by "b b a" ->
+"" by "c a" ->
+"" by "c b a" ->
+"" by "end a" ->
+"" by "gone c gone a" ->
+":a.txt b c" by "" -> 0 1 2
+":a.txt b c" by "b b a" -> 0 1 2
+":a.txt b c" by "c a" -> 0 1 2
+":a.txt b c" by "c b a" -> 0 2 1
+":a.txt b c" by "end a" -> 0 1 2
+":a.txt b c" by "gone c gone a" -> 0 1 2
+"a a b" by "" -> 0 1 2
+"a a b" by "b b a" -> 2 1 0
+"a a b" by "c a" -> 0 1 2
+"a a b" by "c b a" -> 2 1 0
+"a a b" by "end a" -> 0 1 2
+"a a b" by "gone c gone a" -> 0 1 2
+"a b + c" by "" -> 0 1 2 3
+"a b + c" by "b b a" -> 1 2 0 3
+"a b + c" by "c a" -> 3 1 2 0
+"a b + c" by "c b a" -> 3 1 2 0
+"a b + c" by "end a" -> 0 1 2 3
+"a b + c" by "gone c gone a" -> 3 1 2 0
+"a b end c" by "" -> 0 1
+"a b end c" by "b b a" -> 1 0
+"a b end c" by "c a" -> 0 1
+"a b end c" by "c b a" -> 1 0
+"a b end c" by "end a" -> 0 1
+"a b end c" by "gone c gone a" -> 0 1
+
+## Strip.h/moves_alike
+"" and "" -> false, last ""
+"" and "c" -> false, last ""
+"" and "tab move "c d.txt"" -> false, last ""
+"" and "tab move c.txt" -> false, last ""
+"a" and "" -> false, last "a"
+"a" and "c" -> false, last "a"
+"a" and "tab move "c d.txt"" -> false, last "a"
+"a" and "tab move c.txt" -> false, last "a"
+"panel move a" and "" -> false, last "a"
+"panel move a" and "c" -> false, last "a"
+"panel move a" and "tab move "c d.txt"" -> false, last "a"
+"panel move a" and "tab move c.txt" -> false, last "a"
+"tab move "a b.txt"" and "" -> false, last ""a b.txt""
+"tab move "a b.txt"" and "c" -> false, last ""a b.txt""
+"tab move "a b.txt"" and "tab move "c d.txt"" -> true, last ""a b.txt""
+"tab move "a b.txt"" and "tab move c.txt" -> true, last ""a b.txt""
+"tab move a.txt" and "" -> false, last "a.txt"
+"tab move a.txt" and "c" -> false, last "a.txt"
+"tab move a.txt" and "tab move "c d.txt"" -> true, last "a.txt"
+"tab move a.txt" and "tab move c.txt" -> true, last "a.txt"
+
+## Strip.h/tab_key
+"" -> ""
+"." -> "."
+".a" -> ".a"
+"a." -> "a."
+"a..b" -> ".b"
+"graph" -> "graph"
+"ide.desks.cli.terminal2.command-line" -> "terminal2.command-line"
+"terminal2.command-line" -> "terminal2.command-line"

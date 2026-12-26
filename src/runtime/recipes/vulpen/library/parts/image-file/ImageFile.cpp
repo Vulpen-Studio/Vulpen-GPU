@@ -1,6 +1,7 @@
 #include "contracts/Item.h"
 #include "runtime/Operator.h"
 #include "shared/Picture.h"
+#include "shared/Strip.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -52,7 +53,8 @@ class ImageFile final : public VP::Operator {
           {.label = std::format(preview_label,
                                 std::filesystem::path(_file).filename().string()),
            .current = true,
-           .close = std::format("{}: param unset {} file", _view, _name)});
+           .close = std::format("{}: param unset {} file", _view, _name),
+           .key = std::string(tab_key(_name))});
   }
 
   void cook(VP::Cook &frame) override {

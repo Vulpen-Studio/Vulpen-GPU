@@ -329,6 +329,50 @@ void cases(Bench &bench) {
                          many.node.cook.used[0]));
   });
 
+  // Tabs with keys, a, b with a word joined, c, and one at the strip's end, in the order
+  // a person gave; and the line where one dragged goes: held, moved 10 pixels, past the
+  // one after it, off the strip, back at its end, and let go; the window's focus lost
+  // under one held; and files, which move by their moves, one past another and one past a
+  // tab of another kind.
+  bench.check("List.cpp/List::show_going", [](Rows &rows) {
+    const VP_VIEW::Rect bar{.offset = {0, 0}, .extent = {400, 20}};
+    const VP_VIEW::Items tabs{{.label = "a", .key = "a"},
+                              {.label = "b", .key = "b"},
+                              {.label = "/b", .joined = true},
+                              {.label = "c", .close = "close c", .key = "c"},
+                              {.label = "end", .end = true}};
+    for (const std::string_view order : {"", "c,a", "a,b,c", "gone,b,a", "b,b,a"}) {
+      Params params = strip();
+      if (!order.empty())
+        params.emplace_back("order", std::string(order));
+      Framed frame(std::move(params));
+      frame.hand(tabs, bar);
+      rows.row(std::format("order \"{}\" -> {}", order, frame.cooked(rows)));
+    }
+    const VP_VIEW::Items files{{.label = "a.txt", .move = "tab move a.txt"},
+                               {.label = "b.txt", .move = "tab move b.txt"},
+                               {.label = "other", .move = "other move c"}};
+    for (const VP_VIEW::Items &given : {tabs, files}) {
+      Framed frame(strip());
+      frame.hand(given, bar);
+      frame.cooked(rows);
+      const std::string_view what = given.size() == files.size() ? "files" : "keys";
+      const auto step = [&](std::vector<Event> events, std::string_view named) {
+        rows.row(std::format(
+            "{}, {} -> {}", what, named, frame.cooked(rows, std::move(events))));
+      };
+      const Event release{.kind = Event::Kind::button, .down = false, .name = "left"};
+      step({pointer({5, 10}), press()}, "the first held");
+      step({pointer({15, 10})}, "moved 10 pixels");
+      step({pointer({110, 10})}, "to 110");
+      step({pointer({110, 60})}, "off the strip");
+      step({pointer({390, 10})}, "to its end");
+      step({release}, "let go");
+      step({pointer({5, 10}), press(), pointer({110, 10})}, "to 110 again");
+      step({{.kind = Event::Kind::focus}}, "the window's focus lost");
+    }
+  });
+
   // Whether an Item goes on from the one before as one tab: never the first, nor one
   // past the end.
   bench.check("List.cpp/List::joins", [](Rows &rows) {

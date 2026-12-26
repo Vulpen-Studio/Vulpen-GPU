@@ -111,7 +111,8 @@ class Pins final : public VP::Operator {
                                       _view,
                                       _name,
                                       holds_param,
-                                      joined_names(rest))});
+                                      joined_names(rest)),
+           .key = image});
     }
   }
 

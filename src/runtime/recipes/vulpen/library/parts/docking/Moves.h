@@ -132,12 +132,11 @@ void check_target(Edit &edit,
 }
 
 // A panel dropped in another's middle merges into it, every tab it holds going there:
-// a terminal a split added hands its conversations' tabs to the terminal there, and
-// pins a move added hand theirs to the pins there, and each goes, so a split folds
-// back; a terminal dropped onto one a split added takes that one's the same way, so
-// the fold leaves one terminal, its output kept, either way it was dragged, not two
-// tabs of one label, the one the split added showing nearly nothing; any other
-// content, a stack whole, joins the target's in a stack, under one strip of tabs.
+// a terminal a split added that holds conversations' tabs alone hands them to the
+// terminal there, and pins a move added hand theirs to the pins there, and each goes, so
+// a split folds back; any other content, a stack whole, joins the target's in a stack,
+// under one strip of tabs. So does a terminal with a tab of its own, one cli new added
+// too: a person typed there, and nobody asked to close it.
 void merge(Edit &edit, const std::string &panel, const std::string &target) {
   const VP::View &view = edit.view();
   const std::optional<Content> held = content_of(view, panel);
@@ -152,14 +151,13 @@ void merge(Edit &edit, const std::string &panel, const std::string &target) {
     send(edit, std::format("node remove keep {}", panel));
     return fill(edit, going, target);
   }
+  // Into the terminal the panel shows, of a stack of several there.
   VP_VIEW::Terminal *const terminal = edit.desk.terminal_in(*held);
-  if (VP_VIEW::Terminal *const taking = edit.desk.terminal_in(*there);
-      terminal && taking) {
-    if (edit.desk.added(terminal->name()))
-      return fold_terminal(edit, *terminal, *taking);
-    if (edit.desk.added(taking->name()))
-      return fold_terminal(edit, *taking, *terminal);
-  }
+  const std::optional<Content> shown = shown_content(view, target);
+  if (VP_VIEW::Terminal *const taking = shown ? edit.desk.terminal_in(*shown) : nullptr;
+      terminal && taking && edit.desk.added(terminal->name()) &&
+      holds_chats_alone(view, *terminal))
+    return fold_terminal(edit, *terminal, *taking);
   if (const VP::Node *const pins = view.node(held->tabs.node);
       pins && pins->recipe == pins_recipe && edit.desk.owns(pins->name) &&
       !edit.desk.in_manifest(pins->name))
@@ -431,6 +429,18 @@ std::string move(Edit &edit) {
     if (side == middle && holder->panel == target)
       return std::format("{} is in {} already", panel, target);
     if (!holder->halves.empty()) {
+      // Beside itself, as cli new sends, a terminal in a stack gains one more beside the
+      // panel, as one alone in it does; any other leaves the stack.
+      const VP_VIEW::Terminal *const more =
+          edit.call.arguments()[0] == edit.call.arguments()[1]
+              ? edit.desk.terminal_under(panel)
+              : nullptr;
+      if (more) {
+        check_target(edit, holder->panel, target, side);
+        split_terminal(edit, *more, holder->panel, side);
+        order_docks(edit);
+        return std::format("split {}, a new panel at its {}", holder->panel, side);
+      }
       move_held(edit, *holder, target, side);
       return moved;
     }
@@ -456,7 +466,10 @@ std::string move(Edit &edit) {
   const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
   const std::optional<Content> held = content_of(view, panel);
   const VP_VIEW::Graph *const graph = held ? edit.desk.graph_of(*held) : nullptr;
-  const VP_VIEW::Terminal *const terminal = held ? edit.desk.terminal_in(*held) : nullptr;
+  // The one a stack of them shows, whose conversation's tab goes as any other's.
+  const std::optional<Content> shown = shown_content(view, panel);
+  const VP_VIEW::Terminal *const terminal =
+      shown ? edit.desk.terminal_in(*shown) : nullptr;
   const bool alone = !edit.desk.several(view, top, panel);
   // A conversation's tab shown goes alone; but a terminal holding one alone, which it
   // would leave empty, moves whole.

@@ -136,7 +136,8 @@ class Deck final : public VP::Operator {
              .close = view == _project ? std::format("{}: panel hide {}", _view, _name)
                                        : let_go(view),
              .role = view == _presented ? std::optional(VP_VIEW::role("string"))
-                                        : std::nullopt});
+                                        : std::nullopt,
+             .key = view});
     if (_tabs->empty())
       _tabs->push_back({.label = _kind, .current = true});
   }

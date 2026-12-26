@@ -22,6 +22,7 @@
 #include "Tabs.h"
 #include "shared/Presented.h"
 #include "shared/Scroll.h"
+#include "shared/Strip.h"
 #include "shared/Words.h"
 
 #include <glm/common.hpp>
@@ -2182,7 +2183,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         .menu = std::format(
                             "menu {} for {}{}", chat_menu, conversation_mark, tab.chat),
                         .role = sticky_role,
-                        .lit = calls(tab) ? unseen_mark.size() : 0});
+                        .lit = calls(tab) ? unseen_mark.size() : 0,
+                        .key = std::to_string(tab.chat)});
     }
   }
 
@@ -2222,7 +2224,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                               "menu {} for {}{}", chat_menu, conversation_mark, own.chat)
                         : std::format("menu {} for {}", _kind, _name),
             .role = own.chat != 0 ? std::optional(sticky_role) : std::nullopt,
-            .lit = calls(own) ? unseen_mark.size() : 0};
+            .lit = calls(own) ? unseen_mark.size() : 0,
+            .key = std::string(tab_key(_name))};
   }
 
   // A conversation's tab's label: its line, as ai #3, or, where type name named it, its

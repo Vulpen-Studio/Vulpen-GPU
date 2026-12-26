@@ -65,6 +65,10 @@ struct Item {
   // current, the rest muted, as a conversation's * once its turn is done behind another
   // tab, so a tab waiting on the person reads apart; 0 for none.
   std::size_t lit = 0;
+  // In a strip, what names it among its tabs whatever its label reads, as a terminal's
+  // node or a conversation's number, so the strip keeps the order a person drags its tabs
+  // into, and tells one that came from those there; empty for one its content orders.
+  std::string key;
 
   bool operator==(const Item &) const = default;
 };

@@ -161,21 +161,39 @@ void focus(Edit &edit, std::string_view word) {
     throw std::runtime_error(std::format(
         "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
   const std::optional<std::size_t> now = edit.desk.framed;
-  if (by_kind && now && std::ranges::find(kind, *now) != kind.end() &&
-      kind_of(edit.desk.laid_out[*now].panel) == kind_of_chain(edit.desk.terminals))
-    if (const std::string line = edit.desk.next_tab(view, edit.desk.laid_out[*now].panel);
-        !line.empty()) {
-      // To the view current, whose desk the panel framed is in.
-      edit.call.commands().send(
-          std::format("{}: {}", edit.call.commands().current(), line));
-      edit.call.reply(
-          std::format("showed {}, in {}", line, edit.desk.laid_out[*now].panel));
-      return;
-    }
+  const auto terminals_in = [&](const Seated &seated) {
+    return by_kind && kind_of(seated.panel) == kind_of_chain(edit.desk.terminals);
+  };
+  // To the view current, whose desk the panel framed is in; a terminal's own tab by this
+  // view's own line.
+  const auto show_tab = [&](const std::string &line, const Seated &seated) {
+    edit.call.commands().send(std::format("{}: {}",
+                                          line.starts_with(focus_line)
+                                              ? std::string_view(edit.desk.view_name)
+                                              : edit.call.commands().current(),
+                                          line));
+    edit.call.reply(std::format("showed {}, in {}", line, seated.panel));
+  };
+  if (now && std::ranges::find(kind, *now) != kind.end() &&
+      terminals_in(edit.desk.laid_out[*now]))
+    if (const std::string line = edit.desk.tab_line(view, edit.desk.laid_out[*now].panel);
+        !line.empty())
+      return show_tab(line, edit.desk.laid_out[*now]);
   auto next = now ? std::ranges::find(kind, *now) : kind.end();
   next = next == kind.end() || ++next == kind.end() ? kind.begin() : next;
   const Seated &panel = edit.desk.laid_out[*next];
-  const std::string reader = edit.desk.reader_of(view, panel.panel);
+  // The strip's first tab, but where that is the own tab of the terminal it shows, which
+  // the lines below bring to the front as they give it the keys.
+  if (terminals_in(panel))
+    if (const std::string line = edit.desk.tab_line(view, panel.panel, true);
+        !line.empty() &&
+        line != std::format("{} {}", focus_line, edit.desk.reader_of(view, panel.panel)))
+      return show_tab(line, panel);
+  // A node in a stack behind another comes to the front, as a press on its tab brings it.
+  if (holder)
+    for (const std::string &line : fronts(view, *holder))
+      send(edit, line);
+  const std::string reader = edit.desk.reader_of(edit.view(), panel.panel);
   if (reader.empty())
     throw std::runtime_error(
         std::format("{} holds nothing that reads the keys", panel.panel));

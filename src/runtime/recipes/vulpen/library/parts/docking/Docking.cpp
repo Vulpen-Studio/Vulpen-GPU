@@ -153,9 +153,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "moves a panel beside another, at its left, right, top or "
                          "bottom, or beside a dock, every panel it seats, in a quarter "
                          "of its room, or merges it into one of its kind, middle, every "
-                         "tab it holds going there: a terminal or pins a split added "
-                         "hand theirs to the terminal or pins there and go, and any "
-                         "other joins it in a stack; at an edge, of a panel holding "
+                         "tab it holds going there: a terminal a split added holding "
+                         "conversations' tabs alone, or pins, hand theirs to the "
+                         "terminal or pins there and go, and any other joins it in a "
+                         "stack, its tab its own; at an edge, of a panel holding "
                          "several, the one it shows, beside itself too, which splits it "
                          "in two; beside itself, a graph's panel splits off a copy of "
                          "the graph; of a terminal showing a conversation's tab, as ai "
@@ -833,8 +834,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
 
   // Its copies param names what its node holds beyond its own, as the line that ran left
   // it: a rebuild of this part, which forgets what it added, reads there that they are
-  // copies still, so a terminal dropped on another hands it its tabs and goes rather than
-  // joining it in a stack. In the line's own step, so an undo takes both back. Not while
+  // copies still, so one holding conversations' tabs alone, dropped on another, hands it
+  // its tabs and goes. In the line's own step, so an undo takes both back. Not while
   // a kind its desk adds back is on its way, as those nodes are its own once it binds.
   // Its other params say what is so as that line left it (keep_current).
   void name_added(VP::Call &call) override {

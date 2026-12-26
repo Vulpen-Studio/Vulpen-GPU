@@ -3,6 +3,7 @@
 #include "contracts/Seats.h"
 #include "runtime/Operator.h"
 #include "shared/Halves.h"
+#include "shared/Strip.h"
 
 #include <glm/geometric.hpp>
 
@@ -32,10 +33,9 @@ constexpr float middle_from = 0.25f;
 // How near an edge of the docks' area, in rows of text, a drop goes beside the outermost
 // dock, so beside every panel at that side, rather than beside the panel there.
 constexpr std::uint32_t edge_rows = 2;
-// Pixels the pointer goes from a press before it drags, so a hand that moves as it
-// presses still presses the button; a hit and the docking-pointer part count alike, as a
-// strip's tab is a button to one and its panel's grip to the other.
-constexpr float drag_from = 16.0f;
+// How wide the line is, in pixels, that a drop into another panel's strip lights where
+// the pointer is, between whose tabs those dropped go, as the strip's own line is.
+constexpr std::int32_t into_width = 4;
 // The pointer at rest over a mark this long, 0.8 s at the run's default 60 a second,
 // counted in frames, so a replay shows it alike (C01), has the line a press there sends
 // shown below the mark, as a strip's tabs show theirs.
@@ -234,9 +234,11 @@ class DockingPointer final : public VP::Operator {
   // outermost dock, so beside every panel at that side, in edge_share of the room; else
   // on the panel under the pointer, by the edge of it the pointer is nearest, in half its
   // place; onto itself only at an edge, of a panel that splits there, but never on its
-  // own strip, where a tab let go on another moves among them; into another's middle only
-  // one of its kind, as panel move refuses the rest. A tab grabbed outside the area, as a
-  // project tab, let go there again, as along the menubar, drops nowhere.
+  // own strip, where a tab dragged moves among the others; into another's middle only
+  // one of its kind, as panel move refuses the rest, and into its strip too, where its
+  // hit puts the tabs that come between the two the pointer is between. A tab grabbed
+  // outside the area, as a project tab, let go there again, as along the menubar, drops
+  // nowhere.
   std::optional<Drop> dropped() const {
     const std::vector<Seated> &seated = _seats->seated;
     const auto grabbed = std::ranges::find(seated, _grabbed, &Seated::panel);
@@ -251,6 +253,9 @@ class DockingPointer final : public VP::Operator {
       const VP_VIEW::Rect &area = each.area;
       if (!VP_VIEW::contains(area, _pointer))
         continue;
+      if (each.panel != _grabbed && each.kind == grabbed->kind &&
+          VP_VIEW::contains(each.strip, _pointer))
+        return Drop{.target = each.panel, .side = middle, .place = into_at(each.strip)};
       const glm::vec2 in = (_pointer - glm::vec2(area.offset)) / glm::vec2(area.extent);
       const std::array<float, 4> near{in.x, 1.0f - in.x, in.y, 1.0f - in.y};
       const auto nearest = std::ranges::min_element(near);
@@ -264,6 +269,17 @@ class DockingPointer final : public VP::Operator {
       return Drop{.target = each.panel, .side = side, .place = part_at(area, side, even)};
     }
     return std::nullopt;
+  }
+
+  // The line at the pointer across a strip, kept inside it.
+  VP_VIEW::Rect into_at(const VP_VIEW::Rect &strip) const {
+    const std::int32_t last =
+        strip.offset.x + static_cast<std::int32_t>(strip.extent.x) - into_width;
+    return {.offset = {std::clamp(static_cast<std::int32_t>(_pointer.x) - into_width / 2,
+                                  strip.offset.x,
+                                  std::max(last, strip.offset.x)),
+                       strip.offset.y},
+            .extent = {static_cast<std::uint32_t>(into_width), strip.extent.y}};
   }
 
   // The edge of the docks' area the pointer is within edge_rows of, the nearest: inside

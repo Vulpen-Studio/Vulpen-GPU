@@ -6,8 +6,11 @@
 #include "runtime/Operator.h"
 #include "shared/Labels.h"
 #include "shared/Params.h"
+#include "shared/Presented.h"
+#include "shared/Strip.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <array>
@@ -64,10 +67,12 @@ enum class Tip : std::uint8_t { below, above, out };
 // covers, the rows within the current Item, the row under the pointer, with hover=yes,
 // and the current Item's row, so the menu open reads apart. Behind a row, its ground,
 // then a Rect an Item, so each reads as a tab on a bar, and a tab's whole label in a
-// frame and a fill of its own; and with edge=yes, an edge along the top of each current
-// one.
+// frame and a fill of its own; with edge=yes, an edge along the top of each current one;
+// and the line where a tab dragged goes.
 constexpr std::uint32_t frame_and_fill = 2;
-constexpr std::uint32_t rect_room = 1 + 2 * row_room + frame_and_fill;
+constexpr std::uint32_t rect_room = 1 + 2 * row_room + 1 + frame_and_fill;
+// How wide that line is, in pixels, over the gap between two tabs.
+constexpr std::uint32_t going_width = 4;
 // With edge=yes, a strip's current Item that does not toggle, as a menubar button whose
 // panel shows or a graph's layer button on, has a line this many pixels tall along its
 // top, in its role or the accent's, so the ones on stand apart from their neighbours at a
@@ -102,7 +107,9 @@ VP_VIEW::Rect within(VP_VIEW::Rect rect, const VP_VIEW::Rect &strip) {
 // beside its place instead, as a menu does. It hands on where each Item and its close
 // mark show, so hit finds the one pressed, and where the current one shows, so what it
 // opens shows below it. Tab strips, menus and tips are all this part, so none of them
-// places its entries itself.
+// places its entries itself. A strip shows its tabs in the order its order param names
+// them, by their keys, and draws a line where one dragged among them goes, which its hit
+// puts there as it is let go.
 class List final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string axis = node.param<std::string>("axis");
@@ -124,6 +131,9 @@ class List final : public VP::Operator {
     check_word("tip", tip, {"below", "above", "out"});
     _tip_side = tip == "above" ? Tip::above : tip == "out" ? Tip::out : Tip::below;
     _end = node.param<std::uint32_t>("end");
+    _order = node.sets(order_param)
+                 ? split_names(node.param<std::string>(std::string(order_param)))
+                 : std::vector<std::string>();
     _items = &node.input<VP_VIEW::Items>("items");
     _place = &node.input<VP_VIEW::Rect>("place");
     _font = &node.input<VP_VIEW::Metrics>("font");
@@ -138,6 +148,7 @@ class List final : public VP::Operator {
     _tip_out = &node.output<VP_VIEW::Items>("tip");
     _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
     _laid.reserve(row_room);
+    _sequence.reserve(row_room);
   }
 
   void cook(VP::Cook &frame) override {
@@ -145,6 +156,7 @@ class List final : public VP::Operator {
     _shown->clear();
     _marks->clear();
     _tip.reset();
+    _going.reset();
     const VP_VIEW::Rect place =
         _drop == Drop::no ? *_place : dropped(cell, frame.resolution());
     if (cell.x != 0 && cell.y != 0) {
@@ -217,7 +229,8 @@ class List final : public VP::Operator {
   // a tab wholly outside it showing nowhere, and its mark only whole. The pointer over a
   // tab whose label is cut shows it whole, and at rest the line a press there sends. An
   // Item with no label is a divider, a line in a cell of its own; Items that toggle, side
-  // by side, join with no gap between them.
+  // by side, join with no gap between them. The tabs its order param names stand in that
+  // order, those it names not where their content lists them.
   // The first Item marked end, and those after it, stand at the strip's right, the rest
   // in what they leave; where the two do not fit, neither takes more than half unless
   // the other leaves it, and each scrolls in its own room.
@@ -230,22 +243,26 @@ class List final : public VP::Operator {
     const auto across = static_cast<std::int32_t>(cell.x);
     VP_VIEW::Rect strip = place;
     strip.extent.x -= std::min(strip.extent.x, _end * cell.x);
-    _laid.clear();
     std::int32_t reach = 0;
     std::array<std::optional<std::size_t>, 2> current;
-    const auto ends = std::ranges::find(*_items, true, &VP_VIEW::Item::end);
-    const auto tail = static_cast<std::size_t>(ends - _items->begin());
+    const std::span<const VP_VIEW::Item> shown =
+        std::span(*_items).first(std::min(_items->size(), std::size_t{row_room}));
+    const std::span<const VP_VIEW::Item> sorted = sorted_of(shown);
+    const std::size_t tail = sorted.size();
+    in_order(sorted, _order, _sequence);
+    for (std::size_t at = tail; at < shown.size(); ++at)
+      _sequence.push_back(at);
+    _laid.resize(shown.size());
     std::int32_t tail_from = 0;
-    for (std::size_t at = 0; at < _items->size() && _laid.size() < row_room; ++at) {
+    for (const std::size_t at : _sequence) {
       const VP_VIEW::Item &item = (*_items)[at];
       if (at == tail)
         tail_from = reach;
       if (item.label.empty()) {
-        _laid.push_back(
-            {.offset = {reach + across / 2, place.offset.y + margin},
-             .extent = {static_cast<std::uint32_t>(frame_width),
-                        place.extent.y - static_cast<std::uint32_t>(2 * margin)},
-             .role = VP_VIEW::role("border")});
+        _laid[at] = {.offset = {reach + across / 2, place.offset.y + margin},
+                     .extent = {static_cast<std::uint32_t>(frame_width),
+                                place.extent.y - static_cast<std::uint32_t>(2 * margin)},
+                     .role = VP_VIEW::role("border")};
         reach += across + gap;
         continue;
       }
@@ -255,13 +272,13 @@ class List final : public VP::Operator {
           padding_cells - (joins(at) ? 1 : 0) - (joins(at + 1) ? 1 : 0);
       const auto wide = (static_cast<std::int32_t>(cells) + pads) * across;
       if (item.current)
-        current[at < tail ? 0 : 1] = _laid.size();
+        current[at < tail ? 0 : 1] = at;
       if (joins(at) ||
           (item.toggles && at > 0 && at != tail && (*_items)[at - 1].toggles))
         reach -= gap;
-      _laid.push_back({.offset = {reach, place.offset.y},
-                       .extent = {static_cast<std::uint32_t>(wide), place.extent.y},
-                       .role = fill_of(item)});
+      _laid[at] = {.offset = {reach, place.offset.y},
+                   .extent = {static_cast<std::uint32_t>(wide), place.extent.y},
+                   .role = fill_of(item)};
       reach += wide + gap;
     }
     if (tail >= _laid.size())
@@ -329,7 +346,49 @@ class List final : public VP::Operator {
         _quiet = at;
         if ((*_items)[at].stuck)
           _flash = Flash{.tab = at, .from = frame.index()};
+        if (_held && !VP_VIEW::contains((*_marks)[at], *pressed))
+          grip(sorted, at);
       }
+    show_going(sorted, place);
+  }
+
+  // The tab a press took, by what names it, as the Items may change while it is dragged;
+  // none for one that stays where it is listed.
+  void grip(std::span<const VP_VIEW::Item> sorted, std::size_t pressed) {
+    if (pressed >= sorted.size())
+      return;
+    const VP_VIEW::Item &item = sorted[tab_of(sorted, pressed)];
+    _gripped = item.key.empty() ? item.move : item.key;
+  }
+
+  // The line between the two tabs one dragged goes between, let go now, over the strip
+  // alone: past it, the docking's own marks say where its panel goes.
+  void show_going(std::span<const VP_VIEW::Item> sorted, const VP_VIEW::Rect &place) {
+    if (_gripped.empty() || glm::distance(_pointer, _from) <= drag_from ||
+        !VP_VIEW::contains(place, _pointer))
+      return;
+    const auto dragged = std::ranges::find_if(sorted, [&](const VP_VIEW::Item &item) {
+      return (item.key.empty() ? item.move : item.key) == _gripped;
+    });
+    if (dragged == sorted.end())
+      return;
+    const std::optional<Resorted> going =
+        going_to(sorted,
+                 *_shown,
+                 std::span(_sequence).first(sorted.size()),
+                 static_cast<std::size_t>(dragged - sorted.begin()),
+                 place.offset.x,
+                 _pointer.x);
+    if (!going)
+      return;
+    const auto wide = static_cast<std::int32_t>(going_width);
+    _going = VP_VIEW::Rect{
+        .offset = {std::clamp(going->gap.at - wide / 2,
+                              place.offset.x,
+                              std::max(right_of(place) - wide, place.offset.x)),
+                   place.offset.y},
+        .extent = {going_width, place.extent.y},
+        .role = VP_VIEW::role("accent")};
   }
 
   // Whether an Item goes on from the one before it as one tab, its label right after.
@@ -428,11 +487,17 @@ class List final : public VP::Operator {
           run.turn(_pointer,
                    -(event.turn.x != 0.0f ? event.turn.x : event.turn.y) * wheel_cells *
                        static_cast<float>(across));
-      else if (event.kind == VP::Event::Kind::button && event.name == "left" &&
-               event.down) {
-        _pressed = _pointer;
+      else if (event.kind == VP::Event::Kind::button && event.name == "left") {
+        _gripped.clear();
+        _held = event.down;
+        if (!event.down)
+          continue;
+        _pressed = _from = _pointer;
         for (Run &run : _runs)
           run.press(_pointer);
+      } else if (event.kind == VP::Event::Kind::focus && !event.down) {
+        _gripped.clear(); // the window lost it, and lets go of the button next
+        _held = false;
       }
     }
   }
@@ -449,8 +514,9 @@ class List final : public VP::Operator {
       std::uint32_t edges = 0;
       for (std::size_t at = 0; at < _shown->size(); ++at)
         edges += edged(at) ? 1 : 0;
-      const std::span<VP_VIEW::Rect> rects =
-          frame.write(_rects, 1 + tabs + edges + (draws_tip() ? frame_and_fill : 0));
+      const std::span<VP_VIEW::Rect> rects = frame.write(
+          _rects,
+          1 + tabs + edges + (_going ? 1 : 0) + (draws_tip() ? frame_and_fill : 0));
       rects[0] = grown(place, 0, VP_VIEW::role("panel"));
       std::ranges::copy(*_shown, rects.begin() + 1);
       if (_flash && _flash->tab < tabs) {
@@ -465,6 +531,8 @@ class List final : public VP::Operator {
           rects[next++] = {.offset = (*_shown)[at].offset,
                            .extent = {(*_shown)[at].extent.x, edge_width},
                            .role = (*_items)[at].role.value_or(VP_VIEW::role("accent"))};
+      if (_going)
+        rects[next++] = *_going;
       if (draws_tip()) {
         rects[next] = grown(_tip_row, margin + frame_width, VP_VIEW::role("border"));
         rects[next + 1] = grown(_tip_row, margin, VP_VIEW::role("panel"));
@@ -745,6 +813,16 @@ class List final : public VP::Operator {
   glm::vec2 _pointer{};
   std::optional<std::uint64_t> _moved_at;
   std::vector<VP_VIEW::Rect> _laid;
+  // The tabs' keys in the order a person put them in, as its order param names them, and
+  // the Items as that shows them, by their places among those handed.
+  std::vector<std::string> _order;
+  std::vector<std::size_t> _sequence;
+  // The tab a press took, by its key or its move, until let go, where that press was, and
+  // the line where the tab goes while it is dragged over the strip.
+  std::string _gripped;
+  bool _held = false; // the left button, as the events so far left it
+  glm::vec2 _from{};
+  std::optional<VP_VIEW::Rect> _going;
   std::optional<std::size_t> _tip;
   std::optional<std::size_t> _quiet; // the tab pressed, which shows no tip till left
   std::string _tip_text;             // its Item's line or label, cut to the window
