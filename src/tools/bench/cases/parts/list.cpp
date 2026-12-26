@@ -425,6 +425,12 @@ void cases(Bench &bench) {
                {.offset = {0, 0}, .extent = {400, 20}});
     rows.row("over a label of 24 letters, which shows whole -> " +
              exact.cooked(rows, {pointer({10, 10})}));
+    // One longer than the window is wide keeps its end, the file's name.
+    Framed path(strip());
+    path.hand({item("open /home/one/projects/of/theirs/src/runtime/Schedule.cpp")},
+              {.offset = {0, 0}, .extent = {400, 20}});
+    rows.row("over a path longer than the window -> " +
+             path.cooked(rows, {pointer({100, 10})}));
   });
 
   // A stuck tab pressed flashes in the error's color, fading back over 30 frames; a tab

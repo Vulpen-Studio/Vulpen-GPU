@@ -309,7 +309,9 @@ class List final : public VP::Operator {
           _moved_at && frame.index() >= *_moved_at + rest_frames && !line.empty();
       if ((resting || item.label.size() > tab_cells) && _quiet != at) {
         _tip = at;
-        _tip_text = resting ? std::string_view(line) : std::string_view(item.label);
+        fit(_tip_text,
+            resting ? line : item.label,
+            tip_cells(place, frame.resolution(), cell));
         _tip_row =
             tip_row(tab, _tip_text.size(), cell, place, frame.resolution(), _tip_side);
       }
@@ -355,6 +357,16 @@ class List final : public VP::Operator {
     if (!item.toggles)
       return item.current ? VP_VIEW::role("text") : VP_VIEW::role("muted");
     return item.current ? VP_VIEW::role("background") : VP_VIEW::role("muted");
+  }
+
+  // How many cells a tip has between the place's left and the window's right; a longer
+  // line, as one opening a file by its whole path, keeps its end, the file's name.
+  static std::size_t
+  tip_cells(const VP_VIEW::Rect &place, glm::uvec2 window, glm::uvec2 cell) {
+    constexpr std::int32_t edge = margin + frame_width;
+    const std::int32_t room =
+        static_cast<std::int32_t>(window.x) - place.offset.x - 2 * edge;
+    return static_cast<std::size_t>(std::max(room, 0)) / cell.x;
   }
 
   // Below the tab, or above it, as long as its text, from where the label starts, moved
@@ -733,7 +745,7 @@ class List final : public VP::Operator {
   std::vector<VP_VIEW::Rect> _laid;
   std::optional<std::size_t> _tip;
   std::optional<std::size_t> _quiet; // the tab pressed, which shows no tip till left
-  std::string_view _tip_text; // into its Item, which lasts the frame
+  std::string _tip_text;             // its Item's line or label, cut to the window
   VP_VIEW::Rect _tip_row{};
   std::string _fitted; // a tab's label as it shows, kept so a frame allocates none
   // Where the pointer was at the frame's last press, until the tabs are laid out, and the
