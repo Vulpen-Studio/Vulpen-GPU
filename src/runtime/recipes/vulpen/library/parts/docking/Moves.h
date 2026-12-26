@@ -395,7 +395,8 @@ bool move_output(Edit &edit,
 // beside the target, a panel or a dock, and one holding several, as a stack, lets go of
 // the one it shows, which goes into a panel of its own beside it. A node a panel holds,
 // as a desk, moves as that panel, or out of the stack holding it, though it hides.
-void move(Edit &edit) {
+// Returns what it did, as its answer.
+std::string move(Edit &edit) {
   std::string panel(edit.call.arguments()[0]);
   std::string target(edit.call.arguments()[1]);
   const std::string side(edit.call.arguments()[2]);
@@ -418,15 +419,21 @@ void move(Edit &edit) {
                     target));
   if (edit.call.arguments().size() > 3)
     edit.share = share_of(edit.call.arguments()[3], side);
+  const std::string moved =
+      side == middle    ? std::format("moved {} into {}", panel, target)
+      : panel == target ? std::format("split {}, a new panel at its {}", panel, side)
+                        : std::format("moved {} to the {} of {}", panel, side, target);
   // A node named beside the panel holding it is that node, whatever tab its panel
   // shows: a terminal so named gains one more, as cli new sends, where its panel so
   // named hands over the conversation's tab it shows.
   bool named = false;
   if (const std::optional<Holder> holder = holding(edit.view(), panel)) {
     if (side == middle && holder->panel == target)
-      return; // there already
-    if (!holder->halves.empty())
-      return move_held(edit, *holder, target, side);
+      return std::format("{} is in {} already", panel, target);
+    if (!holder->halves.empty()) {
+      move_held(edit, *holder, target, side);
+      return moved;
+    }
     named = holder->panel == target;
     panel = holder->panel;
   }
@@ -438,11 +445,11 @@ void move(Edit &edit) {
     else
       merge(edit, panel, target);
     order_docks(edit);
-    return;
+    return panel == target ? std::format("added a tab to {}", panel) : moved;
   }
   if (move_output(edit, panel, target, side)) {
     order_docks(edit);
-    return;
+    return moved;
   }
   const VP::View &view = edit.view();
   const VP::View &top = *edit.call.view("");
@@ -483,6 +490,7 @@ void move(Edit &edit) {
     move_beside(edit, panel, target, side);
   }
   order_docks(edit);
+  return moved;
 }
 
 // The lines that put what the panels beside a panel hold where it is now, from that

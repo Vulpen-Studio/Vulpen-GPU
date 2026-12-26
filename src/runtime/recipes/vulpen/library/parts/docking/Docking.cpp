@@ -636,8 +636,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     return _desk.framed;
   }
 
-  // Each answers here once it worked, as focus shows a panel on its way; panel move, a
-  // drag sends many times a second, answers nothing (RV10).
+  // Each answers once it worked (RV10), here or where it found what to say, as focus
+  // shows a panel on its way.
   void command(VP::Call &call) override {
     const std::string panel =
         call.arguments().empty() ? std::string() : std::string(call.arguments().front());
@@ -742,7 +742,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // of the part's own but what it leaves for later (Edit.h).
   void move(VP::Call &call) override {
     Edit edit = edit_of(call);
-    ::move(edit);
+    call.reply(::move(edit));
   }
   void lines(VP::Call &call, const std::string &panel) override {
     Edit edit = edit_of(call);
