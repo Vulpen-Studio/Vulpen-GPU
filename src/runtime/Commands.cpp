@@ -139,7 +139,8 @@ std::vector<std::string_view> near_words(std::string_view word,
 // Why a line's words name no command, which lists the commands they could have meant: a
 // word=value, as a line going on from node set, those taking one; the words a group of
 // commands starts with, as view alone, that group's; a word mistyped from commands'
-// first words, those; any other word, every command.
+// first words, those; any other word, the word each command starts with, as every
+// command's whole usage would fill a terminal and take the word refused out of sight.
 std::string unknown(std::span<const std::string_view> words,
                     std::span<const Usage> usages) {
   std::vector<std::string_view> meant;
@@ -174,9 +175,13 @@ std::string unknown(std::span<const std::string_view> words,
       !near.empty())
     return std::format(
         "unknown command {}; did you mean {}?", words.front(), joined(near, " or "));
-  return std::format("unknown command {}; the commands are {}",
-                     words.front(),
-                     joined(std::views::transform(usages, &Usage::usage)));
+  for (const Usage &usage : usages)
+    meant.push_back(words_in(usage.usage).front());
+  std::ranges::sort(meant);
+  const auto twice = std::ranges::unique(meant);
+  meant.erase(twice.begin(), twice.end());
+  return std::format(
+      "unknown command {}; a command starts with {}", words.front(), joined(meant));
 }
 
 // A lowercase letter, then lowercase letters, digits and -, as a new node's name is, so a

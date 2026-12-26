@@ -71,8 +71,8 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("") -> "answers \"\"; handed nothing; asked nothing; log \"\""
 (": echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 (":") -> "answers \"\"; handed nothing; asked nothing; log \"\""
-("ECHO hi") -> "throws \"unknown command ECHO; the commands are quit, quit force...othing; log \"\"" (415 characters, hash 26b38aeb7709105c)
-("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> "throws \"unknown command aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...othing; log \"\"" (711 characters, hash c2cefc70f846d39d)
+("ECHO hi") -> "throws \"unknown command ECHO; a command starts with connect, ec...othing; log \"\"" (175 characters, hash 15d6480620a41691)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> "throws \"unknown command aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...othing; log \"\"" (471 characters, hash e9c2314dbb9a60c4)
 ("connect a.out b.in") -> "answers \"ran\\n\"; handed [\"\", \"a.out\", \"b.in\"]; asked nothing; log \"connect chosen a.out b.in\\n\""
 ("connect ab a.out b.in c.in") -> "answers \"ran\\n\"; handed [\"ab\", \"a.out\", \"b.in\", \"c.in\"]; asked nothing; log \"connect ab a.out b.in c.in\\n\""
 ("connect game: show.picture") -> "answers \"ran\\n\"; handed [\"\", \"game:\", \"show.picture\"]; asked nothing; log \"connect chosen game: show.picture\\n\""
@@ -121,7 +121,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("x=1") -> "throws \"unknown command x=1: a word=value follows a command that takes one, as node set <node> <word=value>...\"; handed nothing; asked nothing; log \"\""
 ~("    nest nope") -> "throws \"unknown command nope; did you mean node?\"; handed [\"nope\"]; asked nothing; log \"\""
 ~(" file open ../x") -> "answers \"ran\\n\"; handed [\"<root>/x\"]; asked nothing; log \"\""
-~("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaa : echo hi" (310 characters, hash 6028b500dd3b8df3)) -> "throws \"unknown command aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...othing; log \"\"" (711 characters, hash c2cefc70f846d39d)
+~("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaa : echo hi" (310 characters, hash 6028b500dd3b8df3)) -> "throws \"unknown command aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...othing; log \"\"" (471 characters, hash e9c2314dbb9a60c4)
 ~("connect ab a.out b.in c.in echo \"a b\" c") -> "answers \"ran\\n\"; handed [\"ab\", \"a.out\", \"b.in\", \"c.in\...\"a b\\\" c\\n\"" (173 characters, hash 11b34aa775ebae25)
 ~("connect game: show.picture connect ab a.out b.in c.in") -> "answers \"ran\\n\"; handed [\"\", \"game:\", \"show.picture\", \...t b.in c.in\\n\"" (202 characters, hash 3ca3854a45d8d04b)
 ~("echo \"a b\" c connect game: show.picture") -> "answers \"ran\\n\"; handed [\"\\\"a b\\\"\", \"c\", \"connect\", \"game:\", \"show.picture\"]; asked nothing; log \"\""
@@ -130,7 +130,7 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("echo say \"hi nest nope") -> "answers \"ran\\n\"; handed [\"say\", \"\\\"hi\", \"nest\", \"nope\"]; asked nothing; log \"\""
 ~("file open ../x node add lamp") -> "throws \"file open ../x node add lamp does not fit the usage `fi...othing; log \"\"" (197 characters, hash fa9f22b46fb31d06)
 ~("game: echo hi game:") -> "answers \"ran\\n\"; handed [\"hi\", \"game:\"]; asked nothing; log \"\""
-~("game: nogame: echo hi") -> "throws \"unknown command nogame:; the commands are quit, quit fo...othing; log \"\"" (418 characters, hash 325b88ae2b882c36)
+~("game: nogame: echo hi") -> "throws \"unknown command nogame:; a command starts with connect,...othing; log \"\"" (178 characters, hash de226279a67c181f)
 ~("nest echo inner file open ../x") -> "answers \"nested: ran\\nran\\n\"; handed [\"inner\", \"file\", \...e open ../x\\n\"" (192 characters, hash 25d3ad7c0f681cae)
 ~("node ECHO hi") -> "throws \"unknown command node ECHO hi; the commands node starts ...othing; log \"\"" (170 characters, hash 2355ebec9d2b2ecb)
 ~("node add a.b lamp node set a") -> "throws \"node add a.b lamp node set a does not fit the usage `no...othing; log \"\"" (170 characters, hash a607111ec86afbec)
@@ -154,8 +154,8 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("") -> "answers \"\"; handed nothing; asked nothing; log \"\""
 (": echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked nothing; log \"\""
 (":") -> "answers \"\"; handed nothing; asked nothing; log \"\""
-("ECHO hi") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lue>\"; log \"\"" (443 characters, hash 5d33df4311ff69e6)
-("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...lue>\"; log \"\"" (739 characters, hash eaaefb31af3801d9)
+("ECHO hi") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...view\"; log \"\"" (203 characters, hash 73df1d34af96bd51)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...view\"; log \"\"" (499 characters, hash a049102f217aad42)
 ("connect a.out b.in") -> "answers \"ran\\n\"; handed [\"\", \"a.out\", \"b.in\"]; asked nothing; log \"connect chosen a.out b.in\\n\""
 ("connect ab a.out b.in c.in") -> "answers \"ran\\n\"; handed [\"ab\", \"a.out\", \"b.in\", \"c.in\"]; asked nothing; log \"connect ab a.out b.in c.in\\n\""
 ("connect game: show.picture") -> "answers \"ran\\n\"; handed [\"\", \"game:\", \"show.picture\"]; asked nothing; log \"connect chosen game: show.picture\\n\""
@@ -237,8 +237,8 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ("") -> "answers \"\"; handed nothing; asked begin step \"\"; end step, nothing kept; log \"\""
 (": echo hi") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \": echo hi\"; end step, nothing kept; log \"\""
 (":") -> "answers \"\"; handed nothing; asked begin step \":\"; end step, nothing kept; log \"\""
-("ECHO hi") -> "answers \"\"; handed nothing; asked begin step \"ECHO hi\"; end ...lue>\"; log \"\"" (482 characters, hash 0a01d9c1d7e3fdd1)
-("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> "answers \"\"; handed nothing; asked begin step \"aaaaaaaaaaaaaaa...lue>\"; log \"\"" (1071 characters, hash 09a70310583bf3b6)
+("ECHO hi") -> "answers \"\"; handed nothing; asked begin step \"ECHO hi\"; end ...view\"; log \"\"" (242 characters, hash abce927418e2acba)
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> "answers \"\"; handed nothing; asked begin step \"aaaaaaaaaaaaaaa...view\"; log \"\"" (831 characters, hash 637a07372e53d3a1)
 ("connect a.out b.in") -> "answers \"ran\\n\"; handed [\"\", \"a.out\", \"b.in\"]; asked be... a.out b.in\\n\"" (174 characters, hash 797a57dc0e1c12da)
 ("connect ab a.out b.in c.in") -> "answers \"ran\\n\"; handed [\"ab\", \"a.out\", \"b.in\", \"c.in\...t b.in c.in\\n\"" (195 characters, hash b3ff68478df49d95)
 ("connect game: show.picture") -> "answers \"ran\\n\"; handed [\"\", \"game:\", \"show.picture\"]; ...how.picture\\n\"" (198 characters, hash c2c8828bdf8afd37)
