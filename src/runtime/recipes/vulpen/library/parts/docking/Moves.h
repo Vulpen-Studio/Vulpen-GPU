@@ -108,7 +108,7 @@ void check_target(Edit &edit,
             : std::format("{} is hidden, so {} gets no room beside it: panel show {} "
                           "first",
                           target,
-                          panel,
+                          panel == target ? std::string_view("another panel") : panel,
                           shows));
   }
   if (side != middle || panel == target || empty)
