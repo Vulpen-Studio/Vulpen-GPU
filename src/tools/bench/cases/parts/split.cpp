@@ -229,7 +229,7 @@ void cases(Bench &bench) {
                 {{pointer_at({640, 200}), left_button(true), pointer_at({20, 200})},
                  "pressed and dragged to x 20"},
                 {{left_button(false)}, "let go"},
-                {{pointer_at({174, 200}), left_button(true), pointer_at({1275, 200})},
+                {{pointer_at({183, 200}), left_button(true), pointer_at({1275, 200})},
                  "pressed again and dragged to x 1275"},
                 {{left_button(false)}, "let go"}});
   });

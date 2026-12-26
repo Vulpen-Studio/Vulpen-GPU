@@ -110,7 +110,7 @@ VP_VIEW::Rect rest_of(const VP::Node &bar, const VP_VIEW::Rect &area, glm::uvec2
                  along,
                  edge == "bottom" || edge == "right",
                  size >= 0.0f ? size : 0.0f,
-                 param_value(bar, "seam") == "yes" ? std::uint32_t{seam_width} : 0u,
+                 bar_seam(param_value(bar, "seam")),
                  cell[along])
       .rest;
 }

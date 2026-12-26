@@ -33,19 +33,21 @@ constexpr std::int32_t ring = 2; // how wide the frame where a drop puts a panel
 constexpr float drop_clear = 0.8f;
 constexpr std::uint32_t frame_rects = 4;
 // The frame round each panel shown: two pixels wide, inside the panel, in the border's
-// color, near the panel's own, so where each panel ends shows. Over it, round the panel
-// holding the node in focus, as wide a line in the text's color faded halfway toward the
-// ground, a light grey, so it marks the panel without drawing the eye from what the panel
-// shows, nor reading as a thing selected, which the accent marks. A side two panels share
-// has one line, in the middle of the seam between them, so the focus going from one to
-// the other lights the same pixels.
+// color, near the panel's own, so where each panel ends shows, but at a side a seam runs
+// along, which ends the panel itself, all of its color a press takes. Over it, round the
+// panel holding the node in focus, as wide a line in the text's color faded halfway
+// toward the ground, a light grey, so it marks the panel without drawing the eye from
+// what the panel shows, nor reading as a thing selected, which the accent marks. A side
+// two panels share has one line, in the middle of the seam between them, so the focus
+// going from one to the other lights the same pixels.
 constexpr std::int32_t focus_ring = 2;
 constexpr float focus_fade = 0.5f;
 // A panel with no strip has no frame, as what it holds draws its own: the one holding the
 // node in focus, while another shows, gets a line in the accent along its top instead, as
-// of two desks beside each other the current one. It fills the seam above the panel, the
-// menubar's divider or another desk's, so it is as high as the line of a menubar's button
-// and covers nothing the panel shows; this many pixels inside the panel where no seam is.
+// of two desks beside each other the current one. It lies in the seam above the panel,
+// the menubar's divider or another desk's, at the panel, as high as the line of a
+// menubar's button, so it covers nothing the panel shows; or this many pixels inside the
+// panel where no seam is.
 constexpr std::uint32_t top_line = 2;
 constexpr std::string_view close_text = "x";
 constexpr std::string_view plus_text = "+";
@@ -58,7 +60,7 @@ constexpr std::uint32_t tip_rects = 2;
 constexpr std::int32_t tip_margin = 3;
 constexpr std::int32_t tip_frame = 1;
 constexpr std::uint32_t tip_room = 256; // characters
-// The sides of the docks' area a seam's width is left free on, as bars past which that
+// The sides of the docks' area a line's width is left free on, as bars past which that
 // area comes leave it, which it draws in the border's role, as the seam above the area:
 // joined by commas, as left,right,bottom, so the panels under a menubar are framed alike
 // on each side; none while it names none.
@@ -95,8 +97,23 @@ VP_VIEW::Rect focus_around(const VP_VIEW::Rect &area,
   return {.offset = from, .extent = glm::uvec2(to - from)};
 }
 
-// Where the line along a panel's top goes: the seam that ends where the panel begins, as
-// far as the panel is wide, or the panel's own first pixels where none does.
+// Whether a seam runs along a side of a panel, the sides in the order a frame's edges are
+// drawn: its top, its bottom, its left and its right.
+bool runs_along(const VP_VIEW::Rect &seam, const VP_VIEW::Rect &area, std::size_t side) {
+  const glm::length_t along = side < 2 ? 1 : 0;
+  const glm::length_t across = 1 - along;
+  const glm::ivec2 low = area.offset;
+  const glm::ivec2 high = low + glm::ivec2(area.extent);
+  const glm::ivec2 start = seam.offset;
+  const glm::ivec2 end = start + glm::ivec2(seam.extent);
+  return seam.extent.x != 0 && seam.extent.y != 0 && start[across] < high[across] &&
+         end[across] > low[across] &&
+         (side % 2 == 0 ? end[along] == low[along] : start[along] == high[along]);
+}
+
+// Where the line along a panel's top goes: at the foot of the seam that ends where the
+// panel begins, as far as the panel is wide, or the panel's own first pixels where none
+// does.
 VP_VIEW::Rect line_over(const VP_VIEW::Rect &area,
                         const VP_VIEW::Rect &parting,
                         std::span<const VP_VIEW::Rect> seams) {
@@ -112,8 +129,10 @@ VP_VIEW::Rect line_over(const VP_VIEW::Rect &area,
   const VP_VIEW::Rect *const seam = above(parting)        ? &parting
                                     : over != seams.end() ? &*over
                                                           : nullptr;
-  return {.offset = {left, seam ? seam->offset.y : area.offset.y},
-          .extent = {area.extent.x, seam ? seam->extent.y : top_line},
+  const std::int32_t line =
+      seam ? std::min(seam_line, static_cast<std::int32_t>(seam->extent.y)) : 0;
+  return {.offset = {left, area.offset.y - line},
+          .extent = {area.extent.x, seam ? static_cast<std::uint32_t>(line) : top_line},
           .role = VP_VIEW::role("accent")};
 }
 
@@ -155,8 +174,13 @@ class DockingMarks final : public VP::Operator {
       if (area.extent.x == 0 || area.extent.y == 0 || seated[at].strip.extent.y == 0)
         continue;
       ++ringed;
-      written += ring_round(
-          rects.subspan(written), area, focus_ring, {.role = VP_VIEW::role("border")});
+      const std::span<VP_VIEW::Rect> edges = rects.subspan(written, frame_rects);
+      written += ring_round(edges, area, focus_ring, {.role = VP_VIEW::role("border")});
+      for (std::size_t side = 0; side < edges.size(); ++side)
+        if (const auto ends =
+                [&](const VP_VIEW::Rect &seam) { return runs_along(seam, area, side); };
+            ends(_seats->parting.seam) || std::ranges::any_of(_seats->seams, ends))
+          edges[side].extent = {}; // the seam ends the panel there
     }
     if (framed && seated[*framed].strip.extent.y != 0) {
       written += ring_round(rects.subspan(written),
@@ -210,12 +234,12 @@ class DockingMarks final : public VP::Operator {
     return seam;
   }
 
-  // A side of the frame, a seam's width along that edge of the area, in the border's
+  // A side of the frame, a line's width along that edge of the area, in the border's
   // role, as the seam above the area at rest.
   VP_VIEW::Rect frame_side(std::string_view side) const {
     const VP_VIEW::Rect &area = _seats->area;
     const glm::ivec2 size(area.extent);
-    const std::int32_t width = std::min({seam_width, size.x, size.y});
+    const std::int32_t width = std::min({seam_line, size.x, size.y});
     VP_VIEW::Rect edge{
         .offset = area.offset, .extent = area.extent, .role = VP_VIEW::role("border")};
     if (side == "top" || side == "bottom")

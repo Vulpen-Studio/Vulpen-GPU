@@ -25,7 +25,8 @@ namespace {
 // size. A bar has no seam, so at a side it seats a panel of a set width; a size of 0
 // leaves it no room at all. With seam = yes a seam's width parts the strip from the rest,
 // kept while the strip has no room, where its host draws a divider that a drag hides the
-// bar by and shows it again.
+// bar by and shows it again; with seam = line a line's width, where its host draws a
+// frame's side, which nobody grabs.
 class Bar final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string edge = node.param<std::string>("edge");
@@ -38,8 +39,8 @@ class Bar final : public VP::Operator {
           "param size = {}: whole text cells, or a share of one under 1, as 0.25",
           _size));
     const std::string seam = node.param<std::string>("seam");
-    check_word("seam", seam, {"yes", "no"});
-    _seam = seam == "yes" ? static_cast<std::uint32_t>(seam_width) : 0;
+    check_word("seam", seam, {bar_seams[0], bar_seams[1], bar_seams[2]});
+    _seam = bar_seam(seam);
     _area = &node.input<VP_VIEW::Rect>(area_port);
     _font = &node.input<VP_VIEW::Metrics>("font");
     _strip = &node.output<VP_VIEW::Rect>("strip");

@@ -191,12 +191,13 @@ CELL = 18
 CELL_WIDE = 8  # a cell's width at that height, as Roboto Mono's advance makes it
 STRIP = CELL + 2 * 4
 NAME = STRIP + 4 + CELL // 2
-# The menubar's strip, along the window's top, and the divider of 4 pixels under it,
-# over the dock's area.
-MENUBAR = STRIP + 4
+SEAM_WIDE = 10  # a dock's seam, in pixels, and the menubar's divider
+# The menubar's strip, along the window's top, and the divider under it, over the dock's
+# area.
+MENUBAR = STRIP + SEAM_WIDE
 # Along the window's bottom, a footer a quarter of a strip high, rounded half away from
-# zero as the bar part rounds; and the room's frame, a seam's width left free at its left,
-# right and bottom as the menubar's divider is at its top.
+# zero as the bar part rounds; and the room's frame, a line's width left free at its left,
+# right and bottom, thinner than the menubar's divider, as nobody grabs it.
 FOOTER = int(STRIP * 0.25 + 0.5)
 FRAME = 4
 # The close mark of the editor's first tab, from the editor's top left: a cell in, the
@@ -245,7 +246,6 @@ DOCK = re.compile(r"^node add ide\.desks\.\{desk\}\.([\w-]+) recipe=dock "
 HALF = re.compile(r"^connect \S+ ide\.desks\.\{desk\}\.([\w-]+)\.split\.(first|second) "
                   r"(.+)$", re.M)
 SEAT = re.compile(r"^ide\.desks\.\{desk\}\.([\w-]+)\.(?:split|bar)\.area$")
-SEAM_WIDE = 4  # a dock's seam, in pixels
 
 
 def seam_at(whole: tuple[int, int], ratio: float) -> int:
@@ -283,7 +283,7 @@ def seam_down(height: int, ratio: float) -> int:
 
 def editor_left(width: int) -> int:
     """The editor's left edge, past the tree panel: an eighth of the room, as every dock
-    of a desk counts its ratio in the desk's room, then the seam of 4 pixels."""
+    of a desk counts its ratio in the desk's room, then the seam."""
     return seam_across(width, 0.125) + SEAM_WIDE
 
 
@@ -445,7 +445,7 @@ def menu(gone: Path, width: int) -> tuple[list[str], list[str]]:
 
 def docked(width: int, height: int) -> list[str]:
     row = seam_down(height, 0.65) - MENUBAR  # the dock's top row, under the menubar
-    strip = MENUBAR + row + 4 + STRIP // 2  # the terminal's tab strip, past the seam
+    strip = MENUBAR + row + SEAM_WIDE + STRIP // 2  # the terminal's tab strip, past the seam
     editor = seam_across(width, 0.5)  # the editor's right edge, at the top row's seam
     return [
         # the two swap
@@ -669,7 +669,7 @@ BELOW = {"shown past": ("output-panel", 0.9), "shown past twice": ("output-panel
 BELOW_NEAR = 2
 CELLED = {"opened away": "editor-panel"}
 # And those with a dock whose ratio is a seam's width more, the smaller a share of the
-# room the wider the screen: 0.403 at 1280 pixels, 0.401 at 3840.
+# room the wider the screen: 0.408 at 1280 pixels, 0.403 at 3840.
 SEAM_ON = {"beside hidden": "side"}
 # And those whose panel, moved past the one dropped, must keep its width, a share of the
 # room, within a hundredth of it, as the seams take some.
@@ -744,7 +744,7 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
     # The dock's top row, under the menubar, and above the graph's row of buttons, as
     # tall as its tab strip, over the output panel.
     row = seam_down(height, 0.65) - MENUBAR
-    bottom = MENUBAR + round((row - 4) * 0.5) - STRIP
+    bottom = MENUBAR + round((row - SEAM_WIDE) * 0.5) - STRIP
     above = MENUBAR + STRIP  # the graph's area's top, below its panel's tab strip
     shown = (left + max((width - left - REACH[0]) // 2, HOME_MARGIN[0]),
              above + max((bottom - above - REACH[1]) // 2, HOME_MARGIN[1]))
@@ -754,7 +754,7 @@ def graph(wave: Path, width: int, height: int) -> list[str]:
     panned = (moved[0] + 20, moved[1] + 10)  # where it shows once the graph moved
     # Two thirds down the output panel, under the graph's, in the dock's top row.
     top = MENUBAR + row
-    below = MENUBAR + round((row - 4) * 0.5) + 4
+    below = MENUBAR + round((row - SEAM_WIDE) * 0.5) + SEAM_WIDE
     output = (width * 3 // 4, below + (top - below) * 2 // 3)
     own = f"ide.desks.{wave.name}"  # the copy's desk, which shows as it is current
     return [

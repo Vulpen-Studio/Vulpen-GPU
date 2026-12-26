@@ -204,26 +204,26 @@ param  = interact=yes
 # rects and glyphs, listed after the desks, draw over them.
 [node "ide.room"]
 
-# A seam's width left free at the room's left, right and bottom, as the menubar's divider
-# is at its top, which the docking draws as it does the divider, so the desks are framed
-# alike on every side.
+# A line's width left free at the room's left, right and bottom, which the docking draws in
+# the color of the menubar's divider at its top, so the desks are framed on every side.
+# Nobody grabs these, so they are thinner than a divider.
 [node "ide.room.left"]
 recipe = bar
 param  = edge=left
 param  = size=0
-param  = seam=yes
+param  = seam=line
 
 [node "ide.room.right"]
 recipe = bar
 param  = edge=right
 param  = size=0
-param  = seam=yes
+param  = seam=line
 
 [node "ide.room.bottom"]
 recipe = bar
 param  = edge=bottom
 param  = size=0
-param  = seam=yes
+param  = seam=line
 
 [node "ide.room.desks-panel"]
 recipe = panel

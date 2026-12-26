@@ -30,7 +30,17 @@ namespace {
 // hiding a half gives it none and the other the whole, with no seam, its ratio kept for
 // when both show again, as a panel hidden; so does a ratio of 0 or 1, which keeps none;
 // and a bar cuts rows of text off a Rect's edge, a pad either side of them.
-constexpr std::int32_t seam_width = 4; // in pixels: the gap a press on a split grabs
+// In pixels: the gap a press on a split grabs, drawn whole, so what shows is what a press
+// takes, and wide enough for a hand to find.
+constexpr std::int32_t seam_width = 10;
+constexpr std::int32_t seam_line = 4; // one nobody grabs, as a frame at a window's side
+// What a bar's seam param names: a seam's width past its strip, a line's, or none.
+constexpr std::array<std::string_view, 3> bar_seams{"yes", "line", "no"};
+inline std::uint32_t bar_seam(std::string_view word) {
+  return static_cast<std::uint32_t>(word == bar_seams[0]   ? seam_width
+                                    : word == bar_seams[1] ? seam_line
+                                                           : 0);
+}
 constexpr std::uint32_t bar_pad = 4;   // in pixels, either side of a bar's text cells
 // A ratio keeps the three decimals param set writes, while dragged too, so letting go
 // moves nothing.

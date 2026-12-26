@@ -8,7 +8,7 @@
 # area, in the accent under the pointer and while it is held; and its labels and
 # characters, an x at the end of each panel's tab strip and a plus before it, and below
 # one the pointer rests on the line a press there sends. Its frame param, joined by
-# commas, as left,right,bottom, names the sides of the area it draws a seam's width
+# commas, as left,right,bottom, names the sides of the area it draws a line's width
 # along, in the border's role. It reads no input and no view, and registers no command.
 [manifest]
 version = 1

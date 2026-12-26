@@ -2,7 +2,7 @@
 # the edge of the Rect its area gives, rows at the top or bottom and columns at the left
 # or right, a size under 1 that share of a one-cell bar, and hands on the bar as strip
 # and what is left as rest; with seam=yes a seam's width parts them, for a divider its
-# host draws there.
+# host draws there, and with seam=line a line's, for a frame's side nobody grabs.
 [manifest]
 version = 1
 
