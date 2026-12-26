@@ -984,6 +984,7 @@ def examples(scratch: Path) -> list[Example]:
         ok(f"view rename {e.copy}"),
         ok(f"new {notes}", f"open {notes}"),
         ok(f"remove {notes}"),
+        ok(f"close {notes}"),  # its tab stayed, marked deleted
         no(f"close {notes}", "is not open in an editor"),
         ok(f"new {notes}", f"open {notes}"),
         ok("ide: panel focus editor"),
