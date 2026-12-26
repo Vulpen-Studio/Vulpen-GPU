@@ -60,7 +60,7 @@ struct Document : Edited {
   std::size_t wrapped_to = 0;
   Scroll scroll; // the rows shown
   Scroll columns{Scroll::Axis::across};
-  // A line deleted its file while it held changes, which it keeps until written or
+  // A line or another program deleted its file, whose text it keeps until written or
   // closed.
   bool gone = false;
   // tab new opened it with no name yet: its path is a stand-in in its project's folder,
@@ -183,6 +183,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
                    const Grid &grid,
                    std::size_t rows);
   void open(VP::FilePort &files, std::string_view path, VP::File watched);
+  void mark_gone(VP::Cook &frame);
   void reread(VP::Cook &frame, Document &document);
   void follow(VP::FilePort &files, VP::CommandPort &commands);
   void drop(VP::CommandPort &commands, std::size_t at);
@@ -251,6 +252,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   bool _sideways = false; // shift held, as the window says, so the wheel scrolls across
   bool _control = false;  // held, so c, x and v copy, cut and paste
   bool _follow = false;   // the caret moved, so the next layout scrolls it into view
+  double _looks_at = 0.0; // the second it next looks for files gone
   Caret _blink;           // the caret's mark, as it blinks
   // The name jump looked for last, and where it found it, which a jump from one of those
   // goes on among.

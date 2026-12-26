@@ -86,6 +86,8 @@ constexpr std::size_t source_room = 128;
 // counts the rest.
 constexpr std::size_t caret_rows_most = 40;
 constexpr std::size_t source_largest = 1 << 19;
+// How long a look for the files gone lasts till the next.
+constexpr double look_seconds = 0.5;
 // Whether most of a text's lines end in \r\n, as Windows writes them: a file of both is
 // written with the end most of its lines have, so a save changes the fewest (F-370).
 bool crlf_in(std::string_view text) {
@@ -461,6 +463,7 @@ void Text::cook(VP::Cook &frame) {
         named(*frame.view(_view)) == _file)
       unname(frame.commands());
   }
+  mark_gone(frame);
   if (!_documents.empty())
     reread(frame, _documents[_shown]);
   if (_head && holder_named(_typed->focus))
@@ -1440,18 +1443,37 @@ void Text::open(VP::FilePort &files, std::string_view path, VP::File watched) {
   name_tabs();
 }
 
+// Whatever took a file, a line or another program, and whether it has changes or none,
+// its tab stays and says so, till the file is there again: looked at a few times a
+// second, as each look lists the folder of a file gone or empty.
+void Text::mark_gone(VP::Cook &frame) {
+  if (frame.seconds() < _looks_at)
+    return;
+  _looks_at = frame.seconds() + look_seconds;
+  bool named = true;
+  for (Document &document : _documents) {
+    const bool was = document.gone;
+    if (was)
+      document.gone = !there(frame.files(), document.path);
+    else if (document.watched.index != 0 && !document.disk.empty())
+      try {
+        document.gone = frame.files().text(document.watched).empty() &&
+                        !there(frame.files(), document.path);
+      } catch (const std::runtime_error &) { // one no longer read, which reread names
+      }
+    named = named && document.gone == was;
+  }
+  if (!named)
+    name_tabs();
+}
+
 // A file shown that changed on disk since it was read or written, by a line, as node
 // new's save of a manifest, or by another program, shows as it is there, its caret and
 // rows shown kept as far as it reaches; its edits go, as they were of the text before.
 // One with changes keeps them, which write then refuses to write over. One gone reads as
-// empty, as the file port gives it, and keeps its text, so write force can make it again,
-// its tab marked deleted until the file is there again;
+// empty, as the file port gives it, and keeps its text, so write force can make it again;
 // one that cannot be read is named once and no longer watched, the editor going on.
 void Text::reread(VP::Cook &frame, Document &document) {
-  if (document.gone && there(frame.files(), document.path)) {
-    document.gone = false;
-    name_tabs();
-  }
   if (document.changed || document.watched.index == 0)
     return;
   std::string_view text;
@@ -1750,9 +1772,8 @@ void Text::name_files(VP::Cook &frame) {
 
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes
 // on showing where it went, so write saves it there, the param naming it there too; one
-// deleted with nothing typed closes, and one with changes stays, its text kept and its
-// tab marked deleted, which write force makes the file of again, and close force drops,
-// until a file moved to its path takes its name.
+// deleted stays, its text kept and its tab marked deleted, which write force makes the
+// file of again, and close drops, until a file moved to its path takes its name.
 void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
   for (const VP::Moved &moved : files.moved())
     for (std::size_t at = _documents.size(); at-- > 0;) {
@@ -1763,10 +1784,7 @@ void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
       if (inside.empty() || *inside.begin() == "..")
         continue;
       if (moved.to.empty()) {
-        if (!document.changed)
-          drop(commands, at);
-        else
-          document.gone = true;
+        document.gone = true;
         name_tabs();
         continue;
       }
