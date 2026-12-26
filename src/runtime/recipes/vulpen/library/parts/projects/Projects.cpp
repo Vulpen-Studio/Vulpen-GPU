@@ -551,7 +551,7 @@ class Projects final : public VP::Operator {
   // it; its path in quotes where it holds a blank, as the lines hosting a view write
   // theirs, or the line would be refused once the view had closed (F-393). One that runs
   // warns first, as view close does: the same line again, with nothing changed since,
-  // goes on.
+  // goes on, and so does a script's or a replay's at once, as it cannot ask again.
   void remove(VP::Call &call) {
     const std::string_view name = call.arguments().front();
     if (!VP::is_name(name))
@@ -569,7 +569,7 @@ class Projects final : public VP::Operator {
         hosted &&
         hosted->file.lexically_normal() == (folder / manifest).lexically_normal()) {
       const std::size_t done = call.commands().done();
-      if (_warned != name || _warned_at != done) {
+      if (call.commands().asks_again() && (_warned != name || _warned_at != done)) {
         _warned = name;
         _warned_at = done;
         throw std::runtime_error(std::format(

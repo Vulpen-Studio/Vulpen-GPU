@@ -314,12 +314,10 @@ public:
   void changes(std::string_view view);
   // The file and line running, as `script.txt:7`; empty for a line typed or sent.
   std::string where() const;
-  // Whether the line running can be asked for again, as one a person typed or pressed: no
-  // line of a file, of a script piped, of a replay, or of another command's.
-  bool asks_again() const;
   // The name of the view the running command addresses; empty for the start view.
   std::string_view addressed() const;
   std::size_t done() const override;
+  bool asks_again() const override;
   std::string send_piped(std::string_view line, std::string_view folder) override;
   std::string send_answering(const Asked &asked,
                              std::span<const std::string> lines) override;

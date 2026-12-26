@@ -226,6 +226,9 @@ public:
   std::optional<std::vector<std::string>> kept;
   // The lines undo could take back, as a case sets them; none set, refused.
   std::optional<std::size_t> steps;
+  // Whether the line running can be asked for again, as a case sets it; none set,
+  // refused.
+  std::optional<bool> again;
 
   std::string send(std::string_view line) override {
     sent.emplace_back(line);
@@ -261,6 +264,11 @@ public:
     if (!steps)
       unanswered("commands", "done");
     return *steps;
+  }
+  bool asks_again() const override {
+    if (!again)
+      unanswered("commands", "asks_again");
+    return *again;
   }
   std::string send_piped(std::string_view line, std::string_view folder) override {
     return send(std::format("{} (piped at {})", line, folder.empty() ? "." : folder));

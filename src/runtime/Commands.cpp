@@ -263,6 +263,9 @@ private:
   std::size_t done() const override {
     return _port.done();
   }
+  bool asks_again() const override {
+    return _port.asks_again();
+  }
   // A refusal fails the command running it, which says it.
   std::string send_piped(std::string_view line, std::string_view folder) override {
     return _port.run(line, folder);

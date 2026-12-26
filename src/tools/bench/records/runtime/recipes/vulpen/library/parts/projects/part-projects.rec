@@ -83,6 +83,7 @@ triangle, a group's -> sent ["remove force <here>/projects/triangles/triangle/"]
 wave, a view of that name hosted from elsewhere -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
 wave, hosted -> sent []; throws runtime_error: "wave is running, and view remove wave ends it and moves its folder into the trash: the same line again removes it"
 wave, hosted, again -> sent [": view close force wave", "remove force <here>/projects/wave/"]; answered ["removed"]
+wave, hosted, by a script's line -> sent [": view close force wave", "remove force <here>/projects/wave/"]; answered ["removed"]
 wave, hosted, once a line changed something -> sent []; throws runtime_error: "wave is running, and view remove wave ends it and moves its folder into the trash: the same line again removes it"
 wave, not hosted -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
 

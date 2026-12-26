@@ -277,6 +277,10 @@ public:
   // refused ending them, naming its cause.
   virtual std::string send_answering(const Asked &asked,
                                      std::span<const std::string> lines) = 0;
+  // Whether the line running can be asked for again, as one a person typed or pressed: no
+  // line of a file, of a script piped, of a replay, or of another command's. A command
+  // that warns before it does what it is asked warns such a line alone.
+  virtual bool asks_again() const = 0;
 
 protected:
   ~CommandPort() = default;
