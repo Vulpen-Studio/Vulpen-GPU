@@ -145,7 +145,7 @@ Modules::written(const std::string &module, const std::filesystem::path &folder)
 
 void Modules::building(bool runs) {
   if (runs)
-    _began = std::filesystem::file_time_type::clock::now();
+    _began = Clocks::file();
   _building = runs;
 }
 

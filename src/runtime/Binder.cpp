@@ -1157,16 +1157,15 @@ void Schedule::cook(std::uint64_t frame, double seconds, VkExtent2D resolution) 
     if (!_pulled.empty() && !_pulled[at])
       continue;
     Cooker cooker(*this, bound, frame, seconds, {resolution.width, resolution.height});
-    const auto started = std::chrono::steady_clock::now();
+    const auto started = Clocks::steady();
     try {
       const Log::Speaking speaking(_wiring.log, {_name, bound.node->name, bound.log});
       bound.op->cook(cooker);
-      smooth(cost.cpu,
-             cost.cpu_last,
-             cost.cooks,
-             std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() -
-                                                      started)
-                 .count());
+      smooth(
+          cost.cpu,
+          cost.cpu_last,
+          cost.cooks,
+          std::chrono::duration<float, std::milli>(Clocks::steady() - started).count());
     } catch (const std::exception &failure) {
       bound.errors.emplace_back(failure.what());
       bound.settled.whole = false; // so its next bind sets it right

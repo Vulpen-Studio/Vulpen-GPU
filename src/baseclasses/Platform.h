@@ -52,6 +52,26 @@ public:
   static std::filesystem::path user_folder(std::string_view program);
 };
 
+// The only place a clock is read (C01). The time is an input no replay holds, so the
+// engine takes it here, by name, and what leans on it is found by who calls these; what
+// a replay compares counts frames instead.
+class Clocks {
+public:
+  // Goes on as the world does and never back: how long a thing took, and when to wake.
+  static std::chrono::steady_clock::time_point steady() {
+    return std::chrono::steady_clock::now();
+  }
+  // The date and the time of day, which a person or the network may set: a stamp a
+  // person reads, in a log or a file's name, never a span.
+  static std::chrono::system_clock::time_point system() {
+    return std::chrono::system_clock::now();
+  }
+  // The clock a file's time is told by, to tell what was written since.
+  static std::filesystem::file_time_type file() {
+    return std::filesystem::file_time_type::clock::now();
+  }
+};
+
 // The wall clock in the machine's time zone, for the people who read the log.
 std::tm local_time(std::time_t time);
 

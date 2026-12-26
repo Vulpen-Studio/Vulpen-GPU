@@ -10,6 +10,12 @@
   Files::save, which writes a temp file and renames it over the old one. A run killed
   mid-save then leaves the old file or the new one; a kill rarely lands inside a small
   file's write, so a test that kills runs would pass an unsafe save;
+- C01: only the platform files read a clock or make a random device, so the engine takes
+  the time through Clocks, by name. Time and chance are inputs no replay holds: read
+  where they are needed, nothing says which code leans on them, and one such read in
+  what a replay compares makes two runs differ with no line to point at. Engine code
+  alone, the files of src/baseclasses/ and src/runtime/ outside the recipes: a node asks
+  its frame for the frame's time, and the tools time what they test;
 - RV05: a C++ contract, a header in a contracts/ folder, opens namespace VP_VIEW, by
   itself or by VP_BOTH_BEGIN when GLSL includes it too, which the build names per view,
   so two views' copies of it stay two types in one release binary; without it the linker
@@ -72,6 +78,13 @@ SHARED = re.compile(r"\b(?:shared_ptr|make_shared)\b")
 NEW_OR_DELETE = re.compile(r"\b(?:new|delete)\b")
 INCLUDE = re.compile(r"^\s*#\s*include\s*<([^>]+)>", re.MULTILINE)
 OS_TESTS = re.compile(r"\b(?:_WIN32|_WIN64|__linux__|__APPLE__|__unix__|__ANDROID__)\b")
+# The engine's own code, which the recipes build on and are no part of.
+ENGINE = ("src/baseclasses/", "src/runtime/", "src/main.cpp")
+RECIPES = "src/runtime/recipes/"
+# A clock read, whatever the clock or the name it goes by, as Clock::now(), the C
+# library's, and chance: a random device, or the C library's numbers.
+UNREPLAYED = re.compile(r"\b(?:\w+::)+now(?=\s*\()|\b(?:std::)?time(?=\s*\(\s*(?:nullptr|NULL|0)"
+                        r"\s*\))|\brandom_device\b|\b(?:std::)?s?rand(?=\s*\()")
 CONTRACTS = "contracts"
 # VP_BOTH_BEGIN opens it for a contract both languages include (baseclasses/Both.h).
 VIEW_NAMESPACE = re.compile(r"\bnamespace\s+VP_VIEW\b|^\s*VP_BOTH_BEGIN\b", re.M)
@@ -307,6 +320,12 @@ def problems(file: Path) -> list[str]:
             line = code.count("\n", 0, match.start()) + 1
             found.append(f"{name}:{line}: {match.group(0)} writes outside the platform "
                          "files; save through Files::save (RA04)")
+        if name.startswith(ENGINE) and not name.startswith(RECIPES):
+            for match in UNREPLAYED.finditer(code):
+                line = code.count("\n", 0, match.start()) + 1
+                found.append(f"{name}:{line}: {match.group(0)} outside the platform files: "
+                             "time and chance are inputs, and the time is Clocks' to give "
+                             "(C01)")
     return found
 
 

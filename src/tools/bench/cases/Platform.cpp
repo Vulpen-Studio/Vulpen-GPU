@@ -250,6 +250,28 @@ void cases(Bench &bench) {
       },
       domain::CodePoint{});
 
+  // The clocks the engine takes the time from (C01). No row holds a time, which no two
+  // runs share: the steady one never reads earlier, the system's agrees with the C
+  // library's, which the log read before it, and the files' is the one a file just
+  // written is stamped by, as a build's files are told from older ones.
+  bench.check("Platform.h/Clocks", [](Rows &rows) {
+    const auto near = [](auto span) {
+      return std::chrono::abs(span) <= std::chrono::seconds(2) ? "within two seconds"
+                                                               : "apart";
+    };
+    const auto steady = Clocks::steady();
+    rows.row(std::format("steady, read again -> {}",
+                         Clocks::steady() < steady ? "earlier" : "no earlier"));
+    rows.row(std::format(
+        "system, beside the C library's -> {}",
+        near(std::chrono::seconds(std::chrono::system_clock::to_time_t(Clocks::system()) -
+                                  std::time(nullptr)))));
+    const std::filesystem::path file = rows.root() / "stamped";
+    Files::save(file, "1");
+    rows.row(std::format("the files', beside a file just written -> {}",
+                         near(Clocks::file() - std::filesystem::last_write_time(file))));
+  });
+
   // The lock each run of a view holds while it lives, as a start reads it: alone with
   // none held; beside another while one holds it, here a second open of this process, as
   // flock and Windows' sharing hold an open file, not a process; still beside the one

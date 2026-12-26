@@ -68,8 +68,7 @@ std::filesystem::path next_log(const std::filesystem::path &folder) {
   std::ranges::sort(logs);
   for (std::size_t index = 0; index + kept_logs <= logs.size(); ++index)
     Files::remove(logs[index]);
-  const auto now =
-      std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  const auto now = std::chrono::floor<std::chrono::seconds>(Clocks::system());
   return folder / std::format("run-{:%Y%m%dT%H%M%S}Z.log", now);
 }
 
@@ -181,7 +180,7 @@ private:
   // The press's place in its row, which the clock alone tells, so it is counted here, as
   // the window hands it on; the input command is given it.
   std::uint32_t pressed(std::string_view button) {
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = Clocks::steady();
     const glm::vec2 by = _pointer - _press.where;
     const bool again = button == _press.button && now - _press.at <= press_interval &&
                        std::abs(by.x) <= press_reach && std::abs(by.y) <= press_reach;
@@ -856,7 +855,7 @@ void Runtime::loop() {
   // Seconds count frames at the run's rate, so a replay sees the same time (C01); an
   // unpaced run counts them at the default rate.
   const double rate = _options.fps == 0 ? default_fps : _options.fps;
-  const auto started = std::chrono::steady_clock::now();
+  const auto started = Clocks::steady();
   auto next = started;
   // What the nodes read nothing at as this frame cooks so far, which decides the views
   // that wake as it cooks.
@@ -949,7 +948,7 @@ void Runtime::loop() {
     _engine->run(
         _clears, _copies, _passes, frame, seconds, {cursor.x, cursor.y}, _options.size);
     _ports.play_sound();
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = Clocks::steady();
     if (_ports.heard() || _commands.typed())
       heard = now;
     next = std::max(next + period, now);
@@ -960,13 +959,13 @@ void Runtime::loop() {
     if (_window && !_pictured && _options.frames == 0 && period.count() > 0 &&
         period < idle_period && now - heard >= idles_after && _ports.silent()) {
       _window->wait(_feed, idle_period - period);
-      const std::int64_t over = (std::chrono::steady_clock::now() - next) / period;
+      const std::int64_t over = (Clocks::steady() - next) / period;
       next += over * period;
       frames += static_cast<std::uint64_t>(over);
       passed += static_cast<std::uint64_t>(over);
     }
   }
-  const std::chrono::duration<double> ran = std::chrono::steady_clock::now() - started;
+  const std::chrono::duration<double> ran = Clocks::steady() - started;
   _log.write(Level::info,
              Tag::run,
              std::format("ran {} frames in {:.2f} s", frames - passed, ran.count()));
@@ -1048,8 +1047,7 @@ std::optional<std::string> Runtime::set_aside() {
       unkept.emplace_back(views.find(name), std::move(files));
   if (unkept.empty())
     return std::nullopt;
-  const auto now =
-      std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  const auto now = std::chrono::floor<std::chrono::seconds>(Clocks::system());
   const std::filesystem::path lines =
       _kept / session_folder / std::format("unsaved-{:%Y%m%dT%H%M%S}Z.log", now);
   Files::save(lines, _views->unsaved(lines.parent_path(), true));

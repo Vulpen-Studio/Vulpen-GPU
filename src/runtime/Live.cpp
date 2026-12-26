@@ -171,7 +171,7 @@ public:
   // roots: the views it builds, each by name and folder, which it builds the view from.
   void start(std::vector<std::string> targets, std::vector<Live::Root> roots = {}) {
     _running = true;
-    _started = std::chrono::steady_clock::now();
+    _started = Clocks::steady();
     _failure.clear();
     _failed.clear();
     _thread =
@@ -226,7 +226,7 @@ public:
     return _failure.empty() ? Files::text(_log_file) : _failure;
   }
   std::chrono::duration<double> took() const {
-    return std::chrono::steady_clock::now() - _started;
+    return Clocks::steady() - _started;
   }
 
 private:
@@ -502,7 +502,7 @@ Live::~Live() = default;
 
 Live::Build Live::poll() {
   Scan &scan = *_scan;
-  const auto now = std::chrono::steady_clock::now();
+  const auto now = Clocks::steady();
   Build build = Build::none;
   // The end of a build is read before the next starts, which clears what it failed on.
   if (scan.builder.done()) {

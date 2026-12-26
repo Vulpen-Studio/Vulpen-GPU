@@ -390,7 +390,8 @@ void Log::to_file(std::string_view tag, std::string_view text) const {
 // Into _out, after the time column; each further line of the text starts under the first.
 void Log::stamp(std::string_view tag, std::string_view text, std::time_t &second) const {
   std::array<char, time_width + 1> time{};
-  if (const std::time_t now = std::time(nullptr); now != second) {
+  if (const std::time_t now = std::chrono::system_clock::to_time_t(Clocks::system());
+      now != second) {
     second = now;
     const std::tm local = local_time(now);
     std::strftime(time.data(), time.size(), time_format, &local);
@@ -446,7 +447,8 @@ void Log::remember(Level level,
     to_last(level_columns[static_cast<std::size_t>(Level::info)]);
     to_last({counted.data(), end});
   }
-  if (const std::time_t now = std::time(nullptr); now != _last_second) {
+  if (const std::time_t now = std::chrono::system_clock::to_time_t(Clocks::system());
+      now != _last_second) {
     _last_second = now;
     const std::tm local = local_time(now);
     std::strftime(_last_time.data(), _last_time.size(), last_time_format, &local);
