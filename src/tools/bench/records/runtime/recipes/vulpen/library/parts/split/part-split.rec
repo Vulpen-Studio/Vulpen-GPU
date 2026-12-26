@@ -194,16 +194,20 @@ hiding third -> refused: param hides = third: none, first or second
 ~("z", "0.794", (-891,-252)+(1473,3691)) -> throws runtime_error: "param axis = z: x or y"
 
 ## Split.cpp/Split::follow
+back, moved to x 300 -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
 dragged to x 25 -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam accent, sent []
 let go -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam accent, sent [": param set n ratio 0.240 (typed at .)"]
 let go -> first (0,24)+(1267,450), second (1271,24)+(9,450), sent [": param set top.split ratio 0.993 (typed at .)"]
 let go -> first (0,24)+(172,450), second (176,24)+(1104,450), sent [": param set top.split ratio 0.135 (typed at .)"]
+let go -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
 no events -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam border, sent []
 no events -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
 pressed again and dragged to x 1275 -> first (0,24)+(1267,450), second (1271,24)+(9,450), sent []
 pressed and dragged to x 20 -> first (0,24)+(172,450), second (176,24)+(1104,450), sent []
+pressed and dragged to x 400 -> first (0,24)+(398,450), second (402,24)+(878,450), sent []
 pressed off the seam and moved -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam border, sent []
 pressed there -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam accent, sent []
+the focus lost with nothing held -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
 the pointer moved after -> first (0,0)+(23,50), second (27,0)+(73,50), rects [(0,0)+(100,50), (23,0)+(4,50)], seam border, sent []
 the pointer over the seam -> first (0,0)+(48,50), second (52,0)+(48,50), rects [(0,0)+(100,50), (48,0)+(4,50)], seam accent, sent []
 the tree's seam past it, dragged back to x 600 -> first (0,24)+(778,450), second (782,24)+(498,450), sent []
@@ -211,3 +215,4 @@ the tree's seam past it, dragged to x 900 -> first (0,24)+(898,450), second (902
 the tree's seam past it, let go -> first (0,24)+(778,450), second (782,24)+(498,450), sent [": param set top.split ratio 0.610 (typed at .)"]
 the tree's seam past it, no events -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
 the tree's seam past it, pressed and dragged away to x 300 -> first (0,24)+(638,450), second (642,24)+(638,450), sent []
+the window's focus lost -> first (0,24)+(638,450), second (642,24)+(638,450), sent []

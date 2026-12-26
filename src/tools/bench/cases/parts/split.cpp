@@ -106,6 +106,10 @@ Event left_button(bool down) {
   return Event{.kind = Event::Kind::button, .down = down, .name = "left"};
 }
 
+Event window_focus(bool gained) {
+  return Event{.kind = Event::Kind::focus, .down = gained};
+}
+
 // A desk's top split at 0.5 in a room of 1280 by 696 below a menubar, a cell 8 by 16,
 // the tree's seam at the ratio given: after each step's events, its two Rects and what
 // it sent.
@@ -228,6 +232,20 @@ void cases(Bench &bench) {
                 {{pointer_at({174, 200}), left_button(true), pointer_at({1275, 200})},
                  "pressed again and dragged to x 1275"},
                 {{left_button(false)}, "let go"}});
+  });
+
+  // The window losing the focus while the seam is held, as a switch to another program
+  // does: the seam goes back where it was, nothing is sent, and the pointer moves it no
+  // more till the next press.
+  bench.check("Split.cpp/Split::follow", [](Rows &rows) {
+    desk_steps(rows,
+               "0.125",
+               {{{pointer_at({640, 200}), left_button(true), pointer_at({400, 200})},
+                 "pressed and dragged to x 400"},
+                {{window_focus(false)}, "the window's focus lost"},
+                {{window_focus(true), pointer_at({300, 200})}, "back, moved to x 300"},
+                {{left_button(false)}, "let go"},
+                {{window_focus(false)}, "the focus lost with nothing held"}});
   });
 
   // The tree's seam past the top's, at 0.6, as a typed ratio leaves it, the editor

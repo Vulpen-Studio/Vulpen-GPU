@@ -126,7 +126,18 @@ class DockingPointer final : public VP::Operator {
         let_go_divider(frame);
       else
         let_go(frame);
+    } else if (event.kind == VP::Event::Kind::focus && !event.down) {
+      drop_none();
     }
+  }
+
+  // The window lost the focus, and lets go of the button next, which nobody did: what
+  // was dragged stays where it was, as when the desk switches.
+  void drop_none() {
+    _grabbed.clear();
+    _gripped.clear();
+    _dragging = false;
+    _dividing = false;
   }
 
   // What a press does by what it takes. Each line is written whole before it is sent,

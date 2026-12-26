@@ -44,7 +44,7 @@ class Split final : public VP::Operator {
           std::format("param ratio = {}: a share from 0 to 1", _ratio));
     const std::string hides = node.param<std::string>(hides_param);
     check_word(hides_param, hides, {hides_none, half_ports[0], half_ports[1]});
-    _ratio = laid_ratio(_ratio, hides);
+    _ratio = _set = laid_ratio(_ratio, hides);
     _name = node.name();
     _view = node.view_name();
     _area = &node.input<VP_VIEW::Rect>(area_port);
@@ -87,6 +87,11 @@ class Split final : public VP::Operator {
       else if (!event.down && std::exchange(_dragging, false))
         frame.commands().send_typed(
             std::format("{}: param set {} ratio {:.3f}", _view, _name, _ratio), {});
+    } else if (event.kind == VP::Event::Kind::focus && !event.down &&
+               std::exchange(_dragging, false)) {
+      // The window lost the focus, and lets go of the button next, which nobody did:
+      // the seam goes back where the press found it.
+      _ratio = _set;
     }
   }
 
@@ -112,6 +117,7 @@ class Split final : public VP::Operator {
 
   glm::length_t _along = 0; // 0 for x, 1 for y
   float _ratio = 0;         // the one it lays its halves out at
+  float _set = 0;           // the one its param sets, which a drag starts from
   std::string _name;
   std::string _view; // the one it runs in, where its ratio is set
   const VP_VIEW::Rect *_area = nullptr;

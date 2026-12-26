@@ -610,6 +610,12 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         _seats->seated[pressed.at].reader = seated.reader;
         _seats->seated[pressed.at].splits = seated.splits;
       }
+    } else if (event.kind == VP::Event::Kind::focus && !event.down && _slid &&
+               _slid->held) {
+      // The window lost the focus with the seam held: the split puts it back, and so do
+      // the panels beside it.
+      _slid.reset();
+      seat_all(frame.view(), cell);
     }
   }
 

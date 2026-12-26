@@ -1754,6 +1754,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         _shift_held = event.down;
       } else if (event.kind == VP::Event::Kind::focus && !event.down) {
         _shift_held = false; // let go while the window had no focus, which no event says
+        // The button goes with the focus, let go by nobody: the rule goes back where the
+        // press found it, and the path pressed opens not.
+        if (std::exchange(_dividing, false))
+          _least_rows = _rows_held;
+        _pressed_on.reset();
       } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
         if (event.down)
           pressed(frame, event.presses, grid, inside);
