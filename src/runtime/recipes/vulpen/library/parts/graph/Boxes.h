@@ -214,17 +214,31 @@ bool holds(std::string_view name, std::string_view node, char joins = '.') {
   return node == name || (node.starts_with(name) && node[name.size()] == joins);
 }
 
+// What only names, each as a whole path from the root, the top of the repository a
+// folder shown is in or a view's folder, and as it is given, a box's name.
+std::vector<std::string> named_of(std::vector<std::string> names,
+                                  const std::filesystem::path &root) {
+  std::vector<std::string> named;
+  for (std::string &name : names) {
+    named.push_back((root / name).lexically_normal().generic_string());
+    named.push_back(std::move(name));
+  }
+  return named;
+}
+
 // Whether a box shows while only names some, by its name and its path: one named, one
-// holding what is named, as the folder a file named is in, so each level leads to it,
-// and one inside a folder named. The rest of the level then lies outside, as the rest
-// of the repository does: what a box shown uses and what uses it stay rows there.
+// holding what is named, as the folder a file named is in or the node a node named is
+// inside, so each level leads to it, and one inside what is named. The rest of the
+// level then lies outside, as the rest of the repository does: what a box shown uses
+// and what uses it stay rows there.
 bool kept(const Building &building,
           std::string_view name,
           const std::filesystem::path &path) {
   const std::string at = path.lexically_normal().generic_string();
+  const char joins = building.folders ? '/' : '.';
   return building.only.empty() ||
          std::ranges::any_of(building.only, [&](std::string_view named) {
-           return named == name ||
+           return holds(name, named, joins) || holds(named, name, joins) ||
                   (!at.empty() && (holds(at, named, '/') || holds(named, at, '/')));
          });
 }

@@ -9,20 +9,26 @@
 # tree marks its rows.
 #   inside     the node whose inside shows, which a second press or zooming in sets
 #   heat       gpu or cpu: fills each box by what it holds costs a frame; or a column
-#              of its table, by its name in the table's first row or by its number, the
-#              first after the path 1: fills each box by what the rows of its files sum
-#              to there; any of them with a budget after a colon, as gpu:2.5
+#              of its table, by its name or by its number, the first after the path 1:
+#              fills each box by what the rows of its files sum to there; any of them
+#              with a budget after a colon, as gpu:2.5
 #   table      a file of rows, a path and its numbers with tabs between, rows from a #
 #              left out, by its path from the top of the repository shown or from the
-#              folder of the view shown, which heat names a column of
+#              folder of the view shown, which heat names a column of. Its first row
+#              names the columns where it holds no numbers, else the last row from a #
+#              before it that holds tabs. While it is set a button by its name stays
+#              beside gpu and cpu: a press shows its first column, the next press the
+#              next, and after the last none. A box's tip then tells every column of
+#              its files by name, and of a few files each file's own
 #   table_root the folder its rows' paths count from, under that top; the top with none
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
 #   extras     no: hides what lies outside the level and the files and folders named
 #              from a dot, as .github, so the level's own boxes fill the area
 #   only       the boxes to show alone, joined by commas, each by its name or by its
 #              path, from that top or that folder: a box named, one holding what is
-#              named and one inside a folder named; the rest of the level lies outside
-#              then, and a level holding none of them shows whole
+#              named and one inside what is named; the rest of the level lies outside
+#              then, and a level holding none of them shows whole. Its button sets it
+#              to the boxes selected, and lit, unsets it
 #   relations  the layers of relations it shows
 #   project    the view a desk is for, : the start view alone: it shows the view current
 #              only while that is this view or one inside it, and else stays where it is

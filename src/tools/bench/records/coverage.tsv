@@ -1,6 +1,7 @@
 # Each engine and bench file's lines holding code, and how many of them no bench's
 # row and no test runs, as bench.py coverage counts them; a run fails where the
 # second grows.
+# file	code lines	untested lines
 baseclasses/Engine.cpp	272	1
 baseclasses/Fail.h	2	0
 baseclasses/Log.cpp	329	0

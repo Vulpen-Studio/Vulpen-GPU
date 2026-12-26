@@ -311,18 +311,26 @@ void cases(Bench &bench) {
          "sim; key right; ide: param set ide.graph extras no; ide: param unset ide.graph "
          "extras"},
         {"only",
+         "bar; select sim draw; bar; ide: param set ide.graph only sim,draw; bar; cd "
+         "draw; select draw.shade; ide: param set ide.graph only draw.shade; cd ..; "
          "ide: param set ide.graph only sim,draw/Draw.frag; cd draw; ide: param set "
          "ide.graph only nothere; cd ..; ide: param set ide.graph only "
-         "inner,notes.txt,wip; ide: param unset ide.graph only"},
+         "inner,notes.txt,wip; ide: param unset ide.graph only; bar"},
         {"only, in a folder",
-         "cd ..; cd ..; frame; ide: param set ide.graph only lib/Lib.h,game/sim; cd "
-         "game; cd ..; cd lib; ide: param unset ide.graph only"},
+         "cd ..; cd ..; frame; select repo/lib repo/game; bar; ide: param set ide.graph "
+         "only lib/Lib.h,game/sim; cd game; cd ..; cd lib; ide: param unset ide.graph "
+         "only"},
         {"a table's heat",
-         "ide: param set ide.graph table ../../tables/sizes.tsv; ide: param set "
-         "ide.graph heat lines; to sim; to draw; ide: param set ide.graph heat 2:4; cd "
-         "draw; to Draw.frag; ide: param set ide.graph heat nothere; ide: param set "
-         "ide.graph table ../../tables/nothere.tsv; ide: param unset ide.graph heat; "
-         "ide: param unset ide.graph table"},
+         "ide: param set ide.graph table ../../tables/sizes.tsv; bar; ide: param set "
+         "ide.graph heat 1; bar; to sim; to draw; ide: param set ide.graph heat 2; bar; "
+         "ide: param set ide.graph heat unrun:4; cd draw; to Draw.frag; ide: param set "
+         "ide.graph heat nothere; ide: param set ide.graph table "
+         "../../tables/nothere.tsv; ide: param unset ide.graph heat; bar; ide: param "
+         "unset ide.graph table; bar"},
+        {"a table's heat, its columns named in a row from a # and not at all",
+         "ide: param set ide.graph table ../../tables/headed.tsv; ide: param set "
+         "ide.graph heat 1; bar; to sim; ide: param set ide.graph table "
+         "../../tables/plain.tsv; bar; to sim"},
         {"a table's heat, in a folder",
          "cd ..; cd ..; frame; ide: param set ide.graph table ../tables/sizes.tsv; ide: "
          "param set ide.graph table_root game; ide: param set ide.graph heat lines; to "

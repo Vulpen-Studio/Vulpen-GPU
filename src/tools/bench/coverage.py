@@ -31,7 +31,8 @@ BATCH = 200  # .gcda files per gcov call, well under a command line's length
 RECORD = "coverage.tsv"
 HEAD = ("# Each engine and bench file's lines holding code, and how many of them no bench's\n"
         "# row and no test runs, as bench.py coverage counts them; a run fails where the\n"
-        "# second grows.\n")
+        "# second grows.\n"
+        "# file\tcode lines\tuntested lines\n")
 HOT_VIEW = Path("projects") / "wave" / "view.vlp"
 HOT_FRAMES = (20, 120)  # a run of a few frames and one of many: the difference is per frame
 

@@ -385,28 +385,41 @@ where it shows already 7: graph show inner -> showed <here>/game/inner in the gr
 where it shows already 8: selected -> inner
 
 ## Graph.cpp/its params
-a table's heat 10: ide: param unset ide.graph heat -> 
-a table's heat 11: ide: param unset ide.graph table -> 
+a table's heat 10: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 20 rects, 9 labels, 6 curves #14bc9dce, 1.0000 at 172.00,204.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+a table's heat 11: to Draw.frag -> ; draws 28 rects, 9 labels, 6 curves #5f88d0e3, 1.0000 at 172.00,204.00, tip 72x64 at 332,306 [Draw.frag|sizes|lines: 1|unrun: 1]
+a table's heat 12: ide: param set ide.graph heat nothere -> ; draws 28 rects, 9 labels, 6 curves #1cc7f2af, 1.0000 at 172.00,204.00; logged error: table ../../tables/sizes.tsv: it names no column nothere; a column is named in its first row, or by its number, the first after the path 1
+a table's heat 13: ide: param set ide.graph table ../../tables/nothere.tsv -> ; logged error: table ../../tables/nothere.tsv: no such file, or no row in it; a row is a path and its numbers, tabs between
+a table's heat 14: ide: param unset ide.graph heat -> 
+a table's heat 15: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|nothere > ide: param set ide.graph heat 1|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+a table's heat 16: ide: param unset ide.graph table -> 
+a table's heat 17: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
 a table's heat 1: ide: param set ide.graph table ../../tables/sizes.tsv -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
-a table's heat 2: ide: param set ide.graph heat lines -> ; draws 29 rects, 19 labels, 15 curves #7573ac30, 1.0000 at 100.00,138.00
-a table's heat 3: to sim -> ; draws 37 rects, 19 labels, 15 curves #5103388e, 1.0000 at 100.00,138.00, tip 336x64 at 204,264 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|lines: 6]
-a table's heat 4: to draw -> ; draws 37 rects, 19 labels, 15 curves #2691bdc2, 1.0000 at 100.00,138.00, tip 360x64 at 324,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame|lines: 2, of 2 rows]
-a table's heat 5: ide: param set ide.graph heat 2:4 -> ; draws 37 rects, 19 labels, 15 curves #83cbd07f, 1.0000 at 100.00,138.00, tip 360x64 at 324,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame|unrun: 1, of 2 rows]
-a table's heat 6: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 20 rects, 9 labels, 6 curves #14bc9dce, 1.0000 at 172.00,204.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
-a table's heat 7: to Draw.frag -> ; draws 28 rects, 9 labels, 6 curves #5f88d0e3, 1.0000 at 172.00,204.00, tip 72x32 at 332,306 [Draw.frag|unrun: 1]
-a table's heat 8: ide: param set ide.graph heat nothere -> ; draws 28 rects, 9 labels, 6 curves #1cc7f2af, 1.0000 at 172.00,204.00; logged error: table ../../tables/sizes.tsv: its first row names no column nothere; a column is named there, or by its number, the first after the path 1
-a table's heat 9: ide: param set ide.graph table ../../tables/nothere.tsv -> ; logged error: table ../../tables/nothere.tsv: no such file, or no row in it; a row is a path and its numbers, tabs between
-a table's heat, in a folder 10: cd sim -> went to <here>/game/sim; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/sim]; draws 15 rects, 3 labels, 5 curves #b8b25750, 1.0000 at 244.00,252.00, tip 64x32 at 632,354 [Sim.comp|lines: 6]; is at <here>/game/sim [graph > cd <here>/start| - repo > cd <here>|/game > cd <here>/game|/sim]
-a table's heat, in a folder 11: to Sim.comp -> ; draws 15 rects, 3 labels, 5 curves #b8b25750, 1.0000 at 244.00,252.00, tip 64x32 at 572,354 [Sim.comp|lines: 6]
+a table's heat 2: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|sizes > ide: param set ide.graph heat 1|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+a table's heat 3: ide: param set ide.graph heat 1 -> ; draws 29 rects, 19 labels, 15 curves #7573ac30, 1.0000 at 100.00,138.00
+a table's heat 4: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|sizes: lines, lit > ide: param set ide.graph heat 2|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+a table's heat 5: to sim -> ; draws 37 rects, 19 labels, 15 curves #5103388e, 1.0000 at 100.00,138.00, tip 336x96 at 204,264 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|sizes|lines: 6|unrun: 2]
+a table's heat 6: to draw -> ; draws 37 rects, 19 labels, 15 curves #2691bdc2, 1.0000 at 100.00,138.00, tip 360x96 at 324,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame|sizes of 2 files|lines: 2 (Draw.vert 1, Draw.frag 1)|unrun: 1 (Draw.vert 0, Draw.frag 1)]
+a table's heat 7: ide: param set ide.graph heat 2 -> ; draws 37 rects, 19 labels, 15 curves #6d6e0869, 1.0000 at 100.00,138.00, tip 360x96 at 324,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame|sizes of 2 files|lines: 2 (Draw.vert 1, Draw.frag 1)|unrun: 1 (Draw.vert 0, Draw.frag 1)]
+a table's heat 8: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|sizes: unrun, lit > ide: param unset ide.graph heat|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+a table's heat 9: ide: param set ide.graph heat unrun:4 -> ; draws 37 rects, 19 labels, 15 curves #83cbd07f, 1.0000 at 100.00,138.00, tip 360x96 at 324,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame|sizes of 2 files|lines: 2 (Draw.vert 1, Draw.frag 1)|unrun: 1 (Draw.vert 0, Draw.frag 1)]
+a table's heat, in a folder 10: cd sim -> went to <here>/game/sim; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/sim]; draws 15 rects, 3 labels, 5 curves #b8b25750, 1.0000 at 244.00,252.00, tip 64x64 at 632,354 [Sim.comp|sizes|lines: 6|unrun: 2]; is at <here>/game/sim [graph > cd <here>/start| - repo > cd <here>|/game > cd <here>/game|/sim]
+a table's heat, in a folder 11: to Sim.comp -> ; draws 15 rects, 3 labels, 5 curves #b8b25750, 1.0000 at 244.00,252.00, tip 64x64 at 572,354 [Sim.comp|sizes|lines: 6|unrun: 2]
 a table's heat, in a folder 1: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
 a table's heat, in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 15 rects, 15 labels, 10 curves #dbbdf5f6, 1.0000 at 124.00,200.00; is at <here> [graph > cd <here>/start| - repo]
 a table's heat, in a folder 3: frame -> 
 a table's heat, in a folder 4: ide: param set ide.graph table ../tables/sizes.tsv -> 
 a table's heat, in a folder 5: ide: param set ide.graph table_root game -> 
 a table's heat, in a folder 6: ide: param set ide.graph heat lines -> ; draws 15 rects, 15 labels, 10 curves #716525d7, 1.0000 at 124.00,200.00
-a table's heat, in a folder 7: to game -> ; draws 23 rects, 15 labels, 10 curves #ec32e585, 1.0000 at 124.00,200.00, tip 360x80 at 156,302 [game|failed: Shade.comp:2: a word it does not know|cpu 0.250 ms a frame, 0.000 the last frame|gpu 0.500 ms a frame, 0.000 the last frame|lines: 20, of 6 rows]
+a table's heat, in a folder 7: to game -> ; draws 23 rects, 15 labels, 10 curves #ec32e585, 1.0000 at 124.00,200.00, tip 360x112 at 156,302 [game|failed: Shade.comp:2: a word it does not know|cpu 0.250 ms a frame, 0.000 the last frame|gpu 0.500 ms a frame, 0.000 the last frame|sizes of 6 files|lines: 20|unrun: 12]
 a table's heat, in a folder 8: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 33 rects, 16 labels, 10 curves #b4229baf, 1.0000 at 184.00,156.00; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
-a table's heat, in a folder 9: to sim -> ; draws 33 rects, 16 labels, 10 curves #5a4d9c0d, 1.0000 at 184.00,156.00, tip 336x64 at 264,354 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|lines: 6]
+a table's heat, in a folder 9: to sim -> ; draws 33 rects, 16 labels, 10 curves #5a4d9c0d, 1.0000 at 184.00,156.00, tip 336x96 at 264,354 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|sizes|lines: 6|unrun: 2]
+a table's heat, its columns named in a row from a # and not at all 1: ide: param set ide.graph table ../../tables/headed.tsv -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
+a table's heat, its columns named in a row from a # and not at all 2: ide: param set ide.graph heat 1 -> ; draws 29 rects, 19 labels, 15 curves #8bc78387, 1.0000 at 100.00,138.00
+a table's heat, its columns named in a row from a # and not at all 3: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|headed: lines, lit > ide: param unset ide.graph heat|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+a table's heat, its columns named in a row from a # and not at all 4: to sim -> ; draws 37 rects, 19 labels, 15 curves #43dacdc9, 1.0000 at 100.00,138.00, tip 336x80 at 204,264 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|headed|lines: 6]
+a table's heat, its columns named in a row from a # and not at all 5: ide: param set ide.graph table ../../tables/plain.tsv -> ; draws 37 rects, 19 labels, 15 curves #43dacdc9, 1.0000 at 100.00,138.00, tip 336x80 at 204,264 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|plain|column 1: 6]
+a table's heat, its columns named in a row from a # and not at all 6: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|plain: column 1, lit > ide: param unset ide.graph heat|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+a table's heat, its columns named in a row from a # and not at all 7: to sim -> 
 an area and a font 1: area 400,300 -> ; draws 29 rects, 19 labels, 15 curves #810629ed, 0.6377 at 9.00,47.00; is at <here>/game [graph > cd ../start| - game]
 an area and a font 2: area 0,0 -> ; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 0.6377 at 9.00,47.00
 an area and a font 3: press sim -> refused: throws logic_error: "no label says sim"
@@ -439,20 +452,32 @@ layers 1: ide: param set ide.graph relations flow -> ; draws 28 rects, 19 labels
 layers 2: ide: param set ide.graph relations code,docs -> ; draws 25 rects, 19 labels, 14 curves #ec5b5ad7, 1.0000 at 100.00,138.00
 layers 3: ide: param set ide.graph relations none -> ; draws 24 rects, 19 labels, 0 curves #236d9184, 1.0000 at 100.00,132.00
 layers 4: ide: param unset ide.graph relations -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00
-only 1: ide: param set ide.graph only sim,draw/Draw.frag -> ; draws 14 rects, 10 labels, 15 curves #347dea1f, 1.0000 at 172.00,210.00; is at <here>/game [graph > cd ../start| - game]
-only 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 3 rects, 1 labels, 0 curves #5e91c2a8, 1.0000 at 328.00,264.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
-only 3: ide: param set ide.graph only nothere -> ; draws 20 rects, 9 labels, 6 curves #d2b36693, 1.0000 at 172.00,204.00
-only 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
-only 5: ide: param set ide.graph only inner,notes.txt,wip -> ; draws 9 rects, 6 labels, 0 curves #e5ef8035, 1.0000 at 244.00,216.00
-only 6: ide: param unset ide.graph only -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00
+only 10: ide: param set ide.graph only sim,draw/Draw.frag -> ; draws 14 rects, 10 labels, 15 curves #c49f05b9, 1.0000 at 172.00,210.00
+only 11: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 3 rects, 1 labels, 0 curves #5e91c2a8, 1.0000 at 328.00,264.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+only 12: ide: param set ide.graph only nothere -> ; draws 20 rects, 9 labels, 6 curves #9dc26935, 1.0000 at 172.00,204.00
+only 13: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 29 rects, 19 labels, 15 curves #5eedcf56, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
+only 14: ide: param set ide.graph only inner,notes.txt,wip -> ; draws 9 rects, 6 labels, 0 curves #e5ef8035, 1.0000 at 244.00,216.00
+only 15: ide: param unset ide.graph only -> ; draws 29 rects, 19 labels, 15 curves #5eedcf56, 1.0000 at 100.00,138.00
+only 16: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]
+only 1: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, stuck > game: selected|arrange > ide: arrange]; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
+only 2: select sim draw -> selected sim, draw; draws 29 rects, 19 labels, 15 curves #eafbf6dc, 1.0000 at 100.00,138.00
+only 3: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only > ide: param set ide.graph only sim,draw|arrange > ide: arrange]
+only 4: ide: param set ide.graph only sim,draw -> ; draws 14 rects, 10 labels, 15 curves #570a4bf5, 1.0000 at 172.00,210.00
+only 5: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only, lit > ide: param unset ide.graph only|arrange > ide: arrange]
+only 6: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 20 rects, 9 labels, 6 curves #d2b36693, 1.0000 at 172.00,204.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+only 7: select draw.shade -> selected draw.shade; draws 20 rects, 9 labels, 6 curves #9dc26935, 1.0000 at 172.00,204.00
+only 8: ide: param set ide.graph only draw.shade -> ; draws 14 rects, 7 labels, 6 curves #94b5defa, 1.0000 at 172.00,240.00
+only 9: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 11 rects, 8 labels, 6 curves #a79bcc9d, 1.0000 at 244.00,228.00; is at <here>/game [graph > cd ../start| - game]
+only, in a folder 10: ide: param unset ide.graph only -> 
 only, in a folder 1: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
 only, in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 15 rects, 15 labels, 10 curves #dbbdf5f6, 1.0000 at 124.00,200.00; is at <here> [graph > cd <here>/start| - repo]
 only, in a folder 3: frame -> 
-only, in a folder 4: ide: param set ide.graph only lib/Lib.h,game/sim -> ; draws 12 rects, 12 labels, 6 curves #7e058d73, 1.0000 at 172.00,204.00
-only, in a folder 5: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 7 rects, 4 labels, 5 curves #ea477547, 1.0000 at 256.00,252.00; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
-only, in a folder 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 12 labels, 6 curves #7e058d73, 1.0000 at 172.00,204.00; is at <here> [graph > cd <here>/start| - repo]
-only, in a folder 7: cd lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd <here>/start| - repo > cd <here>|/lib]
-only, in a folder 8: ide: param unset ide.graph only -> 
+only, in a folder 4: select repo/lib repo/game -> selected repo/lib, repo/game; draws 15 rects, 15 labels, 10 curves #27112b34, 1.0000 at 124.00,200.00
+only, in a folder 5: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|only > ide: param set ide.graph only lib,game|arrange > ide: arrange]
+only, in a folder 6: ide: param set ide.graph only lib/Lib.h,game/sim -> ; draws 12 rects, 12 labels, 6 curves #075ae6a6, 1.0000 at 172.00,204.00
+only, in a folder 7: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 7 rects, 4 labels, 5 curves #ea477547, 1.0000 at 256.00,252.00; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
+only, in a folder 8: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 12 labels, 6 curves #075ae6a6, 1.0000 at 172.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+only, in a folder 9: cd lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd <here>/start| - repo > cd <here>|/lib]
 
 ## Graph.cpp/keys
 arrows, with none selected and one and two 10: key left -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 120, place draw ...ace wip = 168 48" (183 characters, hash f441bd54ee1a05e3); draws 29 rects, 19 labels, 19 curves #67ec9b45, 1.0000 at 100.00,138.00

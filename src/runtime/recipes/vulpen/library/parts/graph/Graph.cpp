@@ -51,14 +51,12 @@ void Graph::bind(VP::Bind &node) {
   _buttons = &node.output<VP_VIEW::Items>("layers");
   _tip = &node.output<VP_VIEW::Items>("tip");
   _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
-  buttons(*_buttons, _layers, _view, _name);
   _heating.bind(node);
-  heat_buttons(*_buttons, _heating.heat, _heating.column, _view, _name);
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   _extras = !node.sets("extras") || extras_of(node.param<std::string>("extras"));
   _only = VP::unquoted(node.param<std::string>("only", ""));
-  look_buttons(*_buttons, _manhattan, _extras, !_only.empty(), _view, _name);
+  write_bar();
   _tab.bind(node);
   _here = &node.output<VP_VIEW::Place>("here");
   chain(node);
@@ -66,6 +64,23 @@ void Graph::bind(VP::Bind &node) {
   _pan = node.value<glm::vec2>("pan");
   _zoom = node.value<float>("zoom");
   _spacing = node.value<float>("spacing");
+}
+
+// The buttons along the graph's bottom, written as the node binds and anew only as what
+// two of them send changes, so a frame allocates nothing for them: only's names the
+// boxes selected, and the table's its next column.
+void Graph::write_bar() {
+  buttons(*_buttons, _layers, _view, _name);
+  heat_buttons(*_buttons, _heating, _view, _name);
+  VP_VIEW::Item only = only_button(!_only.empty(),
+                                   joined_names(_level.selected_named()),
+                                   _level.shown(),
+                                   _view,
+                                   _name);
+  look_buttons(*_buttons, _manhattan, _extras, std::move(only), _view, _name);
+  _bar_selected.assign(_level.selection().begin(), _level.selection().end());
+  _bar_read = _heating.read;
+  _bar_stale = false;
 }
 
 // The graphs before it come through a connection to its before, when one brings them, and
@@ -206,6 +221,9 @@ void Graph::cook(VP::Cook &frame) {
                    _level.boxes(),
                    _level.shown(),
                    folder ? std::string_view(_relations->top) : std::string_view());
+    if (_bar_stale || _bar_read != _heating.read ||
+        !std::ranges::equal(_level.selection(), _bar_selected))
+      write_bar();
     const Scene scene{.area = *_area,
                       .eye = _eye,
                       .level = _level,
@@ -425,13 +443,6 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
   if (edited && flat && (folder.empty() || !flat->nodes.empty())) {
     base = folder.empty() ? edited->file.parent_path()
                           : std::filesystem::path(folder).parent_path();
-    std::vector<std::string> only;
-    for (std::string &name : split_names(_only)) {
-      only.push_back(((folder.empty() ? base : std::filesystem::path(_now.top)) / name)
-                         .lexically_normal()
-                         .generic_string());
-      only.push_back(std::move(name));
-    }
     boxes = boxes_of(*edited,
                      *flat,
                      folder.empty() ? _inside : flat->nodes.front().name,
@@ -444,9 +455,11 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
                      _now.ports,
                      _git,
                      _extras,
-                     std::move(only));
+                     named_of(split_names(_only),
+                              folder.empty() ? base : std::filesystem::path(_now.top)));
   }
   _level.build(_now, std::move(boxes), std::move(base));
+  _bar_stale = true; // a folder's boxes are named another way than a view's
   _tab.stale();
   _tab.follow(*_relations, _level, edited, flat);
   _grab.reset();

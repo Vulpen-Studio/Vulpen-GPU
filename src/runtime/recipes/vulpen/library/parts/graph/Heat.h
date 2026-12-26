@@ -112,11 +112,18 @@ public:
   // from the folder of the view shown; and table_root, the folder under that top its
   // rows' paths count from, as a tool that names its files from src writes them.
   void bind(VP::Bind &node) {
-    table = VP::unquoted(node.param<std::string>("table", ""));
+    const std::string before = std::exchange(
+        table, std::string(VP::unquoted(node.param<std::string>("table", ""))));
     root = VP::unquoted(node.param<std::string>("table_root", ""));
     const std::string named = node.sets("heat") ? node.param<std::string>("heat") : "";
     heat = node.sets("heat") ? heat_of(named, !table.empty()) : Heat{};
     column = heat.on == Heat::On::table ? named.substr(0, named.find(':')) : "";
+    // A column by its number is known before the table is read, so its button, written
+    // as the node binds, sends the next at once; the count of them stays as last read
+    // while the table is the same.
+    cell = VP::number_in<std::size_t>(column).value_or(0);
+    if (table != before)
+      cells = 0;
     title.clear();
     _said.clear();
     _stale = true;
@@ -160,9 +167,36 @@ public:
       most = std::max(most, shown(weight, heat));
   }
 
+  // What the table holds of the files a box shows: how many of them it has a row of,
+  // each column's sum and how many rows hold a number there, and of the first few files
+  // each one's name and cells, so a tip tells which file a number is of.
+  struct Listed {
+    struct Column {
+      float sum = 0.0f;
+      std::uint32_t rows = 0;
+    };
+    std::uint32_t files = 0;
+    std::vector<Column> columns; // the first after the path first
+    std::vector<std::pair<std::string, std::vector<std::optional<float>>>> split;
+  };
+  // The files a tip tells each on its own at most; a box of more tells their sums.
+  static constexpr std::size_t split_room = 4;
+
+  // What the table holds of a box's files; none while the heat is no column of it, or
+  // it has no row of them.
+  const Listed *listed(std::size_t box) const {
+    return heat.on == Heat::On::table && box < _listed.size() && _listed[box].files != 0
+               ? &_listed[box]
+               : nullptr;
+  }
+
   Heat heat;
   std::string column; // of the table, by its name or its number, while the heat is one
-  std::string title;  // as a tip calls it: its name in the first row, else its number
+  std::string title;  // as its button calls it: its name in the table, else its number
+  std::vector<std::string> titles; // every column's, the first after the path first
+  std::size_t cell = 0;   // the column shown, the first after the path 1; 0 for none
+  std::size_t cells = 0;  // how many the table holds, as last read
+  std::uint32_t read = 0; // how often it was read, so what shows its columns follows
   std::string table;  // as its param names it; empty for none
   std::string root;   // as table_root names it
   std::vector<Weight> weights; // by box
@@ -182,12 +216,6 @@ private:
     std::size_t view = 0;
     std::size_t cost = 0;
     std::size_t box = 0;
-  };
-
-  // What a table's rows sum to in a box, and how many of them.
-  struct Listed {
-    float sum = 0.0f;
-    std::uint32_t rows = 0;
   };
 
   // Each box's rows of the table, counted again only as the boxes or the table's file
@@ -214,16 +242,18 @@ private:
       if (_said != failure.what())
         frame.log(VP::Level::error, _said = failure.what());
     }
-    for (std::size_t box = 0; box < _listed.size() && box < weights.size(); ++box) {
-      weights[box].listed = _listed[box].sum;
-      weights[box].rows = _listed[box].rows;
-    }
+    for (std::size_t box = 0; box < _listed.size() && box < weights.size(); ++box)
+      if (cell != 0 && cell <= _listed[box].columns.size()) {
+        weights[box].listed = _listed[box].columns[cell - 1].sum;
+        weights[box].rows = _listed[box].columns[cell - 1].rows;
+      }
   }
 
   // A row counts in the box of its file, a box's own or one a row of it opens, and in
   // the box of each folder holding it. The column is the heat's: by its number, the
-  // first after the path 1, or by its name in the table's first row; a cell that is no
-  // number counts as none, as a row of names, which gives the column its title.
+  // first after the path 1, or by its name. The names are the first row's, where its
+  // cells are no numbers, else those of the last row from a # before it that holds
+  // tabs, as a tool heads its table; a cell that is no number counts as none.
   void count(std::string_view text, const Boxes &boxes, std::string_view top) {
     _listed.assign(boxes.boxes.size(), {});
     const auto whole = [](const std::filesystem::path &path) {
@@ -245,34 +275,51 @@ private:
         if (!row.opens.empty() && row.opens != shown.opens)
           files.emplace_back(whole(row.opens), box);
     }
-    std::size_t cell = VP::number_in<std::size_t>(column).value_or(0);
+    ++read;
+    cell = VP::number_in<std::size_t>(column).value_or(0);
+    std::string_view names;
+    std::vector<std::optional<float>> values;
     bool any = false;
     for (const std::string_view row : VP::rows_in(text)) {
+      if (row.starts_with('#') && !any && row.find('\t') != std::string_view::npos)
+        names = row.substr(1);
       if (row.empty() || row.starts_with('#'))
         continue;
       if (!std::exchange(any, true)) {
-        const auto cells = static_cast<std::size_t>(std::ranges::count(row, '\t'));
+        cells = static_cast<std::size_t>(std::ranges::count(row, '\t'));
+        if (cells != 0 && !VP::number_in<float>(cell_in(row, 1)))
+          names = row;
         for (std::size_t at = 1; cell == 0 && at <= cells; ++at)
-          if (cell_in(row, at) == column)
+          if (cell_in(names, at) == column)
             cell = at;
-        const std::string_view name = cell_in(row, cell);
-        title = cell != 0 && !name.empty() && !VP::number_in<float>(name)
-                    ? std::string(name)
-                    : std::format("column {}", column);
+        titles.clear();
+        for (std::size_t at = 1; at <= cells; ++at)
+          titles.push_back(cell_in(names, at).empty() ? std::format("column {}", at)
+                                                      : std::string(cell_in(names, at)));
+        title = cell != 0 && cell <= cells ? titles[cell - 1] : column;
       }
       if (cell == 0)
         throw std::runtime_error(
-            std::format("table {}: its first row names no column {}; a column is named "
-                        "there, or by its number, the first after the path 1",
+            std::format("table {}: it names no column {}; a column is named in its "
+                        "first row, or by its number, the first after the path 1",
                         table,
                         column));
-      const std::optional<float> value = VP::number_in<float>(cell_in(row, cell));
-      if (!value)
-        continue;
+      values.clear();
+      for (std::size_t at = 1; at <= cells; ++at)
+        values.push_back(VP::number_in<float>(cell_in(row, at)));
+      if (std::ranges::none_of(values, &std::optional<float>::has_value))
+        continue; // as a row of names
       const std::string at = whole(_under / root / cell_in(row, 0));
       const auto add = [&](std::size_t box) {
-        _listed[box].sum += *value;
-        ++_listed[box].rows;
+        Listed &listed = _listed[box];
+        listed.columns.resize(cells);
+        for (std::size_t of = 0; of < cells; ++of)
+          if (values[of]) {
+            listed.columns[of].sum += *values[of];
+            ++listed.columns[of].rows;
+          }
+        if (listed.files++ < split_room)
+          listed.split.emplace_back(at.substr(at.rfind('/') + 1), values);
       };
       for (const auto &[file, box] : files)
         if (file == at)
@@ -424,13 +471,11 @@ void tell_wrapped(VP_VIEW::Items &tip,
 // building while it only waits for the live build, else failed, as its bind's first error
 // names it, or its first warning; in rows of at most width columns; then its
 // milliseconds a frame on the CPU
-// and on the GPU, smoothed and as the last frame took them; then what the table's rows
-// of it sum to in the column shown, and of how many rows where more than one. Nothing
-// for a box that tells nothing.
+// and on the GPU, smoothed and as the last frame took them. Nothing for a box that tells
+// nothing.
 void tell_cost(VP_VIEW::Items &tip,
                std::string_view title,
                const Weight &weight,
-               std::string_view column,
                std::size_t width) {
   tip.clear();
   if (!told(weight))
@@ -455,22 +500,51 @@ void tell_cost(VP_VIEW::Items &tip,
     tip.push_back({.label = std::format("gpu {:.3f} ms a frame, {:.3f} the last frame",
                                         weight.gpu,
                                         weight.gpu_last)});
-  if (weight.rows == 1)
-    tip.push_back({.label = std::format("{}: {}", column, weight.listed)});
-  else if (weight.rows != 0)
-    tip.push_back(
-        {.label = std::format("{}: {}, of {} rows", column, weight.listed, weight.rows)});
+}
+
+// Under a box's name, what the table holds of the files it shows, so a tip says what
+// the fill is of: the table's name and, of more than one, how many files; then a row a
+// column, by its name, its sum and, of a few files, each file's own in brackets, the
+// column the boxes show in the text's color and the others muted.
+void tell_table(VP_VIEW::Items &tip,
+                const Heating &heating,
+                std::size_t box,
+                std::size_t width) {
+  const Heating::Listed *const listed = heating.listed(box);
+  if (!listed || tip.empty())
+    return;
+  const std::optional<std::uint32_t> muted = VP_VIEW::role("muted");
+  const std::string name = std::filesystem::path(heating.table).stem().generic_string();
+  tip.push_back({.label = listed->files == 1
+                              ? name
+                              : std::format("{} of {} files", name, listed->files),
+                 .role = muted});
+  for (std::size_t column = 0; column < listed->columns.size(); ++column) {
+    if (listed->columns[column].rows == 0)
+      continue;
+    std::string row =
+        std::format("{}: {}", heating.titles[column], listed->columns[column].sum);
+    std::string each;
+    if (listed->files > 1 && listed->files <= listed->split.size())
+      for (const auto &[file, cells] : listed->split)
+        if (cells[column])
+          each += std::format("{}{} {}", each.empty() ? "" : ", ", file, *cells[column]);
+    if (!each.empty())
+      row += std::format(" ({})", each);
+    tell_wrapped(tip, row, width, column + 1 == heating.cell ? std::nullopt : muted);
+  }
 }
 
 // After a divider, a button a kind of cost, the two a switch, as edit and run, lit while
 // the boxes show it, whose press shows it, or while it shows, none, as the param a save
-// keeps and a replay restores (V08); and while the boxes show a column of the table, a
-// button lit by its name, whose press shows none.
+// keeps and a replay restores (V08); and with a table one more of the switch, by the
+// table's name, whose press shows its first column, then by the column's name too the
+// next, and after the last none, so it tells what the boxes show and stays to show it.
 void heat_buttons(VP_VIEW::Items &items,
-                  Heat heat,
-                  std::string_view column,
+                  const Heating &heating,
                   std::string_view view,
                   std::string_view node) {
+  const Heat heat = heating.heat;
   items.push_back({});
   for (std::size_t on = 0; on < heat_names.size(); ++on) {
     const bool lit = heat.on == static_cast<Heat::On>(on + 1);
@@ -482,11 +556,23 @@ void heat_buttons(VP_VIEW::Items &items,
          .current = lit,
          .toggles = true});
   }
-  if (heat.on == Heat::On::table)
-    items.push_back({.label = std::string(column),
-                     .command = std::format("{}: param unset {} heat", view, node),
-                     .current = true,
-                     .toggles = true});
+  if (heating.table.empty())
+    return;
+  const bool lit = heat.on == Heat::On::table;
+  const std::string name = std::filesystem::path(heating.table).stem().generic_string();
+  items.push_back(
+      {.label = !lit
+                    ? name
+                    : std::format("{}: {}",
+                                  name,
+                                  heating.title.empty() ? heating.column : heating.title),
+       .command =
+           lit && heating.cell >= heating.cells
+               ? std::format("{}: param unset {} heat", view, node)
+               : std::format(
+                     "{}: param set {} heat {}", view, node, lit ? heating.cell + 1 : 1),
+       .current = lit,
+       .toggles = true});
 }
 
 } // namespace

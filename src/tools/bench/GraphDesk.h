@@ -56,6 +56,9 @@ inline std::vector<std::string> project_files() {
       "tables/sizes.tsv=# what each file of the game holds\npath\tlines\tunrun\n"
       "sim/Sim.comp\t6\t2\ndraw/Draw.vert\t1\t0\ndraw/Draw.frag\t1\t1\n"
       "draw/shade/Shade.comp\t2\tnone\nlone/Lone.frag\t1\t0\nnothere/Gone.frag\t9\t9\n",
+      "tables/headed.tsv=# names in a row from a #, as a tool heads its table\n"
+      "# file\tlines\nsim/Sim.comp\t6\n",
+      "tables/plain.tsv=sim/Sim.comp\t6\n",
       "repo/.git/HEAD=ref: refs/heads/dev\n",
       "repo/README.md=[the game](game/view.vlp)\n",
       "repo/lib/Lib.h=#pragma once\n",
@@ -379,6 +382,22 @@ private:
           {.kind = Event::Kind::wheel, .turn = {0.0f, std::stof(words.at(1))}});
     } else if (word == "away") {
       events.push_back({.kind = Event::Kind::focus, .down = false});
+    } else if (word == "bar") { // the buttons past the layers', and what each sends
+      std::string said;
+      bool past = false;
+      for (const VP_VIEW::Item &item :
+           _graphs[_focus == second_node ? 1 : 0]->template port<VP_VIEW::Items>(
+               "layers")) {
+        if (past && !item.label.empty())
+          said += std::format("{}{}{}{} > {}",
+                              said.empty() ? "[" : "|",
+                              item.label,
+                              item.current ? ", lit" : "",
+                              item.stuck ? ", stuck" : "",
+                              item.command);
+        past = past || item.label.empty();
+      }
+      return said + "]";
     } else if (word == "menu-shows") {
       _asked_focus = "ide.menus";
     } else if (word == "menu-shuts") {

@@ -97,6 +97,7 @@ private:
   void look(VP::Cook &frame);
   void undo(VP::Cook &frame, bool again);
   void keep_places(VP::Cook &frame);
+  void write_bar();
   void release(VP::Cook &frame, bool room);
   bool open(VP::Cook &frame, std::size_t at);
   void turn(VP::Cook &frame, float steps, glm::vec2 about);
@@ -176,6 +177,11 @@ private:
   bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
   bool _extras = true;    // outside boxes and dot files show, as its extras param says
   std::string _only;      // the boxes it shows alone, as its only param names them
+  // What the buttons were written for, so they are written anew only as it changes: the
+  // boxes selected, which only's sends, and the table's reading, which names its columns.
+  std::vector<std::string> _bar_selected;
+  std::uint32_t _bar_read = 0;
+  bool _bar_stale = true;
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
   std::optional<std::string> _project;

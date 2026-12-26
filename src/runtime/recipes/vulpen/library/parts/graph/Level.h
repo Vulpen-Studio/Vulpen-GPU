@@ -210,6 +210,17 @@ public:
                : static_cast<std::size_t>(found - _boxes.boxes.begin());
   }
 
+  // The boxes selected as an only param names them: in a folder shown each by its path
+  // from the repository's top, so the same words name it in any work tree (RP02), and in
+  // a view by its name; what lies outside has none.
+  std::vector<std::string> selected_named() const {
+    std::vector<std::string> named;
+    for (const std::string &name : selection())
+      if (const std::size_t at = find(name); at != no_box && box(at).role)
+        named.push_back(of_folder() ? name.substr(name.find('/') + 1) : name);
+    return named;
+  }
+
   // The box the level shows a thing in: a node's or a view's by its name or its folder's
   // path, a folder's or a file's by its path, and a file paired with its header by the
   // header's box, which shows it in a row.
