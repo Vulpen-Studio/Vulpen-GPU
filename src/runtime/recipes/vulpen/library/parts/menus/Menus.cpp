@@ -162,15 +162,26 @@ class Menus final : public VP::Operator {
         if (event.kind == VP::Event::Kind::pointer)
           _next->corner = glm::ivec2(event.at);
     const bool opening = _next.has_value();
+    // Over another desk than the one it opened on, its rows would act on what they were
+    // not opened for, and perform mode leaves it no room: it shuts, the keys being the
+    // other desk's by then, or the mode's to give back.
+    const bool switched = _shown && frame.commands().current() != _current;
+    if (switched)
+      _returning.clear();
+    const bool left = switched || (_shown && _area && _area->extent.y == 0);
     // Shut since a frame before, it holds no focus: one a refused line left it, as the
     // node it gave the focus back to went while it showed, goes, so no key and no press
     // waits on menus that are shut (the graph's press waits while they hold it).
     if (_shown || opening || _typed->focus != _name)
       _let_go = false;
     else if (!std::exchange(_let_go, true))
-      frame.commands().send(std::format("{}: focus", _view));
+      frame.commands().send(frame.view().node(_returning)
+                                ? std::format("{}: focus {}", _view, _returning)
+                                : std::format("{}: focus", _view));
     if (_next)
       open(frame, *std::exchange(_next, std::nullopt));
+    else if (left)
+      _shown = _written = _begun = false;
     else if (_shutting)
       shut(frame);
     _shutting = false;
@@ -203,6 +214,7 @@ class Menus final : public VP::Operator {
     }
     _corner = opening.corner.value_or(_shown || !_area ? _corner : _area->offset);
     _shown = true;
+    _current = frame.commands().current();
     _sections = std::move(opening.sections);
     _subjects = std::move(opening.subjects);
     _image = false;
@@ -954,6 +966,7 @@ class Menus final : public VP::Operator {
   bool _shutting = false;         // a press or escape, which shuts it the next frame
   bool _begun = false;            // a line was begun, which keeps the focus there
   std::string _returning;         // the node in focus as the menus opened
+  std::string _current;           // the view lines went to then, whose desk showed
   bool _let_go = false;           // shut, it sent a line letting go of the focus it held
   glm::vec2 _pointer{};           // as the events so far left it
   bool _written = false;          // the columns are as the above say
