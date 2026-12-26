@@ -15,8 +15,9 @@ namespace VP_VIEW {
 // of the accent, for what the pointer is over on a thing the accent marks; a ramp from
 // cold to hot, for what costs least to what costs most, as the graph's heat fills a box
 // between the two roles its cost falls between; what a box in the graph is, a node, a
-// view, a folder or a kind of file, which its border and its name show; and a ground set
-// in below the background, as a block of what a command printed sits on.
+// view, a folder or a kind of file, which its border and its bar show; a ground set in
+// below the background, as a block of what a command printed sits on; and the ground of
+// what is selected, a row or a run of text, on which each kind of word still reads.
 // contracts/Palette.glsl counts as many.
 inline constexpr auto role_names = std::to_array<std::string_view>(
     {"background", "panel",   "border",   "text",   "accent",   "error",   "warning",
@@ -24,7 +25,7 @@ inline constexpr auto role_names = std::to_array<std::string_view>(
      "highlight",  "cold",    "cool",     "mild",   "warm",     "hot",     "node",
      "view",       "folder",  "file",     "hidden", "markdown", "python",  "cpp",
      "header",     "cmake",   "glsl",     "vert",   "frag",     "comp",    "tesc",
-     "tese",       "geom",    "manifest", "shell",  "ini",      "inset"});
+     "tese",       "geom",    "manifest", "shell",  "ini",      "inset",   "selection"});
 
 // A role as a Rect or a Label names it, its color's place in the palette, so a name that
 // is no role does not compile.

@@ -314,12 +314,13 @@ private:
     frame.write(_previews, written);
   }
 
-  // A box's name a cell in from its left, between its pads, in the role of what the box
-  // is, and each row a row below it, in its role: a port read a cell in from the left
-  // edge, and one written as far in from the right; then the rows of the files they show.
-  // Each box in the order drawn, its rows cut at the boxes drawn after it that it lies
-  // under, and where the box ends, a cell in from its right, a character at a time, as a
-  // person makes it smaller: its name losing what it starts with, at a / or a -, after
+  // A box's name a cell in from its left, between its pads, in plain text on
+  // the bar that tells what the box is, and each row a row below it, in its role: a port
+  // read a cell in from the left edge, and one written as far in from the right; then the
+  // rows of the files they show. Each box in the order drawn, its rows cut at the boxes
+  // drawn after it that it lies under, and where the box ends, a cell in from its right,
+  // a character at a time, as a person makes it smaller: its name losing what it starts
+  // with, at a / or a -, after
   // ..., so a path keeps its last names, and a row what it ends with, and a port written,
   // right of the port read on its row, moving no further left than the rows start.
   void write_labels(VP::Cook &frame, const Scene &scene) {
@@ -369,7 +370,7 @@ private:
       write_row(scene,
                 scene.sight.on_screen(text),
                 _title,
-                scene.level.box(at).role.value_or(VP_VIEW::role("accent")),
+                VP_VIEW::role("text"),
                 room(end),
                 _over,
                 written);
@@ -377,6 +378,15 @@ private:
         arrow(
             text + glm::vec2(static_cast<float>(_title.size()) * wide, 0.0f), " <", end);
       const std::span<const BoxRow> rows = scene.level.rows(at);
+      // Over the heat's fill every row is plain text, as its own color would not read.
+      const std::vector<Weight> &weights = scene.heating.weights;
+      const bool heated =
+          at < weights.size() &&
+          fill_of(weights[at], scene.heating.heat, scene.heating.most).role !=
+              Fill{}.role;
+      const auto word_role = [&](const BoxRow &row) {
+        return heated ? VP_VIEW::role("text") : row.role;
+      };
       for (std::size_t slot = 0; slot < Layout::shown_rows(placed); ++slot) {
         const std::size_t row = Layout::row_at(placed, slot);
         const glm::vec2 left =
@@ -387,7 +397,7 @@ private:
           write_row(scene,
                     scene.sight.on_screen(left),
                     _more,
-                    VP_VIEW::role("muted"),
+                    heated ? VP_VIEW::role("text") : VP_VIEW::role("muted"),
                     room(end),
                     _over,
                     written);
@@ -401,7 +411,7 @@ private:
           write_row(scene,
                     scene.sight.on_screen(left),
                     rows[row].text,
-                    rows[row].role,
+                    word_role(rows[row]),
                     room(port.empty() ? end : right - wide),
                     _over,
                     written);
@@ -413,7 +423,7 @@ private:
           write_row(scene,
                     scene.sight.on_screen({right, left.y}),
                     port,
-                    rows[row].role,
+                    word_role(rows[row]),
                     room(end),
                     _over,
                     written);

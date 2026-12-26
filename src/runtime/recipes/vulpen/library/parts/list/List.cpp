@@ -75,10 +75,10 @@ constexpr std::uint32_t rect_room = 1 + 2 * row_room + frame_and_fill;
 constexpr std::uint32_t edge_width = 4;
 // How much of the fill shows through the row under the pointer, the current row's color
 // over it, so it reads fainter than the current row.
-constexpr float hover_clear = 0.65f;
+constexpr float hover_clear = 0.35f;
 // And through a row within the current one, fainter still, so it never reads as the
 // pointer's.
-constexpr float within_clear = 0.8f;
+constexpr float within_clear = 0.65f;
 // A label and a mark an Item, a tip, and a mark either end of a strip's two runs.
 constexpr std::uint32_t label_room = 2 * row_room + 1 + 4;
 
@@ -483,17 +483,17 @@ class List final : public VP::Operator {
         if (lit_within(items[at]))
           rects[next++] = {.offset = (*_shown)[at].offset,
                            .extent = (*_shown)[at].extent,
-                           .role = VP_VIEW::role("border"),
+                           .role = VP_VIEW::role("selection"),
                            .clear = within_clear};
       if (hovered)
         rects[next++] = {.offset = (*_shown)[*hovered].offset,
                          .extent = (*_shown)[*hovered].extent,
-                         .role = VP_VIEW::role("border"),
+                         .role = VP_VIEW::role("selection"),
                          .clear = hover_clear};
       if (marked)
         rects[next++] = {.offset = _current->offset,
                          .extent = _current->extent,
-                         .role = VP_VIEW::role("border")};
+                         .role = VP_VIEW::role("selection")};
       for (std::size_t at = 0; at < _shown->size(); ++at)
         if (const VP_VIEW::Rect &row = (*_shown)[at]; (*_items)[at].label.empty())
           rects[next++] = {

@@ -358,9 +358,9 @@ private:
 };
 
 // What fills a box shown with its cost: the two roles of the ramp its share of the most
-// falls between, and how far toward the second; muted for a pass the GPU has not timed,
-// which must not look cheap; the panel's, as with no heat, for a box with no cost of the
-// kind shown, as a file the table has no row of.
+// falls between, and how far toward the second; the border's grey for a pass the GPU has
+// not timed, which must not look cheap; the panel's, as with no heat, for a box with no
+// cost of the kind shown, as a file the table has no row of.
 struct Fill {
   std::uint32_t role = VP_VIEW::role("panel");
   std::uint32_t blend_role = 0;
@@ -375,7 +375,7 @@ Fill fill_of(const Weight &weight, Heat heat, float most) {
   if (heat.on == Heat::On::none || !weighs)
     return {};
   if (gpu && weight.untimed && weight.gpu == 0.0f)
-    return {.role = VP_VIEW::role("muted")};
+    return {.role = VP_VIEW::role("border")};
   const float scale = heat.budget > 0.0f ? heat.budget : most;
   const float share =
       scale > 0.0f ? std::clamp(shown(weight, heat) / scale, 0.0f, 1.0f) : 0.0f;

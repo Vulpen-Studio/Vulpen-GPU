@@ -4658,7 +4658,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return VP_VIEW::Rect{
         .offset = at + glm::ivec2(static_cast<std::int32_t>(first - left) * cell.x, 0),
         .extent = glm::uvec2(static_cast<std::uint32_t>(end - first) * cell.x, cell.y),
-        .role = VP_VIEW::role("border")};
+        .role = VP_VIEW::role("selection")};
   }
 
   // Behind what is selected of the line typed, as much of it as shows.
@@ -4675,7 +4675,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         .offset = {_line_left + static_cast<std::int32_t>(first - _field.first) * cell.x,
                    line},
         .extent = glm::uvec2(static_cast<std::uint32_t>(end - first) * cell.x, cell.y),
-        .role = VP_VIEW::role("border")};
+        .role = VP_VIEW::role("selection")};
   }
 
   // The boundary between characters of the line typed nearest a place across, as a press
@@ -5070,7 +5070,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         .offset =
             at + glm::ivec2(static_cast<std::int32_t>(first - row.from) * cell.x, 0),
         .extent = glm::uvec2(static_cast<std::uint32_t>(end - first) * cell.x, cell.y),
-        .role = VP_VIEW::role("border")};
+        .role = VP_VIEW::role("selection")};
   }
 
   // The prompt and the line typed, scrolled so the caret stays in view; returns the

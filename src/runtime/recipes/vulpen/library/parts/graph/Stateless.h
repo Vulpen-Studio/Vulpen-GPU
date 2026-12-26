@@ -61,8 +61,9 @@ constexpr std::uint32_t character_room = 32768; // their characters
 constexpr std::uint32_t curve_room = 8192;
 constexpr std::int32_t border_width = 1; // in pixels
 // The band behind a box's name: the fill blended this far toward what the box is, as its
-// name's color says, so the name reads as a tab apart from the rows it lists.
-constexpr float title_tone = 0.25f;
+// border says, so the name reads as a tab apart from the rows it lists, and no further
+// than the text on it still reads.
+constexpr float title_tone = 0.14f;
 // How far from the divider over a box's preview, in pixels on screen, a press takes it.
 constexpr float divider_reach = 3.0f;
 // The interact toggle's side, of the band of a box's name, and the fewest pixels it

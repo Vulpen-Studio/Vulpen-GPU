@@ -807,7 +807,7 @@ std::size_t Text::select(const Document &document,
     if (first < end)
       rects[count++] = {.offset = cell_at(grid, shown, piece.indent + first - start),
                         .extent = extent_of(grid, end - first),
-                        .role = VP_VIEW::role("border")};
+                        .role = VP_VIEW::role("selection")};
   }
   return count;
 }
