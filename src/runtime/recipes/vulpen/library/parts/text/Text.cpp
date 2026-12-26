@@ -88,8 +88,11 @@ constexpr std::size_t caret_rows_most = 40;
 constexpr std::size_t source_largest = 1 << 19;
 // How long a look for the files gone lasts till the next.
 constexpr double look_seconds = 0.5;
-// Whether most of a text's lines end in \r\n, as Windows writes them: a file of both is
-// written with the end most of its lines have, so a save changes the fewest (F-370).
+// How far on a save of a file of both kinds of break looks for a row the disk holds, as
+// after rows were taken out.
+constexpr std::size_t rows_apart = 1024;
+// Whether most of a text's lines end in \r\n, as Windows writes them, which a row added
+// to a file of both takes (F-370).
 bool crlf_in(std::string_view text) {
   std::size_t breaks = 0;
   std::size_t crlf = 0;
@@ -116,6 +119,45 @@ std::vector<std::string> lines_of(std::string_view text) {
       return lines;
     at = end + 1;
   }
+}
+
+// The text as a save writes it. In a file of both kinds of break each row the disk holds
+// keeps its own, found by going through the two side by side, as does one changed in its
+// place, and a row added takes the kind most have, so a save changes only what was
+// edited.
+std::string text_of(const Document &document) {
+  const std::string_view most = document.crlf ? "\r\n" : "\n";
+  std::vector<std::string_view> was; // each row the disk holds, a \r before its \n kept
+  for (std::size_t at = 0; at < document.disk.size();) {
+    const std::size_t end = std::min(document.disk.find('\n', at), document.disk.size());
+    was.push_back(std::string_view(document.disk).substr(at, end - at));
+    at = end + 1;
+  }
+  const auto windows = [](std::string_view row) { return row.ends_with('\r'); };
+  if (std::ranges::none_of(was, windows) || std::ranges::all_of(was, windows))
+    return VP::joined(document.lines, most);
+  const auto same = [&](std::size_t at, std::size_t row) {
+    return at < was.size() && row < document.lines.size() &&
+           was[at].substr(0, was[at].size() - (windows(was[at]) ? 1 : 0)) ==
+               document.lines[row];
+  };
+  std::string text;
+  std::size_t at = 0; // of the disk's rows, the one the next row is looked for from
+  for (std::size_t row = 0; row < document.lines.size(); ++row) {
+    text += document.lines[row];
+    if (row + 1 == document.lines.size())
+      break;
+    std::size_t from = at;
+    const std::size_t last = std::min(at + rows_apart, was.size());
+    while (from < last && !(same(from, row) && (from == at || same(from + 1, row + 1))))
+      ++from;
+    const bool added = from == last && same(at, row + 1);
+    if (from < last)
+      at = from;
+    text += added || at >= was.size() ? most : windows(was[at]) ? "\r\n" : "\n";
+    at += added ? 0 : 1;
+  }
+  return text;
 }
 
 // Whether a file is in its folder, as the file port lists it.
@@ -1525,7 +1567,7 @@ void Text::write(VP::Call &call, bool force) {
                       "anew",
                       label_of(document)));
   }
-  std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
+  std::string text = text_of(document);
   files.save(document.path, text);
   keep_save(document.path);
   document.disk = std::move(text);
@@ -1559,7 +1601,7 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   const std::string was = document.unnamed
                               ? std::filesystem::path(document.path).filename().string()
                               : from_start(document.path);
-  std::string text = VP::joined(document.lines, document.crlf ? "\r\n" : "\n");
+  std::string text = text_of(document);
   files.save(path, text);
   keep_save(path);
   if (document.path == _file) {

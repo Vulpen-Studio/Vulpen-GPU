@@ -50,7 +50,7 @@ struct Piece {
 // shows. Its restyle says an edit came since inside, widest and pieces were found.
 struct Document : Edited {
   std::string path;  // absolute, as open was given it
-  bool crlf = false; // its lines end in \r\n, as Windows writes them, which write keeps
+  bool crlf = false; // most lines end in \r\n, as Windows writes them, and so a new one
   Syntax syntax = Syntax::plain;
   bool wraps = false;       // its rows wrap to the columns shown, as prose's
   std::vector<Open> inside; // what each row starts in: a block comment, or a string
