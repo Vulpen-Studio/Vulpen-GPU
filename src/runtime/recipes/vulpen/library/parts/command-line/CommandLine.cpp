@@ -153,9 +153,10 @@ constexpr std::string_view focus_command = "focus";
 // the mark of rows unseen as a turn done does.
 constexpr std::string_view unseen_mark = "*";
 constexpr std::string_view asks_mark = " (asks)";
-// While a conversation's claude works, the # of its tab turns through these, as strokes
-// of the # taken away and put back, each turn_frames, so a row of tabs shows which work,
-// and none changes its width. Not > or @, which mean a prompt and a file.
+// While a conversation's claude works behind another tab, the # of its tab turns through
+// these, as strokes of the # taken away and put back, each turn_frames, so a row of tabs
+// shows which work, and none changes its width; the tab shown has its dots. Not > or @,
+// which mean a prompt and a file.
 constexpr std::string_view turning_marks = "#=-+";
 constexpr std::uint64_t turn_frames = 30; // 0.5 s each at the run's default 60 a second
 // Past the most bytes the line a problem's fix label begins takes, its rows are cut.
@@ -1005,7 +1006,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "conversations working, as #3, whose rows "
                      "show under its name and mark, with what its turn wrote so far "
                      "after =, as #3=2.1k, shown beside the time as 2.1k tokens, and "
-                     "whose tab turns its # meanwhile; alone, takes them away");
+                     "whose tab turns its # while another shows; alone, takes them "
+                     "away");
     _asks =
         node.command("type asks [<value>...]",
                      "marks the tab of each conversation that asks the person, while "
@@ -1341,10 +1343,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // terminal's own lines, a warning or an error marking it while another tab shows, so no
   // problem hides behind a tab (A02). A terminal holding its conversations' tabs alone
   // shows only their rows, the answers to its lines, and a warning or an error, in the
-  // tab in front, as it has no own tab to mark, but the refusal of a line a press brought,
-  // which ran in its own tab behind them, in that tab. A row every terminal takes, while
-  // another's line waits for its answer, is that one's. A conversation's turn done behind
-  // another tab lights that tab's mark, so a tab waiting on the person reads apart.
+  // tab in front, as it has no own tab to mark, but the refusal of a line a press
+  // brought, which ran in its own tab behind them, in that tab. A row every terminal
+  // takes, while another's line waits for its answer, is that one's. A conversation's
+  // turn done behind another tab lights that tab's mark, as it waits on the person.
   void
   route(const VP::View *view, const VP::Logged &line, Tab *answered, bool elsewhere) {
     const std::size_t of = chat_of(line);
@@ -2148,7 +2150,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     for (const Tab &tab : std::views::drop(_kept_tabs, 1)) {
       std::vector<std::size_t> rest = _kept_tabs.chats();
       std::erase(rest, tab.chat);
-      _tabs->push_back({.label = chat_label(tab.chat, tab.unseen),
+      _tabs->push_back({.label = chat_label(tab),
                         .command = chat_line(tab.chat),
                         .current = &tab == &_kept_tabs.shown(),
                         .close = _chats_alone && _kept_tabs.size() == 2
@@ -2181,7 +2183,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                        : std::string_view(_at);
     const Tab &own = _kept_tabs.own();
     const std::string_view copy = copy_number(_name);
-    return {.label = own.chat != 0 ? chat_label(own.chat, own.unseen)
+    return {.label = own.chat != 0 ? chat_label(own)
                                    : std::format("{}{}{}{}{}{}",
                                                  _title,
                                                  copy.empty() ? "" : " ",
@@ -2204,19 +2206,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // number and its name, as #3 reddit post, the number first so a row of tabs lines up
   // by what a line names each by, then what it is about; marked while its claude asks
   // the person, and while rows came to it behind another tab, that mark last, which its
-  // turn done lights, and its claude asking. Its # turns while its claude works, and
-  // stands still while it asks, as it then waits on the person.
-  std::string chat_label(std::size_t chat, bool unseen) const {
-    const auto named = _chat_names.find(chat);
+  // turn done lights, and its claude asking. Its # turns while its claude works behind
+  // another tab, as the tab shown has its dots, and stands still while it asks, as it
+  // then waits on the person.
+  std::string chat_label(const Tab &tab) const {
+    const auto named = _chat_names.find(tab.chat);
     std::string label =
         named == _chat_names.end()
-            ? chat_line(chat)
-            : std::format("{}{} {}", conversation_mark, chat, named->second);
+            ? chat_line(tab.chat)
+            : std::format("{}{} {}", conversation_mark, tab.chat, named->second);
     if (const std::size_t mark = label.find(conversation_mark);
-        mark != std::string::npos && !asks(chat) &&
-        std::ranges::find(_working, chat) != _working.end())
+        mark != std::string::npos && &tab != &_kept_tabs.shown() && !asks(tab.chat) &&
+        std::ranges::find(_working, tab.chat) != _working.end())
       label[mark] = turning_marks[_frame / turn_frames % turning_marks.size()];
-    return label.append(asks(chat) ? asks_mark : "").append(unseen ? unseen_mark : "");
+    return label.append(asks(tab.chat) ? asks_mark : "")
+        .append(tab.unseen ? unseen_mark : "");
   }
 
   // Control with z takes the line's last edit back, and with shift too makes it again;
@@ -5513,7 +5517,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A tab waits for the conversation it talks in alone, as its rows show there alone; the
   // own tab for the node too, and in the last of the chain for each conversation no
   // terminal holds a tab of, whose rows come to it, as its dots bring it back. The tab of
-  // each conversation named turns its #, whichever tab shows.
+  // each conversation named turns its # while another shows.
   void wait_for(const VP::View &view, std::span<const std::string_view> words) override {
     hold(view);
     if (std::vector<std::size_t> working = chats_marked(words); working != _working) {

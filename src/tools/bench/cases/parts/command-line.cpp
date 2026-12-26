@@ -374,8 +374,9 @@ void cases(Bench &bench) {
   });
 
   // The tabs as claude works in two conversations, one of them named: the # of each turns
-  // while it works, all in step, stands still while its claude asks the person, and is
-  // its own again once its turn is done; no label changes its length by it.
+  // while it works behind another tab, all in step, stands still while its claude asks
+  // the person and while its tab shows, and is its own again once its turn is done; no
+  // label changes its length by it.
   bench.check("CommandLine.cpp/CommandLine::chat_label", [](Rows &rows) {
     Seated terminal;
     const auto tabs = [&](std::string_view when) {
@@ -402,6 +403,9 @@ void cases(Bench &bench) {
     frames("#5 is done");
     terminal.brought("type wait [<value>...]", {"cli.agent"});
     frames("neither works");
+    terminal.brought("type wait [<value>...]", {"cli.agent", "#3", "#5=2.1k"});
+    terminal.brought(type_begin, {"ai", "#3", ""});
+    frames("both work, #3 shown");
   });
 
   // Tab after ai # lists the conversations the line ai # answers, and no more of what ai

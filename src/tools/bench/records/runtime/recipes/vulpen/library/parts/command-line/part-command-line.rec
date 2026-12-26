@@ -29,6 +29,10 @@ the desk of life, "life" current, status -> sent ["life: status (typed at .)"]
 #5 is done, frame 30 -> terminal | ai =3 | #5 a #tag
 #5 is done, frame 60 -> terminal | ai -3 | #5 a #tag
 #5 is done, frame 90 -> terminal | ai +3 | #5 a #tag
+both work, #3 shown, frame 120 -> terminal | ai #3 | #5 a #tag
+both work, #3 shown, frame 30 -> terminal | ai #3 | =5 a #tag
+both work, #3 shown, frame 60 -> terminal | ai #3 | -5 a #tag
+both work, #3 shown, frame 90 -> terminal | ai #3 | +5 a #tag
 both work, frame 120 -> terminal | ai #3 | #5 a #tag
 both work, frame 30 -> terminal | ai =3 | =5 a #tag
 both work, frame 60 -> terminal | ai -3 | -5 a #tag
