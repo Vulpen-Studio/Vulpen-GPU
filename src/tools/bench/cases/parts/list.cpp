@@ -378,6 +378,33 @@ void cases(Bench &bench) {
     rows.row("two tabs left -> " + shown({}));
   });
 
+  // Where a strip's tabs do not fit, a mark at either end of what shows of them, which a
+  // press pages by; those marked end have a room of their own, and marks of their own;
+  // none where the strip has no room for them.
+  bench.check("List.cpp/List::Run", [](Rows &rows) {
+    VP_VIEW::Items tabs;
+    for (int at = 0; at < 8; ++at)
+      tabs.push_back(item(std::format("tab{}", at)));
+    Framed frame(strip());
+    frame.hand(tabs, {.offset = {0, 0}, .extent = {200, 20}});
+    rows.row("eight tabs in 200 -> " + frame.cooked(rows));
+    rows.row("a press on the right mark -> " +
+             frame.cooked(rows, {pointer({195, 10}), press()}));
+    rows.row("again -> " + frame.cooked(rows, {press()}));
+    rows.row("a press on the left mark -> " +
+             frame.cooked(rows, {pointer({5, 10}), press()}));
+    for (std::size_t at = 4; at < tabs.size(); ++at)
+      tabs[at].end = true;
+    frame.hand(tabs, {.offset = {0, 0}, .extent = {300, 20}});
+    rows.row("four of them at the end, in 300 -> " + frame.cooked(rows));
+    rows.row("a press on the end's right mark -> " +
+             frame.cooked(rows, {pointer({295, 10}), press()}));
+    frame.hand(tabs, {.offset = {0, 0}, .extent = {60, 20}});
+    rows.row("in 60, no room for marks -> " + frame.cooked(rows));
+    frame.hand(tabs, {.offset = {0, 0}, .extent = {600, 20}});
+    rows.row("in 600, all fit -> " + frame.cooked(rows));
+  });
+
   // The pointer over a tab whose label is cut shows the label whole below it, in a frame
   // and a fill, moved in to stay inside the place and the window; over another, none.
   bench.check("List.cpp/List::tip_row", [](Rows &rows) {

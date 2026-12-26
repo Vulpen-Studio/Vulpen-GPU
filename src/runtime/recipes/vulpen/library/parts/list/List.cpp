@@ -10,6 +10,7 @@
 #include <glm/common.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +40,14 @@ constexpr std::string_view mark_text = "x"; // which the font draws, as ASCII
 constexpr std::size_t tab_cells = 24;
 constexpr std::int32_t padding_cells = 2; // a tab's, a cell either side of its label
 constexpr float wheel_cells = 4.0f;       // a strip scrolls across a step of the wheel
+// Where a strip's Items do not fit, a mark at either end of what shows of them says that
+// more lie that way, and a press on it brings them, as many as show at once: a cell, with
+// half a one either side; none where the strip has no room for them and an Item's cells
+// between.
+constexpr std::int32_t end_cells = 2;
+constexpr std::int32_t ends_from = 8;
+constexpr std::string_view before_text = "<";
+constexpr std::string_view after_text = ">";
 // A press on a stuck tab flashes it in the error's color, fading back to its own over
 // half a second at the run's default 60 a second: frames, as the caret counts its blink,
 // so a replay draws it alike (C01).
@@ -70,8 +79,8 @@ constexpr float hover_clear = 0.65f;
 // And through a row within the current one, fainter still, so it never reads as the
 // pointer's.
 constexpr float within_clear = 0.8f;
-// A label and a mark an Item, and a tip.
-constexpr std::uint32_t label_room = 2 * row_room + 1;
+// A label and a mark an Item, a tip, and a mark either end of a strip's two runs.
+constexpr std::uint32_t label_room = 2 * row_room + 1 + 4;
 
 std::int32_t right_of(const VP_VIEW::Rect &rect) {
   return rect.offset.x + static_cast<std::int32_t>(rect.extent.x);
@@ -210,16 +219,20 @@ class List final : public VP::Operator {
   // Item with no label is a divider, a line in a cell of its own; Items that toggle, side
   // by side, join with no gap between them.
   // The first Item marked end, and those after it, stand at the strip's right, the rest
-  // scrolling in what they leave.
+  // in what they leave; where the two do not fit, neither takes more than half unless
+  // the other leaves it, and each scrolls in its own room.
   void side_by_side(VP::Cook &frame, const VP_VIEW::Rect &place, glm::uvec2 cell) {
-    if (place.extent.y < cell.y)
+    if (place.extent.y < cell.y) {
+      _runs[0].fit({}, 0, 0);
+      _runs[1].fit({}, 0, 0);
       return;
+    }
     const auto across = static_cast<std::int32_t>(cell.x);
     VP_VIEW::Rect strip = place;
     strip.extent.x -= std::min(strip.extent.x, _end * cell.x);
     _laid.clear();
     std::int32_t reach = 0;
-    std::optional<std::size_t> current;
+    std::array<std::optional<std::size_t>, 2> current;
     const auto ends = std::ranges::find(*_items, true, &VP_VIEW::Item::end);
     const auto tail = static_cast<std::size_t>(ends - _items->begin());
     std::int32_t tail_from = 0;
@@ -241,8 +254,8 @@ class List final : public VP::Operator {
       const std::int32_t pads =
           padding_cells - (joins(at) ? 1 : 0) - (joins(at + 1) ? 1 : 0);
       const auto wide = (static_cast<std::int32_t>(cells) + pads) * across;
-      if (item.current && at < tail)
-        current = _laid.size();
+      if (item.current)
+        current[at < tail ? 0 : 1] = _laid.size();
       if (joins(at) ||
           (item.toggles && at > 0 && at != tail && (*_items)[at - 1].toggles))
         reach -= gap;
@@ -253,29 +266,38 @@ class List final : public VP::Operator {
     }
     if (tail >= _laid.size())
       tail_from = reach;
-    // What the end's tabs leave, which the others scroll in.
-    const std::int32_t tail_wide = std::min(std::max(reach - tail_from - gap, 0),
-                                            static_cast<std::int32_t>(strip.extent.x));
+    const auto room = static_cast<std::int32_t>(strip.extent.x);
+    const std::int32_t head_reach = std::max(tail_from - gap, 0);
+    const std::int32_t tail_reach = std::max(reach - tail_from - gap, 0);
+    const std::int32_t tail_wide =
+        std::min({tail_reach, std::max(room - gap - head_reach, room / 2), room});
     VP_VIEW::Rect head = strip;
     head.extent.x -=
-        static_cast<std::uint32_t>(std::min(tail_wide + (tail_wide > 0 ? gap : 0),
-                                            static_cast<std::int32_t>(strip.extent.x)));
-    scroll(frame, head, std::max(tail_from - gap, 0), current, across);
-    const auto shift = head.offset.x - static_cast<std::int32_t>(std::lround(_pan));
-    const std::int32_t tail_shift = right_of(strip) - tail_wide - tail_from;
+        static_cast<std::uint32_t>(std::min(tail_wide + (tail_wide > 0 ? gap : 0), room));
+    VP_VIEW::Rect end = strip;
+    end.offset.x = right_of(strip) - tail_wide;
+    end.extent.x = static_cast<std::uint32_t>(tail_wide);
+    _runs[0].fit(head, head_reach, across);
+    _runs[1].fit(end, tail_reach, across);
+    scroll(frame, across);
+    const std::size_t tabs = _laid.size();
+    const std::size_t heads = std::min(tail, tabs);
+    _runs[0].follow(_laid, current[0], 0, heads);
+    _runs[1].follow(_laid, current[1], tail_from, tabs - heads);
     std::optional<std::size_t> pointed;
     for (std::size_t at = 0; at < _laid.size(); ++at) {
       VP_VIEW::Rect &tab = _laid[at];
-      tab.offset.x += at < tail ? shift : tail_shift;
-      _shown->push_back(within(tab, at < tail ? head : strip));
+      const Run &run = _runs[at < tail ? 0 : 1];
+      tab.offset.x += run.shows.offset.x - (at < tail ? 0 : tail_from) -
+                      static_cast<std::int32_t>(std::lround(run.pan));
+      _shown->push_back(within(tab, run.shows));
       // The mark's cell is the last before the tab's right padding.
       const VP_VIEW::Rect mark{
           .offset = {right_of(tab) - (joins(at + 1) ? 1 : 2) * across, tab.offset.y},
           .extent = {cell.x, place.extent.y}};
       const VP_VIEW::Item &item = (*_items)[at];
       _marks->push_back(item.close.empty() ||
-                                within(mark, at < tail ? head : strip).extent !=
-                                    mark.extent
+                                within(mark, run.shows).extent != mark.extent
                             ? VP_VIEW::Rect{}
                             : mark);
       if (!VP_VIEW::contains(_shown->back(), _pointer))
@@ -377,39 +399,28 @@ class List final : public VP::Operator {
     return _tip && _tip_side != Tip::out;
   }
 
-  // As the wheel turns over the strip, either way, and as the current tab changes, or how
-  // many there are, so it shows whole; never past the first tab or the last. Where the
-  // pointer was at a press is kept, for the tabs laid out after to find the one pressed,
-  // as hit finds it.
-  void scroll(VP::Cook &frame,
-              const VP_VIEW::Rect &strip,
-              std::int32_t reach,
-              std::optional<std::size_t> current,
-              std::int32_t across) {
+  // Each run of a strip's Items as the wheel turns over it, either way, and as a press on
+  // the mark at an end of it brings those past that end. Where the pointer was at a press
+  // is kept, for the tabs laid out after to find the one pressed, as hit finds it.
+  void scroll(VP::Cook &frame, std::int32_t across) {
     for (const VP::Event &event : frame.input().events()) {
       if (event.kind == VP::Event::Kind::pointer ||
           event.kind == VP::Event::Kind::wheel || event.kind == VP::Event::Kind::button)
         _moved_at = frame.index();
       if (event.kind == VP::Event::Kind::pointer)
         _pointer = event.at;
-      else if (event.kind == VP::Event::Kind::wheel && VP_VIEW::contains(strip, _pointer))
-        _pan -= (event.turn.x != 0.0f ? event.turn.x : event.turn.y) * wheel_cells *
-                static_cast<float>(across);
+      else if (event.kind == VP::Event::Kind::wheel)
+        for (Run &run : _runs)
+          run.turn(_pointer,
+                   -(event.turn.x != 0.0f ? event.turn.x : event.turn.y) * wheel_cells *
+                       static_cast<float>(across));
       else if (event.kind == VP::Event::Kind::button && event.name == "left" &&
-               event.down)
+               event.down) {
         _pressed = _pointer;
-    }
-    const auto room = static_cast<float>(strip.extent.x);
-    if (current != _followed || _laid.size() != _followed_count) {
-      _followed = current;
-      _followed_count = _laid.size();
-      if (current) {
-        const VP_VIEW::Rect &tab = _laid[*current];
-        _pan = std::min(_pan, static_cast<float>(tab.offset.x));
-        _pan = std::max(_pan, static_cast<float>(right_of(tab)) - room);
+        for (Run &run : _runs)
+          run.press(_pointer);
       }
     }
-    _pan = std::clamp(_pan, 0.0f, std::max(static_cast<float>(reach) - room, 0.0f));
   }
 
   // Nothing shown draws nothing, not even its ground, so a list with no room or no Items
@@ -545,6 +556,9 @@ class List final : public VP::Operator {
                      .role = VP_VIEW::role("muted")},
                     mark_text);
     }
+    if (_side_by_side)
+      for (const Run &run : _runs)
+        run.mark(written, cell);
     if (draws_tip())
       written.add({.offset = _tip_row.offset,
                    .extent = _tip_row.extent,
@@ -595,6 +609,90 @@ class List final : public VP::Operator {
       add(lit, last, *item.role);
   }
 
+  // A run of a strip's Items, those at its left or those marked end: the room they show
+  // in, how far they are scrolled in it, in pixels, and how far they reach; the marks at
+  // its ends, none where it all fits; and the current tab it scrolled to last and how
+  // many there were then.
+  struct Run {
+    VP_VIEW::Rect shows{};
+    VP_VIEW::Rect before{};
+    VP_VIEW::Rect after{};
+    float pan = 0.0f;
+    std::int32_t reach = 0;
+    std::optional<std::size_t> followed;
+    std::size_t count = 0;
+
+    // Its room, less the marks where the Items reach past it.
+    void fit(const VP_VIEW::Rect &room, std::int32_t reaches, std::int32_t across) {
+      shows = room;
+      reach = reaches;
+      before = after = {};
+      const auto wide = static_cast<std::uint32_t>(end_cells * across);
+      if (reaches <= static_cast<std::int32_t>(room.extent.x) ||
+          room.extent.x < static_cast<std::uint32_t>(ends_from * across))
+        return;
+      before = after = room;
+      before.extent.x = after.extent.x = wide;
+      after.offset.x = right_of(room) - static_cast<std::int32_t>(wide);
+      shows.offset.x += static_cast<std::int32_t>(wide);
+      shows.extent.x -= 2 * wide;
+    }
+
+    float most() const {
+      return std::max(static_cast<float>(reach) - static_cast<float>(shows.extent.x),
+                      0.0f);
+    }
+
+    void turn(glm::vec2 pointer, float by) {
+      if (VP_VIEW::contains(shows, pointer) || VP_VIEW::contains(before, pointer) ||
+          VP_VIEW::contains(after, pointer))
+        pan = std::clamp(pan + by, 0.0f, most());
+    }
+
+    void press(glm::vec2 pointer) {
+      const auto page = static_cast<float>(shows.extent.x);
+      if (VP_VIEW::contains(before, pointer))
+        pan = std::max(pan - page, 0.0f);
+      else if (VP_VIEW::contains(after, pointer))
+        pan = std::min(pan + page, most());
+    }
+
+    // As the current tab changes, or how many there are, that one shows whole; never past
+    // the first tab or the last. The run's tabs are laid out from the reach given.
+    void follow(std::span<const VP_VIEW::Rect> laid,
+                std::optional<std::size_t> current,
+                std::int32_t from,
+                std::size_t tabs) {
+      if (current != followed || tabs != count) {
+        followed = current;
+        count = tabs;
+        if (current) {
+          const VP_VIEW::Rect &tab = laid[*current];
+          pan = std::min(pan, static_cast<float>(tab.offset.x - from));
+          pan = std::max(pan,
+                         static_cast<float>(right_of(tab) - from) -
+                             static_cast<float>(shows.extent.x));
+        }
+      }
+      pan = std::clamp(pan, 0.0f, most());
+    }
+
+    // The marks, as text while Items lie past that end, else muted.
+    void mark(Labels &written, glm::uvec2 cell) const {
+      const auto add = [&](const VP_VIEW::Rect &at, std::string_view text, bool more) {
+        if (at.extent.x != 0)
+          written.add(
+              {.offset = {at.offset.x + static_cast<std::int32_t>(cell.x) / 2,
+                          at.offset.y +
+                              static_cast<std::int32_t>(at.extent.y - cell.y) / 2},
+               .extent = cell,
+               .role = more ? VP_VIEW::role("text") : VP_VIEW::role("muted")},
+              text);
+      };
+      add(before, before_text, pan > 0.0f);
+      add(after, after_text, pan < most());
+    }
+  };
   // Where a column goes: in its place, or dropped below or right of it, as wide as its
   // labels.
   enum class Drop : std::uint8_t { no, below, right };
@@ -623,19 +721,16 @@ class List final : public VP::Operator {
   VP_VIEW::Rect *_current = nullptr; // where the current Item shows; none for none
   VP_VIEW::Items *_tip_out = nullptr;  // a tip handed out, as one row
   VP_VIEW::Rect *_tip_place = nullptr; // and where it shows
-  // Side by side: the cells a strip leaves free at its end, how far it is scrolled, in
-  // pixels, the pointer as the events so far left it, as a column with hover=yes follows
-  // it too, and the frame it last moved, pressed or turned the wheel in, none until it
-  // first does, so a run that never points shows no tip, each tab whole before the strip
-  // cuts it, the current tab it scrolled to last and how many there were then, and the
-  // tab whose whole label, or line, shows as its tip, and where.
+  // Side by side: the cells a strip leaves free at its end, its two runs, the pointer as
+  // the events so far left it, as a column with hover=yes follows it too, and the frame
+  // it last moved, pressed or turned the wheel in, none until it first does, so a run
+  // that never points shows no tip, each tab whole before the strip cuts it, and the tab
+  // whose whole label, or line, shows as its tip, and where.
   std::uint32_t _end = 0;
-  float _pan = 0.0f;
+  std::array<Run, 2> _runs;
   glm::vec2 _pointer{};
   std::optional<std::uint64_t> _moved_at;
   std::vector<VP_VIEW::Rect> _laid;
-  std::optional<std::size_t> _followed;
-  std::size_t _followed_count = 0;
   std::optional<std::size_t> _tip;
   std::optional<std::size_t> _quiet; // the tab pressed, which shows no tip till left
   std::string_view _tip_text; // into its Item, which lasts the frame

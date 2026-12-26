@@ -12,7 +12,9 @@
 # fill, as a tree's rows do. With frame=no a stacked column has no frame or fill of its
 # own, only its rows, as a panel's text has. Side by side, with edge=yes, each current
 # Item that does not toggle has a line in the accent along its top, as the menubar's
-# buttons and the graph's have, so the ones on stand apart from those off.
+# buttons and the graph's have, so the ones on stand apart from those off. A strip its
+# Items do not fit has a < and a > at its ends, a press on which brings those past that
+# end, as the wheel over it does; the Items marked end and the rest each keep half.
 [manifest]
 version = 1
 
