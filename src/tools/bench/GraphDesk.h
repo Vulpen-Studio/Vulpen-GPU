@@ -49,9 +49,13 @@ inline constexpr std::string_view terminal_node = "ide.terminal";
 inline constexpr std::string_view pins_node = "ide.output.pins";
 
 // The project's files, each path=text, beside a library it includes from and a view that
-// hosts it, in one repository.
+// hosts it, in one repository; and outside it a table of numbers a file of the game, as
+// a tool writes one, which a graph's heat shows a column of.
 inline std::vector<std::string> project_files() {
   return {
+      "tables/sizes.tsv=# what each file of the game holds\npath\tlines\tunrun\n"
+      "sim/Sim.comp\t6\t2\ndraw/Draw.vert\t1\t0\ndraw/Draw.frag\t1\t1\n"
+      "draw/shade/Shade.comp\t2\tnone\nlone/Lone.frag\t1\t0\nnothere/Gone.frag\t9\t9\n",
       "repo/.git/HEAD=ref: refs/heads/dev\n",
       "repo/README.md=[the game](game/view.vlp)\n",
       "repo/lib/Lib.h=#pragma once\n",

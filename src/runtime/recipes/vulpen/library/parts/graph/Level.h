@@ -44,12 +44,14 @@ struct Source {
   std::uint64_t changes = 0; // the relations' readings, and git's
   std::uint64_t git = 0;
   bool extras = true;
+  std::string only; // the boxes shown alone, as the only param names them; none: all
 
   bool operator==(const Source &other) const {
     return edited == other.edited && flat == other.flat && hosted == other.hosted &&
            ports.data() == other.ports.data() && ports.size() == other.ports.size() &&
            inside == other.inside && folder == other.folder && top == other.top &&
-           changes == other.changes && git == other.git && extras == other.extras;
+           changes == other.changes && git == other.git && extras == other.extras &&
+           only == other.only;
   }
 };
 

@@ -22,17 +22,19 @@
 
 // Only Graph.cpp includes this header, so what it holds stays in the unnamed namespace of
 // the one file that builds the part, as the class does: what the heat param names, what
-// each box costs and why a node in it is left out, the fill its cost gives it, the border
-// its state gives it, the tip that tells both, and the buttons that turn the heat on and
-// off.
+// each box costs and why a node in it is left out, or what a table's rows of its files
+// sum to, the fill that gives it, the border its state gives it, the tip that tells
+// both, and the buttons that turn the heat on and off.
 namespace {
 
 // "For our God is a consuming fire." Hebrews 12:29
 
 // What the boxes show the cost of, as the heat param names it: the GPU's or the CPU's,
-// against the costliest box beside it, or against a budget in milliseconds.
+// against the costliest box beside it, or against a budget in milliseconds; or a column
+// of the table the table param names, a number a file, as its lines or those no test
+// runs, against the most of the boxes or a budget alike.
 struct Heat {
-  enum class On : std::uint8_t { none, gpu, cpu };
+  enum class On : std::uint8_t { none, gpu, cpu, table };
   On on = On::none;
   float budget = 0.0f; // none: the costliest box beside it
 
@@ -47,15 +49,17 @@ constexpr std::array ramp{VP_VIEW::role("cold"),
                           VP_VIEW::role("warm"),
                           VP_VIEW::role("hot")};
 
-// gpu or cpu, or either with a budget after a colon, as gpu:2.5; anything else is a
-// mistake, named (A02).
-Heat heat_of(std::string_view text) {
+// gpu or cpu, or with a table any other word, a column of it; each alone or with a
+// budget after a colon, as gpu:2.5; anything else is a mistake, named (A02).
+Heat heat_of(std::string_view text, bool tabled) {
   const std::size_t colon = text.find(':');
   const std::string_view word = text.substr(0, colon);
   Heat heat;
   for (std::size_t on = 0; on < heat_names.size(); ++on)
     if (word == heat_names[on])
       heat.on = static_cast<Heat::On>(on + 1);
+  if (heat.on == Heat::On::none && tabled && !word.empty())
+    heat.on = Heat::On::table;
   bool fits = heat.on != Heat::On::none;
   if (colon != std::string_view::npos) {
     heat.budget = VP::number_in<float>(text.substr(colon + 1)).value_or(0.0f);
@@ -65,7 +69,8 @@ Heat heat_of(std::string_view text) {
     throw std::runtime_error(
         std::format("param heat = {}: the heat is gpu or cpu, against the costliest box "
                     "beside each, or either with a budget in milliseconds after a colon, "
-                    "as gpu:2.5",
+                    "as gpu:2.5; with a table param, a column of the table too, by its "
+                    "name or its number",
                     text));
   return heat;
 }
@@ -73,17 +78,22 @@ Heat heat_of(std::string_view text) {
 // A box weighs what the nodes it holds cost: of a view's box every node of the view and
 // of the views it hosts, and of a folder's every node whose files it holds. Nothing times
 // a file on its own, so a file's box costs nothing: the heat ends at a node, as the costs
-// are measured.
+// are measured. A table's numbers are of files, so there a file's box weighs its own
+// rows, a node's those of the files it lists, and a folder's those of every file in it.
 
 float shown(const Weight &weight, Heat heat) {
-  return heat.on == Heat::On::gpu ? weight.gpu : weight.cpu;
+  return heat.on == Heat::On::gpu   ? weight.gpu
+         : heat.on == Heat::On::cpu ? weight.cpu
+                                    : weight.listed;
 }
 
-// Whether a box holds a node: whose name is its own, or whose name and a dot start its
-// own, as a box shows the nodes inside its node; or, joined by /, whose folder is a
-// folder box's, or inside it. A level nests no box, so one box at most holds a node.
-bool holds(std::string_view name, std::string_view node, char joins = '.') {
-  return node == name || (node.starts_with(name) && node[name.size()] == joins);
+// A row's cell, tabs between them, the path's 0; empty past the last.
+std::string_view cell_in(std::string_view row, std::size_t at) {
+  for (; at > 0 && !row.empty(); --at) {
+    const std::size_t tab = row.find('\t');
+    row = tab == std::string_view::npos ? std::string_view() : row.substr(tab + 1);
+  }
+  return VP::trim(row.substr(0, row.find('\t')));
 }
 
 // What the boxes show the cost of, as the heat param names it; what each costs this
@@ -93,8 +103,25 @@ bool holds(std::string_view name, std::string_view node, char joins = '.') {
 // a node's box its node and those inside it, a view's every node of it and of the views
 // it hosts, a folder's every node of every view whose files it holds. So the boxes
 // filled lead, a level at a time, from the repository's top down to the node that costs.
+// A table's column fills them alike: the table is read again only as it or the boxes
+// change, and it leads down to the file a number is of.
 class Heating {
 public:
+  // As the params say: heat; table, a file of rows, a path and its numbers with tabs
+  // between, rows from a # left out, by its path from the top of the repository shown, or
+  // from the folder of the view shown; and table_root, the folder under that top its
+  // rows' paths count from, as a tool that names its files from src writes them.
+  void bind(VP::Bind &node) {
+    table = VP::unquoted(node.param<std::string>("table", ""));
+    root = VP::unquoted(node.param<std::string>("table_root", ""));
+    const std::string named = node.sets("heat") ? node.param<std::string>("heat") : "";
+    heat = node.sets("heat") ? heat_of(named, !table.empty()) : Heat{};
+    column = heat.on == Heat::On::table ? named.substr(0, named.find(':')) : "";
+    title.clear();
+    _said.clear();
+    _stale = true;
+  }
+
   // The boxes changed, or the view they show.
   void stale() {
     _stale = true;
@@ -110,6 +137,8 @@ public:
              std::string_view top) {
     weights.assign(boxes.boxes.size(), {});
     most = 0.0f;
+    if (heat.on == Heat::On::table)
+      list(frame, boxes, view, top);
     walk(frame);
     const auto same = [](const Walked &walked, std::span<const VP::Cost> from) {
       return walked.costs.data() == from.data() && walked.costs.size() == from.size();
@@ -132,6 +161,10 @@ public:
   }
 
   Heat heat;
+  std::string column; // of the table, by its name or its number, while the heat is one
+  std::string title;  // as a tip calls it: its name in the first row, else its number
+  std::string table;  // as its param names it; empty for none
+  std::string root;   // as table_root names it
   std::vector<Weight> weights; // by box
   float most = 0.0f;
 
@@ -150,6 +183,110 @@ private:
     std::size_t cost = 0;
     std::size_t box = 0;
   };
+
+  // What a table's rows sum to in a box, and how many of them.
+  struct Listed {
+    float sum = 0.0f;
+    std::uint32_t rows = 0;
+  };
+
+  // Each box's rows of the table, counted again only as the boxes or the table's file
+  // change. A table that cannot be read, or holds no such column, is said once in the
+  // log (A02), and the boxes show none.
+  void
+  list(VP::Cook &frame, const Boxes &boxes, std::string_view view, std::string_view top) {
+    try {
+      if (_stale) {
+        _listed.assign(boxes.boxes.size(), {});
+        _file.reset();
+        const VP::View *const shown = frame.view(view);
+        _under = !top.empty() ? std::filesystem::path(top)
+                 : shown      ? shown->file.parent_path()
+                              : std::filesystem::path();
+        _file = frame.file((_under / table).lexically_normal().generic_string());
+      }
+      if (_file && (_stale || frame.files().version(*_file) != _read)) {
+        _read = frame.files().version(*_file);
+        count(frame.files().text(*_file), boxes, top);
+        _said.clear();
+      }
+    } catch (const std::runtime_error &failure) {
+      if (_said != failure.what())
+        frame.log(VP::Level::error, _said = failure.what());
+    }
+    for (std::size_t box = 0; box < _listed.size() && box < weights.size(); ++box) {
+      weights[box].listed = _listed[box].sum;
+      weights[box].rows = _listed[box].rows;
+    }
+  }
+
+  // A row counts in the box of its file, a box's own or one a row of it opens, and in
+  // the box of each folder holding it. The column is the heat's: by its number, the
+  // first after the path 1, or by its name in the table's first row; a cell that is no
+  // number counts as none, as a row of names, which gives the column its title.
+  void count(std::string_view text, const Boxes &boxes, std::string_view top) {
+    _listed.assign(boxes.boxes.size(), {});
+    const auto whole = [](const std::filesystem::path &path) {
+      return path.lexically_normal().generic_string();
+    };
+    std::vector<std::pair<std::string, std::size_t>> files;
+    std::vector<std::pair<std::string, std::size_t>> folders;
+    for (std::size_t box = 0; box < boxes.boxes.size(); ++box) {
+      const Box &shown = boxes.boxes[box];
+      if (!shown.role)
+        continue; // what lies outside
+      if (!top.empty() && shown.opens.empty()) {
+        folders.emplace_back(whole(folder_path(top, shown.name)), box);
+        continue;
+      }
+      if (!shown.opens.empty())
+        files.emplace_back(whole(shown.opens), box);
+      for (const BoxRow &row : rows_in(boxes, box))
+        if (!row.opens.empty() && row.opens != shown.opens)
+          files.emplace_back(whole(row.opens), box);
+    }
+    std::size_t cell = VP::number_in<std::size_t>(column).value_or(0);
+    bool any = false;
+    for (const std::string_view row : VP::rows_in(text)) {
+      if (row.empty() || row.starts_with('#'))
+        continue;
+      if (!std::exchange(any, true)) {
+        const auto cells = static_cast<std::size_t>(std::ranges::count(row, '\t'));
+        for (std::size_t at = 1; cell == 0 && at <= cells; ++at)
+          if (cell_in(row, at) == column)
+            cell = at;
+        const std::string_view name = cell_in(row, cell);
+        title = cell != 0 && !name.empty() && !VP::number_in<float>(name)
+                    ? std::string(name)
+                    : std::format("column {}", column);
+      }
+      if (cell == 0)
+        throw std::runtime_error(
+            std::format("table {}: its first row names no column {}; a column is named "
+                        "there, or by its number, the first after the path 1",
+                        table,
+                        column));
+      const std::optional<float> value = VP::number_in<float>(cell_in(row, cell));
+      if (!value)
+        continue;
+      const std::string at = whole(_under / root / cell_in(row, 0));
+      const auto add = [&](std::size_t box) {
+        _listed[box].sum += *value;
+        ++_listed[box].rows;
+      };
+      for (const auto &[file, box] : files)
+        if (file == at)
+          add(box);
+      for (const auto &[folder, box] : folders)
+        if (holds(folder, at, '/'))
+          add(box);
+    }
+    if (!any)
+      throw std::runtime_error(std::format(
+          "table {}: no such file, or no row in it; a row is a path and its numbers, "
+          "tabs between",
+          table));
+  }
 
   // The start view first, every other after the view hosting it.
   void walk(VP::Cook &frame) {
@@ -212,13 +349,18 @@ private:
   std::vector<Walked> _walked;                  // this frame's
   std::vector<std::span<const VP::Cost>> _from; // the costs counted were found in
   std::vector<Counted> _counted;
+  std::vector<Listed> _listed;        // by box, of the table's rows
+  std::optional<VP::File> _file;      // the table's, once its path is known
+  std::optional<std::uint64_t> _read; // its version counted
+  std::filesystem::path _under;       // where its path and its rows' count from
+  std::string _said;                  // the failure last logged, so it is said once
   bool _stale = true;
 };
 
 // What fills a box shown with its cost: the two roles of the ramp its share of the most
 // falls between, and how far toward the second; muted for a pass the GPU has not timed,
 // which must not look cheap; the panel's, as with no heat, for a box with no cost of the
-// kind shown.
+// kind shown, as a file the table has no row of.
 struct Fill {
   std::uint32_t role = VP_VIEW::role("panel");
   std::uint32_t blend_role = 0;
@@ -227,7 +369,10 @@ struct Fill {
 
 Fill fill_of(const Weight &weight, Heat heat, float most) {
   const bool gpu = heat.on == Heat::On::gpu;
-  if (heat.on == Heat::On::none || !(gpu ? weight.runs : weight.cooks))
+  const bool weighs = gpu                        ? weight.runs
+                      : heat.on == Heat::On::cpu ? weight.cooks
+                                                 : weight.rows != 0;
+  if (heat.on == Heat::On::none || !weighs)
     return {};
   if (gpu && weight.untimed && weight.gpu == 0.0f)
     return {.role = VP_VIEW::role("muted")};
@@ -250,9 +395,10 @@ std::optional<std::uint32_t> state_role(const Weight &weight) {
   return weight.waits || weight.warns ? VP_VIEW::role("warning") : VP_VIEW::role("error");
 }
 
-// Whether a box's tip has anything to tell of it: a node it holds runs or is left out.
+// Whether a box's tip has anything to tell of it: a node it holds runs or is left out,
+// or the table holds a row of it.
 bool told(const Weight &weight) {
-  return weight.cooks || weight.runs || !weight.problem.empty();
+  return weight.cooks || weight.runs || !weight.problem.empty() || weight.rows != 0;
 }
 
 // Text cut at its blanks into rows of the tip, none past width columns, so it shows whole
@@ -278,11 +424,13 @@ void tell_wrapped(VP_VIEW::Items &tip,
 // building while it only waits for the live build, else failed, as its bind's first error
 // names it, or its first warning; in rows of at most width columns; then its
 // milliseconds a frame on the CPU
-// and on the GPU, smoothed and as the last frame took them. Nothing for a box that tells
-// nothing.
+// and on the GPU, smoothed and as the last frame took them; then what the table's rows
+// of it sum to in the column shown, and of how many rows where more than one. Nothing
+// for a box that tells nothing.
 void tell_cost(VP_VIEW::Items &tip,
                std::string_view title,
                const Weight &weight,
+               std::string_view column,
                std::size_t width) {
   tip.clear();
   if (!told(weight))
@@ -307,13 +455,20 @@ void tell_cost(VP_VIEW::Items &tip,
     tip.push_back({.label = std::format("gpu {:.3f} ms a frame, {:.3f} the last frame",
                                         weight.gpu,
                                         weight.gpu_last)});
+  if (weight.rows == 1)
+    tip.push_back({.label = std::format("{}: {}", column, weight.listed)});
+  else if (weight.rows != 0)
+    tip.push_back(
+        {.label = std::format("{}: {}, of {} rows", column, weight.listed, weight.rows)});
 }
 
 // After a divider, a button a kind of cost, the two a switch, as edit and run, lit while
 // the boxes show it, whose press shows it, or while it shows, none, as the param a save
-// keeps and a replay restores (V08).
+// keeps and a replay restores (V08); and while the boxes show a column of the table, a
+// button lit by its name, whose press shows none.
 void heat_buttons(VP_VIEW::Items &items,
                   Heat heat,
+                  std::string_view column,
                   std::string_view view,
                   std::string_view node) {
   items.push_back({});
@@ -327,6 +482,11 @@ void heat_buttons(VP_VIEW::Items &items,
          .current = lit,
          .toggles = true});
   }
+  if (heat.on == Heat::On::table)
+    items.push_back({.label = std::string(column),
+                     .command = std::format("{}: param unset {} heat", view, node),
+                     .current = true,
+                     .toggles = true});
 }
 
 } // namespace

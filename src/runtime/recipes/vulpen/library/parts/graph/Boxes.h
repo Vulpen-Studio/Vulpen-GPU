@@ -196,12 +196,37 @@ struct Building {
   std::filesystem::path base;
   const VP_VIEW::GitStatus *git = nullptr; // a connection's; none for none
   bool extras = true; // what lies outside, and the files and folders named from a dot
+  // What its only param names, each as it is given, a box's name, and as a whole path;
+  // none: every box shows.
+  std::vector<std::string> only;
 };
 
 // Whether a file or a folder shows, by its name: one named from a dot, as .github or
 // .gitignore, only with the extras.
 bool shows(const Building &building, std::string_view name) {
   return building.extras || !name.starts_with('.');
+}
+
+// Whether a box holds a node: whose name is its own, or whose name and a dot start its
+// own, as a box shows the nodes inside its node; or, joined by /, whose folder is a
+// folder box's, or inside it. A level nests no box, so one box at most holds a node.
+bool holds(std::string_view name, std::string_view node, char joins = '.') {
+  return node == name || (node.starts_with(name) && node[name.size()] == joins);
+}
+
+// Whether a box shows while only names some, by its name and its path: one named, one
+// holding what is named, as the folder a file named is in, so each level leads to it,
+// and one inside a folder named. The rest of the level then lies outside, as the rest
+// of the repository does: what a box shown uses and what uses it stay rows there.
+bool kept(const Building &building,
+          std::string_view name,
+          const std::filesystem::path &path) {
+  const std::string at = path.lexically_normal().generic_string();
+  return building.only.empty() ||
+         std::ranges::any_of(building.only, [&](std::string_view named) {
+           return named == name ||
+                  (!at.empty() && (holds(at, named, '/') || holds(named, at, '/')));
+         });
 }
 
 // What git says of a file or a folder, by its absolute path: none with no git connected.
@@ -248,7 +273,7 @@ std::size_t outside_of(Boxes &boxes, Building &building, bool left) {
 // Where an end of a connection shows, a box and the port's name there: a view's box, the
 // box showing its node, named from that box, as split.area on a dock's box, or outside,
 // named whole, as the ports of the node whose inside shows are. No box, for a node no box
-// shows and none is outside, as at the top.
+// shows and none is outside, as at the top with every box showing.
 std::pair<std::size_t, std::string> shown(const Boxes &boxes,
                                           const Building &building,
                                           const VP::View &flat,
@@ -267,7 +292,7 @@ std::pair<std::size_t, std::string> shown(const Boxes &boxes,
       return {box, end.view() ? std::string(window_port) : end.port};
     return {box, std::format("{}.{}", end.node.substr(holder.size() + 1), end.port)};
   }
-  if (boxes.scope.empty())
+  if (boxes.scope.empty() && building.only.empty())
     return {no_box, {}};
   return {outside_box,
           end.view() ? std::format("{}.{}", end.node, window_port) : end.text()};
@@ -574,6 +599,11 @@ void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
     const auto [first, last] = sources.equal_range(file);
     for (auto source = first; source != last; ++source)
       paired.push_back(source->second);
+    std::string name = std::format("{}/{}", folder.name, file);
+    if (std::ranges::none_of(paired, [&](const std::filesystem::path &path) {
+          return kept(building, name, path);
+        }))
+      continue;
     const std::size_t box = boxes.boxes.size();
     VP_VIEW::GitMark git =
         VP_VIEW::GitMark::none; // a header's and its sources', changed first
@@ -585,7 +615,7 @@ void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
         building.file_rows.emplace(paired[row].generic_string(), row);
     }
     boxes.boxes.push_back(
-        {.name = std::format("{}/{}", folder.name, file),
+        {.name = std::move(name),
          .title = paired.size() > 1 ? paired.front().stem().string() : file,
          .role = file_role(file),
          .opens = paired.front()});
@@ -604,7 +634,8 @@ void node_boxes(Boxes &boxes,
   const std::size_t past = boxes.scope.empty() ? 0 : boxes.scope.size() + 1;
   for (std::size_t at = 0; at < flat.nodes.size(); ++at) {
     if (building.parents[at] != inside || boxes.boxes.size() >= node_room ||
-        !shows(building, flat.nodes[at].name.substr(past)))
+        !shows(building, flat.nodes[at].name.substr(past)) ||
+        !kept(building, flat.nodes[at].name, flat.nodes[at].folder))
       continue;
     const VP::Node &node = flat.nodes[at];
     building.box_of_node[at] = boxes.boxes.size();
@@ -625,7 +656,8 @@ void node_boxes(Boxes &boxes,
 // view it hosts.
 void top_boxes(Boxes &boxes, const Building &building, const VP::View &edited) {
   if (const std::string manifest = edited.file.filename().generic_string();
-      !building.folders && !manifest.empty() && boxes.boxes.size() < node_room) {
+      !building.folders && !manifest.empty() && boxes.boxes.size() < node_room &&
+      kept(building, std::format("/{}", manifest), edited.file)) {
     boxes.boxes.push_back({.name = std::format("/{}", manifest),
                            .title = manifest,
                            .role = file_role(manifest),
@@ -633,7 +665,7 @@ void top_boxes(Boxes &boxes, const Building &building, const VP::View &edited) {
     mark_git(boxes.boxes.back(), git_of(building, edited.file));
   }
   for (const VP::Child &child : edited.children)
-    if (boxes.boxes.size() < node_room)
+    if (boxes.boxes.size() < node_room && kept(building, child.name, child.file))
       boxes.boxes.push_back({.name = child.name,
                              .title = child.name,
                              .role = VP_VIEW::role("view"),
@@ -641,7 +673,7 @@ void top_boxes(Boxes &boxes, const Building &building, const VP::View &edited) {
 }
 
 // The strays' boxes: a file's, which opens it, and a folder's, named as a node inside the
-// scope would be.
+// scope would be, which only names by that name.
 void stray_boxes(Boxes &boxes,
                  const Building &building,
                  const VP::View &edited,
@@ -652,18 +684,23 @@ void stray_boxes(Boxes &boxes,
     if (!shows(building, stray))
       continue;
     if (!stray.ends_with('/')) {
-      boxes.boxes.push_back({.name = std::format("/{}", stray),
-                             .title = stray,
-                             .role = file_role(stray),
-                             .opens = edited.file.parent_path() / stray});
+      std::string name = std::format("/{}", stray);
+      const std::filesystem::path file = edited.file.parent_path() / stray;
+      if (kept(building, name, file))
+        boxes.boxes.push_back({.name = std::move(name),
+                               .title = stray,
+                               .role = file_role(stray),
+                               .opens = file});
       continue;
     }
     const std::string bare = stray.substr(0, stray.size() - 1);
-    boxes.boxes.push_back(
-        {.name = boxes.scope.empty() ? bare : std::format("{}.{}", boxes.scope, bare),
-         .title = stray,
-         .role = VP_VIEW::role("hidden"),
-         .stray = true});
+    std::string name =
+        boxes.scope.empty() ? bare : std::format("{}.{}", boxes.scope, bare);
+    if (kept(building, name, {}))
+      boxes.boxes.push_back({.name = std::move(name),
+                             .title = stray,
+                             .role = VP_VIEW::role("hidden"),
+                             .stray = true});
   }
 }
 
@@ -722,13 +759,15 @@ Boxes boxes_of(const VP::View &edited,
                std::span<const std::string> strays,
                std::span<const VP::NodePort> ports,
                const VP_VIEW::GitStatus *git,
-               bool extras) {
+               bool extras,
+               std::vector<std::string> only) {
   Boxes boxes;
   Building building{.folders = folders,
                     .parents = parents_of(flat, folders ? '/' : '.'),
                     .base = base,
                     .git = git,
-                    .extras = extras};
+                    .extras = extras,
+                    .only = std::move(only)};
   building.box_of_node.assign(flat.nodes.size(), no_box);
   for (std::size_t at = 0; at < flat.nodes.size(); ++at)
     building.nodes_in.emplace(flat.nodes[at].folder.generic_string(), at);
@@ -739,12 +778,20 @@ Boxes boxes_of(const VP::View &edited,
       boxes.above = flat.nodes[holder].name;
   }
   boxes.connections = flat.connections;
-  node_boxes(boxes, building, flat, inside);
-  if (inside != no_box)
-    file_boxes(boxes, building, flat.nodes[inside]);
-  else
-    top_boxes(boxes, building, edited);
-  stray_boxes(boxes, building, edited, strays);
+  const auto level = [&] {
+    node_boxes(boxes, building, flat, inside);
+    if (inside != no_box)
+      file_boxes(boxes, building, flat.nodes[inside]);
+    else
+      top_boxes(boxes, building, edited);
+    stray_boxes(boxes, building, edited, strays);
+  };
+  level();
+  // A level holding nothing only names shows whole, as a person who went there asked.
+  if (boxes.boxes.empty() && !building.only.empty()) {
+    building.only.clear();
+    level();
+  }
   building.ports.resize(boxes.boxes.size());
   connect(boxes, building, flat);
   loose_ports(boxes, building, flat, ports);

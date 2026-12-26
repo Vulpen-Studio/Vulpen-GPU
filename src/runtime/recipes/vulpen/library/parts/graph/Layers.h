@@ -17,7 +17,7 @@
 // the one file that builds the part, as the class does: which layers of curves the graph
 // shows, as its relations param names them, how it draws them, as its manhattan param
 // says, whether it shows its extras, as its extras param says, and the buttons that turn
-// each on and off.
+// each on and off, and its only param off.
 namespace {
 
 // The layers shown, a bit each, by VP_VIEW::Layer.
@@ -129,16 +129,22 @@ VP_VIEW::Item yes_button(std::string_view param,
 
 // After a divider, manhattan's button, lit while the curves turn in their lanes, and
 // extras', lit while what lies outside the level and the files and folders named from
-// a dot show; and beside them the one whose press lays the boxes shown out anew, as the
-// graph alone would.
+// a dot show; while only names the boxes to show, a button lit for it, whose press unsets
+// it, so every box shows again; and beside them the one whose press lays the boxes shown
+// out anew, as the graph alone would.
 void look_buttons(VP_VIEW::Items &items,
                   bool manhattan,
                   bool extras,
+                  bool only,
                   std::string_view view,
                   std::string_view node) {
   items.push_back({});
   items.push_back(yes_button("manhattan", manhattan, view, node));
   items.push_back(yes_button("extras", extras, view, node));
+  if (only)
+    items.push_back({.label = "only",
+                     .command = std::format("{}: param unset {} only", view, node),
+                     .current = true});
   items.push_back({.label = "arrange", .command = std::format("{}: arrange", view)});
 }
 

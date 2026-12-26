@@ -175,6 +175,7 @@ private:
   Shown _layers = every_layer; // as its relations param names them
   bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
   bool _extras = true;    // outside boxes and dot files show, as its extras param says
+  std::string _only;      // the boxes it shows alone, as its only param names them
   // The view its desk is for, : the start view, as its project param names it; none for
   // a graph following every view current.
   std::optional<std::string> _project;

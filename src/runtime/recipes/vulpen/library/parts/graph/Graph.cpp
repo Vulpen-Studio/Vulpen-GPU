@@ -52,13 +52,13 @@ void Graph::bind(VP::Bind &node) {
   _tip = &node.output<VP_VIEW::Items>("tip");
   _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
   buttons(*_buttons, _layers, _view, _name);
-  _heating.heat = node.sets("heat") ? heat_of(node.param<std::string>("heat")) : Heat{};
-  heat_buttons(*_buttons, _heating.heat, _view, _name);
-  _heating.stale();
+  _heating.bind(node);
+  heat_buttons(*_buttons, _heating.heat, _heating.column, _view, _name);
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   _extras = !node.sets("extras") || extras_of(node.param<std::string>("extras"));
-  look_buttons(*_buttons, _manhattan, _extras, _view, _name);
+  _only = VP::unquoted(node.param<std::string>("only", ""));
+  look_buttons(*_buttons, _manhattan, _extras, !_only.empty(), _view, _name);
   _tab.bind(node);
   _here = &node.output<VP_VIEW::Place>("here");
   chain(node);
@@ -160,6 +160,7 @@ void Graph::cook(VP::Cook &frame) {
   _now.changes = _relations->changes;
   _now.git = _git ? _git->changes : 0;
   _now.extras = _extras;
+  _now.only = _only;
   if (_extras != _level.source().extras)
     keep_places(frame);
   if (!(_now == _level.source()))
@@ -407,11 +408,13 @@ void Graph::show(std::string_view name) {
 // and one still at home goes there again, as the relations arriving after its boxes may
 // widen it or order its columns anew. A folder always shows its own inside, as the
 // relations part reads a folder a level at a time; the paths past it are named from the
-// folder holding it, and a view's from its folder.
+// folder holding it, and a view's from its folder. What only names counts from the top
+// of the repository a folder shown is in, or from the view's folder, so the same words
+// name a unit in any work tree (RP02); the boxes it leaves show from home.
 void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *flat) {
   const std::string &folder = _now.folder;
   if (_inside != _level.source().inside || folder != _level.source().folder ||
-      _eye.kept())
+      _only != _level.source().only || _eye.kept())
     _eye.aim_again();
   _heating.stale();
   _hovered_curves.clear();
@@ -422,6 +425,13 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
   if (edited && flat && (folder.empty() || !flat->nodes.empty())) {
     base = folder.empty() ? edited->file.parent_path()
                           : std::filesystem::path(folder).parent_path();
+    std::vector<std::string> only;
+    for (std::string &name : split_names(_only)) {
+      only.push_back(((folder.empty() ? base : std::filesystem::path(_now.top)) / name)
+                         .lexically_normal()
+                         .generic_string());
+      only.push_back(std::move(name));
+    }
     boxes = boxes_of(*edited,
                      *flat,
                      folder.empty() ? _inside : flat->nodes.front().name,
@@ -433,7 +443,8 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
                                     : std::vector<std::string>(),
                      _now.ports,
                      _git,
-                     _extras);
+                     _extras,
+                     std::move(only));
   }
   _level.build(_now, std::move(boxes), std::move(base));
   _tab.stale();

@@ -26,6 +26,9 @@ struct Weight {
   std::string_view problem; // as its bind's first error names it; empty for none
   bool waits = false;
   bool warns = false;
+  // What a table's rows of the files it shows sum to, in the column shown, and how many.
+  float listed = 0.0f;
+  std::uint32_t rows = 0;
 };
 
 // How much a problem says, so a box holding several nodes tells the most: an error, then
