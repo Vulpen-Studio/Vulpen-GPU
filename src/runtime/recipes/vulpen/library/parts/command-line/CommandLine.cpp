@@ -1942,10 +1942,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // Of the scrollback, as many of its newest rows as fit above the line, and as Labels
-  // the line leaves.
+  // the line leaves; none while the area has no room, whose rows are kept unseen.
   std::size_t rows_shown(const Grid &grid) const {
+    return grid.room ? std::min(rows_room(grid), _rows.pieces.size()) : 0;
+  }
+
+  // How many rows fit above the line, as many as Labels draw at most.
+  std::size_t rows_room(const Grid &grid) const {
     const auto rows = grid.above / static_cast<std::int32_t>(_font->font.cell.y);
-    return std::min({static_cast<std::size_t>(rows), _rows.pieces.size(), rows_most});
+    return std::min(static_cast<std::size_t>(rows), rows_most);
   }
 
   // Of those, the ones from the first the scroll shows: the scroll was fit to the rows
@@ -2582,7 +2587,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string line =
         typed_over(frame, asked_whole(std::exchange(_field.line, {})));
     _field.caret = 0;
-    _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
+    // The line a press on the own tab sends only shows that tab, so neither it nor the
+    // one shown before moves from where it was scrolled.
+    if (line != own_tab_line())
+      _rows.scroll.move(static_cast<float>(_rows.pieces.size()));
     if (line.find_first_not_of(" \n") == std::string::npos)
       return show_typed(line.substr(0, line.find('\n')));
     if (line.find('\n') != std::string::npos && sticky_head(line) == 0) {
@@ -2674,7 +2682,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (!_window || _finder)
       return line;
     if (line == own_tab_line()) {
-      show_at(_kept_tabs.own());
+      show_tab(_kept_tabs.own());
       return line;
     }
     const std::vector<std::string_view> words = VP::words_in(line);
@@ -2958,7 +2966,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The line a press on a conversation's tab held here brings, as ai #3, as a key moving
-  // to the next tab brings it too: that tab from now, and the line sent, so its node goes
+  // to the next tab brings it too: that tab from now, where it was scrolled to, so what a
+  // person was reading there still shows, and the line sent, so its node goes
   // on in the conversation and shows its log again where none of it showed; but neither
   // the line nor what it answers shows among the conversation's rows, nor does the
   // history keep it, as a switch of tabs asks the conversation nothing: what ai alone
@@ -2971,7 +2980,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                          : nullptr;
     if (!tab)
       return false;
-    show_at(*tab);
+    show_tab(*tab);
     tab->asked = true;
     run(frame, text);
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
@@ -3795,11 +3804,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The scroll, as the scrollback and the area are now. While the newest rows showed,
   // they still do, as a shell's do while its output comes; else pieces dropped from the
   // front move it by as many, so the rows shown stay, as the row shown first does when
-  // the columns changed and every row wraps anew.
+  // the columns changed and every row wraps anew. With no room, as in a panel hidden or
+  // on a desk not shown, the rows stay wrapped and scrolled as they last showed, so they
+  // show again where the person left them.
   void fit(std::size_t dropped) {
     const bool newest = _rows.scroll.at_end();
     const Grid grid = this->grid();
-    const auto columns = grid.room ? static_cast<std::size_t>(grid.columns) : 0;
+    if (grid.room)
+      _rows.room = rows_room(grid);
+    const auto columns =
+        grid.room ? static_cast<std::size_t>(grid.columns) : _rows.wrapped_to;
     std::optional<std::size_t> top; // the piece to show first, once wrapped anew
     if (columns != _rows.wrapped_to) {
       const std::size_t first = _rows.scroll.first();
@@ -3808,7 +3822,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       rewrap_rows(columns);
       top = piece_of({row, 0});
     }
-    const std::size_t shown = grid.room ? rows_shown(grid) : 0;
+    const std::size_t shown = std::min(_rows.room, _rows.pieces.size());
     const auto all = static_cast<float>(_rows.pieces.size());
     _rows.scroll.fit(_rows.pieces.size(), shown, _rows.pieces.size() - shown);
     if (newest || !top)
@@ -3817,7 +3831,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _rows.scroll.move(static_cast<float>(*top));
   }
 
-  // Every row wrapped anew to the columns; none with no room, until it has room again.
+  // Every row wrapped anew to the columns; none till the area first had room.
   void rewrap_rows(std::size_t columns) {
     _rows.wrapped_to = columns;
     _rows.pieces.clear();

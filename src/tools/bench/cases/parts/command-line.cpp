@@ -199,6 +199,60 @@ void cases(Bench &bench) {
           rows.row("the own tab -> " + terminal.brought(type_begin, {}));
         });
 
+  // The rows stay where a person scrolled them as another tab shows and as the panel
+  // hides and shows again, at another width too and with rows come meanwhile, in the own
+  // tab as in a conversation's; the newest show where they did, and once a line is sent.
+  bench.check("CommandLine.cpp/CommandLine::fit", [](Rows &rows) {
+    Seated terminal;
+    const auto area = [&](glm::uvec2 extent) {
+      terminal.node.port<VP_VIEW::Rect>("area").extent = extent;
+      terminal.framed();
+    };
+    const auto wheel = [&](float turn) {
+      terminal.input.given = {{.kind = Event::Kind::pointer, .at = {100.0f, 40.0f}},
+                              {.kind = Event::Kind::wheel, .turn = {0.0f, turn}}};
+      terminal.framed();
+      terminal.input.given.clear();
+      terminal.framed();
+    };
+    const auto shows = [&](std::string_view when) {
+      rows.row(std::format("{} -> {}", when, terminal.rows()));
+    };
+    constexpr std::string_view focus = "panel focus terminal";
+    const auto own = [&] { terminal.brought(type, {"panel", "focus", "terminal"}); };
+    for (int line = 0; line < 12; ++line)
+      terminal.brought(type, {"status", std::to_string(line)});
+    terminal.brought(type_begin, {"ai", "#3", ""});
+    for (int line = 0; line < 12; ++line)
+      terminal.brought(type, {"ai", "#3", std::format("words{}", line)});
+    shows("#3, its newest");
+    wheel(4.0f);
+    shows("#3, scrolled up");
+    own();
+    shows(std::format("{}, its newest", focus));
+    wheel(6.0f);
+    shows("the own tab, scrolled up");
+    terminal.brought(type, {"ai", "#3"});
+    shows("#3 again");
+    area({0, 0});
+    shows("the panel hidden");
+    area({480, 192});
+    shows("and shown");
+    area({0, 0});
+    area({240, 192});
+    shows("hidden, and shown at half the width");
+    area({480, 192});
+    own();
+    shows("the own tab again");
+    area({0, 0});
+    terminal.brought(type, {"status", "hidden"});
+    area({480, 192});
+    shows("a line answered while hidden");
+    area({0, 0});
+    area({480, 192});
+    shows("its newest, hidden and shown");
+  });
+
   // The files its ids param names are read at once where they are others, and the same
   // ones again after an edit, but at most every two seconds, as a drag edits each frame.
   // They are missing here, so each reading of them warns.

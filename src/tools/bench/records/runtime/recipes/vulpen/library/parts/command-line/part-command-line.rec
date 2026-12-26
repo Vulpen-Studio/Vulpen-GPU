@@ -94,6 +94,19 @@ status # of "no con" -> / / >  / status #; sent ["complete status # (typed at .)
 "open pl\nsta", 1 -> / / >  / open pl / status 
 "status\nopen pl", 1 -> / / >  / status / open /  plain.txt 
 
+## CommandLine.cpp/CommandLine::fit
+#3 again -> ai  / >  / words5 / ai  / >  / words6 / ran ai #3 words6 (typed at .) / ai  / >  / words7 / ran ai #3 words7 (typed at .) / / / ai  / > 
+#3, its newest -> ai  / >  / words9 / ai  / >  / words10 / ran ai #3 words10 (typed at .) / ai  / >  / words11 / ran ai #3 words11 (typed at .) / / / ai  / > 
+#3, scrolled up -> ai  / >  / words5 / ai  / >  / words6 / ran ai #3 words6 (typed at .) / ai  / >  / words7 / ran ai #3 words7 (typed at .) / / / ai  / > 
+a line answered while hidden -> >  / panel focus terminal / >  / panel focus terminal / ran panel focus terminal (typed at .) / >  / status hidden / ran status hidden (typed at .) / / / > 
+and shown -> ai  / >  / words5 / ai  / >  / words6 / ran ai #3 words6 (typed at .) / ai  / >  / words7 / ran ai #3 words7 (typed at .) / / / ai  / > 
+hidden, and shown at half the width -> ai  / >  / words5 / (typed at .) / ai  / >  / words6 / ran ai #3 words6  / (typed at .) / / / ai  / > 
+its newest, hidden and shown -> >  / panel focus terminal / >  / panel focus terminal / ran panel focus terminal (typed at .) / >  / status hidden / ran status hidden (typed at .) / / / > 
+panel focus terminal, its newest -> >  / status 10 / >  / status 11 / ran status 11 (typed at .) / >  / panel focus terminal / ran panel focus terminal (typed at .) / / / > 
+the own tab again -> >  / status 4 / >  / status 5 / ran status 5 (typed at .) / >  / status 6 / ran status 6 (typed at .) / / / > 
+the own tab, scrolled up -> >  / status 4 / >  / status 5 / ran status 5 (typed at .) / >  / status 6 / ran status 6 (typed at .) / / / > 
+the panel hidden -> 
+
 ## CommandLine.cpp/CommandLine::follow
 the desk of :, inner in use -> terminal | / / >  | the log keeps to ["inner"]
 the desk of :, life in use -> terminal | / / >  | the log keeps to ["life", "inner"]

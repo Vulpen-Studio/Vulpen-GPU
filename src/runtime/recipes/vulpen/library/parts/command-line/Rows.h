@@ -520,6 +520,7 @@ struct Rows {
   // Its rows as the area shows them, wrapped to the columns they were wrapped to last.
   std::deque<Piece> pieces;
   std::size_t wrapped_to = 0;
+  std::size_t room = 0;   // how many the area had room for when it last had any
   Scroll scroll;          // the pieces shown
   Mark anchor;            // where a drag over the scrollback started
   Mark end;               // where it is now; the anchor itself for no selection
