@@ -117,7 +117,7 @@ NOTHING = re.compile(r"no node|no view is named|is no node|unknown|holds no\b"
 
 # Lines that may work and answer nothing (RV10): those a front end sends at a high rate,
 # and those that hand on a line of their own, which answers itself.
-SILENT = ("input ", "focus", "panel move", "type ")
+SILENT = ("input ", "focus", "type ")
 # A warning a line asked for: the GPU the next launch takes, or keeps where no GPU of the
 # other kind meets the floor, as where lavapipe is the only one, a stuck button's answer,
 # which warns rather than refuses; git's own verdict on words it does not take, as
@@ -264,6 +264,11 @@ def usage_of(text: str) -> Usage:
         else:
             words.append(word)
     return Usage(text, words, kinds, more, optional)
+
+
+# A row of help: words, under those it goes on from by how far it is set in, then what
+# they do, past two blanks at least; a row of words others go on from alone says nothing.
+HELP_ROW = re.compile(r"(?P<inset> *)(?P<words>\S+(?: \S+)*)(?: {2,}(?P<does>\S.*))?")
 
 
 # Set once the sweep said its memory guard is off.
@@ -929,12 +934,21 @@ def looks(usage: Usage) -> bool:
 
 
 def usages(vulpen: Vulpen) -> list[Usage]:
-    """Every usage the port knows, as a word it does not know lists them."""
-    for line in vulpen.send("zz-usages"):
-        if "the commands are " in line:
-            return [usage_of(text) for text in
-                    line.split("the commands are ", 1)[1].strip().split(", ")]
-    raise Ended("no list of the commands")
+    """Every usage the port knows, as help lists them: each row holds words, set in under
+    the words it goes on from, and is a usage where what it does stands after them."""
+    listed: list[Usage] = []
+    above: list[tuple[int, str]] = []
+    for line in answers(vulpen.send("help")):
+        row = HELP_ROW.fullmatch(line)
+        if not row:
+            continue
+        inset = len(row["inset"])
+        above = [(at, words) for at, words in above if at < inset] + [(inset, row["words"])]
+        if row["does"]:
+            listed.append(usage_of(" ".join(words for _, words in above)))
+    if not listed:
+        raise Ended("no list of the commands")
+    return listed
 
 
 def judge(copy: Copy, state: str, usage: Usage, variant: str, line: str,
