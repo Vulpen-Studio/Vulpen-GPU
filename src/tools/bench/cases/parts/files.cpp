@@ -290,6 +290,17 @@ void cases(Bench &bench) {
                        rows));
   });
 
+  // A node that is a recipe as it stands has no folder to remove, so it goes from the
+  // graph, its answer the engine's; a path neither a file nor a node is refused.
+  bench.check("Files.cpp/Files::remove", [](Rows &rows) {
+    Framed frame(rows);
+    frame.view.nodes.push_back(Node{.name = "alone"});
+    rows.row("remove alone, a node with no folder -> " +
+             frame.ran(removed, {frame.at("alone")}, {}, rows));
+    rows.row("remove alone again, gone -> " +
+             frame.ran(removed, {frame.at("alone")}, {}, rows));
+  });
+
   // New makes a file from its start and adds the node its folder is; but a line whose
   // folder is named again is refused after the file's save made it (F-238), a folder
   // named as a view the project hosts is written before node add is refused (F-236), and

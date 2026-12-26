@@ -1068,15 +1068,21 @@ class Files final : public VP::Operator {
   // left whose folder is gone; the view is saved, so its manifest names none either. What
   // goes moves into the trash in one rename, which undo takes back, its files whole
   // however large; what is in the trash already goes for good, as a person empties it so.
+  // A node with no folder, as one that is a recipe as it stands, goes from the graph.
   // filled: where the trash it kept something in goes.
   static void remove(VP::Call &call,
                      const std::filesystem::path &path,
                      bool force,
                      std::vector<std::filesystem::path> &filled) {
     VP::FilePort &files = call.files();
-    if (!listed_path(files, path))
-      throw std::runtime_error(std::format("{} is not there", shown(path)));
     const std::optional<Held> left = held_by(call, path);
+    if (!listed_path(files, path)) {
+      const std::optional<std::string> alone = node_at(left);
+      if (!alone)
+        throw std::runtime_error(std::format("{} is not there", shown(path)));
+      return call.reply(call.commands().send(
+          std::format("{}: node remove keep {}", left->name, *alone)));
+    }
     check_kept(call, left, path, false);
     const std::optional<Kept> kept = trash_for(call, left, path);
     const bool folder = listed_folder(files, path);

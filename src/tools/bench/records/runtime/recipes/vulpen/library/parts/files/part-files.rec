@@ -26,6 +26,8 @@
 3 the frame after, the trash's remove of 20261101 past 30 days -> a frame; p's nodes [spin]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
 4 remove force of assets in the trash -> sent []; answered ["deleted <here>/projects/p/.vulpen/trash/<stamp>/assets/, a link, what it leads to as it was"]; p's nodes [spin]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; old holds [canary.txt=old, and kept\n]
 5 copy kit kit2, kit holding a link to outside -> sent ["p: node add kit2", "p: node add kit2.assets"]; answered ["copied <here>/projects/p/kit to <here>/projects/p/kit2, added nodes kit2, kit2.assets"]; p's nodes [spin, kit2, kit2.assets]; outside holds [canary.txt=keep me\n, deep/, deep/two.txt=keep me too\n]; projects/p/kit2 holds [assets -> <here>/outside, kit.comp=// kit\n]
+remove alone again, gone -> sent []; throws runtime_error: "<here>/projects/p/alone is not there"; p's nodes [spin]
+remove alone, a node with no folder -> sent ["p: node remove keep alone"]; answered ["set"]; p's nodes [spin]
 
 ## Files.cpp/Files::rename_node
 1 rename spin twirl -> sent ["p: node remove keep spin", "p: node add twirl", "p: node move twirl ghost"]; answered ["renamed <here>/projects/p/spin/ to <here>/projects/p/twirl/, node spin to twirl"]; p's nodes [twirl, ghost]; projects/p/twirl holds [spin.comp=// spin\n]
