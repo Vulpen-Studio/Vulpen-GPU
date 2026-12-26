@@ -38,6 +38,18 @@ void cases(Bench &bench) {
     }
   });
 
+  // What tells one kept desk from another: its nodes and wires, whatever its params hold,
+  // as a run that begins sets some; and none of the lines that wait for a panel left out.
+  bench.check("Kept.h/shape_of", [](Rows &rows) {
+    for (const std::string_view text :
+         {"node add @.terminal recipe=terminal param=chats=1\nconnect @.out ide.in\n",
+          "node add @.terminal recipe=terminal\nparam set @.terminal chats 1,2\n"
+          "connect @.out ide.in\n",
+          "node add @.terminal recipe=terminal\nconnect @.out ide.other\n",
+          ""})
+      rows.row(std::format("{} -> {}", escaped(text), escaped(shape_of(text))));
+  });
+
   // A desk's nodes and what joins them as its kept file holds them, names marked as its
   // files mark them.
   bench.check("Kept.h/kept_text", [](Rows &rows) {

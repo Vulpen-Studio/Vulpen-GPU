@@ -11,3 +11,9 @@
 "connect before ide.panes.out before ide.panes.before" -> "connect before ide.panes.out before ide.panes.before" []
 "node remove keep ide.desks.@.output" -> "node remove keep ide.desks.@.output" ["output"]
 "param set ide.desks.@.graph.graph heat gpu" -> "param set ide.desks.@.graph.graph heat gpu" ["graph"]
+
+## Kept.h/shape_of
+"" -> ""
+"node add @.terminal recipe=terminal param=chats=1\nconnect @.out ide.in\n" -> "node add @.terminal recipe=terminal \nconnect @.out ide.in \n"
+"node add @.terminal recipe=terminal\nconnect @.out ide.other\n" -> "node add @.terminal recipe=terminal \nconnect @.out ide.other \n"
+"node add @.terminal recipe=terminal\nparam set @.terminal chats 1,2\nconnect @.out ide.in\n" -> "node add @.terminal recipe=terminal \nconnect @.out ide.in \n"

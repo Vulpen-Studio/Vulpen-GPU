@@ -91,6 +91,24 @@ std::string_view standing(std::string_view text) {
   return text.substr(0, text.find(waiting_head));
 }
 
+// What tells one desk from another in its file's lines: its nodes and their connections,
+// without the params, as parts set some while a run begins: the terminal the tab of a
+// conversation that goes on, the tree the folders open.
+std::string shape_of(std::string_view text) {
+  std::string shape;
+  refused_at(standing(text), [&](std::string_view line) {
+    const std::vector<std::string_view> words = VP::words_in(line);
+    if (words.empty() || words[0] == "param")
+      return true;
+    for (const std::string_view word : words)
+      if (!word.starts_with("param="))
+        shape.append(word).append(1, ' ');
+    shape.append(1, '\n');
+    return true;
+  });
+  return shape;
+}
+
 // A line of a file with the desk's name and its view's for each mark in it.
 std::string marked(std::string_view line, std::string_view desk, std::string_view view) {
   std::string text;
