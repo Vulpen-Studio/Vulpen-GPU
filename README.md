@@ -25,10 +25,10 @@
 
 <p align="center">
   <a href="#quick-start">Try it</a> ·
+  <a href="#change">Change</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#write">Write</a> ·
   <a href="#wire">Wire</a> ·
-  <a href="#change">Change</a> ·
   <a href="#run">Run</a> ·
   <a href="#how-it-is-made">How it is made</a> ·
   <a href="#license">License</a>
@@ -108,6 +108,52 @@ param set meter size 960,540
 
 </details>
 
+<a id="change"></a>
+## Change them while they run
+
+![The ide: the file tree beside the graph of life, one of its boxes showing rows of its shader; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
+*`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, the graph, a terminal, `ai` and the project running. Double-click a file in the tree or in the graph to open it in the editor, and change it while the project runs.*
+
+- **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
+- **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs.
+- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
+
+<details>
+<summary><b>Fractal development</b></summary>
+
+![A dive through Vulpen in its own graph: the repository, src, the runtime, the recipes, the library, its parts, the graph part, and the ide inside its own graph](docs/images/dive.png)
+*Animated: the repository, `src/`, the runtime, the recipes, the library, its parts and the part that draws the graph, then the ide inside its own graph.*
+
+We call it fractal development: in a running Vulpen you develop your own project, and Vulpen itself. Vulpen is fractal and extends itself from itself at the lowest possible abstraction level, so one editor and one graph reach every layer of the run: your project's nodes swap in as you save them, the ide's own panels are recipes that swap in the same way, and even the engine's base classes in [`src/baseclasses/`](src/baseclasses) change from inside the run. `quit restart` builds Vulpen again, and the new Vulpen goes on in the same view from the same frame, replaying the edits not yet saved.
+
+</details>
+
+<a id="claude-in-the-terminal"></a>
+<details>
+<summary><b>Claude in the terminal</b></summary>
+
+Type `ai` and your words at either terminal, and Claude Code answers there, on your own Claude login. It can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
+
+</details>
+
+<details>
+<summary><b>More of the ide</b></summary>
+
+- <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
+- Drag a panel's tab to move the panel.
+- `graph preview` shows a node's image, or rows of a file, in its box in the graph.
+
+![The ray-cubes example in perform mode, filling the window](docs/images/perform.png)
+*Perform mode, <kbd>F1</kbd>: the project in the whole window, as it would run on its own.*
+
+![The repository's top in the graph, its folders and the relations between them](docs/images/graph-repository.png)
+*`open ./` shows any folder in the graph, with what links its files, a layer each: flow, structure, code, build, docs and engine.*
+
+![The ide's own graph: its recipes and the wires between them](docs/images/graph-ide.png)
+*The ide is a view too, made of the library's recipes, so Vulpen is edited with Vulpen.*
+
+</details>
+
 ## How it works
 
 <p align="center">
@@ -182,52 +228,6 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 - **A small manifest language.** A few words, each with a closed set of values.
 - **Recipes grow by addition.** In the library, the smallest recipes are parts, and a bigger recipe uses smaller ones and connects them, never copying their code.
 - **Two nodes can feed each other.** Given `before` ahead of a reader, as `connect wave.results before echo.values`, `echo` runs first and reads what `wave` wrote the frame before, so two nodes can feed each other.
-
-</details>
-
-<a id="change"></a>
-## Change them while they run
-
-![The ide: the file tree beside the graph of life, one of its boxes showing rows of its shader; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
-*`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, the graph, a terminal, `ai` and the project running. Double-click a file in the tree or in the graph to open it in the editor, and change it while the project runs.*
-
-- **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
-- **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs.
-- **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
-
-<details>
-<summary><b>Fractal development</b></summary>
-
-![A dive through Vulpen in its own graph: the repository, src, the runtime, the recipes, the library, its parts, the graph part, and the ide inside its own graph](docs/images/dive.png)
-*Animated: the repository, `src/`, the runtime, the recipes, the library, its parts and the part that draws the graph, then the ide inside its own graph.*
-
-We call it fractal development: in a running Vulpen you develop your own project, and Vulpen itself. Vulpen is fractal and extends itself from itself at the lowest possible abstraction level, so one editor and one graph reach every layer of the run: your project's nodes swap in as you save them, the ide's own panels are recipes that swap in the same way, and even the engine's base classes in [`src/baseclasses/`](src/baseclasses) change from inside the run. `quit restart` builds Vulpen again, and the new Vulpen goes on in the same view from the same frame, replaying the edits not yet saved.
-
-</details>
-
-<a id="claude-in-the-terminal"></a>
-<details>
-<summary><b>Claude in the terminal</b></summary>
-
-Type `ai` and your words at either terminal, and Claude Code answers there, on your own Claude login. It can run lines in the running Vulpen, read its log, and change the code the live build swaps in. Each line it runs is a step `undo` takes back. [`src/tools/claude`](src/tools/claude/README.md) says how to set it up, and how your own Claude Code drives a running Vulpen through the same plugin.
-
-</details>
-
-<details>
-<summary><b>More of the ide</b></summary>
-
-- <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
-- Drag a panel's tab to move the panel.
-- `graph preview` shows a node's image, or rows of a file, in its box in the graph.
-
-![The ray-cubes example in perform mode, filling the window](docs/images/perform.png)
-*Perform mode, <kbd>F1</kbd>: the project in the whole window, as it would run on its own.*
-
-![The repository's top in the graph, its folders and the relations between them](docs/images/graph-repository.png)
-*`open ./` shows any folder in the graph, with what links its files, a layer each: flow, structure, code, build, docs and engine.*
-
-![The ide's own graph: its recipes and the wires between them](docs/images/graph-ide.png)
-*The ide is a view too, made of the library's recipes, so Vulpen is edited with Vulpen.*
 
 </details>
 
