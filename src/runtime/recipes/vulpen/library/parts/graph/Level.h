@@ -44,14 +44,15 @@ struct Source {
   std::uint64_t changes = 0; // the relations' readings, and git's
   std::uint64_t git = 0;
   bool extras = true;
-  std::string only; // the boxes shown alone, as the only param names them; none: all
+  std::string
+      isolate; // the boxes shown alone, as the isolate param names them; none: all
 
   bool operator==(const Source &other) const {
     return edited == other.edited && flat == other.flat && hosted == other.hosted &&
            ports.data() == other.ports.data() && ports.size() == other.ports.size() &&
            inside == other.inside && folder == other.folder && top == other.top &&
            changes == other.changes && git == other.git && extras == other.extras &&
-           only == other.only;
+           isolate == other.isolate;
   }
 };
 
@@ -210,7 +211,7 @@ public:
                : static_cast<std::size_t>(found - _boxes.boxes.begin());
   }
 
-  // The boxes selected as an only param names them: in a folder shown each by its path
+  // The boxes selected as an isolate param names them: in a folder shown each by its path
   // from the repository's top, so the same words name it in any work tree (RP02), and in
   // a view by its name; what lies outside has none.
   std::vector<std::string> selected_named() const {

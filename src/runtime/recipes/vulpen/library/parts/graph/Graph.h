@@ -176,9 +176,10 @@ private:
   Shown _layers = every_layer; // as its relations param names them
   bool _manhattan = true; // the curves turn in their lanes, as its manhattan param says
   bool _extras = true;    // outside boxes and dot files show, as its extras param says
-  std::string _only;      // the boxes it shows alone, as its only param names them
+  std::string _isolate;   // the boxes it shows alone, as its isolate param names them
   // What the buttons were written for, so they are written anew only as it changes: the
-  // boxes selected, which only's sends, and the table's reading, which names its columns.
+  // boxes selected, which isolate's sends, and the table's reading, which names its
+  // columns.
   std::vector<std::string> _bar_selected;
   std::uint32_t _bar_read = 0;
   bool _bar_stale = true;

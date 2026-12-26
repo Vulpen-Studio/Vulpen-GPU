@@ -76,10 +76,10 @@ VP_VIEW::Rect write_tip(VP_VIEW::Items &tip,
                    level.boxes(), level.placed(rested), rested, row, level.cell()))
                   .empty())
     tip.push_back({.label = std::move(whole)});
-  else if (at < scene.heating.weights.size() && told(scene.heating.weights[at]) &&
-           pointing.cell.x > 0) {
+  else if (at < scene.heating.weights.size() && pointing.cell.x > 0 &&
+           (told(scene.heating.weights[at]) || scene.heating.asks(at))) {
     tell_cost(tip, level.box(at).title, scene.heating.weights[at], width());
-    tell_table(tip, scene.heating, at, width());
+    tell_table(tip, scene.heating, at, level.box(at).title, width());
   } else if (scene.near.size() == 1)
     tell(tip, level.boxes(), scene.near.front().second, relations, level.base());
   else

@@ -310,27 +310,27 @@ void cases(Bench &bench) {
          "ide: param set ide.graph extras no; ide: param unset ide.graph extras; select "
          "sim; key right; ide: param set ide.graph extras no; ide: param unset ide.graph "
          "extras"},
-        {"only",
-         "bar; select sim draw; bar; ide: param set ide.graph only sim,draw; bar; cd "
-         "draw; select draw.shade; ide: param set ide.graph only draw.shade; cd ..; "
-         "ide: param set ide.graph only sim,draw/Draw.frag; cd draw; ide: param set "
-         "ide.graph only nothere; cd ..; ide: param set ide.graph only "
-         "inner,notes.txt,wip; ide: param unset ide.graph only; bar"},
-        {"only, in a folder",
+        {"isolate",
+         "bar; select sim draw; bar; ide: param set ide.graph isolate sim,draw; bar; cd "
+         "draw; select draw.shade; ide: param set ide.graph isolate draw.shade; cd ..; "
+         "ide: param set ide.graph isolate sim,draw/Draw.frag; cd draw; ide: param set "
+         "ide.graph isolate nothere; cd ..; ide: param set ide.graph isolate "
+         "inner,notes.txt,wip; ide: param unset ide.graph isolate; bar"},
+        {"isolate, in a folder",
          "cd ..; cd ..; frame; select repo/lib repo/game; bar; ide: param set ide.graph "
-         "only lib/Lib.h,game/sim; cd game; cd ..; cd lib; ide: param unset ide.graph "
-         "only"},
-        {"a table's heat",
-         "ide: param set ide.graph table ../../tables/sizes.tsv; bar; ide: param set "
-         "ide.graph heat 1; bar; to sim; to draw; ide: param set ide.graph heat 2; bar; "
-         "ide: param set ide.graph heat unrun:4; cd draw; to Draw.frag; ide: param set "
-         "ide.graph heat nothere; ide: param set ide.graph table "
-         "../../tables/nothere.tsv; ide: param unset ide.graph heat; bar; ide: param "
-         "unset ide.graph table; bar"},
+         "isolate lib/Lib.h,game/sim; cd game; cd ..; cd lib; ide: param unset ide.graph "
+         "isolate"},
+        {"a table's heat, its path from the repository's top in a view too",
+         "ide: param set ide.graph table_root game; ide: param set ide.graph table "
+         "../tables/sizes.tsv; bar; ide: param set ide.graph heat 1; bar; to sim; to "
+         "draw; to inner; ide: param set ide.graph heat 2; bar; ide: param set "
+         "ide.graph heat unrun:4; cd draw; to Draw.frag; ide: param set ide.graph heat "
+         "nothere; ide: param set ide.graph table ../tables/nothere.tsv; ide: param "
+         "unset ide.graph heat; bar; ide: param unset ide.graph table; bar"},
         {"a table's heat, its columns named in a row from a # and not at all",
-         "ide: param set ide.graph table ../../tables/headed.tsv; ide: param set "
-         "ide.graph heat 1; bar; to sim; ide: param set ide.graph table "
-         "../../tables/plain.tsv; bar; to sim"},
+         "ide: param set ide.graph table_root game; ide: param set ide.graph table "
+         "../tables/headed.tsv; ide: param set ide.graph heat 1; bar; to sim; ide: "
+         "param set ide.graph table ../tables/plain.tsv; bar; to sim"},
         {"a table's heat, in a folder",
          "cd ..; cd ..; frame; ide: param set ide.graph table ../tables/sizes.tsv; ide: "
          "param set ide.graph table_root game; ide: param set ide.graph heat lines; to "

@@ -13,18 +13,20 @@
 #              fills each box by what the rows of its files sum to there; any of them
 #              with a budget after a colon, as gpu:2.5
 #   table      a file of rows, a path and its numbers with tabs between, rows from a #
-#              left out, by its path from the top of the repository shown or from the
-#              folder of the view shown, which heat names a column of. Its first row
+#              left out, by its path from the top of the repository shown, a folder's
+#              or the one the view shown is in, and outside a repository from the
+#              view's folder, which heat names a column of. Its first row
 #              names the columns where it holds no numbers, else the last row from a #
 #              before it that holds tabs. While it is set a button by its name stays
 #              beside gpu and cpu: a press shows its first column, the next press the
 #              next, and after the last none. A box's tip then tells every column of
-#              its files by name, and of a few files each file's own
+#              its files by name, and of a few files each file's own, or that the table
+#              holds no row of it
 #   table_root the folder its rows' paths count from, under that top; the top with none
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
 #   extras     no: hides what lies outside the level and the files and folders named
 #              from a dot, as .github, so the level's own boxes fill the area
-#   only       the boxes to show alone, joined by commas, each by its name or by its
+#   isolate    the boxes to show alone, joined by commas, each by its name or by its
 #              path, from that top or that folder: a box named, one holding what is
 #              named and one inside what is named; the rest of the level lies outside
 #              then, and a level holding none of them shows whole. Its button sets it

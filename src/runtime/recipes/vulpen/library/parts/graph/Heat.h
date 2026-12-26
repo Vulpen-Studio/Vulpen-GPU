@@ -4,6 +4,7 @@
 #include "contracts/Palette.h"
 #include "runtime/Operator.h"
 #include "shared/Costs.h"
+#include "shared/Paths.h"
 #include "Boxes.h"
 
 #include <algorithm>
@@ -108,9 +109,10 @@ std::string_view cell_in(std::string_view row, std::size_t at) {
 class Heating {
 public:
   // As the params say: heat; table, a file of rows, a path and its numbers with tabs
-  // between, rows from a # left out, by its path from the top of the repository shown, or
-  // from the folder of the view shown; and table_root, the folder under that top its
-  // rows' paths count from, as a tool that names its files from src writes them.
+  // between, rows from a # left out, by its path from the top of the repository shown,
+  // a folder's or the one the view shown is in, so one path holds at every level, and
+  // outside a repository from the view's folder; and table_root, the folder under that
+  // top its rows' paths count from, as a tool that names its files from src writes them.
   void bind(VP::Bind &node) {
     const std::string before = std::exchange(
         table, std::string(VP::unquoted(node.param<std::string>("table", ""))));
@@ -176,6 +178,7 @@ public:
       std::uint32_t rows = 0;
     };
     std::uint32_t files = 0;
+    bool asked = false;          // a box of the level, which the table was read for
     std::vector<Column> columns; // the first after the path first
     std::vector<std::pair<std::string, std::vector<std::optional<float>>>> split;
   };
@@ -188,6 +191,12 @@ public:
     return heat.on == Heat::On::table && box < _listed.size() && _listed[box].files != 0
                ? &_listed[box]
                : nullptr;
+  }
+
+  // Whether a box's tip tells of the table: while the heat is a column of it, read, and
+  // the box is one of the level's, as a box left unfilled says it has no row of it.
+  bool asks(std::size_t box) const {
+    return heat.on == Heat::On::table && box < _listed.size() && _listed[box].asked;
   }
 
   Heat heat;
@@ -228,10 +237,20 @@ private:
         _listed.assign(boxes.boxes.size(), {});
         _file.reset();
         const VP::View *const shown = frame.view(view);
+        const std::filesystem::path folder =
+            shown ? shown->file.parent_path() : std::filesystem::path();
         _under = !top.empty() ? std::filesystem::path(top)
-                 : shown      ? shown->file.parent_path()
-                              : std::filesystem::path();
-        _file = frame.file((_under / table).lexically_normal().generic_string());
+                              : repository_top(frame.files(), folder).value_or(folder);
+        const std::filesystem::path whole = (_under / table).lexically_normal();
+        const std::vector<std::string> beside =
+            names_in(frame.files(), whole.parent_path().string());
+        if (std::ranges::find(beside, whole.filename().string()) == beside.end())
+          throw std::runtime_error(
+              std::format("table {}: no file {}; its path counts from the top of the "
+                          "repository shown, and outside one from the view's folder",
+                          table,
+                          whole.generic_string()));
+        _file = frame.file(whole.generic_string());
       }
       if (_file && (_stale || frame.files().version(*_file) != _read)) {
         _read = frame.files().version(*_file);
@@ -239,6 +258,7 @@ private:
         _said.clear();
       }
     } catch (const std::runtime_error &failure) {
+      _listed.assign(_listed.size(), {}); // unread: no box's tip tells of it
       if (_said != failure.what())
         frame.log(VP::Level::error, _said = failure.what());
     }
@@ -265,6 +285,7 @@ private:
       const Box &shown = boxes.boxes[box];
       if (!shown.role)
         continue; // what lies outside
+      _listed[box].asked = true;
       if (!top.empty() && shown.opens.empty()) {
         folders.emplace_back(whole(folder_path(top, shown.name)), box);
         continue;
@@ -330,8 +351,7 @@ private:
     }
     if (!any)
       throw std::runtime_error(std::format(
-          "table {}: no such file, or no row in it; a row is a path and its numbers, "
-          "tabs between",
+          "table {}: no row in it; a row is a path and its numbers, tabs between",
           table));
   }
 
@@ -505,16 +525,22 @@ void tell_cost(VP_VIEW::Items &tip,
 // Under a box's name, what the table holds of the files it shows, so a tip says what
 // the fill is of: the table's name and, of more than one, how many files; then a row a
 // column, by its name, its sum and, of a few files, each file's own in brackets, the
-// column the boxes show in the text's color and the others muted.
+// column the boxes show in the text's color and the others muted. A box the table
+// holds no row of says so, as that is why it shows no fill.
 void tell_table(VP_VIEW::Items &tip,
                 const Heating &heating,
                 std::size_t box,
+                std::string_view title,
                 std::size_t width) {
-  const Heating::Listed *const listed = heating.listed(box);
-  if (!listed || tip.empty())
+  if (!heating.asks(box))
     return;
+  if (tip.empty())
+    tip.push_back({.label = std::string(title)});
   const std::optional<std::uint32_t> muted = VP_VIEW::role("muted");
   const std::string name = std::filesystem::path(heating.table).stem().generic_string();
+  const Heating::Listed *const listed = heating.listed(box);
+  if (!listed)
+    return tip.push_back({.label = std::format("{}: no row of it", name), .role = muted});
   tip.push_back({.label = listed->files == 1
                               ? name
                               : std::format("{} of {} files", name, listed->files),

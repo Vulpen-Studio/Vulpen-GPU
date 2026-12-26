@@ -196,9 +196,9 @@ struct Building {
   std::filesystem::path base;
   const VP_VIEW::GitStatus *git = nullptr; // a connection's; none for none
   bool extras = true; // what lies outside, and the files and folders named from a dot
-  // What its only param names, each as it is given, a box's name, and as a whole path;
+  // What its isolate param names, each as it is given, a box's name, and as a whole path;
   // none: every box shows.
-  std::vector<std::string> only;
+  std::vector<std::string> isolate;
 };
 
 // Whether a file or a folder shows, by its name: one named from a dot, as .github or
@@ -214,7 +214,7 @@ bool holds(std::string_view name, std::string_view node, char joins = '.') {
   return node == name || (node.starts_with(name) && node[name.size()] == joins);
 }
 
-// What only names, each as a whole path from the root, the top of the repository a
+// What isolate names, each as a whole path from the root, the top of the repository a
 // folder shown is in or a view's folder, and as it is given, a box's name.
 std::vector<std::string> named_of(std::vector<std::string> names,
                                   const std::filesystem::path &root) {
@@ -226,7 +226,7 @@ std::vector<std::string> named_of(std::vector<std::string> names,
   return named;
 }
 
-// Whether a box shows while only names some, by its name and its path: one named, one
+// Whether a box shows while isolate names some, by its name and its path: one named, one
 // holding what is named, as the folder a file named is in or the node a node named is
 // inside, so each level leads to it, and one inside what is named. The rest of the
 // level then lies outside, as the rest of the repository does: what a box shown uses
@@ -236,8 +236,8 @@ bool kept(const Building &building,
           const std::filesystem::path &path) {
   const std::string at = path.lexically_normal().generic_string();
   const char joins = building.folders ? '/' : '.';
-  return building.only.empty() ||
-         std::ranges::any_of(building.only, [&](std::string_view named) {
+  return building.isolate.empty() ||
+         std::ranges::any_of(building.isolate, [&](std::string_view named) {
            return holds(name, named, joins) || holds(named, name, joins) ||
                   (!at.empty() && (holds(at, named, '/') || holds(named, at, '/')));
          });
@@ -306,7 +306,7 @@ std::pair<std::size_t, std::string> shown(const Boxes &boxes,
       return {box, end.view() ? std::string(window_port) : end.port};
     return {box, std::format("{}.{}", end.node.substr(holder.size() + 1), end.port)};
   }
-  if (boxes.scope.empty() && building.only.empty())
+  if (boxes.scope.empty() && building.isolate.empty())
     return {no_box, {}};
   return {outside_box,
           end.view() ? std::format("{}.{}", end.node, window_port) : end.text()};
@@ -687,7 +687,7 @@ void top_boxes(Boxes &boxes, const Building &building, const VP::View &edited) {
 }
 
 // The strays' boxes: a file's, which opens it, and a folder's, named as a node inside the
-// scope would be, which only names by that name.
+// scope would be, which isolate names by that name.
 void stray_boxes(Boxes &boxes,
                  const Building &building,
                  const VP::View &edited,
@@ -774,14 +774,14 @@ Boxes boxes_of(const VP::View &edited,
                std::span<const VP::NodePort> ports,
                const VP_VIEW::GitStatus *git,
                bool extras,
-               std::vector<std::string> only) {
+               std::vector<std::string> isolate) {
   Boxes boxes;
   Building building{.folders = folders,
                     .parents = parents_of(flat, folders ? '/' : '.'),
                     .base = base,
                     .git = git,
                     .extras = extras,
-                    .only = std::move(only)};
+                    .isolate = std::move(isolate)};
   building.box_of_node.assign(flat.nodes.size(), no_box);
   for (std::size_t at = 0; at < flat.nodes.size(); ++at)
     building.nodes_in.emplace(flat.nodes[at].folder.generic_string(), at);
@@ -801,9 +801,9 @@ Boxes boxes_of(const VP::View &edited,
     stray_boxes(boxes, building, edited, strays);
   };
   level();
-  // A level holding nothing only names shows whole, as a person who went there asked.
-  if (boxes.boxes.empty() && !building.only.empty()) {
-    building.only.clear();
+  // A level holding nothing isolate names shows whole, as a person who went there asked.
+  if (boxes.boxes.empty() && !building.isolate.empty()) {
+    building.isolate.clear();
     level();
   }
   building.ports.resize(boxes.boxes.size());

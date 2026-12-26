@@ -55,7 +55,7 @@ void Graph::bind(VP::Bind &node) {
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   _extras = !node.sets("extras") || extras_of(node.param<std::string>("extras"));
-  _only = VP::unquoted(node.param<std::string>("only", ""));
+  _isolate = VP::unquoted(node.param<std::string>("isolate", ""));
   write_bar();
   _tab.bind(node);
   _here = &node.output<VP_VIEW::Place>("here");
@@ -67,17 +67,17 @@ void Graph::bind(VP::Bind &node) {
 }
 
 // The buttons along the graph's bottom, written as the node binds and anew only as what
-// two of them send changes, so a frame allocates nothing for them: only's names the
+// two of them send changes, so a frame allocates nothing for them: isolate's names the
 // boxes selected, and the table's its next column.
 void Graph::write_bar() {
   buttons(*_buttons, _layers, _view, _name);
   heat_buttons(*_buttons, _heating, _view, _name);
-  VP_VIEW::Item only = only_button(!_only.empty(),
-                                   joined_names(_level.selected_named()),
-                                   _level.shown(),
-                                   _view,
-                                   _name);
-  look_buttons(*_buttons, _manhattan, _extras, std::move(only), _view, _name);
+  VP_VIEW::Item isolate = isolate_button(!_isolate.empty(),
+                                         joined_names(_level.selected_named()),
+                                         _level.shown(),
+                                         _view,
+                                         _name);
+  look_buttons(*_buttons, _manhattan, _extras, std::move(isolate), _view, _name);
   _bar_selected.assign(_level.selection().begin(), _level.selection().end());
   _bar_read = _heating.read;
   _bar_stale = false;
@@ -175,7 +175,7 @@ void Graph::cook(VP::Cook &frame) {
   _now.changes = _relations->changes;
   _now.git = _git ? _git->changes : 0;
   _now.extras = _extras;
-  _now.only = _only;
+  _now.isolate = _isolate;
   if (_extras != _level.source().extras)
     keep_places(frame);
   if (!(_now == _level.source()))
@@ -426,13 +426,13 @@ void Graph::show(std::string_view name) {
 // and one still at home goes there again, as the relations arriving after its boxes may
 // widen it or order its columns anew. A folder always shows its own inside, as the
 // relations part reads a folder a level at a time; the paths past it are named from the
-// folder holding it, and a view's from its folder. What only names counts from the top
+// folder holding it, and a view's from its folder. What isolate names counts from the top
 // of the repository a folder shown is in, or from the view's folder, so the same words
 // name a unit in any work tree (RP02); the boxes it leaves show from home.
 void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *flat) {
   const std::string &folder = _now.folder;
   if (_inside != _level.source().inside || folder != _level.source().folder ||
-      _only != _level.source().only || _eye.kept())
+      _isolate != _level.source().isolate || _eye.kept())
     _eye.aim_again();
   _heating.stale();
   _hovered_curves.clear();
@@ -455,7 +455,7 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
                      _now.ports,
                      _git,
                      _extras,
-                     named_of(split_names(_only),
+                     named_of(split_names(_isolate),
                               folder.empty() ? base : std::filesystem::path(_now.top)));
   }
   _level.build(_now, std::move(boxes), std::move(base));

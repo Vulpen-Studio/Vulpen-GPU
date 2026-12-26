@@ -127,38 +127,40 @@ VP_VIEW::Item yes_button(std::string_view param,
           .current = yes};
 }
 
-// only's button: lit while the graph shows the boxes its only param names alone, whose
+// isolate's button: lit while the graph shows the boxes its isolate param names alone,
+// whose
 // press unsets it, so every box shows again; else its press shows the boxes selected
 // alone, by the line that names them; with none selected it is stuck, and its press
 // asks the view shown what is selected, which says so.
-VP_VIEW::Item only_button(bool only,
-                          std::string_view selected,
-                          std::string_view shown,
-                          std::string_view view,
-                          std::string_view node) {
-  return {.label = "only",
-          .command = only ? std::format("{}: param unset {} only", view, node)
-                     : selected.empty()
-                         ? std::format("{}: selected", shown)
-                         : std::format("{}: param set {} only {}", view, node, selected),
-          .current = only,
-          .stuck = !only && selected.empty()};
+VP_VIEW::Item isolate_button(bool isolated,
+                             std::string_view selected,
+                             std::string_view shown,
+                             std::string_view view,
+                             std::string_view node) {
+  return {.label = "isolate",
+          .command =
+              isolated ? std::format("{}: param unset {} isolate", view, node)
+              : selected.empty()
+                  ? std::format("{}: selected", shown)
+                  : std::format("{}: param set {} isolate {}", view, node, selected),
+          .current = isolated,
+          .stuck = !isolated && selected.empty()};
 }
 
 // After a divider, manhattan's button, lit while the curves turn in their lanes, and
 // extras', lit while what lies outside the level and the files and folders named from
-// a dot show; only's; and beside them the one whose press lays the boxes shown out
+// a dot show; isolate's; and beside them the one whose press lays the boxes shown out
 // anew, as the graph alone would.
 void look_buttons(VP_VIEW::Items &items,
                   bool manhattan,
                   bool extras,
-                  VP_VIEW::Item only,
+                  VP_VIEW::Item isolate,
                   std::string_view view,
                   std::string_view node) {
   items.push_back({});
   items.push_back(yes_button("manhattan", manhattan, view, node));
   items.push_back(yes_button("extras", extras, view, node));
-  items.push_back(std::move(only));
+  items.push_back(std::move(isolate));
   items.push_back({.label = "arrange", .command = std::format("{}: arrange", view)});
 }
 
