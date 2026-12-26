@@ -661,7 +661,7 @@ void cases(Bench &bench) {
          "~.graph2-panel; panel close ~.graph2-panel"},
         {"split off at each side",
          "panel move ~.graph-panel ~.graph-panel left; panel move ~.graph-panel "
-         "~.graph-panel top 0.3; panel move ~.graph2-panel ~.graph2-panel bottom; panel "
+         "~.graph-panel top 0.4; panel move ~.graph2-panel ~.graph2-panel bottom; panel "
          "lines ~.graph-panel"},
         {"merged into its first, and out again",
          "panel move ~.graph-panel ~.graph-panel right; panel move ~.graph2-panel "
@@ -717,7 +717,7 @@ void cases(Bench &bench) {
          "param set ~.terminal.command-line chats 1,2; ai #1; panel move "
          "~.terminal-panel ~.terminal-panel right; param unset ~.terminal2.command-line "
          "chats"},
-        {"ten, and no more",
+        {"as many as have room for a prompt, and no more",
          "nine times panel move ~.terminal-panel ~.terminal-panel right; panel move "
          "~.terminal-panel ~.terminal-panel right"},
         {"merged the other way round",

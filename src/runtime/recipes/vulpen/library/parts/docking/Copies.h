@@ -431,6 +431,34 @@ std::string add_editor(Edit &edit,
   return text.node;
 }
 
+// A copy beside the panel it splits needs room to be read in, as a terminal its prompt
+// and a word after it: one split again and again would leave panels no wider than a
+// letter. A copy joining its panel as a tab takes none, and a docking no room has laid
+// out yet has none to measure.
+constexpr glm::uvec2 least_copy{20, 4};
+void check_room(const Edit &edit, const std::string &panel, std::string_view side) {
+  const Desk &desk = edit.desk;
+  if (side == middle || desk.docks_area.extent.x == 0 || desk.docks_area.extent.y == 0)
+    return;
+  const glm::length_t along = side == "left" || side == "right" ? 0 : 1;
+  const VP_VIEW::Rect area =
+      area_of(edit.view(), panel + std::string(bar_node), desk.docks_area, cut_written);
+  const auto room = static_cast<std::uint32_t>(static_cast<float>(area.extent[along]) *
+                                               edit.share.value_or(even)) /
+                    desk.font->font.cell[along];
+  if (room < least_copy[along])
+    throw std::runtime_error(
+        std::format("{} has no room for one more at its {}: it would be {} {} {}, and {} "
+                    "is the least it can be read in; widen the panel or the window, or "
+                    "close one first",
+                    panel,
+                    side,
+                    room,
+                    along == 0 ? "letters" : "rows",
+                    along == 0 ? "wide" : "tall",
+                    least_copy[along]));
+}
+
 // A graph splits beside itself into a copy showing what it shows from where it is, in
 // a panel of its own at the side given, or in the middle as a tab of its own panel. It
 // brings no terminal, so the desk keeps one terminal tab.
@@ -445,6 +473,7 @@ void split(Edit &edit,
         std::format("{} seats {} graphs at most; panel close takes an added one away",
                     edit.desk.nested() ? "a desk" : "a view",
                     most_graphs));
+  check_room(edit, panel, side);
   const Copy copy =
       add_copy(edit, graph, graphs_port, edit.desk.graphs->back()->name(), true);
   seat_or_join(edit, copy.content, panel, panel, side);
@@ -491,6 +520,7 @@ void split_terminal(Edit &edit,
                     const VP_VIEW::Terminal &terminal,
                     const std::string &panel,
                     std::string_view side) {
+  check_room(edit, panel, side);
   const bool alone = holds_chats_alone(edit.view(), terminal);
   const std::string took = add_terminal(edit, terminal, panel, panel, side);
   if (alone)
