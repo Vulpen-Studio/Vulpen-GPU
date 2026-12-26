@@ -520,6 +520,14 @@ bool Text::focused() const {
 void Text::point(VP::Cook &frame, const Grid &grid) {
   Document *const document =
       _documents.empty() || grid.rows == 0 ? nullptr : &_documents[_shown];
+  // A button let go lets go of every bar, those of a file no longer shown or of a panel
+  // hidden since the press too, so none is held still as its file shows again.
+  const auto let_go = [&] {
+    for (Document &each : _documents) {
+      each.scroll.release();
+      each.columns.release();
+    }
+  };
   for (const VP::Event &event : frame.input().events()) {
     const bool inside = VP_VIEW::contains(*_area, _pointer);
     if (event.kind == VP::Event::Kind::pointer) {
@@ -533,10 +541,8 @@ void Text::point(VP::Cook &frame, const Grid &grid) {
         _follow = true;
       }
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
-      if (document && !event.down) {
-        document->scroll.release();
-        document->columns.release();
-      }
+      if (!event.down)
+        let_go();
       if (event.down && inside && document &&
           (document->scroll.press(_pointer, document->scroll.track(*_area)) ||
            document->columns.press(_pointer, document->columns.track(*_area))))
