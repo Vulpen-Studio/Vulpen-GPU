@@ -111,12 +111,19 @@ param set meter size 960,540
 <a id="change"></a>
 ## Change them while they run
 
-![The ide: the file tree beside the graph of life, one of its boxes showing rows of its shader; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
-*`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, the graph, a terminal, `ai` and the project running. Double-click a file in the tree or in the graph to open it in the editor, and change it while the project runs.*
+<picture>
+  <source srcset="docs/images/change.avif" type="image/avif" />
+  <img src="docs/images/change.png" alt="Life's lamp shader in the editor beside life running, the terminal under them" width="100%" />
+</picture>
+
+*Animated: the `1.0` in life's `Lamp.comp` becomes `0.2` and is saved. The light dims while the cells live on; undo and a second save bring it back. A save takes a second or two to build, shortened here.*
 
 - **Real-time edits.** Save C++ or GLSL while the project runs, and it swaps in.
 - **Fractal development.** Develop Vulpen itself the way you develop your project: in Vulpen, while it runs.
 - **Agent optimized.** Text commands with one-line answers, headless runs and a quick check make building with coding agents fast, as [`AGENTS.md`](AGENTS.md) shows. In the terminal, `ai` asks [Claude Code](#claude-in-the-terminal) on your own login.
+
+![The ide: the file tree beside the graph of life, one of its boxes showing rows of its shader; under them the terminal, a conversation with Claude Code and the project running](docs/images/ide.png)
+*`./run.sh`, or `.\run.ps1` on Windows, opens the ide: a file tree, the graph, a terminal, `ai` and the project running. Double-click a file in the tree or in the graph to open it in the editor, and change it while the project runs.*
 
 <details>
 <summary><b>Fractal development</b></summary>

@@ -17,13 +17,19 @@ writes them anew.
 
 With --hero-avif, run by hand, it records the hero's animation instead: the hero scene
 as it moves, frame by frame, encoded by ffmpeg into docs/images/hero.avif. With
---by-hand, it takes instead the pictures no build takes, whose bytes differ from run to
-run, as what each node costs; run it on lavapipe (VK_DRIVER_FILES), as the build would.
+--change-avif, by hand too, it records a shader edited and saved while its project runs
+into docs/images/change.avif, and its first frame into change.png. Only a live build
+swaps a saved shader in, and it builds the tree it stands in, so that run builds the copy
+and takes no binary. With --by-hand, it takes instead the pictures no build takes, whose
+bytes differ from run to run, as what each node costs; run it on lavapipe
+(VK_DRIVER_FILES), as the build would.
 
 Usage: python3 src/tools/update-readme-images.py [--binary PATH [--hero-avif | --by-hand]]
+       python3 src/tools/update-readme-images.py --change-avif
 """
 import argparse
 import itertools
+import os
 import shutil
 import struct
 import subprocess
@@ -61,11 +67,13 @@ class Run:
     scene before left the ide. A scene's last lines given as one, a tuple, run in the
     picture's own frame: a key among them is then as many frames before the picture on
     every machine, where lines sent one by one are as many apart as the machine draws
-    meanwhile (C01)."""
+    meanwhile (C01). A recording's beats are lines sent while it records, each frame's by
+    how many frames came before it."""
     scenes: dict[str, list[str | tuple[str, ...]]]
     size: str = "1920x1080"
     theme: Path | None = None  # from ROOT
     files: dict[str, str] = field(default_factory=dict)
+    beats: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -283,6 +291,63 @@ def typing(name: str, first: list[str], lines: list[str],
         delays.append(ANSWERED_MS)
     delays[answers[held]] = HELD_MS
     return scenes, tuple(delays)
+
+
+# A shader changed while its project runs, docs/images/change.avif, which the README shows
+# over its first frame, change.png: life's lamp in the editor beside life, the terminal
+# under them. A hand selects the 1.0 that sets bright, types 0.2 and saves, and the light
+# dims; then control+z takes each stroke back and a save brings the light again. The cells
+# live on all the while, so at the end the terminal is cleared and engine seed typed, which
+# starts them again as far before the loop's end as it was typed before the first frame:
+# the end meets the start. The lamp's own swell is held, so the light changes by
+# the saves alone. The build between a save and its swap takes as long as it takes, while
+# a recording's time counts frames, so the picture shows that wait shorter than it is, and
+# the README says so. Taken by hand, as the frame a swap lands in differs from run to run.
+CHANGE_RATE = 30              # frames a second
+CHANGE_FRAMES = 14 * CHANGE_RATE
+CHANGE_CRF = 38               # about 2 MB, the text still sharp
+STROKE_FRAMES = 4             # from a key to the next, as STROKE_MS
+OLD, NEW = "1.0", "0.2"
+SAVE = ("control", "s")
+SEED = "engine seed"
+MAIN_ROWS = 5                 # turns of the wheel from the file's top to all of main in view
+SEED_FRAME = 290              # its first stroke's
+SEEDED_FRAME = SEED_FRAME + (len(strokes(SEED)) + 2) * STROKE_FRAMES  # its enter's
+
+
+def hits(first: int, *chords: tuple[str, ...]) -> dict[int, tuple[str, ...]]:
+    """Chords pressed one after another from a frame on, each let go the frame after."""
+    beats: dict[int, tuple[str, ...]] = {}
+    for at, chord in enumerate(chords):
+        frame = first + at * STROKE_FRAMES
+        beats[frame] = tuple(f"input key down {key}" for key in chord)
+        beats[frame + 1] = tuple(f"input key up {key}" for key in reversed(chord))
+    return beats
+
+
+def texts(first: int, text: str) -> dict[int, tuple[str, ...]]:
+    """A text typed from a frame on, a stroke at a time."""
+    return {first + at * STROKE_FRAMES: (f"input text {stroke}",)
+            for at, stroke in enumerate(strokes(text))}
+
+
+CHANGE = Run({"change": [
+    SHORT_WAIT, "view load life", LIFE_AT_REST, "open Lamp.comp",
+    *panels("hide", "graph", "tree", desk=LIFE),
+    *ratio("top", 0.44, LIFE), *ratio("dock", 0.7, LIFE), *zoom(10),
+    "ide: param unset ide.panes interact", *pause(5), *scroll(1380, 410, 3, 1920),
+    "ide: param set ide.panes interact yes",
+    f"ide: focus {LIFE}.editor.text", f"ide: find {OLD}", "input key down right",
+    "input key up right", *scroll(400, 400, 10, 1920), *scroll(400, 400, -MAIN_ROWS, 1920),
+    f"ide: focus {LIFE}.terminal.command-line", *CLEAR, f"input text {SEED}",
+    f": param set cli.snapshot wait {CHANGE_FRAMES - SEEDED_FRAME}",
+    ("input key down enter",)]},
+    beats={1: ("input key up enter",), 20: (f"ide: focus {LIFE}.editor.text",),
+           **hits(36, *[("shift", "left")] * len(OLD)), **texts(60, NEW), **hits(90, SAVE),
+           **hits(210, *[("control", "z")] * len(NEW)), **hits(236, SAVE),
+           **hits(256, ("right",)), 270: (f"ide: focus {LIFE}.terminal.command-line",),
+           **hits(278, ("control", "l")), **texts(SEED_FRAME, SEED),
+           **hits(SEEDED_FRAME, ("enter",))})
 
 
 # A value changed by hand in the editor, and taken back: the caret after it, shift and left
@@ -553,6 +618,22 @@ def copy_tree(into: Path) -> None:
     (into / ".git").mkdir()
 
 
+def built(tree: Path) -> Path:
+    """The live preset's vulpen, built in a copy of the repository with the project the
+    change is shown on. The copy holds no history to stamp a commit from, so it names its
+    commit as a source download does."""
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
+                            capture_output=True, text=True).stdout
+    (tree / "src/runtime/cmake/archive-commit.txt").write_text(commit, encoding="utf-8")
+    for command in (["cmake", "--preset", "live"],
+                    ["cmake", "--build", "--preset", "live", "--parallel",
+                     f"{os.cpu_count()}", "--target", "vulpen", "vulpen_view_life"]):
+        done = subprocess.run(command, cwd=tree, capture_output=True, text=True)
+        if done.returncode != 0:
+            sys.exit(f"{' '.join(command)} failed:\n{done.stdout}{done.stderr}")
+    return tree / "out/build/live/vulpen"
+
+
 def recorded(picture: Path, frames: int) -> str:
     """The files the snapshot part records a picture into, as a printf pattern: its name,
     then each frame's number from 1, as wide as the count."""
@@ -561,8 +642,9 @@ def recorded(picture: Path, frames: int) -> str:
 
 # The copy is the run's working folder, and what the run writes for this script stays in
 # the folder holding it, out of the graph of the repository. With frames above 1, each
-# scene is recorded: that many frames in a row, into the files recorded() names.
-def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]:
+# scene is recorded: that many frames in a row, into the files recorded() names. With no
+# binary, the copy's own is built, which swaps in what the run saves.
+def take(binary: Path | None, run: Run, into: Path, frames: int = 1) -> dict[str, Path]:
     tree = into / NAME
     copy_tree(tree)
     if run.theme:
@@ -571,7 +653,7 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
         (tree / path).parent.mkdir(parents=True, exist_ok=True)
         (tree / path).write_text(text, encoding="utf-8")
     files = {name: into / f"{name}.png" for name in run.scenes}
-    vulpen = Live(binary, cli(into / "setup.txt", SETUP, run.size), cwd=tree,
+    vulpen = Live(binary or built(tree), cli(into / "setup.txt", SETUP, run.size), cwd=tree,
                   timeout=TIMEOUT_S)
     try:
         # The desks part adds the ide's desk in the first frame, built for the next: a
@@ -588,10 +670,12 @@ def take(binary: Path, run: Run, into: Path, frames: int = 1) -> dict[str, Path]
                 vulpen.send(line, frames=FRAMES_A_LINE)
             vulpen.type(*together, f": param set cli.snapshot file {files[name]}")
             # A frame at a time, so each waits TIMEOUT_S at most, however long it records.
-            for file in ([files[name]] if frames == 1 else
-                         [Path(recorded(files[name], frames) % count)
-                          for count in range(1, frames + 1)]):
+            for came, file in enumerate([files[name]] if frames == 1 else
+                                        [Path(recorded(files[name], frames) % count)
+                                         for count in range(1, frames + 1)], 1):
                 vulpen.wait(file.exists)
+                if came in run.beats:
+                    vulpen.type(*run.beats[came])
     except Ended as why:
         sys.exit(f"{why}:\n" + "\n".join(vulpen.tail()))
     # The scenes hold ray-cubes still by params no view save keeps, which plain quit
@@ -814,26 +898,35 @@ def save(image: Path, data: bytes) -> None:
     print(f"wrote {image.relative_to(ROOT).as_posix()}")
 
 
-def avif(picture: Path, into: Path) -> bytes:
+def avif(picture: Path, into: Path, rate: int, frames: int, crf: int) -> bytes:
     """The recorded frames as an animated AVIF that loops: in 10 bits, as AV1 smooths a
     night sky into bands in 8, and with one key frame, as each redraws the water's grain."""
     if shutil.which("ffmpeg") is None:
-        sys.exit("--hero-avif needs ffmpeg, built with SVT-AV1 (libsvtav1), on the PATH")
-    out = into / "hero.avif"
+        sys.exit("an AVIF needs ffmpeg, built with SVT-AV1 (libsvtav1), on the PATH")
+    out = into / "loop.avif"
     encoded = subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y",
-         "-framerate", f"{LOOP_RATE}", "-i", recorded(picture, LOOP_FRAMES),
+         "-framerate", f"{rate}", "-i", recorded(picture, frames),
          "-pix_fmt", "yuv420p10le", "-c:v", "libsvtav1", "-preset", f"{AV1_PRESET}",
-         "-crf", f"{AV1_CRF}", "-g", f"{LOOP_FRAMES}", "-loop", "0", out], capture_output=True, text=True)
+         "-crf", f"{crf}", "-g", f"{frames}", "-loop", "0", out], capture_output=True, text=True)
     if encoded.returncode != 0:
-        sys.exit(f"ffmpeg could not encode the hero's loop:\n{encoded.stderr}")
+        sys.exit(f"ffmpeg could not encode the loop:\n{encoded.stderr}")
     return out.read_bytes()
 
 
 def write_hero_avif(binary: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="vulpen-images-") as folder:
         picture = take(binary, Run(HERO_LOOP, size=WIDE), Path(folder), LOOP_FRAMES)["hero"]
-        save(IMAGES / "hero.avif", avif(picture, Path(folder)))
+        save(IMAGES / "hero.avif", avif(picture, Path(folder), LOOP_RATE, LOOP_FRAMES, AV1_CRF))
+
+
+def write_change_avif() -> None:
+    with tempfile.TemporaryDirectory(prefix="vulpen-images-") as folder:
+        picture = take(None, CHANGE, Path(folder), CHANGE_FRAMES)["change"]
+        save(IMAGES / "change.avif",
+             avif(picture, Path(folder), CHANGE_RATE, CHANGE_FRAMES, CHANGE_CRF))
+        save(IMAGES / "change.png",
+             Path(recorded(picture, CHANGE_FRAMES) % 1).read_bytes())
 
 
 def main() -> None:
@@ -842,13 +935,19 @@ def main() -> None:
     parser.add_argument("--hero-avif", action="store_true",
                         help="record the hero's animation into docs/images/hero.avif, by "
                              "hand, in place of the pictures: needs ffmpeg with SVT-AV1")
+    parser.add_argument("--change-avif", action="store_true",
+                        help="record a shader changed while its project runs into "
+                             "docs/images/change.avif, by hand, on a copy it builds: "
+                             "needs ffmpeg with SVT-AV1")
     parser.add_argument("--by-hand", action="store_true",
                         help="take the pictures whose bytes differ from run to run, by "
                              "hand, in place of the others")
     arguments = parser.parse_args()
     if (arguments.hero_avif or arguments.by_hand) and not arguments.binary:
         parser.error("--hero-avif and --by-hand take with the vulpen --binary names")
-    if arguments.hero_avif:
+    if arguments.change_avif:
+        write_change_avif()
+    elif arguments.hero_avif:
         write_hero_avif(arguments.binary.resolve())
     elif arguments.by_hand:
         write(arguments.binary.resolve(), BY_HAND)
