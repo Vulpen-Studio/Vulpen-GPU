@@ -75,7 +75,7 @@ a tab with a mark another joins -> shown [(0,0)+(56,20), (56,0)+(40,20)]; marks 
 edit and run toggling, a divider, gpu -> shown [(0,0)+(48,20), (48,0)+(40,20), (94,3)+(1,14), (100,0)+(40,20)]; marks [(0,0)+(0,0), (0,0)+(0,0), (0,0)+(0,0), (0,0)+(0,0)]; current (100,0)+(40,20); rects (0,0)+(400,20) panel; (0,0)+(48,20) accent; (48,0)+(40,20) panel; (94,3)+(1,14) border; (100,0)+(40,20) number; labels (8,2)+(32,16) background "edit"; (56,2)+(24,16) muted "run"; (108,2)+(24,16) background "gpu"; 10 characters
 end 10, the second tab's mark past the strip -> shown [(16,0)+(168,20), (202,0)+(0,0)]; marks [(0,0)+(0,0), (0,0)+(0,0)]; current (0,0)+(0,0); rects (0,0)+(280,20) panel; (16,0)+(168,20) panel; (202,0)+(0,0) panel; labels (24,2)+(160,16) muted "abcdefghijklmnopqrst"; (4,2)+(8,16) muted "<"; (188,2)+(8,16) text ">"; 22 characters
 end past the place -> shown [(0,0)+(0,0)]; marks [(0,0)+(0,0)]; current (0,0)+(0,0); rects (0,0)+(400,20) panel; (0,0)+(0,0) panel; labels 0 characters
-two tabs, the second current with a mark -> shown [(0,0)+(40,20), (42,0)+(56,20)]; marks [(0,0)+(0,0), (82,0)+(8,20)]; current (42,0)+(56,20); rects (0,0)+(400,20) panel; (0,0)+(40,20) panel; (42,0)+(56,20) background; labels (8,2)+(24,16) muted "one"; (50,2)+(24,16) text "two"; (82,2)+(8,16) muted "x"; 7 characters
+two tabs, the second current with a mark -> shown [(0,0)+(40,20), (42,0)+(56,20)]; marks [(0,0)+(0,0), (82,0)+(16,20)]; current (42,0)+(56,20); rects (0,0)+(400,20) panel; (0,0)+(40,20) panel; (42,0)+(56,20) background; labels (8,2)+(24,16) muted "one"; (50,2)+(24,16) text "two"; (82,2)+(8,16) muted "x"; 7 characters
 
 ## List.cpp/List::stacked
 70 Items, room for all -> 64 shown, 2 rects

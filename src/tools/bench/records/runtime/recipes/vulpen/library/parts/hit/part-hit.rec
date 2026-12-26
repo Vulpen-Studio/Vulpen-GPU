@@ -40,7 +40,8 @@ dragged onto b -> sent []
 let go -> sent []
 let go off them -> sent []
 on further, off them still -> sent []
-on to 15 pixels from the press -> sent ["desk grab a"]
+on to 15 pixels from the press -> sent []
+on to 17 pixels from the press -> sent ["desk grab a"]
 pulled off every tab -> sent ["desk grab a"]
 
 ## Hit.cpp/Hit::press, a double click

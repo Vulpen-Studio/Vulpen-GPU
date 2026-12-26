@@ -291,10 +291,12 @@ class List final : public VP::Operator {
       tab.offset.x += run.shows.offset.x - (at < tail ? 0 : tail_from) -
                       static_cast<std::int32_t>(std::lround(run.pan));
       _shown->push_back(within(tab, run.shows));
-      // The mark's cell is the last before the tab's right padding.
+      // The mark's cell is the last before the tab's right padding, which a press takes
+      // for the mark too, as one cell alone is a small thing to hit.
+      const std::int32_t mark_wide = (joins(at + 1) ? 1 : 2) * across;
       const VP_VIEW::Rect mark{
-          .offset = {right_of(tab) - (joins(at + 1) ? 1 : 2) * across, tab.offset.y},
-          .extent = {cell.x, place.extent.y}};
+          .offset = {right_of(tab) - mark_wide, tab.offset.y},
+          .extent = {static_cast<std::uint32_t>(mark_wide), place.extent.y}};
       const VP_VIEW::Item &item = (*_items)[at];
       _marks->push_back(item.close.empty() ||
                                 within(mark, run.shows).extent != mark.extent

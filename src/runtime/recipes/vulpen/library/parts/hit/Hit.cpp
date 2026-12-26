@@ -21,7 +21,10 @@ namespace {
 // "And Jesus, immediately knowing in himself that virtue had gone out of him, turned him
 // about in the press, and said, Who touched my clothes?" Mark 5:30
 
-constexpr float drag_from = 8.0f; // pixels the pointer goes from a press before it drags
+// Pixels the pointer goes from a press before it drags, so a hand that moves as it
+// presses still presses the button; a hit and the docking-pointer part count alike, as a
+// strip's tab is a button to one and its panel's grip to the other.
+constexpr float drag_from = 16.0f;
 
 // Finds the Rect under the pointer, and a press there sends the command of the Item
 // shown in it: rects[i] is where items[i] shows, as a list hands them on; a press on its

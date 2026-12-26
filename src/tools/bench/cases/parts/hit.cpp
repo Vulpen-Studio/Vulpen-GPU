@@ -249,6 +249,7 @@ void cases(Bench &bench) {
     step({pointer({10, 15}), left(true), pointer({10, 22})},
          "a pressed and pulled off the strip 7 pixels");
     step({pointer({10, 30})}, "on to 15 pixels from the press");
+    step({pointer({10, 32})}, "on to 17 pixels from the press");
     step({left(false)}, "let go");
     step({pointer({40, 10}), left(true), pointer({40, 40}), left(false)},
          "a's close mark pressed and pulled off");

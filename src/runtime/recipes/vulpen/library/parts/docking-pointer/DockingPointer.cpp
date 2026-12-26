@@ -32,7 +32,10 @@ constexpr float middle_from = 0.25f;
 // How near an edge of the docks' area, in rows of text, a drop goes beside the outermost
 // dock, so beside every panel at that side, rather than beside the panel there.
 constexpr std::uint32_t edge_rows = 2;
-constexpr float drag_from = 8.0f; // pixels the pointer goes from a press before it drags
+// Pixels the pointer goes from a press before it drags, so a hand that moves as it
+// presses still presses the button; a hit and the docking-pointer part count alike, as a
+// strip's tab is a button to one and its panel's grip to the other.
+constexpr float drag_from = 16.0f;
 // The pointer at rest over a mark this long, 0.8 s at the run's default 60 a second,
 // counted in frames, so a replay shows it alike (C01), has the line a press there sends
 // shown below the mark, as a strip's tabs show theirs.
