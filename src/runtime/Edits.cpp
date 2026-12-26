@@ -817,12 +817,13 @@ constexpr std::array edits{
          "one, letting go of the connections that take its window; its files stay; "
          "refused while a node of it holds work, "
          "as an editor's changes, as quit is, or a project's files differ from its last "
-         "view save",
+         "view save; it warns once that the view runs, and the same line again closes it",
          view_close,
          view_closed},
     Edit{"view close force [<view>]",
-         "stops hosting a view as view close does, even while a node of it holds work, a "
-         "project's files put back first as its last view save, or its load, left them",
+         "stops hosting a view as view close does, with no warning, even while a node of "
+         "it holds work, a project's files put back first as its last view save, or its "
+         "load, left them",
          view_close,
          view_put_back},
 };
@@ -1513,7 +1514,7 @@ void Edits::let_go(std::string_view view, bool force) {
          joined(held, "\n"));
   const std::vector<std::string> changed = _views.unkept(view);
   if (changed.empty())
-    return;
+    return warn(view);
   std::string named;
   for (const std::string &file :
        std::span(changed).first(std::min(changed.size(), named_most)))
@@ -1526,6 +1527,25 @@ void Edits::let_go(std::string_view view, bool force) {
        "back",
        view,
        named);
+}
+
+// Any view running, shown or not, warns once before it closes, with the same words
+// whichever it is, as a slip on a key or a tab's mark would end it (A02): the same line
+// again, with nothing saved, closed or changed since, closes it, as the window's close
+// button ends a run. A script or a replay, which cannot ask again, closes it at once.
+void Edits::warn(std::string_view view) {
+  const std::size_t kept = _port.session().size();
+  if (!_port.asks_again() || (_warned == view && _warned_at == kept)) {
+    _warned.clear();
+    return;
+  }
+  _warned = view;
+  _warned_at = kept;
+  fail("{} is running, and view close {} ends it: the same line again closes it, as "
+       "view close force {} does at once",
+       view,
+       view,
+       view);
 }
 
 } // namespace VP

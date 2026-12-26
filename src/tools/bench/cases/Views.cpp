@@ -482,6 +482,7 @@ void cases(Bench &bench) {
             {"view add tri ../triangle/view.vlp",
              "view switch tri",
              "view close",
+             "view close",
              "view list",
              "undo",
              "view list",
@@ -765,6 +766,7 @@ void cases(Bench &bench) {
             "#aside",
             "view close raster",
             "view close force raster",
+            "view close tc",
             "view close tc"},
            Level::warn);
   });
@@ -793,7 +795,8 @@ void cases(Bench &bench) {
   });
   // view close refuses while a node of the view, or of a view it hosts however deep,
   // holds work, naming each hold (Edits::let_go); the hold of a view that does not go
-  // with it, beside it or its host, keeps no close back.
+  // with it, beside it or its host, keeps no close back: it warns once that the view
+  // runs, as each close does, and the same line again closes it.
   bench.check("Views.cpp/frames, view close while a node holds work", [](Rows &rows) {
     framed(rows,
            {},
@@ -802,9 +805,11 @@ void cases(Bench &bench) {
             "view add tc ../triangle-compute/view.vlp",
             "#hold inner/editor a.txt",
             "view close tc",
+            "view close tc",
             "#hold inner/editor a.txt",
             "view close raster",
             "#hold raster/editor b.txt",
+            "view close inner",
             "view close inner",
             "#hold raster/editor b.txt",
             "view close raster",
@@ -872,6 +877,8 @@ void cases(Bench &bench) {
             "view add tc ../triangle-compute/view.vlp",
             "view switch raster",
             "tc: view close",
+            "tc: view close",
+            "view close",
             "view close"});
   });
   // A live build's reload: the view the build tree mirrors by the name given, its
@@ -951,6 +958,7 @@ void cases(Bench &bench) {
            {},
            {"view add raster ../triangle/view.vlp",
             "view close raster",
+            "view close raster",
             broken,
             "undo",
             reads,
@@ -1002,6 +1010,7 @@ void cases(Bench &bench) {
             "#read panel/b/first",
             "#pictured",
             "view close raster",
+            "view close raster",
             "#pictured",
             "view add part ../recipes/vulpen/library/parts/join/view.vlp",
             "#pictured"},
@@ -1042,6 +1051,7 @@ void cases(Bench &bench) {
             "#image tc rc/tone.picture, raster rc/tone.picture, tc rc/tone.picture",
             "#image tc rc/tone.picture, raster rc/tone.picture",
             "#image rc rc/tone.picture, tc nothere/tone.picture",
+            "view close rc",
             "view close rc",
             "#image tc rc/tone.picture"});
   });

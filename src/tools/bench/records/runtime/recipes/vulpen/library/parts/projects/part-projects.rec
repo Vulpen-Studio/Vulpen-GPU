@@ -5,7 +5,7 @@ command view export <folder>: saves the view, writes it into a folder with the s
 command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes
 command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's, named for the repository; an app's name, as ide, hosts the app beside the projects again
 command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from the folder the prompt shows, with none project1 on, the first free, and saves its view.vlp
-command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's
+command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's; one that runs warns once, and the same line again removes it
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
 command view save as [<name>]: copies the view, its edits too, into a new project, with no name the view's numbered on, as wave2, and works on the copy; the view's own files stay as last saved
 
@@ -81,7 +81,9 @@ empty, holding no view -> sent []; throws runtime_error: "no project is named em
 gone -> sent []; throws runtime_error: "no project is named gone: <here>/projects/gone holds no view.vlp"
 triangle, a group's -> sent ["remove force <here>/projects/triangles/triangle/"]; answered ["removed"]
 wave, a view of that name hosted from elsewhere -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
-wave, hosted -> sent [": view close force wave", "remove force <here>/projects/wave/"]; answered ["removed"]
+wave, hosted -> sent []; throws runtime_error: "wave is running, and view remove wave ends it and moves its folder into the trash: the same line again removes it"
+wave, hosted, again -> sent [": view close force wave", "remove force <here>/projects/wave/"]; answered ["removed"]
+wave, hosted, once a line changed something -> sent []; throws runtime_error: "wave is running, and view remove wave ends it and moves its folder into the trash: the same line again removes it"
 wave, not hosted -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
 
 ## Projects.cpp/Projects::rename

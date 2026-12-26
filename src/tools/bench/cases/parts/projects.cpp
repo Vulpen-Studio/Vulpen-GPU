@@ -359,9 +359,11 @@ void cases(Bench &bench) {
   });
 
   // By a project's name alone: closed first where it is hosted, then deleted by the files
-  // part's line, whose answer it gives; refused for a path or a name no project has.
+  // part's line, whose answer it gives; refused for a path or a name no project has, and
+  // once for one that runs, till the same line comes again with nothing changed since.
   bench.check("Projects.cpp/Projects::remove", [](Rows &rows) {
     Framed frame(rows);
+    frame.commands.steps = 0;
     const auto removing = [&](std::string_view what, std::string name) {
       rows.row(
           std::format("{} -> {}", what, frame.ran(removed, {std::move(name)}, rows)));
@@ -373,6 +375,9 @@ void cases(Bench &bench) {
     removing("empty, holding no view", "empty");
     frame.host("wave", frame.place / "projects" / "wave");
     removing("wave, hosted", "wave");
+    frame.commands.steps = 1;
+    removing("wave, hosted, once a line changed something", "wave");
+    removing("wave, hosted, again", "wave");
     frame.hosted["wave"].file = frame.place / "elsewhere" / "view.vlp";
     removing("wave, a view of that name hosted from elsewhere", "wave");
   });

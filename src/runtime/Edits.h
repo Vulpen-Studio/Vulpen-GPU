@@ -58,10 +58,14 @@ public:
 private:
   void command(Call &call) override;
   void let_go(std::string_view view, bool force);
+  void warn(std::string_view view);
 
   Commands &_port; // which says where each edit comes from, and its view
   ViewLookup &_views;
   std::vector<Command> _commands; // one per edit, in the order they register
+  // The view the last view close warned of, and what the session had kept then.
+  std::string _warned;
+  std::size_t _warned_at = 0;
 };
 
 } // namespace VP

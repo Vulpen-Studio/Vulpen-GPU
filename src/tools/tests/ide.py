@@ -827,7 +827,9 @@ def deletes(wave: Path) -> tuple[list[str], list[str]]:
             [f"{wave.name}: select probe inner",  # as a script selects
              f"{wave.name}: info",  # the node and the view selected, under their headers
              f"focus {own}.graph.graph",
-             "input key down delete"])  # probe goes, and the connection it reads; inner closes
+             "input key down delete",  # probe goes, and the connection it reads
+            "input key up delete",
+            "input key down delete"])  # inner closes, as the first warned that it runs
 
 
 def numbers(text: str) -> dict[str, list[float]]:

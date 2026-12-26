@@ -888,6 +888,7 @@ std::string Commands::send_typed(std::string_view line, std::string_view folder)
 }
 
 std::string Commands::send_piped(std::string_view line, std::string_view folder) {
+  const Restore piped(_piped, true);
   std::string answered = answer(line, folder, true);
   if (_refused && !_refused_piped)
     _refused_piped = std::string(line);
@@ -1194,6 +1195,10 @@ std::string Commands::where() const {
     return {};
   return std::format(
       "{}:{}", _sourcing.back().file.filename().string(), _sourcing.back().line);
+}
+
+bool Commands::asks_again() const {
+  return _depth == 1 && _sourcing.empty() && !_piped && !_replaying;
 }
 
 void Commands::command(Call &call) {

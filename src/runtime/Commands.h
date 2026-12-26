@@ -314,6 +314,9 @@ public:
   void changes(std::string_view view);
   // The file and line running, as `script.txt:7`; empty for a line typed or sent.
   std::string where() const;
+  // Whether the line running can be asked for again, as one a person typed or pressed: no
+  // line of a file, of a script piped, of a replay, or of another command's.
+  bool asks_again() const;
   // The name of the view the running command addresses; empty for the start view.
   std::string_view addressed() const;
   std::size_t done() const override;
@@ -390,6 +393,7 @@ private:
   std::uint64_t _answered_frame = 0;
   std::uint64_t _frames = 0;
   bool _typed = false;        // a typed line ran this frame
+  bool _piped = false;        // the line running came from a script piped
   bool _answers_undo = false; // the frames since are an undo's or a redo's
   bool _joining = false;      // the line about to run joins _answered's group
   bool _discarding = false;   // the line running keeps nothing

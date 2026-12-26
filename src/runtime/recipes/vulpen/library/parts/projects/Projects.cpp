@@ -113,7 +113,8 @@ class Projects final : public VP::Operator {
                            "under the new name");
     _remove = node.command("view remove <project>",
                            "closes a project, if it is hosted, and deletes its folder "
-                           "with all it holds, as node remove does a node's");
+                           "with all it holds, as node remove does a node's; one that "
+                           "runs warns once, and the same line again removes it");
     _list = node.command("view list projects",
                          "lists the projects, by their folders from the projects' "
                          "folder, whose names view load takes");
@@ -548,8 +549,10 @@ class Projects final : public VP::Operator {
   // Closed first, as a folder holding a view that runs is never deleted, then deleted by
   // the files part's line, which refuses a folder holding another view that runs, naming
   // it; its path in quotes where it holds a blank, as the lines hosting a view write
-  // theirs, or the line would be refused once the view had closed (F-393).
-  void remove(VP::Call &call) const {
+  // theirs, or the line would be refused once the view had closed (F-393). One that runs
+  // warns first, as view close does: the same line again, with nothing changed since,
+  // goes on.
+  void remove(VP::Call &call) {
     const std::string_view name = call.arguments().front();
     if (!VP::is_name(name))
       throw std::runtime_error(std::format(
@@ -564,12 +567,27 @@ class Projects final : public VP::Operator {
                                            manifest));
     if (const VP::View *const hosted = call.view(name);
         hosted &&
-        hosted->file.lexically_normal() == (folder / manifest).lexically_normal())
+        hosted->file.lexically_normal() == (folder / manifest).lexically_normal()) {
+      const std::size_t done = call.commands().done();
+      if (_warned != name || _warned_at != done) {
+        _warned = name;
+        _warned_at = done;
+        throw std::runtime_error(std::format(
+            "{} is running, and view remove {} ends it and moves its folder into the "
+            "trash: the same line again removes it",
+            name,
+            name));
+      }
+      _warned.clear();
       call.commands().send(std::format(": view close force {}", name));
+    }
     call.reply(call.commands().send(
         std::format("remove force {}", VP::quoted(folder.string() + '/'))));
   }
 
+  // The project the last view remove warned of, and what undo held then.
+  std::string _warned;
+  std::size_t _warned_at = 0;
   std::filesystem::path _folder;
   std::filesystem::path
       _apps; // the recipes' folder, where each app beside the library is
