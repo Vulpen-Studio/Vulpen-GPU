@@ -1632,9 +1632,20 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // panels' strips, as it is no row to type in; what is typed starts on the row under it,
   // past the > leading it, flush with the folder, so it has the field's width whatever
   // the folder's length, and stays there as ai comes and goes before the >: 1, that row;
-  // 0 in a search, whose words follow its prompt, and at a terminal.
+  // 0 in a search, whose words follow its prompt, at a terminal, and where the area has
+  // room for one row alone, the line typed.
   std::int32_t head_row() const {
-    return _window && !_finder && !_field.finding ? 1 : 0;
+    if (!_window || _finder || _field.finding)
+      return 0;
+    const auto cell = static_cast<std::int32_t>(_font->font.cell.y);
+    if (cell <= 0) // no font yet
+      return 1;
+    const std::int32_t both =
+        _area->offset.y + static_cast<std::int32_t>(_area->extent.y) - margin - 2 * cell;
+    return VP_VIEW::row_on_grid(both, _font->font.cell.y, true) - margin >=
+                   _area->offset.y
+               ? 1
+               : 0;
   }
 
   // The column of the field the line typed starts in: past the > under the head's row,
@@ -2122,9 +2133,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     grid.typed = grid.line + head_row() * cell.y;
     grid.rule = grid.line - margin;
     grid.bottom = VP_VIEW::row_on_grid(grid.rule - margin, _font->font.cell.y, true);
-    grid.above = grid.bottom - _area->offset.y - margin;
+    grid.above = std::max(grid.bottom - _area->offset.y - margin, 0);
+    // The line typed alone is room enough, the rows above it then none, so it still shows
+    // what is typed where the text is large or the panel low.
     grid.room = grid.columns > static_cast<std::int32_t>(prompt_end.size()) &&
-                grid.above >= cell.y;
+                grid.rule >= _area->offset.y;
     if (!_kept_tabs.shown().own && grid.room)
       grid.bottom -=
           (grid.above / cell.y - static_cast<std::int32_t>(rows_shown(grid))) * cell.y;
