@@ -6,7 +6,7 @@
 
 #include <glm/vec2.hpp>
 
-// The library's parts/viewport: the whole Rect a frame draws into, which a dock divides.
+// The library's ide/viewport: the whole Rect a frame draws into, which a dock divides.
 
 namespace VP::bench {
 

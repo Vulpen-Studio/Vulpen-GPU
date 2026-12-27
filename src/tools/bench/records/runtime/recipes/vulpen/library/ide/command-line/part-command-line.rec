@@ -1,4 +1,4 @@
-# The rows of src/runtime/recipes/vulpen/library/parts/command-line/Canvas.h and src/runtime/recipes/vulpen/library/parts/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/parts/command-line/Field.h and src/runtime/recipes/vulpen/library/parts/command-line/Rows.h and src/runtime/recipes/vulpen/library/parts/command-line/Tabs.h, a call each (src/tools/bench/bench.py).
+# The rows of src/runtime/recipes/vulpen/library/ide/command-line/Canvas.h and src/runtime/recipes/vulpen/library/ide/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/ide/command-line/Field.h and src/runtime/recipes/vulpen/library/ide/command-line/Rows.h and src/runtime/recipes/vulpen/library/ide/command-line/Tabs.h, a call each (src/tools/bench/bench.py).
 
 ## CommandLine.cpp/CommandLine::address
 the desk of :, "" current, a new one -> ": ai /new"

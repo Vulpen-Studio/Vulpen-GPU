@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/command-line, as a terminal in a window holding the tabs of two
+// The library's ide/command-line, as a terminal in a window holding the tabs of two
 // conversations beside its own: which tab a line brought from elsewhere runs in, and so
 // whose rows its answer joins. A slip there answers one conversation among another's
 // rows (F-404). And when it reads the files whose IDs it links again.

@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/bar: a strip along one edge of the area, sized in font cells, and
+// The library's ide/bar: a strip along one edge of the area, sized in font cells, and
 // the rest of the area beside it, a seam between where asked, as a dock lays out a menu
 // bar or a status line.
 

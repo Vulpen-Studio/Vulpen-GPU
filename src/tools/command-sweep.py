@@ -602,7 +602,7 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
                       newline="\n")
     # The sweep's ai lines would ask the person's own Claude Code, on their account, so a
     # param that no longer reads so stops the sweep rather than letting one through.
-    agent = to / "src/runtime/recipes/vulpen/library/parts/agent/view.vlp"
+    agent = to / "src/runtime/recipes/vulpen/library/ide/agent/view.vlp"
     if "program=python3" not in agent.read_text():
         sys.exit(f"{agent}: no program=python3 to stand in for, so ai would ask Claude")
     agent.write_text(agent.read_text().replace("program=python3", "program=true"),

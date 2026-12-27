@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/palette: a color for each role, from theme.ini, a row a role as
+// The library's ide/palette: a color for each role, from theme.ini, a row a role as
 // role = red green blue, with alpha after when it is not opaque; read again once its
 // text changes. A mistake stops the node, naming the line; every role needs a color.
 

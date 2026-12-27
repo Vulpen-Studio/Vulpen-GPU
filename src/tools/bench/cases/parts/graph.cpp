@@ -17,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-// The library's parts/graph as a person meets it: a project of six files on disk, its
+// The library's ide/graph as a person meets it: a project of six files on disk, its
 // wires, a view it hosts and what no node holds yet, in an area of 800 by 600 with cells
 // of 8 by 16; and each story the lines, the keys and the pointer a person gives it, one
 // after another. A row says what a step answered or was refused for, each line the graph

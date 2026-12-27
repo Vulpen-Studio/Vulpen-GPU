@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/keys: where a key goes. A keymap chord runs the line it binds in
+// The library's ide/keys: where a key goes. A keymap chord runs the line it binds in
 // the terminal, through type, or as it is where no terminal registers type; any other
 // key, and text, goes to the node in focus, handed on at typed. Its focus param, if set,
 // gives the focus at the start, and the focus command moves it, to a node that reads its

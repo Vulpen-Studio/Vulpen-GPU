@@ -105,7 +105,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parent
 # Where the agent part keeps its runs' mailboxes, beside its manifest, from a project's
 # top: the inverse of its bridge param.
-MAILBOXES = Path("src/runtime/recipes/vulpen/library/parts/agent/.vulpen/agent")
+MAILBOXES = Path("src/runtime/recipes/vulpen/library/ide/agent/.vulpen/agent")
 # A beat counts this long: the part beats every two seconds, and a frame may run long.
 ALIVE_SECONDS = 30
 # A run that left with turns in flight is waited for this long while its process lives: a
@@ -229,7 +229,7 @@ BEFORE_MOST = 1 << 20
 # Claude Code refuses edits of them by deny rules, and the Bash hook a line naming them,
 # as no rule reads a shell line's paths; its words part where a shell's do.
 FENCED_PARTS = ("agent", "command-line", "text")
-FENCED_NAMES = re.compile(r"(?:^|[\s'\"=:;&|(<>/\\])(\.vulpen|parts[/\\](?:"
+FENCED_NAMES = re.compile(r"(?:^|[\s'\"=:;&|(<>/\\])(\.vulpen|ide[/\\](?:"
                           + "|".join(FENCED_PARTS) + r"))(?=[/\\\s'\";&|)<>]|$)")
 EDIT_LEFT_SECONDS = 3 * BEAT_SECONDS
 EDIT_WAIT_SECONDS = 300
@@ -665,7 +665,7 @@ def fence(*tops: str) -> list[str]:
     works, as a project another repository holds keeps its desk beside its own manifest
     there, and the fenced parts."""
     roots = list(dict.fromkeys(f"{anchored(Path(top))}/**/.vulpen/**" for top in tops if top))
-    return [f"Edit({root})" for root in roots + [f"{anchored(LIBRARY / 'parts' / part)}/**"
+    return [f"Edit({root})" for root in roots + [f"{anchored(LIBRARY / 'ide' / part)}/**"
                                                  for part in FENCED_PARTS]]
 
 
@@ -679,7 +679,7 @@ def anchored(path: Path) -> str:
 
 
 def fenced(command: str) -> str | None:
-    """The fenced path a shell line names, as .vulpen or parts/agent; None for none."""
+    """The fenced path a shell line names, as .vulpen or ide/agent; None for none."""
     found = FENCED_NAMES.search(command)
     return found[1] if found else None
 

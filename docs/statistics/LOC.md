@@ -111,8 +111,10 @@ Code lines, each part with all its subfolders. Vulpen is the program: `src/main.
 | `src/runtime/recipes/vulpen/library/components/stack/` | 1 | 7 | 8 | 4 |
 | `src/runtime/recipes/vulpen/library/components/still-image/` | 1 | 14 | 7 | 6 |
 | `src/runtime/recipes/vulpen/library/contracts/` | 24 | 582 | 434 | 185 |
+| `src/runtime/recipes/vulpen/library/ide/agent/` | 9 | 3107 | 702 | 272 |
 | `src/runtime/recipes/vulpen/library/ide/bar/` | 2 | 54 | 20 | 10 |
 | `src/runtime/recipes/vulpen/library/ide/changes/` | 2 | 118 | 32 | 16 |
+| `src/runtime/recipes/vulpen/library/ide/command-line/` | 6 | 5366 | 1346 | 409 |
 | `src/runtime/recipes/vulpen/library/ide/curves/` | 4 | 48 | 21 | 11 |
 | `src/runtime/recipes/vulpen/library/ide/deck/` | 2 | 160 | 46 | 16 |
 | `src/runtime/recipes/vulpen/library/ide/declare/` | 3 | 1256 | 210 | 96 |
@@ -162,11 +164,10 @@ Code lines, each part with all its subfolders. Vulpen is the program: `src/main.
 | `src/runtime/recipes/vulpen/library/ide/terminal-screen/` | 1 | 18 | 8 | 8 |
 | `src/runtime/recipes/vulpen/library/ide/terminal/` | 1 | 7 | 10 | 3 |
 | `src/runtime/recipes/vulpen/library/ide/text-area/` | 1 | 18 | 7 | 8 |
+| `src/runtime/recipes/vulpen/library/ide/text/` | 4 | 1958 | 394 | 130 |
 | `src/runtime/recipes/vulpen/library/ide/tooltip/` | 1 | 18 | 9 | 8 |
 | `src/runtime/recipes/vulpen/library/ide/viewport/` | 2 | 17 | 7 | 8 |
-| `src/runtime/recipes/vulpen/library/parts/agent/` | 9 | 3107 | 702 | 272 |
 | `src/runtime/recipes/vulpen/library/parts/camera/` | 2 | 326 | 83 | 29 |
-| `src/runtime/recipes/vulpen/library/parts/command-line/` | 6 | 5366 | 1346 | 409 |
 | `src/runtime/recipes/vulpen/library/parts/mesh-file/` | 2 | 139 | 27 | 16 |
 | `src/runtime/recipes/vulpen/library/parts/mesh/` | 4 | 56 | 24 | 13 |
 | `src/runtime/recipes/vulpen/library/parts/picture/` | 2 | 71 | 22 | 13 |
@@ -175,7 +176,6 @@ Code lines, each part with all its subfolders. Vulpen is the program: `src/main.
 | `src/runtime/recipes/vulpen/library/parts/sound-file/` | 2 | 65 | 14 | 10 |
 | `src/runtime/recipes/vulpen/library/parts/sound-record/` | 2 | 67 | 16 | 11 |
 | `src/runtime/recipes/vulpen/library/parts/still/` | 3 | 117 | 35 | 20 |
-| `src/runtime/recipes/vulpen/library/parts/text/` | 4 | 1958 | 394 | 130 |
 | `src/runtime/recipes/vulpen/library/postfx/bloom/` | 1 | 29 | 10 | 9 |
 | `src/runtime/recipes/vulpen/library/postfx/blur/` | 2 | 45 | 16 | 7 |
 | `src/runtime/recipes/vulpen/library/postfx/compositor/` | 4 | 130 | 23 | 26 |

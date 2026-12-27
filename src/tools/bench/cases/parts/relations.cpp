@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-// The library's parts/relations: the files and folders of the folder its param names, as
+// The library's ide/relations: the files and folders of the folder its param names, as
 // the graph shows them, and what links them, read again as they change on disk: a small
 // folder whole every two seconds, a large one once a name its boxes show came or went.
 

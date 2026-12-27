@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/deck: views it holds, one shown in its area: the view presented
+// The library's ide/deck: views it holds, one shown in its area: the view presented
 // while it holds that one, else the one its shown param names, else the first hosted. A
 // tab for each view it holds that is hosted, which presents it, and whose close mark lets
 // it go, but the one of the view its desk is for, whose mark hides its panel; the shown

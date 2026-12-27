@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/switch-tabs: the tabs of the two contents a switch holds, as one
+// The library's ide/switch-tabs: the tabs of the two contents a switch holds, as one
 // row: the shown half's as they are, the other's unlit, and a press on the other's
 // current tab, or on one with no command of its own, sets the switch's shown param, the
 // switch being the node that hands it its first. Written anew only as they change.

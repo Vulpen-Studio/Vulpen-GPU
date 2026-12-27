@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/panes: a pane, a node of the recipe its pane param names, for each
+// The library's ide/panes: a pane, a node of the recipe its pane param names, for each
 // view hosted beside its GUI while a deck holds it, its rooms from that deck and its keys
 // from the keys part's typed; each view's window to its pane while its deck shows it, and
 // the presented one's to the ports its to param names too; the decks letting go of views

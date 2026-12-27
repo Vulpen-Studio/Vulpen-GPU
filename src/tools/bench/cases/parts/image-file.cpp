@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/image-file: the picture file its file param names, shown in a tab
+// The library's ide/image-file: the picture file its file param names, shown in a tab
 // of its own, whose close mark unsets the param. Opening a file, or none, switches its
 // switch to the preview, or back, and clears the picture where none is left; the file
 // decodes once a version, as the picture part's does.

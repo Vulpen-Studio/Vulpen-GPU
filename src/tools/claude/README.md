@@ -74,7 +74,7 @@ Or, for one session only: `claude --plugin-dir src/tools/claude`. Then run Vulpe
 
 ## How it works
 
-[`agent.py`](agent.py) is both halves, with no package to install. The [`agent`](../../runtime/recipes/vulpen/library/parts/agent) part answers `ai` by starting `agent.py ask` apart, as `view export` starts its build, so no frame waits on Claude. That runs `claude -p` with this plugin, the conversation to resume and the part's mode, and Claude Code's permission questions go to the tool `ask`. `agent.py serve` is the MCP server behind `run`, `log` and `ask`.
+[`agent.py`](agent.py) is both halves, with no package to install. The [`agent`](../../runtime/recipes/vulpen/library/ide/agent) part answers `ai` by starting `agent.py ask` apart, as `view export` starts its build, so no frame waits on Claude. That runs `claude -p` with this plugin, the conversation to resume and the part's mode, and Claude Code's permission questions go to the tool `ask`. `agent.py serve` is the MCP server behind `run`, `log` and `ask`.
 
 The two halves pass files through a mailbox, `.vulpen/agent/<run>/` beside the agent part's manifest, in your own tree, which no other user can write to. The part looks into it every tenth of a second and answers into it. It uses only the process and file ports every part has, so the engine gained nothing for it (V05).
 

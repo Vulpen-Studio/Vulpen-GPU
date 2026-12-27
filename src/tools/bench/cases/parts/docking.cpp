@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/docking, what it reads of a view (Docks.h, Places.h): which dock's
+// The library's ide/docking, what it reads of a view (Docks.h, Places.h): which dock's
 // split seats a node, what a panel and a stack's half hold, which panel holds a node,
 // where a panel's marks lie, and the words a line's share and a panel's kind are read
 // from. The desk below is three panels in two docks, the editor's panel holding a stack

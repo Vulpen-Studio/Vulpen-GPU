@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/split: the Rect its area gives, divided in two along its axis, the
+// The library's ide/split: the Rect its area gives, divided in two along its axis, the
 // first taking its ratio of what the seam leaves. A press on the seam grabs it, both
 // Rects follow the pointer, and letting go sends param set, so a replay puts the seam
 // back. Its rects upload draws the ground and the seam, lit while grabbed or under the

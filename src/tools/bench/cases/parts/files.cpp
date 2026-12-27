@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/files: new, rename, copy and remove over a project in the sandbox,
+// The library's ide/files: new, rename, copy and remove over a project in the sandbox,
 // each line answered or refused, what it sends the engine, and what each folder shown
 // holds after it, as remove is the line that deletes, where a link to a folder took the
 // remove into what it links to, outside the project (F-235).

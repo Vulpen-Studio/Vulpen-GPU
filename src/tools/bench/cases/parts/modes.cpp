@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/modes: edit mode gives the dock the window, perform mode the view
+// The library's ide/modes: edit mode gives the dock the window, perform mode the view
 // presented, its pointer handed to it there, letterboxed in the area; mode lines switch,
 // staying in edit mode with nothing to present; perform mode gives way to edit mode as
 // what it presents goes or the log prints an error, not a refused line; escape in edit

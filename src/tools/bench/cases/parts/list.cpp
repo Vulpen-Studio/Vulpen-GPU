@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/list: the Items it is handed laid out in its place, a row each in a
+// The library's ide/list: the Items it is handed laid out in its place, a row each in a
 // framed column, or side by side as tabs, or in a column dropped below or right of its
 // place, as a menu; where each shows, its close mark and the current one handed on, and
 // the rects and labels its rects and glyphs nodes draw. A strip of tabs scrolls by the

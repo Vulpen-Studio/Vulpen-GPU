@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/font: its face, a file of its folder, baked at its height param
+// The library's ide/font: its face, a file of its folder, baked at its height param
 // times the zoom .vulpen/font.ini keeps into an atlas of a cell a glyph, as wide as the
 // widest, with each glyph's advance; baked again only as the face, the height or the zoom
 // change, or the atlas is emptied. zoom in, zoom out and zoom reset write the .ini, which

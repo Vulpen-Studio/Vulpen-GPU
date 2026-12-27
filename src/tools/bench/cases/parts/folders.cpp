@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/folders: the folders and files under its root as the rows of a
+// The library's ide/folders: the folders and files under its root as the rows of a
 // tree, folders first, under an open folder what it holds a level further in, each in
 // its kind's role; only the rows in view, inside the area by the list's frame and the
 // bars, as the wheel over the area scrolls them, and from the first column in view, as

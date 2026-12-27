@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-// The library's parts/desks: the lines a desk is kept by, which lay it again. A word lost
+// The library's ide/desks: the lines a desk is kept by, which lay it again. A word lost
 // from one there is an edit of the person's lost at the next start.
 
 namespace VP::bench {

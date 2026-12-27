@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/switch: the area handed whole to the half its shown param names,
+// The library's ide/switch: the area handed whole to the half its shown param names,
 // and none to the other, as a dock shows one of two panels in one place; with the keys'
 // typed connected, to the half whose room reaches the node with the keys, as a desk
 // shows once its project gets them, and with the keys in neither, the half shown last.

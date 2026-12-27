@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/menus: menu.ini read a line a command, each under the kind of thing
+// The library's ide/menus: menu.ini read a line a command, each under the kind of thing
 // pressed; menu <kind> for <names> opens that kind's lines a word a column, where the
 // pointer was, and the sections after it muted; a point opens the words after a word, and
 // a press hands the line it ends to the terminal's type, run, or begun up to the word it

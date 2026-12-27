@@ -625,15 +625,15 @@ def fence_refuses(scratch: Scratch) -> None:
                     agent.claude_command("claude", {"start": str(scratch.top), "turn": "t",
                                                     "chat": "1"}, scratch.box, [], Path("x"))
                     if word.startswith("--settings="))
-    parts = agent.LIBRARY.resolve() / "parts"
+    parts = agent.LIBRARY.resolve() / "ide"
     expect("the deny rules", settings["permissions"]["deny"], [
         f"Edit({rule_root(scratch.top)}/**/.vulpen/**)",
         *(f"Edit({rule_root(parts / part)}/**)" for part in ("agent", "command-line", "text"))])
     for line, name in (("sed -i 's/a/b/' cli/.vulpen/desk.log", ".vulpen"),
-                       ("cat > src/runtime/recipes/vulpen/library/parts/agent/x.h", "parts/agent"),
-                       ('git apply "parts/command-line/fix.patch"', "parts/command-line"),
-                       ("grep -rn send parts/text/", "parts/text"),
-                       ("ls parts/text-editor .vulpenx", None), ("git status", None)):
+                       ("cat > src/runtime/recipes/vulpen/library/ide/agent/x.h", "ide/agent"),
+                       ('git apply "ide/command-line/fix.patch"', "ide/command-line"),
+                       ("grep -rn send ide/text/", "ide/text"),
+                       ("ls ide/text-editor .vulpenx", None), ("git status", None)):
         expect(f"the fence of {line}", agent.fenced(line), name)
     turn = Turn(scratch, "1")
     refused = turn.hook(agent.bash_watch, {"tool_input": {
@@ -682,9 +682,9 @@ def lines_judged_as_sent(scratch: Scratch) -> None:
         expect(f"run refuses {line}", agent.run_lines(scratch.box, line),
                (f"> {line}\n" + agent.MENU_BY_LINE, True))
     said, failed = agent.started_job(
-        scratch.box, {"command": "sed -i s/a/b/ parts/agent/Agent.cpp"})
+        scratch.box, {"command": "sed -i s/a/b/ ide/agent/Agent.cpp"})
     expect("a job's command is fenced",
-           (said.startswith("refused: this command names parts/agent"), failed),
+           (said.startswith("refused: this command names ide/agent"), failed),
            (True, True))
     expect("no job made", (scratch.box.parent / agent.JOBS).exists(), False)
 

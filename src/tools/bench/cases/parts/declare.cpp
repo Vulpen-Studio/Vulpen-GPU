@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/declare: param declare over a node's shaders in the sandbox, each
+// The library's ide/declare: param declare over a node's shaders in the sandbox, each
 // line answered or refused, and what the node's folder holds after it, as declare is the
 // line that writes a person's shaders, where a block written as the engine reads it was
 // misread and the field written outside it (F-230).

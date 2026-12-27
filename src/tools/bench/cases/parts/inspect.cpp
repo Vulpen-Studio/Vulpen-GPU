@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/inspect: ls lists the view as folders, or where the graph is, as cd
+// The library's ide/inspect: ls lists the view as folders, or where the graph is, as cd
 // answers it; info shows a node, a view it hosts, a node inside a recipe a node uses, a
 // file or a folder by its path, or with no name what the graph has selected; probe stats
 // prints what each node costs, as a tree, a node holding others counting theirs. An

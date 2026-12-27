@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/library: recipe make over a recipes' folder, vulpen's library by
+// The library's ide/library: recipe make over a recipes' folder, vulpen's library by
 // kind and the groups beside it, from a project's view; each line answered or refused,
 // what it sends the engine, and what it leaves in the folder it wrote to, as make is the
 // line that writes into the recipes, where a slip deleted a person's files (F-184) or

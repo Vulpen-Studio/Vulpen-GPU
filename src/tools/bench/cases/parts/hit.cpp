@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/hit: the Rect under the pointer, and a press there sends the
+// The library's ide/hit: the Rect under the pointer, and a press there sends the
 // command of the Item shown in it, or its close command on its close mark; the pointer
 // coming onto an Item not current sends its hover; handed their strip, one dragged along
 // it goes where it is let go, by its move and the last word of the one whose place it

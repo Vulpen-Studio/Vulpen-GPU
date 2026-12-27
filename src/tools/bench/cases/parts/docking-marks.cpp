@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-// The library's parts/docking-marks: what it draws over the panels a docking part seats,
+// The library's ide/docking-marks: what it draws over the panels a docking part seats,
 // from the seats alone. Its line round the panel in focus lies on the seam a side shares,
 // so both panels beside a seam light the same pixels there; the line over a desk lies on
 // the seam above it, as high as a menubar button's, and covers nothing of the desk.

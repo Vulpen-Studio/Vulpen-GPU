@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/image: a picture seated in its area, one instance, none while the
+// The library's ide/image: a picture seated in its area, one instance, none while the
 // area is empty; with moves=yes a drag and the wheel move and zoom it, h brings it home
 // and escape lets the focus go; with interact=yes too, the pointer goes to the view whose
 // window it shows instead. A still connected shows its held frame; a loader turns until

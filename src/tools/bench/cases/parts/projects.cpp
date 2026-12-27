@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/projects: the commands that list, make, host, copy, rename and
+// The library's ide/projects: the commands that list, make, host, copy, rename and
 // remove projects, views of their own in the projects' folder or in a folder there that
 // groups some, by a project's name or a folder's path; an app's name hosts the app
 // beside the projects again. Each line it sends goes to the engine's view commands, and

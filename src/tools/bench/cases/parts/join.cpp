@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-// The library's parts/join: two lists of items as one, a divider between when both hold
+// The library's ide/join: two lists of items as one, a divider between when both hold
 // some, as a menu joins its own lines to those of what it was opened on.
 
 namespace VP::bench {

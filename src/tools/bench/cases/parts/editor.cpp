@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/editor: open hands a file or a folder to whichever takes it, its
+// The library's ide/editor: open hands a file or a folder to whichever takes it, its
 // one owner (V06): a folder to the graph by cd while a graph runs, an image to the
 // preview while its images param's view runs, a file to the editor in the window while
 // its window param's runs, else either to the program its program param names, in a

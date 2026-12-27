@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/agent, in a sandbox that holds its conversations, where no claude
+// The library's ide/agent, in a sandbox that holds its conversations, where no claude
 // is asked: what comes of a conversation whose job still runs, by the files the bridge
 // and its runner write. A slip there asks a person's question in another conversation
 // (F-406), or drops it.
