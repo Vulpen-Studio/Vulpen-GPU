@@ -5,6 +5,8 @@
 #include <array>
 #include <compare>
 #include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,9 +61,22 @@ struct Relations {
   // The folder going up from asked stops at, absolute, as soon as its reading starts;
   // empty for the view.
   std::string top;
-  VP::View tree;   // the folder's
+  VP::View tree; // the folder's
   std::vector<Relation> relations;
   std::uint64_t changes = 0; // the readings that changed what it holds, so far
 };
+
+// The folder going up from one shown stops at, given the top of its repository, none
+// outside one: that top; else the top before while the folder is inside it, so cd .. goes
+// back up to the first folder gone into; else the folder itself. The relations part finds
+// it as a reading starts, and the graph for a line that comes before one does (F-446), by
+// one rule (RV09).
+inline std::string top_from(const std::optional<std::filesystem::path> &repository,
+                            const std::filesystem::path &shown,
+                            const std::filesystem::path &before) {
+  if (repository)
+    return repository->string();
+  return (!before.empty() && VP::inside(shown, before) ? before : shown).string();
+}
 
 } // namespace VP_VIEW

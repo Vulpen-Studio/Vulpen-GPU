@@ -42,6 +42,8 @@ struct Going {
   const Level &level;
   std::string &inside;
   Eye &eye;
+  std::string asked = relations.asked; // the folder to show; empty for the view
+  std::string top = relations.top;     // the folder going up from it stops at
 
   // The view again, in place of the folder the relations part reads.
   void show_view(VP::CommandPort &commands) const {
@@ -66,7 +68,7 @@ struct Going {
     if (const std::optional<std::string> view = view_in(port, folder);
         !view || *view != level.shown())
       show_folder(port.commands(), folder);
-    else if (!relations.asked.empty())
+    else if (!asked.empty())
       show_view(port.commands());
     else if (!inside.empty())
       port.commands().send(std::format("{}: param unset {} inside", own_view, own_name));
@@ -101,16 +103,13 @@ struct Going {
   // shown next shows the box left in focus, unless the caller lets go of it. Once a line
   // left a node's inside, the boxes show it still until the next frame builds them, so a
   // wheel turning on leaves it once, as its inside param, which it keeps as the line set
-  // it, differs from the inside they show. The top is the one the last reading found,
-  // which comes frames after the folder asked: a press before it, as , pressed fast,
-  // finds none yet or another repository's, and goes no further up, so it never leaves
-  // the repository.
+  // it, differs from the inside they show.
   template <class Port> void leave(Port &port) {
     if (!level.source().flat)
       return;
-    if (const std::filesystem::path folder(relations.asked); !folder.empty()) {
-      const std::optional<std::filesystem::path> below = VP::below(folder, relations.top);
-      if (!relations.top.empty() && below && *below != ".") {
+    if (const std::filesystem::path folder(asked); !folder.empty()) {
+      const std::optional<std::filesystem::path> below = VP::below(folder, top);
+      if (!top.empty() && below && *below != ".") {
         eye.leave(folder.lexically_normal().generic_string());
         show_folder(port.commands(), folder.parent_path());
       }
@@ -148,9 +147,9 @@ struct Going {
   // own, once read, or the top of the view whose folder it is.
   bool at_level(VP::Call &call, const std::filesystem::path &folder) const {
     if (const std::optional<std::string> view = view_in(call, folder))
-      return *view == level.shown() && relations.asked.empty() && inside.empty();
-    return level.of_folder() && level.source().folder == relations.asked &&
-           same_place(relations.asked, folder);
+      return *view == level.shown() && asked.empty() && inside.empty();
+    return level.of_folder() && level.source().folder == asked &&
+           same_place(asked, folder);
   }
 
   // The folder holding a file or a folder, by its path, as cd goes to a folder, and there
@@ -199,26 +198,26 @@ struct Going {
     };
     const auto goes_in = [](const Box &box) { return box.view || box.has_inside; };
     const std::string_view to = call.arguments().front();
-    const std::string &folder = relations.asked;
+    const std::string &folder = asked;
     // A folder shown at the top goes no further up, so the line says why, and where else.
-    if (const std::filesystem::path top(relations.top);
-        to == ".." && !folder.empty() && !top.empty() &&
+    if (to == ".." && !folder.empty() && !top.empty() &&
         std::filesystem::path(folder).lexically_relative(top).lexically_normal() == ".") {
       show_panel(call.commands(), own_view, own_name);
-      call.reply(std::format(
-          "{} is as far up as cd .. goes: its repository's top, or "
-          "outside one the first folder gone into; cd <path> goes "
-          "anywhere",
-          top.lexically_proximate(std::filesystem::current_path()).generic_string()));
+      call.reply(std::format("{} is as far up as cd .. goes: its repository's top, or "
+                             "outside one the first folder gone into; cd <path> goes "
+                             "anywhere",
+                             std::filesystem::path(top)
+                                 .lexically_proximate(std::filesystem::current_path())
+                                 .generic_string()));
     } else if (to == "..") {
       go();
       out(call);
       call.reply("went up a level");
     } else if (to == "/" && !folder.empty()) {
       go();
-      into_folder(call, relations.top);
+      into_folder(call, top);
       call.reply(std::format("went to {}, its repository's top",
-                             std::filesystem::path(relations.top)
+                             std::filesystem::path(top)
                                  .lexically_proximate(std::filesystem::current_path())
                                  .generic_string()));
     } else if (to == "/") {
@@ -270,6 +269,22 @@ struct Going {
     }
   }
 };
+
+// The ways for a line, which comes before the frame's cooks: from the folder the lines
+// before it left in the param, though the relations part, bound a frame after a line, may
+// not have it yet, up to where its reading will find that going up stops (F-446).
+Going for_line(Going ways, VP::Call &call) {
+  if (const VP::View *const own = call.view(ways.relations.view)) {
+    ways.asked =
+        as_listed(VP::unquoted(held_param(*own, ways.relations.node, "folder"))).string();
+    ways.top = ways.asked.empty()
+                   ? std::string()
+                   : VP_VIEW::top_from(repository_top(call.files(), ways.asked),
+                                       ways.asked,
+                                       ways.relations.top);
+  }
+  return ways;
+}
 
 // A terminal's own folder, as a shell's cd moves one: its folder param, which its prompt
 // shows and the lines typed in it count from, the graph and its panel staying where they

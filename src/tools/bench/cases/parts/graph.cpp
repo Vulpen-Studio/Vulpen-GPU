@@ -93,6 +93,14 @@ void cases(Bench &bench) {
          "view switch game"},
         {"of a desk that left its graph out", "cd draw; select sim", "project=inner"},
         {"two up at once", "cd ./wip; cd ..; cd ..; cd .."},
+        // A line before the folder the one before it asked for is read (F-446).
+        {"a frame after a folder was asked",
+         "next cd ../lib/ | cd /; view switch game; next cd ../lib/ | cd ..; view switch "
+         "game; next cd ../lib/ | cd ../game/draw/; next cd ../lib/ | cd ./nothere/; cd "
+         ".."},
+        {"with another line in its frame",
+         "together cd ../lib/ | cd ..; together cd ../lib/ | cd /; together cd "
+         "../game/draw/ | cd shade; together cd / | cd .."},
         {"in its terminal",
          "typed cd; typed cd draw; typed cd; typed cd ..; typed cd ../lib; typed cd "
          "nothere; typed cd /; typed cd /; cd draw"},

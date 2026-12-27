@@ -557,17 +557,6 @@ VP::View tree_of(VP::FilePort &files,
   return tree;
 }
 
-// The folder going up from the one shown stops at: the nearest holding .git, the top of
-// its repository; outside one, the top before while the one shown is inside it, so cd ..
-// goes back up to the first folder gone into, else the one shown.
-std::string top_of(VP::FilePort &files,
-                   const std::filesystem::path &shown,
-                   const std::filesystem::path &before) {
-  if (const std::optional<std::filesystem::path> top = repository_top(files, shown))
-    return top->string();
-  return (!before.empty() && VP::inside(shown, before) ? before : shown).string();
-}
-
 // A folder a tool keeps its state in, as a build tree, which CMake marks with its cache,
 // or a Python environment, which its config marks: as a hidden folder, it holds none of
 // the relations of the files a person writes, but many files of its own.
@@ -605,15 +594,10 @@ void Relations::bind(VP::Bind &node) {
   _relations = &node.output<VP_VIEW::Relations>("relations");
   _relations->node = node.name();
   _relations->view = node.view_name();
-  // As open names it, a / after it or not.
-  std::string folder;
-  if (node.sets("folder")) {
-    // In quotes where it holds a blank, as cd gives it (F-374).
-    const std::filesystem::path named =
-        std::filesystem::path(VP::unquoted(node.param<std::string>("folder")))
-            .lexically_normal();
-    folder = (named.filename().empty() ? named.parent_path() : named).string();
-  }
+  // As open names it, a / after it or not, in quotes where it holds a blank, as cd gives
+  // it (F-374).
+  std::string folder =
+      as_listed(VP::unquoted(node.param<std::string>("folder", ""))).string();
   std::string docs =
       (std::filesystem::path(node.folder()) / node.param<std::string>("docs"))
           .lexically_normal()
@@ -700,7 +684,9 @@ void Relations::start(VP::FilePort &files, const VP::View *view) {
   _reading = true;
   _frames = 0;
   _listed.clear();
-  _top = _folder.empty() ? std::string() : top_of(files, _folder, _top);
+  _top = _folder.empty()
+             ? std::string()
+             : VP_VIEW::top_from(repository_top(files, _folder), _folder, _top);
   _tree = _folder.empty()
               ? VP::View{}
               : tree_of(files, _folder, std::filesystem::path(_top).parent_path());

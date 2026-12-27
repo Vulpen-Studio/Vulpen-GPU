@@ -961,11 +961,11 @@ void Graph::cd(VP::Call &call) {
   if (const std::string &typed = _typed->focus;
       _tab.reaches(typed) && std::ranges::any_of(_typed->to(typed), sent))
     return cd_terminal(call, _view, typed);
-  going().cd(call, _tab.place());
+  for_line(going(), call).cd(call, _tab.place());
 }
 
 void Graph::show_path(VP::Call &call) {
-  going().show_path(call);
+  for_line(going(), call).show_path(call);
 }
 
 // A second press on a box goes into its inside, and on the name of what lies outside,

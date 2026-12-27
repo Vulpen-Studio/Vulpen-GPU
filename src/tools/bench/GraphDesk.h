@@ -193,7 +193,9 @@ public:
   // pressing, going or letting go, the wheel; ran, a line the terminal ran after what the
   // graph did; moves, deletes and writes, what lines and a person did to the project's
   // files, the last to what the graph keeps there; alone, why the lone stage draws
-  // nothing; or a line, to the view shown unless it names one.
+  // nothing; together and next, two lines, parted by a |, in one frame or the second in
+  // the frame after, before anything cooks; or a line, to the view shown unless it names
+  // one.
   std::string step(const std::string &text) {
     _sent.clear();
     std::string said;
@@ -296,10 +298,12 @@ private:
         value += (at == 4 ? "" : " ") + words[at];
       _params[words.at(2)][words.at(3)] = value;
       _changed = true;
+      dress(); // the view holds it at once, where a node binds a frame after
     } else if (line.starts_with("param unset ")) {
       if (_params[words.at(2)].erase(words.at(3)) == 0)
         throw std::runtime_error(std::format("{} sets no {}", words[2], words[3]));
       _changed = true;
+      dress();
     } else if (words.front() == "focus") {
       _asked_focus = words.size() > 1 ? words[1] : std::string();
     } else if (line.starts_with("view switch")) {
@@ -426,6 +430,17 @@ private:
       _alone = text.substr(std::min(word.size() + 1, text.size()));
       _changed = true;
       settle({});
+    } else if (word == "together" || word == "next") {
+      const std::size_t bar = text.find(" | ");
+      std::string said = answered(text.substr(word.size() + 1, bar - word.size() - 1));
+      // As a frame begins: what the first line changed is bound, and read once it cooks.
+      if (word == "next" && std::exchange(_changed, false)) {
+        bind();
+        _unread = true;
+      }
+      said += " | " + answered(text.substr(bar + 3));
+      settle({});
+      return said;
     } else if (word == "typed") { // in the field of its terminal, whose enter sent it
       _focus = terminal_node;
       const std::vector<Event> enter{
@@ -441,14 +456,20 @@ private:
     return {};
   }
   std::string ran(std::string_view line) {
+    std::string answer = answered(line);
+    settle({});
+    return answer;
+  }
+  // What a person's line answers, itself not among those the graph sent.
+  std::string answered(std::string_view line) {
+    const auto own = static_cast<std::ptrdiff_t>(_sent.size());
     std::string answer;
     try {
       answer = take(line);
     } catch (...) {
       answer = "refused: " + thrown();
     }
-    _sent.erase(_sent.begin()); // the person's own
-    settle({});
+    _sent.erase(_sent.begin() + own);
     return answer;
   }
 
