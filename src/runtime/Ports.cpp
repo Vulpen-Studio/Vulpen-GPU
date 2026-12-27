@@ -637,11 +637,12 @@ void Ports::frame() {
   if (_held.holds) {
     // A button let go still comes to who read it pressed, before this hold or handed the
     // pointer, as each key does, so no drag goes on, nor a key stays held, with nothing
-    // pressed.
+    // pressed. By its kind too, as left is an arrow key and a button (F-444).
     const auto ends = [&](const Event &event, auto &&read) {
       return event.kind == Event::Kind::button && !event.down &&
              std::ranges::any_of(_pressed, [&](const Pressed &press) {
-               return press.name == event.name && read(press.under);
+               return press.kind == event.kind && press.name == event.name &&
+                      read(press.under);
              });
     };
     const auto before_this = [&](const Holder &under) {

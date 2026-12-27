@@ -238,12 +238,16 @@ held by v alone, the key let go: game, drawn into an image, reads [key up "w"]; 
 let go, all buttons down still: menu.items.b reads []; other reads []; game's reads []
 let go: menu.items.b reads [button down "middle" x1]; other reads [button down "middle" x1]; game's reads [button down "middle" x1]
 no hold, all let go: menu.items.b reads [button up "left", button up "middle", button up "right"]; other reads [button up "left", button up "middle", button up "right"]; game's reads [button up "left", button up "middle", button up "right"]
+no hold, the left arrow let go: menu.items.b reads [key up "left"]; other reads [key up "left"]; game's reads [key up "left"]
+no hold, the left arrow pressed: menu.items.b reads [key down "left"]; other reads [key down "left"]; game's reads [key down "left"]
 pressed handed: game, drawn into an image, reads [button down "left" x1, key down "w"]; it holds a press true, v false
 pressed under a hold of the whole view: menu.items.b reads [button down "right" x1]; other reads [button down "right" x1]; game's reads []
 pressed with no hold: menu.items.b reads [button down "left" x1]; other reads [button down "left" x1]; game's reads [button down "left" x1]
 the frame after: menu.items.b reads []; other reads []; game's reads []
 three moves around a press: menu.items.b reads [pointer (2,2), button down "left" x1, pointer (3,3)]; other reads [pointer (2,2), button down "left" x1, pointer (3,3)]; game's reads [pointer (2,2), button down "left" x1, pointer (3,3)]
 under a menu's hold, both let go: menu.items.b reads [button down "middle" x1, button up "left", button up "right"]; other reads [button up "left", button up "right"]; game's reads [button up "left", button up "right"]
+under a menu's hold, the left button let go: menu.items.b reads [button up "left"]; other reads []; game's reads []
+under a menu's hold, the left button pressed: menu.items.b reads [button down "left" x1]; other reads []; game's reads []
 under a menu's hold, what was pressed in it let go: menu.items.b reads [button up "middle"]; other reads []; game's reads []
 unread: v a pointer true, v a keys false
 

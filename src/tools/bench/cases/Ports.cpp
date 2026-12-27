@@ -252,6 +252,17 @@ void cases(Bench &bench) {
       rig.commands.run("input button up middle");
       rig.ports.hold_pointer("v", "menu.items.a");
       frame("under a menu's hold, what was pressed in it let go");
+      // The left arrow, held since before the menu, is no left button pressed (F-444).
+      rig.commands.run("input key down left");
+      frame("no hold, the left arrow pressed");
+      rig.commands.run("input button down left");
+      rig.ports.hold_pointer("v", "menu.items.a");
+      frame("under a menu's hold, the left button pressed");
+      rig.commands.run("input button up left");
+      rig.ports.hold_pointer("v", "menu.items.a");
+      frame("under a menu's hold, the left button let go");
+      rig.commands.run("input key up left");
+      frame("no hold, the left arrow let go");
       const auto game = [&](std::string_view what) {
         rig.ports.frame();
         const std::string reads = rig.read("game", "a", false);
