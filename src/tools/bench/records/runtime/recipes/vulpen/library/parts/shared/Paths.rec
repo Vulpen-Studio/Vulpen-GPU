@@ -44,6 +44,7 @@ projects/a/view.vlp -> []
 ## Paths.h/recipe
 "" from projects/a -> ""
 "gone" from projects/a -> ""
+"haze" from projects/a -> "<here>/library/postfx/haze"
 "ide" from projects/a -> "<here>/library/components/ide"
 "image" from projects/a -> "<here>/library/parts/image"
 "image@1a2b" from projects/a -> ""
@@ -51,7 +52,7 @@ projects/a/view.vlp -> []
 "own" from projects/a -> "<here>/projects/a/parts/own"
 
 ## Paths.h/remove_all
-projects/a, a link to library in it -> projects/a gone, library ["components/", "parts/"]
+projects/a, a link to library in it -> projects/a gone, library ["components/", "parts/", "postfx/"]
 
 ## Paths.h/repository_top
 a file .git in library: library -> library

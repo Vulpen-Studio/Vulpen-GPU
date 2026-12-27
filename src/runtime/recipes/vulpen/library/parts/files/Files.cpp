@@ -33,6 +33,8 @@ constexpr std::string_view manifest = "view.vlp";
 // The folders at a view's top that hold what its nodes share (RV05, RV09), so neither is
 // a node's, nor any folder in them.
 constexpr std::array<std::string_view, 2> shared_folders{"contracts", "shared"};
+// The folders vulpen's library holds recipes in: by kind, and by job, as postfx/ (RV06).
+constexpr std::array<std::string_view, 3> kinds{"parts", "components", "postfx"};
 // What new starts a file with, by its extension: the start file of that extension in the
 // start folder, the least that builds and runs, a draw stage's handing its color on, so
 // a draw's starts made one at a time in any order draw together. Each other way data
@@ -479,8 +481,8 @@ void give(Graphed &graph,
 // quit force ends a run that would lose work.
 class Files final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    // A part's folder is <recipes>/vulpen/library/parts/<name>; the apps are beside the
-    // library, and the other groups of recipes beside vulpen's.
+    // This part's folder is <recipes>/vulpen/library/parts/<name>; the apps are beside
+    // the library, and the other groups of recipes beside vulpen's.
     _recipes = std::filesystem::path(node.folder())
                    .parent_path()
                    .parent_path()
@@ -805,15 +807,15 @@ class Files final : public VP::Operator {
         holds ? "run that one" : "load that folder, which holds no recipe"));
   }
 
-  // Whether a folder is a recipe's, which a rename renames: a group's, or a part's or a
-  // component's of vulpen's library, holding its manifest.
+  // Whether a folder is a recipe's, which a rename renames: a group's, or one of vulpen's
+  // library, a part's, a component's or an effect's, holding its manifest.
   bool recipe_folder(VP::FilePort &files, const std::filesystem::path &folder) const {
     const std::filesystem::path inside = folder.lexically_relative(_recipes);
     const std::vector<std::filesystem::path> parts(inside.begin(), inside.end());
     const bool grouped = parts.size() == 2 && parts[0] != "vulpen";
     const bool library = parts.size() == 4 && parts[0] == "vulpen" &&
                          parts[1] == "library" &&
-                         (parts[2] == "parts" || parts[2] == "components");
+                         std::ranges::find(kinds, parts[2].string()) != kinds.end();
     return (grouped || library) && listed_file(files, folder / VP::manifest_file);
   }
 
@@ -828,7 +830,9 @@ class Files final : public VP::Operator {
                std::string_view name,
                const std::filesystem::path &own) const {
     const std::filesystem::path library = _recipes / "vulpen" / "library";
-    std::vector<std::filesystem::path> tops{library / "parts", library / "components"};
+    std::vector<std::filesystem::path> tops;
+    for (const std::string_view kind : kinds)
+      tops.push_back(library / kind);
     for (const std::string &group : files.list(_recipes.string()))
       if (group.ends_with('/') && group != "vulpen/" && !group.starts_with('.'))
         tops.push_back(_recipes / group.substr(0, group.size() - 1));

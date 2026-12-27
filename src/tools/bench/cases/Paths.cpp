@@ -97,6 +97,7 @@ std::filesystem::path planted_tree(const Rows &rows) {
                                       "library/parts/image/view.vlp",
                                       "library/parts/list/view.vlp",
                                       "library/components/ide/view.vlp",
+                                      "library/postfx/haze/view.vlp",
                                       "projects/a/parts/own/view.vlp",
                                       "closed/secret.txt"})
     Files::save((root / file).string(), "");
@@ -264,7 +265,7 @@ void cases(Bench &bench) {
     std::map<std::string, std::vector<std::string>> names;
     Listed listed(files, names);
     for (const std::string_view name :
-         {"image", "list", "ide", "own", "gone", "image@1a2b", ""})
+         {"image", "list", "ide", "haze", "own", "gone", "image@1a2b", ""})
       rows.row(
           std::format("{} from projects/a -> {}",
                       escaped(name),

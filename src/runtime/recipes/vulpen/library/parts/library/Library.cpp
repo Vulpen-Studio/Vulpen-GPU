@@ -31,7 +31,7 @@ namespace {
 // the first edit on (V03).
 class Library final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    // A part's folder is <recipes>/vulpen/library/<kind>/<name>.
+    // This part's folder is <recipes>/vulpen/library/<kind>/<name>.
     _library = std::filesystem::path(node.folder()).parent_path().parent_path();
     _recipes = _library.parent_path().parent_path();
     _list = node.command("recipe list",
@@ -869,15 +869,21 @@ class Library final : public VP::Operator {
 
   // Where a recipe made goes: a name, in custom/; a group, a slash and a name, in that
   // group, vulpen's in its library's kind for what it is (RV06), as a path to that kind
-  // from the recipes' folder does too. A name a recipe has already, wherever it is, only
+  // from the recipes' folder does too, or to a folder of the library's for one job, as
+  // postfx/, which holds both kinds. A name a recipe has already, wherever it is, only
   // for a drop of that recipe, which is saved again where it is.
   Found target_of(VP::FilePort &files,
                   std::string_view word,
                   bool part,
                   const VP::Node &node) const {
-    const std::string kind(part ? parts : components);
+    std::string kind(part ? parts : components);
     const std::string library = std::format("{}/{}/", vulpen_group, library_folder);
     const bool in_kind = word.starts_with(library);
+    for (const std::string &folder : folders(files, _library))
+      if (const std::string job = folder.substr(0, folder.size() - 1);
+          in_kind && !is_kind(job) && job != VP::contracts_folder &&
+          word.substr(library.size()).starts_with(folder))
+        kind = job;
     if (in_kind && !word.substr(library.size()).starts_with(kind + '/'))
       throw std::runtime_error(std::format("{} goes in {}{}/, as a {} (RV06)",
                                            word,
@@ -1011,19 +1017,20 @@ class Library final : public VP::Operator {
 
   // What a recipe made again was made as, a part or not (RV06), and the count of the
   // nodes its manifest holds. Vulpen's library keeps each kind in a folder of its own
-  // (F-196), which says it there, its manifest read or not; but one there that does not
-  // read is refused, as make could not count the nodes a part's save would cut down
-  // (A02). Elsewhere the manifest says it: a part is its own node alone or holds a node
-  // naming no recipe, as files and stand-ins do, which a count takes for a component
-  // (F-364), and a component's every inner node is a use. Its own node is the one named
-  // as the recipe, wherever the manifest lists it, as the engine finds it. Outside the
-  // library, one that no longer reads is mended as whatever it is now.
+  // (F-196), which says it there, its manifest read or not; but one of the library's that
+  // does not read is refused, as make could not count the nodes a part's save would cut
+  // down (A02). Elsewhere, as in the library's postfx/, the manifest says it: a part is
+  // its own node alone or holds a node naming no recipe, as files and stand-ins do, which
+  // a count takes for a component (F-364), and a component's every inner node is a use.
+  // Its own node is the one named as the recipe, wherever the manifest lists it, as the
+  // engine finds it. Outside the library, one that no longer reads is mended as whatever
+  // it is now.
   std::pair<bool, std::size_t> made_as(VP::FilePort &files,
                                        const Found &target,
                                        bool part,
                                        std::string_view root) const {
     const std::filesystem::path kind = target.folder.parent_path();
-    const bool library = kind == _library / parts || kind == _library / components;
+    const bool library = kind.parent_path() == _library;
     std::vector<VP::Node> nodes;
     try {
       nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes;
@@ -1037,8 +1044,8 @@ class Library final : public VP::Operator {
             root));
     }
     bool was_part = part;
-    if (library)
-      was_part = kind == _library / parts;
+    if (library && is_kind(kind.filename().string()))
+      was_part = kind.filename() == parts;
     else if (!nodes.empty())
       was_part =
           nodes.size() == 1 || std::ranges::any_of(nodes, [&](const VP::Node &node) {

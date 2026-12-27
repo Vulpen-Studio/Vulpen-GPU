@@ -207,11 +207,11 @@ function(vulpen_list_views)
 endfunction()
 
 # The recipes build as one view named library, which runtime/Manifest.cpp names the same,
-# a folder of them a group: vulpen/, whose library holds a recipe of each kind (RV06) in a
-# node's folder, as each app beside the library is one, so an app runs from the library's
-# recipes as they are (V11), and every other group, as custom/, a folder a recipe. The
-# library's parts/shared/ is the code parts share, and a group's contracts/ and shared/
-# what its recipes share, which no node is (RV05, RV09).
+# a folder of them a group: vulpen/, whose library holds a recipe of each kind, and those
+# for one job, as postfx/ (RV06), in a node's folder, as each app beside the library is
+# one, so an app runs from the library's recipes as they are (V11), and every other group,
+# as custom/, a folder a recipe. The library's parts/shared/ is the code parts share, and a
+# group's contracts/ and shared/ what its recipes share, which no node is (RV05, RV09).
 function(vulpen_recipes folder)
   vulpen_name(library ${folder})
   vulpen_view_headers(library ${folder})
@@ -224,7 +224,7 @@ function(vulpen_recipes folder)
   add_dependencies(vulpen vulpen_view_library)
   set(vulpen ${folder}/vulpen)
   file(GLOB recipes LIST_DIRECTORIES true CONFIGURE_DEPENDS ${vulpen}/library/parts/*
-       ${vulpen}/library/components/* ${folder}/*/*)
+       ${vulpen}/library/components/* ${vulpen}/library/postfx/* ${folder}/*/*)
   foreach(recipe IN LISTS recipes)
     get_filename_component(name ${recipe} NAME)
     if(IS_DIRECTORY ${recipe} AND NOT name MATCHES "^\\." AND NOT name STREQUAL "contracts"

@@ -694,12 +694,12 @@ def tools_of(fields: dict[str, str]) -> list[str]:
 
 
 def library() -> str:
-    """Each part and component of the library with what its manifest says of it first,
+    """Each part, component and effect of the library with what its manifest says of it first,
     as each recipe's own view.vlp is the one place that says what it does (C02)."""
     rows = ["# The library\n\nWhat each recipe does, as its view.vlp says first; "
             "`recipe drop <name>` copies one into the view. Its folder's view.vlp says "
             "the rest: its params, and what its host connects."]
-    for kind in ("parts", "components"):
+    for kind in ("parts", "components", "postfx"):
         rows.append(f"\n## {kind.capitalize()}\n")
         for manifest in sorted((LIBRARY / kind).glob("*/view.vlp")):
             lines = manifest.read_text(encoding="utf-8").splitlines()

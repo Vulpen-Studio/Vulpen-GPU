@@ -425,6 +425,33 @@ void cases(Bench &bench) {
              frame.ran(dropped, {"custom/glow", "gl"}, "projects/p/gl", rows));
     rows.row("15 gl glow -> " +
              frame.ran(made, {"gl", "glow"}, "recipes/custom/glow", rows));
+    // A folder of vulpen's library for one job, as postfx/, holds parts and components
+    // side by side (RV06): a drop of either is saved again where it is, as the kind its
+    // manifest says, one that does not read is refused as a kind's is, and a path names a
+    // new one there, but never in contracts/, which holds no recipe.
+    const std::filesystem::path postfx = frame.recipes / "vulpen" / "library" / "postfx";
+    Files::save(postfx / "haze" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"haze\"]\n");
+    Files::save(postfx / "haze" / "haze.txt", "a haze\n");
+    Files::save(postfx / "mist" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"mist\"]\n\n[node "
+                "\"mist.a\"]\nrecipe = haze\n");
+    const std::string_view effects = "recipes/vulpen/library/postfx";
+    rows.row("16 haze -> " + frame.ran(dropped, {"haze"}, "projects/p/haze", rows));
+    rows.row("17 mist -> " + frame.ran(dropped, {"mist"}, "projects/p/mist", rows));
+    rows.row("18 haze vulpen/haze, a part in postfx/ -> " +
+             frame.ran(made, {"haze", "vulpen/haze"}, effects, rows));
+    rows.row("19 mist vulpen/library/postfx/mist, a component there -> " +
+             frame.ran(made, {"mist", "vulpen/library/postfx/mist"}, effects, rows));
+    rows.row("20 haze vulpen/mist, a drop of another -> " +
+             frame.ran(made, {"haze", "vulpen/mist"}, effects, rows));
+    rows.row("21 zz-r vulpen/library/postfx/fog, a new one -> " +
+             frame.ran(made, {"zz-r", "vulpen/library/postfx/fog"}, effects, rows));
+    rows.row("22 haze vulpen/library/contracts/haze -> " +
+             frame.ran(made, {"haze", "vulpen/library/contracts/haze"}, effects, rows));
+    Files::save(postfx / "haze" / "view.vlp", "[manifest\n");
+    rows.row("23 haze vulpen/haze, its manifest not reading -> " +
+             frame.ran(made, {"haze", "vulpen/haze"}, effects, rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves

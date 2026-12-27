@@ -35,8 +35,9 @@ namespace {
 constexpr std::string_view parts = "parts";
 constexpr std::string_view components = "components";
 // The recipes' folder holds a folder a group of recipes: vulpen's own, in its library by
-// kind (RV06), beside its apps, and a person's, as custom/, where a recipe made goes
-// unless a path names another group, a folder a recipe.
+// kind, or in a folder there for one job, as postfx/ (RV06), beside its apps, and a
+// person's, as custom/, where a recipe made goes unless a path names another group, a
+// folder a recipe.
 constexpr std::string_view vulpen_group = "vulpen";
 constexpr std::string_view custom_group = "custom";
 constexpr std::string_view library_folder = "library";
@@ -55,6 +56,12 @@ std::vector<std::string> folders(VP::FilePort &files, const std::filesystem::pat
     if (name.ends_with('/'))
       found.push_back(std::move(name));
   return found;
+}
+
+// Whether a folder of vulpen's library holds one kind of recipe; one for a job, as
+// postfx/, holds both.
+bool is_kind(std::string_view folder) {
+  return folder == parts || folder == components;
 }
 
 // Whether a folder of a kind's, as the file port names them, is the shared code's.

@@ -433,6 +433,20 @@ void cases(Bench &bench) {
                        {(custom / "mine").string(), (custom / "Contracts").string()},
                        {"recipes/custom"},
                        rows));
+    // One in the library's folder for a job, as postfx/, is a recipe as a kind's is.
+    Files::save(library / "postfx" / "haze" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"haze\"]\n");
+    rows.row("8 rename custom/mine custom/haze, haze in the library's postfx/ -> " +
+             frame.ran(renamed,
+                       {(custom / "mine").string(), (custom / "haze").string()},
+                       {"recipes/custom"},
+                       rows));
+    rows.row("9 rename postfx/haze postfx/mist -> " +
+             frame.ran(renamed,
+                       {(library / "postfx" / "haze").string(),
+                        (library / "postfx" / "mist").string()},
+                       {"recipes/vulpen/library/postfx"},
+                       rows));
   });
 
   // New with no path makes what the folder's menu offers by a line it sends, holding the

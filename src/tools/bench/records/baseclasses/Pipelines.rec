@@ -27,19 +27,19 @@ the device goes -> done
 the frame block after them: address set
 views/library/start/Name comp -> made
 views/library/start/Name draw -> made
-views/library/vulpen/library/parts/blur/Blur comp -> made
-views/library/vulpen/library/parts/compositor/Compositor comp -> made
 views/library/vulpen/library/parts/curves/Curves draw -> made
 views/library/vulpen/library/parts/glyphs/Glyphs draw -> made
 views/library/vulpen/library/parts/graph/Graph draw -> made
 views/library/vulpen/library/parts/image/Image draw -> made
-views/library/vulpen/library/parts/levels/Levels comp -> made
 views/library/vulpen/library/parts/mesh/Mesh draw -> made
 views/library/vulpen/library/parts/previews/Previews draw -> made
 views/library/vulpen/library/parts/rects/Rects draw -> made
 views/library/vulpen/library/parts/snapshot/Snapshot comp -> made
 views/library/vulpen/library/parts/stand-ins/vertex/Vertex draw -> made
 views/library/vulpen/library/parts/still/Still comp -> made
+views/library/vulpen/library/postfx/blur/Blur comp -> made
+views/library/vulpen/library/postfx/compositor/Compositor comp -> made
+views/library/vulpen/library/postfx/levels/Levels comp -> made
 views/life/cells/Cells draw -> made
 views/life/engine/Engine comp -> made
 views/life/lamp/Lamp comp -> made
