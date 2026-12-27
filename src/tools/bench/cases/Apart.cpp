@@ -2,6 +2,7 @@
 
 #include "tools/bench/Bench.h"
 #include "tools/bench/Fakes.h"
+#include "tools/bench/Worlds.h"
 
 #include <algorithm>
 #include <chrono>
@@ -25,7 +26,7 @@ constexpr std::chrono::hours long_enough{1};
 // A node whose params name a script beside it, and the run it holds.
 struct Part {
   explicit Part(const Rows &rows, std::string_view view = {})
-      : root(rows.root() / "part") {
+      : root(planted(rows, {}) / "part") {
     Files::save((root / "script.py").string(), "");
     bind.folder_path = root.string();
     bind.node_name = "changes";

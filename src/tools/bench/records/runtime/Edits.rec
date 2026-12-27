@@ -2052,8 +2052,11 @@ holds: refused, it leaves the view as it was, over 279 rows
 ~(view "drawn" #eef33be7, "ui.panel.text", "log=info") -> throws runtime_error: "no node is named ui.panel.text"
 
 ## Edits.cpp/other_code
-!! exited -6
-!! printed after the last row: "terminate called after throwing an instance of 'std::runtime_err...tool uses none\n" (177 characters, hash 772fde2275253880)
+no node of that name -> false
+probe operator=Probe -> true
+probe vertex_count=3 -> false
+tool param=a=1 log=info -> false
+tool recipe= -> throws runtime_error: "param light.tint: a dotted key sets a node inside a recipe a node uses, and node tool uses none"
 tool recipe=lamp -> false
 tool recipe=torch -> true
 

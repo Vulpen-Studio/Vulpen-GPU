@@ -768,14 +768,16 @@ private:
   }
 
   // A path as a person reads it, from where vulpen started, which the cwd context moves,
-  // or whole: <here> for the repository either way.
+  // or whole: <here> for the repository either way, and <there> for the folder it is in,
+  // whose name counts the folders the process planted before.
   std::string seen(std::string text) const {
     const std::filesystem::path from_start =
         _home.lexically_proximate(std::filesystem::current_path());
     // The longer first, as the shorter may end it.
     if (from_start.begin() != from_start.end() && *from_start.begin() == "..")
       text = VP::bench::here(std::move(text), from_start);
-    return slashed(VP::bench::here(VP::bench::here(std::move(text), _home), from_start));
+    text = VP::bench::here(VP::bench::here(std::move(text), _home), from_start);
+    return slashed(VP::bench::here(std::move(text), _home.parent_path(), "<there>"));
   }
 
   std::filesystem::path _home;

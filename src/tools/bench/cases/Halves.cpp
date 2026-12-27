@@ -924,7 +924,7 @@ void cases(Bench &bench) {
         for (std::uint32_t whole = 1; whole <= 2000; ++whole)
           for (const float end : {0.0f, 1.0f}) {
             const float kept = kept_open(end, whole, cell);
-            if (std::stof(std::format("{:.3f}", kept)) != kept)
+            if (number_in<float>(std::format("{:.3f}", kept)) != kept)
               return false;
           }
         return true;

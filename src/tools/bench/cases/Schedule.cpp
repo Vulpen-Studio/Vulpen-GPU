@@ -1184,6 +1184,11 @@ void cases(Bench &bench) {
   carries_layer(bench, "Schedule.cpp/a log level from the group down");
   takes_the_main_thread(bench, "Schedule.cpp/a log level from the group down");
   takes_the_main_thread(bench, "Schedule.cpp/readers of the frame before");
+  bench.leaves_out(
+      "Schedule.cpp/readers of the frame before",
+      "release",
+      "a release build inlines Buffer::bytes, which the debug build's module "
+      "of the fail-loud view's scratch calls");
   for (const char *const id : {"Schedule.cpp/every project",
                                "Schedule.cpp/Schedule::time",
                                "Schedule.cpp/a node whose module a build holds",

@@ -713,7 +713,8 @@ void cases(Bench &bench) {
     for (const std::string &line : said)
       rows.row(line);
   });
-  // Whether a node set gives a node other code, which the last terminal's reader keeps.
+  // Whether a node set gives a node other code, which the last terminal's reader keeps;
+  // a set the edit refuses, as of a word the node lacks, says why.
   bench.check("Edits.cpp/other_code", [](Rows &rows) {
     const View view = worlds::first_hour()[4];
     for (const std::vector<std::string_view> &line :
@@ -723,10 +724,15 @@ void cases(Bench &bench) {
                                                     {"tool", "param=a=1", "log=info"},
                                                     {"probe", "operator=Probe"},
                                                     {"probe", "vertex_count=3"}}) {
-      View edited = view;
-      node_set(edited, line, {});
-      rows.row(std::format(
-          "{} -> {}", joined(line, " "), other_code(view, edited, line.front())));
+      std::string said;
+      try {
+        View edited = view;
+        node_set(edited, line, {});
+        said = std::format("{}", other_code(view, edited, line.front()));
+      } catch (...) {
+        said = thrown();
+      }
+      rows.row(std::format("{} -> {}", joined(line, " "), said));
     }
     rows.row(std::format("no node of that name -> {}", other_code(view, view, "zz")));
   });
