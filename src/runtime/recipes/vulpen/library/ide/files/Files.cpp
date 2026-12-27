@@ -822,9 +822,9 @@ class Files final : public VP::Operator {
   // The folder of a recipe named so but the one at own, in vulpen's library's kinds or a
   // group, names compared but for case, as Windows and macOS read them: the engine finds
   // a recipe by its name alone, vulpen's library first (Manifest.cpp recipe_folder), so a
-  // second of a name is one its users never reach (F-197); none where none is. The engine
-  // takes any folder of the library's kinds, manifest or none, as parts/shared, so such a
-  // folder is taken too (F-362); a group's counts only with its manifest, as there.
+  // second of a name is one its users never reach (F-197); none where none is. A folder
+  // of the library's kinds holds its name with no manifest too, as parts/shared (F-362),
+  // though the engine passes it; a group's counts only with its manifest.
   std::optional<std::filesystem::path>
   recipe_named(VP::FilePort &files,
                std::string_view name,

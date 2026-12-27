@@ -109,6 +109,9 @@ src/runtime/recipes/vulpen/library/postfx/tone/view.vlp: 1 nodes, 0 connections,
 1. x uses p, b sees the window of view shown -> nodes x b; connections c w
 2. and d joins x.inner, which p lacks -> refused, "connection d joins x.inner, which is no node"
 3. again, p written since with p.inner -> nodes x x.inner b; connections c w d
+4. y uses moved, in ide/, its old folder left in parts/ -> nodes y y.here; connections 
+5. y uses own, in custom/, a folder of its name in parts/ -> nodes y y.mine; connections 
+6. y uses gone, only a folder left in parts/ -> refused, "app/view.vlp:4: node y: <root>/lib/recipes/vulpen/library/parts/gone/view.vlp: cannot be read"
 
 ## Manifest.cpp/Manifest::load
 ("") -> throws runtime_error: "<root>/m/view.vlp: version 0 is not one this build reads; it reads version 1, and no migrate command exists yet (RV03)"

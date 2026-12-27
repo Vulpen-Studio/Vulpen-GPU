@@ -361,6 +361,21 @@ void cases(Bench &bench) {
     std::filesystem::last_write_time(
         recipe, std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
     flattened("3. again, p written since with p.inner", app_text + inside);
+    // A recipe that moved leaves its old folder where git ignores a file in it, which is
+    // no recipe: the one with the manifest is found, in a later kind or another group.
+    const std::filesystem::path library = recipes / "vulpen" / "library";
+    const auto uses = [&](const std::string &name) {
+      return head + "[node \"y\"]\nrecipe = " + name + "\n";
+    };
+    for (const char *const name : {"moved", "own", "gone"})
+      Files::save(library / "parts" / name / "kept" / "state.log", "");
+    Files::save(library / "ide" / "moved" / manifest_file,
+                head + "[node \"moved\"]\n\n[node \"moved.here\"]\n");
+    Files::save(recipes / "custom" / "own" / manifest_file,
+                head + "[node \"own\"]\n\n[node \"own.mine\"]\n");
+    flattened("4. y uses moved, in ide/, its old folder left in parts/", uses("moved"));
+    flattened("5. y uses own, in custom/, a folder of its name in parts/", uses("own"));
+    flattened("6. y uses gone, only a folder left in parts/", uses("gone"));
   });
 
   // The names a flatten's checks look in: a name twice is refused, as a node of a view

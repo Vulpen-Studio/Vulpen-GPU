@@ -452,6 +452,16 @@ void cases(Bench &bench) {
     Files::save(postfx / "haze" / "view.vlp", "[manifest\n");
     rows.row("23 haze vulpen/haze, its manifest not reading -> " +
              frame.ran(made, {"haze", "vulpen/haze"}, effects, rows));
+    Files::save(postfx / "haze" / "view.vlp",
+                "[manifest]\nversion = 1\n\n[node \"haze\"]\n");
+    // A recipe that moved leaves its old folder where git ignores a file in it: no
+    // recipe, so a drop is saved again where the manifest is, and list names it once.
+    Files::save(frame.recipes / "vulpen" / "library" / "parts" / "mist" / "state.log",
+                "");
+    rows.row("24 mist vulpen/mist, a folder of its name left in parts/ -> " +
+             frame.ran(made, {"mist", "vulpen/mist"}, effects, rows));
+    rows.row("25 list vulpen, with that folder -> " +
+             frame.ran(listed, {"vulpen"}, effects, rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves

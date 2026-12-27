@@ -139,8 +139,9 @@ inline std::string resolved(Listed &listed,
 }
 
 // A recipe a manifest's node uses, by its name, in a folder the library holds recipes in,
-// from a folder holding the manifest; a drop's copy, named with an @, is the view's own,
-// and no name, as a recipe = row a person is typing, names none.
+// from a folder holding the manifest, and only a folder holding the recipe's own, as the
+// engine finds it; a drop's copy, named with an @, is the view's own, and no name, as a
+// recipe = row a person is typing, names none.
 inline std::string
 recipe(Listed &listed, const std::filesystem::path &folder, std::string_view name) {
   if (name.empty() || name.find('@') != std::string_view::npos)
@@ -149,7 +150,7 @@ recipe(Listed &listed, const std::filesystem::path &folder, std::string_view nam
     for (const std::string_view kind : {"parts", "components", "ide", "postfx"})
       if (std::string found =
               resolved(listed, folder, std::format("{}{}/{}", library, kind, name), true);
-          !found.empty())
+          !found.empty() && listed.there(std::filesystem::path(found) / "view.vlp"))
         return found;
   return {};
 }

@@ -751,7 +751,7 @@ def cli_copy(folder: Path) -> Path:
     recipes = folder / "recipes"
     for part in ("command-line", "inspect", "library", "projects", "files", "declare",
                  "editor", "agent", "changes", "search"):
-        held = next((root / "library").glob(f"*/{part}"))
+        held = next((root / "library").glob(f"*/{part}/view.vlp")).parent
         shutil.copytree(held, recipes / "vulpen" / held.relative_to(root))
     shutil.copytree(root / "cli", recipes / "vulpen" / "cli")
     return recipes

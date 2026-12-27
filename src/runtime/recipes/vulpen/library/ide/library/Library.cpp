@@ -203,7 +203,9 @@ class Library final : public VP::Operator {
 
   // Vulpen's, a folder in a kind's folder of its library, but the shared code's, as the
   // contracts' folder holds only files; another group's, each of its folders that holds a
-  // manifest, but its contracts' and its shared code's.
+  // manifest, but its contracts' and its shared code's. A recipe of vulpen's that moved
+  // leaves its old folder, with no manifest, where a run's state is in it: that one is
+  // passed for the one of its name that holds a manifest, as the engine passes it.
   std::vector<Found> recipes_in(VP::FilePort &files, std::string_view group) const {
     std::vector<Found> found;
     const auto add = [&](const std::filesystem::path &in, std::string recipe) {
@@ -215,6 +217,16 @@ class Library final : public VP::Operator {
         for (std::string recipe : folders(files, _library / kind))
           if (!shared_code(kind, recipe.substr(0, recipe.size() - 1)))
             add(_library / kind.substr(0, kind.size() - 1), std::move(recipe));
+      const auto whole = [&](const Found &recipe) {
+        return listed_file(files, recipe.folder / VP::manifest_file);
+      };
+      const std::vector<Found> all = found;
+      std::erase_if(found, [&](const Found &recipe) {
+        return std::ranges::any_of(all, [&](const Found &other) {
+          return other.name == recipe.name && other.folder != recipe.folder &&
+                 whole(other) && !whole(recipe);
+        });
+      });
       return found;
     }
     const std::filesystem::path top = _recipes / group;

@@ -95,17 +95,19 @@ std::filesystem::path base_of(const View &view) {
   return library_of(view.file) ? folder.parent_path() : folder;
 }
 
-// The recipe of that name: in the first kind of vulpen's library that holds it, else in
-// the first other group that does, by name; else where vulpen's parts would hold it, so
-// its manifest's read names a path.
+// The recipe of that name: in the first kind of vulpen's library that holds its manifest,
+// else in the first other group that does, by name; else where vulpen's parts would hold
+// it, so its manifest's read names a path. A folder with none is passed: a recipe that
+// moved leaves its old one behind where a run's state is in it, which git ignores.
 std::filesystem::path recipe_folder(const std::filesystem::path &recipes,
                                     const std::string &recipe) {
   const std::filesystem::path library = recipes / vulpen_group / library_folder;
+  std::error_code missing;
   for (const std::string_view kind : recipe_kinds)
-    if (std::filesystem::is_directory(library / kind / recipe))
+    if (std::filesystem::is_regular_file(library / kind / recipe / manifest_file,
+                                         missing))
       return library / kind / recipe;
   std::vector<std::filesystem::path> groups;
-  std::error_code missing;
   for (const std::filesystem::directory_entry &entry :
        std::filesystem::directory_iterator(recipes, missing))
     if (const std::string name = entry.path().filename().string();

@@ -48,11 +48,13 @@ projects/a/view.vlp -> []
 "ide" from projects/a -> "<here>/library/components/ide"
 "image" from projects/a -> "<here>/library/parts/image"
 "image@1a2b" from projects/a -> ""
+"left" from projects/a -> ""
 "list" from projects/a -> "<here>/library/parts/list"
+"moved" from projects/a -> "<here>/library/ide/moved"
 "own" from projects/a -> "<here>/projects/a/parts/own"
 
 ## Paths.h/remove_all
-projects/a, a link to library in it -> projects/a gone, library ["components/", "parts/", "postfx/"]
+projects/a, a link to library in it -> projects/a gone, library ["components/", "ide/", "parts/", "postfx/"]
 
 ## Paths.h/repository_top
 a file .git in library: library -> library

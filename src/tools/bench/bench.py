@@ -90,8 +90,9 @@ PART_CASES = CASES / "parts"
 
 def part_folder(part: str) -> str:
     """The folder of src/ that holds the library's part of that name."""
-    held = next((SOURCE / LIBRARY).glob(f"*/{part}"), SOURCE / LIBRARY / "parts" / part)
-    return held.relative_to(SOURCE).as_posix()
+    held = next((SOURCE / LIBRARY).glob(f"*/{part}/view.vlp"),
+                SOURCE / LIBRARY / "parts" / part / "view.vlp")
+    return held.parent.relative_to(SOURCE).as_posix()
 
 
 # Every folder whose files rows are recorded for: those, and each part with a case.
