@@ -110,12 +110,14 @@ struct Talk {
     return place / mailboxes / name;
   }
 
-  // The mailboxes, each by what it holds for claude's side.
+  // The mailboxes, each by what it holds for claude's side, in that order, as their own
+  // names are random.
   std::string box(Rows &rows) {
     std::vector<std::string> boxes;
     for (const std::string &each : files.list(held("").string()))
       if (each.ends_with('/') && each != std::format("{}/", jobs_folder))
         boxes.push_back(show(files.list((held(each) / to_agent).string()), rows.names()));
+    std::ranges::sort(boxes);
     return std::format("{} mailbox{}: {}",
                        boxes.size(),
                        boxes.size() == 1 ? "" : "es",

@@ -103,4 +103,4 @@ undo, the step set this node -> sent ["undo (typed at .)", "redo (typed at .)"];
 09 its end -> sent ["type wait", "type asks"], said "\n"; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn"]
 10 a turn more, a new run -> sent ["type wait", "type asks", ": type begin ai #1 \"\"", "type wait", "type asks"], said ""; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.again", "turn-2.turn"]
 11 another session's bridge -> sent ["type wait", "type asks"], said "claude's bridge works in another conversation than this one, so ai ends the answer and takes the next words\n\n"; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.stop", "turn-2.turn"]
-12 a new run, none in flight -> sent ["type wait", "type asks", ": type begin ai #1 \"\""], said ""; 2 mailboxes: [] and ["4.ran", "6.answer", "turn-1.turn", "turn-2.turn"]
+12 a new run, none in flight -> sent ["type wait", "type asks", ": type begin ai #1 \"\""], said ""; 2 mailboxes: ["4.ran", "6.answer", "turn-1.turn", "turn-2.turn"] and []
