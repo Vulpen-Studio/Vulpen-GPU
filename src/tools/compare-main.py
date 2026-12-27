@@ -120,12 +120,19 @@ def session(build: Build, scratch: Path, lines: Callable) -> None:
         replay.put_back(before)
 
 
+def sent(build: Build, run, line: str) -> list[str]:
+    """What a line answers, sent as each tree's replay takes one: by step, or in a tree
+    whose run has none, as main's may, by send."""
+    step = build.replay.ok(line)
+    return run.step(step) if hasattr(run, "step") else run.send(step)
+
+
 def usages(build: Build, out: Path) -> dict[str, str]:
     """Each command's whole usage, and its help, as help lists them under the words they
     share; with the ide hosted, its commands too."""
     said = []
     session(build, out / build.name / "usages",
-            lambda run: said.extend(run.send(build.replay.ok("help"))))
+            lambda run: said.extend(sent(build, run, "help")))
     found, words, answer = {}, [], False
     for line in said:
         if not answer:
@@ -200,17 +207,18 @@ def met(build: Build, run, copy: Path) -> list[str]:
     """What a project met: lines refused as it loads; once the live build is idle, loaded
     again, as examples-replay checks a copy, its nodes' errors and warnings as they bind
     built; and what no line asked for, as a failed build or a validation message."""
-    ok, replay = build.replay.ok, build.replay
-    first = run.send(ok(f"view load {copy}"))
+    replay = build.replay
+    first = sent(build, run, f"view load {copy}")
     idle = run.idle()
-    again = run.send(ok(f"view close {copy.name}")) + run.send(ok(f"view load {copy}"))
+    again = (sent(build, run, f"view close {copy.name}")
+             + sent(build, run, f"view load {copy}"))
     run.frames(SETTLE_FRAMES)
     again += run.new()
     found = [*replay.refusals(first), *replay.refusals(again),
              *replay.bound(again, copy.name),
              *(f"{what}: {' / '.join(said)}" for what, said in run.problems)]
     run.problems.clear()
-    run.send(ok(f"view close {copy.name}"))
+    sent(build, run, f"view close {copy.name}")
     return found if idle else [*found, "the live build never went idle"]
 
 
