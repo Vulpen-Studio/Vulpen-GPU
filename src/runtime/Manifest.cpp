@@ -47,16 +47,17 @@ namespace {
 
 constexpr std::uint32_t manifest_version = 1;
 // The recipes' folder holds a folder a group of recipes: vulpen/, vulpen's own, whose
-// library holds its recipes by kind, and those for one job in a folder of their own, as
-// postfx/ (RV06), and beside it the apps, which use those recipes as they are (V11), and
-// custom/, a person's own, as any other group, a folder a recipe. All of it builds as one
-// view, which src/runtime/cmake/nodes.cmake names the same.
+// library holds its recipes by kind, and those for one job in a folder of their own,
+// ide/ and postfx/ (RV06), and beside it the apps, which use those recipes as they are
+// (V11), and custom/, a person's own, as any other group, a folder a recipe. All of it
+// builds as one view, which src/runtime/cmake/nodes.cmake names the same.
 constexpr std::string_view recipes_folder = "recipes";
 // The view an exported program is built for, empty for vulpen.
 constexpr std::string_view exported = VP_EXPORTED;
 constexpr std::string_view vulpen_group = "vulpen";
 constexpr std::string_view library_folder = "library";
-constexpr std::array<std::string_view, 3> recipe_kinds{"parts", "components", "postfx"};
+constexpr std::array<std::string_view, 4> recipe_kinds{
+    "parts", "components", "ide", "postfx"};
 
 // A recipes' folder: one named so, which holds vulpen's library.
 bool recipes_at(const std::filesystem::path &folder) {

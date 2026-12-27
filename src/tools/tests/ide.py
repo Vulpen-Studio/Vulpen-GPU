@@ -151,7 +151,7 @@ IDE = RUNTIME / "recipes" / "vulpen" / "ide" / "view.vlp"
 # its desks part keeps each desk beside its view's and the projects left hosted beside
 # the start view's, which each run starts without, so every run starts from the
 # manifest's and the desks' files of lines, hosting what its lines host.
-ZOOMED = RUNTIME / "recipes/vulpen/library/parts/font/.vulpen/font.ini"
+ZOOMED = RUNTIME / "recipes/vulpen/library/ide/font/.vulpen/font.ini"
 TRIANGLE = RUNTIME.parents[1] / "projects" / "triangles" / "triangle"
 DESKS = [*(folder / ".vulpen" / "desk.log" for folder in (CLI.parent, IDE.parent, TRIANGLE)),
          CLI.parent / ".vulpen" / "hosted.log"]

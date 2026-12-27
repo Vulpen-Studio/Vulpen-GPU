@@ -81,10 +81,13 @@ foreach(case IN LISTS bench_cases part_cases)
                                $<TARGET_PROPERTY:${engine_library},COMPILE_DEFINITIONS>)
   endforeach()
   # contracts/ and shared/ resolve from the library, as for its parts (nodes.cmake), and
+  # a part's folder from parts/ or ide/, the library's folders holding parts with C++ a
+  # case includes, and
   # the contracts' types go in a namespace of the bench's own, as each view's go in its
   # own, so a release build's linked parts keep theirs.
   if(part OR EXISTS ${library}/parts/shared/${name}.h)
-    target_include_directories(bench-${name} PRIVATE ${library} ${library}/parts)
+    target_include_directories(bench-${name} PRIVATE ${library} ${library}/parts
+                                                     ${library}/ide)
     target_compile_definitions(bench-${name} PRIVATE VP_VIEW=vp_bench)
   endif()
   # A part's one exported symbol registers its operators, named here as a release build

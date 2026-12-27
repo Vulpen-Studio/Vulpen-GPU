@@ -597,7 +597,7 @@ def copy_tree(to: Path, jobs: str = JOBS) -> None:
         if source.is_file() and not name.startswith("projects/bf"):
             (to / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, to / name)
-    editor = to / "src/runtime/recipes/vulpen/library/parts/editor/view.vlp"
+    editor = to / "src/runtime/recipes/vulpen/library/ide/editor/view.vlp"
     editor.write_text(editor.read_text().replace("program=code", "program=true"),
                       newline="\n")
     # The sweep's ai lines would ask the person's own Claude Code, on their account, so a
@@ -1435,7 +1435,7 @@ def rebuilt(copy: Copy, state: State, vulpen: Vulpen, part: str) -> None:
     vulpen.idle()
     before = signature(vulpen)
     vulpen.problems.clear()
-    (copy.tree / RECIPES / "vulpen/library/parts" / part).touch()
+    (copy.tree / RECIPES / "vulpen/library/ide" / part).touch()
     said: list[str] = []
     deadline = time.monotonic() + BUILD_S
     while not any(BUILT.search(line) for line in said):

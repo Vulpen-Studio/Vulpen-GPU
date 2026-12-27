@@ -121,9 +121,8 @@ def split(fragment: str, *varyings: str) -> str:
 INNER = '[view "inner"]\n'  # a hosted view, empty while its folder holds no view.vlp
 PASSES = 1025  # one past what a pool of pass blocks in Pipelines.cpp holds
 FIXTURE = Path(__file__).resolve().parent / "mistakes"
-PARTS = (Path(__file__).resolve().parents[2] / "runtime" / "recipes" / "vulpen" / "library"
-         / "parts")
-# The library's parts that put text and an image on screen: the image first, in the
+RECIPES = Path(__file__).resolve().parents[2] / "runtime" / "recipes" / "vulpen" / "library"
+# The library's parts of the ide that put text and an image on screen: the image first, in the
 # window's Rect, then rects and glyphs, so the sign and its text draw over it.
 TEXT = ("palette", "font", "viewport", "image", "rects", "glyphs")
 BOUND = Path(__file__).resolve().parents[2] / "runtime" / "Bound.h"
@@ -531,14 +530,14 @@ def windowed(vulpen: str, folder: Path, name: str, parts: tuple[str, ...], nodes
     folder and build output are links to the library's, as the build compiles only the
     views it knows."""
     sections = "".join("\n" + section[section.index("[node "):] for section in
-                       ((PARTS / part / "view.vlp").read_text(encoding="utf-8")
+                       ((RECIPES / "ide" / part / "view.vlp").read_text(encoding="utf-8")
                         for part in parts))
     view = view_in(folder, name, HEAD + nodes + sections + connections)
-    built = mirror(vulpen).parent / "library" / "vulpen" / "library" / "parts"
+    built = mirror(vulpen).parent / "library" / "vulpen" / "library" / "ide"
     links = [mirror(vulpen) / part for part in parts]
     try:
         for part, link in zip(parts, links):
-            link_folder(view.parent / part, PARTS / part)
+            link_folder(view.parent / part, RECIPES / "ide" / part)
             link_folder(link, built / part)
         return run(vulpen, [view, "--frames", 60, "--fps", 0], headless=False)
     finally:
@@ -752,8 +751,8 @@ def cli_copy(folder: Path) -> Path:
     recipes = folder / "recipes"
     for part in ("command-line", "inspect", "library", "projects", "files", "declare",
                  "editor", "agent", "changes", "search"):
-        shutil.copytree(root / "library" / "parts" / part,
-                        recipes / "vulpen" / "library" / "parts" / part)
+        held = next((root / "library").glob(f"*/{part}"))
+        shutil.copytree(held, recipes / "vulpen" / held.relative_to(root))
     shutil.copytree(root / "cli", recipes / "vulpen" / "cli")
     return recipes
 
@@ -766,7 +765,7 @@ def drops(vulpen: str, folder: Path) -> str | None:
     recipes = cli_copy(folder / "drops")
     library = recipes / "vulpen" / "library"
     notes = library / "parts" / "notes"
-    notes.mkdir()
+    notes.mkdir(parents=True, exist_ok=True)
     (notes / "view.vlp").write_text(
         HEAD + '\n[node "notes"]\nparam = level=1\n', encoding="utf-8")
     project = folder / "drops" / "project"
@@ -837,7 +836,7 @@ def projects(vulpen: str, folder: Path) -> str | None:
     belongs to, or None. The CLI's projects are in a folder of the test's own."""
     recipes = cli_copy(folder / "projects")
     home = folder / "projects" / "home"
-    part = recipes / "vulpen" / "library" / "parts" / "projects" / "view.vlp"
+    part = recipes / "vulpen" / "library" / "ide" / "projects" / "view.vlp"
     part.write_text(re.sub(r"folder=\S+", f"folder={home.as_posix()}",
                            part.read_text(encoding="utf-8")), encoding="utf-8")
     typed = "view new first\nnode add group\nview save as second\nview rename third\n"

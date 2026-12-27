@@ -227,8 +227,8 @@ void framed(Rows &rows,
     const std::filesystem::path folder = planted(rows, tree);
     // The library's parts named, as built, for an app's nodes of those recipes to bind.
     for (const std::string_view part : parts)
-      copy_built(rows.repo() / "src/runtime/recipes/vulpen/library/parts" / part,
-                 folder / "recipes/vulpen/library/parts" / part);
+      copy_built(rows.repo() / "src/runtime/recipes/vulpen/library/ide" / part,
+                 folder / "recipes/vulpen/library/ide" / part);
     for (const char *const project : {"projects/wave",
                                       "projects/triangles/triangle",
                                       "projects/triangles/triangle-compute",
@@ -819,7 +819,7 @@ void cases(Bench &bench) {
   // puts no file back: once the recipe is whole a plain close still names the file no
   // save kept, and the forced one goes on.
   bench.check("Views.cpp/frames, a forced close refused", [](Rows &rows) {
-    const std::string join = "recipes/vulpen/library/parts/join/view.vlp ";
+    const std::string join = "recipes/vulpen/library/ide/join/view.vlp ";
     framed(rows,
            {"recipes/custom/app/view.vlp=[manifest]\nversion = 1\n\n[node \"a\"]\n"
             "recipe = join\n"},
@@ -1012,7 +1012,7 @@ void cases(Bench &bench) {
             "view close raster",
             "view close raster",
             "#pictured",
-            "view add part ../recipes/vulpen/library/parts/join/view.vlp",
+            "view add part ../recipes/vulpen/library/ide/join/view.vlp",
             "#pictured"},
            Level::error,
            {"join"},

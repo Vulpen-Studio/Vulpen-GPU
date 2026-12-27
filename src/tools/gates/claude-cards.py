@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 MAP = ROOT / "src" / "tools" / "claude" / "skills" / "vulpen-live" / "composing.md"
-STARTERS = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "library" / "parts" / "files" / "start"
+STARTERS = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "library" / "ide" / "files" / "start"
 CARD = re.compile(r"^## [^:\n]+: what (\S+) gives\n(.*?)(?=^## |\Z)", re.M | re.S)
 QUOTED = re.compile(r"`([^`\n]+)`")
 NAME = re.compile(r"(?<=\.)[A-Za-z_]\w*|[A-Za-z_]\w*(?=[(<])|\b(?:[A-Z][a-z]\w*|VP_\w+)")

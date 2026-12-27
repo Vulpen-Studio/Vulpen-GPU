@@ -73,20 +73,29 @@ CASES = HERE / "cases"
 RECORDS = HERE / "records"
 OUT = ROOT / "out" / "bench"
 ENGINE = ("runtime", "baseclasses")
-# The library's parts (RV06), each copied into every view it is dropped into (V03). A
+# The library's recipes (RV06), each copied into every view it is dropped into (V03). A
 # part's folder builds as one module (RV08), so its case is named for the folder,
-# cases/parts/<folder>.cpp, and includes the folder's C++.
-PARTS = "runtime/recipes/vulpen/library/parts"
+# cases/parts/<folder>.cpp, and includes the folder's C++; the folder is in one of the
+# library's, parts/ or one for a job, as ide/, and in parts/ where none holds it.
+LIBRARY = "runtime/recipes/vulpen/library"
 # The library's shared code (RV09): each part that includes a header holds its own copy,
 # so a fault there is in every one of them, and in every view a part was dropped into.
-SHARED = f"{PARTS}/shared"
+SHARED = f"{LIBRARY}/parts/shared"
 # The folders a case may name a file of: the engine's, the shared code's, and the bench's
 # own core, whose Shown.h every row goes through, so a fault there, which would hide a
 # change in every record, shows in a record of its own.
 CASED = (*ENGINE, SHARED, "tools/bench")
 PART_CASES = CASES / "parts"
+
+
+def part_folder(part: str) -> str:
+    """The folder of src/ that holds the library's part of that name."""
+    held = next((SOURCE / LIBRARY).glob(f"*/{part}"), SOURCE / LIBRARY / "parts" / part)
+    return held.relative_to(SOURCE).as_posix()
+
+
 # Every folder whose files rows are recorded for: those, and each part with a case.
-RECORDED = (*CASED, *(f"{PARTS}/{case.stem}" for case in sorted(PART_CASES.glob("*.cpp"))))
+RECORDED = (*CASED, *(part_folder(case.stem) for case in sorted(PART_CASES.glob("*.cpp"))))
 TIMEOUT = 300  # seconds a function's rows may take in one process
 # A build's count of jobs, as check.py's JOBS: with none, Unix Makefiles start every
 # compile at once.
@@ -232,11 +241,11 @@ def benches(names: list[str]) -> list[Bench]:
             f"{case.stem}{suffix}" for suffix in (".h", ".cpp")
             if (SOURCE / folders[0] / f"{case.stem}{suffix}").is_file())))
     for case in sorted(PART_CASES.glob("*.cpp")):
-        folder = f"{PARTS}/{case.stem}"
+        folder = part_folder(case.stem)
         sources = tuple(sorted(path.name for path in (SOURCE / folder).glob("*")
                                if path.suffix in (".h", ".cpp")))
         if folder == SHARED or not sources:
-            sys.exit(f"parts/{case.name}: names no part's C++ in src/{PARTS}")
+            sys.exit(f"parts/{case.name}: names no part's C++ in src/{LIBRARY}")
         found.append(Bench(f"part-{case.stem}", folder, sources))
     unknown = set(names) - {bench.name for bench in found}
     if unknown:

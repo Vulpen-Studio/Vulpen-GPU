@@ -309,8 +309,8 @@ LIBRARY = REPOSITORY / "src" / "runtime" / "recipes" / "vulpen" / "library"
 # The files new writes, which build as they are, so they show each way data goes in C++
 # and GLSL rightly: the C++ and the compute, whose ways [1] to [7] cover the draw's but
 # its varying, which the map says.
-STARTERS = [("cpp", LIBRARY / "parts" / "files" / "start" / "Name.cpp.in"),
-            ("glsl", LIBRARY / "parts" / "files" / "start" / "Name.comp.in")]
+STARTERS = [("cpp", LIBRARY / "ide" / "files" / "start" / "Name.cpp.in"),
+            ("glsl", LIBRARY / "ide" / "files" / "start" / "Name.comp.in")]
 KEYMAP = REPOSITORY / "src" / "runtime" / "recipes" / "vulpen" / "ide" / "keymap.ini"
 CHORD = re.compile(r"^(\S+)\s+=\s+(.+)$")  # control+= = zoom in
 # A help row: its usage, and after a gap of two blanks or more, what it does.
@@ -699,7 +699,7 @@ def library() -> str:
     rows = ["# The library\n\nWhat each recipe does, as its view.vlp says first; "
             "`recipe drop <name>` copies one into the view. Its folder's view.vlp says "
             "the rest: its params, and what its host connects."]
-    for kind in ("parts", "components", "postfx"):
+    for kind in ("parts", "components", "ide", "postfx"):
         rows.append(f"\n## {kind.capitalize()}\n")
         for manifest in sorted((LIBRARY / kind).glob("*/view.vlp")):
             lines = manifest.read_text(encoding="utf-8").splitlines()

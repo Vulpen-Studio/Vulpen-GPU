@@ -1,0 +1,50 @@
+# The rows of src/runtime/recipes/vulpen/library/ide/declare/Class.h and src/runtime/recipes/vulpen/library/ide/declare/Declare.cpp, a call each (src/tools/bench/bench.py).
+
+## Class.h/check_name
+GL_core_profile -> throws runtime_error: "GL_core_profile is no name a field takes: GLSL keeps it as a word of its own"
+VULKAN -> throws runtime_error: "VULKAN is no name a field takes: GLSL keeps it as a word of its own"
+__LINE__ -> throws runtime_error: "__LINE__ is no name a field takes: GLSL keeps it as a word of its own"
+bvec2 -> throws runtime_error: "bvec2 is no name a field takes: GLSL keeps it as a word of its own"
+class -> throws runtime_error: "class is no name a field takes: GLSL keeps it as a word of its own"
+devicecoherent -> throws runtime_error: "devicecoherent is no name a field takes: GLSL keeps it as a word of its own"
+dmat3x4 -> throws runtime_error: "dmat3x4 is no name a field takes: GLSL keeps it as a word of its own"
+float -> throws runtime_error: "float is no name a field takes: GLSL keeps it as a word of its own"
+gl_x -> throws runtime_error: "gl_x is no name a field takes: a letter or _ first, then letters, digits and _, no gl_ first"
+iimageCube -> throws runtime_error: "iimageCube is no name a field takes: GLSL keeps it as a word of its own"
+image -> passes
+image2D -> throws runtime_error: "image2D is no name a field takes: GLSL keeps it as a word of its own"
+in -> throws runtime_error: "in is no name a field takes: GLSL keeps it as a word of its own"
+mat4x5 -> passes
+nonuniformEXT -> throws runtime_error: "nonuniformEXT is no name a field takes: GLSL keeps it as a word of its own"
+sampled -> passes
+sampler -> throws runtime_error: "sampler is no name a field takes: GLSL keeps it as a word of its own"
+sampler2DMSArray -> throws runtime_error: "sampler2DMSArray is no name a field takes: GLSL keeps it as a word of its own"
+samplerCubeArrayShadow -> throws runtime_error: "samplerCubeArrayShadow is no name a field takes: GLSL keeps it as a word of its own"
+shared -> throws runtime_error: "shared is no name a field takes: GLSL keeps it as a word of its own"
+sharedX -> passes
+speed -> passes
+subpassInputMS -> throws runtime_error: "subpassInputMS is no name a field takes: GLSL keeps it as a word of its own"
+texture -> passes
+usampler2DShadow -> throws runtime_error: "usampler2DShadow is no name a field takes: GLSL keeps it as a word of its own"
+utexture2DArray -> throws runtime_error: "utexture2DArray is no name a field takes: GLSL keeps it as a word of its own"
+vec3 -> throws runtime_error: "vec3 is no name a field takes: GLSL keeps it as a word of its own"
+vec5 -> passes
+vector -> passes
+
+## Class.h/class_in
+1 param declare spin.cpp float phase, a '{' in the class -> sent []; answered ["declared float phase in <here>/projects/p/spin/spin.cpp, which param set spin phase <value> sets"]; projects/p/spin holds [spin.cpp=#include "runtime/Operator.h"\n\nnamespace {\n\nclass Spin final : public VP::Operator {\npublic:\n  void bind(VP::Bind &node) override {\n    _speed = node.param<float>("speed");\n    _phase = node.param<float>("phase");\n  }\n  static bool opens(char c) { return c == '{'; }\n  void cook(VP::Cook &) override {}\n\nprivate:\n  float _speed{};\n  float _phase{};\n};\n\n} // namespace\n\nVP_OPERATOR(Spin)\n]
+2 param declare spin.cpp float size, a { in a comment over rows -> sent []; throws runtime_error: "<here>/projects/p/spin/spin.cpp:19: class Spin reads as closing here, not at its own }; (a brace in a comment over rows?): declare it by hand"; projects/p/spin holds [spin.cpp=#include "runtime/Operator.h"\n\nnamespace {\n\nclass Spin final : public VP::Operator {\npublic:\n  void bind(VP::Bind &node) override {\n    _speed = node.param<float>("speed");\n  }\n  /* a note over two rows,\n     its brace { on the second */\n  static bool opens(char c) { return c == '{'; }\n  void cook(VP::Cook &) override {}\n\nprivate:\n  float _speed{};\n};\n\n} // namespace\n\nVP_OPERATOR(Spin)\n]
+
+## Declare.cpp/declaring
+1 param declare corner.vert Corners corners, a type the .vert declares itself -> sent []; throws runtime_error: "<here>/projects/p/corner/corner.vert declares Corners in a way <...h include (RV05)" (162 characters, hash fa24d0a0dbb3b162); projects/p/corner holds [corner.frag=#version 450\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed;\n} pass;\n\nvoid main() {\n}\n, corner.vert=#version 450\n\nstruct Corner {\n  vec4 at;\n};\nVP_READS(Corners, Corner);\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed;\n} pass;\n\nvoid main() {\n}\n]
+
+## Declare.cpp/find_block
+1 param declare glow.comp float x, its block on one row -> sent []; answered ["declared float x in <here>/projects/p/glow/glow.comp"]; projects/p/glow holds [glow.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed;\n  float x;\n} pass;\n\nvoid main() {\n  float s = pass.speed;\n}\n]
+2 param declare wave.comp float size, size on the block's } row -> sent []; throws runtime_error: "the pass block of <here>/projects/p/wave/wave.comp holds size already, a float"; projects/p/wave holds [wave.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform Pass { float speed; // per second\n//   float hint; // [1] from you\n  float size; } pass;\n\nvoid main() {\n  float s = pass.speed;\n}\n]
+3 param declare wave.comp float depth, the block unfolded -> sent []; answered ["declared float depth in <here>/projects/p/wave/wave.comp"]; projects/p/wave holds [wave.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed; // per second\n  float depth;\n  float size;\n} pass;\n\nvoid main() {\n  float s = pass.speed;\n}\n]
+4 param declare tide.comp float x, its { on the row after its layout -> sent []; answered ["declared float x in <here>/projects/p/tide/tide.comp"]; projects/p/tide holds [tide.comp=#version 450\n\nlayout(set = 1, binding = 0) uniform Pass\n{\n  float speed;\n  float x;\n} pass;\n\nvoid main() {\n  float s = pass.speed;\n}\n]
+
+## Declare.cpp/shader_contract
+1 connect declare give.corners mesh.comp a, a header both read -> sent ["connect give.corners mesh.a"]; answered ["declared Corners a in <here>/projects/p/mesh/mesh.comp; set"]; projects/p/mesh holds [mesh.comp=#version 450\n#include "baseclasses/GpuLayout.glsl"\n#include "contracts/Corner.h"\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed;\n  Corners a;\n} pass;\n\nvoid main() {\n}\n]
+2 connect declare give.edges mesh.comp b, a comment on its opening row -> sent ["connect give.edges mesh.b"]; answered ["declared Edges b in <here>/projects/p/mesh/mesh.comp; set"]; projects/p/mesh holds [mesh.comp=#version 450\n#include "baseclasses/GpuLayout.glsl"\n#include "contracts/Corner.h"\n#include "contracts/Edge.h"\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed;\n  Corners a;\n  Edges b;\n} pass;\n\nvoid main() {\n}\n]
+3 connect declare give.faces mesh.comp c, a header of C++ alone -> sent []; throws runtime_error: "Face is declared in no contract a shader of <here>/projects/p/mesh may include: a contracts/ folder holds what two nodes share (RV05)"; projects/p/mesh holds [mesh.comp=#version 450\n#include "baseclasses/GpuLayout.glsl"\n#include "contracts/Corner.h"\n#include "contracts/Edge.h"\n\nlayout(set = 1, binding = 0) uniform Pass {\n  float speed;\n  Corners a;\n  Edges b;\n} pass;\n\nvoid main() {\n}\n]

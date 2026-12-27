@@ -61,7 +61,7 @@ struct Framed {
 // The library's own theme.
 std::string library_theme(const Rows &rows) {
   return Files::text((rows.repo() / "src" / "runtime" / "recipes" / "vulpen" / "library" /
-                      "parts" / "palette" / theme_file)
+                      "ide" / "palette" / theme_file)
                          .string());
 }
 

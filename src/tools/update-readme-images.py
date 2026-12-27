@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "docs" / "images"
 NAME = "Vulpen"  # the copy's folder, named as the repository is, which the graph shows
 # The theme the ide's palette reads, in the copy; a run's own theme goes over it.
-THEME = Path("src/runtime/recipes/vulpen/library/parts/palette/theme.ini")
+THEME = Path("src/runtime/recipes/vulpen/library/ide/palette/theme.ini")
 TIMEOUT_S = 120     # for a line, a picture, or the run's end
 FRAMES_A_LINE = 3   # at least, from one line of a scene to the next
 # From a scene's last line to its picture: the relations part reads 64 KB a frame, so the
@@ -525,8 +525,8 @@ DIVE = {
     "level-2": ["ide: zoom reset", *level("src/runtime/", 2)],
     "level-3": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/", 0)],
     "level-4": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/", 0)],
-    "level-5": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/parts/", 4)],
-    "level-6": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/parts/graph/", 1)],
+    "level-5": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/ide/", 4)],
+    "level-6": ["ide: zoom reset", *level("src/runtime/recipes/vulpen/library/ide/graph/", 1)],
     "level-7": [*INSIDE_IDE, *pause(5), "ide: focus"],
 }
 # The strips between the README's sections, each as wide as the hero, so a page shows them

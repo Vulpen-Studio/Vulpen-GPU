@@ -9,7 +9,7 @@ How a person builds with Vulpen: nodes, their files, wires, the library and the 
 - **Param:** fills the pass block's field of its name, a vector's parts joined by commas; `param set <node> <key> <value>` changes it while it runs.
 - **Connection, or wire:** joins ports, a port being a field of a node's pass block, or what its C++ binds, by that name. `connect a.port b.port` wires it while it runs, and `disconnect <name>` unwires it.
 - **Contract:** what a wire carries when it is not floats or an image: a struct in the view's `contracts/X.h`, written once, which C++ and GLSL both include; or a GLSL struct in `contracts/X.glsl`, and its C++ twin in `contracts/X.h`. **Shared code:** a header in `shared/` that C++ and GLSL both include.
-- **The library:** recipes in `src/runtime/recipes/vulpen/library/`. A part does one job, and a component is parts wired together. `recipe list` names them, and `recipe drop <recipe> [<name>]` copies one into the view as a node to edit. `info <node>` shows a node's words, folder, files and wires.
+- **The library:** recipes in `src/runtime/recipes/vulpen/library/`. A part does one job, and a component is parts wired together; `ide/` there holds those the cli and the ide are built from, and `postfx/` the effects on an image. `recipe list` names them, and `recipe drop <recipe> [<name>]` copies one into the view as a node to edit. `info <node>` shows a node's words, folder, files and wires.
 
 ## The manifest
 

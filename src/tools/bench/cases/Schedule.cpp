@@ -915,17 +915,17 @@ void cases(Bench &bench) {
   // before the frame cooks; a box shrunk to no width has none.
   bench.check("Schedule.cpp/a lone stage drawn alone", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
-    const std::filesystem::path part = "vulpen/library/parts/stand-ins";
+    const std::filesystem::path part = "vulpen/library/ide/stand-ins";
     for (const char *const stage : {"vertex", "fragment"})
       copy_built(rows.repo() / "src/runtime/recipes" / part / stage,
                  folder / "library" / part / stage);
     Files::save(folder / "library" / "view.vlp",
                 "[manifest]\nversion = 1\n"
                 "[node \"vulpen\"]\nlog = error\n"
-                "[node \"vulpen.library\"]\n[node \"vulpen.library.parts\"]\n"
-                "[node \"vulpen.library.parts.stand-ins\"]\n"
-                "[node \"vulpen.library.parts.stand-ins.vertex\"]\nvertex_count = 3\n"
-                "[node \"vulpen.library.parts.stand-ins.fragment\"]\n");
+                "[node \"vulpen.library\"]\n[node \"vulpen.library.ide\"]\n"
+                "[node \"vulpen.library.ide.stand-ins\"]\n"
+                "[node \"vulpen.library.ide.stand-ins.vertex\"]\nvertex_count = 3\n"
+                "[node \"vulpen.library.ide.stand-ins.fragment\"]\n");
     copy_built(rows.repo() / "projects/triangles/triangle-files",
                folder / "triangle-files");
     on_window(rows, [&](Gpu &, const Window &window) {
@@ -944,7 +944,7 @@ void cases(Bench &bench) {
         }
         struct Ask {
           std::string_view node;
-          std::string_view lender = "vulpen.library.parts.stand-ins";
+          std::string_view lender = "vulpen.library.ide.stand-ins";
           glm::uvec2 size{64, 64};
           std::string_view view = "tf";
         };
@@ -1022,7 +1022,7 @@ void cases(Bench &bench) {
         step("started", {}, {});
         for (const Schedule *const schedule : session.views->schedules())
           for (const Cost &cost : schedule->costs())
-            if (cost.node.starts_with("vulpen.library.parts.stand-ins."))
+            if (cost.node.starts_with("vulpen.library.ide.stand-ins."))
               lines.push_back("01 box " + shown_cost(cost));
         step("face and blend asked", {}, {{"face"}, {"blend"}});
         step("asked again", {}, {{"face"}, {"blend"}});
@@ -1042,7 +1042,7 @@ void cases(Bench &bench) {
              {{"corners"},
               {.node = "face", .lender = "missing", .size = {96, 48}},
               {"blend"},
-              {.node = "vulpen.library.parts.stand-ins.vertex", .view = ""}});
+              {.node = "vulpen.library.ide.stand-ins.vertex", .view = ""}});
         step("asked again",
              {},
              {{"corners"},
@@ -1051,7 +1051,7 @@ void cases(Bench &bench) {
         step("face lent by the stand-ins' vertex, which holds no .frag",
              {},
              {{.node = "face",
-               .lender = "vulpen.library.parts.stand-ins.vertex",
+               .lender = "vulpen.library.ide.stand-ins.vertex",
                .size = {96, 48}}});
         step("face at 0 by 48, a box shrunk to no width",
              {},

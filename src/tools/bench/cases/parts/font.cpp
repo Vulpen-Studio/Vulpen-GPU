@@ -31,7 +31,7 @@ constexpr std::string_view face = "RobotoMono-Regular.ttf";
 // The library's face, as its part's folder holds it.
 std::string face_bytes(const Rows &record) {
   return Files::text((record.repo() / "src" / "runtime" / "recipes" / "vulpen" /
-                      "library" / "parts" / "font" / face)
+                      "library" / "ide" / "font" / face)
                          .string());
 }
 
