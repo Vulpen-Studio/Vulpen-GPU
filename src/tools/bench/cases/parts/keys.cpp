@@ -191,6 +191,10 @@ void cases(Bench &bench) {
     step({key("s", false), key("control"), key("a"), key("a", false), key("s")},
          "control held, a typed, then s");
     step({}, "the frame after, control still held");
+    // Held down, a chord's key comes down again and again, and runs its line once.
+    step({key("s")}, "s down again, as the system repeats it");
+    step({key("s"), key("s", false), key("s")}, "again, let go, and pressed anew");
+    step({}, "the frame after, s pressed anew");
   });
 
   // With no terminal and no focus param: no focus given at the start, and a chord's line

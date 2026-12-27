@@ -1003,6 +1003,9 @@ void cases(Bench &bench) {
              {"an undo's answer",
               "ide",
               {"step d1.split", "undo", "answer d1.split", "redo", "undo"}},
+             {"a line whose step was dropped",
+              "ide",
+              {"step d1.split", "drop d1.split", "undo", "redo"}},
              {"a project's", "wave", {"step a", "line a", "undo", "redo"}}}) {
       rows.row(std::format("{} -> {}", said, rows.quiet([&] {
         Log log{Level::error, "bench"};
@@ -1030,6 +1033,11 @@ void cases(Bench &bench) {
             ++group;
           } else if (line.starts_with("line")) {
             port.send(edit);
+            ++group;
+          } else if (line.starts_with("drop")) {
+            undo.begin(edit, view);
+            port.send(edit);
+            undo.drop();
             ++group;
           } else if (line.starts_with("answer")) {
             port.send_answering({.group = 0, .kept = false}, std::array{edit});

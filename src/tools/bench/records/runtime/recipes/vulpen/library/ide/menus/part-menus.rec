@@ -266,6 +266,48 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 19 the frame after 08: second move > menu press nodes node move, lit, hover menu point nodes node move
 19 the frame after 09: at (40,50)+(1,0), held 1
 
+## Menus.cpp/Menus::cook, left open
+1 the desk switched 1 1 line 01: answered "opened the menu of node for a"
+1 the desk switched 1 2 frame 01: sent ["focus ide.menu.menus"]
+1 the desk switched 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+1 the desk switched 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+1 the desk switched 1 2 frame 04: first param > menu press node param, hover menu point node param
+1 the desk switched 1 2 frame 05: first open > menu press node open, hover menu point node open
+1 the desk switched 1 2 frame 06: first new > menu press node new, hover menu point node new
+1 the desk switched 1 2 frame 07: first graph > menu press node graph, hover menu point node graph
+1 the desk switched 1 2 frame 08: first probe > menu press node probe, hover menu point node probe
+1 the desk switched 1 2 frame 09: first cd > menu press node cd, hover menu point node cd
+1 the desk switched 1 2 frame 10: first tree > menu press node tree, hover menu point node tree
+1 the desk switched 1 2 frame 11: first info > menu press node info, hover menu point node info
+1 the desk switched 1 2 frame 12: first rename > menu press node rename, hover menu point node rename
+1 the desk switched 1 2 frame 13: first copy > menu press node copy, hover menu point node copy
+1 the desk switched 1 2 frame 14: first remove > menu press node remove, hover menu point node remove
+1 the desk switched 1 2 frame 15: first recipe > menu press node recipe, hover menu point node recipe
+1 the desk switched 1 2 frame 16: at (40,50)+(1,0), held 1
+1 the desk switched 2 the frame it is left 01: at (0,0)+(0,0), held 0
+1 the desk switched 3 the frame after 01: sent ["ide: focus"]
+1 the desk switched 3 the frame after 02: at (0,0)+(0,0), held 0
+2 no room, as in perform mode 1 1 line 01: answered "opened the menu of node for a"
+2 no room, as in perform mode 1 2 frame 01: sent ["focus ide.menu.menus"]
+2 no room, as in perform mode 1 2 frame 02: first connect > menu press node connect, hover menu point node connect
+2 no room, as in perform mode 1 2 frame 03: first disconnect > menu press node disconnect, hover menu point node disconnect
+2 no room, as in perform mode 1 2 frame 04: first param > menu press node param, hover menu point node param
+2 no room, as in perform mode 1 2 frame 05: first open > menu press node open, hover menu point node open
+2 no room, as in perform mode 1 2 frame 06: first new > menu press node new, hover menu point node new
+2 no room, as in perform mode 1 2 frame 07: first graph > menu press node graph, hover menu point node graph
+2 no room, as in perform mode 1 2 frame 08: first probe > menu press node probe, hover menu point node probe
+2 no room, as in perform mode 1 2 frame 09: first cd > menu press node cd, hover menu point node cd
+2 no room, as in perform mode 1 2 frame 10: first tree > menu press node tree, hover menu point node tree
+2 no room, as in perform mode 1 2 frame 11: first info > menu press node info, hover menu point node info
+2 no room, as in perform mode 1 2 frame 12: first rename > menu press node rename, hover menu point node rename
+2 no room, as in perform mode 1 2 frame 13: first copy > menu press node copy, hover menu point node copy
+2 no room, as in perform mode 1 2 frame 14: first remove > menu press node remove, hover menu point node remove
+2 no room, as in perform mode 1 2 frame 15: first recipe > menu press node recipe, hover menu point node recipe
+2 no room, as in perform mode 1 2 frame 16: at (40,50)+(1,0), held 1
+2 no room, as in perform mode 2 the frame it is left 01: at (0,0)+(0,0), held 0
+2 no room, as in perform mode 3 the frame after 01: sent ["ide: focus ide.graph"]
+2 no room, as in perform mode 3 the frame after 02: at (0,0)+(0,0), held 0
+
 ## Menus.cpp/Menus::declarable
 01 D.cpp's fields 1 1 line 01: answered "opened the menu of file for <here>/proj/d/D.cpp"
 01 D.cpp's fields 1 2 frame 01: sent ["focus ide.menu.menus"]

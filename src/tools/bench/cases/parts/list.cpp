@@ -370,6 +370,9 @@ void cases(Bench &bench) {
       step({release}, "let go");
       step({pointer({5, 10}), press(), pointer({110, 10})}, "to 110 again");
       step({{.kind = Event::Kind::focus}}, "the window's focus lost");
+      step({pointer({5, 10}), press()}, "the first held again");
+      frame.hand({given.begin() + 1, given.end()}, bar);
+      step({pointer({110, 10})}, "to 110, the one held gone");
     }
   });
 

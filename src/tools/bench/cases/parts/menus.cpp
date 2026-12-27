@@ -616,6 +616,25 @@ void cases(Bench &bench) {
         rows, "24 info, no terminal, no place 2 press", {"press", "node", "info"});
   });
 
+  // Left open as another desk shows, or as its own has no room for it, as perform mode
+  // leaves it: it shuts by itself, giving the focus back to the graph it opened over, but
+  // over another desk to none, as the keys are that desk's by then.
+  bench.check("Menus.cpp/Menus::cook, left open", [](Rows &rows) {
+    const auto left = [&](std::string_view what, const auto &leave) {
+      Framed frame(rows);
+      frame.node.bind.in_view.nodes = {{.name = "ide.graph"}};
+      frame.node.cook.in_view = &frame.node.bind.in_view;
+      frame.opened(rows, std::format("{} 1", what), {"node", "for", "a"});
+      frame.node.port<VP_VIEW::Typed>("typed").focus = "ide.menu.menus";
+      leave(frame);
+      frame.frame(rows, std::format("{} 2 the frame it is left", what));
+      frame.frame(rows, std::format("{} 3 the frame after", what));
+    };
+    left("1 the desk switched", [](Framed &frame) { frame.commands.now = "shown"; });
+    left("2 no room, as in perform mode",
+         [](Framed &frame) { frame.node.port<VP_VIEW::Rect>("area").extent.y = 0; });
+  });
+
   // With several pressed: the lines joining them first, then a rule, then those run once
   // for each; a link labelled by its connection's name; node move from the first to the
   // second; past sixteen nodes the placeholder, whose press lists them.
