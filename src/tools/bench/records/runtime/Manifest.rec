@@ -102,6 +102,8 @@ src/runtime/recipes/vulpen/library/postfx/bloom/view.vlp: 5 nodes, 3 connections
 src/runtime/recipes/vulpen/library/postfx/blur/view.vlp: 1 nodes, 0 connections, words #856c67dd00f39f57; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/postfx/compositor/view.vlp: 1 nodes, 0 connections, words #c4cd76c0ccca87ab; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/postfx/levels/view.vlp: 1 nodes, 0 connections, words #5f1e6346c62fabc7; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/postfx/shafts/view.vlp: 1 nodes, 0 connections, words #1060759863562249; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/postfx/tone/view.vlp: 1 nodes, 0 connections, words #07c92b44c14fa6f9; kept [], read from 0 files; 0 folders no node's
 
 ## Manifest.cpp/Manifest::flatten, a library's app
 1. x uses p, b sees the window of view shown -> nodes x b; connections c w

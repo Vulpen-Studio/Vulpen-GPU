@@ -1,0 +1,21 @@
+# The tone part: one shader node with no C++; it brings the light of its picture into what
+# a window shows, as film does: made brighter or darker by exposure, its brightest rolled
+# off toward white rather than cut at it, so a glow or a sun past white keeps its shape
+# and its color. The last effect of a chain, after bloom, shafts or a compositor, whose
+# canvases hold light past white. Its curve darkens white itself a little, to make room
+# for what is brighter, so a picture with nothing past white is better tuned by levels.
+# exposure: how bright, before the brightest is rolled off; 0.7 leaves the middle tones
+# about as they were; dither: how far each pixel strays by chance from its tone, in steps
+# of the 8 bits a window shows, so a dark sky shows no bands, 0 for none. Its host
+# connects an image to its picture and canvas to an image part's picture.
+[manifest]
+version = 1
+
+# "Who coverest thyself with light as with a garment: who stretchest out the heavens like
+# a curtain:" Psalm 104:2
+
+[node "tone"]
+invocations = 65536
+param       = exposure=0.7
+param       = dither=1
+image       = canvas=R16G16B16A16_SFLOAT

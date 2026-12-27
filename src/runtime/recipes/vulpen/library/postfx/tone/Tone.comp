@@ -1,0 +1,56 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in; // each invocation every pixel this many from its own
+
+layout(set = 1, binding = 0) uniform Pass {
+  float exposure;  // params, as view.vlp says them
+  float dither;
+  Texture picture; // a connection: the image it brings into the window's range, in light
+  Image canvas;    // a connection: to what shows it
+} pass;
+
+const float steps = 255.0; // of the 8 bits a window shows, on tones as it encodes them
+
+// "And there shall be no night there; and they need no candle, neither light of the sun;
+// for the Lord God giveth them light: and they shall reign for ever and ever."
+// Revelation 22:5
+
+// ACES' filmic curve as Narkowicz fitted it: near straight in the shadows, rolling the
+// brightest toward 1.
+vec3 filmic(vec3 light) {
+  return clamp(light * (2.51 * light + 0.03) / (light * (2.43 * light + 0.59) + 0.14),
+               0.0, 1.0);
+}
+
+// Light as the window encodes it, sRGB, and back, as the dither strays in its steps.
+vec3 encoded(vec3 light) {
+  return mix(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 12.92 * light,
+             lessThanEqual(light, vec3(0.0031308)));
+}
+
+vec3 decoded(vec3 tone) {
+  return mix(pow((tone + 0.055) / 1.055, vec3(2.4)), tone / 12.92,
+             lessThanEqual(tone, vec3(0.04045)));
+}
+
+// A number from 0 to 1 a pixel, the same every frame, so a still picture stands still
+// and a replay draws it alike (C01): the PCG hash of the pixel.
+float chance(uint pixel) {
+  const uint state = pixel * 747796405u + 2891336453u;
+  const uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return float(((word >> 22u) ^ word) >> 8u) / 16777216.0;
+}
+
+void main() {
+  const ivec2 size = image_size(pass.canvas);
+  const uint pixels = uint(size.x * size.y);
+  const uint threads = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
+  for (uint i = gl_GlobalInvocationID.x; i < pixels; i += threads) {
+    const ivec2 pixel = ivec2(i % uint(size.x), i / uint(size.x));
+    const vec4 color = sample_linear(pass.picture, (vec2(pixel) + 0.5) / vec2(size));
+    const vec3 light = filmic(max(color.rgb, vec3(0.0)) * pass.exposure);
+    const float stray = (chance(i) - 0.5) * pass.dither / steps;
+    const vec3 tone = clamp(encoded(light) + stray, 0.0, 1.0);
+    store_rgba16f(pass.canvas, pixel, vec4(decoded(tone), color.a));
+  }
+}

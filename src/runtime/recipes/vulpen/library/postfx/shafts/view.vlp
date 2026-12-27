@@ -1,0 +1,25 @@
+# The shafts part: one shader node with no C++; it adds shafts of light streaming from a
+# point of its picture, as the sun's through clouds: each pixel gathers what is bright on
+# the way to that point, so what stands before the light casts dark lanes between bright
+# ones. from: where the light is, across and down the picture, 0,0 its top left and 1,1
+# its bottom right, also past its edges; strength: how bright the shafts are, 0 for none;
+# decay: what each of 48 steps toward the light keeps of the one before, under 1; reach:
+# the share of the way there the steps go; threshold: the light past which it shines
+# along a shaft, white being 1. Its host connects an image to its picture: one a draw
+# renders into, one a compute stores, or the window of a view it hosts, as from = life:,
+# and canvas to an image part's picture, or to another effect, as tone, since shafts add
+# up past white.
+[manifest]
+version = 1
+
+# "The people that walked in darkness have seen a great light: they that dwell in the
+# land of the shadow of death, upon them hath the light shined." Isaiah 9:2
+
+[node "shafts"]
+invocations = 65536
+param       = from=0.5,0.3
+param       = strength=0.5
+param       = decay=0.965
+param       = reach=0.85
+param       = threshold=0.8
+image       = canvas=R16G16B16A16_SFLOAT

@@ -40,6 +40,8 @@ views/library/vulpen/library/parts/still/Still comp -> made
 views/library/vulpen/library/postfx/blur/Blur comp -> made
 views/library/vulpen/library/postfx/compositor/Compositor comp -> made
 views/library/vulpen/library/postfx/levels/Levels comp -> made
+views/library/vulpen/library/postfx/shafts/Shafts comp -> made
+views/library/vulpen/library/postfx/tone/Tone comp -> made
 views/life/cells/Cells draw -> made
 views/life/engine/Engine comp -> made
 views/life/lamp/Lamp comp -> made
