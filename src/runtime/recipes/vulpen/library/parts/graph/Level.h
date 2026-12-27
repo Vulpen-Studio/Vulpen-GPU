@@ -77,13 +77,13 @@ public:
     _boxes = std::move(boxes);
     _base = std::move(base);
     draw_order(_boxes, _raised, _order);
-    _laid = false;
+    _laid = _placed = false;
   }
 
   void lay_out(const Arranged &arranged, std::span<const Shows> shows, glm::uvec2 cell) {
     _layout.lay_out(_boxes, arranged, shows, cell);
     _cell = cell;
-    _laid = true;
+    _laid = _placed = true;
   }
 
   // Laid out again before the frame draws, as a box moved, grew or shrank.
@@ -131,9 +131,11 @@ public:
     return _layout;
   }
 
-  // Where each box is, none before the first lay-out.
+  // Where each box is, none before the first lay-out of the boxes there are: a level
+  // built anew in a panel with no room is laid out no more, and the places the layout
+  // holds are the boxes' before it, more than there are now or in another order (F-445).
   std::span<const Placed> placed() const {
-    return _layout.placed();
+    return _placed ? _layout.placed() : std::span<const Placed>();
   }
 
   const Placed &placed(std::size_t at) const {
@@ -279,6 +281,7 @@ private:
   Layout _layout;
   glm::uvec2 _cell{};
   bool _laid = false;
+  bool _placed = false; // laid out since they were built, if not as they are now
   std::vector<std::string> _raised; // by a press or select, by name, the last over all
   std::vector<std::size_t> _order;
   std::vector<std::string> _selection;

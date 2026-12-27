@@ -529,6 +529,17 @@ home 3: release ->
 home 4: key h -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00
 home 5: wheel 2 -> ; draws 29 rects, 19 labels, 15 curves #e3cbe6e9, 1.2100 at 109.66,161.94
 home 6: key h -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00
+in a hidden panel 10: area 800,600 -> ; draws 3 rects, 1 labels, 0 curves #80885724, 1.0000 at 340.00,264.00
+in a hidden panel 11: key right -> ; keeps "place repo/lib/Lib.h = 48 24"; draws 3 rects, 1 labels, 0 curves #d095c326, 1.0000 at 340.00,264.00
+in a hidden panel 1: select sim -> selected sim; draws 29 rects, 19 labels, 15 curves #e8487ae5, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
+in a hidden panel 2: key right -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 120, place draw ...ace wip = 168 48" (184 characters, hash 61c5674c18d90842); draws 29 rects, 19 labels, 15 curves #f958a035, 1.0000 at 100.00,138.00
+in a hidden panel 3: area 0,0 -> ; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 100.00,138.00
+in a hidden panel 4: key right -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 120, place draw ...ace wip = 168 48" (184 characters, hash d4ea4c5e28eb3e38)
+in a hidden panel 5: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; keeps ""; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+in a hidden panel 6: select repo/lib/Lib.h -> selected repo/lib/Lib.h
+in a hidden panel 7: selected -> <here>/lib/Lib.h
+in a hidden panel 8: key right -> 
+in a hidden panel 9: key left -> 
 in and up 10: key , -> 
 in and up 1: key . -> ; draws 29 rects, 19 labels, 15 curves #c9272001, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
 in and up 2: select sim -> selected sim; draws 29 rects, 19 labels, 15 curves #e8487ae5, 1.0000 at 100.00,138.00

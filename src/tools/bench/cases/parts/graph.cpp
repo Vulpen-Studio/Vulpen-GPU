@@ -195,6 +195,10 @@ void cases(Bench &bench) {
         {"home", "press ground; to by 50,20; release; key h; wheel 2; key h"},
         {"two of one frame", "key , ,; key , ,; key , ,"},
         {"for another node", "focus ide.other; key delete; key h; select sim; key right"},
+        // The panel hidden, its boxes others than those last laid out (F-445).
+        {"in a hidden panel",
+         "select sim; key right; area 0,0; key right; cd ../lib; select repo/lib/Lib.h; "
+         "selected; key right; key left; area 800,600; key right"},
     };
     tell(rows, stories);
   });
