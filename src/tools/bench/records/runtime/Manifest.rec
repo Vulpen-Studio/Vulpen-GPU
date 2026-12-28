@@ -115,9 +115,9 @@ src/runtime/recipes/vulpen/library/postfx/tone/view.vlp: 1 nodes, 0 connections,
 6. y uses gone, only a folder left in parts/ -> refused, "app/view.vlp:4: node y: <root>/lib/recipes/vulpen/library/parts/gone/view.vlp: cannot be read"
 
 ## Manifest.cpp/Manifest::load
-("") -> throws runtime_error: "<root>/m/view.vlp: version 0 is not one this build reads; it reads version 1, and no migrate command exists yet (RV03)"
+("") -> throws runtime_error: "<root>/m/view.vlp: is empty: a manifest starts with [manifest] and, under it, version = 1 (RV03)"
 ("# a comment\n[manifest]\nversion = 1\n# about a\n[node \"a\"] # at the end\nlog = info # too\n") -> "{view \"m\" nodes [a log=\"info\" at \"m/view.vlp:5\"] connections [] children []}"
-("[manifest]\n") -> throws runtime_error: "<root>/m/view.vlp: version 0 is not one this build reads; it reads version 1, and no migrate command exists yet (RV03)"
+("[manifest]\n") -> throws runtime_error: "<root>/m/view.vlp: names no version: a manifest starts with [manifest] and, under it, version = 1 (RV03)"
 ("[manifest]\nversion = 0\n") -> throws runtime_error: "<root>/m/view.vlp: version 0 is not one this build reads; it reads version 1, and no migrate command exists yet (RV03)"
 ("[manifest]\nversion = 1\n") -> "{view \"m\" nodes [] connections [] children []}"
 ("[manifest]\nversion = 1\n[connection \"c\"]\nfrom = a.out\nto = b.in\n[node \"a\"]\n[node \"b\"]\n") -> "{view \"m\" nodes [a at \"m/view.vlp:6\", b at \"m/view.vlp:7\"] connections [c: a.out -> [b.in]] children []}"
@@ -196,9 +196,9 @@ src/runtime/recipes/vulpen/library/postfx/tone/view.vlp: 1 nodes, 0 connections,
 ~("[manifest]\nversion = 1\nversion = 1\n[node \"a\"]\nlog = info\ninvocations = 4\n[manifest]\nversion = 1\n") -> throws runtime_error: "<root>/m/view.vlp:3: version is set twice"
 
 ## Manifest.cpp/Manifest::save
-("") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...xists yet (RV03)" (246 characters, hash ba992c212d7029bd)
+("") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...rsion = 1 (RV03)" (224 characters, hash 073bc6fd2d7d5fb0)
 ("# a comment\n[manifest]\nversion = 1\n# about a\n[node \"a\"] # at the end\nlog = info # too\n") -> "# a comment\n[manifest]\nversion = 1\n\n# about a\n[node \"a\"] # at the end\nlog = info # too\n"
-("[manifest]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...xists yet (RV03)" (246 characters, hash ba992c212d7029bd)
+("[manifest]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...rsion = 1 (RV03)" (232 characters, hash 19089279417b9bce)
 ("[manifest]\nversion = 0\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...xists yet (RV03)" (246 characters, hash ba992c212d7029bd)
 ("[manifest]\nversion = 1\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n"
 ("[manifest]\nversion = 1\n[connection \"c\"]\nfrom = a.out\nto = b.in\n[node \"a\"]\n[node \"b\"]\n") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n"

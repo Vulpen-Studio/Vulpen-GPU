@@ -243,6 +243,15 @@ template <class Edit> void Reader::edit(std::size_t line, Edit &&change) {
 }
 
 View Reader::read() {
+  // A folder opens as a file that holds nothing, which would read as a manifest with no
+  // version; it is named as what it is, with the manifest it holds (A02).
+  std::error_code none;
+  if (std::filesystem::is_directory(_file, none))
+    fail(std::filesystem::is_regular_file(_file / "view.vlp", none)
+             ? std::format(
+                   "is a folder, where a manifest is meant: the one it holds is {}",
+                   (_file / "view.vlp").generic_string())
+             : "is a folder, where a manifest is meant, and it holds no view.vlp");
   std::ifstream in(_file);
   if (!in)
     fail("cannot be read");
@@ -276,12 +285,19 @@ View Reader::read(std::istream &in) {
   }
   if (!_above.empty())
     _notes.emplace("", Note{.above = std::move(_above)});
+  const bool empty = _line == 0;
   _line = 0;
+  // No version is no other version: an empty file, or one cut short, has none to migrate.
+  if (!_version)
+    fail(std::format("{}: a manifest starts with [manifest] and, under it, version = {} "
+                     "(RV03)",
+                     empty ? "is empty" : "names no version",
+                     manifest_version));
   if (_version != manifest_version)
     fail(
         std::format("version {} is not one this build reads; it reads version {}, and no "
                     "migrate command exists yet (RV03)",
-                    _version.value_or(0),
+                    *_version,
                     manifest_version));
   add_node();
   for (auto &[child, line] : _children)
