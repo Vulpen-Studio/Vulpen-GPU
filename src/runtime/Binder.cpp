@@ -643,6 +643,9 @@ private:
   bool crashed_before() const override {
     return _schedule._wiring.crashed_before;
   }
+  const CrashBefore *crash_before() const override {
+    return _schedule._wiring.crash_before;
+  }
   Alone preview_alone(std::string_view view,
                       std::string_view node,
                       glm::uvec2 size,

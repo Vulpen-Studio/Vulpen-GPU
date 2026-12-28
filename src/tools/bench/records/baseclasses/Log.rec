@@ -168,6 +168,19 @@ the room exactly -> 1048576 bytes, header kept true, last line kept true
 (false) then a warning; printed "<clock>            { ! } a\n"
 (true) then a warning; printed "\r\x1b[K<clock>            { ! } a\n"
 
+## Log.cpp/Log::crash_in
+a node's line quoting a report: none
+a run that crashed after one that ended by itself: what "SIGSEGV, a read" node "n" view "v"
+a run that ended by itself after one that crashed: none
+a run that ended by itself: none
+an empty text: none
+in no node: what "SIGSEGV, a read" node "" view ""
+in node n of the start view: what "SIGSEGV, a read" node "n" view ""
+in node n of view v: what "SIGSEGV, a read" node "n" view "v"
+its text ending in a line break: what "SIGABRT, an abort, as std::terminate makes" node "n" view "v"
+the log going on in the crashed run's file, as the file is: none
+the log going on in the crashed run's file, the runs before: what "SIGSEGV, a read" node "n" view "v"
+
 ## Log.cpp/Log::crashed
 in no node 01 {!!!} crashed: SIGSEGV, a read
 in no node 02       #0 a(+0x1)

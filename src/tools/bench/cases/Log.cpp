@@ -609,6 +609,70 @@ void cases(Bench &bench) {
              "SIGABRT, an abort, as std::terminate makes\n#0 a(+0x1)\n");
   });
 
+  // What the next start reads of a crash: the file as a crash leaves it, the parts it
+  // writes one after another, gives back what crashed, by its first line, with its node
+  // and view; a run that ended by itself gives none, nor does a line of a node that
+  // quotes a report, nor a run after the crashed one in the same file, whose own lines
+  // are the last; that run's log hands the runs before it, which hold the report.
+  bench.check("Log.cpp/Log::crash_in", [](Rows &rows) {
+    const auto left = [&](const Log::Speaker &speaker, std::string_view crashed) {
+      std::string written;
+      rows.quiet([&] {
+        const Log log(Level::warn, title, fresh(rows).string());
+        log.write(Level::info, Tag::run, "before");
+        const Log::Speaking speaking(log, speaker);
+        std::array<std::string_view, 8> parts{};
+        const std::size_t filled = reach(LogCrashed{})(&log, crashed, parts);
+        for (std::size_t at = 0; at < filled; ++at)
+          written += parts[at];
+        return 0;
+      });
+      return written;
+    };
+    const auto read = [&](std::string_view what, std::string_view text) {
+      const std::optional<Log::Crashed> crashed = Log::crash_in(text);
+      rows.row(std::format("{}: {}",
+                           what,
+                           crashed ? std::format("what {} node {} view {}",
+                                                 escaped(crashed->what),
+                                                 escaped(crashed->node),
+                                                 escaped(crashed->view))
+                                   : std::string("none")));
+    };
+    constexpr std::string_view fault = "SIGSEGV, a read\n#0 a(+0x1)\n#1 b(+0x2)";
+    const std::string in_view =
+        left({.view = "v", .node = "n", .shown = Level::warn}, fault);
+    read("in node n of view v", in_view);
+    read("in node n of the start view", left({.node = "n", .shown = Level::warn}, fault));
+    read("in no node", left({.shown = Level::warn}, fault));
+    read("its text ending in a line break",
+         left({.view = "v", .node = "n", .shown = Level::warn},
+              "SIGABRT, an abort, as std::terminate makes\n#0 a(+0x1)\n"));
+    read("an empty text", "");
+    const std::string ended = rows.quiet([&] {
+      const std::filesystem::path file = fresh(rows);
+      {
+        const Log log(Level::warn, title, file.string());
+        log.write(Level::error, Tag::run, "a problem, and the run ends by itself");
+      }
+      return Files::text(file);
+    });
+    read("a run that ended by itself", ended);
+    read("a node's line quoting a report",
+         ended + "                     {out} n: \n"
+                 "                     {out} n:                      {!!!} crashed: "
+                 "SIGSEGV\n");
+    read("a run that ended by itself after one that crashed", in_view + ended);
+    read("a run that crashed after one that ended by itself", ended + in_view);
+    const std::filesystem::path going = fresh(rows);
+    Files::save(going, in_view);
+    const std::string before = rows.quiet(
+        [&] { return std::string(Log(Level::warn, title, going.string()).earlier()); });
+    read("the log going on in the crashed run's file, as the file is",
+         Files::text(going));
+    read("the log going on in the crashed run's file, the runs before", before);
+  });
+
   bench.holds("Log.cpp/Log::Speaking",
               "the speaker before comes back, however deep",
               [](const Rows &rows, std::uint8_t depth) {

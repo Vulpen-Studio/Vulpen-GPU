@@ -355,6 +355,70 @@ wave, restarted: 12 {run} ran 2 frames
 wave, restarted: 13 exit 0
 wave, restarted: 14 marks left: none
 wave, restarted: 15 quit restart after a frame would run bench-Runtime <here>/wave/view.vlp --restart <replay> --first-frame 1 --fps 60 --log info --frames 1 --size 64x48 --log-file <here>/run.log
+wave, the mark naming a log that holds no report, as a kill leaves it: 01 {run} bench
+wave, the mark naming a log that holds no report, as a kill leaves it: 02 {run} <machine>
+wave, the mark naming a log that holds no report, as a kill leaves it: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark naming a log that holds no report, as a kill leaves it: 04 {run} the last run of wave did not end by itself (a crash, a kill or a lost GPU): parts may bring back less of what they kept
+wave, the mark naming a log that holds no report, as a kill leaves it: 05 {nod} wave: pipeline from Wave.comp
+wave, the mark naming a log that holds no report, as a kill leaves it: 06 {nod} wave: new operator Wave
+wave, the mark naming a log that holds no report, as a kill leaves it: 07 {nod} probe: pipeline from Probe.comp
+wave, the mark naming a log that holds no report, as a kill leaves it: 08 {nod} probe: new operator Probe
+wave, the mark naming a log that holds no report, as a kill leaves it: 09 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark naming a log that holds no report, as a kill leaves it: 10 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark naming a log that holds no report, as a kill leaves it: 11 {mod} live code: a save under <here>/wave swaps in
+wave, the mark naming a log that holds no report, as a kill leaves it: 12 {out} probe: frame      0:
+wave, the mark naming a log that holds no report, as a kill leaves it: 13 {run} ran 1 frames
+wave, the mark naming a log that holds no report, as a kill leaves it: 14 exit 0
+wave, the mark naming a log that holds no report, as a kill leaves it: 15 marks left: none
+wave, the mark naming a log that is gone: 01 {run} bench
+wave, the mark naming a log that is gone: 02 {run} <machine>
+wave, the mark naming a log that is gone: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark naming a log that is gone: 04 {run} the last run of wave did not end by itself (a crash, a kill or a lost GPU): parts may bring back less of what they kept
+wave, the mark naming a log that is gone: 05 {nod} wave: pipeline from Wave.comp
+wave, the mark naming a log that is gone: 06 {nod} wave: new operator Wave
+wave, the mark naming a log that is gone: 07 {nod} probe: pipeline from Probe.comp
+wave, the mark naming a log that is gone: 08 {nod} probe: new operator Probe
+wave, the mark naming a log that is gone: 09 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark naming a log that is gone: 10 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark naming a log that is gone: 11 {mod} live code: a save under <here>/wave swaps in
+wave, the mark naming a log that is gone: 12 {out} probe: frame      0:
+wave, the mark naming a log that is gone: 13 {run} ran 1 frames
+wave, the mark naming a log that is gone: 14 exit 0
+wave, the mark naming a log that is gone: 15 marks left: none
+wave, the mark naming the log a crash left its report in: 01 {run} bench
+wave, the mark naming the log a crash left its report in: 02 {run} <machine>
+wave, the mark naming the log a crash left its report in: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark naming the log a crash left its report in: 04 {run} the last run of wave did not end by itself (a crash, a kill or a lost GPU): parts may bring back less of what they kept
+wave, the mark naming the log a crash left its report in: 05 {!!!} the last run of wave crashed in node probe: SIGSEGV, a read or write of memory not its own at 0x0; its report is in <here>/crash.log
+wave, the mark naming the log a crash left its report in: 06 {nod} wave: pipeline from Wave.comp
+wave, the mark naming the log a crash left its report in: 07 {nod} wave: new operator Wave
+wave, the mark naming the log a crash left its report in: 08 {nod} probe: pipeline from Probe.comp
+wave, the mark naming the log a crash left its report in: 09 {nod} probe: new operator Probe
+wave, the mark naming the log a crash left its report in: 10 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark naming the log a crash left its report in: 11 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark naming the log a crash left its report in: 12 {mod} live code: a save under <here>/wave swaps in
+wave, the mark naming the log a crash left its report in: 13 {out} probe: frame      0:
+wave, the mark naming the log a crash left its report in: 14 {run} ran 1 frames
+wave, the mark naming the log a crash left its report in: 15 exit 0
+wave, the mark naming the log a crash left its report in: 16 marks left: none
+wave, the mark naming this run's own log, a crash's report in it: 01 {!!!} crashed: SIGABRT, an abort, as std::terminate makes
+wave, the mark naming this run's own log, a crash's report in it: 02 {!!!} the run failed; its last lines, at every level, led there:
+wave, the mark naming this run's own log, a crash's report in it: 03 {run} bench
+wave, the mark naming this run's own log, a crash's report in it: 04 {run} <machine>
+wave, the mark naming this run's own log, a crash's report in it: 05 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark naming this run's own log, a crash's report in it: 06 {run} the last run of wave did not end by itself (a crash, a kill or a lost GPU): parts may bring back less of what they kept
+wave, the mark naming this run's own log, a crash's report in it: 07 {!!!} the last run of wave crashed: SIGABRT, an abort, as std::terminate makes; its report is in <here>/run.log
+wave, the mark naming this run's own log, a crash's report in it: 08 {nod} wave: pipeline from Wave.comp
+wave, the mark naming this run's own log, a crash's report in it: 09 {nod} wave: new operator Wave
+wave, the mark naming this run's own log, a crash's report in it: 10 {nod} probe: pipeline from Probe.comp
+wave, the mark naming this run's own log, a crash's report in it: 11 {nod} probe: new operator Probe
+wave, the mark naming this run's own log, a crash's report in it: 12 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark naming this run's own log, a crash's report in it: 13 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark naming this run's own log, a crash's report in it: 14 {mod} live code: a save under <here>/wave swaps in
+wave, the mark naming this run's own log, a crash's report in it: 15 {out} probe: frame      0:
+wave, the mark naming this run's own log, a crash's report in it: 16 {run} ran 1 frames
+wave, the mark naming this run's own log, a crash's report in it: 17 exit 0
+wave, the mark naming this run's own log, a crash's report in it: 18 marks left: none
 wave, the mark of a run of this very process: 01 {run} bench
 wave, the mark of a run of this very process: 02 {run} <machine>
 wave, the mark of a run of this very process: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless

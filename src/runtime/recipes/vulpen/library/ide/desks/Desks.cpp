@@ -319,9 +319,28 @@ class Desks final : public VP::Operator {
       frame.log(VP::Level::warn, failure.what());
       return;
     }
+    // A project the last run's crash came from is not hosted, so the crash does not end
+    // this run too: the one whose node the report names, or each of them where it names
+    // none of a project's, as a crash in the engine or in a node of the start view may
+    // come from any. Its line, said with it, hosts it again once its code is mended.
+    const VP::CrashBefore *const crash = frame.crash_before();
     refused_at(text, [&](std::string_view line) {
       if (line.starts_with(placing))
         _placing.emplace_back(line);
+      else if (const std::string_view from = hosted_by(line);
+               crash && !from.empty() && (crash->view.empty() || crash->view == from))
+        frame.log(VP::Level::error,
+                  crash->view.empty()
+                      ? std::format("{} is left out, as the last run crashed and its "
+                                    "report names no project: {} brings it back",
+                                    from,
+                                    line)
+                      : std::format("{} is left out, as the last run crashed in its node "
+                                    "{}: {} brings it back, once {} is mended",
+                                    from,
+                                    crash->node,
+                                    line,
+                                    crash->node));
       else if (const std::string why = left_out(frame, line); !why.empty())
         frame.log(VP::Level::info,
                   std::format("{}: {} is left out: {}", path, line, why));

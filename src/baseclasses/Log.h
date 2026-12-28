@@ -151,6 +151,21 @@ public:
   // the lines have grown (CPP10), and what the log keeps stays bounded (A03).
   std::size_t take(std::vector<Logged> &lines) const;
 
+  // What a crash's report says, as a crash writes it into the run's file: what crashed,
+  // by its first line, and the node whose code ran then with its view, as a Speaker
+  // names them, each empty for none.
+  struct Crashed {
+    std::string what;
+    std::string node;
+    std::string view;
+  };
+  // The report the last run in a log file's text ended with; none for a run that ended
+  // any other way, as by itself or by a kill, which writes none.
+  static std::optional<Crashed> crash_in(std::string_view text);
+  // The file as it was before this run, which goes on in it: the runs before, as
+  // crash_in reads them. It holds until the log's next line.
+  std::string_view earlier() const;
+
 private:
   // A line node code printed, as Printed hands it on, about the speaker: to std::cout
   // shown at the warn level, so it shows unless the node's level is error, and marked as
@@ -193,6 +208,7 @@ private:
   mutable std::string _out;
   mutable std::string _text;
   mutable std::size_t _start = 0; // where the file lets lines go from, past its start
+  std::size_t _earlier = 0;       // where this run's lines start, past the runs before
   mutable bool _unsaved = false; // a save failed, and the log said so once
   // What a write changes is only what the log prints next, so writers hold it const.
   // The two lines keep their capacity, so a line an operator logs each frame allocates

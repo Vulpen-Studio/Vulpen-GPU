@@ -287,7 +287,7 @@ The ide adds its panels' commands, such as `panel move` and `cd`.
 <summary><b>Input, window and logs</b></summary>
 
 - **Input and window.** Keyboard, mouse and gamepads; fullscreen, vsync and pointer lock.
-- **Extensive logging.** Every run's log names the machine and its GPU driver. A failed run leaves its last lines and a session to replay; a crash leaves its stack as well.
+- **Extensive logging.** Every run's log names the machine and its GPU driver. A failed run leaves its last lines and a session to replay; a crash leaves its stack as well, and the next start says what crashed and where its report is. The ide then leaves out the project whose node the report names, and says the line that brings it back.
 
 </details>
 

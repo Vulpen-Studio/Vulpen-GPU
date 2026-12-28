@@ -34,6 +34,7 @@ struct Alone; // in runtime/Operator.h
 struct Connection;
 struct Copy;
 struct Cost;
+struct CrashBefore; // in runtime/Operator.h
 struct Endpoint;
 struct Field; // in baseclasses/Shader.h
 struct Node;
@@ -73,8 +74,10 @@ struct Wiring {
   Commands &commands;
   Ports &ports;
   // Whether the run before of the view vulpen started with ended some other way than by
-  // itself, as its mark says (Cook::crashed_before).
+  // itself, as its mark says (Cook::crashed_before), and what crashed it where its log
+  // holds the report (Cook::crash_before), which Runtime.cpp keeps.
   bool crashed_before = false;
+  const CrashBefore *crash_before = nullptr;
 };
 
 // Where the graph meets the GPU: runs each node's operator in graph order and turns

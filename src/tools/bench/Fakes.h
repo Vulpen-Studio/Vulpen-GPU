@@ -394,8 +394,10 @@ public:
   // The views a name finds as the next frame runs them, as a case sets them: none set,
   // refused; a name none holds finds none.
   std::map<std::string, View, std::less<>> unfolded_views;
-  // Whether the run before ended some other way than by itself, as a case sets it.
+  // Whether the run before ended some other way than by itself, as a case sets it, and
+  // the crash its log reports; none for a run that left no report.
   bool crashed = false;
+  std::optional<CrashBefore> crash;
   // What preview_alone hands a node drawn alone, by view:node, which preview's list of
   // asks names with its size and lender; none for one a case gives none, as while no
   // frame drew it yet.
@@ -550,6 +552,9 @@ private:
   }
   bool crashed_before() const override {
     return crashed;
+  }
+  const CrashBefore *crash_before() const override {
+    return crash ? &*crash : nullptr;
   }
   Alone preview_alone(std::string_view view,
                       std::string_view node,

@@ -34,6 +34,11 @@ constexpr std::string_view dedication =
 // What a run that failed or crashed says before its last lines.
 constexpr std::string_view failed_line =
     "the run failed; its last lines, at every level, led there:";
+// A crash's report, as crashed writes it and crash_in reads it: its first line after the
+// error's mark, then where a node's code ran, the node and its view.
+constexpr std::string_view crash_lead = " crashed: ";
+constexpr std::string_view crash_node = "in node ";
+constexpr std::string_view crash_view = " of view ";
 
 // ANSI colors. Red and yellow are kept for problems, so nothing else takes them.
 constexpr const char *red = "\033[1;31m";
@@ -127,6 +132,7 @@ Log::Log(Level level, std::string_view title, std::string_view file)
       _last(file.empty() ? 0 : last_capacity), _crashed(file.empty() ? 0 : crash_room) {
   if (_text.size() > file_capacity / 2)
     _text.erase(0, _text.find('\n', _text.size() - file_capacity / 2) + 1);
+  _earlier = _text.size();
   for (const std::string_view line : {rule, banner, rule})
     emit({}, plain, line);
   print(Level::info, Tag::run, {}, {}, title);
@@ -517,7 +523,7 @@ Log::crashed(const void *log, std::string_view what, std::span<std::string_view>
   const char *const head = at;
   put(column);
   put(error);
-  put(" crashed: ");
+  put(crash_lead);
   for (std::size_t line = 0, next = 0; line < what.size(); line = next + 1) {
     next = std::min(what.find('\n', line), what.size());
     if (line != 0)
@@ -527,10 +533,10 @@ Log::crashed(const void *log, std::string_view what, std::span<std::string_view>
   if (const Speaker &speaker = self._speaker; !speaker.node.empty()) {
     put("\n");
     put(text_indent);
-    put("in node ");
+    put(crash_node);
     put(speaker.node);
     if (!speaker.view.empty()) {
-      put(" of view ");
+      put(crash_view);
       put(speaker.view);
     }
   }
@@ -553,6 +559,46 @@ Log::crashed(const void *log, std::string_view what, std::span<std::string_view>
   const std::size_t count = std::min(filled.size(), parts.size());
   std::copy_n(filled.begin(), count, parts.begin());
   return count;
+}
+
+// Of the text's last run, past its header's banner: the last line that starts as crashed
+// starts its report, an error under no time whose text leads as a crash's, which a line
+// quoting one inside its own text does not; then the lines under it, each at the text's
+// indent, of which the node's is one, as far as the line that leads the last lines.
+std::optional<Log::Crashed> Log::crash_in(std::string_view text) {
+  if (const std::size_t run = text.rfind(banner); run != std::string_view::npos)
+    text.remove_prefix(run);
+  const std::string head =
+      std::format("\n{}{}{}",
+                  text_indent.substr(0, time_width),
+                  problems[static_cast<std::size_t>(Level::error)].text,
+                  crash_lead);
+  const std::size_t found = text.rfind(head);
+  if (found == std::string_view::npos)
+    return std::nullopt;
+  text.remove_prefix(found + head.size());
+  const auto line = [&] {
+    const std::string_view next = text.substr(0, text.find('\n'));
+    text.remove_prefix(std::min(next.size() + 1, text.size()));
+    return next;
+  };
+  Crashed crashed{.what = std::string(line()), .node = {}, .view = {}};
+  while (text.starts_with(text_indent) || text.starts_with('\n')) {
+    std::string_view under = line();
+    if (!under.starts_with(text_indent) ||
+        !under.substr(text_indent.size()).starts_with(crash_node))
+      continue;
+    under.remove_prefix(text_indent.size() + crash_node.size());
+    const std::size_t view = under.find(crash_view);
+    crashed.node = under.substr(0, view);
+    crashed.view =
+        view == std::string_view::npos ? "" : under.substr(view + crash_view.size());
+  }
+  return crashed;
+}
+
+std::string_view Log::earlier() const {
+  return std::string_view(_text).substr(0, _earlier);
 }
 
 // Whole, as every save is (RA04), at each problem and at the end, so a run that crashes

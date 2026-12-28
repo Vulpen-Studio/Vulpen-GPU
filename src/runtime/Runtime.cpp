@@ -300,26 +300,35 @@ private:
 };
 
 // The mark a run leaves while it runs, in .vulpen/ beside the manifest vulpen starts
-// with: its process's number. The run takes it away as it ends by itself: by quit, as
-// its frames or its input run out, with a node in error as it starts, and by quit
-// restart before the new vulpen runs. Every run of the view also holds the lock beside
-// it while it lives, which the system lets go of however the run ends. So a mark found
-// while no other run holds the lock says the run before ended some other way: a crash, a
-// kill, a lost GPU or the power gone, whichever process holds its number since. A run of
-// the same view at once finds the lock held: the newer takes the mark over, and the
-// older then leaves it be.
+// with: its process's number, and its log's file where it keeps one, in which a crash
+// leaves its report. The run takes it away as it ends by itself: by quit, as its frames
+// or its input run out, with a node in error as it starts, and by quit restart before
+// the new vulpen runs. Every run of the view also holds the lock beside it while it
+// lives, which the system lets go of however the run ends. So a mark found while no
+// other run holds the lock says the run before ended some other way: a crash, a kill, a
+// lost GPU or the power gone, whichever process holds its number since. A run of the
+// same view at once finds the lock held: the newer takes the mark over, and the older
+// then leaves it be.
 class Running final {
 public:
-  // Throws naming a file it cannot write.
-  explicit Running(std::filesystem::path file)
-      : _file(std::move(file)), _lock(lock_beside(_file)) {
-    _crashed = _lock.alone() && process_in(Files::text(_file));
-    Files::save(_file, std::format("{}{} = {}\n", head, key, process_id()));
+  // log: this run's, empty for none. Throws naming a file it cannot write.
+  Running(std::filesystem::path file, const std::filesystem::path &log)
+      : _file(std::move(file)), _lock(lock_beside(_file)), _log(log.string()) {
+    const std::string before = Files::text(_file);
+    _crashed = _lock.alone() && process_in(before);
+    if (_crashed)
+      _log_before = std::string(value_in(before, log_key));
+    Files::save(_file, text());
   }
 
   // Whether the run before ended some other way than by itself.
   bool crashed() const {
     return _crashed;
+  }
+
+  // The log of such a run, as its mark named it; empty where it kept none.
+  const std::filesystem::path &log_before() const {
+    return _log_before;
   }
 
   // The run ends by itself: its mark goes, unless a run of the same view took it over
@@ -341,8 +350,9 @@ private:
   static constexpr std::string_view head =
       "# The process running this view, which takes this file away as it ends by\n"
       "# itself; a start that finds it while no run holds running.lock knows the run\n"
-      "# crashed.\n";
+      "# crashed, and reads the crash's report in the log named here.\n";
   static constexpr std::string_view key = "process";
+  static constexpr std::string_view log_key = "log";
   static constexpr std::string_view lock_file = "running.lock";
 
   static std::filesystem::path lock_beside(const std::filesystem::path &mark) {
@@ -365,10 +375,51 @@ private:
     return std::nullopt;
   }
 
+  // What the first line of a key holds, whole after it; empty for none.
+  static std::string_view value_in(std::string_view text, std::string_view named) {
+    for (const std::string_view line : lines_in(text))
+      if (const std::size_t equals = line.find('=');
+          equals != std::string_view::npos && trim(line.substr(0, equals)) == named)
+        return trim(line.substr(equals + 1));
+    return {};
+  }
+
+  // The mark as it stands: the process, and its log where it keeps one.
+  std::string text() const {
+    std::string text = std::format("{}{} = {}\n", head, key, process_id());
+    if (!_log.empty())
+      text += std::format("{} = {}\n", log_key, _log);
+    return text;
+  }
+
   const std::filesystem::path _file;
   const SharedLock _lock; // held from before the mark is read till the run ends
+  const std::string _log; // this run's, which its mark names
   bool _crashed = false;
+  std::filesystem::path _log_before;
 };
+
+// What ended the run before, as the report in its log says it: the log its mark named,
+// or this run's own where it goes on in that file, whose runs before the log hands.
+// None where the mark named no log, where the log is gone, and where it holds no report,
+// as after a kill.
+std::optional<CrashBefore> crash_before(const std::filesystem::path &log,
+                                        const std::filesystem::path &own,
+                                        const Log &now) {
+  if (log.empty())
+    return std::nullopt;
+  std::error_code none;
+  std::optional<Log::Crashed> report =
+      !own.empty() && std::filesystem::equivalent(log, own, none)
+          ? Log::crash_in(now.earlier())
+          : Log::crash_in(Files::text(log));
+  if (!report)
+    return std::nullopt;
+  return CrashBefore{.what = std::move(report->what),
+                     .node = std::move(report->node),
+                     .view = std::move(report->view),
+                     .log = log.string()};
+}
 
 // How the windows show what is drawn: the samples a pixel of every view's window, the
 // window or the image a host shows one in, whether the window waits for the display, and
@@ -564,6 +615,7 @@ private:
   Ports _ports{_log, _recipes, _mirror};
   Feed _feed{_ports};
   Commands _commands;
+  std::optional<CrashBefore> _crash; // what ended the run before, which the wiring names
   std::optional<Wiring> _wiring; // what every schedule borrows, once the engine exists
   std::optional<Views> _views;
   std::optional<Edits> _edits;           // goes before the views it changes
@@ -812,7 +864,11 @@ bool Runtime::start() {
   // The mark this run leaves while it runs, made before the GPU is, so a run the driver
   // ends leaves it too; a run whose folder takes none runs on, unmarked.
   try {
-    _running.emplace(kept / session_folder / running_file);
+    std::error_code none;
+    _running.emplace(kept / session_folder / running_file,
+                     _options.log_file.empty()
+                         ? std::filesystem::path()
+                         : std::filesystem::absolute(_options.log_file, none));
   } catch (const std::exception &failure) {
     _log.write(Level::warn, Tag::run, failure.what());
   }
@@ -823,6 +879,21 @@ bool Runtime::start() {
                std::format("the last run of {} did not end by itself (a crash, a kill or "
                            "a lost GPU): parts may bring back less of what they kept",
                            view.file.parent_path().filename().string()));
+  // A crash is said where every level shows it, with the log that holds its report: the
+  // run it ended printed none of it, and a part may leave a project out for it.
+  if (crashed && (_crash = crash_before(_running->log_before(), _options.log_file, _log)))
+    _log.write(
+        Level::error,
+        Tag::run,
+        std::format(
+            "the last run of {} crashed{}: {}; its report is in {}",
+            view.file.parent_path().filename().string(),
+            _crash->node.empty() ? std::string()
+            : _crash->view.empty()
+                ? std::format(" in node {}", _crash->node)
+                : std::format(" in node {} of view {}", _crash->node, _crash->view),
+            _crash->what,
+            named_from(_crash->log, std::filesystem::current_path()).generic_string()));
   // The kind of GPU a person chose for the launches of this view.
   const std::filesystem::path choice = kept / session_folder / "gpu.ini";
   std::string prefer = Preference::read(choice);
@@ -840,7 +911,8 @@ bool Runtime::start() {
                          .views = _mirror,
                          .commands = _commands,
                          .ports = _ports,
-                         .crashed_before = crashed});
+                         .crashed_before = crashed,
+                         .crash_before = _crash ? &*_crash : nullptr});
   _views.emplace(*_wiring, std::move(view), _commands, _recipes, &Edits::lines);
   _commands.look_in(*_views);
   _commands.aside_by([this] { return set_aside(); });

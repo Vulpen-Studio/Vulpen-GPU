@@ -636,6 +636,15 @@ struct Alone {
   std::string_view refused;
 };
 
+// What crashed the run before, as Cook::crash_before hands it from the report that run
+// left in its log.
+struct CrashBefore {
+  std::string what; // by the report's first line, as a fault at an address
+  std::string node; // whose code ran then; empty for none, as in the engine's own
+  std::string view; // its view, as a line addresses it; empty for the start view's
+  std::string log;  // the file that holds the report
+};
+
 // What a node's C++ gets every frame, before the GPU runs the node's pass.
 class Cook {
 public:
@@ -804,6 +813,12 @@ public:
   // takes at most as many, in whole workgroups. Throws for more, for a part of a
   // workgroup, past most_dispatches a frame, and in a node that runs no compute.
   virtual void dispatch(std::uint32_t invocations) = 0;
+  // The crash that ended the run before, as the report in that run's log says it; null
+  // for a run that ended any other way, as crashed_before tells from one that ended by
+  // itself: a kill or the power gone leaves no report. A part that brings projects back
+  // leaves out the one whose node it names, or each of them where it names no project's,
+  // so what crashed that run does not end this one as it starts.
+  virtual const CrashBefore *crash_before() const = 0;
 };
 
 // The most runs of its compute a node's C++ asks for in a frame, so a count gone wrong

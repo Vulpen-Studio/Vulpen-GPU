@@ -381,16 +381,19 @@ void cases(Bench &bench) {
   // any error, as a gpu.ini naming no kind stops the run. A mark the run before left
   // says it crashed while its process is gone, and so while it names this very process,
   // as quit restart's vulpen runs in the old one's place on Linux; one naming no process,
-  // whatever number another key holds, says nothing. Each run takes the mark over and
-  // takes it away as it ends. Each run makes its device as vulpen does, so on lavapipe
-  // alone, and never on this machine's own GPU and screen.
+  // whatever number another key holds, says nothing. A mark naming the log the run
+  // before left a crash's report in makes the run say what crashed, as an error, from
+  // that log or from its own where it goes on in the same file; a log that holds no
+  // report, as a kill leaves it, or is gone adds nothing. Each run takes the mark over
+  // and takes it away as it ends. Each run makes its device as vulpen does, so on
+  // lavapipe alone, and never on this machine's own GPU and screen.
   bench.check("Runtime.cpp/a run", [](Rows &rows) {
     if (!on_lavapipe(rows) || !on_display(rows))
       return;
     struct Scenario {
       std::string_view said;
       std::vector<std::string> projects; // copied into the folder, by their paths
-      std::vector<std::string> files;    // planted there, "path=text"
+      std::vector<std::string> files;    // planted there, "path=text", <here> as below
       std::vector<std::string> words;    // after vulpen, <here> for the folder
       bool restarts = false;             // and what quit restart would start
     };
@@ -446,6 +449,36 @@ void cases(Bench &bench) {
         {"wave, a mark naming no process, a number under another key",
          {"wave"},
          {"wave/.vulpen/running.ini=other = 4294967295\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        {"wave, the mark naming the log a crash left its report in",
+         {"wave"},
+         {"wave/.vulpen/running.ini=process = 4294967295\nlog = <here>/crash.log\n",
+          "crash.log=                     {run} vulpen bench\n"
+          "                     {!!!} crashed: SIGSEGV, a read or write of memory not "
+          "its own at 0x0\n"
+          "                           #0 a(+0x1)\n"
+          "                           in node probe\n"
+          "                     {!!!} the run failed; its last lines, at every level, "
+          "led there:\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        {"wave, the mark naming a log that holds no report, as a kill leaves it",
+         {"wave"},
+         {"wave/.vulpen/running.ini=process = 4294967295\nlog = <here>/killed.log\n",
+          "killed.log=                     {run} vulpen bench\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        {"wave, the mark naming a log that is gone",
+         {"wave"},
+         {"wave/.vulpen/running.ini=process = 4294967295\nlog = <here>/gone.log\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
+        // The run's own log, which it goes on in: the report is the run's before.
+        {"wave, the mark naming this run's own log, a crash's report in it",
+         {"wave"},
+         {"wave/.vulpen/running.ini=process = 4294967295\nlog = <here>/run.log\n",
+          "run.log=                     {run} vulpen bench\n"
+          "                     {!!!} crashed: SIGABRT, an abort, as std::terminate "
+          "makes\n"
+          "                     {!!!} the run failed; its last lines, at every level, "
+          "led there:\n"},
          {"<here>/wave/view.vlp", "--frames", "1"}},
         {"wave hosting triangle-compute",
          {"wave", "triangles/triangle-compute"},
@@ -508,7 +541,12 @@ void cases(Bench &bench) {
                    folder / std::filesystem::path(project).filename());
       for (const std::string &file : scenario.files) {
         const std::size_t equals = file.find('=');
-        Files::save(folder / file.substr(0, equals), file.substr(equals + 1));
+        std::string text = file.substr(equals + 1);
+        constexpr std::string_view word = "<here>";
+        for (std::size_t at = 0; (at = text.find(word, at)) != std::string::npos;
+             at += folder.string().size())
+          text.replace(at, word.size(), folder.string());
+        Files::save(folder / file.substr(0, equals), text);
       }
       std::vector<std::string> words;
       for (std::string word : scenario.words) {
