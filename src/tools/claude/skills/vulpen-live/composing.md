@@ -33,9 +33,9 @@ instance_count = 100            # or a buffer port whose used length counts them
 
 [node "draw.shade"]             # a node inside draw, in folder draw/shade/
 
-[node "photo"]
-recipe = picture                # the library's recipe as it is: only param and log beside it
-param = file=photo.png          # recipe drop makes an own copy, recipe = picture@<fingerprint>
+[node "photo"]                  # as recipe drop picture photo wrote it: the view's own copy, in photo/
+recipe = picture@eca9c125       # the recipe it came from, and its fingerprint; a bare name is refused in a view
+param = file=photo.png          # a file's path counts from the node's folder
 
 [connection "canvas"]
 from = sim.canvas               # node.port that writes; <view>: is a hosted view's window
