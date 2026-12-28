@@ -1812,8 +1812,8 @@ class Agent final : public VP::Operator {
     _other = _holder.other(files,
                            _mailbox,
                            now,
-                           _after_crash ? Alone{.started = _started, .since = _since}
-                                        : Alone{});
+                           _after_crash ? LoneRun{.started = _started, .since = _since}
+                                        : LoneRun{});
     _holds = !_other;
     if (_holds && !had)
       _held.expire(files);

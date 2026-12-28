@@ -207,7 +207,7 @@ constexpr auto beat_alive = std::chrono::seconds(30);
 
 // The view this run started with and when, where the run of it before ended hard and no
 // other runs it now; no view where it ended by itself.
-struct Alone {
+struct LoneRun {
   std::string_view started;
   std::int64_t since = 0;
 };
@@ -221,7 +221,7 @@ public:
   std::optional<std::int64_t> other(VP::FilePort &files,
                                     const std::filesystem::path &mailbox,
                                     std::int64_t now,
-                                    const Alone &alone = {}) {
+                                    const LoneRun &alone = {}) {
     const std::filesystem::path all = mailbox.parent_path();
     const std::string mine = mailbox.filename().string();
     const std::string holder = read_or_none(files, all / holder_file);
