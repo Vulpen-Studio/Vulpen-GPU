@@ -1191,6 +1191,23 @@ std::filesystem::path temp_beside(const std::filesystem::path &target) {
          std::format(".{}.{}.vulpen-tmp", target.filename().string(), process_id());
 }
 
+// The links a save follows before it gives up, as Linux does: a loop of them never ends.
+constexpr int most_links = 40;
+
+// The file a save writes: the one named, or the one a link there leads to, however many
+// links on, so the link stays a link and what it leads to takes the text, as it does
+// from any editor. A link that leads nowhere yet names the file the save makes.
+std::filesystem::path written(std::filesystem::path file) {
+  std::error_code unread;
+  for (int followed = 0; std::filesystem::is_symlink(file, unread); ++followed) {
+    if (followed == most_links)
+      fail("{}: cannot be written: its links lead on without end", file.string());
+    const std::filesystem::path to = std::filesystem::read_symlink(file, unread);
+    file = to.is_absolute() ? to : file.parent_path() / to;
+  }
+  return file;
+}
+
 } // namespace
 
 // A folder opens as a file does, and its first read throws.
@@ -1203,7 +1220,19 @@ std::string Files::text(const std::filesystem::path &file) {
   }
 }
 
-void Files::save(const std::filesystem::path &file, std::string_view text) {
+void Files::save(const std::filesystem::path &named, std::string_view text) {
+  const std::filesystem::path file = written(named);
+  // The file it replaces is a new one under the old name, so what the old one was is
+  // carried over by hand: one nobody may write is left as it is, and the new one takes
+  // the old one's permissions, as a script's to run.
+  std::error_code absent;
+  const std::filesystem::file_status old = std::filesystem::status(file, absent);
+  const bool replaces = std::filesystem::is_regular_file(old);
+  constexpr std::filesystem::perms writers = std::filesystem::perms::owner_write |
+                                             std::filesystem::perms::group_write |
+                                             std::filesystem::perms::others_write;
+  if (replaces && (old.permissions() & writers) == std::filesystem::perms::none)
+    fail("{}: cannot be written: it is read-only", file.string());
   std::error_code failed;
   // A new view's folder exists once its first save writes it.
   if (file.has_parent_path())
@@ -1212,6 +1241,8 @@ void Files::save(const std::filesystem::path &file, std::string_view text) {
   std::ofstream out(temp, std::ios::binary);
   out.write(text.data(), static_cast<std::streamsize>(text.size()));
   out.close();
+  if (out && !failed && replaces)
+    std::filesystem::permissions(temp, old.permissions(), failed);
   if (out && !failed)
     rename_over(temp, file, failed);
   if (!out || failed) {

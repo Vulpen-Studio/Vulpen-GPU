@@ -1201,6 +1201,20 @@ holds: a save then a read gives the text back, over 70 rows
 ~([], "d/e/f", "E,ee6") -> "done; then [d/, d/e/, d/e/f=E,ee6]"
 ~([], "x", "166546") -> "done; then [x=166546]"
 
+## Platform.cpp/Files::save through a link
+a link from a folder to a file above it -> done; then [a=2, d/, d/l -> ../a]
+a link into another folder -> done; then [d/, d/a=2, l -> d/a]
+a link to a file beside it -> done; then [a=2, l -> a]
+a link to a file not there yet -> done; then [l -> new, new=2]
+a link to a link -> done; then [a=2, l -> m, m -> a]
+two links to each other -> throws "<here>/l: cannot be written: its links lead on without end"; then [l -> m, m -> l]
+
+## Platform.cpp/Files::save, the file's permissions
+a file not there before -> written true
+a script, 755 -> done; then [a=2]; its permissions 755
+its owner's alone, 600 -> done; then [a=2]; its permissions 600
+read-only, 444 -> throws "<here>/a: cannot be written: it is read-only"; then [a=1]; its permissions 444
+
 ## Platform.cpp/Files::text
 (["a=1", "a.tmp=mine"], "") -> "done; then [a.tmp=mine, a=1]; read \"\""
 (["a=1", "a.tmp=mine"], "..") -> "done; then [a.tmp=mine, a=1]; read \"\""
