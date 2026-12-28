@@ -6,6 +6,7 @@
 #include "baseclasses/Fail.h"
 #include "baseclasses/Platform.h"
 #include "runtime/Text.h"
+#include "runtime/View.h"
 
 #include <algorithm>
 #include <array>
@@ -1237,20 +1238,19 @@ void Commands::command(Call &call) {
            file);
     Files::save(file,
                 _session.text(std::filesystem::path(file).parent_path()) + switch_back());
-    // By the rule of named_from in runtime/View.h, which this file does not include: the
-    // way from where vulpen runs, or the whole path from outside it.
-    const std::filesystem::path near =
-        std::filesystem::path(file).lexically_proximate(std::filesystem::current_path());
-    call.reply(std::format(
-        "saved the session to {}",
-        (near.empty() || *near.begin() == ".." ? std::filesystem::path(file) : near)
-            .generic_string()));
+    call.reply(
+        std::format("saved the session to {}",
+                    named_from(file, std::filesystem::current_path()).generic_string()));
   }
 }
 
 // The run ends before its next frame, unless quit finds what the end would lose, each
 // named: work a node holds, and a project's files no view save kept. quit force
-// ends it anyway, each such project's files put back as its last view save left them.
+// ends it anyway, each such project's files put back as its last view save left them,
+// once what differs is set aside: a file a line wrote since, as log save's or a
+// snapshot's picture, is deleted as the files go back, and was in no other place. Work
+// that cannot be set aside is not put back either: its files stay as the session left
+// them.
 // A run of projects alone, as a project vulpen started with and no app as the cli or the
 // ide, plays them rather than edits them: their files, changed meanwhile in an editor or
 // by a bake, are no work the end loses, and none is put back, by quit force either

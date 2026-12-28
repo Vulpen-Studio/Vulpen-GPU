@@ -39,7 +39,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `runtime/Binder.cpp` | `baseclasses/Fail.h` `baseclasses/Passes.h` `baseclasses/Platform.h` `runtime/Bound.h` `runtime/Commands.h` `runtime/Modules.h` `runtime/Ports.h` `runtime/Schedule.h` |
 | `runtime/Bound.h` | `baseclasses/Pipelines.h` `baseclasses/Shader.h` `runtime/Operator.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Checks.cpp` | `baseclasses/Fail.h` `runtime/Bound.h` `runtime/Schedule.h` `runtime/Text.h` |
-| `runtime/Commands.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Text.h` |
+| `runtime/Commands.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Commands.h` | `runtime/Operator.h` |
 | `runtime/Edits.cpp` | `baseclasses/Fail.h` `runtime/Commands.h` `runtime/Edits.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Edits.h` | `runtime/Operator.h` |
