@@ -188,7 +188,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 <details>
 <summary><b>Make your own node, in four steps</b></summary>
 
-Now make your own, in the same terminal:
+Now make your own, in the same terminal. <kbd>F2</kbd>, or a click on it, gives it the keys:
 
 1. **Start a project.** `view new hello` makes the project `hello` in `projects/`, and the lines you type go to it from now on.
 2. **Add a node.** `new sway/Sway.cpp sway/Sway.vert sway/Sway.frag` makes the node `sway`: a folder whose files are its code. A triangle sways in the output panel, as `Sway.cpp` hands `Sway.vert` the time each frame.
