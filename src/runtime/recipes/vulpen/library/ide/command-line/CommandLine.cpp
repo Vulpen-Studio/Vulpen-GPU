@@ -1807,7 +1807,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // A press on a bar only scrolls, and one on the rule above the field holds it; else a
   // press on the field puts the caret, and one on the rows starts a selection there. A
   // press that gives the terminal the focus opens no path under it, as it was meant to
-  // focus; the next press there does.
+  // focus; the next press there does, and only then is the path underlined.
   void pressed(VP::Cook &frame, std::uint32_t presses, const Grid &grid, bool inside) {
     const VP_VIEW::Rect rows = rows_area(grid);
     if (inside && grid.room &&
@@ -4359,7 +4359,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         rects[count++] = *dot;
       if (const auto rule = head_rule(kept, piece, at, cell, grid))
         rects[count++] = *rule;
-      if (_hovered && _hovered->row == piece.row)
+      // Only while the terminal has the keys, as a press without them takes them and
+      // opens nothing: a path underlined then would read as one the press follows.
+      if (_hovered && focused() && _hovered->row == piece.row)
         if (const auto under = underline(piece, _hovered->reference, at, cell))
           rects[count++] = *under;
       const std::size_t column = _rows.anchor.column;
@@ -4385,7 +4387,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              _sticky.front());
     text.append(" ");
     text.append(_fix_word);
-    if (_hovered && _hovered->reference.kind == Points::fix)
+    if (_hovered && focused() && _hovered->reference.kind == Points::fix)
       rects[count++] = {.offset =
                             label.offset +
                             glm::ivec2(0, cell.y - static_cast<std::int32_t>(rule_width)),
