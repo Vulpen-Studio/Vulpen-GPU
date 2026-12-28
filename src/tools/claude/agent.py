@@ -116,6 +116,21 @@ LEFT_SECONDS = 120
 # A run the plugin's tools pick beat this recently, so one that ended drops out at once.
 FOUND_SECONDS = 6
 QUESTION_LINES = 40  # of a question's details, as the terminal shows them
+# A folder's own settings for Claude Code, which Claude Code takes as it starts at the
+# folder's top: the shared file, and the local one beside it.
+OWN_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+# Of a settings file, what only narrows what Claude Code does, and so wants no ask: the
+# schema's address, and of the permissions the rules that deny or ask. Any other key is
+# shown, one this list does not know too, as Claude Code gains keys.
+NARROWING = {"$schema": (), "permissions": ("deny", "ask")}
+# Of a skill's or a command's head, the keys that run a program or allow a tool.
+HEAD_KEYS = re.compile(r"(hooks|allowed-tools)\s*:")
+# What a person allowed of such files, a line each, the hash of the rows they read and
+# the folder: beside the conversations, where no turn writes.
+ALLOWED_SETTINGS = "settings-allowed"
+# Of those rows, as many show under the question, as a person allows what they read; past
+# them the question says how many more the files hold.
+SETTINGS_LINES = 120
 POLL_SECONDS = 0.05
 # A bridge beats for its turn this often while Claude Code runs, so the part ends a turn
 # whose bridge ended without its end; the part waits a minute.
@@ -825,6 +840,143 @@ def prompt(fields: dict[str, str], log: list[str], selected: list[str] = ()) -> 
                       "</vulpen>", "", fields.get("words", "")])
 
 
+def widening(settings) -> dict | None:
+    """What of a settings file may run or allow something: itself, with what only narrows
+    left out; None where nothing is left, and for what is no settings at all."""
+    if not isinstance(settings, dict):
+        return None
+    kept = {}
+    for key, value in settings.items():
+        narrow = NARROWING.get(key)
+        if narrow is None or (narrow and not isinstance(value, dict)):
+            kept[key] = value
+        elif narrow:
+            rest = {name: held for name, held in value.items() if name not in narrow}
+            if rest:
+                kept[key] = rest
+    return kept or None
+
+
+def head_rows(text: str) -> list[str]:
+    """The lines of a skill's or a command's head that run or allow: each such key, with
+    all it holds, to the next key."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return []
+    rows, taking = [], False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line[:1].strip() and not line.startswith(("-", "#")):  # a key of the head
+            taking = bool(HEAD_KEYS.match(line))
+        if taking:
+            rows.append(line)
+    return rows
+
+
+def main_checkout(work: str) -> Path | None:
+    """The main checkout of a worktree's repository, whose local settings Claude Code
+    takes in the worktree too; None in the main checkout itself, and outside one."""
+    try:
+        common = Path(git(work, "rev-parse", "--path-format=absolute",
+                          "--git-common-dir").strip())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    apart = common.name == ".git" and common.parent.resolve() != Path(work).resolve()
+    return common.parent if apart else None
+
+
+def skill_files(work: str, home: Path) -> list[Path]:
+    """Each skill's and each command's file in the folder: anywhere in its repository,
+    as git lists it, files git ignores left out, as a subfolder's load once Claude works
+    there; outside a repository, those of the folder's own .claude. None of home, the
+    person's own."""
+    try:
+        listed = git(work, "ls-files", "-co", "--exclude-standard", "-z").split("\0")
+    except (OSError, subprocess.SubprocessError):
+        own = Path(work, ".claude")
+        listed = [] if own.resolve() == home else [
+            path.relative_to(work).as_posix() for path in own.rglob("*.md")]
+    found = []
+    for name in filter(None, listed):
+        parts = Path(name).parts
+        if ".claude" not in parts:
+            continue
+        at = parts.index(".claude")
+        inside = parts[at + 1:]
+        if ((inside[:1] == ("skills",) and inside[-1] == "SKILL.md")
+                or (inside[:1] == ("commands",) and name.endswith(".md"))) \
+                and Path(work, *parts[:at + 1]).resolve() != home:
+            found.append(Path(work, name))
+    return sorted(found)
+
+
+def run_or_allow(work: str) -> list[str]:
+    """What the folder's own files would have Claude Code run or allow, as rows for the
+    person to read, each file named before its rows: of its settings, all but what only
+    narrows, whole where this cannot read them as Claude Code may; of each skill and
+    command, its head's hooks and allowed tools. None where they hold nothing of the
+    kind. The person's own configuration home is theirs, and never asked about."""
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").resolve()
+    settings = [Path(work, name) for name in OWN_SETTINGS]
+    if main := main_checkout(work):
+        settings.append(main / OWN_SETTINGS[-1])
+    rows: list[str] = []
+    for path in settings:
+        if path.parent.resolve() == home:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        try:
+            kept = widening(json.loads(text))
+            lines = json.dumps(kept, indent=1).splitlines() if kept else []
+        except ValueError:
+            lines = text.splitlines()
+        if lines:
+            rows += [f"{path}:", *lines]
+    for path in skill_files(work, home):
+        try:
+            lines = head_rows(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if lines:
+            rows += [f"{path}:", *lines]
+    return rows
+
+
+def not_allowed(box: Path, turn: str, work: str) -> str | None:
+    """Why Claude Code does not start in the folder, for the conversation to say; None
+    where it may. claude -p takes its folder for trusted and shows no dialog, so the
+    hooks, the environment and the helpers of a repository's own settings, and a
+    skill's hooks and allowed tools, would run with the person's rights the moment they
+    type ai there, in a folder they never said yes to (A07). So before Claude Code
+    starts where such files are, the person is asked once, reading all of it, and again
+    once what they read has changed; their yes is kept by its hash, beside the
+    conversations, where no turn writes."""
+    rows = run_or_allow(work) if work else []
+    if not rows:
+        return None
+    mark = f"{hashlib.sha256(chr(10).join(rows).encode('utf-8')).hexdigest()} {work}"
+    kept = box.parent / ALLOWED_SETTINGS
+    if mark in read_or_none(kept).splitlines():
+        return None
+    more = len(rows) - SETTINGS_LINES
+    shown = rows[:SETTINGS_LINES] + (
+        [f"... {more} lines more: read the files named before you answer"]
+        if more > 0 else [])
+    yes, why = answer_of(box, f"start in {work}, whose own files would have Claude Code "
+                              "run or allow this with nobody asked",
+                         [f"    {row}" for row in shown], turn)
+    if not yes:
+        return (f"· claude code did not start in {work}, as its own files were not allowed "
+                f"({why}): nothing of that folder ran, and the next ai there asks again")
+    with open(kept, "a", encoding="utf-8", newline="\n") as file:
+        file.write(f"{mark}\n")
+    return None
+
+
 def ask(box: Path, turn: str) -> None:
     """Never ends without an end, so the part takes the next ai, though the say before
     it failed; what went wrong it says."""
@@ -1397,6 +1549,8 @@ def went_remote(box: Path, turn: str) -> str:
     if moved:  # its hooks, its fence and its tools count from there too
         fields = {**fields, "folder": moved}
     program, work = claude_program(), work_folder(fields)
+    if (refused := not_allowed(box, turn, work)) is not None:
+        return refused
     mark, before = transcript.stat().st_size, snapshot(work)
     name, hooked = REMOTE_NAME.format(chat, Path(work).name), REMOTE_TURN.format(chat)
     # What it is told stays for its life, beside its hooks' records.
@@ -2007,11 +2161,13 @@ def status(box: Path, turn: str) -> None:
     except (OSError, subprocess.SubprocessError):
         pass  # the next fetch tries again
     try:
+        # In the person's home folder: the use is theirs, whatever folder the bridge runs
+        # in, and no repository's own settings start with a question nobody asked there.
         lines = subprocess.run(
             [claude_program(), "-p", "--no-session-persistence",
              "--output-format=stream-json", "--verbose", "/usage"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=USAGE_SECONDS, stdin=subprocess.DEVNULL,
+            timeout=USAGE_SECONDS, stdin=subprocess.DEVNULL, cwd=Path.home(),
             env={key: value for key, value in os.environ.items()
                  if key not in API_KEYS + INHERITED}).stdout.splitlines()
     except (LookupError, OSError, subprocess.SubprocessError):
@@ -2091,6 +2247,8 @@ def answer(box: Path, turn: str) -> tuple[str, str]:
         program = claude_program()
     except LookupError as missing:
         return str(missing), ""
+    if (refused := not_allowed(box, turn, work_folder(fields))) is not None:
+        return refused, ""
     environment = environment_of(fields)
     environment["MCP_TOOL_TIMEOUT"] = str(QUESTION_WAIT_MS)
     environment[BASH_FROM_TOP] = "1"
@@ -3137,10 +3295,13 @@ def read_log(box: Path) -> tuple[str, bool]:
     return text.strip() or "the log holds nothing yet", False
 
 
-def answer_of(box: Path, asks: str, lines: list[str]) -> tuple[bool, str]:
+def answer_of(box: Path, asks: str, lines: list[str],
+              turn: str | None = None) -> tuple[bool, str]:
     """Asks the person in Vulpen's terminal, the turn named first, and waits as long as
-    they take: whether they said yes, and why not, in their words."""
-    name = post(box, "ask", "\n".join([os.environ.get("VULPEN_TURN", ""), asks, *lines]))
+    they take: whether they said yes, and why not, in their words. The turn is the
+    server's own, or the one the bridge names, which asks before any server runs."""
+    turn = os.environ.get("VULPEN_TURN", "") if turn is None else turn
+    name = post(box, "ask", "\n".join([turn, asks, *lines]))
     answer = wait_for(box / ".agent" / f"{name}.answer", box, None)
     words = (answer or "").split(maxsplit=1)
     why = words[1] if len(words) > 1 else (
