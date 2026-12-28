@@ -304,7 +304,7 @@ The ide adds its panels' commands, such as `panel move` and `cd`.
 | `./run.sh --triangle` | `.\run.ps1 --triangle` | one project of [`projects/`](projects) alone, in its own window |
 | `./run.sh --life` | `.\run.ps1 --life` | Conway's Game of Life, its cells stepped on the GPU; a click sets a glider, and `engine seed` sows the cells anew |
 | `./run.sh --ray-cubes` | `.\run.ps1 --ray-cubes` | a light over water and mirror cubes, ray traced in compute shaders, three bounces deep: the project in most of the pictures above |
-| `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it |
+| `./run.sh --wave --log info` | `.\run.ps1 --wave --log info` | headless compute: `wave` fills a buffer and `probe` prints it, until <kbd>Ctrl</kbd>+<kbd>C</kbd>, or for `--frames N` frames |
 | `./run.sh ../game/view.vlp` | `.\run.ps1 ..\game\view.vlp` | a project outside `projects/`, such as one in a repository of its own: from then on the build compiles it like one in `projects/`. The build holds one folder of each name, so a second checkout of it, started or loaded, takes the first one's place, and a folder named like a project in `projects/` is refused |
 | `./run.sh --debug …` | `.\run.ps1 --debug …` | the `debug` preset, unoptimized, for a debugger, in place of `live`, which is optimized, checks its containers on Linux and swaps a saved node in while it runs |
 | `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, as it ships: every node linked in, and none swapped |
