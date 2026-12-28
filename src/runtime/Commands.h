@@ -3,6 +3,7 @@
 #include "runtime/Operator.h"
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -268,6 +269,10 @@ public:
   bool replaying() const;
   // Where a command finds the view it addresses, once the views exist.
   void look_in(ViewLookup &views);
+  // What sets aside what no view save kept before quit force puts the projects' files
+  // back, as the run does for an ending nobody answered: it gives where the work went,
+  // in words, or none where it set nothing aside.
+  void aside_by(std::function<std::optional<std::string>()> set_aside);
   // The file port its commands reach files through, which the views keep a project's by.
   FilePort &files();
   // A hosted view by its name, as the changes so far left it, which a node reads while it
@@ -378,6 +383,7 @@ private:
   std::vector<Spec> _specs;
   std::uint32_t _added = 0; // so a removed command's id is never handed out again
   ViewLookup *_views = nullptr;
+  std::function<std::optional<std::string>()> _set_aside;
   CommandLog _session;
   std::vector<Source> _sourcing; // the files running, innermost last
   std::string _addressed;

@@ -6,6 +6,7 @@ report (RVK00, A03), whatever else it checks.
 """
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -37,6 +38,9 @@ BOUND_WARNING = re.compile(r"\{ ! \} \S+ node \S+: ")
 # changes no view and is no step to undo, refuses nothing and shows in no terminal, and
 # whose answer names the file.
 MARK = "live-mark-"
+# What quit force says of the work it set aside before it put the projects back: the file
+# of its lines, beside a folder of that name without the ending, which holds the copies.
+DROPPED = re.compile(r"quit force set aside what no view save kept: --source (.+?) replays it")
 MARKED = re.compile(rf"^saved the session to .*{MARK}(\d+)\.log$")
 STARTED = "a file changed; building"
 FAILED = re.compile(r"live: the build of .+ failed")
@@ -75,6 +79,16 @@ def unmark(view: Path, process: int) -> None:
             mark.unlink()
     except OSError:
         pass
+
+
+def undrop(said: str) -> None:
+    """Takes away what a test's own quit force set aside in its start view's .vulpen
+    folder, by what the run said: the test dropped that work by its line, and each run
+    would leave a set more there, beside those a person's own endings left."""
+    for found in DROPPED.finditer(said):
+        lines = Path(found.group(1))
+        lines.unlink(missing_ok=True)
+        shutil.rmtree(lines.with_suffix(""), ignore_errors=True)  # the files' copies
 
 
 def environment(headless: bool = True) -> dict[str, str]:
@@ -156,6 +170,7 @@ class Live:
         self.problems: list[tuple[str, list[str]]] = []
         self.building = False   # whether the live build runs, by what it said
         self.builds_on = False  # whether it said its end waits for a build
+        self.dropped: list[str] = []  # what its quit force said it set aside
         self.marked = tempfile.TemporaryDirectory(prefix="vulpen-live-")
         self.marks = self.passed = 0
         self.last = "the start"  # the line sent last, which a run that ends names
@@ -186,6 +201,8 @@ class Live:
             self.lines.append(line)
         if BUILDS_ON in line:
             self.builds_on = True
+        if DROPPED.search(line):
+            self.dropped.append(line)
         if ERROR in line or PROBLEM.search(line):
             self.wrong.append(line)
         if not any(noise in line for noise in QUIET):
@@ -372,6 +389,7 @@ class Live:
         if self.file and not self.reader.is_alive():
             self.file.close()
         self.marked.cleanup()
+        undrop("\n".join(self.dropped))
         return self.process.returncode
 
 

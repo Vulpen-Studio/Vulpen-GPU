@@ -766,8 +766,9 @@ void cases(Bench &bench) {
 
   // quit: refused while a node holds work or a project's files differ from its last
   // save, each named; a node's hold lasts the frame after; quit force puts each such
-  // project back. A run that plays projects alone refuses only for work a node holds,
-  // and puts nothing back.
+  // project back, once what sets the work aside did, and puts none back where that
+  // failed, nor asks it where every project is kept. A run that plays projects alone
+  // refuses only for work a node holds, and puts nothing back.
   bench.check("Commands.cpp/quit", [](Rows &rows) {
     struct Case {
       std::string_view said;
@@ -805,6 +806,34 @@ void cases(Bench &bench) {
          [](Port &port) {
            port.port.hold("game:editor", "a.txt");
            port.views.unkept_files = {"a.txt"};
+         },
+         "quit force"},
+        {"quit force over them, set aside first",
+         [](Port &port) {
+           port.views.unkept_files = {"a.txt"};
+           port.port.aside_by(
+               [] { return std::optional<std::string>("--source u.log replays it"); });
+         },
+         "quit force"},
+        {"quit force over them, with nothing to set aside",
+         [](Port &port) {
+           port.views.unkept_files = {"a.txt"};
+           port.port.aside_by([] { return std::optional<std::string>(); });
+         },
+         "quit force"},
+        {"quit force over them, which cannot be set aside",
+         [](Port &port) {
+           port.views.unkept_files = {"a.txt"};
+           port.port.aside_by([]() -> std::optional<std::string> {
+             throw std::runtime_error("u.log: cannot be written");
+           });
+         },
+         "quit force"},
+        {"quit force, every project kept",
+         [](Port &port) {
+           port.port.aside_by([]() -> std::optional<std::string> {
+             throw std::runtime_error("asked to set aside, with nothing unkept");
+           });
          },
          "quit force"},
         // A run that plays projects alone keeps their files as they are, and ends.

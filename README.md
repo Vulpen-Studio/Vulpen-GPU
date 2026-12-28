@@ -278,7 +278,7 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 The ide adds its panels' commands, such as `panel move` and `cd`.
 
 - **When it ends.** A piped run ends when its input ends, unless `--frames` gives the run its length; a `--frames` run leaves the files as the session left them.
-- **Unsaved work.** A run that ends with nobody there to answer (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it.
+- **Unsaved work.** A run that ends with nobody there to answer (the end of input, Ctrl+C, or the close button pressed twice) first sets aside the work no `view save` kept, in `.vulpen/unsaved-<time>.log` beside the start view, which `--source` replays, and then puts each project back as its last save left it. `quit force` does the same before it ends the run.
 - **Exit codes.** `vulpen` exits with 0 when all went well, 1 when the run failed (a piped or `--source` line refused, a node in error or on old code, work set aside or lost), and 2 when it never started; its last line says why.
 
 </details>

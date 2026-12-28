@@ -569,10 +569,10 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
       _quit_force(
           add("quit force",
               "ends the run before its next frame, even while a node holds work "
-              "the end would lose, each project's files put back as its last "
-              "view save left them, each named in the log; an ending nobody "
-              "answers, as Ctrl+C or the end of piped input, ends the run so too, "
-              "once it set that work aside in .vulpen/, which source replays",
+              "the end would lose: what no view save kept is set aside in .vulpen/, "
+              "which source replays, then each project's files are put back as its "
+              "last view save left them, each named in the log; an ending nobody "
+              "answers, as Ctrl+C or the end of piped input, ends the run so too",
               *this)),
       _source(add("source <file>",
                   "runs a file's commands, one a line, and stops at the first that "
@@ -1140,6 +1140,10 @@ bool Commands::replaying() const {
   return _replaying;
 }
 
+void Commands::aside_by(std::function<std::optional<std::string>()> set_aside) {
+  _set_aside = std::move(set_aside);
+}
+
 void Commands::look_in(ViewLookup &views) {
   _views = &views;
 }
@@ -1266,12 +1270,30 @@ void Commands::quit(bool force) {
   if (!force && !lost.empty())
     fail("quit would lose what nodes hold, or what no view save kept, so the "
          "run goes on; view save keeps a project, quit force ends it anyway, "
-         "a project's files put back as its last view save left them, which "
-         "no undo brings back, as the run ends; the window's close button "
-         "pressed again does that too:\n{}",
+         "a project's files set aside in .vulpen/ and put back as its last view "
+         "save left them, which no undo brings back, as the run ends; the "
+         "window's close button pressed again does that too:\n{}",
          joined(lost, "\n"));
-  if (!played && _views)
-    put_back(*_views, _log, unkept);
+  if (!played && _views) {
+    bool aside = true;
+    try {
+      if (const std::optional<std::string> where =
+              unkept.empty() || !_set_aside ? std::nullopt : _set_aside())
+        _log.write(
+            Level::warn,
+            Tag::run,
+            std::format("quit force set aside what no view save kept: {}", *where));
+    } catch (const std::exception &failure) {
+      aside = false;
+      _log.write(Level::error, Tag::run, failure.what());
+      _log.write(Level::error,
+                 Tag::run,
+                 "quit force could not set aside what no view save kept, so the "
+                 "projects' files stay as the session left them");
+    }
+    if (aside)
+      put_back(*_views, _log, unkept);
+  }
   _quitting = true;
   _log.write(Level::info,
              Tag::run,

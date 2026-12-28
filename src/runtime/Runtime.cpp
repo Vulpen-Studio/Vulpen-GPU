@@ -572,6 +572,7 @@ private:
   std::optional<Running> _running;       // this run's mark, while it runs
   std::optional<Relaunch> _relaunch;
   std::filesystem::path _kept; // the start view's folder, whose .vulpen keeps the session
+  bool _aside = false;         // set_aside set the unsaved work aside already
   // Why the run ends with 1, said as it ends: work an ending nobody answered set aside,
   // or lost.
   std::vector<std::string> _failing;
@@ -842,6 +843,7 @@ bool Runtime::start() {
                          .crashed_before = crashed});
   _views.emplace(*_wiring, std::move(view), _commands, _recipes, &Edits::lines);
   _commands.look_in(*_views);
+  _commands.aside_by([this] { return set_aside(); });
   _edits.emplace(_commands, *_views);
   if (!ok())
     return false;
@@ -1011,10 +1013,11 @@ void Runtime::ended_build() {
 
 // An ending nobody answered, as the end of piped input, a stop from outside or the close
 // button pressed again: what no view save kept is set aside first, so the run loses none
-// of it, and then put back by quit force, as its last view save left each project. It
-// ends with 1, naming where the work went, and so does work a node held, which nothing
-// sets aside. Work that cannot be set aside is not put back either: its files stay as the
-// session left them. With nothing to put back, the run just ends.
+// of it, and then put back by quit force, which finds it set aside already, as its last
+// view save left each project. It ends with 1, naming where the work went, and so does
+// work a node held, which nothing sets aside. Work that cannot be set aside is not put
+// back either: its files stay as the session left them. With nothing to put back, the run
+// just ends.
 void Runtime::unanswered(std::string_view why) {
   lost(why);
   std::optional<std::string> aside;
@@ -1045,9 +1048,11 @@ void Runtime::lost(std::string_view why) {
 // save, which source replays on it (V08), beside a copy of each file that differs, as
 // an editor's writes are no lines. What it said where it went; none while every project
 // is kept, or the run plays projects alone, as their files stay as they are (RA04).
+// Once a run, for whichever asks first: an ending nobody answered, or quit force, which
+// that ending sends too.
 std::optional<std::string> Runtime::set_aside() {
   ViewLookup &views = *_views;
-  if (views.played())
+  if (views.played() || _aside)
     return std::nullopt;
   std::vector<std::pair<const View *, std::vector<std::string>>> unkept;
   for (const std::string &name : views.names())
@@ -1056,9 +1061,16 @@ std::optional<std::string> Runtime::set_aside() {
   if (unkept.empty())
     return std::nullopt;
   const auto now = std::chrono::floor<std::chrono::seconds>(Clocks::system());
-  const std::filesystem::path lines =
-      _kept / session_folder / std::format("unsaved-{:%Y%m%dT%H%M%S}Z.log", now);
+  // Numbered where a run before ended in the same second, so neither's work is written
+  // over, nor its copies refused as there already.
+  std::filesystem::path lines;
+  for (int run = 1; lines.empty() || std::filesystem::exists(lines); ++run)
+    lines = _kept / session_folder /
+            std::format("unsaved-{:%Y%m%dT%H%M%S}Z{}.log",
+                        now,
+                        run == 1 ? std::string() : std::format("-{}", run));
   Files::save(lines, _views->unsaved(lines.parent_path(), true));
+  _aside = true;
   const std::filesystem::path copies = std::filesystem::path(lines).replace_extension();
   std::size_t copied = 0;
   for (const auto &[view, files] : unkept)

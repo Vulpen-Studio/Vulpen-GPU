@@ -28,7 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from harness import ROOT, problems, run
+from harness import ROOT, problems, run, undrop
 
 CLI = ROOT / "src" / "runtime" / "recipes" / "vulpen" / "cli" / "view.vlp"
 SEED = "the text undo must bring back\n"
@@ -87,6 +87,7 @@ def main() -> None:
         script = SCRIPT.format(project=project, seed=folder / "seed.txt",
                                sourced=folder / "sourced.txt", log=log)
         code, output = run(vulpen, [CLI, "--fps", "0"], typed=script, timeout=120)
+        undrop(output)  # what its quit force set aside
         failures = []
         if code != 0 or problems(output) or "{!!!}" in output:
             failures.append(f"the run failed or refused a line, exit {code}")
@@ -115,6 +116,7 @@ def main() -> None:
         script = SHARED.format(project=folder / "shared", seed=folder / "seed.txt",
                                copy=folder / "copied", name="shared")
         code, said = run(vulpen, [CLI, "--fps", "0"], typed=script, timeout=120)
+        undrop(said)
         copied = folder / "copied" / "seed.txt"
         # The refused undo was piped, so the run ends with 1, its last line naming it.
         if code != 1 or said.count("{!!!}") != 2 or "`: undo` takes it back first" not in \

@@ -122,10 +122,11 @@ SILENT = ("input ", "focus", "type ")
 # other kind meets the floor, as where lavapipe is the only one, a stuck button's answer,
 # which warns rather than refuses; git's own verdict on words it does not take, as
 # git 1e30, which comes once git ends, a line or more after the git line; and what a run
-# says as it quits: that it waits for its live build, and each file quit force puts back.
+# says as it quits: that it waits for its live build, where quit force set aside what
+# no view save kept, and each file it puts back.
 EXPECTED_WARNINGS = re.compile(r"the next launch (?:prefers|takes the \S+ GPU still)"
                                r"|\bcli\.changes: git .* ended with \d+$"
-                               rf"|{BUILDS_ON}|quit force put back ")
+                               rf"|{BUILDS_ON}|quit force put back |quit force set aside ")
 # A byte a terminal obeys rather than shows, as an escape sequence: never in what it says.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # Memory left on the machine below which, or held by vulpen above which, the run is
