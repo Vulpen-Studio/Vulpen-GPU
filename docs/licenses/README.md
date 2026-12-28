@@ -29,6 +29,8 @@ The README's logos, in `docs/images/logos/`: the Simple Icons drawings with thei
 | CMake | `cmake.svg` | [Simple Icons](https://simpleicons.org/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | GLSL | `GLSL_Logo_(Unofficial).svg` | [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, on Wikimedia Commons | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
+`organization-avatar.png`, in the same folder, is Vulpen's own: its icon on the background of GitHub's dark theme, for the organization's page there.
+
 The drawings' licenses cover the files, not the marks: each logo stays its owner's trademark. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
 
 ## Fonts
