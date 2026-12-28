@@ -48,6 +48,7 @@ views/life/lamp/Lamp comp -> made
 views/life/seed-cells/SeedCells comp -> made
 views/life/sky/Sky draw -> made
 views/life/sphere/Sphere draw -> made
+views/logo/dawn/Dawn draw -> made
 views/mistakes/both/Both comp -> made
 views/mistakes/brush/Brush draw -> made
 views/mistakes/count/Count comp -> made
