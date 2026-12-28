@@ -86,6 +86,7 @@ struct Framed {
     call.running = {static_cast<std::uint32_t>(line)};
     call.words = std::move(words);
     call.addressed = addressed;
+    call.unfolded_view = addressed;
     call.views = hosted;
     call.views[""] = top;
     call.command_port = &commands;
@@ -411,8 +412,9 @@ void cases(Bench &bench) {
   // export script, which runs apart, cmake from the PATH; one at a time; refused for a
   // folder inside the view or inside vulpen's own tree, one holding files no export left,
   // another view's export, and the start view. A name alone counts from where the line
-  // was typed, as ./name does. <place> in a folder named is the row's; the script's
-  // result file, in the system's temporary folder by a hash, shows as <result>.
+  // was typed, as ./name does. A view that draws into no window is exported with a row
+  // more, saying its program opens none. <place> in a folder named is the row's; the
+  // script's result file, in the system's temporary folder by a hash, shows as <result>.
   bench.check("Projects.cpp/Projects::export_view", [](Rows &rows) {
     const auto exporting = [&](std::string_view what,
                                std::string to,
@@ -423,6 +425,11 @@ void cases(Bench &bench) {
         to = frame.place.string() + to.substr(std::string_view("<place>").size());
       View addressed = frame.host("wave", frame.place / "projects" / "wave");
       frame.from = frame.place / "projects" / "wave";
+      // A draw no connection takes, so the view opens a window, as most that export do.
+      Node screen;
+      screen.name = "screen";
+      screen.files = {"Screen.frag", "Screen.vert"};
+      addressed.nodes.push_back(std::move(screen));
       setup(frame, addressed);
       std::string said = frame.ran(exported, {to}, addressed, rows);
       if (twice)
@@ -443,6 +450,17 @@ void cases(Bench &bench) {
     const auto none = [](Framed &, View &) {};
     exporting("a folder of its own", "<place>/exports/wave", none);
     exporting("a folder of its own, twice", "<place>/exports/wave", none, true);
+    exporting("a view whose one draw a connection takes, so it draws into no window",
+              "<place>/exports/wave",
+              [](Framed &, View &view) {
+                Connection shown;
+                shown.name = "picture";
+                shown.from.node = "screen";
+                view.connections.push_back(std::move(shown));
+              });
+    exporting("a view of computes alone",
+              "<place>/exports/wave",
+              [](Framed &, View &view) { view.nodes.clear(); });
     exporting("a folder inside the view", "<place>/projects/wave/out", none);
     exporting("a folder inside vulpen's own tree", "<place>/vulpen/out", none);
     exporting("a name alone, typed at the view's folder", "out", none);

@@ -221,6 +221,15 @@ class Projects final : public VP::Operator {
                            "line says when it ends",
                            hosted,
                            to));
+    // What view show puts in the window's place is the session's, which no view save
+    // keeps and no export carries: a view that draws into no window itself builds a
+    // program that opens none (V07), which the export alone would not say.
+    if (!VP::draws_into_window(call.unfolded()))
+      call.reply(std::format(
+          "{} draws into no window, so its program opens none and shows nothing: view "
+          "show is the session's alone, which an export does not carry; a draw that no "
+          "connection takes shows its picture there, as triangle-compute's screen does",
+          hosted));
   }
 
   // What export.cmake refuses, refused here too, so the line's answer names it at once
