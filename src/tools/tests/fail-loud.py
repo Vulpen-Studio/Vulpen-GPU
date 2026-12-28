@@ -230,7 +230,11 @@ CASES = {
                       + connection("tallied", "tally.color", "look.painted"),
                       "node tally: the operator dispatches, but its node runs no .comp"),
     "images": (HEAD + PICTURE.replace("Picture", "Stray"),
-               "the operator fills image stray, which nothing samples"),
+               "the operator fills image stray, which nothing samples: connect it to a "
+               "Texture of another node's shader"),
+    "images-joined": (HEAD + PICTURE.replace("Picture", "Stray") + LOOK,
+                      "the operator fills image stray, which nothing samples: connect "
+                      "stray picture.stray look.painted"),
     "pixels": (HEAD + PICTURE.replace("Picture", "Misfilled"),
                "the operator uploads 7 pixels to picture, which is 4 by 2"),
     "image-type": (HEAD + PICTURE.replace("R8_UNORM", "R32_SFLOAT"),

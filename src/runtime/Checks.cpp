@@ -980,8 +980,9 @@ bool Schedule::loose(const Bound &bound, std::string_view port) const {
 }
 
 // Every image a node's C++ fills is sampled, by its own shaders or through a connection;
-// else its C++ would fill it for nothing. A Texture nothing reaches is no error, as
-// check_samples has it.
+// else its C++ would fill it for nothing, and the error names the line that joins it to
+// a Texture of another node that samples nothing yet, as a loose buffer's does (A02). A
+// Texture nothing reaches is no error, as check_samples has it.
 void Schedule::check_images() {
   for (Bound &bound : _bound) {
     if (bound.unbuilt)
@@ -1011,12 +1012,33 @@ void Schedule::check_images() {
                         field.name,
                         connection->name));
     }
-    for (const Bound::Filled &filled : bound.textures)
-      if (!bound.field(filled.port) && !connection_of(bound.node->name, filled.port))
-        bound.errors.push_back(std::format("the operator fills image {}, which nothing "
-                                           "samples: no Texture of its shaders, and no "
-                                           "connection",
-                                           filled.port));
+    for (const Bound::Filled &filled : bound.textures) {
+      if (bound.field(filled.port) || connection_of(bound.node->name, filled.port))
+        continue;
+      // The Textures of other nodes that sample nothing yet, each as node.port: the
+      // first is the line's reader, as a Texture takes one image, and the rest follow.
+      std::vector<std::string> readers;
+      for (const Bound &reader : _bound)
+        for (const Field &in : reader.fields)
+          if (&reader != &bound && in.texture() && !reader.fills(in.name) &&
+              loose(reader, in.name))
+            readers.push_back(std::format("{}.{}", reader.node->name, in.name));
+      bound.errors.push_back(
+          readers.empty()
+              ? std::format("the operator fills image {}, which nothing samples: connect "
+                            "it to a Texture of another node's shader",
+                            filled.port)
+              : std::format(
+                    "the operator fills image {}, which nothing samples: {}{}",
+                    filled.port,
+                    joining(_view,
+                            std::format("{}.{}", bound.node->name, filled.port),
+                            std::span(readers).first(1)),
+                    readers.size() == 1
+                        ? std::string()
+                        : std::format(", or to {}, which sample nothing either",
+                                      joined(std::span(readers).subspan(1), " and "))));
+    }
     for (const ImagePort &image : bound.node->images) {
       const Field *const field = bound.field(image.port);
       const bool stored = field && field->image();
