@@ -829,6 +829,7 @@ class Agent final : public VP::Operator {
   void look(VP::Cook &frame,
             std::chrono::steady_clock::time_point now,
             std::chrono::steady_clock::duration counted) {
+    _after_crash = frame.crashed_before();
     if (open(frame))
       waits(frame.commands());
     resume(frame);
@@ -847,7 +848,7 @@ class Agent final : public VP::Operator {
     }
     if (now - _beaten >= beat_every) {
       _beaten = now;
-      beat(frame.files(), _mailbox, _since, seconds_now(), _process);
+      beat(frame.files(), _mailbox, _since, seconds_now(), _process, _started);
       if (hold(frame.files(), seconds_now())) {
         frame.log(VP::Level::warn,
                   std::format("ai's conversations went to another run of this folder, "
@@ -1674,7 +1675,9 @@ class Agent final : public VP::Operator {
     _inbox = (_mailbox / to_vulpen).string();
     _since = seconds_now();
     _process = process_of(files, host.view(""));
-    beat(files, _mailbox, _since, _since, _process);
+    if (const VP::View *const start = host.view(""))
+      _started = std::filesystem::absolute(start->file).lexically_normal().string();
+    beat(files, _mailbox, _since, _since, _process, _started);
     clear_silent(files, _mailbox, _since);
     hold(files, _since);
     if (left) {
@@ -1799,12 +1802,18 @@ class Agent final : public VP::Operator {
 
   // Whether another run holds the conversations, asked as the mailbox opens, as the run
   // beats and as ai is refused; this run takes them where none beating does, and lets
-  // the 30 days of each pass as it takes them. Whether this run let them go now, as two
-  // runs started at once both took them: that run's from now, so this run's turns stop
-  // and its conversations go from it, held there.
+  // the 30 days of each pass as it takes them. After a run that ended hard it takes them
+  // at once from one that started with its view before it, as a cook says, so a line
+  // before the first cook is still refused where that run beat lately. Whether this run
+  // let them go now, as two runs started at once both took them: that run's from now, so
+  // this run's turns stop and its conversations go from it, held there.
   bool hold(VP::FilePort &files, std::int64_t now) {
     const bool had = _holds;
-    _other = _holder.other(files, _mailbox, now);
+    _other = _holder.other(files,
+                           _mailbox,
+                           now,
+                           _after_crash ? Alone{.started = _started, .since = _since}
+                                        : Alone{});
     _holds = !_other;
     if (_holds && !had)
       _held.expire(files);
@@ -1830,7 +1839,7 @@ class Agent final : public VP::Operator {
     if (_chats.turns().empty())
       return Holder::let_go(files, _mailbox);
     files.save((_mailbox / turns_file).string(), turns_text());
-    beat(files, _mailbox, _since, seconds_now(), _process, true);
+    beat(files, _mailbox, _since, seconds_now(), _process, _started, true);
   }
 
   void stop_turns(VP::FilePort &files) const {
@@ -2362,6 +2371,8 @@ class Agent final : public VP::Operator {
   std::string _inbox;             // its folder of what the agent hands vulpen
   std::int64_t _since = 0;
   std::int64_t _process = 0; // what runs vulpen, which the bridges of turns left watch
+  std::string _started;      // the manifest of the view vulpen started with
+  bool _after_crash = false; // whether the run of that view before ended hard
   std::int64_t _left = 0;    // when a run before left the turns this one took up
   Conversations _held;       // the conversations held, beside the mailboxes
   Holder _holder;            // which run of the folder holds them

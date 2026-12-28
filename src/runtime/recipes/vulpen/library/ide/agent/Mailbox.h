@@ -82,6 +82,18 @@ std::int64_t beat_of(std::string_view text) {
   return seconds_of(text, "beat ");
 }
 
+// The rest of the row an .about starts with the key, as the view its run started with;
+// none for none.
+std::string_view row_of(std::string_view text, std::string_view key) {
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = std::min(text.find('\n', at), text.size());
+    if (const std::string_view line = text.substr(at, end - at); line.starts_with(key))
+      return line.substr(key.size());
+    at = end + 1;
+  }
+  return {};
+}
+
 // Through the port, which takes a folder along once its last file goes.
 void remove_all(VP::FilePort &files, const std::filesystem::path &folder) {
   for (const std::string &name : files.list(folder.string()))
@@ -116,21 +128,24 @@ std::vector<std::filesystem::path> typed_files(VP::FilePort &files,
 
 // Where vulpen started, which the plugin's server matches with its own folder to find
 // this run; since when, as the newest run wins; now, in seconds since the epoch; the
-// process that runs it, 0 where none is known; and, as the run leaves turns in flight,
-// that it left now, so their bridges wait for the next while that process lives, as it
-// does through quit restart.
+// process that runs it, 0 where none is known; the manifest of the view it started
+// with, by which the next run of that view knows a run that ended hard; and, as the run
+// leaves turns in flight, that it left now, so their bridges wait for the next while
+// that process lives, as it does through quit restart.
 void beat(VP::FilePort &files,
           const std::filesystem::path &mailbox,
           std::int64_t since,
           std::int64_t now,
           std::int64_t process,
+          std::string_view started,
           bool leaves = false) {
   files.save((mailbox / about).string(),
-             std::format("folder {}\nsince {}\nbeat {}\nprocess {}\n{}",
+             std::format("folder {}\nsince {}\nbeat {}\nprocess {}\nview {}\n{}",
                          std::filesystem::current_path().string(),
                          since,
                          now,
                          process,
+                         started,
                          leaves ? std::format("left {}\n", now) : std::string()));
 }
 
@@ -183,22 +198,38 @@ std::int64_t process_of(VP::FilePort &files, const VP::View *start) {
 // run's, named in a file beside them, until it ends, as it lets them go then, or its
 // beat stops. A beat counts as stopped once it has not moved for as long as a bridge
 // waits on one, by this run's own steady clock, as the bridge counts it, so a machine
-// waking from sleep takes them from no run that still beats.
+// waking from sleep takes them from no run that still beats. A run that ended hard, by
+// a crash or a kill, let nothing go, and its last beat is as fresh as a living run's for
+// that long; but the next run of the view it started with runs that view alone, as the
+// engine's mark says, so one that started with it before is gone, and waits for no beat.
 constexpr std::string_view holder_file = "holder";
 constexpr auto beat_alive = std::chrono::seconds(30);
+
+// The view this run started with and when, where the run of it before ended hard and no
+// other runs it now; no view where it ended by itself.
+struct Alone {
+  std::string_view started;
+  std::int64_t since = 0;
+};
 
 class Holder {
 public:
   // When the run started that holds the conversations, where another run does; none
-  // where this run holds them, as it takes them where no run beating does. Now is the
-  // wall clock's, as a beat is, in seconds since the epoch.
-  std::optional<std::int64_t>
-  other(VP::FilePort &files, const std::filesystem::path &mailbox, std::int64_t now) {
+  // where this run holds them, as it takes them where no run beating does, or from one
+  // that started with this run's view before it and is gone. Now is the wall clock's, as
+  // a beat is, in seconds since the epoch.
+  std::optional<std::int64_t> other(VP::FilePort &files,
+                                    const std::filesystem::path &mailbox,
+                                    std::int64_t now,
+                                    const Alone &alone = {}) {
     const std::filesystem::path all = mailbox.parent_path();
     const std::string mine = mailbox.filename().string();
     const std::string holder = read_or_none(files, all / holder_file);
     if (!holder.empty() && holder != mine) {
       const std::string about_it = read_or_none(files, all / holder / about);
+      const bool gone = !alone.started.empty() &&
+                        row_of(about_it, "view ") == alone.started &&
+                        seconds_of(about_it, "since ") < alone.since;
       const std::int64_t beaten = beat_of(about_it);
       const auto steady = std::chrono::steady_clock::now();
       if (const bool first = holder != _watched; first || beaten != _beaten) {
@@ -209,7 +240,7 @@ public:
         _beaten = beaten;
         _moved = lately ? steady : steady - beat_alive;
       }
-      if (!about_it.empty() && steady - _moved < beat_alive)
+      if (!about_it.empty() && !gone && steady - _moved < beat_alive)
         return seconds_of(about_it, "since ");
     }
     if (holder != mine)

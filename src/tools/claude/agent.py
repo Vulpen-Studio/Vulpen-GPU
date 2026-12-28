@@ -53,7 +53,8 @@ The part and this file talk through files in a mailbox, one per Vulpen run, in
 .vulpen/agent/ beside the part's manifest. Each side writes a file whole under another name, then
 renames it, so the other never reads half of one; the reader removes what it read.
   .about       where the run started, since when, its beat, every two seconds, its
-               process, and, as it leaves turns in flight, when it left them
+               process, the manifest of the view it started with, and, as it leaves
+               turns in flight, when it left them
   .vulpen/S.K  what Vulpen reads, each but log and job naming its turn first, as turns of
                several conversations answer at once: say (lines to print), session (the
                conversation's id), end (a turn ended: then done or stopped, the clock
