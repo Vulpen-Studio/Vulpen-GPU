@@ -8,6 +8,7 @@ The examples that come with Vulpen. From the repository's top, `./run.sh --<name
 | [`life`](#life) | Conway's Game of Life on a sphere | a simulation that stays on the GPU |
 | [`triangles`](#triangles) | one triangle, made seven ways | learning Vulpen, one idea at a time |
 | [`wave`](#wave) | numbers from the GPU, no window | compute without graphics |
+| [`logo`](#logo) | Vulpen's own logo, one node | changing a picture by its params |
 
 ## ray-cubes
 
@@ -52,6 +53,14 @@ A compute shader fills a buffer, and a second node reads samples of it back and 
 probe: frame     60: +0.8282514   +0.884058    +0.92781466  +0.95892507  ...
 probe: frame    120: +0.7930334   +0.72003484  +0.6372221   +0.5457234   ...
 ```
+
+## logo
+
+Vulpen's own logo, and the program's icon is drawn from it. One node, no C++: the light behind the V swells while it runs, and its colors, its dots and the place of the V are params. `param set dawn dots 64` makes the dots finer.
+
+`./run.sh --logo` · [files](logo)
+
+<img src="../src/runtime/icon/vulpen.png" alt="Vulpen's logo: a white V on a disc, a low light behind it running from gold to night blue in dots" width="256" />
 
 ## Your own
 

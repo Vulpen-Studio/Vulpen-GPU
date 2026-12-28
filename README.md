@@ -1,5 +1,6 @@
 <p align="center"><i>"And God said, Let there be light: and there was light."</i> Genesis 1:3</p>
 <br />
+<p align="center"><img src="src/runtime/icon/vulpen.png" alt="Vulpen's logo: a white V on a disc, a low light behind it running from gold to night blue in dots" width="96" /></p>
 <h1 align="center">Vulpen-GPU</h1>
 
 
