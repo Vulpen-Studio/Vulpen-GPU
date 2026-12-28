@@ -1,83 +1,91 @@
 #!/usr/bin/env python3
-"""Draw Vulpen's icon: a circle filled with a gradient and a white V at its center.
+"""Draw Vulpen's icon with Vulpen: the logo project, headless, its disc filling the icon.
 
 Writes src/runtime/icon/vulpen.png, 512 px, which a Linux desktop shows (run.sh
 --install-desktop), and vulpen.ico, 16 to 256 px, which Windows shows from vulpen.exe
-(vulpen.rc.in). Each size is drawn on its own, its edges at four times the size and
-scaled down, so a small one stays sharp. Run it again after a change here and commit
-what it writes; the build never runs it, so a build needs no Pillow.
+(vulpen.rc.in). Each size shows as many of the light's dots, up to 32 across, as fall on
+whole pixels of it, so a small one stays sharp: one dot is one pixel at 16, 24 and 32. The
+run stands in a copy of the views it needs, so it leaves nothing in the tree but the two
+files. Run it again after a change to projects/logo and commit what it writes; the build
+never runs it, so a build needs no Pillow. The bytes follow the Vulkan driver, so take
+them on lavapipe (VK_DRIVER_FILES), as the README's pictures are.
 
-Usage: python3 src/tools/make-icon.py
+Usage: python3 src/tools/make-icon.py --binary out/build/release/vulpen
 """
 
-import pathlib
+import argparse
+import shutil
+import sys
+import tempfile
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
+from harness import CLI, Ended, Live, cli  # noqa: E402 (tests is no package)
+
+ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "src" / "runtime" / "icon"
+VIEWS = [CLI.parents[1], Path("projects/logo")]  # the cli and the library, and the logo
 LARGEST = 512
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
-FINE = 4  # the edges are drawn at this many times the size, then scaled down
-
-# The gradient's stops along the diagonal from the top left to the bottom right, as
-# (where, red, green, blue), in the theme's colors (palette/theme.ini): keyword, highlight
-# and type.
-STOPS = [
-    (0.0, 0.50, 0.30, 0.85),
-    (0.55, 0.45, 0.65, 1.00),
-    (1.0, 0.15, 0.60, 0.65),
-]
-
-# The V, in a circle of radius 1 around 0, y down: two arms of one width, meeting in a
-# flat point at the bottom. Its arms' outer and inner edges are parallel.
-V = [(-0.46, -0.40), (-0.22, -0.40), (0.0, 0.143), (0.22, -0.40), (0.46, -0.40),
-     (0.12, 0.44), (-0.12, 0.44)]
+DOTS = [16, 24, 32]  # across the disc, a picture each
+SIDE = 768           # a picture's, in pixels: every dot of each takes whole ones
+FINE = 4             # the circle is drawn at this many times the size, then scaled down
+WAIT = 10            # frames from a dot size to its picture, so it has drawn
+# The logo hosted by the cli, its window taken as an image, as it needs no display; its
+# disc fills the picture, and its lamp holds still.
+SETUP = ["view add logo projects/logo/view.vlp",
+         f"node add cli.snapshot recipe=snapshot param=wait={WAIT}",
+         "connect snapshot logo: cli.snapshot.picture",
+         "logo: param set dawn disc 1",
+         "logo: param set dawn frames_per_loop 0"]
 
 
-def gradient(u: float, v: float) -> tuple[int, int, int]:
-    """The color at (u, v), each 0 to 1 across the square: the stops along its diagonal."""
-    where = min(max((u + v) / 2.0, 0.0), 1.0)
-    for (at, *low), (to, *high) in zip(STOPS, STOPS[1:]):
-        if where <= to:
-            t = (where - at) / (to - at)
-            t = t * t * (3.0 - 2.0 * t)  # eased, so no stop shows as a crease
-            return tuple(round(255 * (a + (b - a) * t)) for a, b in zip(low, high))
-    return tuple(round(255 * c) for c in STOPS[-1][1:])
+def pictures(binary: Path, into: Path) -> dict[int, Image.Image]:
+    """The logo by how many dots lie across it."""
+    tree = into / "tree"
+    for view in VIEWS:  # without what a person's runs keep beside a view, hidden
+        shutil.copytree(ROOT / view, tree / view, ignore=shutil.ignore_patterns(".*"))
+    files = {dots: into / f"{dots}.png" for dots in DOTS}
+    vulpen = Live(binary, cli(tree / "setup.txt", SETUP, f"{SIDE}x{SIDE}"), cwd=tree)
+    try:
+        for dots, file in files.items():
+            vulpen.send(f"logo: param set dawn dots {dots}",
+                        f": param set cli.snapshot file {file.as_posix()}")
+            vulpen.wait(file.exists)
+    except Ended as why:
+        sys.exit(f"{why}:\n" + "\n".join(vulpen.tail()))
+    code = vulpen.end(force=True)
+    if code != 0 or vulpen.wrong:
+        sys.exit(f"vulpen exited {code}:\n" + "\n".join(vulpen.wrong))
+    return {dots: Image.open(file).convert("RGB") for dots, file in files.items()}
 
 
-def mask(size: int, shape) -> Image.Image:
-    """What shape covers of a size-by-size square, its edges smoothed: drawn at FINE times
-    the size, then scaled down."""
+def circle(size: int) -> Image.Image:
+    """What the disc covers of a size-by-size square, its edge smoothed."""
     large = Image.new("L", (size * FINE, size * FINE), 0)
-    shape(ImageDraw.Draw(large), size * FINE)
-    return large.resize((size, size), Image.Resampling.LANCZOS)
+    ImageDraw.Draw(large).ellipse((0, 0, size * FINE - 1, size * FINE - 1), fill=255)
+    return large.resize((size, size), Image.Resampling.BOX)
 
 
-def circle(draw: ImageDraw.ImageDraw, side: int) -> None:
-    draw.ellipse((0, 0, side - 1, side - 1), fill=255)
-
-
-def letter(draw: ImageDraw.ImageDraw, side: int) -> None:
-    half = side / 2.0
-    draw.polygon([(half + x * half, half + y * half) for x, y in V], fill=255)
-
-
-def icon(size: int) -> Image.Image:
-    """The icon at one size: the gradient where the circle is, white where the V is."""
-    filled = Image.new("RGB", (size, size))
-    filled.putdata([gradient((x + 0.5) / size, (y + 0.5) / size)
-                    for y in range(size) for x in range(size)])
-    drawn = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    drawn.paste(filled, (0, 0), mask(size, circle))
-    drawn.paste((255, 255, 255, 255), (0, 0), mask(size, letter))
+def icon(taken: dict[int, Image.Image], size: int) -> Image.Image:
+    """The icon at one size, clear outside the disc."""
+    dots = max(count for count in DOTS if size % count == 0)
+    drawn = taken[dots].resize((size, size), Image.Resampling.BOX)
+    drawn.putalpha(circle(size))
     return drawn
 
 
 def main() -> None:
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    icon(LARGEST).save(FOLDER / "vulpen.png", optimize=True)
-    drawn = [icon(size) for size in ICO_SIZES]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--binary", type=Path, required=True,
+                        help="the release build's vulpen, to run")
+    binary = parser.parse_args().binary.resolve()
+    with tempfile.TemporaryDirectory(prefix="vulpen-icon-") as folder:
+        taken = pictures(binary, Path(folder))
+    icon(taken, LARGEST).save(FOLDER / "vulpen.png", optimize=True)
+    drawn = [icon(taken, size) for size in ICO_SIZES]
     drawn[-1].save(FOLDER / "vulpen.ico", sizes=[(s, s) for s in ICO_SIZES],
                    append_images=drawn[:-1])
     print(f"wrote {FOLDER / 'vulpen.png'} and {FOLDER / 'vulpen.ico'}")

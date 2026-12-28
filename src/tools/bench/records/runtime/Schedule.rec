@@ -684,6 +684,29 @@ projects/life/view.vlp: port sphere.depth: image written DepthWrite
 projects/life/view.vlp: port sphere.light: buffer read Light, joined
 projects/life/view.vlp: port sphere.pixel: image written -
 projects/life/view.vlp: three frames -> done
+projects/logo/view.vlp: a schedule, ok true, 1 nodes
+projects/logo/view.vlp: after them, node dawn: cooks false, runs true
+projects/logo/view.vlp: node dawn: cooks false, runs true
+projects/logo/view.vlp: pass draw of 3 vertices, 1 instances, into the window
+projects/logo/view.vlp: port dawn.amber: value read vec3, joined
+projects/logo/view.vlp: port dawn.bands: value read uint, joined
+projects/logo/view.vlp: port dawn.breath: value read float, joined
+projects/logo/view.vlp: port dawn.core: value read vec3, joined
+projects/logo/view.vlp: port dawn.disc: value read float, joined
+projects/logo/view.vlp: port dawn.dots: value read uint, joined
+projects/logo/view.vlp: port dawn.drop: value read float, joined
+projects/logo/view.vlp: port dawn.ember: value read vec3, joined
+projects/logo/view.vlp: port dawn.frames_per_loop: value read uint, joined
+projects/logo/view.vlp: port dawn.ground: value read vec3, joined
+projects/logo/view.vlp: port dawn.high: value read float, joined
+projects/logo/view.vlp: port dawn.letter: value read vec3, joined
+projects/logo/view.vlp: port dawn.night: value read vec3, joined
+projects/logo/view.vlp: port dawn.pixel: image written -
+projects/logo/view.vlp: port dawn.reach: value read float, joined
+projects/logo/view.vlp: port dawn.rim: value read vec3, joined
+projects/logo/view.vlp: port dawn.shadow: value read vec3, joined
+projects/logo/view.vlp: port dawn.violet: value read vec3, joined
+projects/logo/view.vlp: three frames -> done
 projects/ray-cubes/view.vlp: a schedule, ok true, 27 nodes
 projects/ray-cubes/view.vlp: after them, node bounce1.reflect: cooks false, runs true
 projects/ray-cubes/view.vlp: after them, node bounce1.shade: cooks false, runs true

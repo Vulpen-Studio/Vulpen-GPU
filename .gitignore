@@ -21,6 +21,7 @@ __pycache__/
 !/projects/.gitkeep
 !/projects/README.md
 !/projects/life/
+!/projects/logo/
 !/projects/ray-cubes/
 !/projects/triangles/
 !/projects/wave/

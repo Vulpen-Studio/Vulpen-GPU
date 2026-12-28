@@ -1,0 +1,38 @@
+# Vulpen's logo, drawn by Vulpen: a disc with life's lamp low behind a white V, its light
+# running from gold through ember to a night blue in dithered dots, and life's bright rim
+# round it. One node, no C++. src/tools/make-icon.py draws the program's icon from it. Run
+# ./run.sh --logo, and try `param set dawn dots 64` or `param set dawn core 1,0.9,0.4`.
+
+[manifest]
+version = 1
+
+# One triangle over the window. The colors are as a screen shows them, 0 to 1: the light's
+# from the lamp outward, core, amber, ember, violet and night, which it reaches at reach,
+# of the disc's radius; the V's, letter and shadow; the rim's at the disc's top, rim, as
+# at its foot it takes the core's; and the window behind, ground.
+#
+# dots is how many lie across the disc: 32 fall on whole pixels in an icon of 32, 64 or
+# 512 pixels. bands is the steps of color they mix, fewer being harder. drop is how many
+# dots the V stands below the disc's middle, where its wide top makes it look too high.
+# disc is its share of the window, which leaves room for the glow, and high how far its
+# air glows, of its radius. The lamp swells by breath once a loop, and frames_per_loop=0
+# holds it.
+[node "dawn"]
+vertex_count = 3
+param        = core=1.00,0.80,0.16
+param        = amber=1.00,0.63,0.11
+param        = ember=0.90,0.33,0.24
+param        = violet=0.30,0.11,0.46
+param        = night=0.05,0.16,0.48
+param        = reach=1.55
+param        = letter=0.98,0.97,0.965
+param        = shadow=0.16,0.08,0.36
+param        = rim=0.47,0.65,0.89
+param        = ground=0.05,0.05,0.09
+param        = dots=32
+param        = bands=7
+param        = drop=1
+param        = disc=0.8
+param        = high=0.13
+param        = breath=0.12
+param        = frames_per_loop=360
